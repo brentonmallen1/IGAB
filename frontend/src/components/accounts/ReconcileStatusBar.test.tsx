@@ -48,6 +48,9 @@ vi.mock('../../stores/uiStore', () => ({
   }),
 }))
 
+const notify = vi.hoisted(() => vi.fn())
+vi.mock('../../utils/toastUndo', () => ({ useUndoToast: () => notify }))
+
 const onReviewDuplicates = vi.fn()
 
 function renderBar() {

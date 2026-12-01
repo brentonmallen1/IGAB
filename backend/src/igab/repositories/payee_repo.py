@@ -7,7 +7,7 @@ from rapidfuzz import fuzz
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import selectinload
 
-from igab.db.models import Category, Payee, Transaction
+from igab.db.models import Category, Payee, ScheduledTransaction, Transaction
 from igab.domain.exceptions import InvariantViolation
 from igab.domain.payee_names import distinctive_key, pattern_matches, similarity_key
 from igab.repositories.base import BaseRepository
@@ -98,9 +98,28 @@ class PayeeRepository(BaseRepository[Payee]):
 
     async def get_all_with_counts(
         self, budget_id: uuid.UUID
-    ) -> list[tuple[Payee, int, datetime.date | None]]:
-        """All payees with their transaction count and most recent transaction
-        date, in a single grouped query (the count used to be an N+1 loop)."""
+    ) -> list[tuple[Payee, int, datetime.date | None, int]]:
+        """All payees with their transaction count, most recent transaction
+        date and scheduled-transaction count, in a single grouped query (the
+        count used to be an N+1 loop).
+
+        The schedule count is what "this payee is unused" was missing: a
+        payee with no transactions yet may be the one next month's rent posts
+        under, and a list sorted by transaction count offers it for deletion
+        alongside the genuine leftovers.
+        """
+        scheduled = (
+            select(
+                ScheduledTransaction.payee_id.label("payee_id"),
+                func.count(ScheduledTransaction.id).label("scheduled_count"),
+            )
+            .where(
+                ScheduledTransaction.budget_id == budget_id,
+                ScheduledTransaction.is_deleted == False,  # noqa: E712
+            )
+            .group_by(ScheduledTransaction.payee_id)
+            .subquery()
+        )
         stats = (
             select(
                 Transaction.payee_id.label("payee_id"),
@@ -115,13 +134,22 @@ class PayeeRepository(BaseRepository[Payee]):
             .subquery()
         )
         result = await self.session.execute(
-            select(Payee, func.coalesce(stats.c.txn_count, 0), stats.c.last_used)
+            select(
+                Payee,
+                func.coalesce(stats.c.txn_count, 0),
+                stats.c.last_used,
+                func.coalesce(scheduled.c.scheduled_count, 0),
+            )
             .options(selectinload(Payee.tags))
             .outerjoin(stats, stats.c.payee_id == Payee.id)
+            .outerjoin(scheduled, scheduled.c.payee_id == Payee.id)
             .where(Payee.budget_id == budget_id, Payee.is_deleted == False)  # noqa: E712
             .order_by(Payee.name)
         )
-        return [(payee, count, last_used) for payee, count, last_used in result.all()]
+        return [
+            (payee, count, last_used, scheduled_count)
+            for payee, count, last_used, scheduled_count in result.all()
+        ]
 
     async def get_with_tags(self, payee_id: uuid.UUID) -> Payee | None:
         """Fetch one payee with tags eagerly loaded, for response serialization
@@ -357,7 +385,7 @@ class PayeeRepository(BaseRepository[Payee]):
         # Exclude transfer payees
         payees_with_counts = [
             (p, c)
-            for p, c, _last_used in await self.get_all_with_counts(budget_id)
+            for p, c, _last_used, _scheduled in await self.get_all_with_counts(budget_id)
             if p.transfer_account_id is None
         ]
 

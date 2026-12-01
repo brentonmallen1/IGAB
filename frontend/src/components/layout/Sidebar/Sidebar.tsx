@@ -3,14 +3,9 @@ import { useState } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import {
   UserCircle2,
-  LayoutDashboard,
   List,
   Wallet,
   Settings,
-  Upload,
-  BarChart2,
-  CalendarClock,
-  Users,
   ChevronLeft,
   PanelLeftClose,
   PanelLeftOpen,
@@ -19,15 +14,13 @@ import {
   Link2,
   PenLine,
   RefreshCw,
-  Sparkles,
-  Server,
-  History,
-  Compass,
-  Heart,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useAccounts } from '../../../api/accounts'
 import { AIActivityNavBadge } from '../../ai/AIActivityNavBadge'
+import { SIDEBAR_NAV, navDestinations, type NavId } from '../navDestinations'
+import { SidebarPageSwitcher } from './SidebarPageSwitcher'
+import { useScrolledPast } from './useScrolledPast'
 import { useAccountTypes } from '../../../api/accountTypes'
 import {
   SIDEBAR_SECTION_IDS,
@@ -74,6 +67,11 @@ import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH } from './sidebarWidth'
 import { SidebarAccountRow } from './SidebarAccountRow'
 import { SidebarGroupHeader } from './SidebarGroupHeader'
 import { AttentionDot } from '../../common/AttentionDot/AttentionDot'
+
+/** Height of the sidebar's pinned top row, as the nav observer's inset. An
+ *  approximation is enough: it only decides the scroll offset at which the
+ *  switcher takes over, a few pixels either way. */
+const PINNED_ROW_PX = 48
 
 export function Sidebar() {
   const budgetId = useAppStore((s) => s.currentBudgetId)
@@ -222,7 +220,38 @@ export function Sidebar() {
   }
 
   const collapsed = sidebarCollapsed
+
+  // What a destination wears beside its name. Keyed by destination rather
+  // than written into the nav's markup, so anything else that lists the nav
+  // draws the same dots.
+  function navBadge(id: NavId) {
+    if (id === 'ai-activity') return <AIActivityNavBadge />
+    if (id !== 'system') return null
+    if (syncFault) {
+      return (
+        <span
+          className="count-badge count-badge--dot count-badge--warning"
+          title="A bank connection needs attention — see System → Sync Logs"
+        />
+      )
+    }
+    if (updateAvailable) {
+      return (
+        <span
+          className="count-badge count-badge--dot count-badge--accent"
+          title="Update available — see System → Updates"
+        />
+      )
+    }
+    return null
+  }
   const isFolded = (groupId: string) => collapsedGroups.has(groupId)
+
+  const destinations = navDestinations(SIDEBAR_NAV, { wishlist: wishlistOn })
+  // The top row is pinned; once the nav has gone under it, the row stands in
+  // for the nav. PINNED_ROW_PX is that row's height, so "gone" means hidden
+  // behind it rather than merely past the scroller's edge.
+  const { ref: navRef, past: navGone } = useScrolledPast<HTMLElement>(PINNED_ROW_PX)
 
   return (
     <aside
@@ -244,8 +273,17 @@ export function Sidebar() {
         />
       )}
       <div className="sidebar__scroll">
-        <div className="sidebar__logo">
-          {!collapsed && <span className="sidebar__logo-text">IGAB</span>}
+        <div className={`sidebar__logo ${navGone ? 'sidebar__logo--over' : ''}`}>
+          {navGone ? (
+            <SidebarPageSwitcher
+              destinations={destinations}
+              pathname={pathname}
+              collapsed={collapsed}
+              onNavigate={(path) => navigate(path)}
+            />
+          ) : (
+            !collapsed && <span className="sidebar__logo-text">IGAB</span>
+          )}
           <button
             className="sidebar__collapse-btn"
             onClick={toggleSidebarCollapsed}
@@ -263,122 +301,20 @@ export function Sidebar() {
           </button>
         )}
 
-        <nav className="sidebar__nav">
-          <NavLink
-            to="/budget"
-            className={({ isActive }) => `sidebar__nav-item ${isActive ? 'active' : ''}`}
-            title="Budget"
-            aria-label="Budget"
-          >
-            <LayoutDashboard size={16} />
-            {!collapsed && <span>Budget</span>}
-          </NavLink>
-          <NavLink
-            to="/reports"
-            className={({ isActive }) => `sidebar__nav-item ${isActive ? 'active' : ''}`}
-            title="Reports"
-            aria-label="Reports"
-          >
-            <BarChart2 size={16} />
-            {!collapsed && <span>Reports</span>}
-          </NavLink>
-          <NavLink
-            to="/guide"
-            className={({ isActive }) => `sidebar__nav-item ${isActive ? 'active' : ''}`}
-            title="Guide"
-            aria-label="Guide"
-          >
-            <Compass size={16} />
-            {!collapsed && <span>Guide</span>}
-          </NavLink>
-          {wishlistOn && (
+        <nav className="sidebar__nav" ref={navRef}>
+          {destinations.map((dest) => (
             <NavLink
-              to="/wishlist"
+              key={dest.id}
+              to={dest.path}
               className={({ isActive }) => `sidebar__nav-item ${isActive ? 'active' : ''}`}
-              title="Wishlist"
-              aria-label="Wishlist"
+              title={dest.label}
+              aria-label={dest.label}
             >
-              <Heart size={16} />
-              {!collapsed && <span>Wishlist</span>}
+              <dest.icon size={16} />
+              {!collapsed && <span>{dest.label}</span>}
+              {navBadge(dest.id)}
             </NavLink>
-          )}
-          <NavLink
-            to="/scheduled"
-            className={({ isActive }) => `sidebar__nav-item ${isActive ? 'active' : ''}`}
-            title="Scheduled"
-            aria-label="Scheduled"
-          >
-            <CalendarClock size={16} />
-            {!collapsed && <span>Scheduled</span>}
-          </NavLink>
-          <NavLink
-            to="/payees"
-            className={({ isActive }) => `sidebar__nav-item ${isActive ? 'active' : ''}`}
-            title="Payees"
-            aria-label="Payees"
-          >
-            <Users size={16} />
-            {!collapsed && <span>Payees</span>}
-          </NavLink>
-          <NavLink
-            to="/ai-activity"
-            className={({ isActive }) => `sidebar__nav-item ${isActive ? 'active' : ''}`}
-            title="AI Activity"
-            aria-label="AI Activity"
-          >
-            <Sparkles size={16} />
-            {!collapsed && <span>AI Activity</span>}
-            <AIActivityNavBadge />
-          </NavLink>
-          <NavLink
-            to="/activity"
-            className={({ isActive }) => `sidebar__nav-item ${isActive ? 'active' : ''}`}
-            title="Activity"
-            aria-label="Activity"
-          >
-            <History size={16} />
-            {!collapsed && <span>Activity</span>}
-          </NavLink>
-          <NavLink
-            to="/import"
-            className={({ isActive }) => `sidebar__nav-item ${isActive ? 'active' : ''}`}
-            title="Import"
-            aria-label="Import"
-          >
-            <Upload size={16} />
-            {!collapsed && <span>Import</span>}
-          </NavLink>
-          <NavLink
-            to="/settings"
-            className={({ isActive }) => `sidebar__nav-item ${isActive ? 'active' : ''}`}
-            title="Settings"
-            aria-label="Settings"
-          >
-            <Settings size={16} />
-            {!collapsed && <span>Settings</span>}
-          </NavLink>
-          <NavLink
-            to="/system"
-            className={({ isActive }) => `sidebar__nav-item ${isActive ? 'active' : ''}`}
-            title="System"
-            aria-label="System"
-          >
-            <Server size={16} />
-            {!collapsed && <span>System</span>}
-            {syncFault ? (
-              <span
-                className="count-badge count-badge--dot count-badge--warning"
-                title="A bank connection needs attention — see System → Sync Logs"
-              />
-            ) : (
-              updateAvailable && (
-                <span
-                  className="count-badge count-badge--dot count-badge--accent"
-                  title="Update available — see System → Updates"
-                />
-              )
-            )}
-          </NavLink>
+          ))}
           {me && (
             <div className="sidebar__whoami" title={`Signed in as ${me.display_name || me.email}`}>
               <UserCircle2 size={16} />

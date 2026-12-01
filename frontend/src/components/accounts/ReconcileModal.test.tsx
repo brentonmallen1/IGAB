@@ -16,6 +16,12 @@ const ui = vi.hoisted(() => ({
 }))
 vi.mock('../../stores/uiStore', () => ({ useUIStore: () => ui }))
 let inReviewCount = 0
+const finishReconciliation = vi.hoisted(() =>
+  vi.fn(
+    (_params: { statement_balance: number; adjustment_transaction_id: string | null }) =>
+      Promise.resolve({}) as Promise<unknown>
+  )
+)
 vi.mock('../../api/reconciliation', () => ({
   useReconciliationStatus: () => ({
     data: {
@@ -25,7 +31,10 @@ vi.mock('../../api/reconciliation', () => ({
       in_review_count: inReviewCount,
     },
   }),
+  useFinishReconciliation: () => ({ mutateAsync: finishReconciliation, isPending: false }),
 }))
+const notify = vi.hoisted(() => vi.fn())
+vi.mock('../../utils/toastUndo', () => ({ useUndoToast: () => notify }))
 
 const onReviewDuplicates = vi.fn()
 
@@ -36,6 +45,9 @@ beforeEach(async () => {
   ui.setReconcileStatementBalance.mockClear()
   ui.cancelReconciliation.mockClear()
   onReviewDuplicates.mockClear()
+  finishReconciliation.mockClear()
+  finishReconciliation.mockImplementation(() => Promise.resolve({}))
+  notify.mockClear()
   inReviewCount = 0
 })
 
@@ -55,12 +67,39 @@ async function answerNo() {
 }
 
 describe('ReconcileModal', () => {
-  it('takes the cleared balance on Yes', async () => {
+  it('finishes on Yes, at the cleared balance, without a second confirmation', async () => {
+    // Yes used to hand over to the status bar with the difference already at
+    // zero, whose only button then asked "Finish reconciling".
     renderModal()
     const yes = screen.getByRole('button', { name: 'Yes' })
     expect(yes).toHaveClass('dialog-btn', 'dialog-btn--primary')
     await userEvent.click(yes)
-    expect(ui.setReconcileStatementBalance).toHaveBeenCalledWith(1250)
+    expect(finishReconciliation).toHaveBeenCalledWith({
+      statement_balance: 1250,
+      adjustment_transaction_id: null,
+    })
+    expect(ui.cancelReconciliation).toHaveBeenCalledTimes(1)
+    // Never through the bar: no statement balance is set for it to pick up.
+    expect(ui.setReconcileStatementBalance).not.toHaveBeenCalled()
+  })
+
+  it('offers to take the finish back, since nothing asked twice', async () => {
+    renderModal()
+    await userEvent.click(screen.getByRole('button', { name: 'Yes' }))
+    expect(notify).toHaveBeenCalledWith('Reconciled', 'latest')
+  })
+
+  it('stays open and says why when the server refuses', async () => {
+    finishReconciliation.mockRejectedValueOnce({
+      response: { data: { detail: 'A possible duplicate is waiting in review' } },
+    })
+    renderModal()
+    await userEvent.click(screen.getByRole('button', { name: 'Yes' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'A possible duplicate is waiting in review'
+    )
+    expect(ui.cancelReconciliation).not.toHaveBeenCalled()
+    expect(notify).not.toHaveBeenCalled()
   })
 
   it('asks for the bank balance in a labelled shared field', async () => {
@@ -118,6 +157,16 @@ describe('ReconcileModal with duplicates waiting in review', () => {
     ).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Review it' }))
     expect(onReviewDuplicates).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not finish on Yes while one is waiting, and says what to settle', async () => {
+    inReviewCount = 2
+    renderModal()
+    const yes = screen.getByRole('button', { name: 'Yes' })
+    expect(yes).toBeEnabled()
+    await userEvent.click(yes)
+    expect(finishReconciliation).not.toHaveBeenCalled()
+    expect(screen.getByRole('alert')).toHaveTextContent('Settle the possible duplicates first')
   })
 
   it('counts several in the plural', () => {

@@ -5,6 +5,7 @@ import {
   sectionOpen,
   shouldDropSearch,
   shouldPageForHighlight,
+  shouldSelectOnArrival,
   upcomingOpen,
 } from './highlightReveal'
 
@@ -141,5 +142,36 @@ describe('upcomingOpen', () => {
     // Opened on the phone; folded on the desktop. Neither reads the other.
     expect(upcomingOpen(new Set(['upcoming']), true, true)).toBe(true)
     expect(upcomingOpen(new Set(['upcoming']), true, false)).toBe(false)
+  })
+})
+
+describe('shouldSelectOnArrival', () => {
+  const arrived = { highlightId: 't1', isLoaded: true, isMobile: false, alreadySelectedFor: null }
+
+  it('selects the row it was sent to once the row is loaded', () => {
+    expect(shouldSelectOnArrival(arrived)).toBe(true)
+  })
+
+  it('waits for the row: an action bar for a row nobody can see is worse than none', () => {
+    expect(shouldSelectOnArrival({ ...arrived, isLoaded: false })).toBe(false)
+  })
+
+  it('does nothing when nobody was sent anywhere', () => {
+    expect(shouldSelectOnArrival({ ...arrived, highlightId: null })).toBe(false)
+    expect(shouldSelectOnArrival({ ...arrived, highlightId: undefined })).toBe(false)
+  })
+
+  it('leaves a phone alone, where a selection would make the next tap a deselect', () => {
+    expect(shouldSelectOnArrival({ ...arrived, isMobile: true })).toBe(false)
+  })
+
+  it('selects once per arrival, so clicking away does not re-select it', () => {
+    expect(shouldSelectOnArrival({ ...arrived, alreadySelectedFor: 't1' })).toBe(false)
+  })
+
+  it('selects again for a different row', () => {
+    expect(shouldSelectOnArrival({ ...arrived, highlightId: 't2', alreadySelectedFor: 't1' })).toBe(
+      true
+    )
   })
 })

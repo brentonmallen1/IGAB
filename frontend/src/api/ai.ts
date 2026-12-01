@@ -105,8 +105,8 @@ export function useSuggestCategory(budgetId: string) {
   })
 }
 
-/** Candidate match patterns for a set of raw names, most specific first.
- *  Empty when the model produced nothing that matches every name. */
+/** Candidate match patterns for a set of raw names, best first as the server
+ *  ranked them. Empty when nothing proposed matched even one name. */
 export function useSuggestRegex(budgetId: string) {
   return useMutation({
     mutationFn: (names: string[]) =>

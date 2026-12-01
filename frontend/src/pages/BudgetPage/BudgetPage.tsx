@@ -1,6 +1,8 @@
 import { Link } from 'react-router-dom'
 import { useRef, useState } from 'react'
-import { Archive, FolderInput, Trash2 } from 'lucide-react'
+import { Archive, FolderInput, List, Trash2 } from 'lucide-react'
+import { TransactionsPeekModal } from '../../components/budget/TransactionsPeekModal/TransactionsPeekModal'
+import { TransactionEditor } from '../../components/transactions/TransactionEditor/TransactionEditor'
 import { BudgetTable } from '../../components/budget/BudgetTable/BudgetTable'
 import { CategoryInspector } from '../../components/budget/CategoryInspector/CategoryInspector'
 import { CategoryMobileActions } from '../../components/budget/CategoryInspector/CategoryMobileActions'
@@ -53,6 +55,7 @@ export function BudgetPage() {
   useDeselectOnOutsidePointer(selectedCategoryIds.size > 0, clearCategorySelection)
   const activeModal = useUIStore((s) => s.activeModal)
   const closeModal = useUIStore((s) => s.closeModal)
+  const openModal = useUIStore((s) => s.openModal)
   const mobileInspectorOpen = useUIStore((s) => s.mobileInspectorOpen)
   const closeMobileInspector = useUIStore((s) => s.closeMobileInspector)
   const multiMonthOpen = useUIStore((s) => s.multiMonthOpen)
@@ -89,6 +92,14 @@ export function BudgetPage() {
 
   const [newName, setNewName] = useState('')
   const [moveMenuOpen, setMoveMenuOpen] = useState(false)
+  // One mount of a category's transactions for the whole page. Each row used
+  // to carry its own, which nothing but that row's Activity figure could
+  // open — and on a phone that figure is a sliver, or absent in Dense rows.
+  const [addTxnCategoryId, setAddTxnCategoryId] = useState<string | null>(null)
+  const activityCategory =
+    activeModal?.kind === 'category-activity'
+      ? (categories.find((c) => c.id === activeModal.editingId) ?? null)
+      : null
   const moveRef = useRef<HTMLButtonElement>(null)
 
   // Auto-select first budget if none selected
@@ -246,6 +257,15 @@ export function BudgetPage() {
           label={`${selectedCount} categor${selectedCount !== 1 ? 'ies' : 'y'} selected`}
           onClose={clearCategorySelection}
         >
+          {selectedCount === 1 && (
+            <FloatingSelectionBar.Button
+              onClick={() => openModal('category-activity', [...selectedCategoryIds][0])}
+              title="View this category's transactions"
+            >
+              <List size={14} />
+              Activity
+            </FloatingSelectionBar.Button>
+          )}
           <button ref={moveRef} className="fsb__btn" onClick={() => setMoveMenuOpen(true)}>
             <FolderInput size={14} />
             Move to Group
@@ -297,6 +317,30 @@ export function BudgetPage() {
       )}
       {activeModal?.kind === 'manage-filters' && (
         <ManageFiltersModal budgetId={budgetId} onClose={closeModal} />
+      )}
+      {activityCategory && (
+        <TransactionsPeekModal
+          budgetId={budgetId}
+          scope={{
+            kind: 'category',
+            categoryId: activityCategory.id,
+            categoryName: activityCategory.name,
+            month,
+          }}
+          onClose={closeModal}
+          onAddTransaction={() => {
+            closeModal()
+            setAddTxnCategoryId(activityCategory.id)
+          }}
+        />
+      )}
+      {addTxnCategoryId && (
+        <TransactionEditor
+          budgetId={budgetId}
+          transaction={null}
+          initialCategoryId={addTxnCategoryId}
+          onClose={() => setAddTxnCategoryId(null)}
+        />
       )}
       {!isMobile && multiMonthOpen && <MultiMonthSheet budgetId={budgetId} />}
       {deleteModal}

@@ -128,6 +128,10 @@ export type ModalKind =
   | 'manage-views'
   | 'filter'
   | 'manage-filters'
+  /** One category's transactions, from the budget; `editingId` is the
+   *  category. Mounted once by BudgetPage — the grid's Activity figure, the
+   *  inspector's Spending line and the selection bar all open this one. */
+  | 'category-activity'
 
 export interface ActiveModal {
   kind: ModalKind

@@ -82,6 +82,20 @@ export async function refreshAccessToken(): Promise<string | null> {
 /** The base URL every request goes to, for callers that bypass axios. */
 export const API_BASE_URL = BASE_URL
 
+/** How pydantic labels a message raised by a hand-written validator. */
+const VALIDATOR_LABEL = 'Value error, '
+
+/** The first message in a 422's list that one of our validators wrote. */
+function validatorMessage(items: unknown[]): string | null {
+  for (const item of items) {
+    const msg = (item as { msg?: unknown } | null)?.msg
+    if (typeof msg === 'string' && msg.startsWith(VALIDATOR_LABEL)) {
+      return msg.slice(VALIDATOR_LABEL.length) || null
+    }
+  }
+  return null
+}
+
 /**
  * Human-readable message from an API error.
  *
@@ -90,10 +104,20 @@ export const API_BASE_URL = BASE_URL
  * returns the existing transaction id) sends an object instead. Reading
  * `detail` blindly then renders "[object Object]" at the user. Every call site
  * used to do its own unchecked cast; this is the one place that has to know.
+ *
+ * The third shape is a failed request-body validation: a 422 whose `detail`
+ * is a list of `{loc, msg, type}`. Most of those are the schema talking to a
+ * programmer ("Field required", "Input should be a valid number") and are
+ * right to fall back. One kind is not: a message one of our own validators
+ * raised, which pydantic labels "Value error, …". Those were written for the
+ * person — "Invalid regular expression: bad escape \\p at position 0" for a
+ * match pattern the browser accepts and Python does not — and falling back
+ * replaced the one thing the server knew with "Could not save".
  */
 export function apiErrorMessage(err: unknown, fallback: string): string {
   const detail = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail
   if (typeof detail === 'string' && detail) return detail
+  if (Array.isArray(detail)) return validatorMessage(detail) ?? fallback
   if (detail && typeof detail === 'object') {
     const message = (detail as { message?: unknown }).message
     if (typeof message === 'string' && message) return message

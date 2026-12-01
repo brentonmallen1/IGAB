@@ -44,12 +44,93 @@
   overscroll-behavior: contain;
 }
 
+/* Pinned: the collapse button lives here, and it used to scroll away with
+   the nav under a long accounts list. Paints the sidebar's own background —
+   not a surface token — so the list passes behind it in every theme. */
 .sidebar__logo {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+  background-color: var(--sidebar-bg);
+  /* Never shrink: the scroller is a flex column, and a long accounts list
+     squeezed this row to its content — the switcher jammed against the top
+     edge and, collapsed, the expand button pushed off it. */
+  flex-shrink: 0;
   padding: var(--spacing-md) var(--spacing-md) var(--spacing-sm);
   border-bottom: 1px solid var(--sidebar-hairline);
   display: flex;
   align-items: center;
   gap: var(--spacing-sm);
+}
+
+/* The nav has gone under it: the row now stands in for the nav, and the
+   shadow says the list is passing behind. */
+.sidebar__logo--over {
+  box-shadow: var(--elevation-stuck, var(--shadow-sm));
+}
+
+/* The page switcher that replaces the wordmark — see SidebarPageSwitcher. */
+.sidebar-switcher {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  border: 1px solid var(--sidebar-hairline);
+  border-radius: var(--border-radius-sm);
+  overflow: hidden;
+}
+
+.sidebar-switcher--open {
+  border-color: var(--color-accent);
+}
+
+.sidebar-switcher__go,
+.sidebar-switcher__menu {
+  display: flex;
+  align-items: center;
+  height: 28px;
+  color: var(--sidebar-text-primary);
+  transition: background-color var(--transition-fast);
+}
+
+.sidebar-switcher__go {
+  flex: 1;
+  min-width: 0;
+  gap: var(--spacing-sm);
+  padding: 0 var(--spacing-sm);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  text-align: left;
+}
+
+.sidebar-switcher__go span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebar-switcher__menu {
+  justify-content: center;
+  width: 28px;
+  flex-shrink: 0;
+  border-left: 1px solid var(--sidebar-hairline);
+  color: var(--sidebar-text-secondary);
+}
+
+.sidebar-switcher__go:hover,
+.sidebar-switcher__menu:hover {
+  background-color: var(--sidebar-hover);
+  color: var(--sidebar-text-primary);
+}
+
+/* Collapsed: one icon, under the expand button. */
+.sidebar-switcher--rail {
+  flex: none;
+}
+
+.sidebar-switcher--rail .sidebar-switcher__menu {
+  width: 34px;
+  border-left: 0;
+  color: var(--sidebar-text-primary);
 }
 
 .sidebar__logo-text {
@@ -573,6 +654,9 @@ button.sidebar__group-label:hover {
 }
 
 .sidebar--collapsed .sidebar__logo {
+  /* Expand above, the page menu below it when the nav has scrolled away. */
+  flex-direction: column-reverse;
+  gap: var(--spacing-xs);
   justify-content: center;
   padding: var(--spacing-md) var(--spacing-xs) var(--spacing-sm);
 }
@@ -611,4 +695,10 @@ button.sidebar__group-label:hover {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* In the collapsed rail the top row stacks, so the collapse button's
+   push-to-the-right margin would shove it off centre. */
+.sidebar--collapsed .sidebar__collapse-btn {
+  margin-left: 0;
 }

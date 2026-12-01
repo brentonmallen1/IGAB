@@ -1,13 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiClient } from './client'
-import type { Payee } from '../types'
+import type { BulkActionResult, Payee } from '../types'
 import { ROOT } from './queryKeys'
+import { reportBulkFailures } from './reportBulkFailures'
 import { fromCents } from '../utils/money'
 
 export interface PayeeWithCount extends Payee {
   transaction_count: number
   /** ISO date of the payee's most recent transaction, null if never used */
   last_used: string | null
+  /** Live scheduled transactions naming this payee. Served — a payee with no
+   *  transactions yet may be the one a schedule is about to post under, and
+   *  the client has no other way to know (`get_all_with_counts`). */
+  scheduled_count: number
 }
 
 export interface NearbyPayee {
@@ -104,6 +109,28 @@ export function useDeletePayee(budgetId: string | null) {
   return useMutation({
     mutationFn: (id: string) => apiClient.delete(`/payees/${id}`),
     onSuccess: () => {
+      qc.invalidateQueries({ queryKey: [ROOT.payees, budgetId] })
+      qc.invalidateQueries({ queryKey: [ROOT.transactions] })
+    },
+  })
+}
+
+/**
+ * Delete several payees as one undoable step. The result carries the
+ * change-log batch for the toast's Undo, and each payee the server would not
+ * delete (a transfer payee, one already gone) is reported, not swallowed.
+ */
+export function useBulkDeletePayees(budgetId: string | null) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (payeeIds: string[]) => {
+      const { data } = await apiClient.post<BulkActionResult>(`/${budgetId}/payees/bulk-delete`, {
+        payee_ids: payeeIds,
+      })
+      return data
+    },
+    onSuccess: (result) => {
+      reportBulkFailures(result, 'deleted')
       qc.invalidateQueries({ queryKey: [ROOT.payees, budgetId] })
       qc.invalidateQueries({ queryKey: [ROOT.transactions] })
     },

@@ -160,6 +160,41 @@
   color: var(--text-secondary);
 }
 
+/* The Spending row as a button: the same row, plus a border that says it
+   can be pressed and a tap target a thumb can hit. */
+.inspector-breakdown__row--link {
+  width: calc(100% + var(--spacing-sm) * 2);
+  margin: 0 calc(var(--spacing-sm) * -1);
+  padding: var(--spacing-xs) var(--spacing-sm);
+  min-height: 32px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--border-radius-sm);
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color var(--transition-fast);
+}
+
+.inspector-breakdown__row--link:hover {
+  border-color: var(--color-accent);
+}
+
+.inspector-breakdown__link-figure {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-xs);
+}
+
+.inspector-breakdown__link-figure svg {
+  color: var(--color-accent);
+}
+
+@media (max-width: 768px) {
+  .inspector-breakdown__row--link {
+    min-height: var(--tap-min);
+  }
+}
+
 .inspector-breakdown__total {
   display: flex;
   justify-content: space-between;

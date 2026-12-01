@@ -115,3 +115,33 @@ class TestBoundaries:
         assert await svc.suggest_regex(BUDGET, []) == []
         assert await svc.suggest_regex(BUDGET, ["", "   "]) == []
         svc._client.assert_not_called()  # type: ignore[union-attr]
+
+
+class TestItDoesNotThink:
+    """A minute's wait for a non-answer: with thinking on, a reasoning model
+    ran into the deadline, its cut-off reply did not parse, and the derived
+    patterns were served anyway — after sixty seconds instead of at once."""
+
+    async def _call(self, capabilities: list[str] | None, thinking_setting: str | None):
+        svc = make_service('{"patterns": ["^ACH DEPOSIT PAYROLL "]}')
+        svc.settings.get = AsyncMock(  # type: ignore[method-assign]
+            side_effect=lambda key: thinking_setting if key == "ai_thinking" else None
+        )
+        svc._capabilities = AsyncMock(return_value=capabilities)  # type: ignore[method-assign]
+        await svc.suggest_regex(BUDGET, NAMES)
+        client = await svc._client()
+        return client.generate.call_args.kwargs
+
+    async def test_a_thinking_model_is_told_not_to_whatever_the_setting_says(self):
+        for setting in (None, "auto", "on"):
+            kwargs = await self._call(["completion", "thinking"], setting)
+            assert kwargs["think"] is False, setting
+
+    async def test_a_model_that_cannot_think_is_not_sent_the_field(self):
+        # Older servers reject it.
+        assert (await self._call(["completion"], "on"))["think"] is None
+
+    async def test_the_answer_is_capped_and_deterministic(self):
+        options = (await self._call(["completion", "thinking"], "on"))["options"]
+        assert options["num_predict"] == 400
+        assert options["temperature"] == 0

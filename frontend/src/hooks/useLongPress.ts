@@ -62,12 +62,16 @@ export function useLongPress(onLongPress: () => void, onClick?: (e: MouseEvent) 
       startPosRef.current = null
       triggeredRef.current = false
     },
-    onClick: (e: MouseEvent) => {
-      if (triggeredRef.current) {
-        triggeredRef.current = false
-        return
-      }
-      onClick?.(e)
+    // The click that follows a hold is swallowed on the way DOWN, so it never
+    // reaches a control inside the element. Suppressing it in the bubbling
+    // onClick was too late: a category's Assigned figure is its own button,
+    // and a hold that landed on it selected the row AND opened the editor.
+    onClickCapture: (e: MouseEvent) => {
+      if (!triggeredRef.current) return
+      triggeredRef.current = false
+      e.stopPropagation()
+      e.preventDefault()
     },
+    onClick: (e: MouseEvent) => onClick?.(e),
   }
 }

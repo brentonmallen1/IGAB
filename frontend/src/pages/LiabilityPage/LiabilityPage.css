@@ -70,7 +70,15 @@
   color: var(--color-accent);
 }
 
+/* Worn by a <button> and by the register <Link>: the link sat beside
+   "Update balance" as bare accent text, and nobody took it for something to
+   press. The flex and the decoration reset are what an anchor needs to draw
+   the same box a button does. */
 .liability-page__action {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-xs);
+  text-decoration: none;
   padding: 4px var(--spacing-md);
   border: 1px solid var(--border-color);
   border-radius: var(--border-radius-sm);

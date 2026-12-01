@@ -16,6 +16,7 @@ from igab.api.v1.schemas.transaction import (
     BulkClearedUpdate,
     BulkDelete,
     BulkItemFailure,
+    BulkPayeeDelete,
     CategoryGuessResponse,
     ConvertToSplitRequest,
     DeleteTransactionResult,
@@ -40,7 +41,7 @@ from igab.api.v1.schemas.transaction import (
     TransactionUpdate,
     TransactionUpdateResponse,
 )
-from igab.db.models import Category, Transaction
+from igab.db.models import Category, Payee, Transaction
 from igab.dependencies import (
     AccountAccess,
     BudgetAccess,
@@ -804,8 +805,9 @@ async def list_payees(
             **PayeeResponse.model_validate(p).model_dump(),
             transaction_count=count,
             last_used=last_used,
+            scheduled_count=scheduled_count,
         )
-        for p, count, last_used in rows
+        for p, count, last_used, scheduled_count in rows
     ]
 
 
@@ -964,6 +966,29 @@ async def update_payee(
     return PayeeResponse.model_validate(await payee_repo.get_with_tags(payee_id))
 
 
+async def _delete_payee(
+    payee_repo: PayeeRepository, recorder: ChangeRecorder, payee: Payee
+) -> None:
+    """Delete one payee and record it — the one way either endpoint does.
+
+    A transfer payee is refused. It is not a name somebody chose: it is how a
+    transfer's other account is written on the row, and the account owns it.
+    The Payees page never lists one, so this only ever answers a request made
+    by hand.
+    """
+    if payee.transfer_account_id is not None:
+        raise InvariantViolation("A transfer payee belongs to its account and cannot be deleted")
+    before = snapshot("payee", payee)
+    await payee_repo.delete(payee.id)
+    await recorder.record(
+        budget_id=payee.budget_id,
+        entity_type="payee",
+        entity_id=payee.id,
+        action="delete",
+        before=before,
+    )
+
+
 @router.delete("/payees/{payee_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_payee(
     payee_id: PayeeAccess,
@@ -972,15 +997,43 @@ async def delete_payee(
     recorder: Annotated[ChangeRecorder, Depends(get_change_recorder)],
 ) -> None:
     payee = await payee_repo.get_or_raise(payee_id)
-    before = snapshot("payee", payee)
-    await payee_repo.delete(payee_id)
-    await recorder.record(
-        budget_id=payee.budget_id,
-        entity_type="payee",
-        entity_id=payee_id,
-        action="delete",
-        before=before,
-    )
+    try:
+        await _delete_payee(payee_repo, recorder, payee)
+    except InvariantViolation as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
+
+
+@router.post("/{budget_id}/payees/bulk-delete", response_model=BulkActionResult)
+async def bulk_delete_payees(
+    budget_id: BudgetAccess,
+    body: BulkPayeeDelete,
+    current_user: CurrentUser,
+    payee_repo: Annotated[PayeeRepository, Depends(get_payee_repo)],
+    recorder: Annotated[ChangeRecorder, Depends(get_change_recorder)],
+) -> BulkActionResult:
+    """Delete several payees as one undoable step.
+
+    Clearing out the payees nothing uses was a delete and a confirm per row.
+    Everything recorded here shares one change-log batch, so one Undo brings
+    all of them back; each refusal is reported rather than failing the rest,
+    the same contract as the transaction bulk actions.
+    """
+    updated: list[uuid.UUID] = []
+    failed: list[BulkItemFailure] = []
+    with recorder.batch() as batch_id:
+        for payee_id in dict.fromkeys(body.payee_ids):
+            payee = await payee_repo.get(payee_id)
+            # Another budget's payee is "not found" here, never "forbidden":
+            # the id came in a body, so nothing has checked it belongs.
+            if payee is None or payee.budget_id != budget_id:
+                failed.append(BulkItemFailure(id=payee_id, reason="Payee not found"))
+                continue
+            try:
+                await _delete_payee(payee_repo, recorder, payee)
+                updated.append(payee_id)
+            except InvariantViolation as e:
+                failed.append(BulkItemFailure(id=payee_id, reason=str(e)))
+    return BulkActionResult(updated=updated, failed=failed, batch_id=batch_id if updated else None)
 
 
 @router.post("/payees/{payee_id}/merge", response_model=PayeeMergeResult)

@@ -34,6 +34,7 @@ export function CategoryInspector({ budgetId, forceOpen = false }: Props) {
   const categoryInspectorOpen = useUIStore((s) => s.categoryInspectorOpen)
   const setCategoryInspectorOpen = useUIStore((s) => s.setCategoryInspectorOpen)
   const clearCategorySelection = useUIStore((s) => s.clearCategorySelection)
+  const openModal = useUIStore((s) => s.openModal)
 
   const { data: budgetMonth } = useBudgetMonth(budgetId, month)
   const { data: prevBudgetMonth } = useBudgetMonth(budgetId, addMonths(month, -1))
@@ -153,7 +154,15 @@ export function CategoryInspector({ budgetId, forceOpen = false }: Props) {
               <MonthSummary budgetId={budgetId} categories={categories ?? []} />
             ) : (
               <>
-                <AvailableBreakdown balances={selectedBalances} prevBalances={prevBalances} />
+                <AvailableBreakdown
+                  balances={selectedBalances}
+                  prevBalances={prevBalances}
+                  onOpenActivity={
+                    isSingle && singleCategory
+                      ? () => openModal('category-activity', singleCategory.id)
+                      : undefined
+                  }
+                />
 
                 {isSingle && singleCategory && (
                   <ClassificationSection categoryId={singleCategory.id} />

@@ -96,6 +96,34 @@ describe('useLongPress', () => {
     expect(onLong).not.toHaveBeenCalled()
   })
 
+  it('a hold on a control inside the element does not press that control', () => {
+    // CategoryRow: a hold on the Assigned figure (its own button) selected the
+    // row and also opened the amount editor.
+    const onInner = vi.fn()
+    function WithButton() {
+      const handlers = useLongPress(onLong, onTap)
+      return (
+        <div {...handlers}>
+          <button onClick={onInner}>Assigned</button>
+        </div>
+      )
+    }
+    render(<WithButton />)
+    const btn = screen.getByRole('button', { name: 'Assigned' })
+    touch(btn, 'touchStart')
+    act(() => vi.advanceTimersByTime(600))
+    touch(btn, 'touchEnd')
+    fireEvent.click(btn)
+    expect(onLong).toHaveBeenCalledTimes(1)
+    expect(onInner).not.toHaveBeenCalled()
+    expect(onTap).not.toHaveBeenCalled()
+    // A plain tap on it still presses it.
+    touch(btn, 'touchStart')
+    touch(btn, 'touchEnd')
+    fireEvent.click(btn)
+    expect(onInner).toHaveBeenCalledTimes(1)
+  })
+
   it('a tap after a completed long-press-with-click works', () => {
     const el = probe()
     touch(el, 'touchStart')

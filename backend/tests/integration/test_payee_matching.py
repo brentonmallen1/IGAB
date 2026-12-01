@@ -5,6 +5,7 @@ spawning a new one. Precedence is exact name > regex pattern > fuzzy."""
 from datetime import date
 from decimal import Decimal
 
+from igab.domain.payee_names import MATCH_PATTERN_MAX
 from igab.services.transaction_service import TransactionCreate
 
 from .factories import (
@@ -190,6 +191,45 @@ async def test_patch_rejects_invalid_regex(api_client, db_session):
 
     refreshed = await make_services(db_session).payee_repo.get(payee.id)
     assert refreshed.match_pattern is None
+
+
+async def test_patch_refuses_a_pattern_only_a_browser_compiles(api_client, db_session):
+    """The Payees page checks a pattern with JavaScript's RegExp before
+    sending it, and the two dialects disagree: a named group is `(?<n>…)`
+    there and `(?P<n>…)` here. The refusal has to be a sentence the page can
+    show, labelled the way the client recognises a validator's own message."""
+    user = api_client.test_user
+    budget = await create_budget(db_session, user)
+    payee = await create_payee(db_session, budget, "Paycheck")
+
+    resp = await api_client.patch(
+        f"/api/v1/payees/{payee.id}", json={"match_pattern": "^ACH (?<ref>[0-9]+)"}
+    )
+    assert resp.status_code == 422
+    messages = [item["msg"] for item in resp.json()["detail"]]
+    assert any(m.startswith("Value error, Invalid regular expression") for m in messages)
+
+
+async def test_patch_refuses_a_pattern_too_long_to_store_in_a_sentence(api_client, db_session):
+    user = api_client.test_user
+    budget = await create_budget(db_session, user)
+    payee = await create_payee(db_session, budget, "Paycheck")
+
+    resp = await api_client.patch(
+        f"/api/v1/payees/{payee.id}", json={"match_pattern": "^" + "A" * MATCH_PATTERN_MAX}
+    )
+    assert resp.status_code == 422
+    messages = [item["msg"] for item in resp.json()["detail"]]
+    assert messages == [
+        f"Value error, A match pattern can be at most {MATCH_PATTERN_MAX} characters"
+    ]
+
+    at_the_limit = "^" + "A" * (MATCH_PATTERN_MAX - 1)
+    resp = await api_client.patch(
+        f"/api/v1/payees/{payee.id}", json={"match_pattern": at_the_limit}
+    )
+    assert resp.status_code == 200
+    assert resp.json()["match_pattern"] == at_the_limit
 
 
 async def test_patch_blank_pattern_normalizes_to_null(api_client, db_session):

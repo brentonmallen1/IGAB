@@ -12,8 +12,9 @@ export interface PatternCandidate {
 /** What to say when nothing the model proposed matched even one name. */
 export const NO_PATTERN_MESSAGE = "The AI's patterns matched none of these names."
 
-/** The chips to offer: the model's candidates in served order (most specific
- *  first), then the structural suggestion unless the model already gave it. */
+/** The chips to offer: the model's candidates in served order (best first —
+ *  the server ranks them, see `rank_match_patterns`), then the structural
+ *  suggestion unless the model already gave it. */
 export function patternCandidates(ai: string[], structural: string | null): PatternCandidate[] {
   const list: PatternCandidate[] = ai.map((pattern) => ({ pattern, source: 'ai' }))
   if (structural && !ai.includes(structural))

@@ -1,8 +1,8 @@
 import { useState, useRef, useEffect, useMemo } from 'react'
 import { AlertTriangle, Regex, Sparkles } from 'lucide-react'
-import toast from 'react-hot-toast'
 import type { PayeeWithCount } from '../../../api/payees'
-import { useAIStatus, useSuggestRegex } from '../../../api/ai'
+import { useAIStatus } from '../../../api/ai'
+import { apiErrorMessage } from '../../../api/client'
 import { useAppStore } from '../../../stores/appStore'
 import { Combobox } from '../../common/Combobox/Combobox'
 import {
@@ -13,7 +13,8 @@ import {
 } from '../../../utils/payeeRegex'
 import { dedupeSamples } from '../../../utils/payeeSamples'
 import { PatternCandidates, PatternMatchPreview } from '../PatternSuggest/PatternSuggest'
-import { NO_PATTERN_MESSAGE, patternCandidates } from '../PatternSuggest/patternCandidates'
+import { patternCandidates } from '../PatternSuggest/patternCandidates'
+import { usePatternSuggestion } from '../PatternSuggest/usePatternSuggestion'
 import { Dialog } from '../../common/Dialog/Dialog'
 import './PayeeMergeModal.css'
 import { choosablePayees } from '../../../utils/payees'
@@ -29,7 +30,9 @@ interface Props {
   payees: PayeeWithCount[]
   /** Full payee list — enables merging the group into a payee outside it. */
   allPayees: PayeeWithCount[]
-  onConfirm: (config: MergeConfig) => void
+  /** May reject: the merge writes the survivor's name and pattern first, and
+   *  the server can refuse either. The modal stays open and says why. */
+  onConfirm: (config: MergeConfig) => void | Promise<void>
   onCancel: () => void
   isPending: boolean
 }
@@ -53,14 +56,15 @@ export function PayeeMergeModal({ payees, allPayees, onConfirm, onCancel, isPend
   const [usePattern, setUsePattern] = useState(false)
   const [patternAction, setPatternAction] = useState<PatternAction>('keep')
   const [pattern, setPattern] = useState('')
-  const [aiCandidates, setAiCandidates] = useState<string[]>([])
+  const [confirmError, setConfirmError] = useState<string | null>(null)
   // Set by the first press of Merge. The message below is derived, not
   // stored, so it clears itself the moment the form is put right.
   const [attempted, setAttempted] = useState(false)
   const customInputRef = useRef<HTMLInputElement>(null)
   const budgetId = useAppStore((s) => s.currentBudgetId)
   const aiAvailable = useAIStatus().data?.available === true
-  const suggestRegex = useSuggestRegex(budgetId ?? '')
+  const patternSuggestion = usePatternSuggestion(budgetId, setPattern)
+  const aiCandidates = patternSuggestion.candidates
 
   useEffect(() => {
     if (mode === 'custom') customInputRef.current?.focus()
@@ -218,8 +222,9 @@ export function PayeeMergeModal({ payees, allPayees, onConfirm, onCancel, isPend
               ? 'Enter a match pattern, or turn it off'
               : null
 
-  function handleConfirm() {
+  async function handleConfirm() {
     setAttempted(true)
+    setConfirmError(null)
     if (blocker || !effectiveTarget) return
     const config: MergeConfig = {
       targetId: effectiveTarget.id,
@@ -227,7 +232,13 @@ export function PayeeMergeModal({ payees, allPayees, onConfirm, onCancel, isPend
       matchPattern: finalPattern,
     }
     if (mode === 'custom') config.customName = customName.trim()
-    onConfirm(config)
+    try {
+      await onConfirm(config)
+    } catch (err) {
+      // Unawaited, a refusal went nowhere: the modal stayed open with Merge
+      // looking as if it had not been pressed.
+      setConfirmError(apiErrorMessage(err, 'Could not merge these payees'))
+    }
   }
 
   return (
@@ -238,9 +249,9 @@ export function PayeeMergeModal({ payees, allPayees, onConfirm, onCancel, isPend
       className="pmerge-modal"
       footer={
         <div className="dialog-actions">
-          {attempted && blocker && (
+          {attempted && (blocker ?? confirmError) && (
             <span className="dialog-form__error" role="alert">
-              {blocker}
+              {blocker ?? confirmError}
             </span>
           )}
           <div className="dialog-actions__end">
@@ -255,7 +266,7 @@ export function PayeeMergeModal({ payees, allPayees, onConfirm, onCancel, isPend
             <button
               type="button"
               className="dialog-btn dialog-btn--primary"
-              onClick={handleConfirm}
+              onClick={() => void handleConfirm()}
               disabled={isPending}
             >
               {isPending ? 'Merging…' : `Merge ${payees.length} payees`}
@@ -467,23 +478,12 @@ export function PayeeMergeModal({ payees, allPayees, onConfirm, onCancel, isPend
                   <button
                     type="button"
                     className="pmerge-pattern__suggest pmerge-pattern__suggest--ai"
-                    onClick={() => {
-                      void suggestRegex.mutateAsync(rawNames).then((patterns) => {
-                        setAiCandidates(patterns)
-                        if (patterns.length === 0) {
-                          toast.error(NO_PATTERN_MESSAGE)
-                        } else {
-                          // Fill an empty input with the tightest candidate;
-                          // never overwrite something the user typed.
-                          setPattern((current) => (current.trim() ? current : patterns[0]))
-                        }
-                      })
-                    }}
-                    disabled={suggestRegex.isPending}
+                    onClick={() => void patternSuggestion.suggest(rawNames)}
+                    disabled={patternSuggestion.isPending}
                     title="Ask the AI for patterns generalizing these names"
                   >
                     <Sparkles size={12} aria-hidden />
-                    {suggestRegex.isPending ? 'Thinking…' : 'AI'}
+                    {patternSuggestion.isPending ? 'Asking…' : 'AI'}
                   </button>
                 )}
               </div>

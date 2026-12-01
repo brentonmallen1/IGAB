@@ -33,6 +33,8 @@ from sqlalchemy.orm import (
     relationship,
 )
 
+from igab.domain.payee_names import MATCH_PATTERN_MAX
+
 
 class Base(DeclarativeBase):
     pass
@@ -462,7 +464,7 @@ class Payee(Base):
     )
     # Regex applied to incoming raw payee names; a match assigns the transaction
     # to this payee before fuzzy matching runs.
-    match_pattern: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    match_pattern: Mapped[str | None] = mapped_column(String(MATCH_PATTERN_MAX), nullable=True)
     is_deleted: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
