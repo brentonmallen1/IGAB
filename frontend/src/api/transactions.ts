@@ -23,19 +23,10 @@ import type { TransactionFilters } from '../utils/searchParser'
 import { hasActiveFilters } from '../utils/searchParser'
 import { invalidateAfterTransactionChange } from './invalidateAfterTransactionChange'
 import { ROOT } from './queryKeys'
+import { reportBulkFailures } from './reportBulkFailures'
 // One implementation, in payees.ts. Re-exported because four components
 // import it from here and the name is the same hook either way.
 export { usePayees } from './payees'
-
-/** Surface per-item bulk failures instead of silently half-applying. */
-function reportBulkFailures(result: BulkActionResult, actionLabel: string) {
-  if (result.failed.length === 0) return
-  const first = result.failed[0].reason
-  const more = result.failed.length > 1 ? ` (+${result.failed.length - 1} more)` : ''
-  toast.error(
-    `${result.failed.length} of ${result.failed.length + result.updated.length} not ${actionLabel}: ${first}${more}`
-  )
-}
 
 const PAGE_SIZE = 100
 const FILTERED_LIMIT = 2000
