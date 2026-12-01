@@ -101,6 +101,11 @@
     /* Tighter gap than desktop: vertical space is scarcer and the bar is
        already lifted clear of the nav by --nav-h. */
     bottom: calc(var(--vv-bottom) + var(--nav-h) + var(--spacing-md));
+    /* A fixed box at left: 50% sizes itself to the HALF of the screen right
+       of its left edge, so with wrapping on, the bar shrank to ~195pt on a
+       phone and stacked every button on a line of its own. Size it to its
+       content, capped at the screen, and wrap only past that. */
+    width: max-content;
     max-width: calc(100vw - 16px);
     white-space: normal;
     flex-wrap: wrap;
