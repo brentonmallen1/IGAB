@@ -3,28 +3,20 @@ import { useNavigate } from 'react-router-dom'
 import { AIActivityNavBadge } from '../../ai/AIActivityNavBadge'
 import {
   UserCircle2,
-  Users,
-  CalendarClock,
-  Upload,
-  Server,
-  Settings,
   ChevronDown,
   ChevronLeft,
-  Heart,
   LogOut,
   Moon,
   Bot,
   Palette,
   Redo2,
   Undo2,
-  Landmark,
-  Compass,
-  Sparkles,
   Sun,
   Eye,
   EyeOff,
 } from 'lucide-react'
 import { BottomSheet } from '../../common/BottomSheet/BottomSheet'
+import { MORE_SHEET_NAV, navDestinations } from '../navDestinations'
 import { PALETTES, getPaletteForTheme, isLightTheme } from '../../../stores/appStore'
 import { useAIStatus } from '../../../api/ai'
 import { useGuideOverview } from '../../../api/guide'
@@ -119,51 +111,23 @@ export function MoreSheet() {
           <Redo2 size={18} />
           <span>Redo</span>
         </button>
-        <button className="more-sheet__item press-scale" onClick={() => go('/payees')}>
-          <Users size={18} />
-          <span>Payees</span>
-        </button>
-        <button className="more-sheet__item press-scale" onClick={() => go('/guide')}>
-          <Compass size={18} />
-          <span>Guide</span>
-        </button>
-        {wishlistOn && (
-          <button className="more-sheet__item press-scale" onClick={() => go('/wishlist')}>
-            <Heart size={18} />
-            <span>Wishlist</span>
+        {navDestinations(MORE_SHEET_NAV, { wishlist: wishlistOn }).map((dest) => (
+          <button
+            key={dest.id}
+            className="more-sheet__item press-scale"
+            onClick={() => go(dest.path)}
+          >
+            <dest.icon size={18} />
+            <span>{dest.label}</span>
+            {dest.id === 'ai-activity' && <AIActivityNavBadge />}
+            {dest.id === 'system' && updateAvailable && (
+              <span
+                className="count-badge count-badge--dot count-badge--accent"
+                title="Update available — see System → Updates"
+              />
+            )}
           </button>
-        )}
-        <button className="more-sheet__item press-scale" onClick={() => go('/scheduled')}>
-          <CalendarClock size={18} />
-          <span>Scheduled</span>
-        </button>
-        <button className="more-sheet__item press-scale" onClick={() => go('/liabilities')}>
-          <Landmark size={18} />
-          <span>Liabilities</span>
-        </button>
-        <button className="more-sheet__item press-scale" onClick={() => go('/ai-activity')}>
-          <Sparkles size={18} />
-          <span>AI Activity</span>
-          <AIActivityNavBadge />
-        </button>
-        <button className="more-sheet__item press-scale" onClick={() => go('/import')}>
-          <Upload size={18} />
-          <span>Import</span>
-        </button>
-        <button className="more-sheet__item press-scale" onClick={() => go('/settings')}>
-          <Settings size={18} />
-          <span>Settings</span>
-        </button>
-        <button className="more-sheet__item press-scale" onClick={() => go('/system')}>
-          <Server size={18} />
-          <span>System</span>
-          {updateAvailable && (
-            <span
-              className="count-badge count-badge--dot count-badge--accent"
-              title="Update available — see System → Updates"
-            />
-          )}
-        </button>
+        ))}
         {/* Also beside search in the phone header. Closing this sheet and
             opening the assistant's in one tap is a handoff of the history
             entry — see useHistoryDismissable. */}

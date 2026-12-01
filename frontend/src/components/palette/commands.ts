@@ -5,22 +5,18 @@ import {
   ArrowRightLeft,
   BarChart3,
   EyeOff,
-  CalendarClock,
   CalendarDays,
   ChevronLeft,
   ChevronRight,
   Compass,
-  Heart,
   Landmark,
   LifeBuoy,
   Plus,
   RefreshCw,
   Settings,
-  Upload,
-  Users,
-  Wallet,
   Wand2,
 } from 'lucide-react'
+import { navDestination } from '../layout/navDestinations'
 import { REPORT_TABS, TAB_GROUPS } from '../../stores/reportStore'
 import { GUIDE_TABS } from '../../stores/guideStore'
 import { guideTabHref, guideToolHref } from '../../utils/guideLinks'
@@ -132,12 +128,15 @@ export const STATIC_COMMANDS: AppCommand[] = [
   },
 
   // ── Navigate ──
+  // Where each goes and what it is drawn with come from the app's one nav
+  // list. The labels and keywords are this file's own: they are phrased to
+  // be searched for ("Import transactions"), not read in a column.
   {
     id: 'nav-budget',
     label: 'Budget',
     section: 'Navigate',
-    icon: Wallet,
-    run: (c) => c.navigate('/budget'),
+    icon: navDestination('budget').icon,
+    run: (c) => c.navigate(navDestination('budget').path),
   },
   {
     id: 'nav-accounts',
@@ -151,16 +150,16 @@ export const STATIC_COMMANDS: AppCommand[] = [
     label: 'Reports',
     section: 'Navigate',
     keywords: 'charts analytics',
-    icon: BarChart3,
-    run: (c) => c.navigate('/reports'),
+    icon: navDestination('reports').icon,
+    run: (c) => c.navigate(navDestination('reports').path),
   },
   {
     id: 'nav-guide',
     label: 'Guide',
     section: 'Navigate',
     keywords: 'roadmap education glossary learn help checkup',
-    icon: Compass,
-    run: (c) => c.navigate('/guide'),
+    icon: navDestination('guide').icon,
+    run: (c) => c.navigate(navDestination('guide').path),
   },
   {
     // A Guide tab once, its own page now. The one static destination a
@@ -169,48 +168,48 @@ export const STATIC_COMMANDS: AppCommand[] = [
     label: 'Wishlist',
     section: 'Navigate',
     keywords: 'wants wish priorities cooling',
-    icon: Heart,
-    run: (c) => c.navigate('/wishlist'),
+    icon: navDestination('wishlist').icon,
+    run: (c) => c.navigate(navDestination('wishlist').path),
   },
   {
     id: 'nav-scheduled',
     label: 'Scheduled transactions',
     section: 'Navigate',
     keywords: 'recurring repeating',
-    icon: CalendarClock,
-    run: (c) => c.navigate('/scheduled'),
+    icon: navDestination('scheduled').icon,
+    run: (c) => c.navigate(navDestination('scheduled').path),
   },
   {
     id: 'nav-payees',
     label: 'Payees',
     section: 'Navigate',
     keywords: 'merchants',
-    icon: Users,
-    run: (c) => c.navigate('/payees'),
+    icon: navDestination('payees').icon,
+    run: (c) => c.navigate(navDestination('payees').path),
   },
   {
     id: 'nav-import',
     label: 'Import transactions',
     section: 'Navigate',
     keywords: 'csv upload',
-    icon: Upload,
-    run: (c) => c.navigate('/import'),
+    icon: navDestination('import').icon,
+    run: (c) => c.navigate(navDestination('import').path),
   },
   {
     id: 'nav-settings',
     label: 'Settings',
     section: 'Navigate',
     keywords: 'preferences options',
-    icon: Settings,
-    run: (c) => c.navigate('/settings'),
+    icon: navDestination('settings').icon,
+    run: (c) => c.navigate(navDestination('settings').path),
   },
   {
     id: 'nav-system',
     label: 'System settings',
     section: 'Navigate',
     keywords: 'server backups restore updates users installation admin',
-    icon: Settings,
-    run: (c) => c.navigate(SETTINGS_PAGES.system.path),
+    icon: navDestination('system').icon,
+    run: (c) => c.navigate(navDestination('system').path),
   },
   {
     id: 'nav-switch-budget',
