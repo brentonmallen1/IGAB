@@ -88,13 +88,20 @@
   font-size: var(--font-size-sm);
 }
 
+/* The header and each row are separate grids, so they line up only if they
+   share every track AND the gap. The last track was `auto`: empty in the
+   header, Edit + Delete in a row, so every heading sat a button-pair's width
+   right of its figures. One declaration for both, the action track sized. */
 .payees-table {
   overflow: hidden;
+  --payees-columns: 28px minmax(0, 1fr) 100px 110px 104px;
+  --payees-gap: var(--spacing-sm);
 }
 
 .payees-table__head {
   display: grid;
-  grid-template-columns: 28px 1fr 100px 110px auto;
+  grid-template-columns: var(--payees-columns);
+  gap: var(--payees-gap);
   padding: var(--spacing-xs) var(--spacing-md);
   background: var(--bg-secondary);
   font-size: var(--font-size-xs);
@@ -144,13 +151,13 @@
 
 .payees-table__row {
   display: grid;
-  grid-template-columns: 28px 1fr 100px 110px auto;
+  grid-template-columns: var(--payees-columns);
   padding: var(--spacing-sm) var(--spacing-md);
   border-bottom: 1px solid var(--border-subtle, var(--border-color));
   font-size: var(--font-size-sm);
   color: var(--text-primary);
   align-items: center;
-  gap: var(--spacing-sm);
+  gap: var(--payees-gap);
 }
 
 .payees-table__row:last-child {
@@ -472,9 +479,8 @@
     --payees-pad: var(--spacing-md);
   }
 
-  .payees-table__head,
-  .payees-table__row {
-    grid-template-columns: 28px minmax(0, 1fr) auto auto;
+  .payees-table {
+    --payees-columns: 28px minmax(0, 1fr) 48px auto;
   }
 
   .payees-table__head span:nth-child(3) {
@@ -501,8 +507,19 @@
     min-height: var(--tap-min);
   }
 
+  /* Search on its own line, the buttons under it: three controls at tap
+     size do not fit across a phone, and the last one was cut off. */
   .payees-actions {
     flex: 1 1 100%;
+    flex-wrap: wrap;
+  }
+
+  .payees-actions .payees-search {
+    flex: 1 1 100%;
+  }
+
+  .payees-actions .payees-btn {
+    flex: 1 1 0;
   }
 
   .payees-btn {
