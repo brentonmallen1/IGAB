@@ -140,3 +140,37 @@ export function shouldPageForHighlight({
   if (!hasNextPage || isFetching) return false
   return pagesLoaded < HIGHLIGHT_PAGE_BUDGET
 }
+
+/**
+ * Should the register select the row it was sent to?
+ *
+ * Arriving used to flash the row for two seconds and leave nothing behind:
+ * look away while the register pages and scrolls, and the one row you asked
+ * for is anonymous again. Selecting it keeps it marked and puts the action
+ * bar under it, which is usually why somebody followed the link.
+ *
+ * **Not on a phone.** There a selection is a mode — a tap toggles rows
+ * instead of opening one — so arriving selected would turn "tap to open the
+ * transaction I was sent to" into a deselect. The phone keeps the flash.
+ *
+ * **Once per arrival**, for the same reason as `shouldDropSearch`: the
+ * highlight stays in the URL until the reader acts on a row, so a standing
+ * "there is a highlight" would re-select the row every time they clicked
+ * away from it. And only once the row is in hand — selecting an id that is
+ * not loaded shows an action bar for a row nobody can see.
+ */
+export function shouldSelectOnArrival({
+  highlightId,
+  isLoaded,
+  isMobile,
+  alreadySelectedFor,
+}: {
+  highlightId: string | null | undefined
+  /** Is the row already among the pages in hand? */
+  isLoaded: boolean
+  isMobile: boolean
+  alreadySelectedFor: string | null
+}): boolean {
+  if (highlightId == null || isMobile) return false
+  return isLoaded && highlightId !== alreadySelectedFor
+}

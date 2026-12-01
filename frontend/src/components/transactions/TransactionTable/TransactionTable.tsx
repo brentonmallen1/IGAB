@@ -82,6 +82,7 @@ import {
   sectionOpen,
   shouldDropSearch,
   shouldPageForHighlight,
+  shouldSelectOnArrival,
   upcomingOpen,
 } from './highlightReveal'
 import { useIsMobile } from '../../../hooks/useMediaQuery'
@@ -973,6 +974,38 @@ export function TransactionTable({ accountId, budgetId, highlightId, onInteracti
     }
     droppedSearchFor.current = highlightId ?? null
   }, [transactionSearchQuery, highlightId, setTransactionSearch])
+
+  // The row somebody was sent to arrives selected, on a desktop — see
+  // shouldSelectOnArrival for why, and why not on a phone. It has to happen
+  // here rather than before navigating: this table clears the selection when
+  // it unmounts, so anything selected on the way in is gone on arrival.
+  const selectedOnArrivalFor = useRef<string | null>(null)
+  useEffect(() => {
+    if (highlightId == null) {
+      // The arrival is over; the same row may be linked to again.
+      selectedOnArrivalFor.current = null
+      return
+    }
+    if (
+      shouldSelectOnArrival({
+        highlightId,
+        isLoaded: transactionMap.has(highlightId),
+        isMobile,
+        alreadySelectedFor: selectedOnArrivalFor.current,
+      })
+    ) {
+      selectedOnArrivalFor.current = highlightId
+      selectAllTransactions([highlightId])
+    }
+  }, [highlightId, transactionMap, isMobile, selectAllTransactions])
+  // The unmount effect above clears the selection, and StrictMode unmounts
+  // once on purpose: forget the arrival with it, or the remount finds the row
+  // "already selected" and leaves it bare.
+  useEffect(() => {
+    return () => {
+      selectedOnArrivalFor.current = null
+    }
+  }, [])
 
   // Scroll to the highlighted transaction when it loads. Rows in the
   // virtualized main list may not be in the DOM yet, so those scroll by
