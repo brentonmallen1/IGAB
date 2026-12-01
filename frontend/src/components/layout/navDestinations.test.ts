@@ -5,6 +5,7 @@ import {
   destinationForPath,
   navDestination,
   navDestinations,
+  switcherTarget,
 } from './navDestinations'
 
 const ON = { wishlist: true }
@@ -77,5 +78,17 @@ describe('destinationForPath', () => {
     expect(destinationForPath('/accounts/a1')).toBeNull()
     expect(destinationForPath('/budgets')).toBeNull()
     expect(destinationForPath('/')).toBeNull()
+  })
+})
+
+describe('switcherTarget', () => {
+  it('names the page you are on', () => {
+    expect(switcherTarget('/reports').id).toBe('reports')
+    expect(switcherTarget('/system/ai').id).toBe('system')
+  })
+
+  it('offers Budget from a page the nav does not list', () => {
+    expect(switcherTarget('/accounts/a1').id).toBe('budget')
+    expect(switcherTarget('/transactions').id).toBe('budget')
   })
 })

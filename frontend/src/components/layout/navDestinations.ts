@@ -138,3 +138,13 @@ export function destinationForPath(
   }
   return null
 }
+
+/**
+ * Where the sidebar's scrolled switcher goes when its named half is pressed:
+ * the page you are on, or Budget from a page the nav does not list. Budget is
+ * the default because getting back to it from deep in an account register is
+ * the trip the switcher exists for.
+ */
+export function switcherTarget(pathname: string): NavDestination {
+  return destinationForPath(pathname) ?? DESTINATIONS.budget
+}

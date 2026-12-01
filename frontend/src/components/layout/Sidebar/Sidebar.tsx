@@ -19,6 +19,8 @@ import toast from 'react-hot-toast'
 import { useAccounts } from '../../../api/accounts'
 import { AIActivityNavBadge } from '../../ai/AIActivityNavBadge'
 import { SIDEBAR_NAV, navDestinations, type NavId } from '../navDestinations'
+import { SidebarPageSwitcher } from './SidebarPageSwitcher'
+import { useScrolledPast } from './useScrolledPast'
 import { useAccountTypes } from '../../../api/accountTypes'
 import {
   SIDEBAR_SECTION_IDS,
@@ -65,6 +67,11 @@ import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH } from './sidebarWidth'
 import { SidebarAccountRow } from './SidebarAccountRow'
 import { SidebarGroupHeader } from './SidebarGroupHeader'
 import { AttentionDot } from '../../common/AttentionDot/AttentionDot'
+
+/** Height of the sidebar's pinned top row, as the nav observer's inset. An
+ *  approximation is enough: it only decides the scroll offset at which the
+ *  switcher takes over, a few pixels either way. */
+const PINNED_ROW_PX = 48
 
 export function Sidebar() {
   const budgetId = useAppStore((s) => s.currentBudgetId)
@@ -240,6 +247,12 @@ export function Sidebar() {
   }
   const isFolded = (groupId: string) => collapsedGroups.has(groupId)
 
+  const destinations = navDestinations(SIDEBAR_NAV, { wishlist: wishlistOn })
+  // The top row is pinned; once the nav has gone under it, the row stands in
+  // for the nav. PINNED_ROW_PX is that row's height, so "gone" means hidden
+  // behind it rather than merely past the scroller's edge.
+  const { ref: navRef, past: navGone } = useScrolledPast<HTMLElement>(PINNED_ROW_PX)
+
   return (
     <aside
       className={`sidebar ${collapsed ? 'sidebar--collapsed' : ''}`}
@@ -260,8 +273,17 @@ export function Sidebar() {
         />
       )}
       <div className="sidebar__scroll">
-        <div className="sidebar__logo">
-          {!collapsed && <span className="sidebar__logo-text">IGAB</span>}
+        <div className={`sidebar__logo ${navGone ? 'sidebar__logo--over' : ''}`}>
+          {navGone ? (
+            <SidebarPageSwitcher
+              destinations={destinations}
+              pathname={pathname}
+              collapsed={collapsed}
+              onNavigate={(path) => navigate(path)}
+            />
+          ) : (
+            !collapsed && <span className="sidebar__logo-text">IGAB</span>
+          )}
           <button
             className="sidebar__collapse-btn"
             onClick={toggleSidebarCollapsed}
@@ -279,8 +301,8 @@ export function Sidebar() {
           </button>
         )}
 
-        <nav className="sidebar__nav">
-          {navDestinations(SIDEBAR_NAV, { wishlist: wishlistOn }).map((dest) => (
+        <nav className="sidebar__nav" ref={navRef}>
+          {destinations.map((dest) => (
             <NavLink
               key={dest.id}
               to={dest.path}
