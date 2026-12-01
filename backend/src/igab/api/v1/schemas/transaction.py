@@ -458,6 +458,15 @@ class PayeeResponse(ApiModel):
 class PayeeWithCount(PayeeResponse):
     transaction_count: int
     last_used: datetime.date | None = None
+    #: Live scheduled transactions naming this payee. Required, not optional:
+    #: the Payees page decides "unused" from it, and a listing path that
+    #: forgot it would offer the payee next month's rent posts under for
+    #: deletion.
+    scheduled_count: int
+
+
+class BulkPayeeDelete(ApiModel):
+    payee_ids: list[uuid.UUID]
 
 
 class PayeeMergeRequest(ApiModel):
