@@ -10,6 +10,7 @@ import { useUIStore } from '../../stores/uiStore'
 import { useAppStore } from '../../stores/appStore'
 import { WaitingReceiptsNote } from './WaitingReceiptsNote'
 import { useFormatters } from '../../hooks/useFormatters'
+import { HELD_FOR_REVIEW, useFinishReconcile } from './useFinishReconcile'
 import './ReconcileModal.css'
 
 interface Props {
@@ -22,8 +23,15 @@ interface Props {
 
 /**
  * The opening question of a reconciliation: does the bank agree with what
- * IGAB has cleared? Answering it is the whole job of this modal — once a
- * statement balance is set, ReconcileStatusBar takes over and this closes.
+ * IGAB has cleared?
+ *
+ * **Yes finishes.** The balances agree, so there is nothing left to do but
+ * lock the rows, and that is what Yes does. It used to hand over to
+ * ReconcileStatusBar with the difference already at zero, whose one button
+ * then asked "Finish reconciling" of somebody who had just said so.
+ *
+ * **No** asks what the bank says and hands that to the bar, which stays up
+ * while the difference is worked off.
  */
 export function ReconcileModal({ accountId, accountName, onReviewDuplicates }: Props) {
   const { formatMoney } = useFormatters()
@@ -38,6 +46,23 @@ export function ReconcileModal({ accountId, accountName, onReviewDuplicates }: P
   const { data: status } = useReconciliationStatus(accountId)
   const clearedBalance = Number(status?.cleared_balance ?? 0)
   const inReview = status?.in_review_count ?? 0
+  const {
+    finish,
+    isPending: finishing,
+    error: finishError,
+    setError: setFinishError,
+  } = useFinishReconcile(budgetId, accountId)
+
+  function handleYes() {
+    // The server refuses while a pair is in review; say so without the round
+    // trip. Yes stays enabled and names what it is waiting for, like every
+    // dialog's primary.
+    if (inReview > 0) {
+      setFinishError(HELD_FOR_REVIEW)
+      return
+    }
+    void finish(clearedBalance, null)
+  }
 
   useEffect(() => {
     if (showInput) inputRef.current?.focus()
@@ -135,6 +160,12 @@ export function ReconcileModal({ accountId, accountName, onReviewDuplicates }: P
             </div>
           )}
 
+          {finishError && !showInput && (
+            <p className="dialog-form__error" role="alert">
+              {finishError}
+            </p>
+          )}
+
           <div className="reconcile-modal__actions">
             <button
               type="button"
@@ -159,9 +190,12 @@ export function ReconcileModal({ accountId, accountName, onReviewDuplicates }: P
                 <button
                   type="button"
                   className="dialog-btn dialog-btn--primary reconcile-modal__btn"
-                  onClick={() => setReconcileStatementBalance(clearedBalance)}
+                  onClick={handleYes}
+                  // Until the balance has loaded there is nothing to agree to:
+                  // the figure above reads 0 and Yes would reconcile to it.
+                  disabled={finishing || !status}
                 >
-                  Yes
+                  {finishing ? 'Finishing…' : 'Yes'}
                 </button>
               </>
             )}

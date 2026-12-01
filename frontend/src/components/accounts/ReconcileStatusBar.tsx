@@ -1,15 +1,11 @@
-import { useState } from 'react'
 import { CheckCircle, X } from 'lucide-react'
 import { apiErrorMessage } from '../../api/client'
-import {
-  useReconciliationStatus,
-  useCreateAdjustment,
-  useFinishReconciliation,
-} from '../../api/reconciliation'
+import { useReconciliationStatus, useCreateAdjustment } from '../../api/reconciliation'
 import { useUIStore } from '../../stores/uiStore'
 import { useFormatters } from '../../hooks/useFormatters'
 import { fromCents, toCents } from '../../utils/money'
 import { keepsSelection } from '../../utils/keepsSelection'
+import { HELD_FOR_REVIEW, useFinishReconcile } from './useFinishReconcile'
 import './ReconcileStatusBar.css'
 
 interface Props {
@@ -19,9 +15,6 @@ interface Props {
    * is part of the reconcile, so the reconcile stays open behind it. */
   onReviewDuplicates: () => void
 }
-
-const HELD_FOR_REVIEW =
-  'Settle the possible duplicates first — until then this balance counts them twice'
 
 /**
  * Live difference tracker for an in-progress reconciliation. It stays on
@@ -44,7 +37,9 @@ export function ReconcileStatusBar({ budgetId, accountId, onReviewDuplicates }: 
 
   const { data: status } = useReconciliationStatus(accountId, { refetchInterval: 1000 })
   const createAdjustment = useCreateAdjustment(budgetId, accountId)
-  const finish = useFinishReconciliation(budgetId, accountId)
+  // One error line for both actions; the finish hook owns it so a refusal
+  // reads the same here as on the opening question.
+  const { finish, isPending: finishing, error, setError } = useFinishReconcile(budgetId, accountId)
 
   const clearedBalance = Number(status?.cleared_balance ?? 0)
   const statementBalance = reconcileStatementBalance ?? 0
@@ -61,7 +56,6 @@ export function ReconcileStatusBar({ budgetId, accountId, onReviewDuplicates }: 
   // refuses both actions while it is above zero; disabling them here only
   // says so before the click instead of after.
   const inReview = status?.in_review_count ?? 0
-  const [error, setError] = useState<string | null>(null)
 
   async function handleCreateAdjustment() {
     setError(null)
@@ -73,21 +67,7 @@ export function ReconcileStatusBar({ budgetId, accountId, onReviewDuplicates }: 
     }
   }
 
-  async function handleFinish() {
-    setError(null)
-    try {
-      await finish.mutateAsync({
-        statement_balance: fromCents(toCents(statementBalance)),
-        adjustment_transaction_id: reconcileAdjustmentTxnId,
-      })
-    } catch (err) {
-      // A sync can queue a pair between the last poll and the click; the
-      // server's 409 says so in its own words.
-      setError(apiErrorMessage(err, 'Could not finish reconciling'))
-      return
-    }
-    cancelReconciliation()
-  }
+  const handleFinish = () => void finish(statementBalance, reconcileAdjustmentTxnId)
 
   const differenceHint = isBalanced
     ? 'Everything matches'
@@ -147,10 +127,10 @@ export function ReconcileStatusBar({ budgetId, accountId, onReviewDuplicates }: 
         <button
           className="reconcile-bar__btn reconcile-bar__btn--primary"
           onClick={handleFinish}
-          disabled={finish.isPending || inReview > 0}
+          disabled={finishing || inReview > 0}
           title={inReview > 0 ? HELD_FOR_REVIEW : undefined}
         >
-          {finish.isPending ? 'Finishing…' : 'Finish reconciling'}
+          {finishing ? 'Finishing…' : 'Finish reconciling'}
         </button>
       ) : (
         <button
