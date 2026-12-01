@@ -3,7 +3,7 @@ import { PageHeader } from '../../components/common/PageHeader/PageHeader'
 import { parseAmountInput } from '../../utils/money'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Settings } from 'lucide-react'
+import { List, Settings } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useUndoToast } from '../../utils/toastUndo'
 import { useCategories } from '../../api/categories'
@@ -256,9 +256,10 @@ export function LiabilityPage() {
           <>
             {liability.mode === 'managed' && liability.linked_account_id && (
               <Link
-                className="liability-page__link"
+                className="liability-page__action"
                 to={`/accounts/${liability.linked_account_id}`}
               >
+                <List size={14} aria-hidden />
                 View account register
               </Link>
             )}
