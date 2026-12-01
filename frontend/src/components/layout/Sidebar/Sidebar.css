@@ -52,7 +52,10 @@
   top: 0;
   z-index: var(--z-sticky);
   background-color: var(--sidebar-bg);
-  min-height: 28px;
+  /* Never shrink: the scroller is a flex column, and a long accounts list
+     squeezed this row to its content — the switcher jammed against the top
+     edge and, collapsed, the expand button pushed off it. */
+  flex-shrink: 0;
   padding: var(--spacing-md) var(--spacing-md) var(--spacing-sm);
   border-bottom: 1px solid var(--sidebar-hairline);
   display: flex;
