@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
+import { useSortableColumns } from '../../../hooks/useSortableColumns'
 import { useNavigate } from 'react-router-dom'
 import { useAccountTypes } from '../../../api/accountTypes'
 import { liabilityTypeLabel } from '../../../utils/liabilityTypeLabel'
@@ -60,8 +61,9 @@ export function LiabilitiesReport({ budgetId }: Props) {
   const moneyAxis = useMoneyAxis()
   const [typeFilter, setTypeFilter] = useState<string | null>(null)
   const [modeFilter, setModeFilter] = useState<string | null>(null)
-  const [sortKey, setSortKey] = useState<SortKey>('balance')
-  const [sortDesc, setSortDesc] = useState(true)
+  const { sortKey, sortDesc, sortableProps } = useSortableColumns<SortKey>('balance', {
+    firstDescending: true,
+  })
   const [logScale, setLogScale] = useState(false)
   const captureRef = useRef<HTMLDivElement>(null)
   const months = useReportMonths()
@@ -126,29 +128,6 @@ export function LiabilitiesReport({ budgetId }: Props) {
     return point
   })
   const marks = arrivalMarks(series, formatMoney)
-
-  function toggleSort(key: SortKey) {
-    if (sortKey === key) setSortDesc((d) => !d)
-    else {
-      setSortKey(key)
-      setSortDesc(true)
-    }
-  }
-
-  function sortableProps(key: SortKey) {
-    return {
-      tabIndex: 0,
-      'aria-sort': (sortKey === key ? (sortDesc ? 'descending' : 'ascending') : undefined) as
-        'ascending' | 'descending' | undefined,
-      onClick: () => toggleSort(key),
-      onKeyDown: (e: React.KeyboardEvent) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault()
-          toggleSort(key)
-        }
-      },
-    }
-  }
 
   return (
     <div className="report-section surface">

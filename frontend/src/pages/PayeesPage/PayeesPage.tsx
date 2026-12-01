@@ -1,13 +1,13 @@
 import { PageHeader } from '../../components/common/PageHeader/PageHeader'
 import { useRef, useState, useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { ChevronDown, ChevronUp, GitMerge, Regex, Sparkles } from 'lucide-react'
+import { ChevronDown, ChevronUp, GitMerge, Regex, Sparkles, Trash2 } from 'lucide-react'
 import { useAppStore } from '../../stores/appStore'
 import { useUIStore } from '../../stores/uiStore'
 import {
   usePayees,
   useUpdatePayee,
-  useDeletePayee,
+  useBulkDeletePayees,
   useMergePayee,
   useFetchPayeeDuplicates,
   type PayeeWithCount,
@@ -28,6 +28,9 @@ import {
 } from '../../components/payees/PatternSuggest/PatternSuggest'
 import { usePatternSuggestion } from '../../components/payees/PatternSuggest/usePatternSuggestion'
 import { payeeEditProblem } from './payeeEdit'
+import { deleteWarning, isUnusedPayee, sortPayees, type PayeeSortKey } from './payeeUsage'
+import { useSortableColumns } from '../../hooks/useSortableColumns'
+import { useUndoToast } from '../../utils/toastUndo'
 import {
   patternCandidates,
 } from '../../components/payees/PatternSuggest/patternCandidates'
@@ -75,7 +78,9 @@ export function PayeesPage() {
   const budgetId = useAppStore((s) => s.currentBudgetId)
   const { data: payees = [], isLoading } = usePayees(budgetId)
   const updatePayee = useUpdatePayee(budgetId)
-  const deletePayee = useDeletePayee(budgetId)
+  const bulkDeletePayees = useBulkDeletePayees(budgetId)
+  const { formatDate } = useFormatters()
+  const notify = useUndoToast()
   const mergePayee = useMergePayee(budgetId)
   const fetchDuplicates = useFetchPayeeDuplicates(budgetId)
   const aiStatus = useAIStatus()
@@ -101,29 +106,23 @@ export function PayeesPage() {
   const [wizardError, setWizardError] = useState<string | null>(null)
   const [showCleanupModal, setShowCleanupModal] = useState(false)
   const [sensitivity, setSensitivity] = useState<'strict' | 'balanced' | 'loose'>('balanced')
-  const [sortColumn, setSortColumn] = useState<'name' | 'transactions'>('name')
-  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc')
+  // Smallest first when a column is picked: the rows worth finding on this
+  // page are the zeroes and the never-used.
+  const { sortKey, sortDesc, sortableProps } = useSortableColumns<PayeeSortKey>('name', {
+    firstDescending: false,
+  })
 
   const headerCheckboxRef = useRef<HTMLInputElement>(null)
 
   const filtered = useMemo(() => {
     const term = search.toLowerCase()
-    return choosablePayees(payees)
-      .filter((p) => {
-        const searchTarget =
-          `${p.name} ${p.mapping_samples.join(' ')} ${p.match_pattern || ''}`.toLowerCase()
-        return searchTarget.includes(term)
-      })
-      .sort((a, b) => {
-        let cmp: number
-        if (sortColumn === 'name') {
-          cmp = a.name.localeCompare(b.name)
-        } else {
-          cmp = a.transaction_count - b.transaction_count
-        }
-        return sortDirection === 'asc' ? cmp : -cmp
-      })
-  }, [payees, search, sortColumn, sortDirection])
+    const matching = choosablePayees(payees).filter((p) => {
+      const searchTarget =
+        `${p.name} ${p.mapping_samples.join(' ')} ${p.match_pattern || ''}`.toLowerCase()
+      return searchTarget.includes(term)
+    })
+    return sortPayees(matching, sortKey, sortDesc)
+  }, [payees, search, sortKey, sortDesc])
 
   // Below the hooks, not above them. This guard used to sit before the useMemo
   // above, so the number of hooks this component called changed with
@@ -159,16 +158,23 @@ export function PayeesPage() {
     }
   }
 
-  function handleSort(column: 'name' | 'transactions') {
-    if (sortColumn === column) {
-      setSortDirection((d) => (d === 'asc' ? 'desc' : 'asc'))
-    } else {
-      setSortColumn(column)
-      setSortDirection('asc')
-    }
-  }
+  const SortIcon = sortDesc ? ChevronDown : ChevronUp
+  const sortHeader = (key: PayeeSortKey, label: string, end = false) => (
+    <span
+      role="columnheader"
+      className={`payees-table__head-sortable ${end ? 'payees-table__head-sortable--end' : ''} ${sortKey === key ? 'payees-table__head-sortable--active' : ''}`}
+      {...sortableProps(key)}
+    >
+      {label}
+      {sortKey === key && <SortIcon size={12} className="payees-table__sort-icon" />}
+    </span>
+  )
 
-  const SortIcon = sortDirection === 'asc' ? ChevronUp : ChevronDown
+  // Unused among everything, not among what the search shows: the button's
+  // count would otherwise change as you type, and it selects what it counts.
+  const unusedIds = choosablePayees(payees)
+    .filter(isUnusedPayee)
+    .map((p) => p.id)
 
   function startEdit(id: string, name: string, samples: string[], pattern: string | null) {
     setEditingId(id)
@@ -206,15 +212,34 @@ export function PayeesPage() {
     setEditingId(null)
   }
 
-  async function handleDelete(id: string, name: string) {
+  // One delete for a row's button and for the selection bar: both go through
+  // the bulk endpoint, so both are one undoable step with an Undo on the
+  // toast, and both say what the delete costs before it happens.
+  async function deletePayees(doomed: PayeeWithCount[]) {
+    if (doomed.length === 0) return
+    const one = doomed.length === 1
     const ok = await confirmAsync({
-      title: `Delete payee "${name}"?`,
-      message: 'Transactions will have no payee.',
+      title: one ? `Delete payee "${doomed[0].name}"?` : `Delete ${doomed.length} payees?`,
+      message: one
+        ? deleteWarning(doomed).replace('Nothing uses them.', 'Nothing uses it.')
+        : deleteWarning(doomed),
       confirmLabel: 'Delete',
       destructive: true,
     })
     if (!ok) return
-    await deletePayee.mutateAsync(id)
+    try {
+      const result = await bulkDeletePayees.mutateAsync(doomed.map((p) => p.id))
+      const n = result.updated.length
+      if (n > 0) {
+        notify(
+          n === 1 && one ? `Deleted ${doomed[0].name}` : `Deleted ${n} payee${n === 1 ? '' : 's'}`,
+          result.batch_id ? { batch: result.batch_id } : null
+        )
+      }
+    } catch (err) {
+      toast.error(apiErrorMessage(err, 'Could not delete'))
+      return
+    }
     clearPayeeSelection()
   }
 
@@ -360,6 +385,15 @@ export function PayeesPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
+          {unusedIds.length > 0 && (
+            <button
+              className="payees-btn"
+              onClick={() => selectAllPayees(unusedIds)}
+              title="Select the payees with no transactions, schedules, match pattern or samples"
+            >
+              Select unused ({unusedIds.length})
+            </button>
+          )}
           <button
             className="payees-btn payees-btn--primary"
             onClick={() => setShowCleanupModal(true)}
@@ -585,23 +619,9 @@ export function PayeesPage() {
                 aria-label="Select all visible payees"
               />
             </div>
-            <span
-              className={`payees-table__head-sortable ${sortColumn === 'name' ? 'payees-table__head-sortable--active' : ''}`}
-              onClick={() => handleSort('name')}
-            >
-              Name
-              {sortColumn === 'name' && <SortIcon size={12} className="payees-table__sort-icon" />}
-            </span>
-            <span
-              className={`payees-table__head-sortable ${sortColumn === 'transactions' ? 'payees-table__head-sortable--active' : ''}`}
-              onClick={() => handleSort('transactions')}
-              style={{ justifyContent: 'flex-end' }}
-            >
-              Transactions
-              {sortColumn === 'transactions' && (
-                <SortIcon size={12} className="payees-table__sort-icon" />
-              )}
-            </span>
+            {sortHeader('name', 'Name')}
+            {sortHeader('transactions', 'Transactions', true)}
+            {sortHeader('lastUsed', 'Last used', true)}
             <span></span>
           </div>
           {filtered.map((p) => {
@@ -761,6 +781,9 @@ export function PayeesPage() {
                   )}
                 </span>
                 <span className="payees-table__count">{p.transaction_count}</span>
+                <span className="payees-table__count payees-table__last-used">
+                  {p.last_used ? formatDate(p.last_used) : 'Never'}
+                </span>
                 <span className="payees-table__actions">
                   {editingId === p.id ? null : (
                     <>
@@ -772,8 +795,8 @@ export function PayeesPage() {
                       </button>
                       <button
                         className="payees-btn payees-btn--sm payees-btn--danger"
-                        onClick={() => handleDelete(p.id, p.name)}
-                        disabled={deletePayee.isPending}
+                        onClick={() => void deletePayees([p])}
+                        disabled={bulkDeletePayees.isPending}
                       >
                         Delete
                       </button>
@@ -803,6 +826,14 @@ export function PayeesPage() {
           >
             <GitMerge size={14} />
             Merge
+          </FloatingSelectionBar.Button>
+          <FloatingSelectionBar.Button
+            onClick={() => void deletePayees(selectedPayees)}
+            disabled={bulkDeletePayees.isPending}
+            title={`Delete ${selectedCount} payee${selectedCount !== 1 ? 's' : ''}`}
+          >
+            <Trash2 size={14} />
+            Delete
           </FloatingSelectionBar.Button>
         </FloatingSelectionBar>
       )}
