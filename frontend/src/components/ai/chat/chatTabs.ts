@@ -15,6 +15,11 @@ export interface ChatTab {
   conversationId: string | null
   /** What the tab says before the conversation list can name it. */
   label: string | null
+  /**
+   * A model picked in the panel that the server has not been told yet — it
+   * learns with the next message. Absent means "whatever the chat uses".
+   */
+  model?: string | null
 }
 
 export interface ChatTabsState {
@@ -102,4 +107,13 @@ export function assignConversation(
 /** Give a tab a name of its own until the conversation list supplies one. */
 export function labelTab(state: ChatTabsState, key: string, label: string): ChatTabsState {
   return { ...state, tabs: state.tabs.map((t) => (t.key === key ? { ...t, label } : t)) }
+}
+
+/** Pick a model for one tab's chat, or null to go back to following along. */
+export function setTabModel(
+  state: ChatTabsState,
+  key: string,
+  model: string | null
+): ChatTabsState {
+  return { ...state, tabs: state.tabs.map((t) => (t.key === key ? { ...t, model } : t)) }
 }

@@ -8,6 +8,8 @@ export interface Conversation {
   created_at: string
   updated_at: string
   message_count: number
+  /** The model this chat picked for itself; null follows the default. */
+  model: string | null
 }
 
 export interface ChatMessage {
@@ -15,6 +17,8 @@ export interface ChatMessage {
   role: 'user' | 'assistant' | 'tool'
   content: string
   thinking: string | null
+  /** How long the model reasoned. Null when it did not, or for old messages. */
+  thinking_ms: number | null
   /** One entry per tool the model called, with raw and resolved arguments. */
   tool_calls: ToolTraceEntry[] | null
   /** The grounding verdict, as it stood when the answer was written. */

@@ -2,7 +2,7 @@ import { memo } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import rehypeSanitize, { defaultSchema } from 'rehype-sanitize'
-import { normalizeFigures } from './figures'
+import { isNegativeFigure, normalizeFigures } from './figures'
 import './ChatMarkdown.css'
 
 const SCHEMA = {
@@ -62,6 +62,13 @@ export const ChatMarkdown = memo(function ChatMarkdown({ children }: { children:
             <a href={href} target="_blank" rel="noopener noreferrer">
               {label}
             </a>
+          ),
+          // Inline code here is almost always a figure (figures.ts). One below
+          // zero is the only thing an answer colours.
+          code: ({ children: c }) => (
+            <code className={isNegativeFigure(String(c)) ? 'chat-md__negative' : undefined}>
+              {c}
+            </code>
           ),
           // Headings are demoted: the panel already sits under an h1, and a
           // model writing "# Summary" should not outrank the page title.

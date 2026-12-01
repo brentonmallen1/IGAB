@@ -44,7 +44,30 @@ export function normalizeFigures(markdown: string): string {
     .map((part, i) =>
       i % 2 === 1
         ? part
-        : part.replace(MONEY, (whole, lead: string) => `${lead}\`${whole.slice(lead.length)}\``)
+        : part.replace(MONEY, (whole: string, lead: string, ...rest: unknown[]) => {
+            const figure = whole.slice(lead.length)
+            // rest ends (…groups, offset, input): the sign belongs to the
+            // figure only when it starts a word, so "5-10.00" stays a range.
+            const offset = rest[rest.length - 2] as number
+            const before = offset > 0 ? part[offset - 1] : ' '
+            return isMinus(lead) && /[\s(]/.test(before)
+              ? `\`${lead}${figure}\``
+              : `${lead}\`${figure}\``
+          })
     )
     .join('')
+}
+
+function isMinus(ch: string): boolean {
+  return ch === '-' || ch === '−'
+}
+
+/**
+ * Whether a figure, as it sits in its chip, is below zero. The one figure
+ * the answer colours: red is reserved for a real negative, never for a word
+ * like "over" the renderer would have to guess at.
+ */
+export function isNegativeFigure(text: string): boolean {
+  const t = text.trim()
+  return /^[-−]\s?[$£€]?\d/.test(t) || /^\([$£€]?\d[\d,.]*\)$/.test(t)
 }

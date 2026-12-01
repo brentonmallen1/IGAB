@@ -9,9 +9,10 @@
 
 /* ── rendered answers ───────────────────────────────────────────────── */
 
-/* Answers are lists of envelopes and small tables of figures. The type scale
-   here is the panel's, not the document's: everything stays at 12px so a
-   heading does not shout across a 360px column. */
+/* Answers are lists of envelopes and small tables of figures, read in a
+   narrow column. Size comes from the card (13px, 15px on a phone); what
+   separates one part of an answer from the next is weight and a rule, not a
+   bigger heading that would shout across 360px. */
 
 .chat-md > :first-child {
   margin-top: 0;
@@ -22,16 +23,29 @@
 }
 
 .chat-md p {
-  margin: 0 0 var(--spacing-xs);
+  margin: 0 0 var(--spacing-sm);
   line-height: 1.55;
 }
 
+/* A heading starts a section: a rule across the whole card, then the heading
+   in bold. The negative margin reaches the card's edge through its padding,
+   read from the one variable that sets it. */
 .chat-md h3,
 .chat-md h4 {
-  margin: var(--spacing-sm) 0 var(--spacing-xs);
-  font-size: 12px;
-  font-weight: 600;
+  margin: var(--answer-pad, var(--spacing-md)) calc(-1 * var(--answer-pad, 0px)) var(--spacing-sm);
+  padding: var(--answer-pad, var(--spacing-md)) var(--answer-pad, 0px) 0;
+  border-top: 1px solid var(--edge);
+  font-size: inherit;
+  font-weight: 700;
   color: var(--text-primary);
+}
+
+/* An answer that opens with a heading has the card's own rule above it. */
+.chat-md > h3:first-child,
+.chat-md > h4:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: none;
 }
 
 .chat-md ul,
@@ -42,7 +56,7 @@
 }
 
 .chat-md li {
-  margin-bottom: 2px;
+  margin-bottom: var(--spacing-xs);
   line-height: 1.5;
 }
 
@@ -56,18 +70,26 @@
 }
 
 /* The renderer puts every amount in a code span (figures.ts), so inline
-   code here is almost always a figure: same size as the prose, lined-up digits,
-   and the primary colour rather than the dimmer tone a code span usually
-   gets — the amount is the part of the sentence to read. */
+   code here is almost always a figure. It is a chip: the prose face rather
+   than mono, lined-up digits, semibold, on the hover fill — a different
+   surface from the card and from the wells inside it, so a figure does not
+   read as more of the same grey. */
 .chat-md code {
-  padding: 1px 4px;
+  padding: 1px 6px;
   border-radius: var(--border-radius-sm);
-  background-color: var(--surface-sunken);
+  background-color: var(--bg-hover);
   color: var(--text-primary);
-  font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+/* The one figure an answer colours: an amount below zero. */
+.chat-md code.chat-md__negative {
+  color: var(--color-negative);
+  background-color: var(--color-negative-bg);
 }
 
 .chat-md pre {
@@ -81,6 +103,10 @@
 .chat-md pre code {
   padding: 0;
   background: transparent;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 400;
+  white-space: pre;
 }
 
 .chat-md blockquote {
@@ -109,14 +135,14 @@
 
 .chat-md table {
   border-collapse: collapse;
-  font-size: 11px;
+  font-size: 0.95em;
   /* Not 100%: a two-column table should not stretch to fill the panel. */
   min-width: min(100%, 240px);
 }
 
 .chat-md th,
 .chat-md td {
-  padding: 2px var(--spacing-xs);
+  padding: 5px var(--spacing-sm) 5px 0;
   border-bottom: 1px solid var(--edge);
   text-align: left;
   white-space: nowrap;

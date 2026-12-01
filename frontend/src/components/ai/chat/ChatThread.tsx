@@ -1,15 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
-import { Loader2, Send, Square } from 'lucide-react'
+import { Send, Square } from 'lucide-react'
 import { useIsTouch } from '../../../hooks/useMediaQuery'
 import { useAppStore } from '../../../stores/appStore'
 import { useUIStore } from '../../../stores/uiStore'
 import { useConversation } from '../../../api/aiChat'
 import { useChatStream } from './useChatStream'
 import { describePage } from './pageContext'
-import { ToolTrace } from './ToolTrace'
-import { ChatMarkdown } from './ChatMarkdown'
-import { ChatTranscript, GroundingNote } from './ChatTranscript'
+import { AnswerCard } from './AnswerCard'
+import { ChatTranscript, UserMessage } from './ChatTranscript'
 import { isAtBottom } from './stickToBottom'
 import type { ChatTab } from './chatTabs'
 
@@ -145,25 +144,16 @@ export function ChatThread({
 
         {showPending && (
           <>
-            {!questionInHistory && (
-              <div className="chat-msg chat-msg--user">
-                <div className="chat-msg__body">{turn.question}</div>
-              </div>
-            )}
-            <div className="chat-msg chat-msg--assistant">
-              <ToolTrace tools={turn.tools} />
-              {turn.answer && (
-                <div className="chat-msg__body">
-                  <ChatMarkdown>{turn.answer}</ChatMarkdown>
-                </div>
-              )}
-              {turn.streaming && !turn.answer && (
-                <div className="chat-msg__working">
-                  <Loader2 size={13} className="chat-msg__spin" />
-                  <span>{turn.tools.length > 0 ? 'Reading your budget…' : 'Thinking…'}</span>
-                </div>
-              )}
-              {!turn.streaming && <GroundingNote grounding={turn.grounding} />}
+            {!questionInHistory && <UserMessage>{turn.question}</UserMessage>}
+            <AnswerCard
+              id={`pending:${tab.key}`}
+              content={turn.answer}
+              thinking={turn.thinking || null}
+              thinkingMs={turn.thinkingMs}
+              tools={turn.tools}
+              grounding={turn.grounding}
+              live={turn.streaming}
+            >
               {turn.error && (
                 <div className="chat-msg__error">
                   <span>{turn.error}</span>
@@ -178,7 +168,7 @@ export function ChatThread({
                   </button>
                 </div>
               )}
-            </div>
+            </AnswerCard>
           </>
         )}
         <div ref={bottom} />

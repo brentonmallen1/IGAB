@@ -18,6 +18,10 @@ export interface PendingTurn {
   /** Prose so far. */
   answer: string
   thinking: string
+  /** How long it reasoned so far, as the server timed it. Null before any. */
+  thinkingMs: number | null
+  /** The model answering, once the server says which. */
+  model: string | null
   /** Tool calls in flight or finished, in order. */
   tools: ToolCallEvent[]
   usage: { prompt: number | null; eval: number | null } | null
@@ -42,6 +46,8 @@ const EMPTY: PendingTurn = {
   conversationId: null,
   answer: '',
   thinking: '',
+  thinkingMs: null,
+  model: null,
   tools: [],
   usage: null,
   grounding: null,
@@ -61,11 +67,21 @@ const EMPTY: PendingTurn = {
 export function applyEvent(turn: PendingTurn, event: ChatStreamEvent): PendingTurn {
   switch (event.type) {
     case 'start':
-      return { ...turn, toolsAvailable: event.tools, conversationId: event.conversation_id }
+      return {
+        ...turn,
+        toolsAvailable: event.tools,
+        conversationId: event.conversation_id,
+        model: event.model,
+      }
     case 'thinking':
       return { ...turn, thinking: turn.thinking + event.delta }
+    case 'thought':
+      return { ...turn, thinkingMs: event.ms }
     case 'token':
       return { ...turn, answer: turn.answer + event.delta }
+    case 'retract':
+      // What was shown was a preamble to a lookup. The answer starts over.
+      return { ...turn, answer: '' }
     case 'tool_call':
       return {
         ...turn,
@@ -126,7 +142,12 @@ export function useChatStream(budgetId: string | null) {
   const send = useCallback(
     async (
       message: string,
-      options: { conversationId: string | null; pageContext: PageContext | null }
+      options: {
+        conversationId: string | null
+        pageContext: PageContext | null
+        /** A model picked for this chat that the server does not know of yet. */
+        model?: string | null
+      }
     ): Promise<string | null> => {
       if (!budgetId) return null
       abort.current?.abort()
@@ -143,6 +164,7 @@ export function useChatStream(budgetId: string | null) {
           conversationId,
           pageContext: options.pageContext,
           clientToday: today(),
+          model: options.model ?? null,
           signal: controller.signal,
         })) {
           setTurn((t) => applyEvent(t, event))
