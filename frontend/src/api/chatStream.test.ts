@@ -14,7 +14,21 @@ describe('parseFrame', () => {
       type: 'start',
       conversation_id: 'c1',
       tools: true,
+      // An older server does not say which model; that is not an error.
+      model: null,
     })
+  })
+
+  it('reads which model is answering', () => {
+    expect(
+      parseFrame('event: start\ndata: {"conversation_id":"c1","tools":true,"model":"gemma4:test"}')
+    ).toMatchObject({ model: 'gemma4:test' })
+  })
+
+  it('reads the thinking time, and a prose retraction', () => {
+    expect(parseFrame('event: thought\ndata: {"ms":6200}')).toEqual({ type: 'thought', ms: 6200 })
+    expect(parseFrame('event: thought\ndata: {}')).toEqual({ type: 'thought', ms: 0 })
+    expect(parseFrame('event: retract\ndata: {}')).toEqual({ type: 'retract' })
   })
 
   it('keeps raw and resolved arguments on a tool result', () => {

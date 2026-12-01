@@ -111,7 +111,6 @@ describe('ChatSwitcher', () => {
     const outer = vi.fn()
     render(
       <MemoryRouter>
-        {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions */}
         <div onKeyDown={outer}>
           <ChatSwitcher budgetId="b1" />
         </div>
