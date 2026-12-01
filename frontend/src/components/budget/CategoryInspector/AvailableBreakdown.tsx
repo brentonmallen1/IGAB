@@ -7,9 +7,11 @@ interface Props {
   balances: CategoryBalance[]
   /** Same categories, previous month — enables the "vs last month" delta line */
   prevBalances?: CategoryBalance[]
+  /** Opens the transactions behind Spending — one envelope only. */
+  onOpenActivity?: () => void
 }
 
-export function AvailableBreakdown({ balances, prevBalances }: Props) {
+export function AvailableBreakdown({ balances, prevBalances, onOpenActivity }: Props) {
   const { formatMoney } = useFormatters()
   const totals = sumBalances(balances)
   const { available: totalAvailable, assigned: totalAssigned, activity: totalActivity } = totals
@@ -38,6 +40,7 @@ export function AvailableBreakdown({ balances, prevBalances }: Props) {
             assigned: 'Assigned This Month',
             activity: 'Spending',
           }}
+          onOpenActivity={onOpenActivity}
         />
         {deltas && (
           <div className="inspector-breakdown__delta">

@@ -17,7 +17,6 @@ import { MoveMoneyPopover } from '../MoveMoneyPopover/MoveMoneyPopover'
 import { MoveMoneyForm } from '../MoveMoneyPopover/MoveMoneyForm'
 import { BottomSheet } from '../../common/BottomSheet/BottomSheet'
 import { TransactionEditor } from '../../transactions/TransactionEditor/TransactionEditor'
-import { TransactionsPeekModal } from '../TransactionsPeekModal/TransactionsPeekModal'
 import { availableTone, figureClass, signTone } from '../../../utils/figureTone'
 import { parseAssignmentCommit } from '../../../utils/amountExpression'
 import { AmountInput } from '../../common/AmountInput/AmountInput'
@@ -65,7 +64,6 @@ export const CategoryRow = memo(function CategoryRow({
   const moveAnchorRef = useRef<HTMLElement | null>(null)
   const [moveSheetOpen, setMoveSheetOpen] = useState(false)
   const [showAddTxn, setShowAddTxn] = useState(false)
-  const [showTxnList, setShowTxnList] = useState(false)
   const isMobile = useIsMobile()
   const { formatMoney } = useFormatters()
 
@@ -84,6 +82,7 @@ export const CategoryRow = memo(function CategoryRow({
   const setCategoryInspectorOpen = useUIStore((s) => s.setCategoryInspectorOpen)
   const inspectorUserClosed = useUIStore((s) => s.inspectorUserClosed)
   const openMobileInspector = useUIStore((s) => s.openMobileInspector)
+  const openModal = useUIStore((s) => s.openModal)
   const budgetRowMode = useUIStore((s) => s.budgetRowMode)
   // Null wherever the grid is not the budget's own arrangement (a view, the
   // filter manager): there are no groups to move between there.
@@ -270,22 +269,6 @@ export const CategoryRow = memo(function CategoryRow({
           transaction={null}
           initialCategoryId={category.id}
           onClose={() => setShowAddTxn(false)}
-        />
-      )}
-      {showTxnList && (
-        <TransactionsPeekModal
-          budgetId={budgetId}
-          scope={{
-            kind: 'category',
-            categoryId: category.id,
-            categoryName: category.name,
-            month,
-          }}
-          onClose={() => setShowTxnList(false)}
-          onAddTransaction={() => {
-            setShowTxnList(false)
-            setShowAddTxn(true)
-          }}
         />
       )}
       <div
@@ -485,7 +468,7 @@ export const CategoryRow = memo(function CategoryRow({
             className="category-row__activity-btn"
             onClick={(e) => {
               e.stopPropagation()
-              setShowTxnList(true)
+              openModal('category-activity', category.id)
             }}
             title="View transactions"
             aria-label={`View transactions for ${category.name}`}
