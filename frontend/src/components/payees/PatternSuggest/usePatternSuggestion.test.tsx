@@ -57,7 +57,7 @@ describe('usePatternSuggestion', () => {
     expect(result.current.pattern).toBe('')
   })
 
-  it('says so when the request fails, in the server\'s words where it has any', async () => {
+  it("says so when the request fails, in the server's words where it has any", async () => {
     mutateAsync.mockRejectedValueOnce({ response: { data: { detail: 'AI is switched off' } } })
     const { result } = setup()
     await act(() => result.current.suggest(['ACH DEPOSIT PAYROLL 88']))

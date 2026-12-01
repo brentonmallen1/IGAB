@@ -39,7 +39,7 @@ describe('apiErrorMessage', () => {
     expect(apiErrorMessage(err([{ loc: ['body'], msg: 'bad' }]), 'fallback')).toBe('fallback')
   })
 
-  it('falls back for the schema\'s own complaints, which are not written for people', () => {
+  it("falls back for the schema's own complaints, which are not written for people", () => {
     expect(
       apiErrorMessage(err([{ loc: ['body', 'name'], msg: 'Field required' }]), 'fallback')
     ).toBe('fallback')

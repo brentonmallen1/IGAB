@@ -31,9 +31,7 @@ import { payeeEditProblem } from './payeeEdit'
 import { deleteWarning, isUnusedPayee, sortPayees, type PayeeSortKey } from './payeeUsage'
 import { useSortableColumns } from '../../hooks/useSortableColumns'
 import { useUndoToast } from '../../utils/toastUndo'
-import {
-  patternCandidates,
-} from '../../components/payees/PatternSuggest/patternCandidates'
+import { patternCandidates } from '../../components/payees/PatternSuggest/patternCandidates'
 import './PayeesPage.css'
 import { confirmAsync } from '../../stores/confirmStore'
 import toast from 'react-hot-toast'

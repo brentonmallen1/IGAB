@@ -89,7 +89,9 @@ describe('PayeeMergeModal', () => {
     const refusal = {
       response: {
         data: {
-          detail: [{ msg: 'Value error, Invalid regular expression: bad escape \\p at position 0' }],
+          detail: [
+            { msg: 'Value error, Invalid regular expression: bad escape \\p at position 0' },
+          ],
         },
       },
     }

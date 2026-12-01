@@ -36,7 +36,11 @@ export function useSortableColumns<K extends string>(
   const sortableProps = useCallback(
     (key: K) => ({
       tabIndex: 0,
-      'aria-sort': (sortKey === key ? (sortDesc ? 'descending' : 'ascending') : undefined) as AriaSort,
+      'aria-sort': (sortKey === key
+        ? sortDesc
+          ? 'descending'
+          : 'ascending'
+        : undefined) as AriaSort,
       onClick: () => toggleSort(key),
       onKeyDown: (e: KeyboardEvent) => {
         if (e.key === 'Enter' || e.key === ' ') {
