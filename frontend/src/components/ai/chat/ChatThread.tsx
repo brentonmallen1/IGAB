@@ -1,14 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
-import { Send, Square } from 'lucide-react'
-import { useIsTouch } from '../../../hooks/useMediaQuery'
+import { Send, SlidersHorizontal, Square } from 'lucide-react'
+import { useIsMobile, useIsTouch } from '../../../hooks/useMediaQuery'
 import { useAppStore } from '../../../stores/appStore'
 import { useUIStore } from '../../../stores/uiStore'
+import { useAIStatus } from '../../../api/ai'
 import { useConversation } from '../../../api/aiChat'
+import { BottomSheet } from '../../common/BottomSheet/BottomSheet'
 import { useChatStream } from './useChatStream'
 import { describePage } from './pageContext'
 import { AnswerCard } from './AnswerCard'
 import { ChatTranscript, UserMessage } from './ChatTranscript'
+import { ModelPicker } from './ModelPicker'
+import { effectiveModel, modelToSend } from './chatModel'
+import { STANDING_NOTE } from './standingNote'
 import { isAtBottom } from './stickToBottom'
 import type { ChatTab } from './chatTabs'
 
@@ -38,11 +43,17 @@ export function ChatThread({
 }) {
   const assignConversation = useUIStore((s) => s.assignChatConversation)
   const labelTab = useUIStore((s) => s.labelChatTab)
+  const setTabModel = useUIStore((s) => s.setChatTabModel)
+  const setAnswering = useUIStore((s) => s.setChatTabAnswering)
+  const collapseAnswers = useUIStore((s) => s.collapseAnswers)
   const selectedMonth = useAppStore((s) => s.selectedMonth)
   const { pathname } = useLocation()
   const isTouch = useIsTouch()
+  const isMobile = useIsMobile()
+  const { data: status } = useAIStatus()
 
   const [draft, setDraft] = useState('')
+  const [optionsOpen, setOptionsOpen] = useState(false)
   const { turn, send, cancel } = useChatStream(budgetId)
   const { data: conversation } = useConversation(budgetId, tab.conversationId)
   const composer = useRef<HTMLTextAreaElement>(null)
@@ -80,13 +91,27 @@ export function ChatThread({
     }
   }, [turn.conversationId, tab.conversationId, tab.key, assignConversation])
 
+  // The chat list says which open chats are answering; this is how it knows.
+  useEffect(() => {
+    setAnswering(tab.key, turn.streaming)
+    return () => setAnswering(tab.key, false)
+  }, [tab.key, turn.streaming, setAnswering])
+
+  const model = effectiveModel({
+    tabModel: tab.model,
+    conversationModel: conversation?.model,
+    defaultModel: status?.chat_model,
+  })
+  // A pick the server has not been told about yet rides on the next message.
+  const pendingModel = modelToSend({ tabModel: tab.model, conversationModel: conversation?.model })
+
   async function submit(e: React.FormEvent) {
     e.preventDefault()
     const message = draft.trim()
     if (!message || turn.streaming) return
     setDraft('')
     if (!tab.conversationId) labelTab(tab.key, message)
-    await send(message, { conversationId: tab.conversationId, pageContext })
+    await send(message, { conversationId: tab.conversationId, pageContext, model: pendingModel })
   }
 
   const history = conversation?.messages ?? []
@@ -99,6 +124,30 @@ export function ChatThread({
   // The server writes the user's message before it starts streaming, so once
   // the refetch lands it is in both places. Draw it once.
   const questionInHistory = history.some((m) => m.role === 'user' && m.content === turn.question)
+
+  function sendButton() {
+    return turn.streaming ? (
+      <button
+        type="button"
+        className="chat-composer__send"
+        onClick={cancel}
+        title="Stop"
+        aria-label="Stop generating"
+      >
+        <Square size={14} />
+      </button>
+    ) : (
+      <button
+        type="submit"
+        className="chat-composer__send"
+        disabled={!draft.trim()}
+        title="Send (Enter)"
+        aria-label="Send question"
+      >
+        <Send size={14} />
+      </button>
+    )
+  }
 
   return (
     <div
@@ -161,7 +210,11 @@ export function ChatThread({
                     type="button"
                     className="chat-msg__retry"
                     onClick={() =>
-                      void send(turn.question, { conversationId: tab.conversationId, pageContext })
+                      void send(turn.question, {
+                        conversationId: tab.conversationId,
+                        pageContext,
+                        model: pendingModel,
+                      })
                     }
                   >
                     Try again
@@ -174,45 +227,85 @@ export function ChatThread({
         <div ref={bottom} />
       </div>
 
-      <form className="chat-panel__composer" onSubmit={submit}>
-        <textarea
-          ref={composer}
-          className="chat-panel__input"
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
-              e.preventDefault()
-              void submit(e as unknown as React.FormEvent)
-            }
-          }}
-          placeholder="e.g. Why is Groceries overspent?"
-          rows={2}
-          aria-label="Ask a question about your budget"
-          aria-describedby="chat-send-hint"
-        />
-        {turn.streaming ? (
+      <form className={`chat-composer ${isMobile ? 'chat-composer--phone' : ''}`} onSubmit={submit}>
+        {/* A phone has one row to spare above the keyboard, so everything
+            that is not typing or sending waits behind this button. */}
+        {isMobile && (
           <button
             type="button"
-            className="chat-panel__send"
-            onClick={cancel}
-            title="Stop"
-            aria-label="Stop generating"
+            className="chat-composer__options"
+            onClick={() => setOptionsOpen(true)}
+            aria-label="Chat options: the model, and what the assistant may do"
           >
-            <Square size={14} />
-          </button>
-        ) : (
-          <button
-            type="submit"
-            className="chat-panel__send"
-            disabled={!draft.trim()}
-            title="Send (Enter)"
-            aria-label="Send question"
-          >
-            <Send size={14} />
+            <SlidersHorizontal size={18} />
           </button>
         )}
+        <div className="chat-composer__box">
+          <textarea
+            ref={composer}
+            className="chat-composer__input"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault()
+                void submit(e as unknown as React.FormEvent)
+              }
+            }}
+            placeholder="Ask about your budget"
+            rows={isMobile ? 1 : 2}
+            aria-label="Ask a question about your budget"
+            aria-describedby={isMobile ? undefined : 'chat-send-hint'}
+          />
+          {!isMobile && (
+            <div className="chat-composer__row">
+              <ModelPicker value={model} onChange={(m) => setTabModel(tab.key, m)} />
+              <span className="chat-composer__gap" />
+              {sendButton()}
+            </div>
+          )}
+        </div>
+        {isMobile && sendButton()}
       </form>
+
+      {isMobile && optionsOpen && (
+        <BottomSheet
+          open
+          onClose={() => setOptionsOpen(false)}
+          title="Chat options"
+          historyKey="ai-chat-options"
+        >
+          <div className="chat-options">
+            <label className="chat-options__row" htmlFor={`chat-model-${tab.key}`}>
+              <span>
+                Model
+                <span className="chat-options__hint">For this chat only</span>
+              </span>
+              <ModelPicker
+                id={`chat-model-${tab.key}`}
+                value={model}
+                onChange={(m) => setTabModel(tab.key, m)}
+              />
+            </label>
+            <div className="chat-options__row">
+              <span>
+                What it may do
+                <span className="chat-options__hint">{STANDING_NOTE}</span>
+              </span>
+            </div>
+            <button
+              type="button"
+              className="chat-options__row chat-options__action"
+              onClick={() => {
+                collapseAnswers(history.filter((m) => m.role === 'assistant').map((m) => m.id))
+                setOptionsOpen(false)
+              }}
+            >
+              Collapse all answers
+            </button>
+          </div>
+        </BottomSheet>
+      )}
     </div>
   )
 }

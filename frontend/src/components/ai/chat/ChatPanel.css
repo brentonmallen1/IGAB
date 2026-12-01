@@ -43,13 +43,6 @@
   background-color: var(--surface-chrome);
 }
 
-.chat-panel__title {
-  flex: 1;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
 .chat-panel__icon {
   display: flex;
   align-items: center;
@@ -127,78 +120,202 @@
   border-color: var(--color-accent);
 }
 
-/* ── tabs ───────────────────────────────────────────────────────────── */
+/* ── the chat switcher ──────────────────────────────────────────────── */
 
-/* One tab per open conversation, in the header's chrome. The strip scrolls
-   sideways rather than wrapping: a second row of tabs in a 360px column
-   would cost the height of an answer. */
-.chat-tabs {
-  display: flex;
-  flex-shrink: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
-  border-bottom: 1px solid var(--edge);
-  background-color: var(--surface-chrome);
-}
-
-.chat-tabs::-webkit-scrollbar {
-  display: none;
-}
-
-.chat-tab {
-  display: flex;
-  align-items: center;
-  flex: 0 1 auto;
-  min-width: 0;
-  max-width: 180px;
-  border-bottom: 2px solid transparent;
-  color: var(--text-secondary);
-}
-
-.chat-tab--active {
-  color: var(--text-primary);
-  border-bottom-color: var(--color-accent);
-}
-
-.chat-tab__select {
+/* The current chat's name in the header, opening a list of all of them. It
+   took the tab strip's place: a strip showed two or three clipped titles in
+   360px and none of the chats that were not open. */
+.chat-switcher {
   flex: 1;
   min-width: 0;
-  height: 30px;
-  padding: 0 4px 0 var(--spacing-sm);
-  border: none;
-  background: transparent;
-  color: inherit;
-  font-family: inherit;
-  font-size: 11px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  cursor: pointer;
 }
 
-.chat-tab__close {
+.chat-switcher__current {
   display: flex;
   align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  margin-right: 2px;
+  gap: 6px;
+  max-width: 100%;
+  height: 28px;
+  padding: 0 6px;
   border: none;
   border-radius: var(--border-radius-sm);
   background: transparent;
-  color: inherit;
-  opacity: 0.6;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
   cursor: pointer;
 }
 
-.chat-tab:hover .chat-tab__select,
-.chat-tab__close:hover {
+.chat-switcher__current:hover,
+.chat-switcher__current[aria-expanded="true"] {
+  background-color: var(--bg-hover);
+}
+
+.chat-switcher__current svg {
+  flex-shrink: 0;
+  color: var(--text-secondary);
+}
+
+.chat-switcher__title,
+.chat-switcher__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+
+/* Another open chat has an answer arriving. */
+.chat-switcher__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: var(--color-accent);
+  flex-shrink: 0;
+}
+
+/* Inside the panel rather than anchored to the page: it never needs to leave
+   the column, so it needs no viewport arithmetic. The panel is the
+   positioned ancestor on a desktop, the sheet body on a phone. */
+.chat-switcher__panel {
+  position: absolute;
+  top: calc(var(--header-height) + 4px);
+  left: var(--spacing-sm);
+  right: var(--spacing-sm);
+  max-height: min(70%, 480px);
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  border: 1px solid var(--edge-strong);
+  border-radius: var(--border-radius-md);
+  background-color: var(--surface-overlay);
+  box-shadow: var(--shadow-md);
+}
+
+.chat-switcher__search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  height: 30px;
+  margin: 2px 2px 4px;
+  padding: 0 var(--spacing-sm);
+  border: 1px solid var(--input-border);
+  border-radius: var(--border-radius-sm);
+  background-color: var(--input-bg);
+  color: var(--text-secondary);
+}
+
+.chat-switcher__search:focus-within {
+  border-color: var(--color-accent);
+}
+
+.chat-switcher__search input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 13px;
+  outline: none;
+}
+
+.chat-switcher__scroll {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.chat-switcher__group {
+  margin: 0;
+  padding: var(--spacing-sm) 10px 2px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.chat-switcher__row {
+  display: flex;
+  align-items: center;
+  border-radius: var(--border-radius-sm);
+}
+
+.chat-switcher__row:hover,
+.chat-switcher__row--active {
+  background-color: var(--bg-hover);
+}
+
+.chat-switcher__pick {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+  min-height: 32px;
+  padding: 0 10px;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.chat-switcher__row--active .chat-switcher__name {
+  font-weight: 600;
+}
+
+.chat-switcher__meta {
+  flex-shrink: 0;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.chat-switcher__close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  margin-right: 3px;
+  border: none;
+  border-radius: var(--border-radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.chat-switcher__close:hover {
+  background-color: var(--surface-raised);
   color: var(--text-primary);
 }
 
-.chat-tab__close:hover {
-  opacity: 1;
-  background-color: var(--bg-hover);
+.chat-switcher__empty {
+  margin: 0;
+  padding: var(--spacing-sm) 10px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.chat-switcher__all {
+  flex-shrink: 0;
+  margin-top: 4px;
+  padding: var(--spacing-sm) 10px 4px;
+  border-top: 1px solid var(--edge);
+  font-size: 12px;
+  color: var(--color-accent);
+  text-decoration: none;
+}
+
+.chat-switcher__all:hover {
+  text-decoration: underline;
 }
 
 /* ── one conversation ───────────────────────────────────────────────── */
@@ -217,21 +334,25 @@
   display: none;
 }
 
-/* The standing note. Not in the empty state, which the first question
-   destroys — "it cannot move your money" is worth reading beside an answer
-   that suggests you do. */
+/* The standing note, under the composer on a desktop. Always on screen
+   rather than in the empty state, which the first question destroys — "it
+   cannot move your money" is worth reading beside an answer that suggests
+   you do. */
 .chat-panel__standing-note {
   margin: 0;
-  padding: var(--spacing-xs) var(--spacing-sm);
+  padding: 0 var(--spacing-sm) var(--spacing-sm);
   font-size: 11px;
   line-height: 1.4;
   color: var(--text-secondary);
-  border-bottom: 1px solid var(--edge);
+  background-color: var(--surface-chrome);
+  flex-shrink: 0;
 }
 
 /* ── composer ───────────────────────────────────────────────────────── */
 
-.chat-panel__composer {
+/* One bordered box holding the text and, under it, what belongs to the next
+   message: its model and the send button. */
+.chat-composer {
   display: flex;
   align-items: flex-end;
   gap: var(--spacing-xs);
@@ -241,41 +362,134 @@
   flex-shrink: 0;
 }
 
-.chat-panel__input {
+.chat-composer__box {
   flex: 1;
-  resize: none;
-  padding: var(--spacing-xs);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--spacing-sm);
   border: 1px solid var(--input-border);
-  border-radius: var(--border-radius-sm);
+  border-radius: var(--border-radius-md);
   background-color: var(--input-bg);
-  color: var(--text-primary);
-  font-family: inherit;
-  font-size: 12px;
-  line-height: 1.4;
 }
 
-.chat-panel__input:focus {
-  outline: none;
+.chat-composer__box:focus-within {
   border-color: var(--color-accent);
 }
 
-.chat-panel__send {
+.chat-composer__input {
+  resize: none;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.4;
+  outline: none;
+}
+
+.chat-composer__row {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+}
+
+.chat-composer__gap {
+  flex: 1;
+}
+
+.chat-model {
+  min-width: 0;
+  max-width: 190px;
+  height: 24px;
+  padding: 0 4px;
+  border: 1px solid var(--edge);
+  border-radius: var(--border-radius-sm);
+  background-color: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.chat-model:hover,
+.chat-model:focus-visible {
+  border-color: var(--input-border);
+  color: var(--text-primary);
+}
+
+.chat-composer__send,
+.chat-composer__options {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
   border: none;
   border-radius: var(--border-radius-sm);
-  background-color: var(--color-accent);
-  color: var(--bg-primary);
   cursor: pointer;
   flex-shrink: 0;
 }
 
-.chat-panel__send:disabled {
+.chat-composer__send {
+  background-color: var(--color-accent);
+  color: var(--bg-primary);
+}
+
+.chat-composer__send:disabled {
   opacity: 0.45;
   cursor: default;
+}
+
+.chat-composer__options {
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+/* ── chat options (phone) ───────────────────────────────────────────── */
+
+.chat-options {
+  display: flex;
+  flex-direction: column;
+}
+
+.chat-options__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-md);
+  min-height: 52px;
+  padding: var(--spacing-sm) 0;
+  border: none;
+  border-top: 1px solid var(--edge);
+  background: transparent;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 15px;
+  text-align: left;
+}
+
+.chat-options__row:first-child {
+  border-top: none;
+}
+
+.chat-options__hint {
+  display: block;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.chat-options__action {
+  cursor: pointer;
+}
+
+.chat-options .chat-model {
+  max-width: 55%;
+  height: var(--tap-min);
+  padding: 0 var(--spacing-sm);
+  color: var(--text-primary);
 }
 
 /* On a phone the panel renders inside the app's BottomSheet, which already
@@ -291,35 +505,58 @@
   background: transparent;
 }
 
+.chat-panel--sheet {
+  /* The switcher's list is positioned against the panel, here as on a
+     desktop. */
+  position: relative;
+}
+
 .chat-panel--sheet .chat-panel__header {
   height: auto;
   padding: 0 var(--spacing-sm) var(--spacing-xs);
   background: transparent;
   border-bottom: none;
-  justify-content: flex-end;
+}
+
+.chat-panel--sheet .chat-switcher__panel {
+  top: calc(var(--tap-min) + 4px);
 }
 
 /* The composer is the last thing above the keyboard; the sheet's own body
    padding already clears the home indicator. */
-.chat-panel--sheet .chat-panel__composer {
+.chat-panel--sheet .chat-composer {
   background: transparent;
 }
 
 @media (max-width: 768px) {
   /* Touch targets, matching the header's own mobile sizing. */
   .chat-panel__icon,
-  .chat-panel__send {
+  .chat-composer__send,
+  .chat-composer__options,
+  .chat-switcher__close {
     width: var(--tap-min);
     height: var(--tap-min);
   }
 
-  .chat-tab__select {
+  .chat-switcher__current,
+  .chat-switcher__pick {
+    min-height: var(--tap-min);
+    height: auto;
+    font-size: 15px;
+  }
+
+  .chat-switcher__search {
     height: var(--tap-min);
   }
 
-  .chat-tab__close {
-    width: 32px;
-    height: var(--tap-min);
+  /* One row above the keyboard: options, the text, send. */
+  .chat-composer--phone .chat-composer__box {
+    padding: 10px var(--spacing-md);
+    border-radius: 22px;
+  }
+
+  .chat-composer--phone .chat-composer__send {
+    border-radius: 50%;
   }
 
   /* No font-size floor here: base.css already sets max(16px, …) on every
