@@ -79,7 +79,10 @@
   padding: var(--spacing-sm);
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-sm);
+  gap: var(--spacing-md);
+  /* The page's own ground, so an answer card (raised) reads as a card. On
+     the panel's raised fill the card had nothing to stand out from. */
+  background-color: var(--surface-canvas);
 }
 
 .chat-panel__empty {
@@ -211,6 +214,7 @@
 
 .chat-switcher__search:focus-within {
   border-color: var(--color-accent);
+  box-shadow: var(--focus-ring);
 }
 
 .chat-switcher__search input {
@@ -374,8 +378,16 @@
   background-color: var(--input-bg);
 }
 
+/* The box is the field: it takes the focus ring the textarea inside it would
+   otherwise draw as a second border. */
 .chat-composer__box:focus-within {
   border-color: var(--color-accent);
+  box-shadow: var(--focus-ring);
+}
+
+.chat-composer__input:focus-visible,
+.chat-switcher__search input:focus-visible {
+  box-shadow: none;
 }
 
 .chat-composer__input {
@@ -453,6 +465,7 @@
 .chat-options {
   display: flex;
   flex-direction: column;
+  padding: 0 var(--spacing-md);
 }
 
 .chat-options__row {
