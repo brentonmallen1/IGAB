@@ -11,7 +11,7 @@ from igab.api.v1.schemas.tag import TagOutSimple
 from igab.domain.enums import UserClearedStatus
 from igab.domain.merging import MergeKeep, TransferOutcome
 from igab.domain.money import Money
-from igab.domain.payee_names import dedupe_samples
+from igab.domain.payee_names import MATCH_PATTERN_MAX, dedupe_samples
 
 
 class SplitCreate(ApiModel):
@@ -413,7 +413,7 @@ class PayeeUpdate(ApiModel):
     name: str | None = None
     default_category_id: uuid.UUID | None = None
     mapping_samples: list[str] | None = None
-    match_pattern: str | None = Field(default=None, max_length=500)
+    match_pattern: str | None = None
 
     @field_validator("mapping_samples")
     @classmethod
@@ -430,6 +430,11 @@ class PayeeUpdate(ApiModel):
         v = v.strip()
         if not v:
             return None
+        # Checked here rather than as `max_length` on the field so the refusal
+        # is a sentence: the client shows a validator's message to the person
+        # and falls back to "Could not save" for the schema's own.
+        if len(v) > MATCH_PATTERN_MAX:
+            raise ValueError(f"A match pattern can be at most {MATCH_PATTERN_MAX} characters")
         try:
             re.compile(v)
         except re.error as exc:

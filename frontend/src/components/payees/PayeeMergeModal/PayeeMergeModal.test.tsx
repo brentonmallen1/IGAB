@@ -37,8 +37,7 @@ beforeEach(async () => {
   window.history.replaceState(null, '')
 })
 
-function renderModal() {
-  const onConfirm = vi.fn()
+function renderModal(onConfirm = vi.fn()) {
   render(
     <PayeeMergeModal
       payees={group}
@@ -82,6 +81,29 @@ describe('PayeeMergeModal', () => {
     await userEvent.click(mergeButton())
     expect(screen.getByRole('alert')).toHaveTextContent('Fix the match pattern')
     expect(onConfirm).not.toHaveBeenCalled()
+  })
+
+  it('says why when the merge is refused, instead of sitting there open', async () => {
+    // The survivor's pattern is written first, and Python refuses some that
+    // the browser compiles. Unawaited, that refusal went nowhere.
+    const refusal = {
+      response: {
+        data: {
+          detail: [{ msg: 'Value error, Invalid regular expression: bad escape \\p at position 0' }],
+        },
+      },
+    }
+    renderModal(vi.fn().mockRejectedValue(refusal))
+    await userEvent.click(mergeButton())
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Invalid regular expression: bad escape \\p at position 0'
+    )
+  })
+
+  it('falls back to a plain sentence when the refusal has none', async () => {
+    renderModal(vi.fn().mockRejectedValue(new Error('Network Error')))
+    await userEvent.click(mergeButton())
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not merge these payees')
   })
 
   it('does not nag before the first press', () => {

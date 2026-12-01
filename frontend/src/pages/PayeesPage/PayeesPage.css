@@ -215,6 +215,12 @@
   color: var(--text-muted);
 }
 
+/* Why Save did not save — the request's own words where it has any. */
+.payees-edit-error {
+  font-size: var(--font-size-xs);
+  color: var(--color-negative);
+}
+
 .payees-edit-btns {
   display: flex;
   gap: 4px;

@@ -8,9 +8,11 @@ import pytest
 from rapidfuzz import fuzz
 
 from igab.domain.payee_names import (
+    MATCH_PATTERN_MAX,
     dedupe_samples,
     derived_match_patterns,
     distinctive_key,
+    future_variants,
     pattern_matches,
     rank_match_patterns,
     samples_from_legacy,
@@ -84,8 +86,42 @@ class TestRankMatchPatterns:
     NAMES = ["ACH DEPOSIT PAYROLL 88", "ACH DEPOSIT PAYROLL 99"]
 
     def test_keeps_the_proposal_order_among_equals(self) -> None:
-        proposed = ["^ACH DEPOSIT PAYROLL [0-9]+$", "^ACH DEPOSIT PAYROLL ", "PAYROLL"]
+        proposed = ["^ACH DEPOSIT PAYROLL ", "DEPOSIT PAYROLL", "PAYROLL"]
         assert rank_match_patterns(proposed, self.NAMES, 3) == proposed
+
+    def test_a_pattern_the_next_posting_slips_past_ranks_below_one_it_does_not(self) -> None:
+        """What "the suggestion is too specific" was: the model is asked for
+        most-specific-first, the editors fill in the first, and the first
+        closed with `$`. Both match today's names; only one matches a posting
+        with a reference after the number."""
+        proposed = ["^ACH DEPOSIT PAYROLL [0-9]+$", "^ACH DEPOSIT PAYROLL "]
+        assert rank_match_patterns(proposed, self.NAMES, 3) == [
+            "^ACH DEPOSIT PAYROLL ",
+            "^ACH DEPOSIT PAYROLL [0-9]+$",
+        ]
+
+    def test_a_copied_reference_code_ranks_below_the_stem(self) -> None:
+        names = ["AMZN Mktp US*1A2B3"]
+        proposed = [r"^AMZN Mktp US\*1A2B3", "^AMZN Mktp US"]
+        assert rank_match_patterns(proposed, names, 3)[0] == "^AMZN Mktp US"
+
+    def test_a_pinned_reference_shape_ranks_below_the_stem(self) -> None:
+        names = ["NORTHWIND PAYSERV PAYROLL 260801", "NORTHWIND PAYSERV PAYROLL 260815"]
+        proposed = [r"^NORTHWIND PAYSERV PAYROLL \d{6}", "^NORTHWIND PAYSERV PAYROLL "]
+        assert rank_match_patterns(proposed, names, 3)[0] == "^NORTHWIND PAYSERV PAYROLL "
+
+    def test_catching_a_stranger_is_still_worse_than_missing_a_posting(self) -> None:
+        """Generality is only preferred among patterns that are equally safe:
+        `^A` survives every future posting and files Aldi under payroll."""
+        proposed = ["^A", "^ACH DEPOSIT PAYROLL [0-9]+$"]
+        ranked = rank_match_patterns(proposed, self.NAMES, 3, avoid=["Aldi"])
+        assert ranked[0] == "^ACH DEPOSIT PAYROLL [0-9]+$"
+
+    def test_a_pattern_too_long_to_save_is_not_offered(self) -> None:
+        """The alternation of a payee with many samples outgrew the column,
+        was filled in, and was refused on save with nothing said."""
+        too_long = "^ACH" + "(?:)" * MATCH_PATTERN_MAX
+        assert rank_match_patterns([too_long, "^ACH"], self.NAMES, 3) == ["^ACH"]
 
     def test_wider_coverage_ranks_first(self) -> None:
         # "PAYROLL 88" misses the second name: offered, but after the one that
@@ -286,6 +322,24 @@ class TestDerivedMatchPatterns:
         for pattern in derived_match_patterns(names):
             assert all(pattern_matches(pattern, name) for name in names)
 
+    def test_one_name_ends_before_the_banks_noise(self):
+        """One name shares its whole self with itself, so the stem used to be
+        the full string — this posting and never the next."""
+        assert derived_match_patterns(["AMZN Mktp US*1A2B3"])[0] == r"^AMZN\ Mktp\ US"
+        assert derived_match_patterns(["Harborstone Fuel #4821"])[0] == r"^Harborstone\ Fuel\ "
+
+    def test_one_name_with_no_noise_keeps_all_of_it(self):
+        assert derived_match_patterns(["Corner Grocer"])[0] == r"^Corner\ Grocer"
+
+    def test_one_name_that_is_all_noise_is_not_cut_to_nothing(self):
+        derived = derived_match_patterns(["1-800-FLOWERS"])
+        assert derived[0] == r"^1\-800\-FLOWERS"
+
+    def test_a_code_several_names_agree_on_stays(self):
+        """Agreeing on it is the evidence that it is part of the name."""
+        derived = derived_match_patterns(["Depot 4410 Lumber", "Depot 4410 Garden"])
+        assert derived[0] == r"^Depot\ 4410\ "
+
     def test_a_one_letter_stem_is_not_offered(self):
         """`^C` would match half the register."""
         derived = derived_match_patterns(["Costco 41", "Cvs 8812"])
@@ -294,3 +348,27 @@ class TestDerivedMatchPatterns:
     def test_no_names_no_patterns(self):
         assert derived_match_patterns([]) == []
         assert derived_match_patterns(["", "  "]) == []
+
+
+class TestFutureVariants:
+    """Next month's posting, made up from this month's: the noise changes and
+    the merchant does not."""
+
+    def test_a_reference_changes_digits_changes_shape_and_gains_a_tail(self):
+        assert future_variants("Harborstone Fuel #4821") == [
+            "Harborstone Fuel #5932",
+            "Harborstone Fuel #7Q4Z9K1X",
+            "Harborstone Fuel #4821 7Q4Z9K1X",
+        ]
+
+    def test_a_marker_mid_token_is_kept(self):
+        assert future_variants("AMZN Mktp US*1A2B3")[:2] == [
+            "AMZN Mktp US*2A3B4",
+            "AMZN Mktp US*7Q4Z9K1X",
+        ]
+
+    def test_a_name_with_no_noise_only_gains_a_tail(self):
+        assert future_variants("Corner Grocer") == ["Corner Grocer 7Q4Z9K1X"]
+
+    def test_two_digits_are_a_name_not_a_reference(self):
+        assert future_variants("Forever 21") == ["Forever 21 7Q4Z9K1X"]

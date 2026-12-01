@@ -14,19 +14,21 @@ import {
 } from '../../api/payees'
 import { usePayeeTransactions } from '../../api/transactions'
 import { useFormatters } from '../../hooks/useFormatters'
-import { useAIStatus, useSuggestRegex } from '../../api/ai'
+import { useAIStatus } from '../../api/ai'
+import { apiErrorMessage } from '../../api/client'
 import { PayeeMergeModal } from '../../components/payees/PayeeMergeModal/PayeeMergeModal'
 import type { MergeConfig } from '../../components/payees/PayeeMergeModal/PayeeMergeModal'
 import { FloatingSelectionBar } from '../../components/common/FloatingSelectionBar/FloatingSelectionBar'
 import { Dialog } from '../../components/common/Dialog/Dialog'
-import { suggestPayeeRegex, testPattern } from '../../utils/payeeRegex'
+import { suggestPayeeRegex } from '../../utils/payeeRegex'
 import { dedupeSamples, samplesFromLines } from '../../utils/payeeSamples'
 import {
   PatternCandidates,
   PatternMatchPreview,
 } from '../../components/payees/PatternSuggest/PatternSuggest'
+import { usePatternSuggestion } from '../../components/payees/PatternSuggest/usePatternSuggestion'
+import { payeeEditProblem } from './payeeEdit'
 import {
-  NO_PATTERN_MESSAGE,
   patternCandidates,
 } from '../../components/payees/PatternSuggest/patternCandidates'
 import './PayeesPage.css'
@@ -77,7 +79,6 @@ export function PayeesPage() {
   const mergePayee = useMergePayee(budgetId)
   const fetchDuplicates = useFetchPayeeDuplicates(budgetId)
   const aiStatus = useAIStatus()
-  const suggestRegex = useSuggestRegex(budgetId ?? '')
 
   const { selectedPayeeIds, togglePayeeSelection, selectAllPayees, clearPayeeSelection } =
     useUIStore()
@@ -87,7 +88,8 @@ export function PayeesPage() {
   const [editName, setEditName] = useState('')
   const [editMappings, setEditMappings] = useState('')
   const [editPattern, setEditPattern] = useState('')
-  const [editAiCandidates, setEditAiCandidates] = useState<string[]>([])
+  const [editError, setEditError] = useState<string | null>(null)
+  const patternSuggestion = usePatternSuggestion(budgetId, setEditPattern)
   const [search, setSearch] = useState(searchParams.get('q') ?? '')
   const [showMergeModal, setShowMergeModal] = useState(false)
   const [showWizard, setShowWizard] = useState(false)
@@ -173,22 +175,33 @@ export function PayeesPage() {
     setEditName(name)
     setEditMappings(samples.join('\n'))
     setEditPattern(pattern ?? '')
-    setEditAiCandidates([])
+    setEditError(null)
+    patternSuggestion.reset()
   }
 
+  // Save says why it did not. It used to await the request with nothing
+  // around it, so a refusal — a pattern the browser compiles and Python does
+  // not, a rename onto a payee that already exists — rejected into nowhere
+  // and the editor sat there open, looking as if Save had not been pressed.
+  // And a blank name skipped the request and closed, discarding the pattern
+  // that had just been typed.
   async function saveEdit(id: string) {
-    const pattern = editPattern.trim()
-    if (pattern && testPattern(pattern, '') === null) {
-      toast.error('That match pattern is not a valid regular expression.')
+    const problem = payeeEditProblem(editName, editPattern)
+    if (problem) {
+      setEditError(problem)
       return
     }
-    if (editName.trim()) {
+    setEditError(null)
+    try {
       await updatePayee.mutateAsync({
         id,
         name: editName.trim(),
         mapping_samples: samplesFromLines(editMappings),
-        match_pattern: pattern || null,
+        match_pattern: editPattern.trim() || null,
       })
+    } catch (err) {
+      setEditError(apiErrorMessage(err, 'Could not save this payee'))
+      return
     }
     setEditingId(null)
   }
@@ -601,7 +614,7 @@ export function PayeesPage() {
               : []
             const editOthers = editing ? choosablePayees(payees).filter((x) => x.id !== p.id) : []
             const editCandidates = editing
-              ? patternCandidates(editAiCandidates, suggestPayeeRegex(editNames))
+              ? patternCandidates(patternSuggestion.candidates, suggestPayeeRegex(editNames))
               : []
             return (
               <div
@@ -630,9 +643,12 @@ export function PayeesPage() {
                         className="payees-edit-input"
                         value={editName}
                         autoFocus
-                        onChange={(e) => setEditName(e.target.value)}
+                        onChange={(e) => {
+                          setEditName(e.target.value)
+                          setEditError(null)
+                        }}
                         onKeyDown={(e) => {
-                          if (e.key === 'Enter') saveEdit(p.id)
+                          if (e.key === 'Enter') void saveEdit(p.id)
                           if (e.key === 'Escape') setEditingId(null)
                         }}
                         placeholder="Payee name"
@@ -657,9 +673,12 @@ export function PayeesPage() {
                         <input
                           className="payees-edit-input payees-edit-input--pattern"
                           value={editPattern}
-                          onChange={(e) => setEditPattern(e.target.value)}
+                          onChange={(e) => {
+                            setEditPattern(e.target.value)
+                            setEditError(null)
+                          }}
                           onKeyDown={(e) => {
-                            if (e.key === 'Enter') saveEdit(p.id)
+                            if (e.key === 'Enter') void saveEdit(p.id)
                             if (e.key === 'Escape') setEditingId(null)
                           }}
                           placeholder="Match pattern (optional regex): ^ACH DEPOSIT PAYROLL"
@@ -669,23 +688,12 @@ export function PayeesPage() {
                           <button
                             type="button"
                             className="payees-btn payees-btn--sm payees-edit-ai-suggest"
-                            onClick={() => {
-                              void suggestRegex.mutateAsync(editNames).then((patterns) => {
-                                setEditAiCandidates(patterns)
-                                if (patterns.length === 0) {
-                                  toast.error(NO_PATTERN_MESSAGE)
-                                } else {
-                                  setEditPattern((current) =>
-                                    current.trim() ? current : patterns[0]
-                                  )
-                                }
-                              })
-                            }}
-                            disabled={suggestRegex.isPending}
+                            onClick={() => void patternSuggestion.suggest(editNames)}
+                            disabled={patternSuggestion.isPending}
                             title="Ask the AI for patterns generalizing this payee's names"
                           >
                             <Sparkles size={12} aria-hidden />
-                            {suggestRegex.isPending ? 'Thinking…' : 'AI'}
+                            {patternSuggestion.isPending ? 'Asking…' : 'AI'}
                           </button>
                         )}
                       </div>
@@ -700,12 +708,18 @@ export function PayeesPage() {
                         onPick={setEditPattern}
                       />
                       <PatternMatchPreview pattern={editPattern.trim()} names={editNames} />
+                      {editError && (
+                        <span className="payees-edit-error" role="alert">
+                          {editError}
+                        </span>
+                      )}
                       <div className="payees-edit-btns">
                         <button
                           className="payees-btn payees-btn--sm payees-btn--primary"
-                          onClick={() => saveEdit(p.id)}
+                          onClick={() => void saveEdit(p.id)}
+                          disabled={updatePayee.isPending}
                         >
-                          Save
+                          {updatePayee.isPending ? 'Saving…' : 'Save'}
                         </button>
                         <button
                           className="payees-btn payees-btn--sm"

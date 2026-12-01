@@ -198,6 +198,68 @@ def pattern_matches(pattern: str, name: str) -> bool:
 #: `^C` would match half the register.
 MIN_DERIVED_STEM = 4
 
+#: The longest match pattern a payee can hold. The column, the request schema
+#: and the suggester all read this number: the suggester's alternation of
+#: every name grows with the payee, and one that outgrew the column used to be
+#: offered, filled in, and refused on save.
+MATCH_PATTERN_MAX = 500
+
+_TOKEN = re.compile(r"\S+")
+
+#: What stands in for a reference code in a made-up future posting: letters
+#: and digits both, and a length no real code in the names is likely to share.
+_OTHER_REFERENCE = "7Q4Z9K1X"
+
+
+def _noise_spans(name: str) -> list[tuple[int, int]]:
+    """Where the bank's noise sits in a raw name, as (start, end) offsets —
+    the same pieces `similarity_key` drops."""
+    spans: list[tuple[int, int]] = []
+    for token in _TOKEN.finditer(name):
+        at = token.start()
+        for piece in _pieces(token.group()):
+            if _is_noise(piece):
+                spans.append((at, at + len(piece)))
+            at += len(piece)
+    return spans
+
+
+def future_variants(name: str) -> list[str]:
+    r"""The same payee as the bank might send it next time.
+
+    "Too specific" is not a matter of taste once there is something to check
+    it against, the same way `avoid` settled "too general". A pattern is too
+    specific when the next posting slips past it, and the next posting is
+    predictable: the noise changes and the merchant does not.
+
+    - the same reference shape with other digits (`#1234` → `#2345`), which a
+      pattern that copied the code literally fails;
+    - a reference of another shape (`240815` → `7Q4Z9K1X`), which one that
+      pinned the shape with `\d{6}` fails;
+    - something appended, which one that closed with `$` fails.
+
+    A name carrying no noise yields only the last. The marker (`#`, `*`) is
+    kept: it is punctuation the bank's format owns, not part of the code.
+    """
+    spans = _noise_spans(name)
+    variants: list[str] = []
+    if spans:
+        other_digits = list(name)
+        other_shape: list[str] = []
+        last = 0
+        for start, end in spans:
+            for i in range(start, end):
+                if name[i].isdigit():
+                    other_digits[i] = str((int(name[i]) + 1) % 10)
+            marker = name[start] if name[start] in "#*" else ""
+            other_shape.append(name[last:start] + marker + _OTHER_REFERENCE)
+            last = end
+        other_shape.append(name[last:])
+        variants.append("".join(other_digits))
+        variants.append("".join(other_shape))
+    variants.append(f"{name} {_OTHER_REFERENCE}")
+    return variants
+
 
 def _common_prefix(names: Sequence[str]) -> str:
     r"""The longest prefix every name shares, cut back to a word boundary.
@@ -244,6 +306,15 @@ def derived_match_patterns(names: Sequence[str]) -> list[str]:
         return []
     out: list[str] = []
     prefix = _common_prefix(cleaned)
+    if len(set(cleaned)) == 1:
+        # One name has nothing to diverge from, so its "shared prefix" is the
+        # whole string, store number and all — a pattern that matches this
+        # posting and never the next. End it where the bank's noise begins.
+        # Only for one name: where several agree on a code, their agreeing is
+        # evidence the code is part of the name.
+        spans = _noise_spans(prefix)
+        if spans and len(prefix[: spans[0][0]].strip()) >= MIN_DERIVED_STEM:
+            prefix = prefix[: spans[0][0]]
     if len(prefix.strip()) >= MIN_DERIVED_STEM:
         out.append("^" + re.escape(prefix))
     # Guaranteed full coverage. Escaped, so a name containing regex
@@ -272,9 +343,17 @@ def rank_match_patterns(
        for and would swallow the register with them. Ranked rather than
        refused, because a pattern that catches one unrelated payee may still
        be the best on offer, and the caller shows the alternatives.
-    3. **Proposal order** — so a model asked for most-specific-first keeps
+    3. **Future postings** — how many of each name's `future_variants` it
+       still matches. This is "too specific", measured: a pattern that copied
+       a reference code, pinned its shape or closed with `$` matches today's
+       names and not next month's. It ranks below misfires because a pattern
+       that files a stranger's transactions here does damage, and one that
+       misses a posting only fails to help.
+    4. **Proposal order** — so a model asked for most-specific-first keeps
        that order among equals, and the derived fallbacks the caller appends
        stay below anything the model got right.
+
+    A candidate longer than `MATCH_PATTERN_MAX` is dropped: it cannot be saved.
 
     A candidate that misses a name is ranked, not withheld: one stray sample
     (a bank name split on its own comma) must not blank the whole answer.
@@ -282,22 +361,24 @@ def rank_match_patterns(
     Newlines are trimmed but not spaces — a trailing space is significant
     ("^ACH DEPOSIT PAYROLL " must keep it).
     """
-    scored: list[tuple[int, int, int, str]] = []
+    variants = [variant for name in names for variant in future_variants(name)]
+    scored: list[tuple[int, int, int, int, str]] = []
     seen: set[str] = set()
     for order, candidate in enumerate(candidates):
         if not isinstance(candidate, str) or not candidate.strip():
             continue
         pattern = candidate.strip("\r\n")
-        if pattern in seen:
+        if pattern in seen or len(pattern) > MATCH_PATTERN_MAX:
             continue
         seen.add(pattern)
         try:
             hits = sum(pattern_matches(pattern, name) for name in names)
             misfires = sum(pattern_matches(pattern, other) for other in avoid)
+            survives = sum(pattern_matches(pattern, variant) for variant in variants)
         except re.error:
             continue
         if hits == 0:
             continue
-        scored.append((hits, misfires, order, pattern))
-    scored.sort(key=lambda t: (-t[0], t[1], t[2]))
-    return [pattern for _, _, _, pattern in scored[:limit]]
+        scored.append((hits, misfires, survives, order, pattern))
+    scored.sort(key=lambda t: (-t[0], t[1], -t[2], t[3]))
+    return [pattern for *_, pattern in scored[:limit]]

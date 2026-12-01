@@ -44,6 +44,10 @@ MODEL_IMAGE_JPEG_QUALITY = 85
 # How many candidate match patterns the suggester hands back. Enough to show
 # the tight-versus-general trade-off; few enough to pick from at a glance.
 REGEX_CANDIDATES = 3
+# Room for three patterns in a JSON object several times over. A cap, not a
+# budget: a model that starts listing every name is stopped, and the derived
+# patterns answer instead.
+REGEX_ANSWER_TOKENS = 400
 
 # /api/show capability probe cache: (host, model) -> (capabilities|None, expiry)
 _CAPS_TTL_S = 300
@@ -709,7 +713,13 @@ class AIService:
         prompt = await self._prompt("ai_prompt_suggest_regex", {"names": "\n".join(cleaned)})
         try:
             client = await self._client()
-            think = await self._resolve_think(client)
+            # Never thinks, whatever the setting says. Three short patterns do
+            # not need a reasoning pass, and one cost more than it bought: a
+            # thinking model ran into the 60-second deadline, the cut-off
+            # reply did not parse, and the person waited a minute for the
+            # derived patterns they could have had at once. Nothing is lost
+            # by not reasoning — every candidate is checked below either way.
+            think = await self._never_think(client)
             raw = await self.gateway.complete(
                 context=AICallContext(feature="suggest_regex", budget_id=budget_id),
                 client=client,
@@ -717,7 +727,9 @@ class AIService:
                 format="json",
                 think=think,
                 options=await self._merged_options(
-                    client, vision=False, task_defaults=self._sampling(think)
+                    client,
+                    vision=False,
+                    task_defaults={**self._sampling(think), "num_predict": REGEX_ANSWER_TOKENS},
                 ),
             )
             data = self._reply_object(raw)
