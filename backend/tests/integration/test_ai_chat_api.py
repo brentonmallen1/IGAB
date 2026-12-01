@@ -94,21 +94,33 @@ class TestRequestValidation:
         assert response.status_code == 200
 
 
-def _fake_model(monkeypatch, replies: list[dict]) -> None:
-    """Replace the transport, keeping every layer above it real."""
+def _fake_model(monkeypatch, replies: list[dict]) -> list[str]:
+    """Replace the transport, keeping every layer above it real. Returns the
+    list the fake appends each call's model name to."""
     from igab.integrations.ollama.client import OllamaClient
 
     queue = list(replies)
+    used: list[str] = []
 
-    async def fake_chat(self, messages, **kwargs):
+    async def fake_chat_stream(self, messages, **kwargs):
+        reply = queue.pop(0) if queue else {"message": {"content": "done"}}
+        message = reply["message"]
+        if message.get("thinking"):
+            yield "thinking", message["thinking"]
+        if message.get("content"):
+            yield "content", message["content"]
         self.last_meta = {"prompt_eval_count": 12, "eval_count": 4}
-        return queue.pop(0) if queue else {"message": {"content": "done"}}
+        if message.get("thinking"):
+            self.last_meta["thinking"] = message["thinking"]
+        used.append(self.model)
+        yield "message", {k: v for k, v in message.items() if k != "thinking"}
 
     async def fake_caps(self, model=None):
         return ["completion"]  # no "tools"
 
-    monkeypatch.setattr(OllamaClient, "chat", fake_chat)
+    monkeypatch.setattr(OllamaClient, "chat_stream", fake_chat_stream)
     monkeypatch.setattr(OllamaClient, "capabilities", fake_caps)
+    return used
 
 
 class TestTheStreamAndWhatItLeavesBehind:
@@ -396,3 +408,113 @@ class TestTheStreamsOwnSession:
         assert result.context.budget_id == budget.id
         assert result.prompt_tokens == 12
         assert result.status == "ok"
+
+
+def _installed(monkeypatch, *names: str) -> None:
+    from igab.services.ai_service import AIService
+
+    async def fake_list(self):
+        return [{"name": n, "size": 1, "capabilities": [], "context_length": None} for n in names]
+
+    monkeypatch.setattr(AIService, "list_models", fake_list)
+
+
+class TestAModelPerChat:
+    async def test_a_chosen_model_is_used_and_kept(self, api_client, db_session, monkeypatch):
+        """Picked in the panel, it belongs to that conversation: the next
+        message, which does not repeat it, still runs on it."""
+        await _enable_ai(api_client)
+        budget = await _budget(api_client, db_session)
+        _installed(monkeypatch, "gemma4:test", "qwen3:test")
+        used = _fake_model(monkeypatch, [])
+
+        first = await api_client.post(
+            f"/api/v1/{budget.id}/ai/chat", json={"message": "hi", "model": "qwen3:test"}
+        )
+        start = dict(_events(first.text))["start"]
+        assert start["model"] == "qwen3:test"
+        await api_client.post(
+            f"/api/v1/{budget.id}/ai/chat",
+            json={"message": "again", "conversation_id": start["conversation_id"]},
+        )
+        assert used == ["qwen3:test", "qwen3:test"]
+
+        detail = await api_client.get(
+            f"/api/v1/{budget.id}/ai/conversations/{start['conversation_id']}"
+        )
+        assert detail.json()["model"] == "qwen3:test"
+        listed = await api_client.get(f"/api/v1/{budget.id}/ai/conversations")
+        assert listed.json()[0]["model"] == "qwen3:test"
+
+    async def test_a_chat_that_never_chose_follows_the_default(
+        self, api_client, db_session, monkeypatch
+    ):
+        await _enable_ai(api_client)
+        await api_client.put("/api/v1/settings/ollama_chat_model", json={"value": "gemma4:test"})
+        budget = await _budget(api_client, db_session)
+        used = _fake_model(monkeypatch, [])
+        response = await api_client.post(f"/api/v1/{budget.id}/ai/chat", json={"message": "hi"})
+        start = dict(_events(response.text))["start"]
+        assert used == ["gemma4:test"] and start["model"] == "gemma4:test"
+        detail = await api_client.get(
+            f"/api/v1/{budget.id}/ai/conversations/{start['conversation_id']}"
+        )
+        assert detail.json()["model"] is None
+
+    async def test_changing_it_only_moves_that_chat(self, api_client, db_session, monkeypatch):
+        await _enable_ai(api_client)
+        await api_client.put("/api/v1/settings/ollama_chat_model", json={"value": "gemma4:test"})
+        budget = await _budget(api_client, db_session)
+        _installed(monkeypatch, "gemma4:test", "qwen3:test")
+        used = _fake_model(monkeypatch, [])
+        await api_client.post(
+            f"/api/v1/{budget.id}/ai/chat", json={"message": "one", "model": "qwen3:test"}
+        )
+        await api_client.post(f"/api/v1/{budget.id}/ai/chat", json={"message": "two"})
+        assert used == ["qwen3:test", "gemma4:test"]
+
+    async def test_a_model_that_is_not_installed_is_refused(
+        self, api_client, db_session, monkeypatch
+    ):
+        """Stored unchecked, it would fail every later message in the chat."""
+        await _enable_ai(api_client)
+        budget = await _budget(api_client, db_session)
+        _installed(monkeypatch, "gemma4:test")
+        _fake_model(monkeypatch, [])
+        response = await api_client.post(
+            f"/api/v1/{budget.id}/ai/chat", json={"message": "hi", "model": "nope:1b"}
+        )
+        assert response.status_code == 422
+        assert "not installed" in response.json()["detail"]
+        assert (await db_session.execute(select(AIConversation))).scalars().all() == []
+
+
+class TestThinkingTime:
+    async def test_it_is_streamed_and_stored(self, api_client, db_session, monkeypatch):
+        """The live answer and the reopened one show the same figure because
+        both come from here."""
+        await _enable_ai(api_client)
+        budget = await _budget(api_client, db_session)
+        _fake_model(monkeypatch, [{"message": {"thinking": "Hmm.", "content": "Over."}}])
+        TestTheStreamsOwnSession._own_session(monkeypatch, db_session)
+        response = await api_client.post(f"/api/v1/{budget.id}/ai/chat", json={"message": "hi"})
+        events = _events(response.text)
+        thought = dict(events)["thought"]["ms"]
+        conversation_id = dict(events)["start"]["conversation_id"]
+        detail = await api_client.get(f"/api/v1/{budget.id}/ai/conversations/{conversation_id}")
+        answer = detail.json()["messages"][-1]
+        assert answer["thinking"] == "Hmm."
+        # Zero is stored as "no figure": a fake model reasons in no time at all.
+        assert answer["thinking_ms"] == (thought or None)
+
+    async def test_an_answer_without_reasoning_has_none(self, api_client, db_session, monkeypatch):
+        await _enable_ai(api_client)
+        budget = await _budget(api_client, db_session)
+        _fake_model(monkeypatch, [{"message": {"content": "Over."}}])
+        TestTheStreamsOwnSession._own_session(monkeypatch, db_session)
+        response = await api_client.post(f"/api/v1/{budget.id}/ai/chat", json={"message": "hi"})
+        events = _events(response.text)
+        assert "thought" not in dict(events)
+        conversation_id = dict(events)["start"]["conversation_id"]
+        detail = await api_client.get(f"/api/v1/{budget.id}/ai/conversations/{conversation_id}")
+        assert detail.json()["messages"][-1]["thinking_ms"] is None

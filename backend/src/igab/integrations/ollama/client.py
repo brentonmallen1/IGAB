@@ -1,7 +1,8 @@
 import asyncio
 import json
-from collections.abc import Callable
+from collections.abc import AsyncGenerator, Callable
 from dataclasses import dataclass, field
+from typing import Any
 
 import httpx
 
@@ -197,7 +198,7 @@ class OllamaClient:
         self.last_meta = reply.meta()
         return "".join(reply.answer)
 
-    async def chat(
+    async def chat_stream(
         self,
         messages: list[dict],
         *,
@@ -205,36 +206,64 @@ class OllamaClient:
         think: bool | None = None,
         options: dict | None = None,
         timeout: float = 120.0,
-    ) -> dict:
-        """Call /api/chat and return the whole response body.
+    ) -> AsyncGenerator[tuple[str, Any]]:
+        """Call /api/chat, streamed, and yield what arrives as it arrives.
 
-        A separate method rather than a flag on `generate`: that one posts to
-        a different endpoint, hardcodes `stream: False`, and returns a string.
-        This returns the body because the caller needs `message.tool_calls`
-        alongside the text, and the token counts beside both.
+        Yields ``("thinking", text)`` and ``("content", text)`` pieces, then
+        exactly one ``("message", {...})`` holding the whole assistant message
+        — its text and any ``tool_calls`` — once the model is done. The token
+        counts and stop reason are on ``last_meta`` by then.
 
-        Non-streaming on purpose. A tool round trip has nothing to show until
-        the model has decided which tool to call, and the chat endpoint streams
-        its own typed events rather than passing tokens straight through.
+        Streamed because a chat answer is read by a person: unstreamed, a
+        thinking model showed a spinner for a minute and then the whole answer
+        at once. A round that ends in a tool call streams too; the caller
+        decides what to do with prose a model wrote before reaching for one.
+
+        ``timeout`` bounds the wait for the next piece, not the whole reply.
         """
-        payload: dict = {"model": self.model, "messages": messages, "stream": False}
+        payload: dict = {"model": self.model, "messages": messages, "stream": True}
         if tools:
             payload["tools"] = tools
         if think is not None:
             payload["think"] = think
         if options:
             payload["options"] = options
-        async with httpx.AsyncClient(timeout=timeout) as client:
-            resp = await client.post(f"{self.host}/api/chat", json=payload)
-            _raise_with_detail(resp)
-            body = resp.json()
-            self.last_meta = {key: body[key] for key in _META_KEYS if key in body}
-            message = body.get("message") or {}
-            # Ollama puts a thinking model's reasoning on the message, not at
-            # the top level as /api/generate does.
-            if message.get("thinking"):
-                self.last_meta["thinking"] = message["thinking"]
-            return body
+        content: list[str] = []
+        thinking: list[str] = []
+        tool_calls: list[dict] = []
+        final: dict = {}
+        async with (
+            httpx.AsyncClient(timeout=timeout) as client,
+            client.stream("POST", f"{self.host}/api/chat", json=payload) as resp,
+        ):
+            if resp.is_error:
+                await resp.aread()
+                _raise_with_detail(resp)
+            async for line in resp.aiter_lines():
+                if not line.strip():
+                    continue
+                chunk = json.loads(line)
+                _raise_stream_error(chunk, resp)
+                message = chunk.get("message") or {}
+                # Ollama puts a thinking model's reasoning on the message, not
+                # at the top level as /api/generate does.
+                if piece := message.get("thinking"):
+                    thinking.append(piece)
+                    yield "thinking", piece
+                if piece := message.get("content"):
+                    content.append(piece)
+                    yield "content", piece
+                tool_calls.extend(message.get("tool_calls") or [])
+                if chunk.get("done"):
+                    final = chunk
+                    break
+        self.last_meta = {key: final[key] for key in _META_KEYS if key in final}
+        if thinking:
+            self.last_meta["thinking"] = "".join(thinking)
+        whole: dict = {"role": "assistant", "content": "".join(content)}
+        if tool_calls:
+            whole["tool_calls"] = tool_calls
+        yield "message", whole
 
     async def show(self, model: str | None = None) -> dict:
         """Call /api/show for model metadata. Returns {} when unavailable.

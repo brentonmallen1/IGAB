@@ -16,6 +16,7 @@ a stream that simply stops reads to the user as a crash.
 import asyncio
 import time
 from collections.abc import AsyncIterator
+from contextlib import aclosing
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -50,6 +51,9 @@ class ChatOutcome:
 
     content: str = ""
     thinking: str | None = None
+    #: How long the model spent reasoning, across every round. Timed here so
+    #: the live answer and the stored one show the same figure.
+    thinking_ms: int = 0
     tool_invocations: list[ToolInvocation] = field(default_factory=list)
     call_results: list[AICallResult] = field(default_factory=list)
     error: str | None = None
@@ -109,14 +113,19 @@ async def run_turn(
         )
         gateway.last_result = result
         call_started = time.monotonic()
+        heard = _Round()
         try:
-            body = await client.chat(
+            async for event in _listen(
+                client,
                 working,
+                heard,
+                outcome,
                 tools=turn_tools,
                 think=think,
                 options=options,
                 timeout=timeout,
-            )
+            ):
+                yield event
         except asyncio.CancelledError:
             # The user closed the panel. Record it as what it is and let the
             # cancellation continue — swallowing it would both fabricate an
@@ -135,20 +144,20 @@ async def run_turn(
             yield ChatEvent("error", {"message": _friendly(exc)})
             return
 
+        message = heard.message
         result.duration_ms = int((time.monotonic() - call_started) * 1000)
-        message = body.get("message") or {}
         text = _absorb(result, message, client)
 
         if result.thinking:
-            outcome.thinking = result.thinking
-            yield ChatEvent("thinking", {"delta": result.thinking})
+            # Every round's reasoning, in order: the panel was shown all of it
+            # as it streamed, and a stored message that kept only the last
+            # round would reopen showing less than was seen.
+            outcome.thinking = "\n\n".join(filter(None, [outcome.thinking, result.thinking]))
 
         tool_calls = message.get("tool_calls") or []
         if not tool_calls:
             outcome.content = text
             outcome.call_results.append(result)
-            if text:
-                yield ChatEvent("token", {"delta": text})
             # Check the answer against what was actually looked up before
             # saying it is finished. The prompt asks the model not to invent a
             # figure; this is the part that checks whether it did.
@@ -162,6 +171,12 @@ async def run_turn(
                 },
             )
             return
+
+        if heard.streamed_prose:
+            # Prose a model wrote on its way to a tool call is not the answer,
+            # and it was already shown as one. Take it back before the lookup
+            # runs, or the real answer would be appended to it.
+            yield ChatEvent("retract", {})
 
         # The model asked for something. Keep its turn in the history exactly
         # as it came back, or the next round loses what it was doing.
@@ -182,6 +197,62 @@ async def run_turn(
     )
     yield ChatEvent("token", {"delta": outcome.content})
     yield _grounding_event(outcome, outcome.content)
+
+
+@dataclass
+class _Round:
+    """What one streamed round trip left behind once it was over."""
+
+    #: The whole assistant message, with any tool calls.
+    message: dict = field(default_factory=dict)
+    #: Whether any prose was shown to the user as it arrived.
+    streamed_prose: bool = False
+
+
+async def _listen(
+    client: OllamaClient,
+    working: list[dict],
+    heard: _Round,
+    outcome: ChatOutcome,
+    *,
+    tools: list[dict] | None,
+    think: bool | None,
+    options: dict | None,
+    timeout: float,
+) -> AsyncIterator[ChatEvent]:
+    """One round trip to the model, passed on as it arrives.
+
+    Reasoning and prose become events the moment they are received; the whole
+    message lands on ``heard`` at the end. ``aclosing`` matters: when the user
+    closes the panel this generator is closed mid-read, and the connection to
+    Ollama has to close with it or the model keeps generating for nobody.
+    """
+    thinking_since: float | None = None
+    async with aclosing(
+        client.chat_stream(working, tools=tools, think=think, options=options, timeout=timeout)
+    ) as pieces:
+        async for kind, value in pieces:
+            if kind == "thinking":
+                if thinking_since is None:
+                    thinking_since = time.monotonic()
+                yield ChatEvent("thinking", {"delta": value})
+            elif kind == "content":
+                if thinking_since is not None:
+                    yield _thought(outcome, thinking_since)
+                    thinking_since = None
+                heard.streamed_prose = True
+                yield ChatEvent("token", {"delta": value})
+            else:
+                heard.message = value
+    if thinking_since is not None:
+        # Thought, then went straight to a tool with no prose in between.
+        yield _thought(outcome, thinking_since)
+
+
+def _thought(outcome: ChatOutcome, since: float) -> ChatEvent:
+    """Close one stretch of reasoning and report the running total."""
+    outcome.thinking_ms += int((time.monotonic() - since) * 1000)
+    return ChatEvent("thought", {"ms": outcome.thinking_ms})
 
 
 def _round_context(context: AICallContext, turn: int) -> AICallContext:

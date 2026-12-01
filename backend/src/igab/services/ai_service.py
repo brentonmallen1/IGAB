@@ -249,9 +249,12 @@ class AIService:
         _ctx_cache[key] = (length, now + _CAPS_TTL_S)
         return length
 
-    async def _resolve_chat_model(self) -> tuple[str, bool]:
+    async def _resolve_chat_model(self, chosen: str | None = None) -> tuple[str, bool]:
         """(model, from_override): the assistant's model through its fallback
-        chain, the same shape as the vision one."""
+        chain, the same shape as the vision one. ``chosen`` is the model one
+        conversation picked for itself, which wins over both settings."""
+        if chosen:
+            return chosen, True
         override = await self.settings.get("ollama_chat_model")
         if override:
             return override, True

@@ -65,6 +65,9 @@ class ChatRequest(ApiModel):
     #: anything the tool layer resolves itself must use the user's — near
     #: midnight the two disagree about what "this month" is.
     client_today: str | None = None
+    #: The model for this conversation, when the user picked one in the panel.
+    #: Kept on the conversation; omitted means "whatever it already uses".
+    model: str | None = Field(default=None, min_length=1, max_length=200)
 
 
 class ChatMessageResponse(ApiModel):
@@ -72,6 +75,7 @@ class ChatMessageResponse(ApiModel):
     role: str
     content: str
     thinking: str | None = None
+    thinking_ms: int | None = None
     tool_calls: list[dict] | None = None
     grounding: dict | None = None
     created_at: datetime
@@ -84,6 +88,8 @@ class ConversationResponse(ApiModel):
     created_at: datetime
     updated_at: datetime
     message_count: int = 0
+    #: Null when the chat follows the assistant's default model.
+    model: str | None = None
 
 
 class ConversationDetailResponse(ApiModel):
@@ -91,6 +97,7 @@ class ConversationDetailResponse(ApiModel):
     title: str | None
     created_at: datetime
     updated_at: datetime
+    model: str | None = None
     messages: list[ChatMessageResponse]
 
 
