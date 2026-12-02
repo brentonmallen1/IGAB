@@ -112,8 +112,11 @@ async def chat(api_client, db_session, monkeypatch):
             ).json()
             return [a for m in detail["messages"] for a in m["actions"]]
 
-        async def decide(self, action_id: str, verdict: str):
-            return await api_client.post(f"/api/v1/{budget.id}/ai/actions/{action_id}/{verdict}")
+        async def decide(self, action_id: str, verdict: str, today: str | None = None):
+            return await api_client.post(
+                f"/api/v1/{budget.id}/ai/actions/{action_id}/{verdict}",
+                json={"client_today": today} if today else None,
+            )
 
     harness = Chat()
 

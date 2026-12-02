@@ -187,7 +187,12 @@ class ActionService:
         try:
             async with self.session.begin_nested():
                 await self.apply(
-                    action, budget_service_for(self.session, self.user_id), self.user_id
+                    action,
+                    budget_service_for(self.session, self.user_id),
+                    self.user_id,
+                    # Proposed and applied in the same moment, so the day the
+                    # browser said it was when it asked is the day it is.
+                    _proposed_on(action),
                 )
             return
         except InvariantViolation as exc:
@@ -201,7 +206,11 @@ class ActionService:
         action.decided_at = datetime.now(UTC)
 
     async def apply(
-        self, action: AIAction, budgets: BudgetService, decided_by: uuid.UUID | None
+        self,
+        action: AIAction,
+        budgets: BudgetService,
+        decided_by: uuid.UUID | None,
+        today: date | None = None,
     ) -> None:
         """Write a pending proposal to the budget, as one undoable step.
 
@@ -209,12 +218,17 @@ class ActionService:
         budget refuses it — a month since closed, an envelope since archived —
         and leaves the proposal pending: the guards run before anything is
         written, so nothing has changed and it can be confirmed again.
+
+        ``today`` is the day it is being applied, in the person's own date.
+        Only a new wish reads it: its cooling-off counts from the day it joins
+        the list, and a card confirmed a week after it was proposed must not
+        produce a "30-day" wait with seven days already gone.
         """
         if action.status != rules.PENDING:
             raise InvariantViolation("This has already been decided.")
         params = action.params
         if action.kind == "add_wish":
-            batch_id = await self._add_wish(params, budgets, decided_by)
+            batch_id = await self._add_wish(params, budgets, decided_by, today)
         else:
             batch_id = await self._change_budget(action.kind, params, budgets)
         action.status = rules.APPLIED
@@ -224,10 +238,15 @@ class ActionService:
         action.decided_at = datetime.now(UTC)
 
     async def _add_wish(
-        self, params: dict[str, Any], budgets: BudgetService, decided_by: uuid.UUID | None
+        self,
+        params: dict[str, Any],
+        budgets: BudgetService,
+        decided_by: uuid.UUID | None,
+        today: date | None,
     ) -> uuid.UUID:
         """Through `WishlistService.create`, the wishlist page's own path —
-        which is where the wishlist's switch and its limits are enforced."""
+        which is where the wishlist's switch is enforced. The lengths the
+        form's schema checks were checked when this was proposed."""
         wishlist = WishlistService(self.session, budget_service=budgets)
         wishlist.changes.actor_user_id = decided_by
         with wishlist.changes.batch() as batch_id:
@@ -238,7 +257,7 @@ class ActionService:
                     "cost": Decimal(params["amount"]),
                     "cooling_days": params.get("cooling_days"),
                     "wait_reason": params.get("wait_reason"),
-                    "client_today": date.fromisoformat(params["added_on"]),
+                    "client_today": today,
                 },
             )
         return batch_id
@@ -269,6 +288,11 @@ class ActionService:
         action.status = rules.CANCELLED
         action.decided_by = decided_by
         action.decided_at = datetime.now(UTC)
+
+
+def _proposed_on(action: AIAction) -> date | None:
+    raw = action.params.get("proposed_on")
+    return date.fromisoformat(raw) if raw else None
 
 
 def _optional_id(value: str | None) -> uuid.UUID | None:

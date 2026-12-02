@@ -38,15 +38,24 @@ def cooling_days_arg(value: Any) -> int | None:
     if value is None or value == "":
         return None
     try:
-        days = int(value)
-    except (TypeError, ValueError) as exc:
+        number = float(value)
+        whole = not isinstance(value, bool) and number == int(number)
+    except (TypeError, ValueError, OverflowError) as exc:
+        # OverflowError: an integer too large to be a float, or an infinity.
         raise ValueError("The cooling-off must be a whole number of days.") from exc
-    if isinstance(value, bool) or days != float(value) or not 0 <= days <= MAX_COOLING_DAYS:
+    if not whole:
+        raise ValueError("The cooling-off must be a whole number of days.")
+    if not 0 <= number <= MAX_COOLING_DAYS:
         raise ValueError(f"The cooling-off must be between 0 and {MAX_COOLING_DAYS} days.")
-    return days
+    return int(number)
 
 
-#: How long a "why I'm waiting" may be. A sentence or three: it is read back
+#: How long a wish's name may be: the column's width, the form's limit and
+#: the assistant's, from one number.
+WISH_NAME_MAX = 200
+
+#: How long a "why I'm waiting" may be. Served like `MAX_COOLING_DAYS`, so
+#: the form never spells its own. A sentence or three: it is read back
 #: at the moment of temptation, and a page of it would not be.
 WAIT_REASON_MAX = 500
 DEFAULT_REVIEW_DAYS = 90

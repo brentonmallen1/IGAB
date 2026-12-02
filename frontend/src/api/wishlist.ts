@@ -150,6 +150,9 @@ export interface Wishlist {
   priority_limit: number
   /** The longest cooling-off in days, served for the same reason. */
   max_cooling_days: number
+  /** How long a "why I'm waiting" may be. The server's limit, served so the
+   *  form never spells its own. */
+  max_wait_reason: number
   /** The review cadence's bounds, served so the settings form refuses what
    *  the server would refuse rather than spelling its own 7 and 365. */
   min_review_days: number

@@ -5,10 +5,12 @@ wishlist page makes — so a wish's reach, its cooling-off and its envelope are
 the page's figures and not a second calculation of them.
 """
 
+from decimal import Decimal
 from typing import Any
 
 from igab.ai import actions as rules
 from igab.ai.purchase import purchase_impact as impact_of
+from igab.ai.tools.action_handlers import envelopes, side
 from igab.ai.tools.context import ToolContext
 from igab.ai.tools.handlers import _enum, month_grid
 from igab.ai.tools.shape import DEFAULT_ROW_LIMIT, money, with_notes
@@ -51,12 +53,21 @@ def _wish(row: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
-async def _open_wishes(ctx: ToolContext) -> list[dict[str, Any]] | None:
-    """Open wishes, shaped, or None when the wishlist is off."""
+async def _open_wishes(ctx: ToolContext, *, same_as: Any = None) -> list[dict[str, Any]] | None:
+    """Open wishes, shaped, or None when the wishlist is off.
+
+    ``same_as`` is an envelope's id: wishes funded from it are marked, by id
+    and not by name, because two groups can each hold an envelope called the
+    same thing.
+    """
     view = await ctx.wishlist.overview(ctx.budget_id, ctx.today)
     if not view["enabled"]:
         return None
-    return [_wish(row) for row in view["items"]]
+    return [
+        _wish(row)
+        | ({"same_envelope": True} if same_as and row["funding"]["category_id"] == same_as else {})
+        for row in view["items"]
+    ]
 
 
 async def list_wishes(ctx: ToolContext, args: dict) -> dict:
@@ -94,16 +105,12 @@ async def purchase_impact(ctx: ToolContext, args: dict) -> dict:
     except ValueError as exc:
         return {"error": str(exc)}
     grid = await month_grid(ctx, ctx.today.replace(day=1))
+    try:
+        found = side(args.get("envelope"), await envelopes(ctx))
+    except rules.NotAnEnvelope as exc:
+        return {"error": str(exc)}
     envelope = None
-    named = args.get("envelope")
-    if isinstance(named, str) and named.strip() and not rules.is_ready_to_assign(named):
-        pairs = await ctx.categories.get_all_with_group_names(ctx.budget_id)
-        try:
-            found = rules.resolve_envelope(
-                named, [rules.Envelope(c.id, c.name, group) for c, group in pairs]
-            )
-        except rules.NotAnEnvelope as exc:
-            return {"error": str(exc)}
+    if found is not None:
         row = next(
             (
                 r
@@ -117,10 +124,10 @@ async def purchase_impact(ctx: ToolContext, args: dict) -> dict:
         if row is None or row["available"] is None:
             return {"error": f"{found.name} holds no spendable balance this month."}
         envelope = {"name": found.name, "available": row["available"]}
-    wishes = await _open_wishes(ctx)
+    wishes = await _open_wishes(ctx, same_as=found.id if found else None)
     result = impact_of(
         amount,
-        ready_to_assign=rules.Decimal(str(grid["ready_to_assign"])),
+        ready_to_assign=Decimal(str(grid["ready_to_assign"])),
         envelope=envelope,
         wishes=wishes or [],
     )

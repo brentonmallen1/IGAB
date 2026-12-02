@@ -40,12 +40,16 @@ def _coerce(value: Any, spec: dict) -> Any:
     if kind == "integer" and not isinstance(value, bool):
         try:
             return int(value)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
+            # OverflowError: a number too large to be one. Left as it came,
+            # for the handler to refuse.
             return value
     if kind == "number" and not isinstance(value, bool):
         try:
             return float(value)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
+            # OverflowError: a number too large to be one. Left as it came,
+            # for the handler to refuse.
             return value
     if kind == "boolean" and isinstance(value, str):
         lowered = value.strip().lower()

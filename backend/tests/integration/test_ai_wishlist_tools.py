@@ -196,6 +196,38 @@ class TestWhatAPurchaseWouldDo:
         told = await _run(db_session, budget, "purchase_impact", {"amount": 60})
         # 500 in, 100 assigned.
         assert (told["ready_to_assign"], told["ready_to_assign_after"]) == (400.0, 340.0)
+        assert told["would_go_negative"] is False and "short_by" not in told
+
+    async def test_more_than_is_unassigned_says_by_how_much(self, db_session, budget):
+        told = await _run(db_session, budget, "purchase_impact", {"amount": 450})
+        assert told["would_go_negative"] is True
+        assert told["short_by"] == 50.0
+
+    @pytest.mark.parametrize("blank", ["", "   ", "Ready to Assign"])
+    async def test_a_blank_envelope_is_none_named(self, db_session, budget, blank):
+        told = await _run(db_session, budget, "purchase_impact", {"amount": 60, "envelope": blank})
+        assert told["ready_to_assign_after"] == 340.0
+
+    async def test_same_envelope_is_by_identity_not_by_name(self, api_client, db_session, budget):
+        """Two groups each with a "Fun Money". A wish funded from the other
+        one does not draw on the money this purchase would."""
+        other_group = await create_category_group(db_session, budget, "Sam")
+        other = await create_category(db_session, budget, other_group, "Fun Money")
+        await db_session.flush()
+        await _wish(
+            api_client,
+            budget,
+            name="Game",
+            cost="70",
+            funding={"mode": "existing", "category_id": str(other.id)},
+        )
+        told = await _run(
+            db_session,
+            budget,
+            "purchase_impact",
+            {"amount": 60, "envelope": "Everyday / Fun Money"},
+        )
+        assert "funded_from_the_same_envelope" not in told["open_wishes"][0]
 
     async def test_it_matches_the_month_lookup(self, db_session, budget):
         grid = await _run(db_session, budget, "get_budget_month", {})
@@ -261,16 +293,27 @@ class TestAddingAWishFromAChat:
     async def test_confirming_adds_it_with_its_reason_and_cooling_off(self, chat, db_session):
         await chat.allow()
         action = _action(await chat.ask("add it", ADD, _say("Proposed.")))
-        assert (await chat.decide(action["id"], "confirm")).status_code == 200
+        # Confirmed five days after it was proposed.
+        resp = await chat.decide(action["id"], "confirm", today="2026-09-20")
+        assert resp.status_code == 200, resp.text
         (wish,) = await _wishes(db_session)
         assert (wish.name, wish.cost, wish.wait_reason) == (
             "Standing desk",
             Decimal("350.00"),
             "See how the move goes.",
         )
-        # Counted from the day it was proposed, not the day it was confirmed.
-        assert wish.added_on == date(2026, 9, 15)
-        assert wish.cooling_until == date(2026, 9, 29)
+        # The cooling-off counts from the day it joined the list. A card
+        # confirmed late must not produce a "14-day" wait with five gone.
+        assert wish.added_on == date(2026, 9, 20)
+        assert wish.cooling_until == date(2026, 10, 4)
+
+    async def test_an_unasked_one_counts_from_the_day_it_was_asked_for(self, chat, db_session):
+        await chat.allow(add_wish="always")
+        await chat.ask("add it", ADD, _say("Added."))
+        (wish,) = await _wishes(db_session)
+        # The browser's date on the message that asked (the harness sends
+        # 2026-09-15), not the server's clock.
+        assert (wish.added_on, wish.cooling_until) == (date(2026, 9, 15), date(2026, 9, 29))
 
     async def test_it_undoes_as_one_step(self, chat, db_session, api_client):
         await chat.allow()
@@ -312,6 +355,10 @@ class TestAddingAWishFromAChat:
             ({"cost": 10}, "missing required argument"),
             ({"name": "Kayak", "cost": -5}, "more than zero"),
             ({"name": "Kayak", "cooling_days": 9999}, "between 0 and"),
+            ({"name": "Kayak", "cooling_days": 14.5}, "whole number of days"),
+            ({"name": "Kayak", "cooling_days": 10**400}, "whole number of days"),
+            ({"name": "K" * 201}, "too long"),
+            ({"name": "Kayak", "why": "x" * 501}, "under 500 characters"),
             ({"name": "Kayak", "cooling_days": "a while"}, "whole number of days"),
         ],
     )

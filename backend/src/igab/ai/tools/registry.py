@@ -560,9 +560,14 @@ ACTION_TOOLS += (
             {
                 "name": {"type": "string", "description": "What it is, briefly."},
                 "cost": {"type": "number", "description": "What it costs. 0 if unknown."},
+                # "number", not "integer": an integer argument is coerced
+                # before the handler sees it, and 14.5 would arrive as 14
+                # instead of being refused.
                 "cooling_days": {
-                    "type": "integer",
-                    "description": "Days to wait before deciding. Omit for their usual period.",
+                    "type": "number",
+                    "description": (
+                        "Whole days to wait before deciding. Omit for their usual period."
+                    ),
                 },
                 "why": {
                     "type": "string",

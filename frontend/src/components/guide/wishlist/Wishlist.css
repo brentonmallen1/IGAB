@@ -757,3 +757,10 @@
   color: var(--text-secondary);
   overflow-wrap: anywhere;
 }
+
+.wish-table__hint {
+  margin: var(--spacing-sm) 0 0;
+  padding: 0 var(--spacing-md);
+  font-size: var(--font-size-xs);
+  color: var(--text-muted);
+}

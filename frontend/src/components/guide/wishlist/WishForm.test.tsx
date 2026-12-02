@@ -101,6 +101,7 @@ function renderForm(w: Wish | null, projects: WishlistProject[]) {
         projects={projects}
         defaultCoolingDays={30}
         maxCoolingDays={365}
+        maxWaitReason={500}
         onClose={() => {}}
       />
     </QueryClientProvider>

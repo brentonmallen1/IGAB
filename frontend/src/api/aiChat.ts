@@ -1,7 +1,8 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { apiClient } from './client'
 import { invalidateAfterMoneyMove } from './invalidateAfterMoneyMove'
 import { ROOT } from './queryKeys'
+import { today } from '../utils/dates'
 import { parseApiDecimal } from '../utils/money'
 
 export interface Conversation {
@@ -49,14 +50,28 @@ export interface ChatMessage {
 }
 
 /**
+ * The kinds of change the assistant may propose. The server's list
+ * (`ai/actions.py`, `KINDS`); `shared/ai_action_kinds.json` holds both suites
+ * to it, and everything that words a kind is a `Record` over this type, so a
+ * kind added here cannot ship without its label and its card wording.
+ */
+export const ACTION_KIND_IDS = [
+  'move_money',
+  'set_assigned',
+  'cover_overspending',
+  'add_wish',
+] as const
+export type ActionKindId = (typeof ACTION_KIND_IDS)[number]
+
+/**
  * A change the assistant proposed. Facts only: the card words them
  * (actionWording.ts), and whether it needed a confirmation was the server's call
  * (`ai/actions.py`).
  */
 export interface ChatAction {
   id: string
-  /** move_money | set_assigned | cover_overspending | add_wish. */
-  kind: string
+  /** One of `ACTION_KIND_IDS`, or something a newer server added. */
+  kind: ActionKindId | (string & {})
   /** pending | applied | cancelled | failed. */
   status: string
   /** Applied without asking, because the kind's setting allowed it. */
@@ -135,13 +150,15 @@ export function useDecideAction(budgetId: string, onApplied?: (applied: ChatActi
   return useMutation({
     mutationFn: ({ id, verdict }: { id: string; verdict: 'confirm' | 'cancel' }) =>
       apiClient
-        .post<ChatAction>(`/${budgetId}/ai/actions/${id}/${verdict}`)
+        // The person's own date: a wish confirmed today starts cooling off
+        // today, and the server's clock is already tomorrow every evening
+        // west of UTC.
+        .post<ChatAction>(`/${budgetId}/ai/actions/${id}/${verdict}`, { client_today: today() })
         .then((r) => parseAction(r.data)),
     onSuccess: (decided) => {
       qc.invalidateQueries({ queryKey: [ROOT.aiConversation, budgetId] })
       if (decided.status === 'applied') {
-        qc.invalidateQueries({ queryKey: [ROOT.changes, budgetId] })
-        void invalidateAfterMoneyMove(qc, budgetId)
+        invalidateAfterAction(qc, budgetId)
         onApplied?.(decided)
       }
     },
@@ -149,6 +166,20 @@ export function useDecideAction(budgetId: string, onApplied?: (applied: ChatActi
     // the card shows is out of date.
     onError: () => void qc.invalidateQueries({ queryKey: [ROOT.aiConversation, budgetId] }),
   })
+}
+
+/**
+ * Everything on screen that a change made from the chat can have altered.
+ *
+ * One list, for both ways such a change lands: a Confirm, and an answer
+ * during which a setting let one apply at once. They each had their own, and
+ * neither knew about the wishlist — a wish added from the chat was missing
+ * from the wishlist page until its cache happened to expire.
+ */
+export function invalidateAfterAction(qc: QueryClient, budgetId: string): void {
+  qc.invalidateQueries({ queryKey: [ROOT.changes, budgetId] })
+  qc.invalidateQueries({ queryKey: [ROOT.wishlist, budgetId] })
+  void invalidateAfterMoneyMove(qc, budgetId)
 }
 
 /**

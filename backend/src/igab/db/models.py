@@ -36,6 +36,7 @@ from sqlalchemy.orm import (
 from igab.ai.actions import PENDING as PENDING_ACTION
 from igab.ai.context_window import MODEL_NAME_MAX
 from igab.domain.payee_names import MATCH_PATTERN_MAX
+from igab.guide.wishlist import WISH_NAME_MAX
 
 
 class Base(DeclarativeBase):
@@ -1667,7 +1668,7 @@ class WishlistItem(Base):
         nullable=True,
         index=True,
     )
-    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    name: Mapped[str] = mapped_column(String(WISH_NAME_MAX), nullable=False)
     url: Mapped[str | None] = mapped_column(Text)
     notes: Mapped[str | None] = mapped_column(Text)
     #: Why this is being waited on rather than bought, in the person's own

@@ -84,6 +84,7 @@ function payload(over: Partial<Wishlist>): Wishlist {
     settings: { cooling_days: 30, review_after_days: 90 },
     priority_limit: 3,
     max_cooling_days: 365,
+    max_wait_reason: 500,
     min_review_days: 7,
     max_review_days: 365,
     drains: { month: '2026-08-01', total: 0, moves: [] },

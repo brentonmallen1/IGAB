@@ -1,5 +1,5 @@
 import type { Wish, WishlistProject } from '../../../api/wishlist'
-import { fundingLabel } from './wishlistCopy'
+import { coolingUntil, envelopeCell, reachAnswer } from './wishlistCopy'
 
 /**
  * The wishlist as rows: everything on it at once, one line each.
@@ -33,37 +33,33 @@ export interface WishRow {
 }
 
 /** The reach, cut down to what fits a cell. The card's sentence explains
- *  itself; a column header does that job here. */
+ *  itself; a column header does that job here. Which answer it is comes from
+ *  `reachAnswer`, the same one the card's sentence is written from. */
 export function reachCell(w: Wish, fmt: Fmt): string {
-  if (w.funding.mode === 'none' || !w.reach || w.reach.state === 'unlinked') return 'No envelope'
-  switch (w.reach.state) {
-    case 'now':
-      return 'Now'
-    case 'months': {
-      const n = w.reach.months ?? 0
-      return w.reach.date ? fmt.formatDate(w.reach.date) : `${n} ${n === 1 ? 'month' : 'months'}`
-    }
-    case 'no_rate':
-      return 'No pace'
-  }
+  const answer = reachAnswer(w)
+  if (answer === 'none' || !w.reach) return 'No envelope'
+  if (answer === 'now') return 'Now'
+  if (answer === 'no_rate') return 'No pace'
+  const n = w.reach.months ?? 0
+  return w.reach.date ? fmt.formatDate(w.reach.date) : `${n} ${n === 1 ? 'month' : 'months'}`
 }
 
 export function wishRows(wishes: Wish[], projects: WishlistProject[], fmt: Fmt): WishRow[] {
   const projectName = new Map(projects.map((p) => [p.id, p.name]))
-  return wishes.map((w) => ({
-    id: w.id,
-    name: w.name,
-    pinned: w.is_priority,
-    project: w.project_id ? (projectName.get(w.project_id) ?? null) : null,
-    cost: fmt.formatMoney(w.cost),
-    reach: reachCell(w, fmt),
-    reachNow: w.reach?.state === 'now' && w.funding.mode !== 'none',
-    envelope:
-      w.funding.mode === 'none' || !w.funding.category_name
-        ? '—'
-        : fundingLabel(w).replace(/^from /, ''),
-    coolingUntil: w.cooling && w.cooling_until ? fmt.formatDate(w.cooling_until) : null,
-    why: w.wait_reason,
-    added: fmt.formatDate(w.added_on),
-  }))
+  return wishes.map((w) => {
+    const until = coolingUntil(w)
+    return {
+      id: w.id,
+      name: w.name,
+      pinned: w.is_priority,
+      project: w.project_id ? (projectName.get(w.project_id) ?? null) : null,
+      cost: fmt.formatMoney(w.cost),
+      reach: reachCell(w, fmt),
+      reachNow: reachAnswer(w) === 'now',
+      envelope: envelopeCell(w) ?? '—',
+      coolingUntil: until ? fmt.formatDate(until) : null,
+      why: w.wait_reason,
+      added: fmt.formatDate(w.added_on),
+    }
+  })
 }

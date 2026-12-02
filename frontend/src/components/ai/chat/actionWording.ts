@@ -1,4 +1,4 @@
-import type { ChatAction } from '../../../api/aiChat'
+import type { ActionKindId, ChatAction } from '../../../api/aiChat'
 
 /**
  * What a proposed change says on its card.
@@ -25,7 +25,7 @@ export interface ActionWording {
   tone: 'pending' | 'done' | 'off' | 'failed'
 }
 
-const TITLES: Record<string, (a: ChatAction, f: Formats) => string> = {
+const TITLES: Record<ActionKindId, (a: ChatAction, f: Formats) => string> = {
   move_money: (a, f) => `Move ${f.money(a.amount)}`,
   cover_overspending: (a, f) => `Cover ${a.to_name} with ${f.money(a.amount)}`,
   set_assigned: (a, f) => `Set ${a.to_name} to ${f.money(a.amount)}`,
@@ -77,7 +77,11 @@ function outcome(action: ChatAction): Pick<ActionWording, 'outcome' | 'tone'> {
 }
 
 export function actionWording(action: ChatAction, formats: Formats): ActionWording {
-  const title = TITLES[action.kind]?.(action, formats) ?? 'A change to your budget'
+  const title =
+    (TITLES as Record<string, (typeof TITLES)[ActionKindId] | undefined>)[action.kind]?.(
+      action,
+      formats
+    ) ?? 'A change to your budget'
   return { title, detail: detail(action, formats), ...outcome(action) }
 }
 

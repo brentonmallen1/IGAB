@@ -389,7 +389,7 @@ export function WishlistPanel() {
             </select>
           </label>
           <div className="guide-viewswitch" role="group" aria-label="Wishlist view">
-            {(['flat', 'projects', 'table'] as const).map((v) => (
+            {(Object.keys(VIEW_LABELS) as WishlistView[]).map((v) => (
               <button
                 key={v}
                 type="button"
@@ -431,7 +431,15 @@ export function WishlistPanel() {
           ) : filtered.length === 0 ? (
             <p className="guide-wishlist__empty">Nothing matches "{query.trim()}".</p>
           ) : view === 'table' ? (
-            <WishTable wishes={filtered} projects={data.projects} onEdit={setEditing} />
+            <>
+              <WishTable wishes={filtered} projects={data.projects} onEdit={setEditing} />
+              {/* Said, not left to be discovered: the table is for comparing,
+                  and the buttons that end or pin a wish live on its card. */}
+              <p className="wish-table__hint">
+                Select a wish to edit it. To mark one done, drop it or pin it, switch to Flat or
+                Projects.
+              </p>
+            </>
           ) : rest.length === 0 ? (
             <p className="guide-wishlist__empty">
               Everything on the list sits in your top priorities above.
@@ -574,6 +582,7 @@ export function WishlistPanel() {
           projects={activeProjects}
           defaultCoolingDays={data.settings.cooling_days}
           maxCoolingDays={data.max_cooling_days}
+          maxWaitReason={data.max_wait_reason}
           onClose={() => setAdding(null)}
         />
       )}
@@ -584,6 +593,7 @@ export function WishlistPanel() {
           projects={activeProjects}
           defaultCoolingDays={data.settings.cooling_days}
           maxCoolingDays={data.max_cooling_days}
+          maxWaitReason={data.max_wait_reason}
           onClose={() => setEditing(null)}
         />
       )}

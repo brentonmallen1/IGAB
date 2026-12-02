@@ -8,7 +8,7 @@ import {
   type ToolCallEvent,
 } from '../../../api/chatStream'
 import type { AIStatus } from '../../../api/ai'
-import type { ChatAction } from '../../../api/aiChat'
+import { invalidateAfterAction, type ChatAction } from '../../../api/aiChat'
 import { ROOT } from '../../../api/queryKeys'
 import type { PageContext } from './pageContext'
 
@@ -192,6 +192,12 @@ export function useChatStream(budgetId: string | null) {
           signal: controller.signal,
         })) {
           setTurn((t) => applyEvent(t, event))
+          // A setting let a change through without asking. The budget, the
+          // wishlist and the change history are now out of date behind the
+          // panel, exactly as they are after a Confirm.
+          if (event.type === 'action' && event.action.status === 'applied') {
+            invalidateAfterAction(qc, budgetId)
+          }
           if (event.type === 'start') {
             conversationId = event.conversation_id
             // The server's word on how much it may do, as of this message.

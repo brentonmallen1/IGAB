@@ -9,13 +9,14 @@ assistant is told as much.
 Pure: figures in, figures out, so every case is a test with no database.
 """
 
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 from igab.domain.money import quantize_cents
 
-#: How many wishes are compared. The nearest to being reached come first; the
-#: rest are counted, not dropped silently.
+#: How many wishes are compared: the first few in the household's own
+#: priority order, which is the order they arrive in. The rest are counted,
+#: not dropped silently.
 WISHES_SHOWN = 8
 
 
@@ -24,7 +25,8 @@ def _share(amount: Decimal, of: Decimal) -> int | None:
     nothing to be a share of."""
     if of <= 0:
         return None
-    return int((amount * 100 / of).to_integral_value())
+    # Half up, stated: 12.5% reads as 13%, whatever the decimal context says.
+    return int((amount * 100 / of).to_integral_value(rounding=ROUND_HALF_UP))
 
 
 def purchase_impact(
@@ -39,7 +41,9 @@ def purchase_impact(
     ``envelope`` is the row the money would come from — ``{"name",
     "available"}`` — or None when no envelope was named, in which case the
     comparison is with Ready to Assign. ``wishes`` are open wishes as
-    ``list_wishes`` shapes them.
+    ``list_wishes`` shapes them; one that draws on that same envelope carries
+    ``same_envelope``, decided by the caller, who knows which envelope is
+    which — two groups can each have an envelope of one name.
     """
     amount = quantize_cents(amount)
     out: dict[str, Any] = {"amount": float(amount)}
@@ -57,8 +61,14 @@ def purchase_impact(
             out["envelope"]["short_by"] = float(-after)
     else:
         rta = quantize_cents(ready_to_assign)
+        after = rta - amount
         out["ready_to_assign"] = float(rta)
-        out["ready_to_assign_after"] = float(rta - amount)
+        out["ready_to_assign_after"] = float(after)
+        # Stated here too, for the same reason as the envelope's: a negative
+        # Ready to Assign is money assigned that does not exist.
+        out["would_go_negative"] = after < 0
+        if after < 0:
+            out["short_by"] = float(-after)
 
     compared = []
     for wish in wishes:
@@ -67,7 +77,7 @@ def purchase_impact(
         share = _share(amount, cost)
         if share is not None:
             row["this_purchase_as_percent_of_cost"] = share
-        if envelope is not None and wish.get("envelope") == envelope["name"]:
+        if envelope is not None and wish.get("same_envelope"):
             # The purchase and this wish would draw on the same money.
             row["funded_from_the_same_envelope"] = True
         for key in ("cooling_until", "wait_reason"):

@@ -23,6 +23,8 @@ interface Props {
   defaultCoolingDays: number
   /** The served cap on a cooling-off, in days. */
   maxCoolingDays: number
+  /** The served length limit on "why I'm waiting". */
+  maxWaitReason: number
   onClose: () => void
 }
 
@@ -56,6 +58,7 @@ export function WishForm({
   projects,
   defaultCoolingDays,
   maxCoolingDays,
+  maxWaitReason,
   onClose,
 }: Props) {
   const editing = !!wish
@@ -394,7 +397,7 @@ export function WishForm({
             value={waitReason}
             onChange={(e) => setWaitReason(e.target.value)}
             rows={2}
-            maxLength={500}
+            maxLength={maxWaitReason}
             placeholder="What would make this worth it? What are you waiting to find out?"
           />
         </label>

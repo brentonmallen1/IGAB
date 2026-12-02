@@ -14,6 +14,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from igab.ai import actions as rules
 from igab.api.route import CommitRoute
 from igab.api.v1.schemas.ai_chat import ChatActionResponse
+from igab.api.v1.schemas.base import ClientDated
 from igab.db.models import AIAction
 from igab.dependencies import (
     BudgetAccess,
@@ -64,6 +65,7 @@ async def confirm_action(
     session: SessionDep,
     budgets: Annotated[BudgetService, Depends(get_budget_service)],
     settings: Annotated[SettingsService, Depends(get_settings_service)],
+    body: ClientDated | None = None,
 ) -> ChatActionResponse:
     """Apply a pending proposal, as one undoable step.
 
@@ -79,7 +81,9 @@ async def confirm_action(
             "Turn it back on in System → AI, or make the change yourself.",
         )
     try:
-        await _service(session, budget_id, action, modes).apply(action, budgets, current_user.id)
+        await _service(session, budget_id, action, modes).apply(
+            action, budgets, current_user.id, body.client_today if body else None
+        )
     except InvariantViolation as exc:
         # Still pending, and nothing was written: say why and let them retry.
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc

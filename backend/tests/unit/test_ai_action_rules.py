@@ -264,6 +264,8 @@ class TestSayingAChangeWasMadeWhenNoneWas:
             "Shopping has $160.00. This change is waiting for your confirmation.",
             "It is awaiting your approval.",
             "I have also covered the overspending in Dining Out.",
+            "I've added the headphones to your wishlist.",
+            "I have put the standing desk on your wish list with a 30-day wait.",
         ],
     )
     def test_a_first_person_claim_is_one(self, answer):
@@ -279,6 +281,9 @@ class TestSayingAChangeWasMadeWhenNoneWas:
             "You moved $40 into Groceries on the 3rd.",
             "Ready to Assign is $150.00 in December 2026.",
             "I've covered the main points above.",
+            "I've added these up: $40.00 in total.",
+            "You added the kayak to your wishlist in June.",
+            "Your wishlist has two things on it.",
             "I have covered what each envelope is for.",
         ],
     )
@@ -358,10 +363,31 @@ class TestACoolingOffSomeoneNamed:
     def test_whole_days(self, given, days):
         assert cooling_days_arg(given) == days
 
-    @pytest.mark.parametrize("bad", [-1, 14.5, "soon", True, 100_000])
+    @pytest.mark.parametrize(
+        "bad", [-1, 14.5, "14.5", "soon", True, 100_000, 10**400, float("inf"), float("nan")]
+    )
     def test_anything_else_is_refused_not_clamped(self, bad):
         with pytest.raises(ValueError):
             cooling_days_arg(bad)
 
     def test_the_longest_allowed(self):
         assert cooling_days_arg(MAX_COOLING_DAYS) == MAX_COOLING_DAYS
+
+
+class TestTheKindsAgreeWithTheClient:
+    """The settings page and the card each word every kind. They read this
+    list from the same file this does (`shared/ai_action_kinds.json`), so a
+    kind added here cannot ship with no label, or a label with no kind."""
+
+    def test_the_shared_list_is_the_servers(self):
+        import json
+        from pathlib import Path
+
+        shared = json.loads(
+            (Path(__file__).resolve().parents[3] / "shared" / "ai_action_kinds.json").read_text()
+        )
+        assert tuple(shared["kinds"]) == rules.KINDS
+        assert shared["enabled_setting"] == rules.SETTING_ENABLED
+        assert [shared["setting_prefix"] + k for k in rules.KINDS] == [
+            rules.setting_key(k) for k in rules.KINDS
+        ]

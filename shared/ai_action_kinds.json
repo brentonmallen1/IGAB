@@ -1,0 +1,11 @@
+{
+  "_comment": "The kinds of change the chat assistant may propose, in settings order. backend/src/igab/ai/actions.py is the source; the frontend's labels (components/settings/aiActions.ts) and card wording (components/ai/chat/actionWording.ts) are checked against this list by both test suites.",
+  "kinds": [
+    "move_money",
+    "set_assigned",
+    "cover_overspending",
+    "add_wish"
+  ],
+  "setting_prefix": "ai_action_",
+  "enabled_setting": "ai_actions_enabled"
+}
