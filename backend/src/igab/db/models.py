@@ -2546,6 +2546,15 @@ class AIConversation(Base):
     #: follows the default, so changing the default moves every chat that
     #: never chose.
     model: Mapped[str | None] = mapped_column(String(200))
+    #: A running summary of the messages too old to send verbatim, and the
+    #: last message it covers (`AIMessage.seq`). The messages are kept; this
+    #: is only what the model is given in their place. See `ai/history.py`.
+    summary: Mapped[str | None] = mapped_column(Text)
+    summary_through_seq: Mapped[int | None] = mapped_column(BigInteger)
+    #: The model's token count for the last round trip, and the window it ran
+    #: in: what "how full is this chat" divides. Null until an answer lands.
+    context_tokens: Mapped[int | None] = mapped_column(Integer)
+    context_window: Mapped[int | None] = mapped_column(Integer)
     archived: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False

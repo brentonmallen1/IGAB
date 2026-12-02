@@ -13,6 +13,7 @@ opens its own session, the way `tasks/ai_worker.py` already does.
 """
 
 import json
+import logging
 import uuid
 from datetime import UTC, date, datetime
 from typing import Annotated, Any
@@ -25,7 +26,18 @@ from igab.ai.context import AICallContext
 from igab.ai.context_window import result_char_budget
 from igab.ai.features import FEATURES
 from igab.ai.gateway import AIGateway
+from igab.ai.history import (
+    KEEP_ON_REQUEST,
+    NEARLY_FULL,
+    HistoryPlan,
+    Turn,
+    as_messages,
+    history_budget,
+    plan_history,
+    tokens_after_summary,
+)
 from igab.ai.prompts import render_page_context
+from igab.ai.summarise import summarise
 from igab.ai.tools.context import build_tool_context
 from igab.api.route import CommitRoute
 from igab.api.v1.schemas.ai_chat import (
@@ -37,7 +49,7 @@ from igab.api.v1.schemas.ai_chat import (
     ConversationDetailResponse,
     ConversationResponse,
 )
-from igab.db.models import AIConversation
+from igab.db.models import AIConversation, AIMessage
 from igab.dependencies import BudgetAccess, CurrentUser, SessionDep, get_settings_service
 from igab.repositories.ai_chat_repo import AIChatRepository
 from igab.services.ai_service import AIService
@@ -45,10 +57,16 @@ from igab.services.settings_service import SettingsService
 
 router = APIRouter(route_class=CommitRoute)
 
-#: How many prior messages are replayed to the model. A local model's context
-#: is the scarce resource, and a budget question rarely depends on twenty
-#: turns ago.
-HISTORY_LIMIT = 20
+log = logging.getLogger(__name__)
+
+
+def _turns(messages: list[AIMessage]) -> list[Turn]:
+    """The messages history is planned over: what was said, not tool rows."""
+    return [
+        Turn(seq=m.seq, role=m.role, content=m.content)
+        for m in messages
+        if m.role in ("user", "assistant") and m.content
+    ]
 
 
 async def _require_ai_enabled(settings: SettingsService) -> None:
@@ -128,6 +146,24 @@ async def _conversation_for(
     return conversation
 
 
+async def _system_prompt(
+    ai: AIService, body: ChatRequest, page_context: dict | None, supports_tools: bool
+) -> str:
+    system = await ai._prompt(
+        "ai_prompt_chat_system",
+        {
+            "today": _client_today(body.client_today).isoformat(),
+            "page_context": render_page_context(page_context),
+        },
+    )
+    if not supports_tools:
+        system += (
+            "\n\nYou have NO tools in this conversation, so you cannot look "
+            "anything up. Say so plainly rather than guessing at figures."
+        )
+    return system
+
+
 @router.post("/{budget_id}/ai/chat")
 async def chat(
     budget_id: BudgetAccess,
@@ -150,12 +186,6 @@ async def chat(
         content=body.message,
         page_context=page_context,
     )
-    history = [
-        {"role": m.role, "content": m.content}
-        for m in await repo.messages(conversation.id)
-        if m.role in ("user", "assistant") and m.content
-    ][-HISTORY_LIMIT:]
-
     model, _ = await ai._resolve_chat_model(conversation.model)
     client = await ai.gateway.client(model=model)
     caps = await ai._capabilities(client)
@@ -169,25 +199,23 @@ async def chat(
     # is truncated from the front — the system prompt goes first.
     num_ctx, _ = await ai.context_window(client)
     options = await ai._merged_options(client, vision=False)
-    result_max_chars = result_char_budget(int(options.get("num_ctx") or num_ctx))
+    window = int(options.get("num_ctx") or num_ctx)
+    result_max_chars = result_char_budget(window)
+    # Sized to the window rather than counted: the newest messages that fit go
+    # verbatim, and what is older is folded into the running summary.
+    plan = plan_history(
+        _turns(await repo.messages(conversation.id)),
+        summarised_through=conversation.summary_through_seq,
+        budget_tokens=history_budget(window),
+    )
+    summary = conversation.summary
+    quiet = await ai._never_think(client)
     timeout = float(await settings.get("ai_chat_timeout_s") or "120")
 
-    system = await ai._prompt(
-        "ai_prompt_chat_system",
-        {
-            "today": _client_today(body.client_today).isoformat(),
-            "page_context": render_page_context(page_context),
-        },
-    )
-    if not supports_tools:
-        system += (
-            "\n\nYou have NO tools in this conversation, so you cannot look "
-            "anything up. Say so plainly rather than guessing at figures."
-        )
+    system = await _system_prompt(ai, body, page_context, supports_tools)
 
     conversation_id = conversation.id
     today = _client_today(body.client_today)
-    messages = [{"role": "system", "content": system}, *history]
 
     async def stream():
         from igab.ai import call_log
@@ -200,6 +228,24 @@ async def chat(
             "start",
             {"conversation_id": str(conversation_id), "tools": supports_tools, "model": model},
         )
+        running = summary
+        if plan.overflow:
+            # Said before it starts: this is a model call in front of the
+            # answer, and a silent pause reads as the panel having hung.
+            yield _sse("summarising", {})
+            running = await _fold(
+                conversation_id,
+                budget_id,
+                plan,
+                summary,
+                gateway=gateway,
+                client=client,
+                think=quiet,
+                options=options,
+                timeout=timeout,
+            )
+            yield _sse("summarised", {"ok": running != summary})
+        messages = [{"role": "system", "content": system}, *as_messages(plan.keep, running)]
         try:
             # Its own session: the request's has been committed and handed back.
             async with AsyncSessionLocal() as stream_session:
@@ -221,10 +267,13 @@ async def chat(
                     timeout=timeout,
                     outcome=outcome,
                 ):
-                    yield _sse(event.type, event.data)
+                    # The window rides with the count, so the panel divides
+                    # two served numbers and holds no figure of its own.
+                    extra = {"window": window} if event.type == "usage" else {}
+                    yield _sse(event.type, {**event.data, **extra})
 
             # The normal path, where awaiting and yielding both still work.
-            message_id = await _persist_answer(conversation_id, outcome)
+            message_id = await _persist_answer(conversation_id, outcome, window)
             persisted = True
             yield _sse("done", {"message_id": str(message_id) if message_id else None})
         finally:
@@ -237,7 +286,7 @@ async def chat(
                 # The user closed the panel mid-answer. What the model had
                 # already said is still worth keeping.
                 call_log.enqueue(
-                    _persist_answer(conversation_id, outcome),
+                    _persist_answer(conversation_id, outcome, window),
                     what="interrupted chat answer",
                 )
 
@@ -248,8 +297,64 @@ async def chat(
     )
 
 
+async def _fold(
+    conversation_id: uuid.UUID,
+    budget_id: uuid.UUID,
+    plan: HistoryPlan,
+    summary: str | None,
+    *,
+    gateway: AIGateway,
+    client: Any,
+    think: bool | None,
+    options: dict,
+    timeout: float,
+) -> str | None:
+    """Fold the messages that no longer fit into the running summary, store
+    it, and return it.
+
+    A failed summary never fails the turn. The old summary comes back, the
+    overflow simply is not sent this time, and nothing is stored — so the next
+    message tries again with the same span.
+    """
+    from igab.db.session import AsyncSessionLocal
+
+    try:
+        folded = await summarise(
+            gateway=gateway,
+            client=client,
+            turns=plan.overflow,
+            previous=summary,
+            context=AICallContext(
+                feature="chat_summary", budget_id=budget_id, conversation_id=conversation_id
+            ),
+            think=think,
+            options=options,
+            timeout=timeout,
+        )
+        async with AsyncSessionLocal() as session:
+            conversation = await session.get(AIConversation, conversation_id)
+            if conversation is not None:
+                conversation.summary = folded
+                conversation.summary_through_seq = plan.overflow[-1].seq
+                await session.commit()
+        return folded
+    except Exception:
+        log.exception("ai: could not summarise the older part of a chat")
+        return summary
+
+
+def _context_tokens(outcome: chat_engine.ChatOutcome) -> int | None:
+    """What the last round trip cost: everything the model was sent plus what
+    it wrote, by its own count. The last round, because that is the one that
+    carried the whole turn — the system prompt, the history and every lookup."""
+    for result in reversed(outcome.call_results):
+        if result.prompt_tokens is not None:
+            return result.prompt_tokens + (result.completion_tokens or 0)
+    return None
+
+
 async def _persist_answer(
-    conversation_id: uuid.UUID, outcome: chat_engine.ChatOutcome
+    conversation_id: uuid.UUID, outcome: chat_engine.ChatOutcome, window: int
 ) -> uuid.UUID | None:
     """Write the assistant turn, in a session of its own.
 
@@ -279,12 +384,14 @@ async def _persist_answer(
                 # Bumped by hand: the assistant turn is written in a session of
                 # its own, so the parent's onupdate never fires.
                 conversation.updated_at = datetime.now(UTC)
+                measured = _context_tokens(outcome)
+                if measured is not None:
+                    conversation.context_tokens = measured
+                    conversation.context_window = window
             await session.commit()
             return message.id
     except Exception:
-        import logging
-
-        logging.getLogger(__name__).exception("ai: could not persist chat answer")
+        log.exception("ai: could not persist chat answer")
         return None
 
 
@@ -306,6 +413,9 @@ async def list_conversations(
             updated_at=c.updated_at,
             message_count=counts.get(c.id, 0),
             model=c.model,
+            context_tokens=c.context_tokens,
+            context_window=c.context_window,
+            nearly_full_at=NEARLY_FULL,
         )
         for c in rows
     ]
@@ -325,13 +435,23 @@ async def get_conversation(
     conversation = await repo.get_conversation(conversation_id, budget_id)
     if conversation is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No such conversation")
-    messages = await repo.messages(conversation_id)
+    return _detail(conversation, await repo.messages(conversation_id))
+
+
+def _detail(conversation: AIConversation, messages: list[AIMessage]) -> ConversationDetailResponse:
+    through = conversation.summary_through_seq
     return ConversationDetailResponse(
         id=conversation.id,
         title=conversation.title,
         created_at=conversation.created_at,
         updated_at=conversation.updated_at,
         model=conversation.model,
+        context_tokens=conversation.context_tokens,
+        context_window=conversation.context_window,
+        nearly_full_at=NEARLY_FULL,
+        summarised_through_message_id=next(
+            (m.id for m in messages if through is not None and m.seq == through), None
+        ),
         messages=[
             ChatMessageResponse(
                 id=m.id,
@@ -347,6 +467,65 @@ async def get_conversation(
             for m in messages
         ],
     )
+
+
+@router.post(
+    "/{budget_id}/ai/conversations/{conversation_id}/summarise",
+    response_model=ConversationDetailResponse,
+)
+async def summarise_conversation(
+    budget_id: BudgetAccess,
+    conversation_id: uuid.UUID,
+    current_user: CurrentUser,
+    session: SessionDep,
+    settings: Annotated[SettingsService, Depends(get_settings_service)],
+) -> ConversationDetailResponse:
+    """Summarise everything but the last exchange now, rather than waiting
+    for the chat to fill. A chat with nothing older than that is returned as
+    it is."""
+    await _require_ai_enabled(settings)
+    repo = AIChatRepository(session)
+    conversation = await repo.get_conversation(conversation_id, budget_id)
+    if conversation is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No such conversation")
+    messages = await repo.messages(conversation_id)
+    plan = plan_history(
+        _turns(messages),
+        summarised_through=conversation.summary_through_seq,
+        budget_tokens=0,
+        keep_at_least=KEEP_ON_REQUEST,
+    )
+    if not plan.overflow:
+        return _detail(conversation, messages)
+
+    ai = AIService(session, settings)
+    model, _ = await ai._resolve_chat_model(conversation.model)
+    client = await ai.gateway.client(model=model)
+    try:
+        folded = await summarise(
+            gateway=ai.gateway,
+            client=client,
+            turns=plan.overflow,
+            previous=conversation.summary,
+            context=AICallContext(
+                feature="chat_summary", budget_id=budget_id, conversation_id=conversation_id
+            ),
+            think=await ai._never_think(client),
+            options=await ai._merged_options(client, vision=False),
+            timeout=float(await settings.get("ai_chat_timeout_s") or "120"),
+        )
+    except Exception as exc:
+        log.exception("ai: could not summarise a chat on request")
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="The model could not summarise this chat. Nothing was changed.",
+        ) from exc
+    conversation.summary = folded
+    conversation.summary_through_seq = plan.overflow[-1].seq
+    conversation.context_tokens = tokens_after_summary(
+        conversation.context_tokens, plan.overflow, folded
+    )
+    return _detail(conversation, messages)
 
 
 @router.delete(

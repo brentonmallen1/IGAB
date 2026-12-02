@@ -90,6 +90,13 @@ class ConversationResponse(ApiModel):
     message_count: int = 0
     #: Null when the chat follows the assistant's default model.
     model: str | None = None
+    #: How full the chat is: the model's token count for the last round trip
+    #: over the window it ran in. Null until an answer has been measured.
+    context_tokens: int | None = None
+    context_window: int | None = None
+    #: The share of the window at which the panel says the chat is nearly
+    #: full. Served so the client has no copy of the threshold.
+    nearly_full_at: float
 
 
 class ConversationDetailResponse(ApiModel):
@@ -98,6 +105,13 @@ class ConversationDetailResponse(ApiModel):
     created_at: datetime
     updated_at: datetime
     model: str | None = None
+    context_tokens: int | None = None
+    context_window: int | None = None
+    nearly_full_at: float
+    #: The last message the running summary covers. Everything up to and
+    #: including it reaches the model as a summary; null when nothing has been
+    #: summarised. The messages themselves are all still here.
+    summarised_through_message_id: uuid.UUID | None = None
     messages: list[ChatMessageResponse]
 
 
