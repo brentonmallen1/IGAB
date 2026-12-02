@@ -54,6 +54,58 @@ class TestUserEndpoints:
         resp = await api_client.patch(f"/api/v1/users/{me.id}", json={"is_active": False})
         assert resp.status_code == 400
 
+    async def test_admin_grants_and_removes_admin_rights(self, db_session, api_client):
+        partner = await create_user(db_session)
+        granted = await api_client.patch(f"/api/v1/users/{partner.id}", json={"is_admin": True})
+        assert granted.status_code == 200, granted.text
+        assert granted.json()["is_admin"] is True
+        # The rights are real, not a label: the new admin can now edit users.
+        other = await create_user(db_session)
+        with as_user(partner):
+            edit = await api_client.patch(f"/api/v1/users/{other.id}", json={"display_name": "O"})
+            assert edit.status_code == 200
+
+        removed = await api_client.patch(f"/api/v1/users/{partner.id}", json={"is_admin": False})
+        assert removed.json()["is_admin"] is False
+        with as_user(partner):
+            edit = await api_client.patch(f"/api/v1/users/{other.id}", json={"display_name": "X"})
+            assert edit.status_code == 403
+
+    async def test_non_admin_cannot_make_themself_an_admin(self, db_session, api_client):
+        plain = await create_user(db_session)
+        with as_user(plain):
+            resp = await api_client.patch(f"/api/v1/users/{plain.id}", json={"is_admin": True})
+            assert resp.status_code == 403
+        await db_session.refresh(plain)
+        assert plain.is_admin is False
+
+    async def test_admin_cannot_remove_their_own_admin_rights(self, db_session, api_client):
+        """Whoever makes the change stays an admin, so the last one cannot go."""
+        me = api_client.test_user
+        resp = await api_client.patch(f"/api/v1/users/{me.id}", json={"is_admin": False})
+        assert resp.status_code == 400
+        await db_session.refresh(me)
+        assert me.is_admin is True
+
+    async def test_an_edit_that_leaves_admin_rights_alone_is_not_refused(
+        self, db_session, api_client
+    ):
+        """Renaming yourself sends no change of rights, and restating the
+        rights you already have is not a change either."""
+        me = api_client.test_user
+        resp = await api_client.patch(
+            f"/api/v1/users/{me.id}", json={"display_name": "Me", "is_admin": True}
+        )
+        assert resp.status_code == 200
+
+    async def test_the_env_admin_cannot_be_demoted(self, db_session, api_client, monkeypatch):
+        env_admin = await create_user(db_session, email="root@test.local", is_admin=True)
+        monkeypatch.setattr(app_settings, "ADMIN_EMAIL", "root@test.local")
+        resp = await api_client.patch(f"/api/v1/users/{env_admin.id}", json={"is_admin": False})
+        assert resp.status_code == 400
+        await db_session.refresh(env_admin)
+        assert env_admin.is_admin is True
+
     async def test_env_admin_account_is_protected(self, db_session, api_client, monkeypatch):
         env_admin = await create_user(db_session, email="root@test.local", is_admin=True)
         monkeypatch.setattr(app_settings, "ADMIN_EMAIL", "root@test.local")

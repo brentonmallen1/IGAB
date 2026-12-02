@@ -45,6 +45,9 @@ vi.mock('../../../api/auth', () => ({
   useCurrentUser: () => ({ data: USERS[0] }),
 }))
 
+const confirm = vi.hoisted(() => vi.fn((_: unknown) => Promise.resolve(true)))
+vi.mock('../../../stores/confirmStore', () => ({ confirmAsync: confirm }))
+
 import { UsersPanel } from './UsersPanel'
 
 describe('UsersPanel', () => {
@@ -60,6 +63,48 @@ describe('UsersPanel', () => {
     const deactivate = screen.getAllByRole('button', { name: /deactivate|reactivate/i })
     // admin (me) gets none; partner gets Deactivate; old gets Reactivate
     expect(deactivate).toHaveLength(2)
+  })
+
+  describe('admin rights', () => {
+    beforeEach(() => {
+      updateUser.mockClear()
+      confirm.mockClear()
+      confirm.mockResolvedValue(true)
+    })
+
+    it('is offered only for another active person who is not the bootstrap admin', () => {
+      render(<UsersPanel />)
+      // Not the admin (me, and env-managed), not the deactivated account.
+      expect(screen.getAllByRole('button', { name: /make admin|remove admin/i })).toHaveLength(1)
+    })
+
+    it('grants admin after a confirmation that says what it allows', async () => {
+      render(<UsersPanel />)
+      await userEvent.click(screen.getByRole('button', { name: 'Make admin' }))
+      expect(confirm).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'Make Partner an admin?', confirmLabel: 'Make admin' })
+      )
+      expect(updateUser).toHaveBeenCalledWith({ id: 'u-partner', is_admin: true })
+    })
+
+    it('changes nothing when the confirmation is declined', async () => {
+      confirm.mockResolvedValue(false)
+      render(<UsersPanel />)
+      await userEvent.click(screen.getByRole('button', { name: 'Make admin' }))
+      expect(updateUser).not.toHaveBeenCalled()
+    })
+
+    it('offers removal for someone who is already an admin', async () => {
+      USERS[1].is_admin = true
+      try {
+        render(<UsersPanel />)
+        await userEvent.click(screen.getByRole('button', { name: 'Remove admin' }))
+        expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ destructive: true }))
+        expect(updateUser).toHaveBeenCalledWith({ id: 'u-partner', is_admin: false })
+      } finally {
+        USERS[1].is_admin = false
+      }
+    })
   })
 
   it('marks deactivated accounts', () => {

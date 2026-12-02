@@ -45,6 +45,8 @@ class UserUpdateRequest(ApiModel):
     is_active: bool | None = None
     #: Admin password reset — sets a new password without knowing the old one.
     password: str | None = Field(default=None, min_length=8)
+    #: Grant or remove administrator rights.
+    is_admin: bool | None = None
 
 
 class UserListItem(ApiModel):
