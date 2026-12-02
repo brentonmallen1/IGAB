@@ -245,6 +245,7 @@ export function ChatThread({
               tools={turn.tools}
               grounding={turn.grounding}
               actions={turn.actions}
+              memories={turn.memories}
               live={turn.streaming}
               working={turn.summarising ? 'Summarising earlier messages…' : null}
             >

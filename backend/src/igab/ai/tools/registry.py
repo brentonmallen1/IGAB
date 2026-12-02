@@ -27,7 +27,8 @@ from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from igab.ai.tools import action_handlers, handlers, wish_handlers
+from igab.ai import memory as memory_rules
+from igab.ai.tools import action_handlers, handlers, memory_handlers, wish_handlers
 from igab.ai.tools.context import ToolContext
 from igab.domain.drains import TBA_LABEL
 
@@ -585,6 +586,60 @@ ACTION_TOOLS += (
 ACTIONS_BY_NAME: dict[str, ToolSpec] = {t.name: t for t in ACTION_TOOLS}
 
 
+# ── memory ───────────────────────────────────────────────────────────────────
+#
+# Chat-only for the same reason the changes are: `remember` writes, and these
+# do nothing without the `MemoryService` a chat turn carries.
+
+MEMORY_TOOLS: tuple[ToolSpec, ...] = (
+    ToolSpec(
+        name="remember",
+        description=(
+            "Keep something the person just told you, for later conversations: a "
+            "thing they are considering buying and what they decided (kind=item), "
+            "or a plan of theirs that money questions will turn on (kind=fact). "
+            "Only what they said themselves. They can see it and delete it."
+        ),
+        parameters=_obj(
+            {
+                "kind": {"type": "string", "enum": list(memory_rules.KINDS)},
+                "text": {
+                    "type": "string",
+                    "description": "The thing considered, or the fact, in a few words.",
+                },
+                "amount": {"type": "number", "description": "For an item: its price, if said."},
+                "decision": {
+                    "type": "string",
+                    "enum": list(memory_rules.DECISIONS),
+                    "description": "For an item: what they decided about it.",
+                },
+                "note": {"type": "string", "description": "Their reason, in their words."},
+                "url": {
+                    "type": "string",
+                    "description": "For an item: the link they gave for it, if they did.",
+                },
+            },
+            ("kind", "text"),
+        ),
+        handler=memory_handlers.remember,
+        delegates_to="MemoryService.keep",
+        required=("kind", "text"),
+    ),
+    ToolSpec(
+        name="recall_memories",
+        description=(
+            "Search everything the household has told you to keep. Use it when "
+            "something they mention might be like a purchase they weighed before."
+        ),
+        parameters=_obj({"search": {"type": "string", "description": "Words to look for."}}),
+        handler=memory_handlers.recall_memories,
+        delegates_to="MemoryService.listing",
+    ),
+)
+
+MEMORY_BY_NAME: dict[str, ToolSpec] = {t.name: t for t in MEMORY_TOOLS}
+
+
 def _function(spec: ToolSpec) -> dict:
     return {
         "type": "function",
@@ -596,6 +651,11 @@ def _function(spec: ToolSpec) -> dict:
     }
 
 
-def ollama_schema(actions: Sequence[str] = ()) -> list[dict]:
-    """The `tools` array for /api/chat: every lookup, and the named changes."""
-    return [_function(t) for t in TOOLS] + [_function(ACTIONS_BY_NAME[name]) for name in actions]
+def ollama_schema(actions: Sequence[str] = (), *, memory: bool = False) -> list[dict]:
+    """The `tools` array for /api/chat: every lookup, the named changes, and
+    the memory tools when memory is on."""
+    return (
+        [_function(t) for t in TOOLS]
+        + [_function(ACTIONS_BY_NAME[name]) for name in actions]
+        + ([_function(t) for t in MEMORY_TOOLS] if memory else [])
+    )

@@ -2687,6 +2687,54 @@ class AIAction(Base):
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class AIMemory(Base):
+    """Something the household told the assistant that it keeps.
+
+    Two kinds (`ai.memory.KINDS`): a thing someone considered buying and what
+    they decided, and a fact about their plans. Budget-wide, like the chat
+    log; `user_id` says who it came from. Forgetting is a real delete — the
+    point of asking it to forget is that it is gone.
+    """
+
+    __tablename__ = "ai_memories"
+    __table_args__ = (Index("ix_ai_memories_budget_updated", "budget_id", "updated_at"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=new_uuid)
+    budget_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("budgets.id", ondelete="CASCADE"), nullable=False
+    )
+    #: item | fact.
+    kind: Mapped[str] = mapped_column(String(8), nullable=False)
+    #: The fact, or the name of the thing considered.
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+    #: For an item: what it cost, when they said.
+    amount: Mapped[Decimal | None] = mapped_column(Numeric(19, 4))
+    #: For an item: considering | waiting | bought | dropped.
+    decision: Mapped[str | None] = mapped_column(String(16))
+    #: Their reason, in their words.
+    note: Mapped[str | None] = mapped_column(Text)
+    #: For an item: the link they gave for it, if they did.
+    url: Mapped[str | None] = mapped_column(Text)
+    #: Who said it. An account, outside the budget graph, so not a foreign
+    #: key — see `ai_messages.user_id`.
+    user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    #: The answer during which it was kept, so the chat can show it there.
+    #: Null once that answer, or its conversation, is gone: the memory stays.
+    message_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("ai_messages.id", ondelete="SET NULL")
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    #: When it was last said, which is what "most recently touched" means
+    #: for the prompt and for the limit. Set by `MemoryService.keep`, and
+    #: deliberately with no `onupdate`: tying a memory to the answer that
+    #: kept it is an update too, and must not count as it being said again.
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
 class AICall(Base):
     """One model round trip — the light, permanent half of the call log.
 

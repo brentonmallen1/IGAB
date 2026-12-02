@@ -21,6 +21,7 @@ const turn = vi.hoisted(() => ({
     tools: [],
     usage: null,
     actions: [],
+    memories: [],
     summarising: false,
     grounding: null,
     error: null,

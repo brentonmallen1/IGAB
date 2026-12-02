@@ -5,6 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from igab.ai import actions as action_rules
+from igab.ai import memory as memory_rules
 from igab.ai.context_window import CONTEXT_FLOOR
 from igab.api.route import CommitRoute
 from igab.api.v1.schemas.settings import SettingResponse, SettingUpdate
@@ -29,6 +30,7 @@ EDITABLE_KEYS = {
     "ai_chat_num_ctx",
     action_rules.SETTING_ENABLED,
     *map(action_rules.setting_key, action_rules.KINDS),
+    memory_rules.SETTING_ENABLED,
     "ai_activity_retention_days",
     "sync_log_retention_days",
     "simplefin_auto_relink",
@@ -90,6 +92,7 @@ _CHOICES: dict[str, tuple[str, ...]] = {
     "update_check_enabled": _ON_OFF,
     "ai_enabled": _ON_OFF,
     action_rules.SETTING_ENABLED: _ON_OFF,
+    memory_rules.SETTING_ENABLED: _ON_OFF,
     **{action_rules.setting_key(kind): action_rules.MODES for kind in action_rules.KINDS},
 }
 

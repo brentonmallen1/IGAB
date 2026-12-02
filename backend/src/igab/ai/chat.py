@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from igab.ai import actions as action_rules
+from igab.ai import memory as memory_rules
 from igab.ai.context import (
     STATUS_CANCELLED,
     STATUS_ERROR,
@@ -63,6 +64,9 @@ class ChatOutcome:
     #: Changes proposed during the turn, as served, in order. The caller ties
     #: them to the answer once it has an id.
     actions: list[dict] = field(default_factory=list)
+    #: Things kept during the turn, as served, in order. Tied to the answer
+    #: the same way.
+    memories: list[dict] = field(default_factory=list)
 
 
 async def run_turn(
@@ -79,6 +83,7 @@ async def run_turn(
     outcome: ChatOutcome,
     given: Sequence[Any] = (),
     actions: Sequence[str] = (),
+    memory: bool = False,
 ) -> AsyncIterator[ChatEvent]:
     """Drive one user message to an answer, yielding events as it goes.
 
@@ -90,12 +95,13 @@ async def run_turn(
     they are against a lookup's result.
 
     `actions` names the change tools this turn is given on top of the
-    lookups: the ones the household allows, decided by the caller.
+    lookups: the ones the household allows, decided by the caller. `memory`
+    says whether it is given the tools that keep and search what it was told.
     """
     working = list(messages)
     seen: dict[str, Any] = {}
     started = time.monotonic()
-    tools = ollama_schema(actions) if use_tools else None
+    tools = ollama_schema(actions, memory=memory) if use_tools else None
     nudged = False
 
     for turn in range(executor.MAX_TURNS):
@@ -171,13 +177,13 @@ async def run_turn(
         tool_calls = message.get("tool_calls") or []
         if not tool_calls:
             outcome.call_results.append(result)
-            unbacked = _unbacked_change(text, outcome, working)
+            unbacked = _unbacked(text, outcome, working, remembers=memory)
             if unbacked and not nudged and not last_turn:
-                # It said it proposed or made a change and called nothing.
-                # Once, it is told so: to actually propose it where it can,
-                # and to take the claim back where it cannot.
+                # It said it proposed a change, or noted something, and
+                # called nothing. Once, it is told so: to actually do it
+                # where it can, and to take the claim back where it cannot.
                 nudged = True
-                yield _nudge(working, text, can_propose=bool(actions and turn_tools))
+                yield _nudge(working, text, unbacked, can_propose=bool(actions and turn_tools))
                 continue
             for event in _finish(outcome, text, given, unbacked, result):
                 yield event
@@ -200,7 +206,7 @@ async def run_turn(
     # Every turn used and the model never stopped asking for tools.
     outcome.content = outcome.content or _out_of_rounds(outcome)
     yield ChatEvent("token", {"delta": outcome.content})
-    yield _grounding_event(outcome, outcome.content, given, False)
+    yield _grounding_event(outcome, outcome.content, given, None)
 
 
 @dataclass
@@ -323,16 +329,14 @@ async def _run_tools(
     outcome.call_results.append(result)
 
 
-def _nudge(working: list[dict], text: str, *, can_propose: bool) -> ChatEvent:
-    """Tell the model it proposed nothing, and take back what it just said.
+def _nudge(working: list[dict], text: str, unbacked: str, *, can_propose: bool) -> ChatEvent:
+    """Tell the model it did not do what it said, and take back what it said.
 
     Returns the event that clears the claim from the panel; the answer that
     follows the nudge is the one that stands.
     """
-    working += [
-        {"role": "assistant", "content": text},
-        {"role": "user", "content": action_rules.nudge(can_propose)},
-    ]
+    told = memory_rules.NUDGE if unbacked == "memory" else action_rules.nudge(can_propose)
+    working += [{"role": "assistant", "content": text}, {"role": "user", "content": told}]
     return ChatEvent("retract", {})
 
 
@@ -340,7 +344,7 @@ def _finish(
     outcome: ChatOutcome,
     text: str,
     given: Sequence[Any],
-    unbacked: bool,
+    unbacked: str | None,
     result: AICallResult,
 ) -> list[ChatEvent]:
     """Close the turn on the model's answer: check it, then say what it cost."""
@@ -354,23 +358,32 @@ def _finish(
     ]
 
 
-def _unbacked_change(answer: str, outcome: ChatOutcome, working: list[dict]) -> bool:
-    """Whether the answer claims a change that this turn did not make.
+def _unbacked(
+    answer: str, outcome: ChatOutcome, working: list[dict], *, remembers: bool
+) -> str | None:
+    """What the answer claims to have done that this turn did not do:
+    ``"change"``, ``"memory"``, or None.
 
-    Not when it proposed one this turn, and not when an earlier answer in the
-    conversation did: "I proposed that a moment ago and it is still waiting"
-    is then true, and the reminders in the history are how it knows.
+    A change: not when it proposed one this turn, and not when an earlier
+    answer in the conversation did — "I proposed that a moment ago and it is
+    still waiting" is then true, and the reminders in the history are how it
+    knows. A memory: only where there is a memory to keep things in; with it
+    switched off, "noted" is a figure of speech and nothing is promised.
     """
-    if outcome.actions or not action_rules.claims_change(answer):
-        return False
-    return not any(
-        m.get("role") == "assistant" and "[You proposed to " in str(m.get("content") or "")
-        for m in working
-    )
+    if not outcome.actions and action_rules.claims_change(answer):
+        earlier = any(
+            m.get("role") == "assistant" and "[You proposed to " in str(m.get("content") or "")
+            for m in working
+        )
+        if not earlier:
+            return "change"
+    if remembers and not outcome.memories and memory_rules.claims_kept(answer):
+        return "memory"
+    return None
 
 
 def _grounding_event(
-    outcome: ChatOutcome, answer: str, given: Sequence[Any], unbacked_change: bool
+    outcome: ChatOutcome, answer: str, given: Sequence[Any], unbacked: str | None
 ) -> ChatEvent:
     """Check the answer against what it had to go on, and say so.
 
@@ -386,7 +399,8 @@ def _grounding_event(
     outcome.grounding = check_grounding(
         answer, [*given, *(t.result for t in outcome.tool_invocations)]
     )
-    outcome.grounding.unbacked_change = unbacked_change
+    outcome.grounding.unbacked_change = unbacked == "change"
+    outcome.grounding.unbacked_memory = unbacked == "memory"
     return ChatEvent("grounding", outcome.grounding.as_record())
 
 
@@ -467,12 +481,16 @@ async def _dispatch(
         invocation = await executor.run(tool_ctx, name, arguments)
         if invocation.error is None and isinstance(invocation.result, dict):
             seen[key] = invocation.result
-            proposed = invocation.result.get("action")
-            if isinstance(proposed, dict) and proposed.get("id"):
-                # Only on the call that made it: a repeat answered from the
-                # cache above is the same proposal, not a second card.
-                outcome.actions.append(proposed)
-                yield ChatEvent("action", proposed)
+            # A proposal made, or something kept. Only on the call that did
+            # it: a repeat answered from the cache above is the same one, not
+            # a second card.
+            for kind, made in (("action", outcome.actions), ("memory", outcome.memories)):
+                item = invocation.result.get(kind)
+                if isinstance(item, dict) and item.get("id"):
+                    # Brought up to date in the same answer, it is still one
+                    # thing: the later word replaces the earlier in place.
+                    made[:] = [m for m in made if m.get("id") != item["id"]] + [item]
+                    yield ChatEvent(kind, item)
 
     outcome.tool_invocations.append(invocation)
     result.tool_invocations.append(invocation)

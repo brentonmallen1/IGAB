@@ -77,6 +77,9 @@ class GroundingReport:
     #: question this report exists to answer: is what it said backed by what
     #: happened. Kept here so it is stored and shown with the answer.
     unbacked_change: bool = False
+    #: The same, for memory: the answer says something was noted or will be
+    #: remembered, and nothing was kept (`ai.memory.claims_kept`).
+    unbacked_memory: bool = False
 
     @property
     def checked(self) -> bool:
@@ -97,6 +100,7 @@ class GroundingReport:
             "unsupported": [f.text for f in self.unsupported],
             "lookups": self.lookups,
             "unbacked_change": self.unbacked_change,
+            "unbacked_memory": self.unbacked_memory,
         }
 
 

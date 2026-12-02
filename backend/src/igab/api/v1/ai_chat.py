@@ -24,6 +24,7 @@ from fastapi.responses import StreamingResponse
 
 from igab.ai import actions as action_rules
 from igab.ai import chat as chat_engine
+from igab.ai import memory as memory_rules
 from igab.ai.context import AICallContext
 from igab.ai.context_window import result_char_budget
 from igab.ai.features import FEATURES
@@ -60,6 +61,8 @@ from igab.dependencies import BudgetAccess, CurrentUser, SessionDep, get_setting
 from igab.repositories.ai_chat_repo import AIChatRepository
 from igab.services.ai_actions import ActionRepository, ActionService, action_modes
 from igab.services.ai_actions import served as served_action
+from igab.services.ai_memory import MemoryService, attach_memories, memory_enabled
+from igab.services.ai_memory import served as served_memory
 from igab.services.ai_service import AIService
 from igab.services.settings_service import SettingsService
 
@@ -121,6 +124,19 @@ async def _proposals(
         if home is not None:
             by_message.setdefault(home, []).append(action)
     return by_message
+
+
+async def _kept(
+    repo: AIChatRepository, conversation: AIConversation, messages: list[AIMessage]
+) -> dict[uuid.UUID, list[dict]]:
+    """What each answer kept in memory and still does, as served."""
+    memory = MemoryService(repo.session, budget_id=conversation.budget_id, user_id=None)
+    by_message = await memory.for_messages([m.id for m in messages if m.role == "assistant"])
+    names = await memory.names([m for found in by_message.values() for m in found])
+    return {
+        message_id: [served_memory(m, names) for m in found]
+        for message_id, found in by_message.items()
+    }
 
 
 async def _chat_turns(
@@ -243,8 +259,9 @@ async def _conversation_for(
 
 async def _system_prompt(
     ai: AIService, body: ChatRequest, page_context: dict | None, supports_tools: bool, people: str
-) -> tuple[str, dict[str, action_rules.Mode]]:
-    """The system prompt, and each kind of change's mode for this turn.
+) -> tuple[str, dict[str, action_rules.Mode], bool]:
+    """The system prompt, each kind of change's mode for this turn, and
+    whether the household's memory is on.
 
     Together because the second decides part of the first: the model is told
     about proposing changes only when the household allows some, and it is
@@ -266,9 +283,47 @@ async def _system_prompt(
             "\n\nYou have NO tools in this conversation, so you cannot look "
             "anything up. Say so plainly rather than guessing at figures."
         )
-        return system, dict.fromkeys(modes, "never")
+        # No tools at all: nothing can be proposed. What is remembered is
+        # still shown; `_add_memory` leaves out the part about keeping more.
+        return system, dict.fromkeys(modes, "never"), await memory_enabled(ai.settings)
     allowed = action_rules.render_actions(modes)
-    return system + ("\n\n" + allowed if allowed else ""), modes
+    remembers = await memory_enabled(ai.settings)
+    return system + ("\n\n" + allowed if allowed else ""), modes, remembers
+
+
+async def _add_memory(
+    system: dict, tool_ctx: ToolContext, memory: MemoryService | None, can_keep: bool
+) -> list[float]:
+    """Put the newest of the household's memory in the system message, and
+    hand the tools the means to add to it. Returns the prices in it, as a
+    source for the figure check: "the desk you priced at $350" is something
+    they told it.
+
+    Nothing at all when memory is switched off. ``can_keep`` is whether this
+    model can call tools: one that cannot is still shown what is remembered,
+    and told nothing about keeping more.
+
+    A failure costs the memory, never the answer — all of it. The tools that
+    keep things are only offered together with the paragraph that says what
+    may be kept, so when that paragraph could not be written the tools are
+    withdrawn with it.
+    """
+    tool_ctx.memory = None
+    if memory is None:
+        return []
+    try:
+        shown, more = await memory.for_prompt()
+    except Exception:
+        log.exception("Could not read the chat's memory")
+        await tool_ctx.session.rollback()
+        return []
+    if can_keep:
+        tool_ctx.memory = memory
+        system["content"] += "\n\n" + memory_rules.render_keeping()
+    notes = memory_rules.render_memories(shown, more=more)
+    if notes:
+        system["content"] += "\n\n" + notes
+    return [float(m.amount) for m in shown if m.amount is not None]
 
 
 async def _prepare_turn(
@@ -277,6 +332,8 @@ async def _prepare_turn(
     result_max_chars: int,
     asker: str,
     actions: ActionService,
+    memory: MemoryService | None,
+    can_keep: bool,
 ) -> list[list[float]]:
     """Settle what the turn needs before the model is called: size the
     lookups' results to the window, hand the tools the means to propose a
@@ -294,17 +351,21 @@ async def _prepare_turn(
     # Only when the household allows some change. Without it the tools that
     # propose one do not exist for this turn, by name or otherwise.
     tool_ctx.actions = actions if action_rules.offered(actions.modes) else None
+    prices = await _add_memory(system, tool_ctx, memory, can_keep)
+    # A source only when it holds something: an empty one would still count
+    # as a lookup the answer had to draw on.
+    given = [prices] if prices else []
     started = time.monotonic()
     try:
         grid = await month_grid(tool_ctx, tool_ctx.today.replace(day=1))
     except Exception:
         log.exception("Could not read the budget snapshot for the chat")
         await tool_ctx.session.rollback()
-        return []
+        return given
     snapshot = budget_snapshot(grid, asker=asker)
     system["content"] += "\n\n" + render_snapshot(snapshot)
     log.debug("Chat budget snapshot read in %d ms", (time.monotonic() - started) * 1000)
-    return [snapshot_figures(snapshot)]
+    return [*given, snapshot_figures(snapshot)]
 
 
 @router.post("/{budget_id}/ai/chat")
@@ -350,7 +411,7 @@ async def chat(
     quiet = await ai._never_think(client)
     timeout = float(await settings.get("ai_chat_timeout_s") or "120")
 
-    system, modes = await _system_prompt(ai, body, page_context, supports_tools, people)
+    system, modes, remembers = await _system_prompt(ai, body, page_context, supports_tools, people)
 
     conversation_id, user_id = conversation.id, current_user.id
     today = _client_today(body.client_today)
@@ -408,6 +469,17 @@ async def chat(
                         user_id=user_id,
                         modes=modes,
                     ),
+                    MemoryService(
+                        stream_session,
+                        budget_id=budget_id,
+                        user_id=user_id,
+                        # Their own messages in this chat: what a memory has
+                        # to be made of.
+                        said=[t.content for t in plan.keep if t.role == "user"],
+                    )
+                    if remembers
+                    else None,
+                    supports_tools,
                 )
                 async for event in chat_engine.run_turn(
                     gateway=gateway,
@@ -426,6 +498,9 @@ async def chat(
                     outcome=outcome,
                     given=given,
                     actions=action_rules.tool_names(action_rules.offered(modes)),
+                    # Offered only where the paragraph about what may be
+                    # kept was written; see `_add_memory`.
+                    memory=tool_ctx.memory is not None,
                 ):
                     # The reading and the verdict ride with the count, so
                     # the panel neither divides nor holds a threshold.
@@ -581,6 +656,9 @@ async def _persist_answer(
             await ActionRepository(session).attach(
                 [uuid.UUID(a["id"]) for a in outcome.actions], message.id
             )
+            await attach_memories(
+                session, [uuid.UUID(m["id"]) for m in outcome.memories], message.id
+            )
             conversation = await session.get(AIConversation, conversation_id)
             if conversation is not None:
                 # Bumped by hand: the assistant turn is written in a session of
@@ -639,6 +717,7 @@ async def _detail(
     )
     names = await repo.names_of(people)
     proposals = await _proposals(repo, conversation.id, messages)
+    kept = await _kept(repo, conversation, messages)
     return ConversationDetailResponse(
         **_facts(conversation, names),
         summary=conversation.summary,
@@ -659,6 +738,7 @@ async def _detail(
                 user_id=m.user_id,
                 user_name=names.get(m.user_id) if m.user_id else None,
                 actions=[served_action(a) for a in proposals.get(m.id, [])],
+                memories=kept.get(m.id, []),
             )
             for m in messages
         ],

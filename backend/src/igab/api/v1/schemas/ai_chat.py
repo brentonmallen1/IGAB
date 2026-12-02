@@ -88,6 +88,39 @@ class ChatMessageResponse(ApiModel):
     user_name: str | None = None
     #: Changes this answer proposed, each with what became of it.
     actions: list["ChatActionResponse"] = Field(default_factory=list)
+    #: What this answer kept in memory, and still does.
+    memories: list["MemoryResponse"] = Field(default_factory=list)
+
+
+class MemoryResponse(ApiModel):
+    """Something the household told the assistant that it keeps. See
+    `ai/memory.py` for the two kinds, and `services/ai_memory.served`."""
+
+    id: uuid.UUID
+    #: item | fact.
+    kind: str
+    text: str
+    #: For an item: the price they said, if they did.
+    amount: Decimal | None = None
+    #: For an item: considering | waiting | bought | dropped.
+    decision: str | None = None
+    note: str | None = None
+    #: For an item: the link they gave for it. http or https only.
+    url: str | None = None
+    #: Who it came from. The memory is the household's, so the panel names
+    #: them when it is not the person looking.
+    user_id: uuid.UUID | None = None
+    user_name: str | None = None
+    created_at: datetime | None = None
+    updated_at: datetime | None = None
+
+
+class MemoryListResponse(ApiModel):
+    #: Whether the assistant is keeping anything at all right now.
+    enabled: bool
+    #: The most a budget keeps; past it the least recently touched give way.
+    limit: int
+    memories: list[MemoryResponse]
 
 
 class ChatActionResponse(ApiModel):

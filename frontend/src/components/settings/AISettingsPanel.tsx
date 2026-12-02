@@ -5,6 +5,7 @@ import { useSettings, useUpdateSetting } from '../../api/settings'
 import { AIModelSettings } from './AIModelSettings'
 import { AIActionSettings } from './AIActionSettings'
 import { AIAssistantSettings } from './AIAssistantSettings'
+import { AIMemorySettings } from './AIMemorySettings'
 import { AIAdvancedSettings } from './AIAdvancedSettings'
 import { AIPromptSettings } from './AIPromptSettings'
 import './AISettingsPanel.css'
@@ -156,6 +157,7 @@ export function AISettingsPanel() {
           <AIModelSettings />
           <AIAssistantSettings />
           <AIActionSettings />
+          <AIMemorySettings />
 
           <div className="settings-subsection">
             <div className="settings-subsection__title">Activity log</div>

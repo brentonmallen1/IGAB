@@ -47,6 +47,100 @@ export interface ChatMessage {
   user_name: string | null
   /** Changes this answer proposed, each with what became of it. */
   actions: ChatAction[]
+  /** What this answer kept in memory, and still does. */
+  memories: ChatMemory[]
+}
+
+/**
+ * Something the household told the assistant that it keeps between
+ * conversations. Facts only; memoryWording.ts words them.
+ */
+export const MEMORY_KINDS = ['item', 'fact'] as const
+export type MemoryKind = (typeof MEMORY_KINDS)[number]
+/** What became of something considered. The server's list (`ai/memory.py`);
+ *  `shared/ai_memory_vocab.json` holds both suites to it. */
+export const MEMORY_DECISIONS = ['considering', 'waiting', 'bought', 'dropped'] as const
+export type MemoryDecision = (typeof MEMORY_DECISIONS)[number]
+
+export interface ChatMemory {
+  id: string
+  /** item (something considered, and what was decided) | fact. */
+  kind: MemoryKind | (string & {})
+  text: string
+  /** For an item: the price they said, if they did. */
+  amount: number | null
+  /** For an item: one of `MEMORY_DECISIONS`, or something newer. */
+  decision: MemoryDecision | (string & {}) | null
+  note: string | null
+  /** For an item: the link they gave for it. The server keeps only http and
+   *  https addresses. */
+  url?: string | null
+  /** Who it came from; the memory is the household's. */
+  user_id: string | null
+  user_name: string | null
+  created_at: string | null
+  updated_at: string | null
+}
+
+export interface MemoryList {
+  /** Whether the assistant is keeping anything at all right now. */
+  enabled: boolean
+  /** The most a budget keeps. */
+  limit: number
+  memories: ChatMemory[]
+}
+
+/** A memory off the wire: its price becomes a number, in one place. */
+export function parseMemory(raw: unknown): ChatMemory {
+  const m = raw as ChatMemory & { amount: number | string | null }
+  return {
+    ...m,
+    amount: m.amount === null || m.amount === undefined ? null : parseApiDecimal(m.amount),
+  }
+}
+
+export function useMemories(budgetId: string | null, search = '') {
+  return useQuery({
+    queryKey: [ROOT.aiMemories, budgetId, search],
+    queryFn: async () => {
+      const { data } = await apiClient.get<MemoryList>(`/${budgetId}/ai/memories`, {
+        params: search ? { search } : undefined,
+      })
+      return { ...data, memories: data.memories.map(parseMemory) }
+    },
+    enabled: !!budgetId,
+  })
+}
+
+function refreshMemory(qc: QueryClient, budgetId: string) {
+  qc.invalidateQueries({ queryKey: [ROOT.aiMemories, budgetId] })
+  // The answer that kept it shows it kept.
+  qc.invalidateQueries({ queryKey: [ROOT.aiConversation, budgetId] })
+}
+
+/** Make the assistant forget one thing. */
+export function useForgetMemory(budgetId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (memoryId: string) => apiClient.delete(`/${budgetId}/ai/memories/${memoryId}`),
+    // On a failure too: the likeliest one is that someone else already
+    // forgot it, and then the list on screen is what is out of date.
+    onSettled: () => refreshMemory(qc, budgetId),
+  })
+}
+
+/**
+ * Make the assistant forget everything it keeps for this budget.
+ *
+ * A hook of its own, taking nothing. It used to be `useForgetMemory(null)`,
+ * which put "delete everything" one missing id away from "delete this".
+ */
+export function useForgetAllMemories(budgetId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => apiClient.delete(`/${budgetId}/ai/memories`),
+    onSettled: () => refreshMemory(qc, budgetId),
+  })
 }
 
 /**

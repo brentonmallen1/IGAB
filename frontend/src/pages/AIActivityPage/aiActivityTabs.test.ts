@@ -21,8 +21,8 @@ describe('resolveTab', () => {
 })
 
 describe('the tab list', () => {
-  it('names three tabs', () => {
-    expect(AI_ACTIVITY_TABS.map((t) => t.id)).toEqual(['scans', 'chats', 'calls'])
+  it('names the tabs, in order', () => {
+    expect(AI_ACTIVITY_TABS.map((t) => t.id)).toEqual(['scans', 'chats', 'memory', 'calls'])
   })
 
   it('gives every tab a sentence explaining itself', () => {

@@ -5,6 +5,7 @@ import { PageHeader } from '../../components/common/PageHeader/PageHeader'
 import { AI_ACTIVITY_TABS, resolveTab, type AIActivityTab } from './aiActivityTabs'
 import { ScansTab } from './tabs/ScansTab'
 import { ChatsTab } from './tabs/ChatsTab'
+import { MemoryTab } from './tabs/MemoryTab'
 import { ModelCallsTab } from './tabs/ModelCallsTab'
 import './AIActivityPage.css'
 
@@ -54,6 +55,7 @@ export function AIActivityPage() {
 
       {budgetId && active === 'scans' && <ScansTab budgetId={budgetId} />}
       {budgetId && active === 'chats' && <ChatsTab budgetId={budgetId} />}
+      {budgetId && active === 'memory' && <MemoryTab budgetId={budgetId} />}
       {budgetId && active === 'calls' && <ModelCallsTab budgetId={budgetId} />}
     </div>
   )

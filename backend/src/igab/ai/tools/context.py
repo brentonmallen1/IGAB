@@ -23,6 +23,7 @@ if TYPE_CHECKING:
     from igab.repositories.scheduled_transaction_repo import ScheduledTransactionRepository
     from igab.repositories.transaction_repo import TransactionRepository
     from igab.services.ai_actions import ActionService
+    from igab.services.ai_memory import MemoryService
     from igab.services.budget_service import BudgetService
     from igab.services.liability_service import LiabilityService
     from igab.services.report_service import ReportService
@@ -55,6 +56,10 @@ class ToolContext:
     #: None everywhere else — the MCP endpoint in particular — and a tool that
     #: proposes a change answers "not available" without it.
     actions: "ActionService | None" = None
+    #: Keeping and searching what the household told the assistant, for a
+    #: chat turn with memory switched on. None everywhere else, the MCP
+    #: endpoint included.
+    memory: "MemoryService | None" = None
 
 
 async def build_tool_context(session, budget_id: uuid.UUID, today: date) -> ToolContext:

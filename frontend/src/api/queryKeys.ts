@@ -37,6 +37,7 @@ export const ROOT = {
   aiStatus: 'ai-status',
   aiConversations: 'ai-conversations',
   aiConversation: 'ai-conversation',
+  aiMemories: 'ai-memories',
   aiCalls: 'ai-calls',
   aiCall: 'ai-call',
   allTransactions: 'all-transactions',
