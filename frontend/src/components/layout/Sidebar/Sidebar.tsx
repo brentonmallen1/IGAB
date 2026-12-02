@@ -1,5 +1,6 @@
+import { userLabel } from '../../../utils/userLabel'
 import type { CSSProperties } from 'react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import {
   UserCircle2,
@@ -17,8 +18,7 @@ import {
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useAccounts } from '../../../api/accounts'
-import { AIActivityNavBadge } from '../../ai/AIActivityNavBadge'
-import { SIDEBAR_NAV, navDestinations, type NavId } from '../navDestinations'
+import { SIDEBAR_NAV, navDestinations } from '../navDestinations'
 import { SidebarPageSwitcher } from './SidebarPageSwitcher'
 import { useScrolledPast } from './useScrolledPast'
 import { useAccountTypes } from '../../../api/accountTypes'
@@ -50,9 +50,8 @@ import {
   useSimpleFINRateLimitStatus,
   useSyncSimpleFIN,
 } from '../../../api/simplefin'
-import { useUpdateStatus } from '../../../api/system'
 import { SyncStatusIcon } from '../../simplefin/SyncStatusIcon'
-import { hasSyncFault, useSyncHealth } from '../../../api/syncLogs'
+import { useSyncHealth } from '../../../api/syncLogs'
 import { AddAccountModal } from '../../accounts/AddAccountModal'
 import { AddAssetFlow } from '../../assets/AddAssetFlow'
 import { useCurrentUser, useLogout } from '../../../api/auth'
@@ -64,14 +63,10 @@ import type { Account } from '../../../types'
 import './Sidebar.css'
 import { useSidebarResize } from './useSidebarResize'
 import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH } from './sidebarWidth'
+import { NavBadge } from '../NavBadge'
 import { SidebarAccountRow } from './SidebarAccountRow'
 import { SidebarGroupHeader } from './SidebarGroupHeader'
 import { AttentionDot } from '../../common/AttentionDot/AttentionDot'
-
-/** Height of the sidebar's pinned top row, as the nav observer's inset. An
- *  approximation is enough: it only decides the scroll offset at which the
- *  switcher takes over, a few pixels either way. */
-const PINNED_ROW_PX = 48
 
 export function Sidebar() {
   const budgetId = useAppStore((s) => s.currentBudgetId)
@@ -88,7 +83,6 @@ export function Sidebar() {
   const { data: budgets = [] } = useBudgets()
   const { data: liabilities = [] } = useLiabilities(budgetId)
   const { data: trackedAssets = [] } = useAssets(budgetId)
-  const updateAvailable = useUpdateStatus().data?.update_available === true
   // A bank link that stopped resolving. Badged because the failure it stands
   // for is invisible by construction: the sync succeeds, the icon stays
   // fresh, and the account simply imports nothing.
@@ -107,7 +101,6 @@ export function Sidebar() {
       `No longer offered by the bank — ${describeOrphanFix(o)}`,
     ]),
   ])
-  const syncFault = hasSyncFault(syncHealth)
   const sidebarCollapsed = useUIStore((s) => s.sidebarCollapsed)
   const toggleSidebarCollapsed = useUIStore((s) => s.toggleSidebarCollapsed)
   const sidebarWidth = useUIStore((s) => s.sidebarWidth)
@@ -221,37 +214,15 @@ export function Sidebar() {
 
   const collapsed = sidebarCollapsed
 
-  // What a destination wears beside its name. Keyed by destination rather
-  // than written into the nav's markup, so anything else that lists the nav
-  // draws the same dots.
-  function navBadge(id: NavId) {
-    if (id === 'ai-activity') return <AIActivityNavBadge />
-    if (id !== 'system') return null
-    if (syncFault) {
-      return (
-        <span
-          className="count-badge count-badge--dot count-badge--warning"
-          title="A bank connection needs attention — see System → Sync Logs"
-        />
-      )
-    }
-    if (updateAvailable) {
-      return (
-        <span
-          className="count-badge count-badge--dot count-badge--accent"
-          title="Update available — see System → Updates"
-        />
-      )
-    }
-    return null
-  }
   const isFolded = (groupId: string) => collapsedGroups.has(groupId)
 
   const destinations = navDestinations(SIDEBAR_NAV, { wishlist: wishlistOn })
   // The top row is pinned; once the nav has gone under it, the row stands in
-  // for the nav. PINNED_ROW_PX is that row's height, so "gone" means hidden
-  // behind it rather than merely past the scroller's edge.
-  const { ref: navRef, past: navGone } = useScrolledPast<HTMLElement>(PINNED_ROW_PX)
+  // for the nav. The row is measured, so "gone" means hidden behind it rather
+  // than merely past the scroller's edge — and its height has one home, the
+  // stylesheet, where a number here could only approximate it.
+  const pinnedRow = useRef<HTMLDivElement>(null)
+  const { ref: navRef, past: navGone } = useScrolledPast<HTMLElement>(pinnedRow)
 
   return (
     <aside
@@ -273,7 +244,7 @@ export function Sidebar() {
         />
       )}
       <div className="sidebar__scroll">
-        <div className={`sidebar__logo ${navGone ? 'sidebar__logo--over' : ''}`}>
+        <div ref={pinnedRow} className={`sidebar__logo ${navGone ? 'sidebar__logo--over' : ''}`}>
           {navGone ? (
             <SidebarPageSwitcher
               destinations={destinations}
@@ -312,15 +283,13 @@ export function Sidebar() {
             >
               <dest.icon size={16} />
               {!collapsed && <span>{dest.label}</span>}
-              {navBadge(dest.id)}
+              <NavBadge id={dest.id} />
             </NavLink>
           ))}
           {me && (
-            <div className="sidebar__whoami" title={`Signed in as ${me.display_name || me.email}`}>
+            <div className="sidebar__whoami" title={`Signed in as ${userLabel(me)}`}>
               <UserCircle2 size={16} />
-              {!collapsed && (
-                <span className="sidebar__whoami-name">{me.display_name || me.email}</span>
-              )}
+              {!collapsed && <span className="sidebar__whoami-name">{userLabel(me)}</span>}
             </div>
           )}
           <button

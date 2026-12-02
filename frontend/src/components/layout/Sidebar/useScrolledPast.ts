@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { scrollParent } from '../../common/Surface/useStuck'
 
 /**
@@ -10,13 +10,24 @@ import { scrollParent } from '../../common/Surface/useStuck'
  * Same mechanism — an IntersectionObserver rooted at the scroller, no
  * geometry read — and the same `scrollParent`.
  *
- * `coveredTop` is how much of the scroller's top is hidden under something
- * pinned there: the element counts as gone once it is behind that, not only
- * once it is past the scroller's edge.
+ * `cover` is whatever is pinned over the scroller's top: the element counts
+ * as gone once it is behind that, not only once it is past the scroller's
+ * edge. Its height is measured and followed, not passed in as a number — the
+ * stylesheet decides it, and it changes when the sidebar collapses.
  */
-export function useScrolledPast<T extends HTMLElement>(coveredTop = 0) {
+export function useScrolledPast<T extends HTMLElement>(cover?: RefObject<HTMLElement | null>) {
   const ref = useRef<T>(null)
   const [past, setPast] = useState(false)
+  const [coveredTop, setCoveredTop] = useState(0)
+
+  useEffect(() => {
+    const el = cover?.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    // Fires once on observe, so this is also the first measurement.
+    const sizes = new ResizeObserver(() => setCoveredTop(Math.round(el.offsetHeight)))
+    sizes.observe(el)
+    return () => sizes.disconnect()
+  }, [cover])
 
   useEffect(() => {
     const el = ref.current

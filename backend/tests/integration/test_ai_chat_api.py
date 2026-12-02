@@ -706,21 +706,42 @@ class TestHowFullTheChatIs:
         TestTheStreamsOwnSession._own_session(monkeypatch, db_session)
         response = await api_client.post(f"/api/v1/{budget.id}/ai/chat", json={"message": "hi"})
         events = dict(_events(response.text))
-        assert events["usage"] == {
-            "prompt_tokens": 3000,
-            "eval_tokens": 96,
-            "window": 4096,
-            "context_tokens": 3096,
-        }
+        # Everything it was sent plus what it wrote, over the window it ran in.
+        reading = {"fill": 3096 / 4096, "nearly_full": False}
+        assert events["usage"] == {"prompt_tokens": 3000, "eval_tokens": 96, **reading}
         cid = events["start"]["conversation_id"]
 
         detail = (await api_client.get(f"/api/v1/{budget.id}/ai/conversations/{cid}")).json()
-        # Everything it was sent plus what it wrote, over the window it ran in.
-        assert (detail["context_tokens"], detail["context_window"]) == (3096, 4096)
-        assert detail["nearly_full_at"] == 0.8
+        assert {k: detail[k] for k in reading} == reading
         listed = (await api_client.get(f"/api/v1/{budget.id}/ai/conversations")).json()[0]
-        assert (listed["context_tokens"], listed["context_window"]) == (3096, 4096)
-        assert listed["nearly_full_at"] == 0.8
+        assert {k: listed[k] for k in reading} == reading
+
+    async def test_a_chat_measured_nearly_full_says_so_and_is_summarised_next_turn(
+        self, api_client, db_session, monkeypatch
+    ):
+        """The notice says older messages are summarised automatically. Two
+        one-word exchanges are nowhere near the estimate's limit; the model's
+        own count is what fills this chat, and the promise has to hold."""
+        await _small_window(api_client)
+        budget = await _budget(api_client, db_session)
+        seen = _recording_model(monkeypatch)
+        TestTheStreamsOwnSession._own_session(monkeypatch, db_session)
+        ask = lambda body: api_client.post(f"/api/v1/{budget.id}/ai/chat", json=body)  # noqa: E731
+        cid = dict(_events((await ask({"message": "one"})).text))["start"]["conversation_id"]
+        await ask({"message": "two", "conversation_id": cid})
+        assert seen["summarise"] == []
+
+        conversation = await db_session.get(AIConversation, uuid.UUID(cid))
+        conversation.context_tokens = 3900  # of 4096: lookups, not prose
+        await db_session.flush()
+        detail = (await api_client.get(f"/api/v1/{budget.id}/ai/conversations/{cid}")).json()
+        assert detail["nearly_full"] is True
+
+        events = _events((await ask({"message": "three", "conversation_id": cid})).text)
+        assert ("summarised", {"ok": True}) in events
+        assert "one" in seen["summarise"][0]["prompt"]
+        sent = [m["content"] for m in seen["chat"][-1][1:]]
+        assert "SUMMARY" in sent[0] and sent[1:] == ["ok", "three"]
 
     async def test_a_chat_with_no_answer_yet_is_unmeasured(self, api_client, db_session):
         await _enable_ai(api_client)
@@ -731,7 +752,7 @@ class TestHowFullTheChatIs:
         detail = (
             await api_client.get(f"/api/v1/{budget.id}/ai/conversations/{conversation.id}")
         ).json()
-        assert detail["context_tokens"] is None and detail["context_window"] is None
+        assert detail["fill"] is None and detail["nearly_full"] is False
 
 
 class TestSummariseNow:
@@ -759,7 +780,9 @@ class TestSummariseNow:
         assert "question 0" in seen["summarise"][0]["prompt"]
         assert "question 2" not in seen["summarise"][0]["prompt"]
         # The meter comes down at once rather than waiting for the next answer.
-        assert detail["context_tokens"] < 3096
+        assert detail["fill"] < 3096 / 4096
+        # And what the model now works from can be read.
+        assert detail["summary"] == "SUMMARY: asked about groceries."
 
         await api_client.post(
             f"/api/v1/{budget.id}/ai/chat", json={"message": "next", "conversation_id": cid}

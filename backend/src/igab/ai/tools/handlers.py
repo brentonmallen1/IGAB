@@ -11,6 +11,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any
 
+from igab.ai.snapshot import MONTH_TOTALS
 from igab.ai.tools.context import ToolContext
 from igab.ai.tools.shape import (
     DEFAULT_ROW_LIMIT,
@@ -129,7 +130,7 @@ async def get_budget_month(ctx: ToolContext, args: dict) -> dict:
     month = _date(args, "month", ctx.today).replace(day=1)
     return summarize_if_large(
         await month_grid(ctx, month),
-        keep=("month", "ready_to_assign", "total_overspent", "overspent_count"),
+        keep=MONTH_TOTALS,
         max_chars=ctx.result_max_chars,
     )
 

@@ -18,9 +18,8 @@ const chat = (
   updated_at,
   message_count: 2,
   model: null,
-  context_tokens: null,
-  context_window: null,
-  nearly_full_at: 0.8,
+  fill: null,
+  nearly_full: false,
 })
 
 const tab = (key: string, conversationId: string | null = null, label: string | null = null) => ({

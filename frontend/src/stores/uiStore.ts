@@ -202,6 +202,12 @@ interface UIState {
   collapsedAnswers: ReadonlySet<string>
   toggleAnswerCollapsed: (id: string) => void
   collapseAnswers: (ids: string[]) => void
+  /** Hand an arriving answer's collapsed state to the stored message it has
+   *  become (`to`), or just drop it (`to` null) when a new answer starts in
+   *  its place. The card that is arriving has no message id yet, so it folds
+   *  under a stand-in; without this the stand-in's state outlived the answer
+   *  and every later one in that chat arrived already collapsed. */
+  moveAnswerCollapsed: (from: string, to: string | null) => void
   /** Which sidebar account groups are folded shut, by the ids in
    *  `SIDEBAR_SECTION_IDS` / `sidebarTypeGroupId`. Separate from
    *  `collapsedGroups`, which is the budget page's category groups: one Set
@@ -456,6 +462,14 @@ export const useUIStore = create<UIState>()(
         }),
       collapseAnswers: (ids) =>
         set((s) => ({ collapsedAnswers: new Set([...s.collapsedAnswers, ...ids]) })),
+      moveAnswerCollapsed: (from, to) =>
+        set((s) => {
+          if (!s.collapsedAnswers.has(from)) return s
+          const next = new Set(s.collapsedAnswers)
+          next.delete(from)
+          if (to) next.add(to)
+          return { collapsedAnswers: next }
+        }),
 
       collapsedSidebarGroups: new Set<string>(),
       toggleSidebarGroup: (groupId) => {

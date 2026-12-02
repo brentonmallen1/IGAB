@@ -209,7 +209,8 @@ the amount, the payee, the envelope it landed in. **Keep the specificity and
 make the facts fictional.**
 
 - Use the shared invented vocabulary: `Sapphire Visa`, `Harborstone`,
-  `Cascade Point HYSA`, `Northwind Payserv`, `Jane Doe`.
+  `Cascade Point HYSA`, `Northwind Payserv`, `Jane Doe`, `Sam Rivera`
+  (a second household member, where a test needs two people).
 - Rescale amounts. A comment teaches with the *ratio*, never the digits.
   `$4,180 on a card owing $2,690` explains exactly what the real pair did.
 - Never commit a captured API response you have not read end to end.

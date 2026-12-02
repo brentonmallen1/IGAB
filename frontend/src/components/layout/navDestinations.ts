@@ -128,11 +128,8 @@ export function navDestinations(ids: readonly NavId[], flags: NavFlags): NavDest
  * (`/reports/spending` is Reports), the same reading React Router's NavLink
  * gives. Matched on whole segments, so `/settings-old` is not Settings.
  */
-export function destinationForPath(
-  pathname: string,
-  ids: readonly NavId[] = SIDEBAR_NAV
-): NavDestination | null {
-  for (const id of ids) {
+export function destinationForPath(pathname: string): NavDestination | null {
+  for (const id of SIDEBAR_NAV) {
     const { path } = DESTINATIONS[id]
     if (pathname === path || pathname.startsWith(`${path}/`)) return DESTINATIONS[id]
   }

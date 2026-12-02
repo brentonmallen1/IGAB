@@ -16,7 +16,7 @@ import { FillMeter } from './FillMeter'
 import { ModelPicker } from './ModelPicker'
 import { chatFill } from './chatFill'
 import { effectiveModel, modelToSend } from './chatModel'
-import { STANDING_NOTE } from './standingNote'
+import { AUTO_SUMMARY_NOTE, STANDING_NOTE } from './standingNote'
 import { isAtBottom } from './stickToBottom'
 import type { ChatTab } from './chatTabs'
 
@@ -49,6 +49,7 @@ export function ChatThread({
   const setTabModel = useUIStore((s) => s.setChatTabModel)
   const setAnswering = useUIStore((s) => s.setChatTabAnswering)
   const collapseAnswers = useUIStore((s) => s.collapseAnswers)
+  const moveAnswerCollapsed = useUIStore((s) => s.moveAnswerCollapsed)
   const newTab = useUIStore((s) => s.newChatTab)
   const summarise = useSummariseConversation(budgetId)
   const selectedMonth = useAppStore((s) => s.selectedMonth)
@@ -102,6 +103,13 @@ export function ChatThread({
     return () => setAnswering(tab.key, false)
   }, [tab.key, turn.streaming, setAnswering])
 
+  // The arriving answer folds under a stand-in id, since its message has none
+  // yet. Once it has one, whatever the person did to the card goes with it.
+  const pendingId = `pending:${tab.key}`
+  useEffect(() => {
+    if (turn.messageId) moveAnswerCollapsed(pendingId, turn.messageId)
+  }, [turn.messageId, pendingId, moveAnswerCollapsed])
+
   const model = effectiveModel({
     tabModel: tab.model,
     conversationModel: conversation?.model,
@@ -116,6 +124,9 @@ export function ChatThread({
     if (!message || turn.streaming) return
     setDraft('')
     if (!tab.conversationId) labelTab(tab.key, message)
+    // A new answer starts open, whatever became of the last one in its place
+    // (one that failed never got a message to hand its state to).
+    moveAnswerCollapsed(pendingId, null)
     await send(message, { conversationId: tab.conversationId, pageContext, model: pendingModel })
   }
 
@@ -133,23 +144,25 @@ export function ChatThread({
   // The answer that just arrived until it has landed, the stored reading
   // after — which is also what a requested summary brings down.
   const fill = chatFill({
-    live:
-      landed || !turn.usage
-        ? null
-        : { tokens: turn.usage.contextTokens, window: turn.usage.window },
-    stored: conversation
-      ? { tokens: conversation.context_tokens, window: conversation.context_window }
-      : null,
-    nearlyFullAt: conversation?.nearly_full_at,
+    live: landed || !turn.usage ? null : turn.usage,
+    stored: conversation ? { fill: conversation.fill, nearlyFull: conversation.nearly_full } : null,
   })
   const canSummarise = Boolean(tab.conversationId) && !turn.streaming && !summarise.isPending
   const summariseError = apiErrorMessage(
     summarise.error,
     'This chat could not be summarised. Nothing was changed.'
   )
-  const summariseNow = () => {
-    if (tab.conversationId) summarise.mutate(tab.conversationId)
-  }
+  // Drawn in the notice on a desktop and in the options sheet on a phone.
+  const summariseNow = (
+    <button
+      type="button"
+      onClick={() => tab.conversationId && summarise.mutate(tab.conversationId)}
+      disabled={!canSummarise}
+    >
+      {summarise.isPending ? 'Summarising…' : 'Summarise now'}
+    </button>
+  )
+  const summariseFailed = summarise.isError && <p className="chat-full__error">{summariseError}</p>
 
   function sendButton() {
     return turn.streaming ? (
@@ -218,13 +231,14 @@ export function ChatThread({
         <ChatTranscript
           messages={history}
           summarisedThrough={conversation?.summarised_through_message_id}
+          summary={conversation?.summary}
         />
 
         {showPending && (
           <>
             {!questionInHistory && <UserMessage>{turn.question}</UserMessage>}
             <AnswerCard
-              id={`pending:${tab.key}`}
+              id={pendingId}
               content={turn.answer}
               thinking={turn.thinking || null}
               thinkingMs={turn.thinkingMs}
@@ -261,19 +275,14 @@ export function ChatThread({
           a phone has the same in its options sheet, flagged by a dot. */}
       {!isMobile && fill?.tone === 'warn' && (
         <div className="chat-full" role="status">
-          <p>
-            This chat is nearly full. Older messages are summarised automatically so it can keep
-            going, but detail from early on may be lost.
-          </p>
+          <p>This chat is nearly full. {AUTO_SUMMARY_NOTE} Detail from early on may be lost.</p>
           <div className="chat-full__actions">
-            <button type="button" onClick={summariseNow} disabled={!canSummarise}>
-              {summarise.isPending ? 'Summarising…' : 'Summarise now'}
-            </button>
+            {summariseNow}
             <button type="button" onClick={newTab}>
               Start a new chat
             </button>
           </div>
-          {summarise.isError && <p className="chat-full__error">{summariseError}</p>}
+          {summariseFailed}
         </div>
       )}
 
@@ -349,15 +358,9 @@ export function ChatThread({
                   <span>How full this chat is</span>
                   <FillMeter fill={fill} />
                 </div>
-                <span className="chat-options__hint">
-                  Older messages are summarised automatically when it fills up.
-                </span>
-                <div className="chat-full__actions">
-                  <button type="button" onClick={summariseNow} disabled={!canSummarise}>
-                    {summarise.isPending ? 'Summarising…' : 'Summarise now'}
-                  </button>
-                </div>
-                {summarise.isError && <p className="chat-full__error">{summariseError}</p>}
+                <span className="chat-options__hint">{AUTO_SUMMARY_NOTE}</span>
+                <div className="chat-full__actions">{summariseNow}</div>
+                {summariseFailed}
               </div>
             )}
             <div className="chat-options__row">

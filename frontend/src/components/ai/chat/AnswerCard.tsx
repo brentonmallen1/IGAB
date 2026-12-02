@@ -6,7 +6,13 @@ import { useUIStore } from '../../../stores/uiStore'
 import { ChatMarkdown } from './ChatMarkdown'
 import { groundingNote } from './groundingNote'
 import { ToolList } from './ToolTrace'
-import { answerSummary, lookupsLabel, provenanceLabel, thinkingLabel } from './answerLabels'
+import {
+  answerSummary,
+  lookupOut,
+  lookupsLabel,
+  provenanceLabel,
+  thinkingLabel,
+} from './answerLabels'
 import './AnswerCard.css'
 
 export interface AnswerCardProps {
@@ -56,7 +62,7 @@ export function AnswerCard({
 
   const hasThinking = Boolean(thinking)
   // Reasoning is still arriving until the first word of the answer does.
-  const thinkingLive = live && hasThinking && !content && tools.every((t) => t.resolved_arguments)
+  const thinkingLive = live && hasThinking && !content && !lookupOut(tools)
   const summary = answerSummary(content)
 
   return (

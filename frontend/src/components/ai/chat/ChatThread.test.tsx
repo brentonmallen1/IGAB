@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ChatThread } from './ChatThread'
 import { useUIStore } from '../../../stores/uiStore'
 
@@ -18,7 +18,6 @@ const turn = vi.hoisted(() => ({
     answer: '',
     thinking: '',
     thinkingMs: null,
-    model: null,
     tools: [],
     usage: null,
     summarising: false,
@@ -59,17 +58,20 @@ vi.mock('../../../api/ai', () => ({
 
 const TAB = { key: 't1', conversationId: null, label: null }
 
+// The store's copy is the one the picker writes to; the prop follows it.
+function Live() {
+  const tab = useUIStore((s) => s.chatTabs[0])
+  return <ChatThread budgetId="b1" tab={tab} active />
+}
+
+const threadElement = () => (
+  <MemoryRouter>
+    <Live />
+  </MemoryRouter>
+)
+
 function thread() {
-  // The store's copy is the one the picker writes to; the prop follows it.
-  function Live() {
-    const tab = useUIStore((s) => s.chatTabs[0])
-    return <ChatThread budgetId="b1" tab={tab} active />
-  }
-  return render(
-    <MemoryRouter>
-      <Live />
-    </MemoryRouter>
-  )
+  return render(threadElement())
 }
 
 function ask(text = 'Why is Groceries overspent?') {
@@ -193,13 +195,14 @@ describe('ChatThread: telling the chat list it is answering', () => {
 })
 
 describe('ChatThread: how full the chat is', () => {
+  // The server's reading and its verdict; 860 of 1000 is past its four-fifths.
   const stored = (tokens: number | null) => ({
     id: 'c1',
     title: 't',
     model: null,
-    context_tokens: tokens,
-    context_window: tokens === null ? null : 1000,
-    nearly_full_at: 0.8,
+    fill: tokens === null ? null : tokens / 1000,
+    nearly_full: tokens !== null && tokens >= 800,
+    summary: null,
     summarised_through_message_id: null,
     messages: [],
   })
@@ -244,7 +247,7 @@ describe('ChatThread: how full the chat is', () => {
     turn.value = {
       ...turn.value,
       question: 'q',
-      usage: { prompt: 500, eval: 40, contextTokens: 540, window: 1000 },
+      usage: { prompt: 500, eval: 40, fill: 0.54, nearlyFull: false },
     }
     thread()
     expect(screen.getByRole('img', { name: 'This chat is 54% full' })).toBeInTheDocument()
@@ -281,9 +284,9 @@ describe('ChatThread: where the summary starts', () => {
       id: 'c1',
       title: 't',
       model: null,
-      context_tokens: 300,
-      context_window: 1000,
-      nearly_full_at: 0.8,
+      fill: 0.3,
+      nearly_full: false,
+      summary: 'They asked about Groceries; it was $84.20 over in November.',
       summarised_through_message_id: 'a1',
       messages: [
         message('u1', 'user', 'first?'),
@@ -301,5 +304,50 @@ describe('ChatThread: where the summary starts', () => {
       a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING
     expect(order(screen.getByText('One.'), divider)).toBeTruthy()
     expect(order(divider, screen.getByText('second?'))).toBeTruthy()
+
+    // What the assistant was left with can be read, on request.
+    expect(screen.queryByText(/They asked about Groceries/)).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Show' }))
+    expect(screen.getByText(/They asked about Groceries/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Hide' }))
+    expect(screen.queryByText(/They asked about Groceries/)).not.toBeInTheDocument()
+  })
+})
+
+describe('ChatThread: a card folds only when you fold it', () => {
+  const answering = (messageId: string | null) => ({
+    ...turn.value,
+    question: 'why?',
+    answer: 'Because two shops posted late.',
+    streaming: messageId === null,
+    messageId,
+  })
+  const collapsed = () => [...useUIStore.getState().collapsedAnswers]
+
+  beforeEach(() => {
+    useUIStore.setState({ chatTabs: [{ ...TAB }], collapsedAnswers: new Set() })
+    conversation.value = undefined
+  })
+  afterEach(() => {
+    turn.value = { ...turn.value, question: '', answer: '', streaming: false, messageId: null }
+  })
+
+  it('keeps an answer folded when it lands, under its own message', () => {
+    turn.value = answering(null)
+    const view = thread()
+    fireEvent.click(screen.getByRole('button', { name: /Assistant is answering/ }))
+    expect(collapsed()).toEqual([`pending:${TAB.key}`])
+
+    // It used to spring back open here, and leave the stand-in folded.
+    turn.value = answering('m1')
+    view.rerender(threadElement())
+    expect(collapsed()).toEqual(['m1'])
+  })
+
+  it('starts the next answer open after one was folded', () => {
+    useUIStore.setState({ collapsedAnswers: new Set([`pending:${TAB.key}`]) })
+    thread()
+    ask('and now?')
+    expect(collapsed()).toEqual([])
   })
 })

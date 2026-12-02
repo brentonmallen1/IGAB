@@ -28,7 +28,13 @@ import {
 } from '../../components/payees/PatternSuggest/PatternSuggest'
 import { usePatternSuggestion } from '../../components/payees/PatternSuggest/usePatternSuggestion'
 import { payeeEditProblem } from './payeeEdit'
-import { deleteWarning, isUnusedPayee, sortPayees, type PayeeSortKey } from './payeeUsage'
+import {
+  deleteWarning,
+  isUnusedPayee,
+  selectionAfterDelete,
+  sortPayees,
+  type PayeeSortKey,
+} from './payeeUsage'
 import { useSortableColumns } from '../../hooks/useSortableColumns'
 import { useUndoToast } from '../../utils/toastUndo'
 import { patternCandidates } from '../../components/payees/PatternSuggest/patternCandidates'
@@ -218,15 +224,15 @@ export function PayeesPage() {
     const one = doomed.length === 1
     const ok = await confirmAsync({
       title: one ? `Delete payee "${doomed[0].name}"?` : `Delete ${doomed.length} payees?`,
-      message: one
-        ? deleteWarning(doomed).replace('Nothing uses them.', 'Nothing uses it.')
-        : deleteWarning(doomed),
+      message: deleteWarning(doomed),
       confirmLabel: 'Delete',
       destructive: true,
     })
     if (!ok) return
+    let deleted: string[]
     try {
       const result = await bulkDeletePayees.mutateAsync(doomed.map((p) => p.id))
+      deleted = result.updated
       const n = result.updated.length
       if (n > 0) {
         notify(
@@ -238,7 +244,10 @@ export function PayeesPage() {
       toast.error(apiErrorMessage(err, 'Could not delete'))
       return
     }
-    clearPayeeSelection()
+    // Only what was deleted leaves the selection: a row's own Delete must not
+    // empty a selection built for a merge, and a payee the server refused to
+    // delete is still there to act on.
+    selectAllPayees(selectionAfterDelete(selectedPayeeIds, deleted))
   }
 
   async function executeMergeWith(mergeList: PayeeWithCount[], config: MergeConfig) {

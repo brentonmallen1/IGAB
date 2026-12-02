@@ -208,3 +208,34 @@
   height: 1px;
   background-color: var(--edge-strong);
 }
+
+/* Reads as part of the rule's label, not as a control competing with it. */
+.chat-divider__show {
+  flex-shrink: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--color-accent);
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.chat-divider__show:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+  border-radius: var(--border-radius-sm);
+}
+
+.chat-divider__summary {
+  flex-shrink: 0;
+  margin: 0;
+  padding: var(--spacing-sm) var(--spacing-md);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  white-space: pre-wrap;
+  background-color: var(--surface-sunken);
+  border: 1px solid var(--edge);
+  border-radius: var(--border-radius-md);
+}

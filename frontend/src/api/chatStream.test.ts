@@ -25,22 +25,22 @@ describe('parseFrame', () => {
     ).toMatchObject({ model: 'gemma4:test' })
   })
 
-  it('reads the fill reading and its window off a usage frame', () => {
+  it('reads the fill reading and its verdict off a usage frame', () => {
     expect(
       parseFrame(
-        'event: usage\ndata: {"prompt_tokens":3000,"eval_tokens":96,"context_tokens":3096,"window":4096}'
+        'event: usage\ndata: {"prompt_tokens":3000,"eval_tokens":96,"fill":0.86,"nearly_full":true}'
       )
     ).toEqual({
       type: 'usage',
       prompt_tokens: 3000,
       eval_tokens: 96,
-      context_tokens: 3096,
-      window: 4096,
+      fill: 0.86,
+      nearly_full: true,
     })
-    // An older server sends neither; the meter then has nothing to show.
+    // A frame without them: the meter has nothing to show, and says nothing.
     expect(parseFrame('event: usage\ndata: {"prompt_tokens":1,"eval_tokens":1}')).toMatchObject({
-      context_tokens: null,
-      window: null,
+      fill: null,
+      nearly_full: false,
     })
   })
 
@@ -82,8 +82,8 @@ describe('parseFrame', () => {
       type: 'usage',
       prompt_tokens: 10,
       eval_tokens: 4,
-      context_tokens: null,
-      window: null,
+      fill: null,
+      nearly_full: false,
     })
     expect(parseFrame('event: done\ndata: {"message_id":"m1"}')).toEqual({
       type: 'done',

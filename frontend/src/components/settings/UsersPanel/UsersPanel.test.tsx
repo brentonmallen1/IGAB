@@ -16,6 +16,7 @@ const USERS: ManagedUser[] = [
     is_admin: true,
     is_active: true,
     is_env_admin: true,
+    can_change_admin: false,
   },
   {
     id: 'u-partner',
@@ -24,6 +25,7 @@ const USERS: ManagedUser[] = [
     is_admin: false,
     is_active: true,
     is_env_admin: false,
+    can_change_admin: true,
   },
   {
     id: 'u-old',
@@ -32,6 +34,7 @@ const USERS: ManagedUser[] = [
     is_admin: false,
     is_active: false,
     is_env_admin: false,
+    can_change_admin: false,
   },
 ]
 
@@ -72,9 +75,9 @@ describe('UsersPanel', () => {
       confirm.mockResolvedValue(true)
     })
 
-    it('is offered only for another active person who is not the bootstrap admin', () => {
+    it('is offered exactly where the server says it may be changed', () => {
       render(<UsersPanel />)
-      // Not the admin (me, and env-managed), not the deactivated account.
+      // The server's verdict: not me, not the env admin, not the deactivated.
       expect(screen.getAllByRole('button', { name: /make admin|remove admin/i })).toHaveLength(1)
     })
 
@@ -104,6 +107,36 @@ describe('UsersPanel', () => {
       } finally {
         USERS[1].is_admin = false
       }
+    })
+  })
+
+  describe('renaming', () => {
+    beforeEach(() => updateUser.mockClear())
+
+    it('is offered for every account, yourself and the bootstrap admin included', () => {
+      // The admin here is both. It had no way to be given a name, so the
+      // assistant could only call its one user "Admin".
+      render(<UsersPanel />)
+      expect(screen.getAllByRole('button', { name: 'Rename' })).toHaveLength(USERS.length)
+    })
+
+    it('saves the new name, trimmed', async () => {
+      render(<UsersPanel />)
+      await userEvent.click(screen.getAllByRole('button', { name: 'Rename' })[0])
+      const input = screen.getByLabelText('Display name')
+      expect(input).toHaveValue('Admin')
+      await userEvent.clear(input)
+      await userEvent.type(input, '  Jane Doe ')
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+      expect(updateUser).toHaveBeenCalledWith({ id: 'u-admin', display_name: 'Jane Doe' })
+    })
+
+    it('starts empty for an account that goes by its email, and can be left so', async () => {
+      render(<UsersPanel />)
+      await userEvent.click(screen.getAllByRole('button', { name: 'Rename' })[2])
+      expect(screen.getByLabelText('Display name')).toHaveValue('')
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+      expect(updateUser).toHaveBeenCalledWith({ id: 'u-old', display_name: '' })
     })
   })
 

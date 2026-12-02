@@ -20,16 +20,14 @@ export interface PendingTurn {
   thinking: string
   /** How long it reasoned so far, as the server timed it. Null before any. */
   thinkingMs: number | null
-  /** The model answering, once the server says which. */
-  model: string | null
   /** Tool calls in flight or finished, in order. */
   tools: ToolCallEvent[]
   usage: {
     prompt: number | null
     eval: number | null
-    /** The fill reading for this answer, as the server measured it. */
-    contextTokens: number | null
-    window: number | null
+    /** How full the chat is after this answer, as the server measured it. */
+    fill: number | null
+    nearlyFull: boolean
   } | null
   /** Older messages are being summarised before the answer starts. */
   summarising: boolean
@@ -55,7 +53,6 @@ const EMPTY: PendingTurn = {
   answer: '',
   thinking: '',
   thinkingMs: null,
-  model: null,
   tools: [],
   usage: null,
   summarising: false,
@@ -80,7 +77,6 @@ export function applyEvent(turn: PendingTurn, event: ChatStreamEvent): PendingTu
         ...turn,
         toolsAvailable: event.tools,
         conversationId: event.conversation_id,
-        model: event.model,
       }
     case 'thinking':
       return { ...turn, thinking: turn.thinking + event.delta }
@@ -104,8 +100,8 @@ export function applyEvent(turn: PendingTurn, event: ChatStreamEvent): PendingTu
         usage: {
           prompt: event.prompt_tokens,
           eval: event.eval_tokens,
-          contextTokens: event.context_tokens,
-          window: event.window,
+          fill: event.fill,
+          nearlyFull: event.nearly_full,
         },
       }
     case 'summarising':

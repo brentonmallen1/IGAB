@@ -1,62 +1,58 @@
 import { describe, expect, it } from 'vitest'
 import { chatFill } from './chatFill'
 
-const at = 0.8
+const reading = (fill: number | null, nearlyFull = false) => ({ fill, nearlyFull })
 
 describe('chatFill', () => {
   it('has no reading for a chat nothing has measured', () => {
-    expect(chatFill({ live: null, stored: null, nearlyFullAt: at })).toBeNull()
-    expect(
-      chatFill({ live: null, stored: { tokens: null, window: null }, nearlyFullAt: at })
-    ).toBeNull()
-    expect(
-      chatFill({ live: null, stored: { tokens: 0, window: 4096 }, nearlyFullAt: at })
-    ).toBeNull()
-    expect(
-      chatFill({ live: null, stored: { tokens: 900, window: 0 }, nearlyFullAt: at })
-    ).toBeNull()
+    expect(chatFill({ live: null, stored: null })).toBeNull()
+    expect(chatFill({ live: null, stored: reading(null) })).toBeNull()
   })
 
-  it('divides the served tokens by the served window', () => {
-    expect(
-      chatFill({ live: null, stored: { tokens: 5898, window: 32768 }, nearlyFullAt: at })
-    ).toEqual({ percent: 18, tone: 'ok', label: '18% full' })
+  it("shows the server's reading as a whole percentage", () => {
+    expect(chatFill({ live: null, stored: reading(0.18) })).toEqual({
+      percent: 18,
+      tone: 'ok',
+      label: '18% full',
+    })
+    expect(chatFill({ live: null, stored: reading(0.756) })?.percent).toBe(76)
+  })
+
+  it('shows an empty reading as empty, not as missing', () => {
+    expect(chatFill({ live: null, stored: reading(0) })?.percent).toBe(0)
+  })
+
+  it('shows no meter for a reading that is not a number, never "NaN% full"', () => {
+    // What a server one version behind sends: no `fill` at all.
+    const old = {} as { fill: number | null; nearlyFull: boolean }
+    expect(chatFill({ live: null, stored: old })).toBeNull()
+    expect(chatFill({ live: null, stored: reading(Number.NaN) })).toBeNull()
+    // And it falls through to a reading that is one.
+    expect(chatFill({ live: old, stored: reading(0.25) })?.label).toBe('25% full')
+  })
+
+  it('keeps the bar inside its track', () => {
+    expect(chatFill({ live: null, stored: reading(1.4) })?.percent).toBe(100)
+    expect(chatFill({ live: null, stored: reading(-0.2) })?.percent).toBe(0)
   })
 
   it('prefers the answer that just arrived to the stored reading', () => {
-    const fill = chatFill({
-      live: { tokens: 16384, window: 32768 },
-      stored: { tokens: 3277, window: 32768 },
-      nearlyFullAt: at,
-    })
-    expect(fill?.percent).toBe(50)
+    expect(chatFill({ live: reading(0.5), stored: reading(0.1) })?.percent).toBe(50)
   })
 
   it('falls back to the stored reading when the live one was not measured', () => {
-    const fill = chatFill({
-      live: { tokens: null, window: 32768 },
-      stored: { tokens: 3277, window: 32768 },
-      nearlyFullAt: at,
-    })
-    expect(fill?.percent).toBe(10)
+    expect(chatFill({ live: reading(null), stored: reading(0.1) })?.percent).toBe(10)
   })
 
-  it("warns from the server's threshold, inclusive", () => {
-    const tone = (tokens: number) =>
-      chatFill({ live: null, stored: { tokens, window: 1000 }, nearlyFullAt: at })?.tone
-    expect(tone(799)).toBe('ok')
-    expect(tone(800)).toBe('warn')
-    expect(tone(950)).toBe('warn')
+  it("warns on the server's verdict and holds no threshold of its own", () => {
+    // The verdict is also what makes the server summarise on the next turn,
+    // so a second opinion here could only disagree with what will happen.
+    expect(chatFill({ live: null, stored: reading(0.99, false) })?.tone).toBe('ok')
+    expect(chatFill({ live: null, stored: reading(0.5, true) })?.tone).toBe('warn')
   })
 
-  it('never warns without a threshold to warn from', () => {
-    expect(
-      chatFill({ live: null, stored: { tokens: 990, window: 1000 }, nearlyFullAt: null })?.tone
-    ).toBe('ok')
-  })
-
-  it('caps at full', () => {
-    const fill = chatFill({ live: null, stored: { tokens: 5000, window: 4096 }, nearlyFullAt: at })
-    expect(fill).toEqual({ percent: 100, tone: 'warn', label: '100% full' })
+  it('takes the verdict from the same reading as the figure', () => {
+    expect(chatFill({ live: reading(0.9, true), stored: reading(0.1, false) })?.tone).toBe('warn')
+    expect(chatFill({ live: reading(0.2, false), stored: reading(0.9, true) })?.tone).toBe('ok')
   })
 })

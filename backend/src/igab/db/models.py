@@ -33,6 +33,7 @@ from sqlalchemy.orm import (
     relationship,
 )
 
+from igab.ai.context_window import MODEL_NAME_MAX
 from igab.domain.payee_names import MATCH_PATTERN_MAX
 
 
@@ -2545,7 +2546,7 @@ class AIConversation(Base):
     #: The model this chat uses, when it is not the assistant's default. Null
     #: follows the default, so changing the default moves every chat that
     #: never chose.
-    model: Mapped[str | None] = mapped_column(String(200))
+    model: Mapped[str | None] = mapped_column(String(MODEL_NAME_MAX))
     #: A running summary of the messages too old to send verbatim, and the
     #: last message it covers (`AIMessage.seq`). The messages are kept; this
     #: is only what the model is given in their place. See `ai/history.py`.

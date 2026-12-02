@@ -131,7 +131,7 @@ describe('useChatStream', () => {
   it('keeps token counts', async () => {
     streamChat.mockImplementation(
       scripted([
-        { type: 'usage', prompt_tokens: 820, eval_tokens: 140, context_tokens: 960, window: 4096 },
+        { type: 'usage', prompt_tokens: 820, eval_tokens: 140, fill: 0.23, nearly_full: false },
         { type: 'done', message_id: 'm1' },
       ])
     )
@@ -142,8 +142,8 @@ describe('useChatStream', () => {
     expect(result.current.turn.usage).toEqual({
       prompt: 820,
       eval: 140,
-      contextTokens: 960,
-      window: 4096,
+      fill: 0.23,
+      nearlyFull: false,
     })
   })
 
@@ -279,7 +279,6 @@ describe('applyEvent', () => {
     answer: '',
     thinking: '',
     thinkingMs: null,
-    model: null,
     tools: [],
     usage: null,
     summarising: false,
@@ -313,14 +312,6 @@ describe('applyEvent', () => {
     expect(applyEvent(busy, { type: 'summarised', ok: true }).summarising).toBe(false)
     // A failed summary ends the wait just the same: the answer still comes.
     expect(applyEvent(busy, { type: 'summarised', ok: false }).summarising).toBe(false)
-  })
-
-  it('learns which model is answering', () => {
-    const started = applyEvent(
-      { ...base },
-      { type: 'start', conversation_id: 'c1', tools: true, model: 'gemma4:test' }
-    )
-    expect(started.model).toBe('gemma4:test')
   })
 })
 

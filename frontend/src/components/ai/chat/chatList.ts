@@ -1,6 +1,7 @@
 import type { Conversation } from '../../../api/aiChat'
 import { someoneElse } from './chatPeople'
 import type { ChatTab } from './chatTabs'
+import { NEW_CHAT } from './standingNote'
 
 /**
  * What the chat switcher lists, and what each chat is called.
@@ -14,7 +15,7 @@ import type { ChatTab } from './chatTabs'
  *  and a placeholder before either. */
 export function tabTitle(tab: ChatTab, conversations: Conversation[] | undefined): string {
   const listed = conversations?.find((c) => c.id === tab.conversationId)?.title
-  return listed ?? tab.label ?? 'New chat'
+  return listed ?? tab.label ?? NEW_CHAT
 }
 
 export interface ChatListEntry {

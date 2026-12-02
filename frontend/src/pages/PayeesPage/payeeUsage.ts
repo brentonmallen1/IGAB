@@ -47,7 +47,21 @@ export function sortPayees<T extends PayeeWithCount>(
   })
 }
 
-/** What deleting these payees costs, for the confirmation. */
+/**
+ * What is still selected once some payees are gone: the selection, minus
+ * exactly those. A row's own Delete goes through the same bulk delete as the
+ * selection bar, and clearing the whole selection after it threw away a
+ * selection the person had built for something else.
+ */
+export function selectionAfterDelete(
+  selected: ReadonlySet<string>,
+  deleted: readonly string[]
+): string[] {
+  const gone = new Set(deleted)
+  return [...selected].filter((id) => !gone.has(id))
+}
+
+/** What deleting these payees costs, for the confirmation. One payee is "it". */
 export function deleteWarning(payees: readonly PayeeWithCount[]): string {
   const transactions = payees.reduce((sum, p) => sum + p.transaction_count, 0)
   const scheduled = payees.reduce((sum, p) => sum + p.scheduled_count, 0)
@@ -58,6 +72,6 @@ export function deleteWarning(payees: readonly PayeeWithCount[]): string {
   if (scheduled > 0) {
     parts.push(`${scheduled} scheduled transaction${scheduled === 1 ? '' : 's'}`)
   }
-  if (parts.length === 0) return 'Nothing uses them.'
+  if (parts.length === 0) return payees.length === 1 ? 'Nothing uses it.' : 'Nothing uses them.'
   return `${parts.join(' and ')} will have no payee.`
 }

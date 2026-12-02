@@ -26,9 +26,34 @@ from igab.services.auth_service import AuthService, hash_password
 router = APIRouter(route_class=CommitRoute)
 
 
-def _to_item(user: User) -> UserListItem:
-    return UserListItem.model_validate(user).model_copy(
-        update={"is_env_admin": user.email == app_settings.ADMIN_EMAIL}
+def admin_rights_locked(user: User, asker: User) -> str | None:
+    """Why this account's admin rights cannot be changed by this person, or
+    None when they can.
+
+    Nobody changes their own, so whoever is making the change is still an
+    admin afterwards and the last one can never be removed. The env-managed
+    account stays an admin, because it is the way back in when every other
+    login is lost. And a deactivated account is reactivated first: rights
+    handed to a login nobody can use are rights nobody is watching.
+    """
+    if user.id == asker.id:
+        return "You cannot change your own administrator rights."
+    if user.email == app_settings.ADMIN_EMAIL:
+        return "The bootstrap admin account is always an administrator."
+    if not user.is_active:
+        return "Reactivate this account before changing its administrator rights."
+    return None
+
+
+def _to_item(user: User, asker: User) -> UserListItem:
+    return UserListItem(
+        id=user.id,
+        email=user.email,
+        display_name=user.display_name,
+        is_admin=user.is_admin,
+        is_active=user.is_active,
+        is_env_admin=user.email == app_settings.ADMIN_EMAIL,
+        can_change_admin=asker.is_admin and admin_rights_locked(user, asker) is None,
     )
 
 
@@ -41,7 +66,7 @@ async def list_users(
     owner needs the household roster to share with (acceptable for the
     app's small-household audience)."""
     result = await session.execute(select(User).order_by(User.is_active.desc(), User.created_at))
-    return [_to_item(u) for u in result.scalars().all()]
+    return [_to_item(u, current_user) for u in result.scalars().all()]
 
 
 # User CRUD is deliberately absent from the change log (see change_log.py's
@@ -59,7 +84,7 @@ async def create_user(
         )
     except DuplicateError as e:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(e)) from e
-    return _to_item(user)
+    return _to_item(user, current_user)
 
 
 @router.patch("/users/{user_id}", response_model=UserListItem)
@@ -76,10 +101,8 @@ async def update_user(
     or password-reset here — ADMIN_PASSWORD owns that credential and boot
     would revert any reset anyway.
 
-    Admin rights follow the same two guards. Nobody changes their own, so
-    whoever is making the change is still an admin afterwards and the last
-    one can never be removed; and the env-managed account stays an admin,
-    because it is the way back in when every other login is lost.
+    Admin rights have their own guards, in `admin_rights_locked`, which is
+    also what tells the panel whether to offer the change.
     """
     user = await session.get(User, user_id)
     if user is None:
@@ -105,16 +128,9 @@ async def update_user(
         )
 
     if body.is_admin is not None and body.is_admin != user.is_admin:
-        if user.id == current_user.id:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="You cannot change your own administrator rights.",
-            )
-        if is_env_admin:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="The bootstrap admin account is always an administrator.",
-            )
+        locked = admin_rights_locked(user, current_user)
+        if locked:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=locked)
         user.is_admin = body.is_admin
 
     if body.display_name is not None:
@@ -124,4 +140,4 @@ async def update_user(
     if body.password is not None:
         user.password_hash = hash_password(body.password)
     await session.flush()
-    return _to_item(user)
+    return _to_item(user, current_user)

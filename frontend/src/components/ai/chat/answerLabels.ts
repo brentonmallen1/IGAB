@@ -28,18 +28,25 @@ export function thinkingLabel(ms: number | null, live: boolean): string {
   return ms === null ? 'Its thinking' : `Thought for ${seconds(ms)}`
 }
 
+/** Whether a lookup has been announced and has not come back yet. A failed
+ *  one has come back. The card and its labels both ask here: they each had
+ *  their own test, and the card's counted a failed lookup as still out. */
+export function lookupOut(tools: ToolFacts[]): boolean {
+  return tools.some((t) => !t.resolved_arguments && !t.error)
+}
+
+const failures = (tools: ToolFacts[]) => tools.filter((t) => t.error).length
+
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+
 /**
  * The lookups row. The count alone reads as reassurance; what matters is
  * whether one of them failed, so that is in the summary, not three clicks in.
  */
 export function lookupsLabel(tools: ToolFacts[], live: boolean): string {
-  // A call that has been announced but has not come back yet.
-  if (live && tools.some((t) => !t.resolved_arguments && !t.error)) {
-    return 'Checking your budget…'
-  }
-  const failed = tools.filter((t) => t.error).length
-  const times = `${tools.length} ${tools.length === 1 ? 'time' : 'times'}`
-  return `Checked your budget ${times}${failed > 0 ? ` — ${failed} didn't work` : ''}`
+  if (live && lookupOut(tools)) return 'Checking your budget…'
+  const failed = failures(tools)
+  return `Checked your budget ${count(tools.length, 'time', 'times')}${failed > 0 ? ` — ${failed} didn't work` : ''}`
 }
 
 /**
@@ -50,17 +57,21 @@ export function provenanceLabel(facts: {
   hasThinking: boolean
   thinkingMs: number | null
   tools: ToolFacts[]
+  /** Reasoning is arriving right now — the same flag thinkingLabel takes. */
   live: boolean
 }): string {
   const parts: string[] = []
   if (facts.hasThinking) {
-    if (facts.live && facts.thinkingMs === null) parts.push('thinking…')
+    // `live` alone, as in thinkingLabel: after a lookup the model reasons
+    // again, and the time so far is not an answer to "is it still thinking".
+    if (facts.live) parts.push('thinking…')
     else parts.push(facts.thinkingMs === null ? 'thought' : `thought ${seconds(facts.thinkingMs)}`)
   }
   if (facts.tools.length > 0) {
-    const failed = facts.tools.filter((t) => t.error).length
-    const n = facts.tools.length
-    parts.push(`${n} ${n === 1 ? 'lookup' : 'lookups'}${failed > 0 ? `, ${failed} failed` : ''}`)
+    const failed = failures(facts.tools)
+    parts.push(
+      `${count(facts.tools.length, 'lookup', 'lookups')}${failed > 0 ? `, ${failed} failed` : ''}`
+    )
   }
   return `How it got this: ${parts.join(', ')}`
 }

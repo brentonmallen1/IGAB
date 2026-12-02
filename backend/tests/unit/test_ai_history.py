@@ -10,7 +10,9 @@ from igab.ai.history import (
     estimate_tokens,
     fill,
     history_budget,
+    nearly_full,
     plan_history,
+    plan_turn,
     tokens_after_summary,
 )
 
@@ -156,3 +158,90 @@ class TestTokensAfterSummary:
 
     def test_an_unmeasured_chat_stays_unmeasured(self):
         assert tokens_after_summary(None, [turn(1, 100)], "s") is None
+
+
+class TestNearlyFull:
+    @pytest.mark.parametrize(
+        ("tokens", "expected"),
+        [(799, False), (800, True), (1_000, True), (5_000, True), (None, False), (0, False)],
+    )
+    def test_it_is_the_reading_at_or_past_four_fifths(self, tokens, expected):
+        assert nearly_full(tokens, 1_000) is expected
+
+    def test_an_unmeasured_window_is_not_full(self):
+        assert nearly_full(900, None) is False
+
+
+class TestThePlanForATurn:
+    """Summarising has two triggers. The panel's notice promises the second."""
+
+    WINDOW = 10_000  # 4,000 tokens of history fit
+
+    def _chat(self) -> list[Turn]:
+        return [turn(i, 100, "user" if i % 2 else "assistant") for i in range(1, 7)]
+
+    def test_a_chat_with_room_is_sent_whole(self):
+        plan = plan_turn(
+            self._chat(),
+            summarised_through=None,
+            window=self.WINDOW,
+            context_tokens=3_000,
+            context_window=self.WINDOW,
+        )
+        assert seqs(plan.keep) == [1, 2, 3, 4, 5, 6] and plan.overflow == []
+
+    def test_an_unmeasured_chat_goes_by_the_estimate_alone(self):
+        plan = plan_turn(
+            self._chat(),
+            summarised_through=None,
+            window=self.WINDOW,
+            context_tokens=None,
+            context_window=None,
+        )
+        assert plan.overflow == []
+
+    def test_a_chat_measured_nearly_full_keeps_only_the_last_exchange(self):
+        """Six short messages fit the estimate with room to spare. The model's
+        own count says the window is nearly gone — it went on lookups — and
+        that is the reading the person is shown."""
+        plan = plan_turn(
+            self._chat(),
+            summarised_through=None,
+            window=self.WINDOW,
+            context_tokens=8_000,
+            context_window=self.WINDOW,
+        )
+        assert seqs(plan.keep) == [5, 6]
+        assert seqs(plan.overflow) == [1, 2, 3, 4]
+
+    def test_one_token_short_of_nearly_full_does_not(self):
+        plan = plan_turn(
+            self._chat(),
+            summarised_through=None,
+            window=self.WINDOW,
+            context_tokens=7_999,
+            context_window=self.WINDOW,
+        )
+        assert plan.overflow == []
+
+    def test_a_nearly_full_chat_already_summarised_has_nothing_more_to_fold(self):
+        """Or every message in a small window would pay for a summary call."""
+        plan = plan_turn(
+            self._chat(),
+            summarised_through=4,
+            window=self.WINDOW,
+            context_tokens=9_000,
+            context_window=self.WINDOW,
+        )
+        assert seqs(plan.keep) == [5, 6] and plan.overflow == []
+
+    def test_the_estimate_still_triggers_when_the_measure_does_not(self):
+        big = [turn(1, 3_000), turn(2, 3_000, "assistant"), turn(3, 100)]
+        plan = plan_turn(
+            big,
+            summarised_through=None,
+            window=self.WINDOW,
+            context_tokens=1_000,
+            context_window=self.WINDOW,
+        )
+        assert seqs(plan.overflow) == [1]

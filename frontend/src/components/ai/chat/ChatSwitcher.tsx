@@ -6,6 +6,7 @@ import { useFormatters } from '../../../hooks/useFormatters'
 import { useUIStore } from '../../../stores/uiStore'
 import { useCurrentUser } from '../../../api/auth'
 import { buildChatList, tabTitle, type ChatListEntry } from './chatList'
+import { NEW_CHAT } from './standingNote'
 
 /**
  * The current chat's name, and the way to another one.
@@ -33,7 +34,7 @@ export function ChatSwitcher({ budgetId }: { budgetId: string | null }) {
   const search = useRef<HTMLInputElement>(null)
 
   const active = tabs.find((t) => t.key === activeKey) ?? tabs[0]
-  const title = active ? tabTitle(active, conversations) : 'New chat'
+  const title = active ? tabTitle(active, conversations) : NEW_CHAT
   const list = useMemo(
     () => buildChatList({ tabs, activeKey, answering, conversations, query, meId }),
     [tabs, activeKey, answering, conversations, query, meId]

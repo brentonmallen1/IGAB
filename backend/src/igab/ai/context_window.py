@@ -22,6 +22,10 @@ CONTEXT_FLOOR = 4_096
 
 #: Roughly how many characters of JSON a token covers. Figures and
 #: punctuation tokenize worse than prose, so this leans low.
+#: The longest model name a chat may store: the column's width and the
+#: request's limit, from one number so a name the request accepts always fits.
+MODEL_NAME_MAX = 200
+
 CHARS_PER_TOKEN = 3
 
 #: The share of the window a single tool result may take. The rest is the
