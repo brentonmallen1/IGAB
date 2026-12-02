@@ -69,12 +69,17 @@ async def update_user(
     current_user: AdminUser,
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> UserListItem:
-    """Admin edits: display name, activation, password reset.
+    """Admin edits: display name, activation, password reset, admin rights.
 
     Guards: the admin cannot deactivate themself (an instance must never go
     adminless), and the env-managed ADMIN_EMAIL account cannot be deactivated
     or password-reset here — ADMIN_PASSWORD owns that credential and boot
     would revert any reset anyway.
+
+    Admin rights follow the same two guards. Nobody changes their own, so
+    whoever is making the change is still an admin afterwards and the last
+    one can never be removed; and the env-managed account stays an admin,
+    because it is the way back in when every other login is lost.
     """
     user = await session.get(User, user_id)
     if user is None:
@@ -98,6 +103,19 @@ async def update_user(
             detail="The admin credential is managed by the ADMIN_PASSWORD"
             " environment variable — change it there and restart.",
         )
+
+    if body.is_admin is not None and body.is_admin != user.is_admin:
+        if user.id == current_user.id:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="You cannot change your own administrator rights.",
+            )
+        if is_env_admin:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="The bootstrap admin account is always an administrator.",
+            )
+        user.is_admin = body.is_admin
 
     if body.display_name is not None:
         user.display_name = body.display_name.strip() or None

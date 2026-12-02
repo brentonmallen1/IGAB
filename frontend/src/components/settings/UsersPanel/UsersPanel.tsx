@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { KeyRound, ShieldCheck, UserPlus, UserX } from 'lucide-react'
+import { KeyRound, ShieldCheck, ShieldOff, UserPlus, UserX } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useCreateUser, useUpdateUser, useUsers, type ManagedUser } from '../../../api/users'
 import { useCurrentUser } from '../../../api/auth'
@@ -10,7 +10,7 @@ import './UsersPanel.css'
 
 /**
  * Admin-only household user administration: create accounts, rename,
- * deactivate/reactivate, and reset passwords. No hard delete by design —
+ * deactivate/reactivate, reset passwords, and grant or remove admin rights. No hard delete by design —
  * deleting a user would cascade into every budget they created; deactivation
  * revokes access (existing tokens die at the next lookup) without destroying
  * history. The env-bootstrapped admin's credential belongs to ADMIN_PASSWORD,
@@ -63,6 +63,34 @@ export function UsersPanel() {
     }
   }
 
+  async function handleToggleAdmin(user: ManagedUser) {
+    const who = user.display_name || user.email
+    const ok = await confirmAsync(
+      user.is_admin
+        ? {
+            title: `Remove admin rights from ${who}?`,
+            message:
+              'They keep their login and their budgets, but can no longer manage users, ' +
+              'change system settings or run backups.',
+            confirmLabel: 'Remove admin',
+            destructive: true,
+          }
+        : {
+            title: `Make ${who} an admin?`,
+            message:
+              'Admins can add and deactivate users, reset passwords, change system ' +
+              'settings and run backups.',
+            confirmLabel: 'Make admin',
+          }
+    )
+    if (!ok) return
+    try {
+      await updateUser.mutateAsync({ id: user.id, is_admin: !user.is_admin })
+    } catch (err: unknown) {
+      toast.error(apiErrorMessage(err, 'Could not update the user'))
+    }
+  }
+
   if (isLoading) return <div className="users-panel__loading">Loading…</div>
 
   return (
@@ -104,6 +132,14 @@ export function UsersPanel() {
                 >
                   <KeyRound size={13} />
                   Reset password
+                </button>
+              )}
+              {/* Never your own rights, and never the bootstrap admin's: the
+                  server refuses both, so neither is offered. */}
+              {u.id !== me?.id && !u.is_env_admin && u.is_active && (
+                <button className="users-panel__btn" onClick={() => void handleToggleAdmin(u)}>
+                  {u.is_admin ? <ShieldOff size={13} /> : <ShieldCheck size={13} />}
+                  {u.is_admin ? 'Remove admin' : 'Make admin'}
                 </button>
               )}
               {u.id !== me?.id && (

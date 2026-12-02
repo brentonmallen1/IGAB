@@ -43,6 +43,8 @@ export function useUpdateUser() {
       is_active?: boolean
       /** Admin password reset. */
       password?: string
+      /** Grant or remove administrator rights. */
+      is_admin?: boolean
     }) => apiClient.patch<ManagedUser>(`/users/${id}`, body).then((r) => r.data),
     onSuccess: () => void qc.invalidateQueries({ queryKey: [ROOT.users] }),
   })
