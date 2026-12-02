@@ -25,6 +25,9 @@ def budget_service_for(session: AsyncSession, actor: uuid.UUID | None = None) ->
     for everything with no request to take them from: the chat's lookups, and
     a change applied while an answer streams.
 
+    The only such builder: `guide.detection.budget_service_from`, which the
+    Guide, the wishlist and the integrity checks use, delegates here.
+
     Everything that factory wires is wired here. The chat's lookups used to
     build their own without the move audit trail or the import anchor, so on
     a budget started from an import the assistant read figures the grid does
