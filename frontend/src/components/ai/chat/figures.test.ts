@@ -7,7 +7,7 @@
  * fails on the other.
  */
 import { describe, expect, it } from 'vitest'
-import { extractFigures, normalizeFigures } from './figures'
+import { extractFigures, isNegativeFigure, normalizeFigures } from './figures'
 import cases from '../../../../../shared/money_figures.json'
 
 describe('agreement with the backend extractor', () => {
@@ -56,4 +56,26 @@ describe('normalizeFigures', () => {
   it('handles an amount at the start of the text', () => {
     expect(normalizeFigures('$5.00 left')).toBe('`$5.00` left')
   })
+})
+
+describe('signed figures', () => {
+  it('keeps a leading minus inside the chip', () => {
+    expect(normalizeFigures('Groceries is at -$84.20 now')).toBe('Groceries is at `-$84.20` now')
+    expect(normalizeFigures('−$84.20 left')).toBe('`−$84.20` left')
+    expect(normalizeFigures('(-12.50)')).toBe('(`-12.50`)')
+  })
+
+  it('leaves a range alone: the dash there is not a sign', () => {
+    expect(normalizeFigures('between 5.00-10.00')).toBe('between `5.00`-`10.00`')
+  })
+
+  it.each(['-$84.20', '−$84.20', '- $3', '-12.50', '($84.20)', '(12.50)'])(
+    '%s is negative',
+    (text) => expect(isNegativeFigure(text)).toBe(true)
+  )
+
+  it.each(['$84.20', '84.20', '$0.00', 'get_budget_month', '-', '(see above)'])(
+    '%s is not',
+    (text) => expect(isNegativeFigure(text)).toBe(false)
+  )
 })

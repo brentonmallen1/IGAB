@@ -16,6 +16,7 @@ import {
   labelTab,
   newTab,
   openConversation,
+  setTabModel,
   type ChatTab,
 } from '../components/ai/chat/chatTabs'
 import { randomUUID } from '../utils/uuid'
@@ -190,6 +191,17 @@ interface UIState {
   closeChatConversation: (conversationId: string) => void
   assignChatConversation: (key: string, conversationId: string) => void
   labelChatTab: (key: string, label: string) => void
+  /** The model picked for a tab's chat; null goes back to following along. */
+  setChatTabModel: (key: string, model: string | null) => void
+  /** Which tabs have an answer arriving, so the chat list can say so. */
+  chatTabsAnswering: ReadonlySet<string>
+  setChatTabAnswering: (key: string, answering: boolean) => void
+  /** Answer cards the user has folded shut, by message id. Never automatic,
+   *  and not kept across reloads: it is a way to clear the view, not a
+   *  setting. */
+  collapsedAnswers: ReadonlySet<string>
+  toggleAnswerCollapsed: (id: string) => void
+  collapseAnswers: (ids: string[]) => void
   /** Which sidebar account groups are folded shut, by the ids in
    *  `SIDEBAR_SECTION_IDS` / `sidebarTypeGroupId`. Separate from
    *  `collapsedGroups`, which is the budget page's category groups: one Set
@@ -425,6 +437,25 @@ export const useUIStore = create<UIState>()(
       assignChatConversation: (key, id) =>
         set((s) => fromTabs(assignConversation(toTabs(s), key, id))),
       labelChatTab: (key, label) => set((s) => fromTabs(labelTab(toTabs(s), key, label))),
+      setChatTabModel: (key, model) => set((s) => fromTabs(setTabModel(toTabs(s), key, model))),
+      chatTabsAnswering: new Set(),
+      setChatTabAnswering: (key, answering) =>
+        set((s) => {
+          if (s.chatTabsAnswering.has(key) === answering) return s
+          const next = new Set(s.chatTabsAnswering)
+          if (answering) next.add(key)
+          else next.delete(key)
+          return { chatTabsAnswering: next }
+        }),
+      collapsedAnswers: new Set(),
+      toggleAnswerCollapsed: (id) =>
+        set((s) => {
+          const next = new Set(s.collapsedAnswers)
+          if (!next.delete(id)) next.add(id)
+          return { collapsedAnswers: next }
+        }),
+      collapseAnswers: (ids) =>
+        set((s) => ({ collapsedAnswers: new Set([...s.collapsedAnswers, ...ids]) })),
 
       collapsedSidebarGroups: new Set<string>(),
       toggleSidebarGroup: (groupId) => {

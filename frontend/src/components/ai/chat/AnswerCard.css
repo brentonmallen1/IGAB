@@ -1,0 +1,140 @@
+/* One answer, as a card.
+ *
+ * The answer is the only boxed thing in the transcript: the question is
+ * plain text and everything about how the answer was reached is a closed row
+ * inside its card. Before this the question bubble, the money chips and the
+ * lookup list all sat on the same fill at the same size, and nothing on the
+ * panel said which of them was the answer.
+ *
+ * --answer-pad is the card's one inset. The body, the rows and the section
+ * rules in ChatMarkdown.css all read it, so a rule can run edge to edge
+ * without a second copy of the number.
+ */
+
+.answer {
+  --answer-pad: var(--spacing-md);
+  border: 1px solid var(--edge);
+  border-radius: var(--border-radius-md);
+  background-color: var(--surface-raised);
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.answer__head,
+.answer__fold-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.answer__head {
+  min-height: 32px;
+  padding: 0 var(--answer-pad);
+}
+
+.answer__fold-toggle {
+  min-height: 28px;
+  padding: 0 var(--answer-pad);
+  border-top: 1px solid var(--edge);
+}
+
+.answer__head:hover,
+.answer__fold-toggle:hover {
+  background-color: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.answer__head svg,
+.answer__fold-toggle svg {
+  flex-shrink: 0;
+}
+
+.answer__who {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Folded, the head carries the answer's first sentence, so it reads as text
+   rather than as a label. */
+.answer--collapsed .answer__who {
+  color: var(--text-primary);
+  font-size: 13px;
+}
+
+.answer--collapsed .answer__head {
+  min-height: 36px;
+}
+
+.answer__fold-body {
+  padding: var(--spacing-xs) var(--answer-pad) var(--spacing-sm);
+  background-color: var(--surface-sunken);
+  border-top: 1px solid var(--edge);
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-sm);
+}
+
+.answer__thinking {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.answer__body {
+  padding: var(--answer-pad);
+  border-top: 1px solid var(--edge);
+  color: var(--text-primary);
+  word-break: break-word;
+}
+
+.answer__working {
+  padding: var(--answer-pad);
+  border-top: 1px solid var(--edge);
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.answer .chat-msg__error {
+  margin: 0 var(--answer-pad) var(--answer-pad);
+}
+
+.answer .chat-grounding {
+  margin: 0;
+  padding: 6px var(--answer-pad);
+  border-top: 1px solid var(--edge);
+}
+
+.answer .chat-grounding--warn {
+  border-radius: 0;
+}
+
+@media (max-width: 768px) {
+  .answer {
+    font-size: 15px;
+  }
+
+  .answer__head,
+  .answer__fold-toggle {
+    min-height: var(--tap-min);
+    font-size: 13px;
+  }
+
+  .answer--collapsed .answer__who {
+    font-size: 15px;
+  }
+}

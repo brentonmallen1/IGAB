@@ -37,9 +37,13 @@ export interface Grounding {
 }
 
 export type ChatStreamEvent =
-  | { type: 'start'; conversation_id: string; tools: boolean }
+  | { type: 'start'; conversation_id: string; tools: boolean; model: string | null }
   | { type: 'thinking'; delta: string }
+  /** A stretch of reasoning ended. `ms` is the running total for the turn. */
+  | { type: 'thought'; ms: number }
   | { type: 'token'; delta: string }
+  /** Prose shown so far was a preamble to a lookup, not the answer. */
+  | { type: 'retract' }
   | { type: 'tool_call'; name: string; arguments: Record<string, unknown> }
   | { type: 'tool_result'; result: ToolCallEvent }
   | { type: 'usage'; prompt_tokens: number | null; eval_tokens: number | null }
@@ -53,6 +57,8 @@ export interface ChatStreamRequest {
   conversationId?: string | null
   pageContext?: PageContext | null
   clientToday: string
+  /** A model picked for this conversation; omitted keeps what it uses. */
+  model?: string | null
   signal?: AbortSignal
 }
 
@@ -110,6 +116,7 @@ function send(request: ChatStreamRequest, token: string | null): Promise<Respons
       conversation_id: request.conversationId ?? null,
       page_context: request.pageContext ?? null,
       client_today: request.clientToday,
+      ...(request.model ? { model: request.model } : {}),
     }),
     signal: request.signal,
   })
@@ -138,9 +145,12 @@ const PARSERS: Record<string, (d: Record<string, unknown>) => ChatStreamEvent> =
     type: 'start',
     conversation_id: String(d.conversation_id ?? ''),
     tools: Boolean(d.tools),
+    model: typeof d.model === 'string' ? d.model : null,
   }),
   thinking: (d) => ({ type: 'thinking', delta: String(d.delta ?? '') }),
+  thought: (d) => ({ type: 'thought', ms: Number(d.ms) || 0 }),
   token: (d) => ({ type: 'token', delta: String(d.delta ?? '') }),
+  retract: () => ({ type: 'retract' }),
   tool_call: (d) => ({
     type: 'tool_call',
     name: String(d.name ?? ''),

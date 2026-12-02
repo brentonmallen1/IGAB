@@ -25,12 +25,22 @@ class FakeClient:
         self.last_meta: dict = {}
         self.calls: list[dict] = []
 
-    async def chat(self, messages, *, tools=None, think=None, options=None, timeout=120.0):
+    async def chat_stream(self, messages, *, tools=None, think=None, options=None, timeout=120.0):
         self.calls.append({"messages": list(messages), "tools": tools})
+        reply = self.replies.pop(0) if self.replies else {"message": {"content": "done"}}
+        message = reply["message"]
+        if message.get("thinking"):
+            yield "thinking", message["thinking"]
+        # Two pieces, so a test can tell a stream from one final lump.
+        text = message.get("content") or ""
+        half = len(text) // 2
+        for piece in (text[:half], text[half:]):
+            if piece:
+                yield "content", piece
         self.last_meta = {"prompt_eval_count": 10, "eval_count": 5}
-        if not self.replies:
-            return {"message": {"content": "done"}}
-        return self.replies.pop(0)
+        if message.get("thinking"):
+            self.last_meta["thinking"] = message["thinking"]
+        yield "message", {k: v for k, v in message.items() if k != "thinking"}
 
 
 def _text(content: str) -> dict:
@@ -277,8 +287,9 @@ class TestCancellation:
         failure, and swallowing it stops the request unwinding."""
 
         class Cancelling(FakeClient):
-            async def chat(self, *a, **k):
+            async def chat_stream(self, *a, **k):
                 raise asyncio.CancelledError()
+                yield  # an async generator, as the real one is
 
         outcome = chat_engine.ChatOutcome()
         with pytest.raises(asyncio.CancelledError):
@@ -299,10 +310,11 @@ class TestCancellation:
 class TestFailure:
     async def test_a_transport_error_becomes_one_readable_event(self):
         class Broken(FakeClient):
-            async def chat(self, *a, **k):
+            async def chat_stream(self, *a, **k):
                 import httpx
 
                 raise httpx.ConnectError("refused")
+                yield  # an async generator, as the real one is
 
         events, outcome = await _run(Broken([]))
         assert events[-1].type == "error"
@@ -314,10 +326,11 @@ class TestFailure:
         the log, not in a chat bubble."""
 
         class Broken(FakeClient):
-            async def chat(self, *a, **k):
+            async def chat_stream(self, *a, **k):
                 import httpx
 
                 raise httpx.ConnectError("connection refused to 10.0.0.5:11434")
+                yield  # an async generator, as the real one is
 
         events, _ = await _run(Broken([]))
         assert "10.0.0.5" not in events[-1].data["message"]
@@ -350,3 +363,66 @@ class TestPageContextBecomesOneSentence:
     )
     def test_every_simple_page_has_a_phrase(self, kind: str):
         assert render_page_context({"kind": kind})
+
+
+class TestStreaming:
+    """The answer reaches the panel as it is written, not once at the end."""
+
+    async def test_the_answer_arrives_in_pieces_that_add_up(self):
+        events, outcome = await _run(FakeClient([_text("Two shops posted late.")]))
+        pieces = [e.data["delta"] for e in events if e.type == "token"]
+        assert len(pieces) > 1
+        assert "".join(pieces) == outcome.content == "Two shops posted late."
+
+    async def test_thinking_streams_and_is_timed(self):
+        reply = {"message": {"thinking": "Check November first.", "content": "It is over."}}
+        events, outcome = await _run(FakeClient([reply]))
+        kinds = [e.type for e in events]
+        # Reasoning, then the moment it ended, then the prose.
+        assert kinds.index("thinking") < kinds.index("thought") < kinds.index("token")
+        thought = next(e for e in events if e.type == "thought")
+        assert thought.data["ms"] == outcome.thinking_ms >= 0
+        assert outcome.thinking == "Check November first."
+
+    async def test_no_thinking_means_no_thought_event(self):
+        events, outcome = await _run(FakeClient([_text("hi")]))
+        assert "thought" not in [e.type for e in events]
+        assert outcome.thinking_ms == 0
+
+    async def test_every_rounds_thinking_is_kept(self, monkeypatch):
+        """The panel was shown all of it as it streamed; a stored message that
+        kept only the last round would reopen showing less than was seen."""
+        monkeypatch.setattr(executor, "run", _ok_tool)
+        first = _tool("get_budget_month", {"month": "2026-11"})
+        first["message"]["thinking"] = "I need the month."
+        second = {"message": {"thinking": "Now the answer.", "content": "Over by a little."}}
+        events, outcome = await _run(FakeClient([first, second]))
+        assert outcome.thinking == "I need the month.\n\nNow the answer."
+        # Thought, then went straight to a tool: still closed and counted.
+        assert [e.type for e in events].count("thought") == 2
+
+    async def test_prose_before_a_tool_call_is_taken_back(self, monkeypatch):
+        """A model that narrates on its way to a lookup has not answered, and
+        that prose was already on screen as if it had."""
+        monkeypatch.setattr(executor, "run", _ok_tool)
+        chatty = _tool("get_budget_month", {"month": "2026-11"})
+        chatty["message"]["content"] = "Let me look that up."
+        events, outcome = await _run(FakeClient([chatty, _text("Over by a little.")]))
+        kinds = [e.type for e in events]
+        assert kinds.index("retract") < kinds.index("tool_call")
+        after = "".join(
+            e.data["delta"] for e in events[kinds.index("retract") :] if e.type == "token"
+        )
+        assert after == outcome.content == "Over by a little."
+
+    async def test_a_plain_answer_is_never_taken_back(self):
+        events, _ = await _run(FakeClient([_text("hi there")]))
+        assert "retract" not in [e.type for e in events]
+
+
+async def _ok_tool(ctx, name, arguments):
+    from igab.ai.context import ToolInvocation
+
+    return ToolInvocation(
+        name=name, arguments=arguments, resolved_arguments=arguments, result={"rows": []}
+    )

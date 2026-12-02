@@ -137,7 +137,8 @@ class TestOllamaErrors:
             return_value=httpx.Response(400, json={"error": "model does not support tools"})
         )
         with pytest.raises(httpx.HTTPStatusError, match="does not support tools"):
-            await client.chat([{"role": "user", "content": "hi"}])
+            async for _ in client.chat_stream([{"role": "user", "content": "hi"}]):
+                pass
 
 
 def ndjson(*chunks: dict) -> bytes:
@@ -247,3 +248,60 @@ class TestTimeouts:
         )
         await client.generate("p", timeout=30)
         assert route.calls[0].request.extensions["timeout"]["read"] == 120.0
+
+
+class TestChatStream:
+    """/api/chat, streamed: pieces as they arrive, then the whole message."""
+
+    @respx.mock
+    async def test_pieces_arrive_in_order_then_the_whole_message(self, client):
+        route = respx.post(f"{HOST}/api/chat").mock(
+            return_value=httpx.Response(
+                200,
+                content=ndjson(
+                    {"message": {"thinking": "Check November. "}},
+                    {"message": {"thinking": "Then the shops."}},
+                    {"message": {"content": "Groceries is "}},
+                    {"message": {"content": "over."}},
+                    {"done": True, "done_reason": "stop", "prompt_eval_count": 40, "eval_count": 9},
+                ),
+            )
+        )
+        got = [p async for p in client.chat_stream([{"role": "user", "content": "hi"}])]
+        assert json.loads(route.calls[0].request.content)["stream"] is True
+        assert got[:-1] == [
+            ("thinking", "Check November. "),
+            ("thinking", "Then the shops."),
+            ("content", "Groceries is "),
+            ("content", "over."),
+        ]
+        assert got[-1] == ("message", {"role": "assistant", "content": "Groceries is over."})
+        assert client.last_meta == {
+            "done_reason": "stop",
+            "prompt_eval_count": 40,
+            "eval_count": 9,
+            "thinking": "Check November. Then the shops.",
+        }
+
+    @respx.mock
+    async def test_tool_calls_ride_on_the_whole_message(self, client):
+        call = {"function": {"name": "get_budget_month", "arguments": {"month": "2026-11"}}}
+        respx.post(f"{HOST}/api/chat").mock(
+            return_value=httpx.Response(
+                200,
+                content=ndjson({"message": {"content": "", "tool_calls": [call]}}, {"done": True}),
+            )
+        )
+        got = [p async for p in client.chat_stream([], tools=[{"type": "function"}])]
+        assert got == [("message", {"role": "assistant", "content": "", "tool_calls": [call]})]
+
+    @respx.mock
+    async def test_a_failure_after_the_200_raises(self, client):
+        respx.post(f"{HOST}/api/chat").mock(
+            return_value=httpx.Response(
+                200, content=ndjson({"message": {"content": "Gro"}}, {"error": "out of memory"})
+            )
+        )
+        with pytest.raises(httpx.HTTPStatusError, match="out of memory"):
+            async for _ in client.chat_stream([]):
+                pass

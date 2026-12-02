@@ -9,25 +9,30 @@
 /* ── messages ───────────────────────────────────────────────────────── */
 
 .chat-msg {
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.55;
 }
 
-.chat-msg--user .chat-msg__body {
-  /* Same break as the assistant's: a pasted URL in your own question would
-     otherwise run off the panel. */
-  word-break: break-word;
-  padding: var(--spacing-xs) var(--spacing-sm);
-  border-radius: var(--border-radius-md);
-  background-color: var(--surface-sunken);
-  color: var(--text-primary);
-  /* The question sits right, the answer full-width: a budget answer is often
-     a short table, and indenting it wastes the width it needs. */
-  margin-left: var(--spacing-lg);
+/* The question: plain text on the right under a small label. No fill — the
+   answer card is the only box in the transcript, which is what tells the two
+   apart at a glance. */
+.chat-msg--user {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
 }
 
-.chat-msg--assistant .chat-msg__body {
+.chat-msg__who {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.chat-msg--user .chat-msg__body {
+  max-width: 88%;
+  text-align: right;
   color: var(--text-primary);
+  /* A pasted URL in your own question would otherwise run off the panel. */
   word-break: break-word;
 }
 
@@ -81,35 +86,12 @@
 
 /* ── what it looked up ──────────────────────────────────────────────── */
 
-.chat-tools {
-  margin-bottom: var(--spacing-xs);
-}
-
-.chat-tools__toggle {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 4px;
-  border: none;
-  border-radius: var(--border-radius-sm);
-  background: transparent;
-  color: var(--text-secondary);
-  font-size: 11px;
-  cursor: pointer;
-}
-
-.chat-tools__toggle:hover {
-  background-color: var(--bg-hover);
-  color: var(--text-primary);
-}
-
+/* The list only: the row that opens it is the answer card's (AnswerCard.css),
+   which also supplies the well it sits in. */
 .chat-tools__list {
-  margin: var(--spacing-xs) 0 0;
-  padding: var(--spacing-xs);
+  margin: 0;
+  padding: 0;
   list-style: none;
-  border: 1px solid var(--edge);
-  border-radius: var(--border-radius-sm);
-  background-color: var(--surface-sunken);
   display: flex;
   flex-direction: column;
   gap: var(--spacing-xs);
@@ -165,10 +147,8 @@
 }
 
 @media (max-width: 768px) {
-  /* The control the panel's whole trust story rests on was the hardest thing
-     in it to hit: ~20px around an 11px label. */
-  .chat-tools__toggle {
-    min-height: var(--tap-min);
+  .chat-msg {
+    font-size: 15px;
   }
 }
 
@@ -181,9 +161,9 @@
 .chat-grounding {
   display: flex;
   align-items: flex-start;
-  gap: 4px;
+  gap: 5px;
   margin: var(--spacing-xs) 0 0;
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.4;
 }
 

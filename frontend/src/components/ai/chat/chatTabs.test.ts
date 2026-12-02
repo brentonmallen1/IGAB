@@ -7,6 +7,7 @@ import {
   labelTab,
   newTab,
   openConversation,
+  setTabModel,
   type ChatTabsState,
 } from './chatTabs'
 
@@ -93,5 +94,14 @@ describe('assignConversation and labelTab', () => {
   it('labels only the tab asked for', () => {
     const next = labelTab(two, 'b', 'Payees')
     expect(next.tabs.map((t) => t.label)).toEqual([null, 'Payees'])
+  })
+})
+
+describe('setTabModel', () => {
+  it('changes one tab and leaves the others following along', () => {
+    const state = { tabs: [blankTab('a'), blankTab('b')], activeKey: 'a' }
+    const next = setTabModel(state, 'b', 'qwen3:test')
+    expect(next.tabs.map((t) => t.model ?? null)).toEqual([null, 'qwen3:test'])
+    expect(setTabModel(next, 'b', null).tabs[1].model).toBeNull()
   })
 })

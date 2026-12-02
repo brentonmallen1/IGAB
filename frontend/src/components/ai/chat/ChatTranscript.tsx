@@ -1,28 +1,14 @@
-import { AlertTriangle } from 'lucide-react'
 import type { ChatMessage } from '../../../api/aiChat'
-import { ToolTrace } from './ToolTrace'
-import { ChatMarkdown } from './ChatMarkdown'
-import { groundingNote } from './groundingNote'
+import { AnswerCard } from './AnswerCard'
 import './ChatTranscript.css'
 
-/**
- * Whether an answer's figures came from the budget.
- *
- * Sits under the answer rather than in the tool disclosure: it is about the
- * text you just read, and a warning folded behind a chevron is a warning
- * nobody sees.
- */
-export function GroundingNote({ grounding }: { grounding: Parameters<typeof groundingNote>[0] }) {
-  const note = groundingNote(grounding)
-  if (note.tone === 'none') return null
+/** What you asked. Plain text on the right, so the answers are the only boxes. */
+export function UserMessage({ children }: { children: string }) {
   return (
-    <p
-      className={`chat-grounding chat-grounding--${note.tone}`}
-      role={note.tone === 'warn' ? 'status' : undefined}
-    >
-      {note.tone === 'warn' && <AlertTriangle size={12} aria-hidden />}
-      <span>{note.text}</span>
-    </p>
+    <div className="chat-msg chat-msg--user">
+      <span className="chat-msg__who">You</span>
+      <div className="chat-msg__body">{children}</div>
+    </div>
   )
 }
 
@@ -38,32 +24,30 @@ export function GroundingNote({ grounding }: { grounding: Parameters<typeof grou
 export function ChatTranscript({ messages }: { messages: ChatMessage[] }) {
   return (
     <>
-      {messages.map((message) => (
-        <div key={message.id} className={`chat-msg chat-msg--${message.role}`}>
-          {message.role === 'assistant' && message.tool_calls && (
-            <ToolTrace
-              tools={message.tool_calls.map((t) => ({
-                name: t.name,
-                arguments: t.arguments,
-                resolved_arguments: t.resolved_arguments,
-                delegates_to: t.delegates_to,
-                rows: t.row_count,
-                truncated: t.truncated,
-                duration_ms: t.duration_ms,
-                error: t.error,
-              }))}
-            />
-          )}
-          <div className="chat-msg__body">
-            {message.role === 'assistant' ? (
-              <ChatMarkdown>{message.content}</ChatMarkdown>
-            ) : (
-              message.content
-            )}
-          </div>
-          {message.role === 'assistant' && <GroundingNote grounding={message.grounding} />}
-        </div>
-      ))}
+      {messages.map((message) =>
+        message.role === 'assistant' ? (
+          <AnswerCard
+            key={message.id}
+            id={message.id}
+            content={message.content}
+            thinking={message.thinking}
+            thinkingMs={message.thinking_ms}
+            grounding={message.grounding}
+            tools={(message.tool_calls ?? []).map((t) => ({
+              name: t.name,
+              arguments: t.arguments,
+              resolved_arguments: t.resolved_arguments ?? t.arguments,
+              delegates_to: t.delegates_to,
+              rows: t.row_count,
+              truncated: t.truncated,
+              duration_ms: t.duration_ms,
+              error: t.error,
+            }))}
+          />
+        ) : (
+          message.role === 'user' && <UserMessage key={message.id}>{message.content}</UserMessage>
+        )
+      )}
     </>
   )
 }

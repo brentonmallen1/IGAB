@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { useChatStream } from './useChatStream'
+import { applyEvent, useChatStream } from './useChatStream'
 import type { ChatStreamEvent } from '../../../api/chatStream'
 import { pinTimeZone } from '../../../test-utils/timeZone'
 
@@ -28,7 +28,7 @@ describe('useChatStream', () => {
   it('assembles prose from token deltas', async () => {
     streamChat.mockImplementation(
       scripted([
-        { type: 'start', conversation_id: 'c1', tools: true },
+        { type: 'start', conversation_id: 'c1', tools: true, model: null },
         { type: 'token', delta: 'Groceries is ' },
         { type: 'token', delta: 'over by $42.' },
         { type: 'done', message_id: 'm1' },
@@ -45,7 +45,7 @@ describe('useChatStream', () => {
   it('returns the conversation id the server assigned', async () => {
     streamChat.mockImplementation(
       scripted([
-        { type: 'start', conversation_id: 'c-new', tools: true },
+        { type: 'start', conversation_id: 'c-new', tools: true, model: null },
         { type: 'done', message_id: null },
       ])
     )
@@ -117,7 +117,7 @@ describe('useChatStream', () => {
   it('reports that the model cannot look anything up', async () => {
     streamChat.mockImplementation(
       scripted([
-        { type: 'start', conversation_id: 'c1', tools: false },
+        { type: 'start', conversation_id: 'c1', tools: false, model: null },
         { type: 'done', message_id: null },
       ])
     )
@@ -212,7 +212,7 @@ describe('useChatStream', () => {
   it('learns the conversation id from the start event', async () => {
     streamChat.mockImplementation(
       scripted([
-        { type: 'start', conversation_id: 'c9', tools: true },
+        { type: 'start', conversation_id: 'c9', tools: true, model: null },
         { type: 'done', message_id: null },
       ])
     )
@@ -267,6 +267,49 @@ describe('useChatStream', () => {
  * on the last evening of one. The test above only checked the shape, which
  * both versions satisfy.
  */
+describe('applyEvent', () => {
+  const base = {
+    question: 'q',
+    conversationId: null,
+    answer: '',
+    thinking: '',
+    thinkingMs: null,
+    model: null,
+    tools: [],
+    usage: null,
+    grounding: null,
+    error: null,
+    toolsAvailable: true,
+    streaming: true,
+    messageId: null,
+  }
+
+  it('takes back prose that was a preamble to a lookup', () => {
+    const shown = applyEvent({ ...base }, { type: 'token', delta: 'Let me look.' })
+    const cleared = applyEvent(shown, { type: 'retract' })
+    expect(cleared.answer).toBe('')
+    expect(applyEvent(cleared, { type: 'token', delta: 'Over.' }).answer).toBe('Over.')
+  })
+
+  it('keeps the reasoning when prose is taken back', () => {
+    const thought = applyEvent({ ...base }, { type: 'thinking', delta: 'Hmm.' })
+    expect(applyEvent(thought, { type: 'retract' }).thinking).toBe('Hmm.')
+  })
+
+  it('records the thinking time the server reports, latest wins', () => {
+    const once = applyEvent({ ...base }, { type: 'thought', ms: 4000 })
+    expect(applyEvent(once, { type: 'thought', ms: 6200 }).thinkingMs).toBe(6200)
+  })
+
+  it('learns which model is answering', () => {
+    const started = applyEvent(
+      { ...base },
+      { type: 'start', conversation_id: 'c1', tools: true, model: 'gemma4:test' }
+    )
+    expect(started.model).toBe('gemma4:test')
+  })
+})
+
 describe('useChatStream clientToday behind Greenwich', () => {
   pinTimeZone('America/New_York')
 

@@ -2542,6 +2542,10 @@ class AIConversation(Base):
     )
     #: Derived from the first user message. Null until one is sent.
     title: Mapped[str | None] = mapped_column(String(200))
+    #: The model this chat uses, when it is not the assistant's default. Null
+    #: follows the default, so changing the default moves every chat that
+    #: never chose.
+    model: Mapped[str | None] = mapped_column(String(200))
     archived: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
@@ -2581,6 +2585,9 @@ class AIMessage(Base):
     #: Empty for an assistant turn that only called tools and said nothing.
     content: Mapped[str] = mapped_column(Text, default="", nullable=False)
     thinking: Mapped[str | None] = mapped_column(Text)
+    #: How long the model reasoned, across every round of the turn. Null for
+    #: an answer with no reasoning, and for messages older than the column.
+    thinking_ms: Mapped[int | None] = mapped_column(Integer)
     #: What the assistant asked for, verbatim from the model.
     tool_calls: Mapped[dict | None] = mapped_column(JSONB)
     tool_name: Mapped[str | None] = mapped_column(String(64))

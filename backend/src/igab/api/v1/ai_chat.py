@@ -65,6 +65,22 @@ async def _require_ai_enabled(settings: SettingsService) -> None:
         )
 
 
+async def _require_installed(ai: AIService, model: str) -> None:
+    """Refuse a model the server does not have.
+
+    The panel picks from the installed list, so this only fires for a stale
+    tab or a hand-written request — but stored unchecked, the name would sit
+    on the conversation and fail every later message in it. An empty list
+    means Ollama could not be asked, which the chat call itself reports better.
+    """
+    installed = {m["name"] for m in await ai.list_models()}
+    if installed and model not in installed:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=f"{model} is not installed on the Ollama server.",
+        )
+
+
 def _client_today(raw: str | None) -> date:
     """The browser's date, or the server's.
 
@@ -88,6 +104,30 @@ def _title_from(message: str) -> str:
     return cleaned[:80] if len(cleaned) <= 80 else cleaned[:77] + "…"
 
 
+async def _conversation_for(
+    repo: AIChatRepository,
+    ai: AIService,
+    body: ChatRequest,
+    budget_id: uuid.UUID,
+    user_id: uuid.UUID,
+) -> AIConversation:
+    """The conversation this message belongs to, new or existing, with the
+    model the user picked for it written on. Refuses before creating anything."""
+    if body.model is not None:
+        await _require_installed(ai, body.model)
+    if body.conversation_id is not None:
+        conversation = await repo.get_conversation(body.conversation_id, budget_id)
+        if conversation is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND, detail="No such conversation"
+            )
+    else:
+        conversation = await repo.create_conversation(budget_id, user_id, _title_from(body.message))
+    if body.model is not None:
+        conversation.model = body.model
+    return conversation
+
+
 @router.post("/{budget_id}/ai/chat")
 async def chat(
     budget_id: BudgetAccess,
@@ -99,17 +139,9 @@ async def chat(
     """Ask a question and stream the answer as typed events."""
     await _require_ai_enabled(settings)
 
+    ai = AIService(session, settings)
     repo = AIChatRepository(session)
-    if body.conversation_id is not None:
-        conversation = await repo.get_conversation(body.conversation_id, budget_id)
-        if conversation is None:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND, detail="No such conversation"
-            )
-    else:
-        conversation = await repo.create_conversation(
-            budget_id, current_user.id, _title_from(body.message)
-        )
+    conversation = await _conversation_for(repo, ai, body, budget_id, current_user.id)
 
     page_context = body.page_context.model_dump(mode="json") if body.page_context else None
     await repo.add_message(
@@ -124,8 +156,7 @@ async def chat(
         if m.role in ("user", "assistant") and m.content
     ][-HISTORY_LIMIT:]
 
-    ai = AIService(session, settings)
-    model, _ = await ai._resolve_chat_model()
+    model, _ = await ai._resolve_chat_model(conversation.model)
     client = await ai.gateway.client(model=model)
     caps = await ai._capabilities(client)
     # None means the server is too old to say. Unlike the vision path, which
@@ -165,7 +196,10 @@ async def chat(
         outcome = chat_engine.ChatOutcome()
         gateway = AIGateway(settings)
         persisted = False
-        yield _sse("start", {"conversation_id": str(conversation_id), "tools": supports_tools})
+        yield _sse(
+            "start",
+            {"conversation_id": str(conversation_id), "tools": supports_tools, "model": model},
+        )
         try:
             # Its own session: the request's has been committed and handed back.
             async with AsyncSessionLocal() as stream_session:
@@ -234,6 +268,7 @@ async def _persist_answer(
                 role="assistant",
                 content=outcome.content,
                 thinking=outcome.thinking,
+                thinking_ms=outcome.thinking_ms or None,
                 tool_calls=[t.as_record() for t in outcome.tool_invocations] or None,
                 # Kept with the message: reopening a conversation tomorrow
                 # should show the same verdict it showed when it was written.
@@ -270,6 +305,7 @@ async def list_conversations(
             created_at=c.created_at,
             updated_at=c.updated_at,
             message_count=counts.get(c.id, 0),
+            model=c.model,
         )
         for c in rows
     ]
@@ -295,12 +331,14 @@ async def get_conversation(
         title=conversation.title,
         created_at=conversation.created_at,
         updated_at=conversation.updated_at,
+        model=conversation.model,
         messages=[
             ChatMessageResponse(
                 id=m.id,
                 role=m.role,
                 content=m.content,
                 thinking=m.thinking,
+                thinking_ms=m.thinking_ms,
                 tool_calls=m.tool_calls,
                 grounding=m.grounding,
                 created_at=m.created_at,
