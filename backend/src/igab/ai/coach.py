@@ -23,6 +23,8 @@ import re
 from collections.abc import Sequence
 from typing import Literal, get_args
 
+from igab.ai import web
+
 Tone = Literal["gentle", "balanced", "blunt"]
 TONES: tuple[Tone, ...] = get_args(Tone)
 DEFAULT_TONE: Tone = "gentle"
@@ -54,8 +56,6 @@ _ASKS = re.compile(
     re.IGNORECASE,
 )
 
-_LINK = re.compile(r"https?://\S+", re.IGNORECASE)
-
 
 def asks_about_buying(message: str) -> bool:
     """Whether a message is someone weighing a purchase.
@@ -69,7 +69,7 @@ def asks_about_buying(message: str) -> bool:
 
 
 def has_link(message: str) -> bool:
-    return bool(_LINK.search(message))
+    return bool(web.links_in([message]))
 
 
 def coaching(said: Sequence[str], *, on_links: bool) -> bool:

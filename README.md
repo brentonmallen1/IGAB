@@ -161,14 +161,29 @@ export a report as CSV, JSON, or PNG.
 
 ### AI Assist *(optional)*
 
-Everything here runs against your own [Ollama](https://ollama.com/) server —
-nothing leaves your network — and switches off cleanly when AI is disabled or
-unreachable.
+Everything here runs against your own [Ollama](https://ollama.com/) server
+and switches off cleanly when AI is disabled or unreachable. Nothing leaves
+your network unless you switch on link reading, below, which is off as
+shipped.
 
-- **Ask the budget** — a chat panel beside the page, with tabs for separate
-  conversations. It answers from read-only queries over your own ledger,
-  shows every tool call it made, and flags any figure it cannot trace back
-  to the budget
+- **Ask the budget** — a chat panel beside the page, with separate
+  conversations kept and summarised as they grow. It answers from queries
+  over your own ledger, shows every tool call it made, and flags any figure
+  it cannot trace back to the budget
+- **Changes you confirm** — switched on, it can propose moving money, setting
+  an assignment, covering overspending or adding a wish. Each waits on a
+  card for Confirm or Cancel unless you choose otherwise per kind, and every
+  one can be undone
+- **A coach, not a verdict** — ask whether to buy something and it gives what
+  the purchase would leave, compares it with your wishlist, and asks a
+  question at a time, in a tone each person sets. It never says whether to buy
+- **Memory you can read** — it keeps plans you mention and what you decided
+  about things you weighed, shows each on the answer that kept it, and lists
+  them all with Forget
+- **Pasted links** *(off by default)* — it can read a page you paste a link
+  to, and only that: no searching, no addresses on your own network, nothing
+  about you in the request. An optional FlareSolverr helps with sites that
+  refuse plain requests
 - **Receipt → transaction** — photograph a receipt (or pick an image or PDF)
   and a local vision model drafts the transaction, files the image as its
   attachment, and turns itemized lines into splits

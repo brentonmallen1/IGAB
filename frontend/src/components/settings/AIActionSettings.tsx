@@ -1,8 +1,6 @@
-import toast from 'react-hot-toast'
-import { useSettings, useUpdateSetting } from '../../api/settings'
 import { useAIStatus } from '../../api/ai'
-import { apiErrorMessage } from '../../api/client'
 import { SettingsToggle } from './SettingsToggle/SettingsToggle'
+import { useServedSettings } from './useServedSettings'
 import { ACTIONS_ENABLED_KEY, ACTION_KINDS, ACTION_MODE_LABELS } from './aiActions'
 import './AISettings.css'
 
@@ -14,21 +12,9 @@ import './AISettings.css'
  * past that is a choice made here, by an admin, never by the assistant.
  */
 export function AIActionSettings() {
-  const { data: settings } = useSettings()
-  const updateSetting = useUpdateSetting()
+  const { value: served, isOn, save, toggle, busy } = useServedSettings()
   const { data: status } = useAIStatus()
-  // The server serves every setting, defaults included, so the page shows
-  // what is in force and keeps no fallback of its own.
-  const served = (key: string) => settings?.find((s) => s.key === key)?.value ?? ''
-  const enabled = served(ACTIONS_ENABLED_KEY) === 'true'
-
-  async function save(key: string, value: string) {
-    try {
-      await updateSetting.mutateAsync({ key, value })
-    } catch (err: unknown) {
-      toast.error(apiErrorMessage(err, 'Save failed'))
-    }
-  }
+  const enabled = isOn(ACTIONS_ENABLED_KEY)
 
   return (
     <div className="settings-subsection">
@@ -38,8 +24,8 @@ export function AIActionSettings() {
         label="Let the assistant change the budget"
         desc="Off, it only reads and suggests. On, it can propose the changes below, and each one waits for you to confirm it unless you choose otherwise."
         checked={enabled}
-        disabled={updateSetting.isPending}
-        onChange={() => void save(ACTIONS_ENABLED_KEY, enabled ? 'false' : 'true')}
+        disabled={busy}
+        onChange={() => void toggle(ACTIONS_ENABLED_KEY)}
       />
 
       {enabled && (
@@ -56,7 +42,7 @@ export function AIActionSettings() {
                 id={kind.key}
                 className="settings-select"
                 value={served(kind.key)}
-                disabled={updateSetting.isPending}
+                disabled={busy}
                 onChange={(e) => void save(kind.key, e.target.value)}
               >
                 {Object.entries(ACTION_MODE_LABELS).map(([value, label]) => (

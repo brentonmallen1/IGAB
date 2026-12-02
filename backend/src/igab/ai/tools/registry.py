@@ -28,7 +28,13 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from igab.ai import memory as memory_rules
-from igab.ai.tools import action_handlers, handlers, memory_handlers, wish_handlers
+from igab.ai.tools import (
+    action_handlers,
+    handlers,
+    memory_handlers,
+    web_handlers,
+    wish_handlers,
+)
 from igab.ai.tools.context import ToolContext
 from igab.domain.drains import TBA_LABEL
 
@@ -640,6 +646,33 @@ MEMORY_TOOLS: tuple[ToolSpec, ...] = (
 MEMORY_BY_NAME: dict[str, ToolSpec] = {t.name: t for t in MEMORY_TOOLS}
 
 
+# ── the web ──────────────────────────────────────────────────────────────────
+#
+# Chat-only, and only on a turn that carries a `WebReader`: the one tool that
+# reaches outside the budget, so the one a caller must be handed on purpose.
+
+WEB_TOOLS: tuple[ToolSpec, ...] = (
+    ToolSpec(
+        name="read_link",
+        description=(
+            "Read the web page at a link the person pasted into this "
+            "conversation: its title, what it says about itself, a price if it "
+            "states one, and some of its text. Only a link they pasted; nothing "
+            "else can be opened."
+        ),
+        parameters=_obj(
+            {"url": {"type": "string", "description": "The link, exactly as they pasted it."}},
+            ("url",),
+        ),
+        handler=web_handlers.read_link,
+        delegates_to="WebReader.read",
+        required=("url",),
+    ),
+)
+
+WEB_BY_NAME: dict[str, ToolSpec] = {t.name: t for t in WEB_TOOLS}
+
+
 def _function(spec: ToolSpec) -> dict:
     return {
         "type": "function",
@@ -651,11 +684,15 @@ def _function(spec: ToolSpec) -> dict:
     }
 
 
-def ollama_schema(actions: Sequence[str] = (), *, memory: bool = False) -> list[dict]:
-    """The `tools` array for /api/chat: every lookup, the named changes, and
-    the memory tools when memory is on."""
+def ollama_schema(
+    actions: Sequence[str] = (), *, memory: bool = False, web: bool = False
+) -> list[dict]:
+    """The `tools` array for /api/chat: every lookup, the named changes, the
+    memory tools when memory is on, and the link reader when there is a link
+    it may read."""
     return (
         [_function(t) for t in TOOLS]
         + [_function(ACTIONS_BY_NAME[name]) for name in actions]
         + ([_function(t) for t in MEMORY_TOOLS] if memory else [])
+        + ([_function(t) for t in WEB_TOOLS] if web else [])
     )
