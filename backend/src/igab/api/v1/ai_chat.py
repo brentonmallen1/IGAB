@@ -16,6 +16,7 @@ import json
 import logging
 import time
 import uuid
+from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from typing import Annotated, Any
 
@@ -24,6 +25,7 @@ from fastapi.responses import StreamingResponse
 
 from igab.ai import actions as action_rules
 from igab.ai import chat as chat_engine
+from igab.ai import coach as coach_rules
 from igab.ai import memory as memory_rules
 from igab.ai.context import AICallContext
 from igab.ai.context_window import result_char_budget
@@ -257,8 +259,40 @@ async def _conversation_for(
     return conversation
 
 
+@dataclass(frozen=True)
+class _Asker:
+    """Who is asking, as the prompt needs them: what they are called, how
+    direct they like the assistant to be about a purchase, and what they have
+    said in the part of this chat still in play."""
+
+    name: str
+    tone: str | None
+    said: list[str]
+
+
+async def _coach(settings: SettingsService, asker: _Asker, modes: dict, remembers: bool) -> str:
+    """The coaching paragraph, when this is a conversation in which a
+    purchase is being weighed and coaching is switched on. Empty otherwise."""
+    if (await settings.get(coach_rules.SETTING_ENABLED) or "true").lower() != "true":
+        return ""
+    on_links = (await settings.get(coach_rules.SETTING_ON_LINKS) or "false").lower() == "true"
+    if not coach_rules.coaching(asker.said, on_links=on_links):
+        return ""
+    return "\n\n" + coach_rules.render_coach(
+        asker.tone or coach_rules.DEFAULT_TONE,
+        asker.name,
+        can_propose_wish=modes.get("add_wish", "never") != "never",
+        can_remember=remembers,
+    )
+
+
 async def _system_prompt(
-    ai: AIService, body: ChatRequest, page_context: dict | None, supports_tools: bool, people: str
+    ai: AIService,
+    body: ChatRequest,
+    page_context: dict | None,
+    supports_tools: bool,
+    people: str,
+    asker: _Asker,
 ) -> tuple[str, dict[str, action_rules.Mode], bool]:
     """The system prompt, each kind of change's mode for this turn, and
     whether the household's memory is on.
@@ -288,7 +322,10 @@ async def _system_prompt(
         return system, dict.fromkeys(modes, "never"), await memory_enabled(ai.settings)
     allowed = action_rules.render_actions(modes)
     remembers = await memory_enabled(ai.settings)
-    return system + ("\n\n" + allowed if allowed else ""), modes, remembers
+    # Last, so it is what the model has read most recently: how to conduct
+    # this particular conversation, when it is one about buying something.
+    coach = await _coach(ai.settings, asker, modes, remembers)
+    return system + ("\n\n" + allowed if allowed else "") + coach, modes, remembers
 
 
 async def _add_memory(
@@ -411,7 +448,14 @@ async def chat(
     quiet = await ai._never_think(client)
     timeout = float(await settings.get("ai_chat_timeout_s") or "120")
 
-    system, modes, remembers = await _system_prompt(ai, body, page_context, supports_tools, people)
+    system, modes, remembers = await _system_prompt(
+        ai,
+        body,
+        page_context,
+        supports_tools,
+        people,
+        _Asker(asker, current_user.coach_tone, [t.content for t in plan.keep if t.role == "user"]),
+    )
 
     conversation_id, user_id = conversation.id, current_user.id
     today = _client_today(body.client_today)

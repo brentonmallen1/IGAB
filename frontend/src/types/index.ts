@@ -6,6 +6,12 @@ export interface User {
   email: string
   display_name: string | null
   is_admin: boolean
+  /** How direct the assistant is with this person about a purchase: the tone
+   *  in force, never null. Served (`ai/coach.py`); see coachTones.ts. */
+  coach_tone: string
+  /** Every tone there is, kindest first. Served, so the page lists no tones
+   *  of its own. */
+  coach_tones: string[]
 }
 
 export type NumberFormat = 'comma_dot' | 'dot_comma' | 'space_comma'

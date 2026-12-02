@@ -1,6 +1,7 @@
 import os
 
 from igab.ai import actions as action_rules
+from igab.ai import coach as coach_rules
 from igab.ai import memory as memory_rules
 from igab.repositories.settings_repo import SettingsRepository
 from igab.services.ai_prompts import DEFAULT_PROMPTS, PROMPT_PLACEHOLDERS
@@ -66,6 +67,11 @@ DEFAULTS: dict[str, str] = {
     # conversations — see igab.ai.memory. On: everything kept is shown on the
     # answer that kept it, and listed under AI Activity, with Forget on both.
     memory_rules.SETTING_ENABLED: "true",
+    # Whether a question about buying something is met with the figures and
+    # a question back, rather than an answer — see igab.ai.coach. On. A bare
+    # pasted link starting it is a separate switch, off.
+    coach_rules.SETTING_ENABLED: "true",
+    coach_rules.SETTING_ON_LINKS: "false",
     **DEFAULT_PROMPTS,
 }
 

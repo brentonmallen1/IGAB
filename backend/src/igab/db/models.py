@@ -57,6 +57,11 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     display_name: Mapped[str | None] = mapped_column(String(100))
+    #: How direct the assistant is with this person when they are weighing a
+    #: purchase: one of `ai.coach.TONES`. Per person, not per household — two
+    #: people can want to be spoken to differently about the same budget.
+    #: Null is the default tone.
+    coach_tone: Mapped[str | None] = mapped_column(String(16))
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     # Gates user management and global-surface writes (settings, backups).
     # sync_admin keeps the ADMIN_EMAIL user flagged at every boot.

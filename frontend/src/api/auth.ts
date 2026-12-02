@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiClient } from './client'
 import type { User } from '../types'
 import { ROOT } from './queryKeys'
@@ -29,6 +29,21 @@ export function useCurrentUser() {
     queryFn: fetchCurrentUser,
     retry: false,
     staleTime: 5 * 60 * 1000,
+  })
+}
+
+/** Change what is one's own to change: the name one goes by, and how direct
+ *  the assistant is about a purchase. */
+export function useUpdateMe() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (change: { display_name?: string; coach_tone?: string }) =>
+      apiClient.patch<User>('/auth/me', change).then((r) => r.data),
+    onSuccess: (me) => {
+      qc.setQueryData([ROOT.currentUser], me)
+      // The Users panel lists the same name.
+      void qc.invalidateQueries({ queryKey: [ROOT.users] })
+    },
   })
 }
 

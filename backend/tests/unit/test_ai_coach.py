@@ -1,0 +1,156 @@
+"""Thinking a purchase through with someone. Pure: text in, text out."""
+
+import pytest
+
+from igab.ai import coach
+
+
+class TestWeighingAPurchase:
+    @pytest.mark.parametrize(
+        "message",
+        [
+            "Should I buy this standing desk?",
+            "I'm thinking of buying a kayak",
+            "thinking about getting new headphones",
+            "Can we afford a $900 espresso machine?",
+            "I want to buy a coffee grinder",
+            "I'm tempted by a $380 coffee grinder. Thoughts?",
+            "I'm really tempted",
+            "Is it worth it?",
+            "What's the impact of buying a $60 game from Shopping?",
+            "what would be the impact on my budget",
+            "Talk me out of this watch",
+            "It's an impulse buy, I know",
+            "I'm about to order the bike",
+            "could I justify a new laptop",
+        ],
+    )
+    def test_someone_weighing_one(self, message):
+        assert coach.asks_about_buying(message)
+
+    @pytest.mark.parametrize(
+        "message",
+        [
+            "Why is Groceries overspent this month?",
+            "What did I spend on coffee last month?",
+            "I bought a kayak yesterday, where should it go?",
+            "Move $25 from Shopping to Groceries",
+            "What is Ready to Assign?",
+            "How much can I assign to Vacation?",
+            "Who did I pay the most this year?",
+            "What's on my wishlist?",
+        ],
+    )
+    def test_a_question_that_wants_an_answer_not_a_coach(self, message):
+        assert not coach.asks_about_buying(message)
+
+
+class TestWhetherThisIsThatConversation:
+    def test_one_such_message_starts_it(self):
+        assert coach.coaching(["hi", "should I buy this desk?"], on_links=False)
+
+    def test_and_it_stays_started(self):
+        """The reply to "what is prompting this?" says nothing about buying."""
+        said = ["should I buy this desk?", "it's on sale until Friday", "I guess I'm bored"]
+        assert coach.coaching(said, on_links=False)
+
+    def test_a_chat_about_something_else_is_not_one(self):
+        assert not coach.coaching(["why is Groceries over?", "and last month?"], on_links=False)
+
+    def test_nothing_said_is_not_one(self):
+        assert not coach.coaching([], on_links=False)
+
+    def test_a_bare_link_starts_it_only_when_the_household_says_so(self):
+        said = ["https://example.com/standing-desk"]
+        assert coach.has_link(said[0])
+        assert not coach.coaching(said, on_links=False)
+        assert coach.coaching(said, on_links=True)
+
+    def test_a_link_beside_a_question_starts_it_either_way(self):
+        said = ["should I get this? https://example.com/standing-desk"]
+        assert coach.coaching(said, on_links=False)
+
+
+def render(tone="gentle", **kw):
+    kw.setdefault("can_propose_wish", True)
+    kw.setdefault("can_remember", True)
+    return coach.render_coach(tone, "Jane Doe", **kw)
+
+
+class TestWhatTheModelIsTold:
+    @pytest.mark.parametrize("tone", coach.TONES)
+    def test_it_is_never_to_give_a_verdict_whatever_the_tone(self, tone):
+        text = render(tone)
+        assert "Never say they should or should not buy it" in text
+        assert "do not decide it for them" in text
+        assert "it is theirs to decide" in text
+
+    @pytest.mark.parametrize("tone", coach.TONES)
+    def test_the_facts_come_first_from_the_apps_own_figures(self, tone):
+        text = render(tone)
+        assert "purchase_impact" in text and "list_wishes" in text
+        assert text.index("First, the facts") < text.index("Questions worth asking")
+
+    def test_it_names_who_it_is_talking_to(self):
+        assert render().startswith("Jane Doe is weighing a purchase.")
+
+    def test_gentle_asks_one_question_at_a_time(self):
+        text = render("gentle")
+        assert "ask one open question and wait for the answer" in text
+        assert f"No more than {coach.QUESTIONS} in all" in text
+        assert "Wanting things is ordinary" in text
+
+    def test_blunt_states_the_facts_with_few_or_no_questions(self):
+        text = render("blunt")
+        assert "Ask at most one question" in text
+        assert "Often there is none to ask" in text
+        # Direct about the money, never about the person.
+        assert "no judgement of them for wanting it" in text
+        assert "ask one open question" not in text
+
+    def test_balanced_sits_between(self):
+        text = render("balanced")
+        assert "one question at a time" in text
+        assert "Wanting things is ordinary" not in text and "Ask at most one" not in text
+
+    def test_the_three_tones_differ(self):
+        assert len({render(t) for t in coach.TONES}) == 3
+
+    @pytest.mark.parametrize("unknown", ["", "savage", "GENTLE"])
+    def test_a_tone_nobody_defined_is_the_gentle_one(self, unknown):
+        assert render(unknown) == render("gentle")
+
+    def test_the_questions_cover_the_ground(self):
+        text = render()
+        for theme in (
+            "what is prompting this now",
+            "how they are feeling",
+            "what they expect to feel just after buying it, and once it has arrived",
+            "three to six months",
+            "at full price",
+            "which envelope it would come out of",
+            "their wishlist",
+        ):
+            assert theme in text, theme
+        assert "never as a list" in text
+
+    def test_waiting_is_offered_only_where_a_wish_can_be_proposed(self):
+        assert "propose_add_wish" in render(can_propose_wish=True)
+        assert "propose_add_wish" not in render(can_propose_wish=False)
+        # Either way, waiting is never framed as failing.
+        assert "Waiting is always an option and never a failure." in render(can_propose_wish=False)
+
+    def test_the_decision_is_kept_only_where_there_is_a_memory(self):
+        assert "remember tool" in render(can_remember=True)
+        assert "remember tool" not in render(can_remember=False)
+
+    def test_it_does_not_play_therapist(self):
+        text = render()
+        assert "a professional can help with" in text
+        assert "do not try to be one" in text
+
+
+class TestTheVocabulary:
+    def test_the_tones_from_kindest_to_most_direct(self):
+        assert coach.TONES == ("gentle", "balanced", "blunt")
+        assert coach.DEFAULT_TONE == "gentle"
