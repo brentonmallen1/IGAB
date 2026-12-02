@@ -131,7 +131,7 @@ describe('useChatStream', () => {
   it('keeps token counts', async () => {
     streamChat.mockImplementation(
       scripted([
-        { type: 'usage', prompt_tokens: 820, eval_tokens: 140 },
+        { type: 'usage', prompt_tokens: 820, eval_tokens: 140, context_tokens: 960, window: 4096 },
         { type: 'done', message_id: 'm1' },
       ])
     )
@@ -139,7 +139,12 @@ describe('useChatStream', () => {
     await act(async () => {
       await result.current.send('q', { conversationId: null, pageContext: null })
     })
-    expect(result.current.turn.usage).toEqual({ prompt: 820, eval: 140 })
+    expect(result.current.turn.usage).toEqual({
+      prompt: 820,
+      eval: 140,
+      contextTokens: 960,
+      window: 4096,
+    })
   })
 
   it('surfaces an error event', async () => {
@@ -277,6 +282,7 @@ describe('applyEvent', () => {
     model: null,
     tools: [],
     usage: null,
+    summarising: false,
     grounding: null,
     error: null,
     toolsAvailable: true,
@@ -299,6 +305,14 @@ describe('applyEvent', () => {
   it('records the thinking time the server reports, latest wins', () => {
     const once = applyEvent({ ...base }, { type: 'thought', ms: 4000 })
     expect(applyEvent(once, { type: 'thought', ms: 6200 }).thinkingMs).toBe(6200)
+  })
+
+  it('knows while older messages are being summarised, and when that ends', () => {
+    const busy = applyEvent({ ...base }, { type: 'summarising' })
+    expect(busy.summarising).toBe(true)
+    expect(applyEvent(busy, { type: 'summarised', ok: true }).summarising).toBe(false)
+    // A failed summary ends the wait just the same: the answer still comes.
+    expect(applyEvent(busy, { type: 'summarised', ok: false }).summarising).toBe(false)
   })
 
   it('learns which model is answering', () => {

@@ -27,6 +27,7 @@ FEATURES: Mapping[str, str] = MappingProxyType(
         "spending_insights": "Summarising a month's spending.",
         "chat": "Answering a question you asked in the chat panel.",
         "chat_title": "Naming a conversation from its first message.",
+        "chat_summary": "Summarising the older part of a long chat so it can keep going.",
     }
 )
 

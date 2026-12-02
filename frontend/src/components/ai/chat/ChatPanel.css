@@ -460,6 +460,106 @@
   color: var(--text-secondary);
 }
 
+/* ── how full the chat is ───────────────────────────────────────────── */
+
+.chat-fill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.chat-fill__bar {
+  display: block;
+  width: 44px;
+  height: 4px;
+  border-radius: 2px;
+  background-color: var(--edge-strong);
+  overflow: hidden;
+}
+
+.chat-fill__level {
+  display: block;
+  height: 100%;
+  background-color: var(--text-secondary);
+}
+
+.chat-fill--warn {
+  color: var(--color-warning);
+}
+
+.chat-fill--warn .chat-fill__level {
+  background-color: var(--color-warning);
+}
+
+/* The notice above the composer once the chat is nearly full. */
+.chat-full {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-sm);
+  margin: 0 var(--spacing-sm) var(--spacing-sm);
+  padding: var(--spacing-sm) var(--spacing-md);
+  border: 1px solid var(--edge-strong);
+  border-radius: var(--border-radius-md);
+  background-color: var(--surface-raised);
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-primary);
+}
+
+.chat-full p {
+  margin: 0;
+}
+
+.chat-full__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-sm);
+}
+
+.chat-full__actions button {
+  min-height: 28px;
+  padding: 0 var(--spacing-md);
+  border: 1px solid var(--edge-strong);
+  border-radius: var(--border-radius-sm);
+  background: transparent;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.chat-full__actions button:hover:not(:disabled) {
+  border-color: var(--color-accent);
+}
+
+.chat-full__actions button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.chat-full__error {
+  color: var(--color-negative);
+}
+
+/* The options button's dot: the chat is nearly full. */
+.chat-composer__options {
+  position: relative;
+}
+
+.chat-composer__flag {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: var(--color-warning);
+}
+
 /* ── chat options (phone) ───────────────────────────────────────────── */
 
 .chat-options {
@@ -486,6 +586,33 @@
 
 .chat-options__row:first-child {
   border-top: none;
+}
+
+.chat-options__row--stack {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--spacing-sm);
+}
+
+.chat-options__split {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-md);
+}
+
+.chat-options .chat-fill {
+  font-size: 13px;
+}
+
+.chat-options .chat-fill__bar {
+  width: 96px;
+  height: 6px;
+}
+
+.chat-options .chat-full__actions button {
+  min-height: var(--tap-min);
+  font-size: 14px;
 }
 
 .chat-options__hint {

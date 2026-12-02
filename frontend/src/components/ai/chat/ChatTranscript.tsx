@@ -1,3 +1,4 @@
+import { Fragment } from 'react'
 import type { ChatMessage } from '../../../api/aiChat'
 import { AnswerCard } from './AnswerCard'
 import './ChatTranscript.css'
@@ -21,32 +22,56 @@ export function UserMessage({ children }: { children: string }) {
  * second transcript that dropped one of them would be the one people read
  * when checking the model's work.
  */
-export function ChatTranscript({ messages }: { messages: ChatMessage[] }) {
+export function ChatTranscript({
+  messages,
+  summarisedThrough = null,
+}: {
+  messages: ChatMessage[]
+  /** The last message the running summary covers, when there is one. */
+  summarisedThrough?: string | null
+}) {
   return (
     <>
-      {messages.map((message) =>
-        message.role === 'assistant' ? (
-          <AnswerCard
-            key={message.id}
-            id={message.id}
-            content={message.content}
-            thinking={message.thinking}
-            thinkingMs={message.thinking_ms}
-            grounding={message.grounding}
-            tools={(message.tool_calls ?? []).map((t) => ({
-              name: t.name,
-              arguments: t.arguments,
-              resolved_arguments: t.resolved_arguments ?? t.arguments,
-              delegates_to: t.delegates_to,
-              rows: t.row_count,
-              truncated: t.truncated,
-              duration_ms: t.duration_ms,
-              error: t.error,
-            }))}
-          />
-        ) : (
-          message.role === 'user' && <UserMessage key={message.id}>{message.content}</UserMessage>
-        )
+      {messages.map((message) => (
+        <Fragment key={message.id}>
+          <Message message={message} />
+          {/* Everything above this line is still here to read; the assistant
+              now works from a summary of it. Saying where that starts is what
+              makes "it forgot what I said earlier" explicable. */}
+          {message.id === summarisedThrough && (
+            <div className="chat-divider" role="separator">
+              <span>The assistant works from a summary of everything above</span>
+            </div>
+          )}
+        </Fragment>
+      ))}
+    </>
+  )
+}
+
+function Message({ message }: { message: ChatMessage }) {
+  return (
+    <>
+      {message.role === 'assistant' ? (
+        <AnswerCard
+          id={message.id}
+          content={message.content}
+          thinking={message.thinking}
+          thinkingMs={message.thinking_ms}
+          grounding={message.grounding}
+          tools={(message.tool_calls ?? []).map((t) => ({
+            name: t.name,
+            arguments: t.arguments,
+            resolved_arguments: t.resolved_arguments ?? t.arguments,
+            delegates_to: t.delegates_to,
+            rows: t.row_count,
+            truncated: t.truncated,
+            duration_ms: t.duration_ms,
+            error: t.error,
+          }))}
+        />
+      ) : (
+        message.role === 'user' && <UserMessage>{message.content}</UserMessage>
       )}
     </>
   )

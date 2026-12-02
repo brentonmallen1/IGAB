@@ -5,13 +5,16 @@ import { useIsMobile, useIsTouch } from '../../../hooks/useMediaQuery'
 import { useAppStore } from '../../../stores/appStore'
 import { useUIStore } from '../../../stores/uiStore'
 import { useAIStatus } from '../../../api/ai'
-import { useConversation } from '../../../api/aiChat'
+import { useConversation, useSummariseConversation } from '../../../api/aiChat'
+import { apiErrorMessage } from '../../../api/client'
 import { BottomSheet } from '../../common/BottomSheet/BottomSheet'
 import { useChatStream } from './useChatStream'
 import { describePage } from './pageContext'
 import { AnswerCard } from './AnswerCard'
 import { ChatTranscript, UserMessage } from './ChatTranscript'
+import { FillMeter } from './FillMeter'
 import { ModelPicker } from './ModelPicker'
+import { chatFill } from './chatFill'
 import { effectiveModel, modelToSend } from './chatModel'
 import { STANDING_NOTE } from './standingNote'
 import { isAtBottom } from './stickToBottom'
@@ -46,6 +49,8 @@ export function ChatThread({
   const setTabModel = useUIStore((s) => s.setChatTabModel)
   const setAnswering = useUIStore((s) => s.setChatTabAnswering)
   const collapseAnswers = useUIStore((s) => s.collapseAnswers)
+  const newTab = useUIStore((s) => s.newChatTab)
+  const summarise = useSummariseConversation(budgetId)
   const selectedMonth = useAppStore((s) => s.selectedMonth)
   const { pathname } = useLocation()
   const isTouch = useIsTouch()
@@ -125,6 +130,27 @@ export function ChatThread({
   // the refetch lands it is in both places. Draw it once.
   const questionInHistory = history.some((m) => m.role === 'user' && m.content === turn.question)
 
+  // The answer that just arrived until it has landed, the stored reading
+  // after — which is also what a requested summary brings down.
+  const fill = chatFill({
+    live:
+      landed || !turn.usage
+        ? null
+        : { tokens: turn.usage.contextTokens, window: turn.usage.window },
+    stored: conversation
+      ? { tokens: conversation.context_tokens, window: conversation.context_window }
+      : null,
+    nearlyFullAt: conversation?.nearly_full_at,
+  })
+  const canSummarise = Boolean(tab.conversationId) && !turn.streaming && !summarise.isPending
+  const summariseError = apiErrorMessage(
+    summarise.error,
+    'This chat could not be summarised. Nothing was changed.'
+  )
+  const summariseNow = () => {
+    if (tab.conversationId) summarise.mutate(tab.conversationId)
+  }
+
   function sendButton() {
     return turn.streaming ? (
       <button
@@ -189,7 +215,10 @@ export function ChatThread({
           </div>
         )}
 
-        <ChatTranscript messages={history} />
+        <ChatTranscript
+          messages={history}
+          summarisedThrough={conversation?.summarised_through_message_id}
+        />
 
         {showPending && (
           <>
@@ -202,6 +231,7 @@ export function ChatThread({
               tools={turn.tools}
               grounding={turn.grounding}
               live={turn.streaming}
+              working={turn.summarising ? 'Summarising earlier messages…' : null}
             >
               {turn.error && (
                 <div className="chat-msg__error">
@@ -227,6 +257,26 @@ export function ChatThread({
         <div ref={bottom} />
       </div>
 
+      {/* Said once the chat is nearly full, with both ways out. Desktop only:
+          a phone has the same in its options sheet, flagged by a dot. */}
+      {!isMobile && fill?.tone === 'warn' && (
+        <div className="chat-full" role="status">
+          <p>
+            This chat is nearly full. Older messages are summarised automatically so it can keep
+            going, but detail from early on may be lost.
+          </p>
+          <div className="chat-full__actions">
+            <button type="button" onClick={summariseNow} disabled={!canSummarise}>
+              {summarise.isPending ? 'Summarising…' : 'Summarise now'}
+            </button>
+            <button type="button" onClick={newTab}>
+              Start a new chat
+            </button>
+          </div>
+          {summarise.isError && <p className="chat-full__error">{summariseError}</p>}
+        </div>
+      )}
+
       <form className={`chat-composer ${isMobile ? 'chat-composer--phone' : ''}`} onSubmit={submit}>
         {/* A phone has one row to spare above the keyboard, so everything
             that is not typing or sending waits behind this button. */}
@@ -235,9 +285,14 @@ export function ChatThread({
             type="button"
             className="chat-composer__options"
             onClick={() => setOptionsOpen(true)}
-            aria-label="Chat options: the model, and what the assistant may do"
+            aria-label={
+              fill?.tone === 'warn'
+                ? 'Chat options. This chat is nearly full.'
+                : 'Chat options: the model, and what the assistant may do'
+            }
           >
             <SlidersHorizontal size={18} />
+            {fill?.tone === 'warn' && <span className="chat-composer__flag" aria-hidden />}
           </button>
         )}
         <div className="chat-composer__box">
@@ -260,6 +315,7 @@ export function ChatThread({
           {!isMobile && (
             <div className="chat-composer__row">
               <ModelPicker value={model} onChange={(m) => setTabModel(tab.key, m)} />
+              {fill && <FillMeter fill={fill} />}
               <span className="chat-composer__gap" />
               {sendButton()}
             </div>
@@ -287,6 +343,23 @@ export function ChatThread({
                 onChange={(m) => setTabModel(tab.key, m)}
               />
             </label>
+            {fill && (
+              <div className="chat-options__row chat-options__row--stack">
+                <div className="chat-options__split">
+                  <span>How full this chat is</span>
+                  <FillMeter fill={fill} />
+                </div>
+                <span className="chat-options__hint">
+                  Older messages are summarised automatically when it fills up.
+                </span>
+                <div className="chat-full__actions">
+                  <button type="button" onClick={summariseNow} disabled={!canSummarise}>
+                    {summarise.isPending ? 'Summarising…' : 'Summarise now'}
+                  </button>
+                </div>
+                {summarise.isError && <p className="chat-full__error">{summariseError}</p>}
+              </div>
+            )}
             <div className="chat-options__row">
               <span>
                 What it may do

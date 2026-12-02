@@ -24,7 +24,15 @@ export interface PendingTurn {
   model: string | null
   /** Tool calls in flight or finished, in order. */
   tools: ToolCallEvent[]
-  usage: { prompt: number | null; eval: number | null } | null
+  usage: {
+    prompt: number | null
+    eval: number | null
+    /** The fill reading for this answer, as the server measured it. */
+    contextTokens: number | null
+    window: number | null
+  } | null
+  /** Older messages are being summarised before the answer starts. */
+  summarising: boolean
   /** Whether the figures in the answer came from the budget. */
   grounding: Grounding | null
   error: string | null
@@ -50,6 +58,7 @@ const EMPTY: PendingTurn = {
   model: null,
   tools: [],
   usage: null,
+  summarising: false,
   grounding: null,
   error: null,
   toolsAvailable: true,
@@ -90,7 +99,19 @@ export function applyEvent(turn: PendingTurn, event: ChatStreamEvent): PendingTu
     case 'tool_result':
       return { ...turn, tools: withResult(turn.tools, event.result) }
     case 'usage':
-      return { ...turn, usage: { prompt: event.prompt_tokens, eval: event.eval_tokens } }
+      return {
+        ...turn,
+        usage: {
+          prompt: event.prompt_tokens,
+          eval: event.eval_tokens,
+          contextTokens: event.context_tokens,
+          window: event.window,
+        },
+      }
+    case 'summarising':
+      return { ...turn, summarising: true }
+    case 'summarised':
+      return { ...turn, summarising: false }
     case 'grounding':
       return { ...turn, grounding: event.grounding }
     case 'error':

@@ -518,3 +518,270 @@ class TestThinkingTime:
         conversation_id = dict(events)["start"]["conversation_id"]
         detail = await api_client.get(f"/api/v1/{budget.id}/ai/conversations/{conversation_id}")
         assert detail.json()["messages"][-1]["thinking_ms"] is None
+
+
+def _recording_model(monkeypatch, *, summary: str | Exception = "SUMMARY: asked about groceries."):
+    """A fake transport that records what the model was sent, for both the
+    chat rounds and the summarising call."""
+    from igab.integrations.ollama.client import OllamaClient
+
+    seen: dict[str, list] = {"chat": [], "summarise": []}
+
+    async def fake_chat_stream(self, messages, **kwargs):
+        seen["chat"].append(list(messages))
+        yield "content", "ok"
+        self.last_meta = {"prompt_eval_count": 3000, "eval_count": 96}
+        yield "message", {"role": "assistant", "content": "ok"}
+
+    async def fake_generate(self, prompt, **kwargs):
+        seen["summarise"].append({"prompt": prompt, **kwargs})
+        if isinstance(summary, Exception):
+            raise summary
+        self.last_meta = {"prompt_eval_count": 50, "eval_count": 20}
+        return summary
+
+    async def fake_caps(self, model=None):
+        return ["completion"]
+
+    monkeypatch.setattr(OllamaClient, "chat_stream", fake_chat_stream)
+    monkeypatch.setattr(OllamaClient, "generate", fake_generate)
+    monkeypatch.setattr(OllamaClient, "capabilities", fake_caps)
+    return seen
+
+
+#: About 1,200 tokens by the estimate. Two of these do not fit the 1,638
+#: tokens of history a 4,096-token window allows; one does.
+_LONG = "Groceries question. " + "x" * 3_580
+
+
+async def _small_window(api_client) -> None:
+    await _enable_ai(api_client)
+    await api_client.put("/api/v1/settings/ai_chat_num_ctx", json={"value": "4096"})
+
+
+class TestHistorySizedToTheWindow:
+    async def test_a_short_chat_is_sent_whole_and_never_summarised(
+        self, api_client, db_session, monkeypatch
+    ):
+        await _small_window(api_client)
+        budget = await _budget(api_client, db_session)
+        seen = _recording_model(monkeypatch)
+        TestTheStreamsOwnSession._own_session(monkeypatch, db_session)
+
+        first = await api_client.post(f"/api/v1/{budget.id}/ai/chat", json={"message": "one"})
+        cid = dict(_events(first.text))["start"]["conversation_id"]
+        second = await api_client.post(
+            f"/api/v1/{budget.id}/ai/chat", json={"message": "two", "conversation_id": cid}
+        )
+        assert "summarising" not in dict(_events(second.text))
+        assert seen["summarise"] == []
+        said = [m["content"] for m in seen["chat"][-1] if m["role"] != "system"]
+        assert said == ["one", "ok", "two"]
+
+    async def test_more_than_twenty_short_messages_are_all_sent(
+        self, api_client, db_session, monkeypatch
+    ):
+        """The old rule was a count. Twenty one-liners used a sliver of the
+        window and the twenty-first pushed the first out anyway."""
+        await _enable_ai(api_client)
+        budget = await _budget(api_client, db_session)
+        seen = _recording_model(monkeypatch)
+        TestTheStreamsOwnSession._own_session(monkeypatch, db_session)
+        cid = None
+        for i in range(12):
+            body = {"message": f"q{i}"} | ({"conversation_id": cid} if cid else {})
+            response = await api_client.post(f"/api/v1/{budget.id}/ai/chat", json=body)
+            cid = dict(_events(response.text))["start"]["conversation_id"]
+        said = [m["content"] for m in seen["chat"][-1] if m["role"] != "system"]
+        assert len(said) == 23 and said[0] == "q0"
+
+    async def test_what_no_longer_fits_is_summarised_and_the_rest_sent(
+        self, api_client, db_session, monkeypatch
+    ):
+        await _small_window(api_client)
+        budget = await _budget(api_client, db_session)
+        seen = _recording_model(monkeypatch)
+        TestTheStreamsOwnSession._own_session(monkeypatch, db_session)
+
+        first = await api_client.post(f"/api/v1/{budget.id}/ai/chat", json={"message": _LONG})
+        cid = dict(_events(first.text))["start"]["conversation_id"]
+        second = await api_client.post(
+            f"/api/v1/{budget.id}/ai/chat",
+            json={"message": _LONG + " again", "conversation_id": cid},
+        )
+        names = [name for name, _ in _events(second.text)]
+        # Announced before it runs, and before the answer.
+        assert names.index("summarising") < names.index("summarised") < names.index("token")
+        assert dict(_events(second.text))["summarised"] == {"ok": True}
+
+        # One quick call: never thinking, capped, and given the old message.
+        (call,) = seen["summarise"]
+        assert call["think"] is None  # this fake model does not advertise thinking
+        assert call["options"]["num_predict"] == 500 and call["options"]["temperature"] == 0
+        assert "Groceries question." in call["prompt"]
+
+        # The model got the summary in place of the first message.
+        sent = seen["chat"][-1]
+        assert [m["role"] for m in sent] == ["system", "system", "assistant", "user"]
+        assert "SUMMARY: asked about groceries." in sent[1]["content"]
+        assert sent[-1]["content"].endswith(" again")
+
+        # Stored, pointing at the message it covers; nothing was deleted.
+        detail = (await api_client.get(f"/api/v1/{budget.id}/ai/conversations/{cid}")).json()
+        assert detail["summarised_through_message_id"] == detail["messages"][0]["id"]
+        assert len(detail["messages"]) == 4
+
+    async def test_a_summarised_span_is_not_summarised_again(
+        self, api_client, db_session, monkeypatch
+    ):
+        await _small_window(api_client)
+        budget = await _budget(api_client, db_session)
+        seen = _recording_model(monkeypatch)
+        TestTheStreamsOwnSession._own_session(monkeypatch, db_session)
+        first = await api_client.post(f"/api/v1/{budget.id}/ai/chat", json={"message": _LONG})
+        cid = dict(_events(first.text))["start"]["conversation_id"]
+        for text in (_LONG, "short follow-up"):
+            await api_client.post(
+                f"/api/v1/{budget.id}/ai/chat", json={"message": text, "conversation_id": cid}
+            )
+        assert len(seen["summarise"]) == 1
+        assert "SUMMARY" in seen["chat"][-1][1]["content"]
+
+    async def test_a_later_summary_folds_the_earlier_one_in(
+        self, api_client, db_session, monkeypatch
+    ):
+        await _small_window(api_client)
+        budget = await _budget(api_client, db_session)
+        seen = _recording_model(monkeypatch)
+        TestTheStreamsOwnSession._own_session(monkeypatch, db_session)
+        cid = None
+        for _ in range(3):
+            body = {"message": _LONG} | ({"conversation_id": cid} if cid else {})
+            response = await api_client.post(f"/api/v1/{budget.id}/ai/chat", json=body)
+            cid = dict(_events(response.text))["start"]["conversation_id"]
+        assert len(seen["summarise"]) == 2
+        assert "SUMMARY: asked about groceries." in seen["summarise"][1]["prompt"]
+
+    async def test_a_failed_summary_does_not_fail_the_turn(
+        self, api_client, db_session, monkeypatch
+    ):
+        """The answer still comes; the old messages are simply not sent this
+        time, and nothing is stored, so the next message tries again."""
+        await _small_window(api_client)
+        budget = await _budget(api_client, db_session)
+        seen = _recording_model(monkeypatch, summary=RuntimeError("model fell over"))
+        TestTheStreamsOwnSession._own_session(monkeypatch, db_session)
+        first = await api_client.post(f"/api/v1/{budget.id}/ai/chat", json={"message": _LONG})
+        cid = dict(_events(first.text))["start"]["conversation_id"]
+        second = await api_client.post(
+            f"/api/v1/{budget.id}/ai/chat", json={"message": _LONG, "conversation_id": cid}
+        )
+        events = dict(_events(second.text))
+        assert events["summarised"] == {"ok": False}
+        assert "error" not in events and events["done"]["message_id"] is not None
+        assert [m["role"] for m in seen["chat"][-1]] == ["system", "assistant", "user"]
+        detail = (await api_client.get(f"/api/v1/{budget.id}/ai/conversations/{cid}")).json()
+        assert detail["summarised_through_message_id"] is None
+
+
+class TestHowFullTheChatIs:
+    async def test_it_is_streamed_with_its_window_and_stored(
+        self, api_client, db_session, monkeypatch
+    ):
+        await _small_window(api_client)
+        budget = await _budget(api_client, db_session)
+        _recording_model(monkeypatch)
+        TestTheStreamsOwnSession._own_session(monkeypatch, db_session)
+        response = await api_client.post(f"/api/v1/{budget.id}/ai/chat", json={"message": "hi"})
+        events = dict(_events(response.text))
+        assert events["usage"] == {
+            "prompt_tokens": 3000,
+            "eval_tokens": 96,
+            "window": 4096,
+            "context_tokens": 3096,
+        }
+        cid = events["start"]["conversation_id"]
+
+        detail = (await api_client.get(f"/api/v1/{budget.id}/ai/conversations/{cid}")).json()
+        # Everything it was sent plus what it wrote, over the window it ran in.
+        assert (detail["context_tokens"], detail["context_window"]) == (3096, 4096)
+        assert detail["nearly_full_at"] == 0.8
+        listed = (await api_client.get(f"/api/v1/{budget.id}/ai/conversations")).json()[0]
+        assert (listed["context_tokens"], listed["context_window"]) == (3096, 4096)
+        assert listed["nearly_full_at"] == 0.8
+
+    async def test_a_chat_with_no_answer_yet_is_unmeasured(self, api_client, db_session):
+        await _enable_ai(api_client)
+        budget = await _budget(api_client, db_session)
+        conversation = AIConversation(budget_id=budget.id, title="empty")
+        db_session.add(conversation)
+        await db_session.flush()
+        detail = (
+            await api_client.get(f"/api/v1/{budget.id}/ai/conversations/{conversation.id}")
+        ).json()
+        assert detail["context_tokens"] is None and detail["context_window"] is None
+
+
+class TestSummariseNow:
+    async def _chat(self, api_client, db_session, monkeypatch, messages: int, **model):
+        await _enable_ai(api_client)
+        budget = await _budget(api_client, db_session)
+        seen = _recording_model(monkeypatch, **model)
+        TestTheStreamsOwnSession._own_session(monkeypatch, db_session)
+        cid = None
+        for i in range(messages):
+            body = {"message": f"question {i}"} | ({"conversation_id": cid} if cid else {})
+            response = await api_client.post(f"/api/v1/{budget.id}/ai/chat", json=body)
+            cid = dict(_events(response.text))["start"]["conversation_id"]
+        return budget, cid, seen
+
+    async def test_it_keeps_the_last_exchange_and_summarises_the_rest(
+        self, api_client, db_session, monkeypatch
+    ):
+        budget, cid, seen = await self._chat(api_client, db_session, monkeypatch, 3)
+        response = await api_client.post(f"/api/v1/{budget.id}/ai/conversations/{cid}/summarise")
+        assert response.status_code == 200
+        detail = response.json()
+        # Six messages; the summary covers the first four.
+        assert detail["summarised_through_message_id"] == detail["messages"][3]["id"]
+        assert "question 0" in seen["summarise"][0]["prompt"]
+        assert "question 2" not in seen["summarise"][0]["prompt"]
+        # The meter comes down at once rather than waiting for the next answer.
+        assert detail["context_tokens"] < 3096
+
+        await api_client.post(
+            f"/api/v1/{budget.id}/ai/chat", json={"message": "next", "conversation_id": cid}
+        )
+        sent = [m["content"] for m in seen["chat"][-1][1:]]
+        assert "SUMMARY" in sent[0] and sent[1:] == ["question 2", "ok", "next"]
+
+    async def test_a_chat_with_one_exchange_has_nothing_to_summarise(
+        self, api_client, db_session, monkeypatch
+    ):
+        budget, cid, seen = await self._chat(api_client, db_session, monkeypatch, 1)
+        response = await api_client.post(f"/api/v1/{budget.id}/ai/conversations/{cid}/summarise")
+        assert response.status_code == 200
+        assert response.json()["summarised_through_message_id"] is None
+        assert seen["summarise"] == []
+
+    async def test_a_failure_changes_nothing_and_says_so(self, api_client, db_session, monkeypatch):
+        budget, cid, _ = await self._chat(
+            api_client, db_session, monkeypatch, 3, summary=RuntimeError("model fell over")
+        )
+        response = await api_client.post(f"/api/v1/{budget.id}/ai/conversations/{cid}/summarise")
+        assert response.status_code == 502
+        assert "Nothing was changed" in response.json()["detail"]
+        detail = (await api_client.get(f"/api/v1/{budget.id}/ai/conversations/{cid}")).json()
+        assert detail["summarised_through_message_id"] is None
+
+    async def test_another_budgets_chat_is_not_found(self, api_client, db_session, monkeypatch):
+        budget, cid, _ = await self._chat(api_client, db_session, monkeypatch, 3)
+        response = await api_client.post(f"/api/v1/{uuid.uuid4()}/ai/conversations/{cid}/summarise")
+        assert response.status_code in (403, 404)
+
+    async def test_it_is_refused_when_ai_is_off(self, api_client, db_session):
+        budget = await _budget(api_client, db_session)
+        response = await api_client.post(
+            f"/api/v1/{budget.id}/ai/conversations/{uuid.uuid4()}/summarise"
+        )
+        assert response.status_code == 403
