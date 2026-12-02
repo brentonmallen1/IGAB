@@ -1,3 +1,4 @@
+import { MyAccountSettings } from '../../components/settings/MyAccountSettings'
 import { userLabel } from '../../utils/userLabel'
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
@@ -707,6 +708,7 @@ export function SettingsPage() {
               </div>
             </div>
           </div>
+          <MyAccountSettings />
           <ChangePasswordRow />
           <div className="settings-row">
             <div className="settings-row__label">Sign out</div>

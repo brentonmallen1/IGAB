@@ -25,8 +25,20 @@ class UserResponse(ApiModel):
     email: str
     display_name: str | None
     is_admin: bool
+    #: How direct the assistant is with them about a purchase: the tone in
+    #: force, never null — an unset one is served as the default, so the
+    #: settings page has no default of its own.
+    coach_tone: str
+    #: Every tone there is, in order from kindest to most direct.
+    coach_tones: list[str]
 
-    model_config = {"from_attributes": True}
+
+class MeUpdateRequest(ApiModel):
+    """What a person may change about their own account."""
+
+    #: What they are called, here and by the assistant. Blank clears it.
+    display_name: str | None = Field(default=None, max_length=100)
+    coach_tone: str | None = None
 
 
 class ChangePasswordRequest(ApiModel):

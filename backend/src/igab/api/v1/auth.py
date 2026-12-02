@@ -2,15 +2,18 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
+from igab.ai import coach
 from igab.api.route import CommitRoute
 from igab.api.v1.schemas.auth import (
     ChangePasswordRequest,
     LoginRequest,
+    MeUpdateRequest,
     RefreshRequest,
     TokenResponse,
     UserResponse,
 )
-from igab.dependencies import CurrentUser, get_auth_service
+from igab.db.models import User
+from igab.dependencies import CurrentUser, SessionDep, get_auth_service
 from igab.domain.exceptions import AuthenticationError
 from igab.services.auth_service import AuthService
 
@@ -41,9 +44,48 @@ async def refresh(
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(e)) from e
 
 
+def _me(user: User) -> UserResponse:
+    return UserResponse(
+        id=user.id,
+        email=user.email,
+        display_name=user.display_name,
+        is_admin=user.is_admin,
+        coach_tone=user.coach_tone if user.coach_tone in coach.TONES else coach.DEFAULT_TONE,
+        coach_tones=list(coach.TONES),
+    )
+
+
 @router.get("/me", response_model=UserResponse)
 async def me(current_user: CurrentUser) -> UserResponse:
-    return UserResponse.model_validate(current_user)
+    return _me(current_user)
+
+
+@router.patch("/me", response_model=UserResponse)
+async def update_me(
+    body: MeUpdateRequest, current_user: CurrentUser, session: SessionDep
+) -> UserResponse:
+    """Change what is one's own to change: the name one goes by, and how
+    direct the assistant is about a purchase.
+
+    Open to everyone for their own account. The admin-only user endpoints
+    stay the way to change someone else's, or anything about access.
+    """
+    # The request's own copy of the row: `current_user` may have been loaded
+    # by another session, and a change to it would not be written.
+    user = await session.get(User, current_user.id)
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+    if "display_name" in body.model_fields_set:
+        user.display_name = (body.display_name or "").strip() or None
+    if body.coach_tone is not None:
+        if body.coach_tone not in coach.TONES:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail=f"coach_tone must be one of: {', '.join(coach.TONES)}",
+            )
+        user.coach_tone = body.coach_tone
+    await session.flush()
+    return _me(user)
 
 
 @router.post("/change-password", status_code=status.HTTP_204_NO_CONTENT)
