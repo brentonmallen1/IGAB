@@ -10,6 +10,9 @@ export interface ManagedUser {
   is_active: boolean
   /** Credential owned by ADMIN_PASSWORD — no in-app reset/deactivate. */
   is_env_admin: boolean
+  /** Whether you may grant or remove this account's admin rights. The
+   *  server's verdict (`users.admin_rights_locked`), never worked out here. */
+  can_change_admin: boolean
 }
 
 export function useUsers() {

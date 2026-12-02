@@ -1,3 +1,4 @@
+import { userLabel } from '../../utils/userLabel'
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import toast from 'react-hot-toast'
@@ -259,7 +260,7 @@ export function SettingsPage() {
   const hints: Partial<Record<SettingsSectionId, ReactNode>> = {
     appearance: getPaletteForTheme(theme).label,
     display: BUDGET_COLOR_MODE_COPY[budgetColors].label,
-    account: me?.display_name || me?.email,
+    account: me && userLabel(me),
     budget: currentBudget?.name,
     accounts: openAccounts,
     tags: tags?.length,

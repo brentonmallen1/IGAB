@@ -1,3 +1,4 @@
+import { userLabel } from '../../../utils/userLabel'
 import { useState } from 'react'
 import { KeyRound, ShieldCheck, ShieldOff, UserPlus, UserX } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -47,7 +48,7 @@ export function UsersPanel() {
   async function handleToggleActive(user: ManagedUser) {
     if (user.is_active) {
       const ok = await confirmAsync({
-        title: `Deactivate ${user.display_name || user.email}?`,
+        title: `Deactivate ${userLabel(user)}?`,
         message:
           'They will be signed out and unable to log in until reactivated. ' +
           'Their budgets and history are kept.',
@@ -64,7 +65,7 @@ export function UsersPanel() {
   }
 
   async function handleToggleAdmin(user: ManagedUser) {
-    const who = user.display_name || user.email
+    const who = userLabel(user)
     const ok = await confirmAsync(
       user.is_admin
         ? {
@@ -103,7 +104,7 @@ export function UsersPanel() {
           >
             <div className="users-panel__identity">
               <span className="users-panel__name">
-                {u.display_name || u.email}
+                {userLabel(u)}
                 {u.is_admin && (
                   <span className="users-panel__chip" title="Administrator">
                     <ShieldCheck size={11} /> admin
@@ -134,9 +135,8 @@ export function UsersPanel() {
                   Reset password
                 </button>
               )}
-              {/* Never your own rights, and never the bootstrap admin's: the
-                  server refuses both, so neither is offered. */}
-              {u.id !== me?.id && !u.is_env_admin && u.is_active && (
+              {/* Offered exactly where the server will accept it. */}
+              {u.can_change_admin && (
                 <button className="users-panel__btn" onClick={() => void handleToggleAdmin(u)}>
                   {u.is_admin ? <ShieldOff size={13} /> : <ShieldCheck size={13} />}
                   {u.is_admin ? 'Remove admin' : 'Make admin'}
@@ -269,8 +269,8 @@ function ResetPasswordDialog({
         }}
       >
         <p className="users-panel__dialog-desc">
-          Set a new password for <strong>{user.display_name || user.email}</strong>. Tell them
-          out-of-band; they can change it themselves afterwards in Settings → Account.
+          Set a new password for <strong>{userLabel(user)}</strong>. Tell them out-of-band; they can
+          change it themselves afterwards in Settings → Account.
         </p>
         <label className="dialog-form__field">
           <span>New password</span>

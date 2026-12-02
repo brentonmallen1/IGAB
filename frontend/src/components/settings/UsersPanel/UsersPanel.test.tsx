@@ -16,6 +16,7 @@ const USERS: ManagedUser[] = [
     is_admin: true,
     is_active: true,
     is_env_admin: true,
+    can_change_admin: false,
   },
   {
     id: 'u-partner',
@@ -24,6 +25,7 @@ const USERS: ManagedUser[] = [
     is_admin: false,
     is_active: true,
     is_env_admin: false,
+    can_change_admin: true,
   },
   {
     id: 'u-old',
@@ -32,6 +34,7 @@ const USERS: ManagedUser[] = [
     is_admin: false,
     is_active: false,
     is_env_admin: false,
+    can_change_admin: false,
   },
 ]
 
@@ -72,9 +75,9 @@ describe('UsersPanel', () => {
       confirm.mockResolvedValue(true)
     })
 
-    it('is offered only for another active person who is not the bootstrap admin', () => {
+    it('is offered exactly where the server says it may be changed', () => {
       render(<UsersPanel />)
-      // Not the admin (me, and env-managed), not the deactivated account.
+      // The server's verdict: not me, not the env admin, not the deactivated.
       expect(screen.getAllByRole('button', { name: /make admin|remove admin/i })).toHaveLength(1)
     })
 

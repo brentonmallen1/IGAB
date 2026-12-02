@@ -23,6 +23,7 @@ vi.mock('../../../api/accounts', () => ({ useAccounts: () => ({ data: [] }) }))
 vi.mock('../../../api/categories', () => ({ useCategories: () => ({ data: [] }) }))
 vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn() }))
 
+import { BottomSheet } from '../../common/BottomSheet/BottomSheet'
 import { Dialog } from '../../common/Dialog/Dialog'
 import { TransactionsPeekModal } from './TransactionsPeekModal'
 
@@ -61,6 +62,27 @@ describe('a peek raised from inside a dialog', () => {
     // Same --z-overlay by design; DOM order is what decides, and the peek
     // opened second so it must be second.
     expect(found[found.length - 1].querySelector('.category-txns')).not.toBeNull()
+  })
+
+  it("lands over the phone's category sheet, which is where it is opened from", () => {
+    // The sheet's Spending line and the selection bar both raise the peek
+    // while the sheet is up. A sheet is its own layer, not an `.overlay`, at
+    // the same --z-overlay — so here too the later node is the one on top.
+    render(
+      <>
+        <BottomSheet open onClose={vi.fn()} title="Dining" historyKey="inspector">
+          <p>Spending this month</p>
+        </BottomSheet>
+        <TransactionsPeekModal budgetId="b1" scope={SCOPE} onClose={vi.fn()} />
+      </>
+    )
+    const sheet = document.body.querySelector('.bottom-sheet-layer')
+    const peek = document.body.querySelector('.category-txns')?.closest('.overlay')
+    expect(sheet).not.toBeNull()
+    expect(peek).not.toBeNull()
+    expect(sheet!.compareDocumentPosition(peek!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // And the sheet is still there underneath to come back to.
+    expect(screen.getByText('Spending this month')).toBeInTheDocument()
   })
 
   it('leaves the dialog behind it mounted when it closes', () => {

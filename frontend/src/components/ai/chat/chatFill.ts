@@ -1,10 +1,10 @@
 /**
  * How full a chat is, for the meter.
  *
- * Every input is served: the model's own token count, the window it ran in,
- * and the share at which the chat counts as nearly full. This only divides
- * and picks words, so the panel cannot disagree with the server about when a
- * chat will be summarised.
+ * The server measures the reading and decides whether it is nearly full —
+ * that verdict is also what makes it summarise on the next turn
+ * (`ai/history.py`). This picks which reading to show and the words for it,
+ * and holds no threshold of its own.
  */
 
 export type FillTone = 'ok' | 'warn'
@@ -16,9 +16,10 @@ export interface ChatFill {
   label: string
 }
 
-interface Measured {
-  tokens: number | null | undefined
-  window: number | null | undefined
+/** A served reading: the share of the window in use, and the verdict. */
+export interface FillReading {
+  fill: number | null
+  nearlyFull: boolean
 }
 
 /**
@@ -27,14 +28,11 @@ interface Measured {
  * was — a new chat has no meter, not an empty one.
  */
 export function chatFill(input: {
-  live: Measured | null
-  stored: Measured | null
-  nearlyFullAt: number | null | undefined
+  live: FillReading | null
+  stored: FillReading | null
 }): ChatFill | null {
-  const source = [input.live, input.stored].find((m) => m && m.tokens && m.window)
-  if (!source || !source.tokens || !source.window) return null
-  const share = Math.min(1, source.tokens / source.window)
-  const percent = Math.round(share * 100)
-  const warn = input.nearlyFullAt != null && share >= input.nearlyFullAt
-  return { percent, tone: warn ? 'warn' : 'ok', label: `${percent}% full` }
+  const source = [input.live, input.stored].find((r) => r && r.fill !== null)
+  if (!source || source.fill === null) return null
+  const percent = Math.round(source.fill * 100)
+  return { percent, tone: source.nearlyFull ? 'warn' : 'ok', label: `${percent}% full` }
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PayeeWithCount } from '../../api/payees'
-import { deleteWarning, isUnusedPayee, sortPayees } from './payeeUsage'
+import { deleteWarning, isUnusedPayee, selectionAfterDelete, sortPayees } from './payeeUsage'
 
 function payee(name: string, over: Partial<PayeeWithCount> = {}): PayeeWithCount {
   return {
@@ -88,6 +88,11 @@ describe('deleteWarning', () => {
     expect(deleteWarning([payee('A'), payee('B')])).toBe('Nothing uses them.')
   })
 
+  it('says "it" of a single payee', () => {
+    // The page used to patch this in by string replace.
+    expect(deleteWarning([payee('A')])).toBe('Nothing uses it.')
+  })
+
   it('counts the transactions that lose their payee', () => {
     expect(deleteWarning([payee('A', { transaction_count: 1 })])).toBe(
       '1 transaction will have no payee.'
@@ -101,5 +106,24 @@ describe('deleteWarning', () => {
     expect(deleteWarning([payee('A', { transaction_count: 2, scheduled_count: 1 })])).toBe(
       '2 transactions and 1 scheduled transaction will have no payee.'
     )
+  })
+})
+
+describe('selectionAfterDelete', () => {
+  it('drops exactly what was deleted', () => {
+    expect(selectionAfterDelete(new Set(['a', 'b', 'c']), ['b'])).toEqual(['a', 'c'])
+  })
+
+  it('leaves the selection alone when a row outside it was deleted', () => {
+    expect(selectionAfterDelete(new Set(['a', 'b']), ['z'])).toEqual(['a', 'b'])
+  })
+
+  it('keeps a payee the server refused to delete', () => {
+    // Asked for a, b and a transfer payee; only a and b went.
+    expect(selectionAfterDelete(new Set(['a', 'b', 'transfer']), ['a', 'b'])).toEqual(['transfer'])
+  })
+
+  it('is empty once everything selected is gone', () => {
+    expect(selectionAfterDelete(new Set(['a']), ['a'])).toEqual([])
   })
 })

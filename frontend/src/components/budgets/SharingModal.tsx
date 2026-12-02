@@ -1,3 +1,4 @@
+import { userLabel } from '../../utils/userLabel'
 import { useState } from 'react'
 import { ShieldCheck, UserMinus, UserPlus } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -84,7 +85,7 @@ export function SharingModal({
         ) : (
           <div className="sharing-modal__members">
             {members.map((m) => {
-              const label = m.display_name || m.email
+              const label = userLabel(m)
               const canRemove = isOwner || m.user_id === me?.id
               return (
                 <div key={m.user_id} className="sharing-modal__member">

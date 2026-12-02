@@ -224,7 +224,7 @@ async def _system_prompt(
 
 async def _prepare_turn(
     system: dict, tool_ctx: ToolContext, result_max_chars: int, asker: str
-) -> list[dict]:
+) -> list[list[float]]:
     """Settle what the turn needs before the model is called: size the
     lookups' results to the window, and append this month's snapshot to the
     system message. Returns the snapshot's figures, as a source for the

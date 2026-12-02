@@ -1,3 +1,4 @@
+import { userLabel } from '../../utils/userLabel'
 import { useRef, useState } from 'react'
 import { Surface } from '../../components/common/Surface'
 import { Link, useNavigate } from 'react-router-dom'
@@ -323,9 +324,7 @@ export function BudgetSelectorPage() {
       <div className="budget-selector__header">
         <div className="budget-selector__logo">IGAB</div>
         <div className="budget-selector__tagline">I've Got A Budget</div>
-        {me && (
-          <div className="budget-selector__whoami">Signed in as {me.display_name || me.email}</div>
-        )}
+        {me && <div className="budget-selector__whoami">Signed in as {userLabel(me)}</div>}
         <div className="budget-selector__links">
           {/* System is where server backups, restore, updates and users live —
               reachable from here because this is the page you land on when

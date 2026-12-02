@@ -1,4 +1,4 @@
-import { Fragment } from 'react'
+import { Fragment, useId, useState } from 'react'
 import type { ChatMessage } from '../../../api/aiChat'
 import { useCurrentUser } from '../../../api/auth'
 import { AnswerCard } from './AnswerCard'
@@ -28,10 +28,13 @@ export function UserMessage({ children, who = 'You' }: { children: string; who?:
 export function ChatTranscript({
   messages,
   summarisedThrough = null,
+  summary = null,
 }: {
   messages: ChatMessage[]
   /** The last message the running summary covers, when there is one. */
   summarisedThrough?: string | null
+  /** That summary, to show on request. */
+  summary?: string | null
 }) {
   const meId = useCurrentUser().data?.id
   return (
@@ -42,13 +45,41 @@ export function ChatTranscript({
           {/* Everything above this line is still here to read; the assistant
               now works from a summary of it. Saying where that starts is what
               makes "it forgot what I said earlier" explicable. */}
-          {message.id === summarisedThrough && (
-            <div className="chat-divider" role="separator">
-              <span>The assistant works from a summary of everything above</span>
-            </div>
-          )}
+          {message.id === summarisedThrough && <SummaryDivider summary={summary} />}
         </Fragment>
       ))}
+    </>
+  )
+}
+
+/**
+ * Where the summary starts, and the summary itself on request. "It forgot
+ * what I said earlier" is only checkable if what it was left with can be read.
+ */
+function SummaryDivider({ summary }: { summary: string | null }) {
+  const [shown, setShown] = useState(false)
+  const id = useId()
+  return (
+    <>
+      <div className="chat-divider" role="separator">
+        <span>The assistant works from a summary of everything above</span>
+        {summary && (
+          <button
+            type="button"
+            className="chat-divider__show"
+            onClick={() => setShown((s) => !s)}
+            aria-expanded={shown}
+            aria-controls={id}
+          >
+            {shown ? 'Hide' : 'Show'}
+          </button>
+        )}
+      </div>
+      {summary && shown && (
+        <p id={id} className="chat-divider__summary">
+          {summary}
+        </p>
+      )}
     </>
   )
 }

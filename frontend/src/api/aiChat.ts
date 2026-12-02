@@ -13,13 +13,11 @@ export interface Conversation {
   user_name: string | null
   /** The model this chat picked for itself; null follows the default. */
   model: string | null
-  /** The model's token count for the last round trip, and the window it ran
-   *  in. Null until an answer has been measured. See chatFill.ts. */
-  context_tokens: number | null
-  context_window: number | null
-  /** The share of the window at which the chat counts as nearly full. The
-   *  server's number (`ai/history.py`), never restated here. */
-  nearly_full_at: number
+  /** How full the chat is, 0–1, as the server measured it, and its verdict
+   *  on whether that is nearly full. Null until an answer has been measured.
+   *  See chatFill.ts. */
+  fill: number | null
+  nearly_full: boolean
 }
 
 export interface ChatMessage {
@@ -61,6 +59,8 @@ export interface ConversationDetail extends Omit<Conversation, 'message_count'> 
   /** The last message the running summary covers; everything up to it
    *  reaches the model as a summary. All the messages are still listed. */
   summarised_through_message_id: string | null
+  /** That summary: what the model is given in place of the older messages. */
+  summary: string | null
   messages: ChatMessage[]
 }
 

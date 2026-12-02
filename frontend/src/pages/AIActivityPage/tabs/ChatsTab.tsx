@@ -126,6 +126,7 @@ function ConversationDetail({
       <ChatTranscript
         messages={data.messages}
         summarisedThrough={data.summarised_through_message_id}
+        summary={data.summary}
       />
     </div>
   )

@@ -1,0 +1,40 @@
+import { AIActivityNavBadge } from '../ai/AIActivityNavBadge'
+import { hasSyncFault, useSyncHealth } from '../../api/syncLogs'
+import { useUpdateStatus } from '../../api/system'
+import { useAppStore } from '../../stores/appStore'
+import type { NavId } from './navDestinations'
+
+/**
+ * What a destination wears beside its name, wherever the nav is listed.
+ *
+ * One component for the sidebar and the phone's More sheet. They each had
+ * their own, and the sheet's copy never learned about the sync-fault dot —
+ * so a bank link that had stopped importing was flagged on a desktop and
+ * silent on the phone, which is where it is most likely to be noticed late.
+ */
+export function NavBadge({ id }: { id: NavId }) {
+  const budgetId = useAppStore((s) => s.currentBudgetId)
+  const updateAvailable = useUpdateStatus().data?.update_available === true
+  const syncFault = hasSyncFault(useSyncHealth(budgetId).data)
+
+  if (id === 'ai-activity') return <AIActivityNavBadge />
+  if (id !== 'system') return null
+  // A fault outranks an update: one needs fixing, the other is an offer.
+  if (syncFault) {
+    return (
+      <span
+        className="count-badge count-badge--dot count-badge--warning"
+        title="A bank connection needs attention — see System → Sync Logs"
+      />
+    )
+  }
+  if (updateAvailable) {
+    return (
+      <span
+        className="count-badge count-badge--dot count-badge--accent"
+        title="Update available — see System → Updates"
+      />
+    )
+  }
+  return null
+}

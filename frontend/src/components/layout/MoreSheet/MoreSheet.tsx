@@ -1,6 +1,7 @@
+import { userLabel } from '../../../utils/userLabel'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { AIActivityNavBadge } from '../../ai/AIActivityNavBadge'
+import { NavBadge } from '../NavBadge'
 import {
   UserCircle2,
   ChevronDown,
@@ -20,7 +21,6 @@ import { MORE_SHEET_NAV, navDestinations } from '../navDestinations'
 import { PALETTES, getPaletteForTheme, isLightTheme } from '../../../stores/appStore'
 import { useAIStatus } from '../../../api/ai'
 import { useGuideOverview } from '../../../api/guide'
-import { useUpdateStatus } from '../../../api/system'
 import { useCurrentUser, useLogout } from '../../../api/auth'
 import { useAppStore } from '../../../stores/appStore'
 import { useUIStore } from '../../../stores/uiStore'
@@ -68,7 +68,6 @@ export function MoreSheet() {
   const logout = useLogout()
   const { data: me } = useCurrentUser()
   const { undo, redo } = useUndoRedo()
-  const updateAvailable = useUpdateStatus().data?.update_available === true
   const budgetId = useAppStore((s) => s.currentBudgetId)
   // Optimistic while loading, like the sidebar: the wishlist ships on.
   const { data: guideOverview } = useGuideOverview(budgetId)
@@ -85,7 +84,7 @@ export function MoreSheet() {
         {me && (
           <div className="more-sheet__whoami">
             <UserCircle2 size={16} />
-            <span>{me.display_name || me.email}</span>
+            <span>{userLabel(me)}</span>
           </div>
         )}
         {/* Undo and redo left the phone header (it had nine controls in 342px);
@@ -119,13 +118,7 @@ export function MoreSheet() {
           >
             <dest.icon size={18} />
             <span>{dest.label}</span>
-            {dest.id === 'ai-activity' && <AIActivityNavBadge />}
-            {dest.id === 'system' && updateAvailable && (
-              <span
-                className="count-badge count-badge--dot count-badge--accent"
-                title="Update available — see System → Updates"
-              />
-            )}
+            <NavBadge id={dest.id} />
           </button>
         ))}
         {/* Also beside search in the phone header. Closing this sheet and

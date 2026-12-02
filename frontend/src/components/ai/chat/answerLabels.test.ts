@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   answerSummary,
+  lookupOut,
   lookupsLabel,
   provenanceLabel,
   seconds,
@@ -58,6 +59,17 @@ describe('lookupsLabel', () => {
   })
 })
 
+describe('lookupOut', () => {
+  it('is a lookup announced and not yet back', () => {
+    expect(lookupOut([done, pending])).toBe(true)
+    expect(lookupOut([done, done])).toBe(false)
+    expect(lookupOut([])).toBe(false)
+  })
+  it('does not count one that came back failed', () => {
+    expect(lookupOut([{ error: 'boom' }])).toBe(false)
+  })
+})
+
 describe('provenanceLabel', () => {
   it('joins both parts', () => {
     expect(
@@ -81,6 +93,13 @@ describe('provenanceLabel', () => {
     expect(
       provenanceLabel({ hasThinking: false, thinkingMs: null, tools: [done, failed], live: false })
     ).toBe('How it got this: 2 lookups, 1 failed')
+  })
+  it('says it is still thinking on a second round, as the desktop row does', () => {
+    // After a lookup the model reasons again. The phone said "thought 4
+    // seconds" here while the desktop row said "Thinking…".
+    const facts = { hasThinking: true, thinkingMs: 4000, tools: [done], live: true }
+    expect(provenanceLabel(facts)).toBe('How it got this: thinking…, 1 lookup')
+    expect(thinkingLabel(facts.thinkingMs, facts.live)).toBe('Thinking…')
   })
   it('says it is still thinking', () => {
     expect(provenanceLabel({ hasThinking: true, thinkingMs: null, tools: [], live: true })).toBe(

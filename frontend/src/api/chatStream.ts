@@ -50,10 +50,10 @@ export type ChatStreamEvent =
       type: 'usage'
       prompt_tokens: number | null
       eval_tokens: number | null
-      /** What the whole round trip cost, by the model's count, and the
-       *  window it ran in: the two numbers the fill meter divides. */
-      context_tokens: number | null
-      window: number | null
+      /** How full the chat now is, 0–1, and whether that is nearly full:
+       *  the server's reading and its verdict, for the fill meter. */
+      fill: number | null
+      nearly_full: boolean
     }
   /** Older messages are being folded into a summary before the answer. */
   | { type: 'summarising' }
@@ -172,8 +172,8 @@ const PARSERS: Record<string, (d: Record<string, unknown>) => ChatStreamEvent> =
     type: 'usage',
     prompt_tokens: (d.prompt_tokens as number | null) ?? null,
     eval_tokens: (d.eval_tokens as number | null) ?? null,
-    context_tokens: (d.context_tokens as number | null) ?? null,
-    window: (d.window as number | null) ?? null,
+    fill: (d.fill as number | null) ?? null,
+    nearly_full: d.nearly_full === true,
   }),
   summarising: () => ({ type: 'summarising' }),
   summarised: (d) => ({ type: 'summarised', ok: Boolean(d.ok) }),
