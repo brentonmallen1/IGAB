@@ -56,6 +56,13 @@ DEFAULTS: dict[str, str] = {
     # igab.ai.context_window. A number is used as written. Ollama's own
     # default is small enough to drop the system prompt on a big budget.
     "ai_chat_num_ctx": "auto",
+    # Whether the assistant may propose changes to the budget at all, and how
+    # each kind is decided — see igab.ai.actions. Off, and asking, by default:
+    # nothing here should ever be the reason money moved that nobody meant to.
+    "ai_actions_enabled": "false",
+    "ai_action_move_money": "ask",
+    "ai_action_set_assigned": "ask",
+    "ai_action_cover_overspending": "ask",
     **DEFAULT_PROMPTS,
 }
 

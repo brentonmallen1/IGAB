@@ -2627,6 +2627,58 @@ class AIMessage(Base):
     conversation: Mapped["AIConversation"] = relationship(back_populates="messages")
 
 
+class AIAction(Base):
+    """A change to the budget the assistant proposed in a chat.
+
+    A proposal is a row here and nothing else until a person confirms it:
+    the budget is only written by `services/ai_actions.py` when the row goes
+    from `pending` to `applied`. What happened to every proposal — confirmed,
+    cancelled, applied without asking because a setting said so — stays on
+    record with the conversation it was made in.
+
+    Reaches its budget through its conversation, like `ai_messages`; the
+    column order keeps `conversation_id` the first NOT NULL foreign key for
+    the reason that class's docstring gives.
+    """
+
+    __tablename__ = "ai_actions"
+    __table_args__ = (Index("ix_ai_actions_conversation", "conversation_id", "created_at"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=new_uuid)
+    conversation_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("ai_conversations.id", ondelete="CASCADE"), nullable=False
+    )
+    #: The answer it was proposed in. Null while that answer is still being
+    #: written, and for a proposal whose answer never landed.
+    message_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("ai_messages.id", ondelete="SET NULL")
+    )
+    #: One of `ai.actions.KINDS`.
+    kind: Mapped[str] = mapped_column(String(32), nullable=False)
+    #: What exactly would change: envelope ids and the names they had when
+    #: proposed, the amount, the month. Fixed at proposal time, so Confirm
+    #: applies what the card showed and not something recomputed since.
+    params: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    #: pending | applied | cancelled | failed.
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="pending")
+    #: Why it failed, in words a person can act on.
+    error: Mapped[str | None] = mapped_column(Text)
+    #: True when it was applied without asking, because the kind's setting
+    #: allowed it. A confirmation is what "ask once per chat" counts, and an
+    #: unasked apply is not one.
+    auto: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    #: The change-log batch the apply wrote, for Undo. Not a row id.
+    batch_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    #: Who asked for it, and who confirmed or cancelled it. Accounts, outside
+    #: the budget graph, so not foreign keys — see `ai_messages.user_id`.
+    asked_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    decided_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class AICall(Base):
     """One model round trip — the light, permanent half of the call log.
 

@@ -21,6 +21,7 @@ if TYPE_CHECKING:
     from igab.repositories.payee_repo import PayeeRepository
     from igab.repositories.scheduled_transaction_repo import ScheduledTransactionRepository
     from igab.repositories.transaction_repo import TransactionRepository
+    from igab.services.ai_actions import ActionService
     from igab.services.budget_service import BudgetService
     from igab.services.liability_service import LiabilityService
     from igab.services.report_service import ReportService
@@ -48,6 +49,10 @@ class ToolContext:
     #: How large one result may be before it is summarized, sized from the
     #: context window this turn was given.
     result_max_chars: int = TOOL_RESULT_MAX_CHARS
+    #: Proposing changes, for a chat turn where the household allows any.
+    #: None everywhere else — the MCP endpoint in particular — and a tool that
+    #: proposes a change answers "not available" without it.
+    actions: "ActionService | None" = None
 
 
 async def build_tool_context(session, budget_id: uuid.UUID, today: date) -> ToolContext:

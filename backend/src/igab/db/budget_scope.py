@@ -129,6 +129,13 @@ UNTRACKED_UUIDS: Mapping[tuple[str, str], str] = MappingProxyType(
         "that in-process caches key on (services.walk_cache). Not a row id "
         "in any table, and never carried: a copy or restore arrives with no "
         "meta row at all, which is what makes its first read rebuild.",
+        ("ai_actions", "batch_id"): "The change_log batch_id a confirmed chat "
+        "proposal wrote, so it can be undone as a unit. A correlation value, "
+        "not a row id — same nature as sync_runs.change_batch_id.",
+        ("ai_actions", "asked_by"): "The account that asked the assistant for "
+        "a change. Outside the budget graph; see ai_messages.user_id.",
+        ("ai_actions", "decided_by"): "The account that confirmed or cancelled "
+        "it. Outside the budget graph; see ai_messages.user_id.",
         ("ai_messages", "user_id"): "Who wrote a chat question: an account on "
         "the installation, outside the budget graph, so it is neither "
         "remapped nor validated — a copied budget is used by the same people. "

@@ -23,11 +23,11 @@ Two constraints on the schemas, both from what small local models actually do:
 cannot name a budget it should not see.
 """
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from igab.ai.tools import handlers
+from igab.ai.tools import action_handlers, handlers
 from igab.ai.tools.context import ToolContext
 
 # The vocabularies, imported so the schemas a model reads ARE the keys the
@@ -414,16 +414,106 @@ TOOLS: tuple[ToolSpec, ...] = (
 BY_NAME: dict[str, ToolSpec] = {t.name: t for t in TOOLS}
 
 
-def ollama_schema() -> list[dict]:
-    """The `tools` array for /api/chat."""
-    return [
-        {
-            "type": "function",
-            "function": {
-                "name": t.name,
-                "description": t.description,
-                "parameters": t.parameters,
+# ── changes ──────────────────────────────────────────────────────────────────
+#
+# Kept out of TOOLS on purpose. TOOLS is what the MCP endpoint lists and what
+# every chat is given; these are offered only to a chat turn whose household
+# has switched the kind on (`ai/actions.py`), and they do nothing without the
+# `ActionService` that turn carries. A proposal is not a write: see
+# `action_handlers` for what each one actually does.
+
+_ENVELOPE = {
+    "type": "string",
+    "description": (
+        "The envelope's exact name, as a lookup returned it. If two groups "
+        "have an envelope of that name, write 'Group / Envelope'."
+    ),
+}
+_ENVELOPE_OR_RTA = {
+    "type": "string",
+    "description": _ENVELOPE["description"] + ' Or "Ready to Assign".',
+}
+_AMOUNT = {"type": "number", "description": "Dollars and cents, more than zero."}
+_ACTION_MONTH = {
+    "type": "string",
+    "description": "The month, YYYY-MM. Omit for the current month.",
+}
+
+ACTION_TOOLS: tuple[ToolSpec, ...] = (
+    ToolSpec(
+        name="propose_move_money",
+        description=(
+            "Propose moving money between two envelopes, or between an envelope "
+            "and Ready to Assign. Use it only when the person asks for the move. "
+            "The person must confirm before anything changes."
+        ),
+        parameters=_obj(
+            {
+                "from_envelope": _ENVELOPE_OR_RTA,
+                "to_envelope": _ENVELOPE_OR_RTA,
+                "amount": _AMOUNT,
+                "month": _ACTION_MONTH,
             },
-        }
-        for t in TOOLS
-    ]
+            ("from_envelope", "to_envelope", "amount"),
+        ),
+        handler=action_handlers.propose_move_money,
+        delegates_to="BudgetService.move_money",
+        required=("from_envelope", "to_envelope", "amount"),
+    ),
+    ToolSpec(
+        name="propose_set_assigned",
+        description=(
+            "Propose setting an envelope's assigned amount for a month to an "
+            "exact figure. Use it only when the person asks. The person must "
+            "confirm before anything changes."
+        ),
+        parameters=_obj(
+            {
+                "envelope": _ENVELOPE,
+                "amount": {"type": "number", "description": "The new assigned amount. May be 0."},
+                "month": _ACTION_MONTH,
+            },
+            ("envelope", "amount"),
+        ),
+        handler=action_handlers.propose_set_assigned,
+        delegates_to="BudgetService.set_assignment",
+        required=("envelope", "amount"),
+    ),
+    ToolSpec(
+        name="propose_cover_overspending",
+        description=(
+            "Propose covering an overspent envelope: the exact amount it is over "
+            "is worked out for you. Money comes from Ready to Assign unless "
+            "from_envelope names another envelope. The person must confirm."
+        ),
+        parameters=_obj(
+            {
+                "envelope": _ENVELOPE,
+                "from_envelope": _ENVELOPE_OR_RTA,
+                "month": _ACTION_MONTH,
+            },
+            ("envelope",),
+        ),
+        handler=action_handlers.propose_cover_overspending,
+        delegates_to="BudgetService.move_money",
+        required=("envelope",),
+    ),
+)
+
+ACTIONS_BY_NAME: dict[str, ToolSpec] = {t.name: t for t in ACTION_TOOLS}
+
+
+def _function(spec: ToolSpec) -> dict:
+    return {
+        "type": "function",
+        "function": {
+            "name": spec.name,
+            "description": spec.description,
+            "parameters": spec.parameters,
+        },
+    }
+
+
+def ollama_schema(actions: Sequence[str] = ()) -> list[dict]:
+    """The `tools` array for /api/chat: every lookup, and the named changes."""
+    return [_function(t) for t in TOOLS] + [_function(ACTIONS_BY_NAME[name]) for name in actions]

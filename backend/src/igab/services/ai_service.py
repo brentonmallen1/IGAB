@@ -11,6 +11,7 @@ from io import BytesIO
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from igab.ai import actions as action_rules
 from igab.ai.context import AICallContext
 from igab.ai.context_window import resolve_num_ctx
 from igab.ai.gateway import AIGateway
@@ -25,6 +26,7 @@ from igab.domain.payee_names import derived_match_patterns, rank_match_patterns
 from igab.domain.receipt_checks import items_overshoot, looping_items
 from igab.integrations.ollama.client import STOP_REPEAT_LIMIT, STOP_REPETITION, OllamaClient
 from igab.repositories.category_repo import CategoryRepository
+from igab.services.ai_actions import action_modes
 from igab.services.ai_draft_service import (
     MAX_RECEIPT_ITEMS,
     NL_REPLY_SCHEMA,
@@ -370,6 +372,7 @@ class AIService:
             "chat_model_tools": None,
             "chat_model_context_length": None,
             "chat_num_ctx": None,
+            "chat_trust": action_rules.trust(await action_modes(self.settings)),
         }
         if not enabled or not host:
             return result

@@ -18,7 +18,7 @@ from typing import Any
 
 from igab.ai.context import ToolInvocation
 from igab.ai.tools.context import ToolContext
-from igab.ai.tools.registry import BY_NAME
+from igab.ai.tools.registry import ACTIONS_BY_NAME, BY_NAME, ToolSpec
 
 logger = logging.getLogger(__name__)
 
@@ -58,13 +58,26 @@ def _coerce(value: Any, spec: dict) -> Any:
     return value
 
 
-def validate(name: str, arguments: dict) -> tuple[dict, str | None]:
+def _spec(ctx: ToolContext | None, name: str) -> ToolSpec | None:
+    """The tool of that name this caller may run.
+
+    A lookup is anyone's. A change exists only for a context that carries the
+    means to propose one — which the MCP endpoint's never does — so that an
+    unlisted name cannot be called by someone who simply knows it.
+    """
+    spec = BY_NAME.get(name)
+    if spec is None and getattr(ctx, "actions", None) is not None:
+        spec = ACTIONS_BY_NAME.get(name)
+    return spec
+
+
+def validate(name: str, arguments: dict, spec: ToolSpec | None = None) -> tuple[dict, str | None]:
     """Coerce arguments against the tool's schema.
 
     Returns `(resolved, error)`. Unknown keys are dropped rather than rejected:
     a model that adds a plausible extra field should still get its answer.
     """
-    spec = BY_NAME[name]
+    spec = spec or BY_NAME[name]
     properties: dict = spec.parameters.get("properties", {})
     resolved: dict = {}
     for key, value in (arguments or {}).items():
@@ -88,7 +101,7 @@ async def run(ctx: ToolContext, name: str, arguments: dict) -> ToolInvocation:
     invocation = ToolInvocation(name=name, arguments=dict(arguments or {}))
     started = time.monotonic()
 
-    spec = BY_NAME.get(name)
+    spec = _spec(ctx, name)
     if spec is None:
         invocation.error = f"No tool named {name!r}."
         invocation.result = {
@@ -99,7 +112,7 @@ async def run(ctx: ToolContext, name: str, arguments: dict) -> ToolInvocation:
         return invocation
 
     invocation.delegates_to = spec.delegates_to
-    resolved, error = validate(name, arguments or {})
+    resolved, error = validate(name, arguments or {}, spec)
     invocation.resolved_arguments = resolved
     if error:
         invocation.error = error

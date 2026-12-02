@@ -59,6 +59,9 @@ class ChatOutcome:
     error: str | None = None
     #: Whether the figures in the answer trace back to what was looked up.
     grounding: GroundingReport | None = None
+    #: Changes proposed during the turn, as served, in order. The caller ties
+    #: them to the answer once it has an id.
+    actions: list[dict] = field(default_factory=list)
 
 
 async def run_turn(
@@ -74,6 +77,7 @@ async def run_turn(
     timeout: float = 120.0,
     outcome: ChatOutcome,
     given: Sequence[Any] = (),
+    actions: Sequence[str] = (),
 ) -> AsyncIterator[ChatEvent]:
     """Drive one user message to an answer, yielding events as it goes.
 
@@ -83,11 +87,14 @@ async def run_turn(
     `given` is budget data the caller put in the prompt itself — the snapshot.
     The answer may quote it, so its figures are checked against it exactly as
     they are against a lookup's result.
+
+    `actions` names the change tools this turn is given on top of the
+    lookups: the ones the household allows, decided by the caller.
     """
     working = list(messages)
     seen: dict[str, Any] = {}
     started = time.monotonic()
-    tools = ollama_schema() if use_tools else None
+    tools = ollama_schema(actions) if use_tools else None
 
     for turn in range(executor.MAX_TURNS):
         last_turn = turn == executor.MAX_TURNS - 1
@@ -382,6 +389,12 @@ async def _dispatch(
         invocation = await executor.run(tool_ctx, name, arguments)
         if invocation.error is None and isinstance(invocation.result, dict):
             seen[key] = invocation.result
+            proposed = invocation.result.get("action")
+            if isinstance(proposed, dict) and proposed.get("id"):
+                # Only on the call that made it: a repeat answered from the
+                # cache above is the same proposal, not a second card.
+                outcome.actions.append(proposed)
+                yield ChatEvent("action", proposed)
 
     outcome.tool_invocations.append(invocation)
     result.tool_invocations.append(invocation)

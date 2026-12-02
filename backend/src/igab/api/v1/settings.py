@@ -4,6 +4,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
+from igab.ai import actions as action_rules
 from igab.ai.context_window import CONTEXT_FLOOR
 from igab.api.route import CommitRoute
 from igab.api.v1.schemas.settings import SettingResponse, SettingUpdate
@@ -26,6 +27,8 @@ EDITABLE_KEYS = {
     "ollama_chat_model",
     "ai_chat_timeout_s",
     "ai_chat_num_ctx",
+    action_rules.SETTING_ENABLED,
+    *map(action_rules.setting_key, action_rules.KINDS),
     "ai_activity_retention_days",
     "sync_log_retention_days",
     "simplefin_auto_relink",
@@ -77,6 +80,20 @@ def _validate_num_ctx(value: str) -> None:
     )
 
 
+_ON_OFF = ("true", "false")
+
+#: Settings whose value is one of a fixed few. A table rather than a branch
+#: each: the check is the same for all of them, and the list of what a
+#: setting may be is then one line to read.
+_CHOICES: dict[str, tuple[str, ...]] = {
+    "ai_thinking": ("auto", "on", "off"),
+    "update_check_enabled": _ON_OFF,
+    "ai_enabled": _ON_OFF,
+    action_rules.SETTING_ENABLED: _ON_OFF,
+    **{action_rules.setting_key(kind): action_rules.MODES for kind in action_rules.KINDS},
+}
+
+
 def _validate_setting(key: str, value: str) -> None:
     if key in ("ollama_options", "ollama_vision_options"):
         try:
@@ -99,12 +116,6 @@ def _validate_setting(key: str, value: str) -> None:
             )
     elif key == "ai_chat_num_ctx":
         _validate_num_ctx(value)
-    elif key == "ai_thinking":
-        if value not in ("auto", "on", "off"):
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail="ai_thinking must be one of: auto, on, off",
-            )
     elif key in _BACKUP_INT_BOUNDS:
         lo, hi = _BACKUP_INT_BOUNDS[key]
         if not value.isdigit() or not lo <= int(value) <= hi:
@@ -112,11 +123,11 @@ def _validate_setting(key: str, value: str) -> None:
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
                 detail=f"{key} must be an integer between {lo} and {hi}",
             )
-    elif key in ("update_check_enabled", "ai_enabled"):
-        if value not in ("true", "false"):
+    elif key in _CHOICES:
+        if value not in _CHOICES[key]:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail=f"{key} must be 'true' or 'false'",
+                detail=f"{key} must be one of: {', '.join(_CHOICES[key])}",
             )
     elif key == "backup_age_recipient":
         if value and not re.fullmatch(r"age1[0-9a-z]+", value):

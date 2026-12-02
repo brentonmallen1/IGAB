@@ -6,7 +6,8 @@ an unknown `kind` is a 422 here rather than a blob nobody notices being ignored.
 """
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
+from decimal import Decimal
 from typing import Annotated, Literal
 
 from pydantic import Field
@@ -85,6 +86,30 @@ class ChatMessageResponse(ApiModel):
     #: the writer when it is not the person looking. Null on answers.
     user_id: uuid.UUID | None = None
     user_name: str | None = None
+    #: Changes this answer proposed, each with what became of it.
+    actions: list["ChatActionResponse"] = Field(default_factory=list)
+
+
+class ChatActionResponse(ApiModel):
+    """A change the assistant proposed. Facts for the card to word; see
+    `services/ai_actions.served`."""
+
+    id: uuid.UUID
+    #: One of `ai.actions.KINDS`.
+    kind: str
+    #: pending | applied | cancelled | failed.
+    status: str
+    #: Applied without asking, because the kind's setting allowed it.
+    auto: bool
+    amount: Decimal
+    month: date
+    from_name: str | None = None
+    to_name: str | None = None
+    #: For a new assigned amount: what it was.
+    previous: Decimal | None = None
+    error: str | None = None
+    #: The change-log batch to undo, once applied.
+    batch_id: uuid.UUID | None = None
 
 
 class ConversationFacts(ApiModel):
