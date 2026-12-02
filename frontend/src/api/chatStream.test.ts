@@ -77,6 +77,31 @@ describe('parseFrame', () => {
     })
   })
 
+  it('reads a proposed change, with its amounts as numbers', () => {
+    // The stream carries decimals as strings; the card does arithmetic on
+    // nothing, but formats a number.
+    const frame =
+      'event: action\ndata: {"id":"a1","kind":"set_assigned","status":"pending","auto":false,' +
+      '"amount":"450.00","month":"2026-09-01","from_name":null,"to_name":"Groceries",' +
+      '"previous":"400.00","error":null,"batch_id":null}'
+    expect(parseFrame(frame)).toEqual({
+      type: 'action',
+      action: {
+        id: 'a1',
+        kind: 'set_assigned',
+        status: 'pending',
+        auto: false,
+        amount: 450,
+        month: '2026-09-01',
+        from_name: null,
+        to_name: 'Groceries',
+        previous: 400,
+        error: null,
+        batch_id: null,
+      },
+    })
+  })
+
   it('reads usage and done', () => {
     expect(parseFrame('event: usage\ndata: {"prompt_tokens":10,"eval_tokens":4}')).toEqual({
       type: 'usage',

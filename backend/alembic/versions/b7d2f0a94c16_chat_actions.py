@@ -56,9 +56,7 @@ def upgrade() -> None:
         ),
         sa.Column("decided_at", sa.DateTime(timezone=True), nullable=True),
     )
-    op.create_index(
-        "ix_ai_actions_conversation", "ai_actions", ["conversation_id", "created_at"]
-    )
+    op.create_index("ix_ai_actions_conversation", "ai_actions", ["conversation_id", "created_at"])
 
 
 def downgrade() -> None:

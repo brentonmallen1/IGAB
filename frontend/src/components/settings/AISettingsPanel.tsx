@@ -3,6 +3,7 @@ import toast from 'react-hot-toast'
 import { useTestAIConnection, useOllamaModels } from '../../api/ai'
 import { useSettings, useUpdateSetting } from '../../api/settings'
 import { AIModelSettings } from './AIModelSettings'
+import { AIActionSettings } from './AIActionSettings'
 import { AIAssistantSettings } from './AIAssistantSettings'
 import { AIAdvancedSettings } from './AIAdvancedSettings'
 import { AIPromptSettings } from './AIPromptSettings'
@@ -154,6 +155,7 @@ export function AISettingsPanel() {
 
           <AIModelSettings />
           <AIAssistantSettings />
+          <AIActionSettings />
 
           <div className="settings-subsection">
             <div className="settings-subsection__title">Activity log</div>

@@ -7,6 +7,7 @@ import {
   type Grounding,
   type ToolCallEvent,
 } from '../../../api/chatStream'
+import type { ChatAction } from '../../../api/aiChat'
 import { ROOT } from '../../../api/queryKeys'
 import type { PageContext } from './pageContext'
 
@@ -29,6 +30,8 @@ export interface PendingTurn {
     fill: number | null
     nearlyFull: boolean
   } | null
+  /** Changes proposed so far in this answer, in order. */
+  actions: ChatAction[]
   /** Older messages are being summarised before the answer starts. */
   summarising: boolean
   /** Whether the figures in the answer came from the budget. */
@@ -55,6 +58,7 @@ const EMPTY: PendingTurn = {
   thinkingMs: null,
   tools: [],
   usage: null,
+  actions: [],
   summarising: false,
   grounding: null,
   error: null,
@@ -104,6 +108,8 @@ export function applyEvent(turn: PendingTurn, event: ChatStreamEvent): PendingTu
           nearlyFull: event.nearly_full,
         },
       }
+    case 'action':
+      return { ...turn, actions: [...turn.actions, event.action] }
     case 'summarising':
       return { ...turn, summarising: true }
     case 'summarised':

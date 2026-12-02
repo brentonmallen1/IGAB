@@ -6,7 +6,7 @@ import { useUIStore } from '../../../stores/uiStore'
 import { useAIStatus } from '../../../api/ai'
 import { ChatSwitcher } from './ChatSwitcher'
 import { ChatThread } from './ChatThread'
-import { STANDING_NOTE } from './standingNote'
+import { standingNote } from './standingNote'
 import { useChatPanelResize } from './useChatPanelResize'
 import './ChatPanel.css'
 
@@ -73,7 +73,7 @@ export function ChatPanel() {
           that you do. A phone keeps it in the options sheet. */}
       {!isMobile && (
         <p className="chat-panel__standing-note" id="chat-send-hint">
-          {STANDING_NOTE} Enter sends.
+          {standingNote(status?.chat_trust)} Enter sends.
         </p>
       )}
     </>

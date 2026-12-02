@@ -280,3 +280,16 @@
     justify-content: flex-start;
   }
 }
+
+/* Shown only when a kind of change can go ahead with no confirmation: the
+   one place on this page where a setting loosens a safeguard. */
+.ai-settings__caution {
+  margin: var(--spacing-sm) 0 0;
+  padding: var(--spacing-sm) var(--spacing-md);
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+  color: var(--text-primary);
+  background-color: var(--color-negative-bg);
+  border-left: 3px solid var(--color-danger);
+  border-radius: var(--border-radius-sm);
+}

@@ -24,6 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from igab.db.models import (
     AccountCardEnding,
     AccountType,
+    AIAction,
     AICall,
     AICallPayload,
     AIConversation,
@@ -525,6 +526,21 @@ async def build_full_budget(session: AsyncSession, owner: User) -> FullBudget:
                 role="assistant",
                 content="Two shops posted after the month turned.",
                 ai_call_id=tool_call.id,
+            ),
+            # A proposal the assistant made there and nobody has decided.
+            # Leaves with its conversation, like the messages.
+            AIAction(
+                conversation_id=conversation.id,
+                kind="move_money",
+                params={
+                    "from_category_id": None,
+                    "from_name": "Ready to Assign",
+                    "to_category_id": None,
+                    "to_name": "Groceries",
+                    "amount": "40.00",
+                    "month": "2026-09-01",
+                },
+                status="pending",
             ),
         ]
     )

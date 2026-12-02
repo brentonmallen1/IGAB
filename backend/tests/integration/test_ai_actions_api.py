@@ -140,7 +140,9 @@ async def chat(api_client, db_session, monkeypatch):
     from .test_ai_chat_api import TestTheStreamsOwnSession
 
     TestTheStreamsOwnSession._own_session(monkeypatch, db_session)
-    return harness
+    yield harness
+    # And not left behind for the next test's model either.
+    ai_service_module.invalidate_capabilities()
 
 
 MOVE = _tool(

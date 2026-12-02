@@ -16,7 +16,7 @@ import { FillMeter } from './FillMeter'
 import { ModelPicker } from './ModelPicker'
 import { chatFill } from './chatFill'
 import { effectiveModel, modelToSend } from './chatModel'
-import { AUTO_SUMMARY_NOTE, STANDING_NOTE } from './standingNote'
+import { AUTO_SUMMARY_NOTE, standingNote } from './standingNote'
 import { isAtBottom } from './stickToBottom'
 import type { ChatTab } from './chatTabs'
 
@@ -244,6 +244,7 @@ export function ChatThread({
               thinkingMs={turn.thinkingMs}
               tools={turn.tools}
               grounding={turn.grounding}
+              actions={turn.actions}
               live={turn.streaming}
               working={turn.summarising ? 'Summarising earlier messages…' : null}
             >
@@ -366,7 +367,7 @@ export function ChatThread({
             <div className="chat-options__row">
               <span>
                 What it may do
-                <span className="chat-options__hint">{STANDING_NOTE}</span>
+                <span className="chat-options__hint">{standingNote(status?.chat_trust)}</span>
               </span>
             </div>
             <button

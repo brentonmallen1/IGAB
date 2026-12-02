@@ -10,6 +10,7 @@
  * quietly recovered.
  */
 
+import { parseAction, type ChatAction } from './aiChat'
 import { API_BASE_URL, refreshAccessToken } from './client'
 import type { PageContext } from '../components/ai/chat/pageContext'
 
@@ -55,6 +56,9 @@ export type ChatStreamEvent =
       fill: number | null
       nearly_full: boolean
     }
+  /** The assistant proposed a change. A card with Confirm and Cancel, unless
+   *  a setting let it apply at once — the status says which. */
+  | { type: 'action'; action: ChatAction }
   /** Older messages are being folded into a summary before the answer. */
   | { type: 'summarising' }
   | { type: 'summarised'; ok: boolean }
@@ -175,6 +179,7 @@ const PARSERS: Record<string, (d: Record<string, unknown>) => ChatStreamEvent> =
     fill: (d.fill as number | null) ?? null,
     nearly_full: d.nearly_full === true,
   }),
+  action: (d) => ({ type: 'action', action: parseAction(d) }),
   summarising: () => ({ type: 'summarising' }),
   summarised: (d) => ({ type: 'summarised', ok: Boolean(d.ok) }),
   grounding: (d) => ({ type: 'grounding', grounding: d as unknown as Grounding }),

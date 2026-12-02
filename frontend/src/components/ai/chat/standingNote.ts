@@ -1,11 +1,28 @@
 /**
  * The panel's standing promise about what the assistant can do.
  *
- * One string, because it is shown in two places — under the composer on a
+ * One home, because it is shown in two places — under the composer on a
  * desktop, in the options sheet on a phone — and it is a trust property: two
  * copies would be free to say different things about whether money can move.
  */
-export const STANDING_NOTE = "Reads your budget and suggests. It can't move money."
+export type ChatTrust = 'none' | 'confirm' | 'unasked'
+
+const NOTES: Record<ChatTrust, string> = {
+  none: "Reads your budget and suggests. It can't move money.",
+  confirm: 'Reads your budget. It can propose changes; nothing happens until you confirm.',
+  unasked: 'Reads your budget and can make some changes without asking. See System → AI.',
+}
+
+/**
+ * The line for how much the assistant may do, which the server works out from
+ * the action settings (`ai.actions.trust`). Before the server has said, the
+ * line is the strictest one: it is on screen from the first paint, and it is
+ * better to under-claim for a moment than to promise a confirmation that a
+ * setting has switched off.
+ */
+export function standingNote(trust: ChatTrust | string | null | undefined): string {
+  return NOTES[trust as ChatTrust] ?? NOTES.none
+}
 
 /**
  * What happens when a chat fills up. Said on the meter, in the phone's

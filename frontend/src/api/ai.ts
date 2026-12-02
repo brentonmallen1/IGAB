@@ -28,6 +28,9 @@ export interface AIStatus {
   /** What the model advertises it can take, and what the app will ask for. */
   chat_model_context_length: number | null
   chat_num_ctx: number | null
+  /** How much the assistant may change: none | confirm | unasked. Worked out
+   *  on the server from the action settings; see standingNote.ts. */
+  chat_trust: string
 }
 
 /**
