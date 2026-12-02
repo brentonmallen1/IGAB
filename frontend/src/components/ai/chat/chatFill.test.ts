@@ -22,6 +22,20 @@ describe('chatFill', () => {
     expect(chatFill({ live: null, stored: reading(0) })?.percent).toBe(0)
   })
 
+  it('shows no meter for a reading that is not a number, never "NaN% full"', () => {
+    // What a server one version behind sends: no `fill` at all.
+    const old = {} as { fill: number | null; nearlyFull: boolean }
+    expect(chatFill({ live: null, stored: old })).toBeNull()
+    expect(chatFill({ live: null, stored: reading(Number.NaN) })).toBeNull()
+    // And it falls through to a reading that is one.
+    expect(chatFill({ live: old, stored: reading(0.25) })?.label).toBe('25% full')
+  })
+
+  it('keeps the bar inside its track', () => {
+    expect(chatFill({ live: null, stored: reading(1.4) })?.percent).toBe(100)
+    expect(chatFill({ live: null, stored: reading(-0.2) })?.percent).toBe(0)
+  })
+
   it('prefers the answer that just arrived to the stored reading', () => {
     expect(chatFill({ live: reading(0.5), stored: reading(0.1) })?.percent).toBe(50)
   })

@@ -31,8 +31,14 @@ export function chatFill(input: {
   live: FillReading | null
   stored: FillReading | null
 }): ChatFill | null {
-  const source = [input.live, input.stored].find((r) => r && r.fill !== null)
-  if (!source || source.fill === null) return null
-  const percent = Math.round(source.fill * 100)
+  // A number or nothing. The type says the reading is a number or null, but
+  // it arrives over the wire, and an answer from a server one version behind
+  // — or cached from before an update — has no such field. That drew
+  // "NaN% full". No meter is the honest display for a reading we do not have.
+  const measured = (r: FillReading | null): r is FillReading & { fill: number } =>
+    r !== null && typeof r.fill === 'number' && Number.isFinite(r.fill)
+  const source = [input.live, input.stored].find(measured)
+  if (!source) return null
+  const percent = Math.round(Math.min(1, Math.max(0, source.fill)) * 100)
   return { percent, tone: source.nearlyFull ? 'warn' : 'ok', label: `${percent}% full` }
 }

@@ -1,6 +1,6 @@
 import { userLabel } from '../../../utils/userLabel'
 import { useState } from 'react'
-import { KeyRound, ShieldCheck, ShieldOff, UserPlus, UserX } from 'lucide-react'
+import { KeyRound, Pencil, ShieldCheck, ShieldOff, UserPlus, UserX } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useCreateUser, useUpdateUser, useUsers, type ManagedUser } from '../../../api/users'
 import { useCurrentUser } from '../../../api/auth'
@@ -10,7 +10,8 @@ import { Dialog } from '../../common/Dialog/Dialog'
 import './UsersPanel.css'
 
 /**
- * Admin-only household user administration: create accounts, rename,
+ * Admin-only household user administration: create accounts, rename (every
+ * account, your own and the bootstrap admin's included),
  * deactivate/reactivate, reset passwords, and grant or remove admin rights. No hard delete by design —
  * deleting a user would cascade into every budget they created; deactivation
  * revokes access (existing tokens die at the next lookup) without destroying
@@ -27,6 +28,7 @@ export function UsersPanel() {
   const [newName, setNewName] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [resetTarget, setResetTarget] = useState<ManagedUser | null>(null)
+  const [renameTarget, setRenameTarget] = useState<ManagedUser | null>(null)
 
   async function handleAdd(e: React.FormEvent) {
     e.preventDefault()
@@ -118,6 +120,17 @@ export function UsersPanel() {
               {u.display_name && <span className="users-panel__email">{u.email}</span>}
             </div>
             <div className="users-panel__actions">
+              {/* Everyone, the bootstrap admin and yourself included: the name
+                  is what the assistant calls a person and how it tells whose
+                  envelopes are whose, and it is not part of any credential. */}
+              <button
+                className="users-panel__btn"
+                onClick={() => setRenameTarget(u)}
+                title={`Change what ${userLabel(u)} is called`}
+              >
+                <Pencil size={13} />
+                Rename
+              </button>
               {u.is_env_admin ? (
                 <span
                   className="users-panel__env-note"
@@ -195,6 +208,23 @@ export function UsersPanel() {
         </button>
       </form>
 
+      {renameTarget && (
+        <RenameDialog
+          user={renameTarget}
+          onClose={() => setRenameTarget(null)}
+          onSubmit={async (displayName) => {
+            try {
+              await updateUser.mutateAsync({ id: renameTarget.id, display_name: displayName })
+              toast.success(displayName ? `Now called ${displayName}` : 'Name removed')
+              setRenameTarget(null)
+            } catch (err: unknown) {
+              toast.error(apiErrorMessage(err, 'Could not change the name'))
+            }
+          }}
+          pending={updateUser.isPending}
+        />
+      )}
+
       {resetTarget && (
         <ResetPasswordDialog
           user={resetTarget}
@@ -212,6 +242,70 @@ export function UsersPanel() {
         />
       )}
     </div>
+  )
+}
+
+function RenameDialog({
+  user,
+  onClose,
+  onSubmit,
+  pending,
+}: {
+  user: ManagedUser
+  onClose: () => void
+  onSubmit: (displayName: string) => void
+  pending: boolean
+}) {
+  const [name, setName] = useState(user.display_name ?? '')
+  return (
+    <Dialog
+      title="Rename"
+      onClose={onClose}
+      historyKey="rename-user"
+      footer={
+        <div className="dialog-actions">
+          <div className="dialog-actions__end">
+            <button type="button" className="dialog-btn dialog-btn--secondary" onClick={onClose}>
+              Cancel
+            </button>
+            <button
+              type="submit"
+              form="rename-user-form"
+              className="dialog-btn dialog-btn--primary"
+              disabled={pending}
+            >
+              {pending ? 'Saving…' : 'Save'}
+            </button>
+          </div>
+        </div>
+      }
+    >
+      <form
+        id="rename-user-form"
+        className="dialog-form"
+        onSubmit={(e) => {
+          e.preventDefault()
+          onSubmit(name.trim())
+        }}
+      >
+        <p className="users-panel__dialog-desc">
+          What <strong>{user.email}</strong> is called. The assistant uses this name for them, and
+          treats envelopes and groups with their first name in the title as theirs.
+        </p>
+        <label className="dialog-form__field">
+          <span>Display name</span>
+          <input
+            type="text"
+            placeholder="Leave empty to go by the email"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            maxLength={100}
+            autoFocus
+            autoComplete="off"
+          />
+        </label>
+      </form>
+    </Dialog>
   )
 }
 

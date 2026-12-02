@@ -110,6 +110,36 @@ describe('UsersPanel', () => {
     })
   })
 
+  describe('renaming', () => {
+    beforeEach(() => updateUser.mockClear())
+
+    it('is offered for every account, yourself and the bootstrap admin included', () => {
+      // The admin here is both. It had no way to be given a name, so the
+      // assistant could only call its one user "Admin".
+      render(<UsersPanel />)
+      expect(screen.getAllByRole('button', { name: 'Rename' })).toHaveLength(USERS.length)
+    })
+
+    it('saves the new name, trimmed', async () => {
+      render(<UsersPanel />)
+      await userEvent.click(screen.getAllByRole('button', { name: 'Rename' })[0])
+      const input = screen.getByLabelText('Display name')
+      expect(input).toHaveValue('Admin')
+      await userEvent.clear(input)
+      await userEvent.type(input, '  Jane Doe ')
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+      expect(updateUser).toHaveBeenCalledWith({ id: 'u-admin', display_name: 'Jane Doe' })
+    })
+
+    it('starts empty for an account that goes by its email, and can be left so', async () => {
+      render(<UsersPanel />)
+      await userEvent.click(screen.getAllByRole('button', { name: 'Rename' })[2])
+      expect(screen.getByLabelText('Display name')).toHaveValue('')
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+      expect(updateUser).toHaveBeenCalledWith({ id: 'u-old', display_name: '' })
+    })
+  })
+
   it('marks deactivated accounts', () => {
     render(<UsersPanel />)
     expect(screen.getByText('deactivated')).toBeInTheDocument()

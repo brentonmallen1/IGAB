@@ -49,6 +49,10 @@ export function useUpdateUser() {
       /** Grant or remove administrator rights. */
       is_admin?: boolean
     }) => apiClient.patch<ManagedUser>(`/users/${id}`, body).then((r) => r.data),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: [ROOT.users] }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: [ROOT.users] })
+      // Renaming yourself: the sidebar and the chat both say who you are.
+      void qc.invalidateQueries({ queryKey: [ROOT.currentUser] })
+    },
   })
 }
