@@ -58,5 +58,10 @@ class UserListItem(ApiModel):
     #: Matches ADMIN_EMAIL — this account's credential is env-managed, so the
     #: UI hides reset/deactivate instead of offering dead ends.
     is_env_admin: bool = False
+    #: Whether the person asking may grant or remove this account's admin
+    #: rights. The server refuses otherwise (see `users.admin_rights_locked`),
+    #: so it is served rather than worked out again in the panel. Required: a
+    #: path that forgot it would offer a button that can only fail.
+    can_change_admin: bool
 
     model_config = {"from_attributes": True}

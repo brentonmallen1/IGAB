@@ -6,7 +6,17 @@ it. That the grid itself matches the app is `test_ai_tool_handlers.py`'s job.
 
 import json
 
-from igab.ai.snapshot import OVERSPENT_SHOWN, OWN_SHOWN, budget_snapshot, render_snapshot
+import pytest
+
+from igab.ai.grounding import check
+from igab.ai.snapshot import (
+    MONTH_TOTALS,
+    OVERSPENT_SHOWN,
+    OWN_SHOWN,
+    budget_snapshot,
+    render_snapshot,
+    snapshot_figures,
+)
 
 
 def _grid(**rows: float) -> dict:
@@ -167,3 +177,38 @@ class TestWhichEnvelopesAreTheAskers:
             budget_snapshot(grid, asker="Jane Doe")["overspent"]
             == budget_snapshot(grid)["overspent"]
         )
+
+
+class TestWhatAnAnswerMayQuote:
+    """The figure check reads every number it is handed, strings included. So
+    it is handed the snapshot's money and nothing else."""
+
+    def _snapshot(self) -> dict:
+        grid = _grid(Dining=-45.0, **{"Jane – $1,416/12": 83.0})
+        grid["month"] = "2026-12-01"
+        grid["overspent_count"] = 3
+        return budget_snapshot(grid, asker="Jane Doe")
+
+    def test_it_is_the_totals_and_every_listed_balance(self):
+        assert sorted(snapshot_figures(self._snapshot())) == sorted(
+            [310.0, 2400.0, -1875.5, 65.0, -45.0, 83.0]
+        )
+
+    @pytest.mark.parametrize("invented", ["$12.00", "$1.00", "$2,026.00", "$3.00", "$1,416.00"])
+    def test_the_month_a_count_and_a_name_vouch_for_nothing(self, invented):
+        """December is not $12, three overspent envelopes are not $3, and a
+        target written into an envelope's name is not its balance."""
+        report = check(f"You have {invented} left.", [snapshot_figures(self._snapshot())])
+        assert report.unsupported and report.unsupported[0].text == invented
+
+    def test_a_real_figure_from_it_is_still_sourced(self):
+        report = check(
+            "Ready to Assign is $310.00 and Dining is over by $45.00.",
+            [snapshot_figures(self._snapshot())],
+        )
+        assert report.clean
+
+    def test_every_money_total_is_one_the_snapshot_carries(self):
+        snapshot = budget_snapshot(_grid(Dining=-45.0))
+        assert set(MONTH_TOTALS) <= set(snapshot)
+        assert len(snapshot_figures(snapshot)) == 4 + 1

@@ -16,6 +16,18 @@ class TestWhatToCallSomeone:
         """Never the whole address: it goes into a prompt and beside a message."""
         assert person_name(blank, "jane@example.com") == "jane"
 
+    @pytest.mark.parametrize(
+        ("display_name", "email"),
+        [("Jane Doe", "jane@example.com"), (None, "jane@example.com"), (None, "j.doe@x.test")],
+    )
+    def test_it_differs_from_the_account_label_only_by_the_domain(self, display_name, email):
+        """The change history and the Users panel label an account by display
+        name, else the whole email. This is that label, or a prefix of it —
+        never some third thing."""
+        account_label = display_name or email
+        name = person_name(display_name, email)
+        assert name == account_label or account_label.startswith(name + "@")
+
     def test_a_padded_name_is_trimmed(self):
         assert person_name("  Jane  ", "jane@example.com") == "Jane"
 

@@ -11,6 +11,7 @@ from typing import Annotated, Literal
 
 from pydantic import Field
 
+from igab.ai.context_window import MODEL_NAME_MAX
 from igab.api.v1.schemas.base import ApiModel
 
 
@@ -67,7 +68,7 @@ class ChatRequest(ApiModel):
     client_today: str | None = None
     #: The model for this conversation, when the user picked one in the panel.
     #: Kept on the conversation; omitted means "whatever it already uses".
-    model: str | None = Field(default=None, min_length=1, max_length=200)
+    model: str | None = Field(default=None, min_length=1, max_length=MODEL_NAME_MAX)
 
 
 class ChatMessageResponse(ApiModel):
@@ -86,37 +87,37 @@ class ChatMessageResponse(ApiModel):
     user_name: str | None = None
 
 
-class ConversationResponse(ApiModel):
+class ConversationFacts(ApiModel):
+    """What is said about a conversation wherever one is served, listed or
+    opened. One shape, so the two cannot come to disagree."""
+
     id: uuid.UUID
     title: str | None
     created_at: datetime
     updated_at: datetime
-    message_count: int = 0
-    #: Who started it. Null when that account has been deleted.
+    #: Who started it. Null when that account can no longer be found.
     user_id: uuid.UUID | None = None
     user_name: str | None = None
     #: Null when the chat follows the assistant's default model.
     model: str | None = None
-    #: How full the chat is: the model's token count for the last round trip
-    #: over the window it ran in. Null until an answer has been measured.
-    context_tokens: int | None = None
-    context_window: int | None = None
-    #: The share of the window at which the panel says the chat is nearly
-    #: full. Served so the client has no copy of the threshold.
-    nearly_full_at: float
+    #: How full the chat is, 0–1: the model's token count for the last round
+    #: trip over the window it ran in (`ai/history.py`). Null until an answer
+    #: has been measured.
+    fill: float | None
+    #: Whether that counts as nearly full. The server's verdict, because the
+    #: server acts on it: the next turn summarises. Required — a path that
+    #: forgot it would tell a full chat it has room.
+    nearly_full: bool
 
 
-class ConversationDetailResponse(ApiModel):
-    id: uuid.UUID
-    title: str | None
-    created_at: datetime
-    updated_at: datetime
-    user_id: uuid.UUID | None = None
-    user_name: str | None = None
-    model: str | None = None
-    context_tokens: int | None = None
-    context_window: int | None = None
-    nearly_full_at: float
+class ConversationResponse(ConversationFacts):
+    message_count: int = 0
+
+
+class ConversationDetailResponse(ConversationFacts):
+    #: The running summary the model is given in place of the older messages.
+    #: Shown on request, so "what does it still know?" has an answer.
+    summary: str | None = None
     #: The last message the running summary covers. Everything up to and
     #: including it reaches the model as a summary; null when nothing has been
     #: summarised. The messages themselves are all still here.

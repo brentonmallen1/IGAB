@@ -24,7 +24,16 @@ import re
 def person_name(display_name: str | None, email: str) -> str:
     """What to call someone: their display name, or failing that the part of
     their email before the @. Never the whole address — it is going into a
-    prompt, and into a label beside a message."""
+    prompt, and into a label beside a message.
+
+    **Deliberately not the app's other label for a person**, which is the
+    display name falling back to the *whole* email: the change history
+    (`change_log_repo.list_for_budget`) and the client's `userLabel`. Those
+    identify an account to someone administering it; this is a name to be
+    spoken, and matched against envelope names. The two agree whenever a
+    display name is set, and differ only in how much of the address stands in
+    for a missing one — `test_ai_people.py` pins that bound.
+    """
     return (display_name or "").strip() or email.split("@", 1)[0]
 
 

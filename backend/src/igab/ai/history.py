@@ -21,8 +21,10 @@ from igab.ai.context_window import CHARS_PER_TOKEN
 #: `context_window.RESULT_SHARE`) and the answer.
 HISTORY_SHARE = 0.4
 
-#: How full a chat is, as a share of the window, before the panel says so and
-#: offers to summarise. Served, so the client never has a second copy.
+#: How full a chat is, as a share of the window, before it counts as nearly
+#: full. Two things follow from it and both are decided here: the next turn
+#: summarises everything but the last exchange (`plan_turn`), and the panel is
+#: told so (`nearly_full`, served as a flag — the client holds no threshold).
 NEARLY_FULL = 0.8
 
 #: Messages a requested summary leaves verbatim: the last exchange, so the
@@ -94,6 +96,38 @@ def plan_history(
     return HistoryPlan(keep=keep, overflow=live[: len(live) - len(keep)])
 
 
+def plan_turn(
+    turns: list[Turn],
+    *,
+    summarised_through: int | None,
+    window: int,
+    context_tokens: int | None,
+    context_window: int | None,
+) -> HistoryPlan:
+    """The plan for the next turn of a chat.
+
+    Two things can send older messages to the summary. The estimate: the
+    unsummarised messages no longer fit their share of the window. And the
+    measurement: the last answer's round trip, by the model's own count, left
+    the chat nearly full — which the estimate misses whenever the room went on
+    lookups rather than on what was said. A nearly full chat keeps only the
+    last exchange verbatim, exactly as asking for a summary does.
+
+    The panel's "nearly full" notice says older messages are summarised
+    automatically. Before the second rule that was only true by coincidence.
+    """
+    if nearly_full(context_tokens, context_window):
+        return plan_history(
+            turns,
+            summarised_through=summarised_through,
+            budget_tokens=0,
+            keep_at_least=KEEP_ON_REQUEST,
+        )
+    return plan_history(
+        turns, summarised_through=summarised_through, budget_tokens=history_budget(window)
+    )
+
+
 def as_messages(keep: list[Turn], summary: str | None) -> list[dict]:
     """The history as the model receives it: the summary of what came before,
     when there is one, then the kept messages."""
@@ -130,6 +164,13 @@ def fill(context_tokens: int | None, context_window: int | None) -> float | None
     if not context_tokens or not context_window:
         return None
     return min(1.0, context_tokens / context_window)
+
+
+def nearly_full(context_tokens: int | None, context_window: int | None) -> bool:
+    """Whether the last measured round trip left the chat nearly full. An
+    unmeasured chat is not."""
+    reading = fill(context_tokens, context_window)
+    return reading is not None and reading >= NEARLY_FULL
 
 
 def tokens_after_summary(

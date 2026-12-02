@@ -25,7 +25,10 @@ OWN_SHOWN = 20
 #: silently: a cut list read as complete is how an answer comes out wrong.
 OVERSPENT_SHOWN = 10
 
-_TOTALS = (
+#: The month's own figures: what the snapshot carries, and what the
+#: `get_budget_month` lookup keeps when the grid is too large to send. One
+#: list, so a cut-down lookup and the snapshot name the same totals.
+MONTH_TOTALS = (
     "month",
     "ready_to_assign",
     "total_assigned",
@@ -35,9 +38,7 @@ _TOTALS = (
 )
 
 
-def budget_snapshot(
-    grid: dict[str, Any], *, shown: int = OVERSPENT_SHOWN, asker: str | None = None
-) -> dict[str, Any]:
+def budget_snapshot(grid: dict[str, Any], *, asker: str | None = None) -> dict[str, Any]:
     """The month's totals, its overspent envelopes worst first, and — when the
     asker is known — the envelopes that are their own, in grid order."""
     rows = [
@@ -53,10 +54,10 @@ def budget_snapshot(
     }
     overspent = [row for row in rows if (row["group"], row["category"]) in flagged]
     overspent.sort(key=lambda row: (row["available"], row["category"]))
-    snapshot: dict[str, Any] = {key: grid[key] for key in _TOTALS}
-    snapshot["overspent"] = overspent[:shown]
-    if len(overspent) > shown:
-        snapshot["overspent_not_listed"] = len(overspent) - shown
+    snapshot: dict[str, Any] = {key: grid[key] for key in MONTH_TOTALS}
+    snapshot["overspent"] = overspent[:OVERSPENT_SHOWN]
+    if len(overspent) > OVERSPENT_SHOWN:
+        snapshot["overspent_not_listed"] = len(overspent) - OVERSPENT_SHOWN
     if asker:
         own = [row for row in rows if owns(asker, row["category"], row["group"])]
         snapshot["asker"] = asker
@@ -64,6 +65,26 @@ def budget_snapshot(
         if len(own) > OWN_SHOWN:
             snapshot["own_envelopes_not_listed"] = len(own) - OWN_SHOWN
     return snapshot
+
+
+#: The snapshot's totals that are amounts of money. The rest of
+#: `MONTH_TOTALS` — the month, a count — are not something an answer can
+#: quote as a figure.
+_MONEY_TOTALS = ("ready_to_assign", "total_assigned", "total_activity", "total_overspent")
+
+
+def snapshot_figures(snapshot: dict[str, Any]) -> list[float]:
+    """The amounts of money in a snapshot: what an answer may quote from it.
+
+    This, not the snapshot itself, is what the answer's figures are checked
+    against. The check reads every number it is handed, strings included, so
+    the whole snapshot let "2026-12-01" vouch for an invented $12 and $1, an
+    overspent count of 3 vouch for $3, and "Car Insurance – $1,416/12" vouch
+    for a balance nobody looked up.
+    """
+    rows = [*snapshot.get("overspent", []), *snapshot.get("own_envelopes", [])]
+    amounts = [snapshot[key] for key in _MONEY_TOTALS] + [row["available"] for row in rows]
+    return [float(a) for a in amounts if isinstance(a, int | float) and not isinstance(a, bool)]
 
 
 def render_snapshot(snapshot: dict[str, Any]) -> str:

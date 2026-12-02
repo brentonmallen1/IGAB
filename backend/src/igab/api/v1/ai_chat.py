@@ -29,17 +29,18 @@ from igab.ai.features import FEATURES
 from igab.ai.gateway import AIGateway
 from igab.ai.history import (
     KEEP_ON_REQUEST,
-    NEARLY_FULL,
     HistoryPlan,
     Turn,
     as_messages,
-    history_budget,
+    fill,
+    nearly_full,
     plan_history,
+    plan_turn,
     tokens_after_summary,
 )
 from igab.ai.people import mentioned, person_name, render_people
 from igab.ai.prompts import render_page_context
-from igab.ai.snapshot import budget_snapshot, render_snapshot
+from igab.ai.snapshot import budget_snapshot, render_snapshot, snapshot_figures
 from igab.ai.summarise import summarise
 from igab.ai.tools.context import ToolContext, build_tool_context
 from igab.ai.tools.handlers import month_grid
@@ -100,17 +101,20 @@ async def _history(
     and what that person is called.
 
     Sized to the window rather than counted: the newest messages that fit go
-    verbatim, and what is older is folded into the running summary.
+    verbatim, and what is older is folded into the running summary — sooner,
+    when the last answer measured the chat as nearly full (`plan_turn`).
 
     Besides the asker, the model is told only about people this message
     mentions or who have written in this chat — see `ai/people.py`.
     """
     messages = await repo.messages(conversation.id)
     writers = await _writers(repo, messages)
-    plan = plan_history(
+    plan = plan_turn(
         _turns(messages, writers),
         summarised_through=conversation.summary_through_seq,
-        budget_tokens=history_budget(window),
+        window=window,
+        context_tokens=conversation.context_tokens,
+        context_window=conversation.context_window,
     )
     me = person_name(asker.display_name, asker.email)
     members = await repo.member_names(conversation.budget_id)
@@ -218,13 +222,13 @@ async def _system_prompt(
     return system
 
 
-async def _add_snapshot(
+async def _prepare_turn(
     system: dict, tool_ctx: ToolContext, result_max_chars: int, asker: str
 ) -> list[dict]:
-    """Append this month's snapshot to the system message; return it as a source.
-
-    Also sizes the lookups' results to the window, which is the other thing
-    the turn needs settled before the model is called.
+    """Settle what the turn needs before the model is called: size the
+    lookups' results to the window, and append this month's snapshot to the
+    system message. Returns the snapshot's figures, as a source for the
+    answer's figure check.
 
     Read on every message rather than once per chat, so money moved between two
     questions is seen by the second. It is the summary the budget page loads.
@@ -244,7 +248,7 @@ async def _add_snapshot(
     snapshot = budget_snapshot(grid, asker=asker)
     system["content"] += "\n\n" + render_snapshot(snapshot)
     log.debug("Chat budget snapshot read in %d ms", (time.monotonic() - started) * 1000)
-    return [snapshot]
+    return [snapshot_figures(snapshot)]
 
 
 @router.post("/{budget_id}/ai/chat")
@@ -328,7 +332,7 @@ async def chat(
             # Its own session: the request's has been committed and handed back.
             async with AsyncSessionLocal() as stream_session:
                 tool_ctx = await build_tool_context(stream_session, budget_id, today)
-                given = await _add_snapshot(messages[0], tool_ctx, result_max_chars, asker)
+                given = await _prepare_turn(messages[0], tool_ctx, result_max_chars, asker)
                 async for event in chat_engine.run_turn(
                     gateway=gateway,
                     client=client,
@@ -346,12 +350,10 @@ async def chat(
                     outcome=outcome,
                     given=given,
                 ):
-                    # The window rides with the count, so the panel divides
-                    # two served numbers and holds no figure of its own.
+                    # The reading and the verdict ride with the count, so
+                    # the panel neither divides nor holds a threshold.
                     extra = (
-                        {"window": window, "context_tokens": _context_tokens(outcome)}
-                        if event.type == "usage"
-                        else {}
+                        _reading(_context_tokens(outcome), window) if event.type == "usage" else {}
                     )
                     yield _sse(event.type, {**event.data, **extra})
 
@@ -417,13 +419,49 @@ async def _fold(
         async with AsyncSessionLocal() as session:
             conversation = await session.get(AIConversation, conversation_id)
             if conversation is not None:
-                conversation.summary = folded
-                conversation.summary_through_seq = plan.overflow[-1].seq
+                _store_summary(conversation, plan, folded)
                 await session.commit()
         return folded
     except Exception:
         log.exception("ai: could not summarise the older part of a chat")
         return summary
+
+
+def _store_summary(conversation: AIConversation, plan: HistoryPlan, folded: str) -> None:
+    """Record a new running summary on its conversation.
+
+    The one place this is written. The automatic path used to leave the fill
+    reading alone while the requested one lowered it, so a chat summarised
+    because it was nearly full went on being measured as nearly full — and
+    would have been summarised again on the very next message.
+    """
+    conversation.summary = folded
+    conversation.summary_through_seq = plan.overflow[-1].seq
+    conversation.context_tokens = tokens_after_summary(
+        conversation.context_tokens, plan.overflow, folded
+    )
+
+
+def _reading(context_tokens: int | None, context_window: int | None) -> dict[str, Any]:
+    """How full a chat is and whether that is nearly full, as served."""
+    return {
+        "fill": fill(context_tokens, context_window),
+        "nearly_full": nearly_full(context_tokens, context_window),
+    }
+
+
+def _facts(conversation: AIConversation, names: dict[uuid.UUID, str]) -> dict[str, Any]:
+    """The fields every served conversation carries (`ConversationFacts`)."""
+    return {
+        "id": conversation.id,
+        "title": conversation.title,
+        "created_at": conversation.created_at,
+        "updated_at": conversation.updated_at,
+        "user_id": conversation.user_id,
+        "user_name": names.get(conversation.user_id) if conversation.user_id else None,
+        "model": conversation.model,
+        **_reading(conversation.context_tokens, conversation.context_window),
+    }
 
 
 def _context_tokens(outcome: chat_engine.ChatOutcome) -> int | None:
@@ -490,20 +528,7 @@ async def list_conversations(
     counts = await repo.message_counts([c.id for c in rows])
     names = await repo.names_of({c.user_id for c in rows if c.user_id})
     return [
-        ConversationResponse(
-            id=c.id,
-            title=c.title,
-            created_at=c.created_at,
-            updated_at=c.updated_at,
-            message_count=counts.get(c.id, 0),
-            user_id=c.user_id,
-            user_name=names.get(c.user_id) if c.user_id else None,
-            model=c.model,
-            context_tokens=c.context_tokens,
-            context_window=c.context_window,
-            nearly_full_at=NEARLY_FULL,
-        )
-        for c in rows
+        ConversationResponse(**_facts(c, names), message_count=counts.get(c.id, 0)) for c in rows
     ]
 
 
@@ -533,16 +558,8 @@ async def _detail(
     )
     names = await repo.names_of(people)
     return ConversationDetailResponse(
-        id=conversation.id,
-        title=conversation.title,
-        created_at=conversation.created_at,
-        updated_at=conversation.updated_at,
-        user_id=conversation.user_id,
-        user_name=names.get(conversation.user_id) if conversation.user_id else None,
-        model=conversation.model,
-        context_tokens=conversation.context_tokens,
-        context_window=conversation.context_window,
-        nearly_full_at=NEARLY_FULL,
+        **_facts(conversation, names),
+        summary=conversation.summary,
         summarised_through_message_id=next(
             (m.id for m in messages if through is not None and m.seq == through), None
         ),
@@ -616,11 +633,7 @@ async def summarise_conversation(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="The model could not summarise this chat. Nothing was changed.",
         ) from exc
-    conversation.summary = folded
-    conversation.summary_through_seq = plan.overflow[-1].seq
-    conversation.context_tokens = tokens_after_summary(
-        conversation.context_tokens, plan.overflow, folded
-    )
+    _store_summary(conversation, plan, folded)
     return await _detail(repo, conversation, messages)
 
 

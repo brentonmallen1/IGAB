@@ -98,6 +98,45 @@ class TestUserEndpoints:
         )
         assert resp.status_code == 200
 
+    async def test_a_deactivated_account_is_reactivated_before_its_rights_change(
+        self, db_session, api_client
+    ):
+        partner = await create_user(db_session)
+        await api_client.patch(f"/api/v1/users/{partner.id}", json={"is_active": False})
+        resp = await api_client.patch(f"/api/v1/users/{partner.id}", json={"is_admin": True})
+        assert resp.status_code == 400
+        assert "Reactivate" in resp.json()["detail"]
+
+    async def test_the_list_says_whose_admin_rights_can_be_changed(
+        self, db_session, api_client, monkeypatch
+    ):
+        """Served, so the panel offers exactly what the server will accept."""
+        me = api_client.test_user
+        partner = await create_user(db_session)
+        gone = await create_user(db_session)
+        gone.is_active = False
+        env_admin = await create_user(db_session, email="root@test.local", is_admin=True)
+        await db_session.flush()
+        monkeypatch.setattr(app_settings, "ADMIN_EMAIL", "root@test.local")
+
+        offered = {
+            u["id"]: u["can_change_admin"] for u in (await api_client.get("/api/v1/users")).json()
+        }
+        assert offered[str(partner.id)] is True
+        assert offered[str(me.id)] is False
+        assert offered[str(gone.id)] is False
+        assert offered[str(env_admin.id)] is False
+        # Every "no" above is one the server would refuse.
+        for user in (me, gone, env_admin):
+            flipped = {"is_admin": not user.is_admin}
+            resp = await api_client.patch(f"/api/v1/users/{user.id}", json=flipped)
+            assert resp.status_code == 400
+
+        # And nobody who is not an admin is offered anything.
+        with as_user(partner):
+            seen = (await api_client.get("/api/v1/users")).json()
+        assert not any(u["can_change_admin"] for u in seen)
+
     async def test_the_env_admin_cannot_be_demoted(self, db_session, api_client, monkeypatch):
         env_admin = await create_user(db_session, email="root@test.local", is_admin=True)
         monkeypatch.setattr(app_settings, "ADMIN_EMAIL", "root@test.local")
