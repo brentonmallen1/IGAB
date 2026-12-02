@@ -163,10 +163,10 @@ class TestSayingIt:
     @pytest.mark.parametrize(
         ("status", "says"),
         [
-            ("pending", "still waiting"),
-            ("applied", "Outcome: done"),
-            ("cancelled", "cancelled by the person"),
-            ("failed", "failed; nothing changed"),
+            ("pending", "NOT DONE YET"),
+            ("applied", "DONE. It was applied"),
+            ("cancelled", "CANCELLED by the person"),
+            ("failed", "FAILED. Nothing changed"),
         ],
     )
     def test_the_model_is_reminded_what_became_of_it(self, status, says):
@@ -260,7 +260,7 @@ class TestSayingAChangeWasMadeWhenNoneWas:
             "I’ve just assigned $10 to Coffee.",
             "Shopping has $160.00. This change is waiting for your confirmation.",
             "It is awaiting your approval.",
-            "I have also covered Dining Out.",
+            "I have also covered the overspending in Dining Out.",
         ],
     )
     def test_a_first_person_claim_is_one(self, answer):
@@ -275,6 +275,8 @@ class TestSayingAChangeWasMadeWhenNoneWas:
             "Would you like me to move the $10.00?",
             "You moved $40 into Groceries on the 3rd.",
             "Ready to Assign is $150.00 in December 2026.",
+            "I've covered the main points above.",
+            "I have covered what each envelope is for.",
         ],
     )
     def test_advice_a_question_and_history_are_not(self, answer):

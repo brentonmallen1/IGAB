@@ -367,13 +367,13 @@ class TestAProposalWaitsForAPerson:
         action = _action(await chat.ask("move it", MOVE, _say("Proposed.")))
         await chat.ask("and?", _say("Still waiting."))
         earlier = next(m["content"] for m in chat.sent[-1] if m["role"] == "assistant")
-        assert "still waiting for the person" in earlier
+        assert "NOT DONE YET" in earlier
 
         await chat.decide(action["id"], "confirm")
         await chat.ask("did it go through?", _say("Yes."))
         earlier = next(m["content"] for m in chat.sent[-1] if m["role"] == "assistant")
         assert "You proposed to move 40.00 from Fun Money to Groceries" in earlier
-        assert "Outcome: done" in earlier
+        assert "DONE. It was applied" in earlier
 
 
 class TestWhatAProposalMayName:
@@ -686,14 +686,24 @@ class TestSayingItProposedWhenItDidNot:
         assert len(chat.sent) == 2  # nudged once, not in a loop
         assert (await db_session.execute(select(AIAction))).scalars().all() == []
 
-    async def test_with_nothing_allowed_it_is_flagged_without_a_nudge(self, chat):
-        """There is no tool to send it back to."""
-        events = await chat.ask("move it", CLAIM)
+    async def test_with_nothing_allowed_it_is_told_to_take_it_back(self, chat):
+        """There is no tool to send it back to, only the truth."""
+        events = await chat.ask(
+            "move it", CLAIM, _say("I can't change the budget. Move it on the budget page.")
+        )
+        assert _grounding(events)["unbacked_change"] is False
+        nudge = chat.sent[1][-1]["content"]
+        assert "you have no tool that can change this budget" in nudge
+        assert "call the tool" not in nudge
+        assert "retract" in [name for name, _ in events]
+
+    async def test_with_nothing_allowed_a_repeated_claim_is_flagged(self, chat):
+        events = await chat.ask("move it", CLAIM, CLAIM)
         assert _grounding(events)["unbacked_change"] is True
-        assert len(chat.sent) == 1
+        assert len(chat.sent) == 2
 
     async def test_the_flag_is_kept_with_the_answer(self, chat, api_client):
-        await chat.ask("move it", CLAIM)
+        await chat.ask("move it", CLAIM, CLAIM)
         detail = (
             await api_client.get(f"/api/v1/{chat.budget.id}/ai/conversations/{chat.cid}")
         ).json()
@@ -776,3 +786,19 @@ class TestTheStandingLineFollowsTheSettings:
         assert start(await chat.ask("hi", _say("hello"))) == "confirm"
         await chat.allow(cover_overspending="ask_once")
         assert start(await chat.ask("hi", _say("hello"))) == "unasked"
+
+
+class TestRunningOutOfRoundsWhileProposing:
+    async def test_the_closing_line_points_at_the_cards(self, chat):
+        """Four rounds, a proposal in each: the fallback must not read as
+        though what is on screen should not be trusted."""
+        await chat.allow()
+        calls = [
+            _tool("propose_set_assigned", {"envelope": "Groceries", "amount": 410 + i})
+            for i in range(4)
+        ]
+        events = await chat.ask("change things", *calls)
+        answer = "".join(d["delta"] for name, d in events if name == "token")
+        assert "each one waits for you to confirm or cancel" in answer
+        assert "could not settle" not in answer
+        assert len([e for e in events if e[0] == "action"]) >= 3

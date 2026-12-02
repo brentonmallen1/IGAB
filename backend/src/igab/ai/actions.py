@@ -261,10 +261,10 @@ def sentence(kind: str, params: Mapping[str, Any]) -> str:
 
 
 _STATUS_WORDS = {
-    PENDING: "still waiting for the person to confirm or cancel",
-    APPLIED: "done",
-    CANCELLED: "cancelled by the person; nothing changed",
-    FAILED: "failed; nothing changed",
+    PENDING: "NOT DONE YET. It is still waiting for the person to confirm or cancel",
+    APPLIED: "DONE. It was applied and the budget has changed accordingly",
+    CANCELLED: "CANCELLED by the person. Nothing changed",
+    FAILED: "FAILED. Nothing changed",
 }
 
 
@@ -275,15 +275,19 @@ def reminder(kind: str, params: Mapping[str, Any], status: str) -> str:
     button the model never sees pressed. Without this its history says only
     "I proposed…", and asked "did that go through?" it can only guess.
     """
+    # Blunt, and in capitals, because it has to outweigh the model's own
+    # reading of the figures: told only "Outcome: done", a small model looked
+    # at balances that already reflected the move and said it had not gone
+    # through.
     outcome = _STATUS_WORDS.get(status, status)
-    return f"[You proposed to {sentence(kind, params)}. Outcome: {outcome}.]"
+    return f"[You proposed to {sentence(kind, params)}. Outcome since then: {outcome}.]"
 
 
 # ── a change that was only talked about ─────────────────────────────────────
 
 _CLAIMS = re.compile(
     r"\bI(?:'ve|’ve| have)\s+(?:now\s+|just\s+|also\s+)?"
-    r"(?:proposed|moved|assigned|reassigned|covered|transferred)\b"
+    r"(?:proposed|moved|assigned|reassigned|transferred|covered\s+(?:the\s+|your\s+)?overspen\w+)\b"
     r"|\b(?:waiting|awaiting)\s+(?:for\s+|on\s+)?your\s+(?:confirmation|approval)\b",
     re.IGNORECASE,
 )
@@ -298,6 +302,19 @@ NUDGE = (
     "not changed anything and tell them how to do it themselves."
 )
 
+#: The same, for a turn with no tool that could have done it: there is nothing
+#: to send the model back to but the truth.
+NUDGE_CANNOT = (
+    "You said a change was proposed or made. That is not true: you have no "
+    "tool that can change this budget, so nothing was proposed and nothing "
+    "changed. Answer again. Say plainly that you cannot make the change, and "
+    "tell the person how to do it themselves on the budget page."
+)
+
+
+def nudge(can_propose: bool) -> str:
+    return NUDGE if can_propose else NUDGE_CANNOT
+
 
 def claims_change(answer: str) -> bool:
     """Whether an answer says, in the first person, that a change was
@@ -308,7 +325,9 @@ def claims_change(answer: str) -> bool:
     proposed moving $25, waiting for your confirmation" without calling the
     tool — no card, nothing waiting, and a person left watching for a button
     that is not coming. Deliberately narrow: first-person, past tense, a verb
-    of changing. "You could move $25" is advice, and is not this.
+    of changing. "You could move $25" is advice, and is not this — and nor is "I've
+    covered the main points", which is why covering only counts when it is
+    overspending that was covered.
     """
     return bool(_CLAIMS.search(answer))
 

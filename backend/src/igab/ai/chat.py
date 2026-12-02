@@ -172,11 +172,12 @@ async def run_turn(
         if not tool_calls:
             outcome.call_results.append(result)
             unbacked = _unbacked_change(text, outcome, working)
-            if unbacked and actions and turn_tools and not nudged:
-                # It said it proposed a change and called nothing. Once, it
-                # is told so and given the chance to actually do it.
+            if unbacked and not nudged and not last_turn:
+                # It said it proposed or made a change and called nothing.
+                # Once, it is told so: to actually propose it where it can,
+                # and to take the claim back where it cannot.
                 nudged = True
-                yield _nudge(working, text)
+                yield _nudge(working, text, can_propose=bool(actions and turn_tools))
                 continue
             for event in _finish(outcome, text, given, unbacked, result):
                 yield event
@@ -197,10 +198,7 @@ async def run_turn(
             yield event
 
     # Every turn used and the model never stopped asking for tools.
-    outcome.content = outcome.content or (
-        "I looked several things up but could not settle on an answer. "
-        "Try asking about one month or one envelope at a time."
-    )
+    outcome.content = outcome.content or _out_of_rounds(outcome)
     yield ChatEvent("token", {"delta": outcome.content})
     yield _grounding_event(outcome, outcome.content, given, False)
 
@@ -287,6 +285,26 @@ def _round_context(context: AICallContext, turn: int) -> AICallContext:
     )
 
 
+def _out_of_rounds(outcome: ChatOutcome) -> str:
+    """What stands in for an answer the model never got round to writing.
+
+    Different when it spent its rounds proposing changes: those are on the
+    screen with buttons under this line, and "I could not settle on an
+    answer" beside them reads as though they should not be trusted.
+    """
+    if outcome.actions:
+        return (
+            "I've put what I'd change below. Nothing has happened yet: each one "
+            "waits for you to confirm or cancel it."
+            if any(a.get("status") == action_rules.PENDING for a in outcome.actions)
+            else "The changes below are what I did."
+        )
+    return (
+        "I looked several things up but could not settle on an answer. "
+        "Try asking about one month or one envelope at a time."
+    )
+
+
 async def _run_tools(
     tool_calls: list[dict],
     tool_ctx: ToolContext,
@@ -305,7 +323,7 @@ async def _run_tools(
     outcome.call_results.append(result)
 
 
-def _nudge(working: list[dict], text: str) -> ChatEvent:
+def _nudge(working: list[dict], text: str, *, can_propose: bool) -> ChatEvent:
     """Tell the model it proposed nothing, and take back what it just said.
 
     Returns the event that clears the claim from the panel; the answer that
@@ -313,7 +331,7 @@ def _nudge(working: list[dict], text: str) -> ChatEvent:
     """
     working += [
         {"role": "assistant", "content": text},
-        {"role": "user", "content": action_rules.NUDGE},
+        {"role": "user", "content": action_rules.nudge(can_propose)},
     ]
     return ChatEvent("retract", {})
 
