@@ -30,7 +30,9 @@ export function AIMemorySettings() {
         label="Remember between conversations"
         desc="Plans you mention, and what you decided about things you thought of buying. Shared by everyone on the budget. Each thing it keeps is shown on the answer that kept it, and all of it is listed under AI Activity → Memory, with Forget on both."
         checked={enabled}
-        disabled={updateSetting.isPending}
+        // Not until the served value is in: the switch would otherwise show
+        // "off" for a moment over a setting that is on.
+        disabled={!settings || updateSetting.isPending}
         onChange={() => void toggle()}
       />
     </div>

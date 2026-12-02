@@ -614,6 +614,10 @@ MEMORY_TOOLS: tuple[ToolSpec, ...] = (
                     "description": "For an item: what they decided about it.",
                 },
                 "note": {"type": "string", "description": "Their reason, in their words."},
+                "url": {
+                    "type": "string",
+                    "description": "For an item: the link they gave for it, if they did.",
+                },
             },
             ("kind", "text"),
         ),

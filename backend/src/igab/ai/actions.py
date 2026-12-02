@@ -189,7 +189,7 @@ def parse_amount(value: Any, *, allow_zero: bool = False) -> Decimal:
     if not amount.is_finite() or amount < 0 or (amount == 0 and not allow_zero):
         raise ValueError("The amount must be more than zero.")
     if amount > MAX_AMOUNT:
-        raise ValueError("That amount is too large to be a budget move.")
+        raise ValueError("That amount is too large.")
     return amount
 
 

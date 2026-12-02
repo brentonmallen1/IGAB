@@ -1,4 +1,4 @@
-import type { ChatMemory } from '../../../api/aiChat'
+import type { ChatMemory, MemoryDecision } from '../../../api/aiChat'
 
 /**
  * What a kept memory says, on the answer that kept it and in the Memory tab.
@@ -8,7 +8,7 @@ import type { ChatMemory } from '../../../api/aiChat'
  * it adds later is shown as it came rather than hidden.
  */
 
-const DECISIONS: Record<string, string> = {
+const DECISIONS: Record<MemoryDecision, string> = {
   considering: 'still considering',
   waiting: 'chose to wait',
   bought: 'bought it',
@@ -20,7 +20,10 @@ export function memoryLine(memory: ChatMemory, money: (amount: number) => string
   if (memory.kind !== 'item') return memory.text
   const parts = [memory.text]
   if (memory.amount !== null) parts.push(money(memory.amount))
-  if (memory.decision) parts.push(DECISIONS[memory.decision] ?? memory.decision)
+  if (memory.decision) {
+    // A decision a newer server sends is shown as it came, not hidden.
+    parts.push((DECISIONS as Record<string, string>)[memory.decision] ?? memory.decision)
+  }
   return parts.join(' · ')
 }
 

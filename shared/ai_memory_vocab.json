@@ -1,0 +1,14 @@
+{
+  "_comment": "The kinds of memory and the decisions an item can carry. backend/src/igab/ai/memory.py is the source; frontend/src/components/ai/chat/memoryWording.ts words each one and is checked against this list by both test suites.",
+  "kinds": [
+    "item",
+    "fact"
+  ],
+  "decisions": [
+    "considering",
+    "waiting",
+    "bought",
+    "dropped"
+  ],
+  "enabled_setting": "ai_memory_enabled"
+}

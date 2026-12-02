@@ -91,7 +91,11 @@ function isCollected(event: ChatStreamEvent): event is Collected {
 function collect(turn: PendingTurn, event: Collected): PendingTurn {
   return event.type === 'action'
     ? { ...turn, actions: [...turn.actions, event.action] }
-    : { ...turn, memories: [...turn.memories, event.memory] }
+    : // Brought up to date within one answer, it is still one memory.
+      {
+        ...turn,
+        memories: [...turn.memories.filter((m) => m.id !== event.memory.id), event.memory],
+      }
 }
 
 export function applyEvent(turn: PendingTurn, event: ChatStreamEvent): PendingTurn {

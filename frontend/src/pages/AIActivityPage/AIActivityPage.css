@@ -879,3 +879,9 @@
     min-height: 44px;
   }
 }
+
+.ai-memory__link {
+  font-size: var(--font-size-xs);
+  color: var(--color-accent);
+  overflow-wrap: anywhere;
+}

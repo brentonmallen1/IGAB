@@ -105,6 +105,8 @@ class MemoryResponse(ApiModel):
     #: For an item: considering | waiting | bought | dropped.
     decision: str | None = None
     note: str | None = None
+    #: For an item: the link they gave for it. http or https only.
+    url: str | None = None
     #: Who it came from. The memory is the household's, so the panel names
     #: them when it is not the person looking.
     user_id: uuid.UUID | None = None

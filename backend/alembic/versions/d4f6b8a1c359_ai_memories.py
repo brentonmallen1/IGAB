@@ -37,6 +37,7 @@ def upgrade() -> None:
         sa.Column("amount", sa.Numeric(19, 4), nullable=True),
         sa.Column("decision", sa.String(16), nullable=True),
         sa.Column("note", sa.Text(), nullable=True),
+        sa.Column("url", sa.Text(), nullable=True),
         sa.Column("user_id", postgresql.UUID(as_uuid=True), nullable=True),
         sa.Column(
             "message_id",

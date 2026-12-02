@@ -38,6 +38,9 @@ export interface Grounding {
   /** The answer says a change to the budget was proposed or made, and none
    *  was. Absent on answers stored before the check existed. */
   unbacked_change?: boolean
+  /** The answer says something was noted or will be remembered, and nothing
+   *  was kept. */
+  unbacked_memory?: boolean
 }
 
 export type ChatStreamEvent =

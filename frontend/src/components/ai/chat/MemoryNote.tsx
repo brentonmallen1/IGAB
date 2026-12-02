@@ -1,6 +1,8 @@
 import { BookmarkCheck } from 'lucide-react'
 import { useForgetMemory, type ChatMemory } from '../../../api/aiChat'
+import { useCurrentUser } from '../../../api/auth'
 import { useFormatters } from '../../../hooks/useFormatters'
+import { someoneElse } from './chatPeople'
 import { memoryLine } from './memoryWording'
 import './MemoryNote.css'
 
@@ -13,6 +15,8 @@ import './MemoryNote.css'
 export function MemoryNote({ budgetId, memory }: { budgetId: string; memory: ChatMemory }) {
   const { formatMoney } = useFormatters()
   const forget = useForgetMemory(budgetId)
+  // The memory is the household's: on a shared chat, say whose this was.
+  const from = someoneElse(memory, useCurrentUser().data?.id)
 
   if (forget.isSuccess) {
     return <p className="chat-memory chat-memory--gone">Forgotten.</p>
@@ -21,7 +25,8 @@ export function MemoryNote({ budgetId, memory }: { budgetId: string; memory: Cha
     <p className="chat-memory">
       <BookmarkCheck size={12} aria-hidden className="chat-memory__icon" />
       <span className="chat-memory__text">
-        <span className="chat-memory__label">Remembered</span> {memoryLine(memory, formatMoney)}
+        <span className="chat-memory__label">{from ? `Remembered for ${from}` : 'Remembered'}</span>{' '}
+        {memoryLine(memory, formatMoney)}
         {memory.note && <span className="chat-memory__why"> — “{memory.note}”</span>}
       </span>
       <button

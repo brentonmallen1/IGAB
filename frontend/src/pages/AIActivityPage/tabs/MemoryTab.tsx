@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Trash2 } from 'lucide-react'
-import { useForgetMemory, useMemories } from '../../../api/aiChat'
+import { useForgetAllMemories, useForgetMemory, useMemories } from '../../../api/aiChat'
 import { useCurrentUser } from '../../../api/auth'
 import { useFormatters } from '../../../hooks/useFormatters'
 import { confirmAsync } from '../../../stores/confirmStore'
@@ -19,6 +19,7 @@ export function MemoryTab({ budgetId }: { budgetId: string }) {
   const [search, setSearch] = useState('')
   const { data, isLoading } = useMemories(budgetId, search.trim())
   const forget = useForgetMemory(budgetId)
+  const forgetEverything = useForgetAllMemories(budgetId)
   const meId = useCurrentUser().data?.id
   const { formatMoney, formatDate } = useFormatters()
 
@@ -33,7 +34,7 @@ export function MemoryTab({ budgetId }: { budgetId: string }) {
       confirmLabel: 'Forget everything',
       destructive: true,
     })
-    if (ok) forget.mutate(null)
+    if (ok) forgetEverything.mutate()
   }
 
   return (
@@ -59,7 +60,7 @@ export function MemoryTab({ budgetId }: { budgetId: string }) {
             type="button"
             className="ai-memory__forget-all"
             onClick={() => void forgetAll()}
-            disabled={forget.isPending}
+            disabled={forgetEverything.isPending}
           >
             Forget everything
           </button>
@@ -82,6 +83,16 @@ export function MemoryTab({ budgetId }: { budgetId: string }) {
                   <span className="ai-memory__kind">{memoryKind(memory)}</span>
                   <span className="ai-memory__line">{memoryLine(memory, formatMoney)}</span>
                   {memory.note && <span className="ai-memory__note">“{memory.note}”</span>}
+                  {memory.url && (
+                    <a
+                      className="ai-memory__link"
+                      href={memory.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {memory.url}
+                    </a>
+                  )}
                   <span className="ai-memory__meta">
                     {from ? `${from} · ` : ''}
                     {memory.updated_at ? formatDate(memory.updated_at.slice(0, 10)) : ''}
@@ -106,7 +117,7 @@ export function MemoryTab({ budgetId }: { budgetId: string }) {
       {data && memories.length >= data.limit && (
         <p className="ai-memory__limit">
           This is as much as it keeps ({data.limit}). The next thing it remembers will replace the
-          one it has gone longest without using.
+          one that was said longest ago.
         </p>
       )}
     </div>

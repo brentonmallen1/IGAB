@@ -4,6 +4,8 @@ import type { ChatMemory } from '../../../api/aiChat'
 
 const forget = vi.hoisted(() => ({ mutate: vi.fn(), isPending: false, isSuccess: false }))
 vi.mock('../../../api/aiChat', () => ({ useForgetMemory: () => forget }))
+const me = vi.hoisted(() => ({ id: 'u1' }))
+vi.mock('../../../api/auth', () => ({ useCurrentUser: () => ({ data: { id: me.id } }) }))
 vi.mock('../../../hooks/useFormatters', () => ({
   useFormatters: () => ({ formatMoney: (n: number) => `$${n.toFixed(2)}` }),
 }))
@@ -27,6 +29,7 @@ beforeEach(() => {
   forget.mutate.mockReset()
   forget.isPending = false
   forget.isSuccess = false
+  me.id = 'u1'
 })
 
 describe('MemoryNote', () => {
@@ -35,6 +38,12 @@ describe('MemoryNote', () => {
     expect(screen.getByText('Remembered')).toBeInTheDocument()
     expect(screen.getByText(/Standing desk · \$350\.00 · chose to wait/)).toBeInTheDocument()
     expect(screen.getByText(/After the move\./)).toBeInTheDocument()
+  })
+
+  it('says whose it was when it was not yours', () => {
+    me.id = 'u-someone-else'
+    render(<MemoryNote budgetId="b1" memory={memory} />)
+    expect(screen.getByText('Remembered for Jane Doe')).toBeInTheDocument()
   })
 
   it('forgets this memory when asked', () => {

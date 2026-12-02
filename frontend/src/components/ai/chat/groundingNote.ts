@@ -47,6 +47,13 @@ export function groundingNote(grounding: Grounding | null | undefined): Groundin
     }
   }
 
+  if (grounding.unbacked_memory) {
+    return {
+      tone: 'warn',
+      text: "The assistant said it noted this, but it didn't keep anything. It won't remember it next time.",
+    }
+  }
+
   if (grounding.unsupported.length > 0) {
     const named = grounding.unsupported.slice(0, 3).join(', ')
     const rest = grounding.unsupported.length - 3

@@ -2713,6 +2713,8 @@ class AIMemory(Base):
     decision: Mapped[str | None] = mapped_column(String(16))
     #: Their reason, in their words.
     note: Mapped[str | None] = mapped_column(Text)
+    #: For an item: the link they gave for it, if they did.
+    url: Mapped[str | None] = mapped_column(Text)
     #: Who said it. An account, outside the budget graph, so not a foreign
     #: key — see `ai_messages.user_id`.
     user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))

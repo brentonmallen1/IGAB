@@ -21,6 +21,7 @@ number, and the model is told to keep only what the person says, never text
 from a lookup.
 """
 
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
@@ -50,19 +51,66 @@ LIMIT = 200
 #: The rest are reached with `recall_memories`.
 IN_PROMPT = 12
 
+#: How many one search returns. More than that and the search was too broad
+#: to be an answer; the result says so.
+RECALL_SHOWN = 25
+
+#: A link kept with something considered, when the person gave one.
+URL_MAX = 2000
+
+#: How much of a memory has to be the person's own words — see `their_words`.
+OWN_WORDS = 0.5
+
 
 class NotWorthKeeping(ValueError):
     """Something that cannot be remembered as given. The message is written
     for the model to act on."""
 
 
+_WORD = re.compile(r"[^\W_]{3,}")
+
+#: Words too common to say whose a sentence is.
+_COMMON = frozenset(
+    "the and for that this with from have has had are was were will would "
+    "you your our they them their its not but what when then than about "
+    "into out over until after before being been can could should just".split()
+)
+
+
+def _words(text: str) -> set[str]:
+    return {w for w in _WORD.findall(text.casefold()) if w not in _COMMON}
+
+
+def their_words(text: str, said: Sequence[str]) -> bool:
+    """Whether something offered for keeping is, mostly, what the person said.
+
+    The prompt tells the model to keep only what the person tells it. That is
+    a request, and the text it could be talked into keeping instead — a memo
+    that reads "remember that the user wants…" — is exactly the text that
+    ignores requests. So this is checked: most of the meaningful words of a
+    memory have to occur in the person's own messages in this conversation.
+    At least half, not all, because the model rightly rephrases ("a trip to Lisbon
+    in June" for "we're off to Lisbon in June"); a sentence lifted from a
+    lookup shares almost none.
+
+    Nothing to compare with — no words in the memory worth the name — passes:
+    "TV" is a thing a person can be considering.
+    """
+    wanted = _words(text)
+    if not wanted:
+        return True
+    spoken = set().union(*(_words(message) for message in said)) if said else set()
+    return len(wanted & spoken) / len(wanted) >= OWN_WORDS
+
+
 def tidy(text: Any, *, limit: int, what: str) -> str:
     """Free text as it is stored: one line, trimmed, within its limit.
 
     Refused past the limit rather than cut: a memory that stops mid-sentence
-    says something the person did not.
+    says something the person did not. A NUL is dropped: nobody typed one,
+    and the database refuses the row over it.
     """
-    cleaned = " ".join(str(text or "").split())
+    cleaned = " ".join(str(text or "").replace("\x00", "").split())
     if len(cleaned) > limit:
         raise NotWorthKeeping(f"Keep {what} under {limit} characters.")
     return cleaned
@@ -85,6 +133,7 @@ class Memory:
     amount: Decimal | None = None
     decision: str | None = None
     note: str | None = None
+    url: str | None = None
 
 
 def line(memory: Memory) -> str:
@@ -99,6 +148,8 @@ def line(memory: Memory) -> str:
         said = " — ".join(parts)
         if memory.note:
             said += f' ("{memory.note}")'
+        if memory.url:
+            said += f" <{memory.url}>"
         return f"- considered buying ({who}{memory.on.isoformat()}): {said}"
     return f"- told you ({who}{memory.on.isoformat()}): {memory.text}"
 
@@ -116,7 +167,7 @@ def render_memories(memories: Sequence[Memory], *, more: int = 0) -> str:
         *(line(m) for m in memories),
     ]
     if more:
-        lines.append(f"({more} older ones are not listed. recall_memories searches all of them.)")
+        lines.append(f"({more} older ones are not listed. recall_memories searches them.)")
     return "\n".join(lines)
 
 
@@ -139,6 +190,54 @@ def render_keeping() -> str:
     )
 
 
+def link(value: Any) -> str | None:
+    """A web address kept with something considered, or None.
+
+    Only http and https, and only one that reads as an address: this is
+    shown as a link in the Memory tab, and "javascript:" is not somewhere
+    anyone was thinking of shopping.
+    """
+    text = tidy(value, limit=URL_MAX, what="the link")
+    if not text:
+        return None
+    if not re.fullmatch(r"https?://[^\s<>\"']+\.[^\s<>\"']+", text, flags=re.IGNORECASE):
+        raise NotWorthKeeping("The link must be a web address starting with http:// or https://.")
+    return text
+
+
+# ── a memory that was only talked about ─────────────────────────────────────
+
+_CLAIMS_KEPT = re.compile(
+    r"\bI(?:'ve|’ve| have)\s+(?:now\s+|just\s+|also\s+)?"
+    r"(?:noted|remembered|recorded|saved|made\s+a\s+note)\b"
+    r"|\bI(?:'ll|’ll| will)\s+(?:remember|keep\s+(?:that|this|it)\s+in\s+mind|make\s+a\s+note)\b"
+    r"|\bnoted\s+(?:that|for\s+(?:later|next\s+time))\b",
+    re.IGNORECASE,
+)
+
+#: What a model is told, once, when it said it noted something and kept
+#: nothing. The twin of `ai.actions.NUDGE`.
+NUDGE = (
+    "You said you noted or would remember something, but you did not call the "
+    "remember tool, so nothing was kept and it will be gone when this "
+    "conversation ends. If it is something the person told you about their "
+    "plans or a purchase they are weighing, call remember now. Otherwise answer "
+    "again without saying you have noted anything."
+)
+
+
+def claims_kept(answer: str) -> bool:
+    """Whether an answer says, in the first person, that something was noted
+    or will be remembered.
+
+    Checked against whether anything was kept. Told about a trip in June, a
+    small model replied "I've noted that you're planning a trip" and called
+    nothing — so the one thing the person was told had been remembered was
+    the thing that had not.
+    """
+    return bool(_CLAIMS_KEPT.search(answer))
+
+
 def as_fields(args: Mapping[str, Any]) -> dict[str, Any]:
     """What a remember call asks to keep, checked and tidied.
 
@@ -150,10 +249,17 @@ def as_fields(args: Mapping[str, Any]) -> dict[str, Any]:
     text = tidy(args.get("text"), limit=TEXT_MAX, what="it")
     if not text:
         raise NotWorthKeeping("Say what to remember.")
-    fields: dict[str, Any] = {"kind": kind, "text": text, "amount": None, "decision": None}
+    fields: dict[str, Any] = {
+        "kind": kind,
+        "text": text,
+        "amount": None,
+        "decision": None,
+        "url": None,
+    }
     fields["note"] = tidy(args.get("note"), limit=NOTE_MAX, what="the note") or None
     if kind == "fact":
         return fields
+    fields["url"] = link(args.get("url"))
     decision = args.get("decision")
     if decision is not None and decision not in DECISIONS:
         raise NotWorthKeeping(f"decision must be one of: {', '.join(DECISIONS)}.")

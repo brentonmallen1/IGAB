@@ -5,6 +5,7 @@ import type { ChatMemory, MemoryList } from '../../../api/aiChat'
 const list = vi.hoisted(() => ({ value: undefined as MemoryList | undefined }))
 const searched = vi.hoisted(() => ({ last: '' }))
 const forget = vi.hoisted(() => ({ mutate: vi.fn(), isPending: false }))
+const forgetAll = vi.hoisted(() => ({ mutate: vi.fn(), isPending: false }))
 const confirm = vi.hoisted(() => vi.fn((_: unknown) => Promise.resolve(true)))
 vi.mock('../../../api/aiChat', () => ({
   useMemories: (_budgetId: string, search: string) => {
@@ -12,6 +13,7 @@ vi.mock('../../../api/aiChat', () => ({
     return { data: list.value, isLoading: false }
   },
   useForgetMemory: () => forget,
+  useForgetAllMemories: () => forgetAll,
 }))
 vi.mock('../../../api/auth', () => ({ useCurrentUser: () => ({ data: { id: 'u-jane' } }) }))
 vi.mock('../../../stores/confirmStore', () => ({ confirmAsync: confirm }))
@@ -52,6 +54,7 @@ const TRIP = memory({
 beforeEach(() => {
   list.value = { enabled: true, limit: 200, memories: [memory({}), TRIP] }
   forget.mutate.mockReset()
+  forgetAll.mutate.mockReset()
   confirm.mockClear()
   confirm.mockResolvedValue(true)
 })
@@ -78,8 +81,10 @@ describe('MemoryTab', () => {
   it('forgets everything only after a confirmation', async () => {
     render(<MemoryTab budgetId="b1" />)
     fireEvent.click(screen.getByRole('button', { name: 'Forget everything' }))
-    await waitFor(() => expect(forget.mutate).toHaveBeenCalledWith(null))
+    await waitFor(() => expect(forgetAll.mutate).toHaveBeenCalled())
     expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ destructive: true }))
+    // Its own request, never "forget this one" with the id left out.
+    expect(forget.mutate).not.toHaveBeenCalled()
   })
 
   it('forgets nothing when the confirmation is declined', async () => {
@@ -87,7 +92,7 @@ describe('MemoryTab', () => {
     render(<MemoryTab budgetId="b1" />)
     fireEvent.click(screen.getByRole('button', { name: 'Forget everything' }))
     await waitFor(() => expect(confirm).toHaveBeenCalled())
-    expect(forget.mutate).not.toHaveBeenCalled()
+    expect(forgetAll.mutate).not.toHaveBeenCalled()
   })
 
   it('searches on the server', () => {
@@ -112,6 +117,18 @@ describe('MemoryTab', () => {
     render(<MemoryTab budgetId="b1" />)
     expect(screen.getByRole('note')).toHaveTextContent('Memory is switched off')
     expect(screen.getAllByRole('listitem')).toHaveLength(1)
+  })
+
+  it('links to what was being considered, in a new tab', () => {
+    list.value = {
+      enabled: true,
+      limit: 200,
+      memories: [memory({ url: 'https://example.com/desk' })],
+    }
+    render(<MemoryTab budgetId="b1" />)
+    const link = screen.getByRole('link', { name: 'https://example.com/desk' })
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+    expect(link).toHaveAttribute('target', '_blank')
   })
 
   it('says when it is holding as much as it keeps', () => {

@@ -3,9 +3,9 @@
  * offered a password reset (the API would refuse and boot would revert it),
  * you cannot deactivate yourself, and everyone else gets both actions.
  */
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ManagedUser } from '../../../api/users'
 
 const USERS: ManagedUser[] = [
@@ -112,6 +112,12 @@ describe('UsersPanel', () => {
 
   describe('renaming', () => {
     beforeEach(() => updateUser.mockClear())
+    // A dialog that closes steps the browser history back, a tick later. Let
+    // that land here, or it arrives in the next test and closes the dialog
+    // that test has just opened — which is how this failed under a full run.
+    afterEach(async () => {
+      await act(() => new Promise((resolve) => setTimeout(resolve, 30)))
+    })
 
     it('is offered for every account, yourself and the bootstrap admin included', () => {
       // The admin here is both. It had no way to be given a name, so the

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ChatMemory } from '../../../api/aiChat'
+import shared from '../../../../../shared/ai_memory_vocab.json'
+import { MEMORY_DECISIONS, MEMORY_KINDS } from '../../../api/aiChat'
 import { memoryKind, memoryLine } from './memoryWording'
 
 const money = (n: number) => `$${n.toFixed(2)}`
@@ -53,5 +55,23 @@ describe('memoryKind', () => {
   it('names the two kinds', () => {
     expect(memoryKind(memory())).toBe('Considered buying')
     expect(memoryKind(memory({ kind: 'fact' }))).toBe('Told the assistant')
+  })
+})
+
+describe("the vocabulary, against the server's", () => {
+  // `shared/ai_memory_vocab.json` is also read by the backend's
+  // test_ai_memory.py, which holds it to `ai/memory.py`.
+  it('has the kinds and decisions the server defines', () => {
+    expect([...MEMORY_KINDS]).toEqual(shared.kinds)
+    expect([...MEMORY_DECISIONS]).toEqual(shared.decisions)
+  })
+
+  it('words every decision', () => {
+    // Each has words of its own: none is shown as the raw value.
+    for (const decision of MEMORY_DECISIONS) {
+      const line = memoryLine(memory({ decision }), money)
+      expect(line.endsWith(` · ${decision}`)).toBe(false)
+      expect(line.split(' · ')).toHaveLength(3)
+    }
   })
 })

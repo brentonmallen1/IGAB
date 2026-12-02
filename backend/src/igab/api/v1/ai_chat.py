@@ -283,24 +283,32 @@ async def _system_prompt(
             "\n\nYou have NO tools in this conversation, so you cannot look "
             "anything up. Say so plainly rather than guessing at figures."
         )
-        # No tools at all: nothing can be proposed and nothing kept.
-        return system, dict.fromkeys(modes, "never"), False
+        # No tools at all: nothing can be proposed. What is remembered is
+        # still shown; `_add_memory` leaves out the part about keeping more.
+        return system, dict.fromkeys(modes, "never"), await memory_enabled(ai.settings)
     allowed = action_rules.render_actions(modes)
     remembers = await memory_enabled(ai.settings)
     return system + ("\n\n" + allowed if allowed else ""), modes, remembers
 
 
 async def _add_memory(
-    system: dict, tool_ctx: ToolContext, memory: MemoryService | None
+    system: dict, tool_ctx: ToolContext, memory: MemoryService | None, can_keep: bool
 ) -> list[float]:
-    """Hand the tools the household's memory and put the newest of it in the
-    system message. Returns the prices in it, as a source for the figure
-    check: "the desk you priced at $350" is something they told it.
+    """Put the newest of the household's memory in the system message, and
+    hand the tools the means to add to it. Returns the prices in it, as a
+    source for the figure check: "the desk you priced at $350" is something
+    they told it.
 
-    Nothing at all when memory is switched off. A failure costs the memory,
-    never the answer.
+    Nothing at all when memory is switched off. ``can_keep`` is whether this
+    model can call tools: one that cannot is still shown what is remembered,
+    and told nothing about keeping more.
+
+    A failure costs the memory, never the answer — all of it. The tools that
+    keep things are only offered together with the paragraph that says what
+    may be kept, so when that paragraph could not be written the tools are
+    withdrawn with it.
     """
-    tool_ctx.memory = memory
+    tool_ctx.memory = None
     if memory is None:
         return []
     try:
@@ -309,8 +317,10 @@ async def _add_memory(
         log.exception("Could not read the chat's memory")
         await tool_ctx.session.rollback()
         return []
+    if can_keep:
+        tool_ctx.memory = memory
+        system["content"] += "\n\n" + memory_rules.render_keeping()
     notes = memory_rules.render_memories(shown, more=more)
-    system["content"] += "\n\n" + memory_rules.render_keeping()
     if notes:
         system["content"] += "\n\n" + notes
     return [float(m.amount) for m in shown if m.amount is not None]
@@ -323,6 +333,7 @@ async def _prepare_turn(
     asker: str,
     actions: ActionService,
     memory: MemoryService | None,
+    can_keep: bool,
 ) -> list[list[float]]:
     """Settle what the turn needs before the model is called: size the
     lookups' results to the window, hand the tools the means to propose a
@@ -340,7 +351,7 @@ async def _prepare_turn(
     # Only when the household allows some change. Without it the tools that
     # propose one do not exist for this turn, by name or otherwise.
     tool_ctx.actions = actions if action_rules.offered(actions.modes) else None
-    prices = await _add_memory(system, tool_ctx, memory)
+    prices = await _add_memory(system, tool_ctx, memory, can_keep)
     # A source only when it holds something: an empty one would still count
     # as a lookup the answer had to draw on.
     given = [prices] if prices else []
@@ -458,9 +469,17 @@ async def chat(
                         user_id=user_id,
                         modes=modes,
                     ),
-                    MemoryService(stream_session, budget_id=budget_id, user_id=user_id)
+                    MemoryService(
+                        stream_session,
+                        budget_id=budget_id,
+                        user_id=user_id,
+                        # Their own messages in this chat: what a memory has
+                        # to be made of.
+                        said=[t.content for t in plan.keep if t.role == "user"],
+                    )
                     if remembers
                     else None,
+                    supports_tools,
                 )
                 async for event in chat_engine.run_turn(
                     gateway=gateway,
@@ -479,7 +498,9 @@ async def chat(
                     outcome=outcome,
                     given=given,
                     actions=action_rules.tool_names(action_rules.offered(modes)),
-                    memory=remembers,
+                    # Offered only where the paragraph about what may be
+                    # kept was written; see `_add_memory`.
+                    memory=tool_ctx.memory is not None,
                 ):
                     # The reading and the verdict ride with the count, so
                     # the panel neither divides nor holds a threshold.

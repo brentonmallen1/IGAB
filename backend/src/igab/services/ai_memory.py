@@ -3,8 +3,9 @@
 The rules are in `ai/memory.py`. This is the part with a database in it.
 """
 
+import logging
 import uuid
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
@@ -16,6 +17,8 @@ from igab.ai import memory as rules
 from igab.ai.people import person_name
 from igab.db.models import AIMemory, User
 from igab.services.settings_service import SettingsService
+
+log = logging.getLogger(__name__)
 
 
 async def memory_enabled(settings: SettingsService) -> bool:
@@ -31,6 +34,7 @@ def served(memory: AIMemory, names: Mapping[uuid.UUID, str]) -> dict[str, Any]:
         "amount": str(memory.amount) if memory.amount is not None else None,
         "decision": memory.decision,
         "note": memory.note,
+        "url": memory.url,
         "user_id": str(memory.user_id) if memory.user_id else None,
         "user_name": names.get(memory.user_id) if memory.user_id else None,
         "created_at": memory.created_at,
@@ -42,11 +46,20 @@ class MemoryService:
     """One budget's memory, on behalf of whoever is talking."""
 
     def __init__(
-        self, session: AsyncSession, *, budget_id: uuid.UUID, user_id: uuid.UUID | None
+        self,
+        session: AsyncSession,
+        *,
+        budget_id: uuid.UUID,
+        user_id: uuid.UUID | None,
+        said: Sequence[str] = (),
     ) -> None:
         self.session = session
         self.budget_id = budget_id
         self.user_id = user_id
+        #: What the person has typed in this conversation. A memory has to be
+        #: mostly made of it (`rules.their_words`); empty everywhere a memory
+        #: is only read.
+        self.said = said
 
     async def names(self, memories: list[AIMemory]) -> dict[uuid.UUID, str]:
         """What to call whoever each of these came from."""
@@ -63,9 +76,10 @@ class MemoryService:
     ) -> list[AIMemory]:
         """Memories, most recently touched first."""
         query = select(AIMemory).where(AIMemory.budget_id == self.budget_id)
-        needle = " ".join((search or "").split())
-        if needle:
-            like = f"%{_escape(needle)}%"
+        # Every word, anywhere, in any order: "desk standing" finds the
+        # standing desk. One substring for the whole phrase did not.
+        for word in (search or "").split():
+            like = f"%{_escape(word)}%"
             query = query.where(
                 or_(AIMemory.text.ilike(like, escape="\\"), AIMemory.note.ilike(like, escape="\\"))
             )
@@ -93,19 +107,36 @@ class MemoryService:
                 amount=m.amount,
                 decision=m.decision,
                 note=m.note,
+                url=m.url,
             )
             for m in rows
         ]
         return shown, max(0, await self.count() - len(rows))
 
-    async def keep(self, fields: Mapping[str, Any], amount: Decimal | None) -> AIMemory:
+    async def keep(self, fields: Mapping[str, Any], amount: Decimal | None) -> AIMemory | None:
         """Remember something, or bring what is already remembered up to date.
 
         The same thing said again is one memory, not two: deciding to wait on
         the desk and then buying it leaves one line that says it was bought.
         Committed here, mid-answer, like a proposal — the Forget button on
         the card has to find it the moment the card appears.
+
+        None when it could not be written. Inside a savepoint, and catching
+        everything, for the reason `ActionService._apply_unasked` does: this
+        runs mid-answer on the session the turn's lookups use, and an error
+        that escaped would leave every later lookup failing.
         """
+        try:
+            async with self.session.begin_nested():
+                memory = await self._write(fields, amount)
+        except Exception:
+            log.exception("ai: a memory could not be kept")
+            return None
+        await self.session.commit()
+        await self.session.refresh(memory)
+        return memory
+
+    async def _write(self, fields: Mapping[str, Any], amount: Decimal | None) -> AIMemory:
         existing = next(
             (
                 m
@@ -121,6 +152,7 @@ class MemoryService:
             memory.amount = amount if amount is not None else memory.amount
             memory.decision = fields["decision"] or memory.decision
             memory.note = fields["note"] or memory.note
+            memory.url = fields["url"] or memory.url
             memory.user_id = self.user_id
             memory.updated_at = _now()
         else:
@@ -131,6 +163,7 @@ class MemoryService:
                 amount=amount,
                 decision=fields["decision"],
                 note=fields["note"],
+                url=fields["url"],
                 user_id=self.user_id,
                 created_at=_now(),
                 updated_at=_now(),
@@ -138,8 +171,6 @@ class MemoryService:
             self.session.add(memory)
         await self.session.flush()
         await self._trim()
-        await self.session.commit()
-        await self.session.refresh(memory)
         return memory
 
     async def _trim(self) -> None:
