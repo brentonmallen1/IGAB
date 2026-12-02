@@ -9,6 +9,8 @@
 /* ── messages ───────────────────────────────────────────────────────── */
 
 .chat-msg {
+  /* Never shrunk to fit: the transcript scrolls instead (see AnswerCard.css). */
+  flex-shrink: 0;
   font-size: 13px;
   line-height: 1.55;
 }
@@ -189,6 +191,7 @@
 /* A rule with a label in it. Everything above is still readable; this only
    says the assistant now works from a summary of it. */
 .chat-divider {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: var(--spacing-sm);

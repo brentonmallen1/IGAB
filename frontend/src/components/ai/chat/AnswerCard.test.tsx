@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AnswerCard, type AnswerCardProps } from './AnswerCard'
@@ -147,5 +150,23 @@ describe('AnswerCard', () => {
       card()
       expect(screen.queryByRole('button', { name: /How it got this/ })).not.toBeInTheDocument()
     })
+  })
+})
+
+describe('the transcript scrolls; it does not squash its cards', () => {
+  // jsdom has no layout, so this reads the stylesheets. The transcript is a
+  // flex column: a card that may shrink is cut off mid-sentence as soon as a
+  // chat has more answers than fit, which is how this shipped once.
+  const css = (file: string) =>
+    readFileSync(join(dirname(fileURLToPath(import.meta.url)), file), 'utf8')
+  const rule = (source: string, selector: string) =>
+    new RegExp(`(^|\\n)${selector.replace('.', '\\.')} \\{([^}]*)\\}`).exec(source)?.[2] ?? ''
+
+  it.each([
+    ['AnswerCard.css', '.answer'],
+    ['ChatTranscript.css', '.chat-msg'],
+    ['ChatTranscript.css', '.chat-divider'],
+  ])('%s %s is never shrunk', (file, selector) => {
+    expect(rule(css(file), selector)).toMatch(/flex-shrink:\s*0/)
   })
 })
