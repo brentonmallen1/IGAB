@@ -7,11 +7,37 @@ interface Fmt {
   formatDate: (s: string) => string
 }
 
+/**
+ * How close a wish is, as one of four answers. The served `reach.state`,
+ * with the one thing the client adds: a wish with no funding, or no reach at
+ * all, is "no envelope" however the server spelled it.
+ *
+ * The cards say it as a sentence and the table as a cell. Both ask here, so
+ * the two cannot come to disagree about which wishes have no envelope.
+ */
+export type ReachAnswer = 'none' | 'now' | 'months' | 'no_rate'
+
+export function reachAnswer(w: Wish): ReachAnswer {
+  if (w.funding.mode === 'none' || !w.reach || w.reach.state === 'unlinked') return 'none'
+  return w.reach.state
+}
+
+/** The envelope funding a wish, or null when it has none yet. */
+export function envelopeName(w: Wish): string | null {
+  return w.funding.mode === 'none' ? null : w.funding.category_name
+}
+
+/** The day a cooling-off ends, while it is still running. */
+export function coolingUntil(w: Wish): string | null {
+  return w.cooling && w.cooling_until ? w.cooling_until : null
+}
+
 export function reachLabel(w: Wish, fmt: Fmt): string {
-  if (w.funding.mode === 'none' || !w.reach || w.reach.state === 'unlinked') {
+  const answer = reachAnswer(w)
+  if (answer === 'none' || !w.reach) {
     return 'not linked to an envelope yet — pick where this gets funded'
   }
-  switch (w.reach.state) {
+  switch (answer) {
     case 'now':
       return 'you can afford this now'
     case 'months': {
@@ -24,16 +50,22 @@ export function reachLabel(w: Wish, fmt: Fmt): string {
   }
 }
 
+/** The envelope as a name, saying when it is the project's and not the
+ *  wish's own. Null when there is none. */
+export function envelopeCell(w: Wish): string | null {
+  const name = envelopeName(w)
+  if (!name) return null
+  return w.funding.inherited ? `${name} (project)` : name
+}
+
 export function fundingLabel(w: Wish): string {
-  if (w.funding.mode === 'none' || !w.funding.category_name) return 'no envelope yet'
-  return w.funding.inherited
-    ? `from ${w.funding.category_name} (project)`
-    : `from ${w.funding.category_name}`
+  const envelope = envelopeCell(w)
+  return envelope ? `from ${envelope}` : 'no envelope yet'
 }
 
 export function coolingLabel(w: Wish, fmt: Fmt): string | null {
-  if (!w.cooling || !w.cooling_until) return null
-  return `cooling off until ${fmt.formatDate(w.cooling_until)}`
+  const until = coolingUntil(w)
+  return until ? `cooling off until ${fmt.formatDate(until)}` : null
 }
 
 /** "about 2 weeks further away" / "about 1½ months further away". */

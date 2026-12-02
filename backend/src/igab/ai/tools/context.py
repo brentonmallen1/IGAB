@@ -16,6 +16,7 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from igab.guide.service import GuideService
+    from igab.guide.wishlist_service import WishlistService
     from igab.repositories.account_repo import AccountRepository
     from igab.repositories.category_repo import CategoryRepository
     from igab.repositories.payee_repo import PayeeRepository
@@ -46,6 +47,7 @@ class ToolContext:
     payees: "PayeeRepository"
     liabilities: "LiabilityService"
     scheduled: "ScheduledTransactionRepository"
+    wishlist: "WishlistService"
     #: How large one result may be before it is summarized, sized from the
     #: context window this turn was given.
     result_max_chars: int = TOOL_RESULT_MAX_CHARS
@@ -67,6 +69,7 @@ async def build_tool_context(session, budget_id: uuid.UUID, today: date) -> Tool
     quietly stopped working.
     """
     from igab.guide.service import GuideService
+    from igab.guide.wishlist_service import WishlistService
     from igab.repositories.account_repo import AccountRepository
     from igab.repositories.category_repo import (
         CategoryRepository,
@@ -82,6 +85,7 @@ async def build_tool_context(session, budget_id: uuid.UUID, today: date) -> Tool
     category_repo = CategoryRepository(session)
     account_repo = AccountRepository(session)
     transaction_repo = TransactionRepository(session)
+    budgets = budget_service_for(session)
     return ToolContext(
         budget_id=budget_id,
         today=today,
@@ -89,7 +93,7 @@ async def build_tool_context(session, budget_id: uuid.UUID, today: date) -> Tool
         reports=ReportService(session),
         # The one builder, so a lookup reads the budget the way the grid and a
         # confirmed change do — import anchor included.
-        budgets=budget_service_for(session),
+        budgets=budgets,
         guide=GuideService(session),
         categories=category_repo,
         accounts=account_repo,
@@ -99,4 +103,7 @@ async def build_tool_context(session, budget_id: uuid.UUID, today: date) -> Tool
             LiabilityRepository(session), account_repo, category_repo, transaction_repo
         ),
         scheduled=ScheduledTransactionRepository(session),
+        # On the same budget service, so a wish's reach is worked out from
+        # the balances the month lookup returns.
+        wishlist=WishlistService(session, budget_service=budgets),
     )

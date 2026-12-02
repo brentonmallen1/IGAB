@@ -55,6 +55,9 @@ export interface Wish {
   name: string
   url: string | null
   notes: string | null
+  /** Why it is being waited on, in the person's own words. Apart from notes:
+   *  notes describe the thing, this is the reason for the pause. */
+  wait_reason: string | null
   cost: number
   priority: number
   /** Pinned as a top priority — an explicit choice, capped at the served
@@ -147,6 +150,9 @@ export interface Wishlist {
   priority_limit: number
   /** The longest cooling-off in days, served for the same reason. */
   max_cooling_days: number
+  /** How long a "why I'm waiting" may be. The server's limit, served so the
+   *  form never spells its own. */
+  max_wait_reason: number
   /** The review cadence's bounds, served so the settings form refuses what
    *  the server would refuse rather than spelling its own 7 and 365. */
   min_review_days: number
@@ -165,6 +171,7 @@ export interface WishCreate {
   cost: number
   url?: string | null
   notes?: string | null
+  wait_reason?: string | null
   project_id?: string | null
   priority?: number | null
   cooling_days?: number | null
@@ -184,6 +191,7 @@ export interface WishUpdate {
   cost?: number
   url?: string | null
   notes?: string | null
+  wait_reason?: string | null
   project_id?: string | null
   priority?: number
   is_priority?: boolean

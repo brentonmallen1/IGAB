@@ -90,6 +90,11 @@ export function WishCard({
           {cooling}
         </p>
       )}
+      {wish.wait_reason && (
+        <p className="wish__why">
+          <span className="wish__why-label">Waiting because</span> {wish.wait_reason}
+        </p>
+      )}
       {wish.notes && <p className="wish__notes">{wish.notes}</p>}
 
       {/* Every button names its wish. Read aloud, a page of cards was

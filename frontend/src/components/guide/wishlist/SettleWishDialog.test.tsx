@@ -25,6 +25,7 @@ function wish(settlement: WishSettlement | null, status: 'done' | 'dropped' = 'd
     name: 'Bike',
     url: null,
     notes: null,
+    wait_reason: null,
     cost: 1800,
     priority: 0,
     is_priority: false,

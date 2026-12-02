@@ -6,7 +6,13 @@ from typing import Literal
 from pydantic import Field, model_validator
 
 from igab.api.v1.schemas.base import ApiModel, ClientDated
-from igab.guide.wishlist import MAX_COOLING_DAYS, MAX_REVIEW_DAYS, MIN_REVIEW_DAYS
+from igab.guide.wishlist import (
+    MAX_COOLING_DAYS,
+    MAX_REVIEW_DAYS,
+    MIN_REVIEW_DAYS,
+    WAIT_REASON_MAX,
+    WISH_NAME_MAX,
+)
 
 Money = Decimal
 
@@ -34,10 +40,12 @@ class WishCreate(ClientDated):
     """`client_today` is the day the wish is added: what `cooling_days`
     counts from, now and on every later edit that sets the period in days."""
 
-    name: str = Field(min_length=1, max_length=200)
+    name: str = Field(min_length=1, max_length=WISH_NAME_MAX)
     cost: Money = Field(default=Decimal("0"), ge=0)
     url: str | None = Field(default=None, max_length=2000)
     notes: str | None = Field(default=None, max_length=2000)
+    #: Why it is being waited on. See `WishlistItem.wait_reason`.
+    wait_reason: str | None = Field(default=None, max_length=WAIT_REASON_MAX)
     project_id: uuid.UUID | None = None
     priority: int | None = Field(default=None, ge=0)
     cooling_days: int | None = Field(default=None, ge=0, le=MAX_COOLING_DAYS)
@@ -53,10 +61,12 @@ class WishUpdate(ClientDated):
     UTC was filed as a wish that never cooled at all.
     """
 
-    name: str | None = Field(default=None, min_length=1, max_length=200)
+    name: str | None = Field(default=None, min_length=1, max_length=WISH_NAME_MAX)
     cost: Money | None = Field(default=None, ge=0)
     url: str | None = Field(default=None, max_length=2000)
     notes: str | None = Field(default=None, max_length=2000)
+    #: Why it is being waited on. See `WishlistItem.wait_reason`.
+    wait_reason: str | None = Field(default=None, max_length=WAIT_REASON_MAX)
     project_id: uuid.UUID | None = None
     priority: int | None = Field(default=None, ge=0)
     #: Pin as a top priority. Capped server-side (PRIORITY_LIMIT); a full
@@ -122,6 +132,7 @@ class WishOut(ApiModel):
     name: str
     url: str | None
     notes: str | None
+    wait_reason: str | None
     cost: Decimal
     priority: int
     #: Required, not optional: a path that forgets to serialize it must raise,
@@ -269,6 +280,9 @@ class WishlistResponse(ApiModel):
     priority_limit: int
     #: The longest cooling-off, in days — served for the same reason.
     max_cooling_days: int
+    #: How long a wish's "why I'm waiting" may be. Served, like the limit
+    #: above, so the form's own check cannot differ from this one.
+    max_wait_reason: int
     #: The review cadence's bounds, served for the same reason again: the
     #: settings form refuses what the server would refuse, in its own words.
     min_review_days: int

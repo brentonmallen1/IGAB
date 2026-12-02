@@ -34,6 +34,7 @@ from igab.guide.wishlist import (
     MIN_REVIEW_DAYS,
     PRIORITY_LIMIT,
     STILL_WANTED_MONTHS,
+    WAIT_REASON_MAX,
     Funding,
     ProjectInput,
     Reach,
@@ -147,6 +148,7 @@ class WishlistService:
                 "settings": await self.settings(budget_id),
                 "priority_limit": PRIORITY_LIMIT,
                 "max_cooling_days": MAX_COOLING_DAYS,
+                "max_wait_reason": WAIT_REASON_MAX,
                 "min_review_days": MIN_REVIEW_DAYS,
                 "max_review_days": MAX_REVIEW_DAYS,
                 "drains": None,
@@ -219,6 +221,7 @@ class WishlistService:
             "settings": settings,
             "priority_limit": PRIORITY_LIMIT,
             "max_cooling_days": MAX_COOLING_DAYS,
+            "max_wait_reason": WAIT_REASON_MAX,
             "min_review_days": MIN_REVIEW_DAYS,
             "max_review_days": MAX_REVIEW_DAYS,
             "drains": drains,
@@ -344,6 +347,7 @@ class WishlistService:
             "name": item.name,
             "url": item.url,
             "notes": item.notes,
+            "wait_reason": item.wait_reason,
             "cost": item.cost,
             "priority": item.priority,
             "is_priority": item.is_priority,
@@ -596,6 +600,7 @@ class WishlistService:
                 name=name,
                 url=data.get("url"),
                 notes=data.get("notes"),
+                wait_reason=(data.get("wait_reason") or "").strip() or None,
                 cost=cost,
                 category_id=category_id,
                 owns_envelope=owns,
@@ -635,6 +640,9 @@ class WishlistService:
             for key in ("url", "notes", "cooling_until"):
                 if key in data:
                     setattr(item, key, data[key])
+            if "wait_reason" in data:
+                # Blank is "no reason given", stored as none rather than "".
+                item.wait_reason = (data["wait_reason"] or "").strip() or None
             if "cooling_days" in data and data["cooling_days"] is not None:
                 # The schema refuses it beside `cooling_until`, so this never
                 # overwrites a date sent in the same request.

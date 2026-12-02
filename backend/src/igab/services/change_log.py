@@ -184,6 +184,7 @@ SNAPSHOT_FIELDS: dict[str, tuple[str, ...]] = {
         "name",
         "url",
         "notes",
+        "wait_reason",
         "cost",
         "category_id",
         "owns_envelope",

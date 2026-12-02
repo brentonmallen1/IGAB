@@ -16,6 +16,7 @@ from igab.ai import actions as rules
 from igab.ai.tools.context import ToolContext
 from igab.ai.tools.shape import money
 from igab.domain.drains import TBA_LABEL
+from igab.guide import wishlist as wish_rules
 
 _NOT_HERE = {
     "status": "not_allowed",
@@ -23,16 +24,25 @@ _NOT_HERE = {
 }
 
 
-async def _envelopes(ctx: ToolContext) -> list[rules.Envelope]:
+async def envelopes(ctx: ToolContext) -> list[rules.Envelope]:
+    """Every envelope a change or a purchase may name, with its group."""
     pairs = await ctx.categories.get_all_with_group_names(ctx.budget_id)
     return [rules.Envelope(id=cat.id, name=cat.name, group=group) for cat, group in pairs]
 
 
-def _side(name: str | None, envelopes: list[rules.Envelope]) -> rules.Envelope | None:
-    """An envelope, or None for Ready to Assign."""
-    if name is None or rules.is_ready_to_assign(name):
+def side(name: Any, known: list[rules.Envelope]) -> rules.Envelope | None:
+    """The envelope named, or None for Ready to Assign.
+
+    Nothing named — absent, or blank — is Ready to Assign too: every caller
+    reads an omitted envelope as "the money in none". One reading, here,
+    because the two callers that each had their own had already come to
+    disagree about a blank string.
+    """
+    if name is None or (isinstance(name, str) and not name.strip()):
         return None
-    return rules.resolve_envelope(name, envelopes)
+    if rules.is_ready_to_assign(str(name)):
+        return None
+    return rules.resolve_envelope(str(name), known)
 
 
 def _ids(envelope: rules.Envelope | None, side: str) -> dict[str, Any]:
@@ -84,9 +94,9 @@ async def propose_move_money(ctx: ToolContext, args: dict) -> dict:
         return _NOT_HERE
     try:
         amount = rules.parse_amount(args.get("amount"))
-        envelopes = await _envelopes(ctx)
-        source = _side(args.get("from_envelope"), envelopes)
-        target = _side(args.get("to_envelope"), envelopes)
+        known = await envelopes(ctx)
+        source = side(args.get("from_envelope"), known)
+        target = side(args.get("to_envelope"), known)
         month = rules.parse_month(args.get("month"), ctx.today)
     except ValueError as exc:
         return {"status": "not_proposed", "error": str(exc)}
@@ -111,7 +121,7 @@ async def propose_set_assigned(ctx: ToolContext, args: dict) -> dict:
         raw = args.get("amount")
         # Zero is a real instruction here — "take everything back out".
         amount = rules.parse_amount(raw, allow_zero=True)
-        target = _side(args.get("envelope"), await _envelopes(ctx))
+        target = side(args.get("envelope"), await envelopes(ctx))
         month = rules.parse_month(args.get("month"), ctx.today)
     except ValueError as exc:
         return {"status": "not_proposed", "error": str(exc)}
@@ -143,13 +153,56 @@ async def propose_set_assigned(ctx: ToolContext, args: dict) -> dict:
     )
 
 
+async def propose_add_wish(ctx: ToolContext, args: dict) -> dict:
+    """Put something on the wishlist instead of buying it now."""
+    if ctx.actions is None:
+        return _NOT_HERE
+    name = " ".join(str(args.get("name") or "").split())
+    why = " ".join(str(args.get("why") or "").split())
+    if not name:
+        return {"status": "not_proposed", "error": "Name the thing to add to the wishlist."}
+    # Refused, like the form refuses them, never cut to fit: a reason that
+    # stops mid-sentence is not the reason the person gave.
+    if len(name) > wish_rules.WISH_NAME_MAX:
+        return {"status": "not_proposed", "error": "That name is too long. Shorten it."}
+    if len(why) > wish_rules.WAIT_REASON_MAX:
+        return {
+            "status": "not_proposed",
+            "error": f"Keep the reason under {wish_rules.WAIT_REASON_MAX} characters.",
+        }
+    try:
+        cost = rules.parse_amount(args.get("cost", 0), allow_zero=True)
+        days = wish_rules.cooling_days_arg(args.get("cooling_days"))
+    except ValueError as exc:
+        return {"status": "not_proposed", "error": str(exc)}
+    if not await ctx.wishlist.enabled(ctx.budget_id):
+        return {
+            "status": "not_proposed",
+            "error": "The wishlist is switched off for this budget. It is turned on in Settings.",
+        }
+    return await _propose(
+        ctx,
+        "add_wish",
+        {
+            "to_name": name,
+            "amount": rules.cents(cost),
+            "month": ctx.today.replace(day=1).isoformat(),
+            # Only what an unasked apply counts the cooling-off from. A
+            # confirmed one counts from the day it is confirmed.
+            "proposed_on": ctx.today.isoformat(),
+            "cooling_days": days,
+            "wait_reason": why or None,
+        },
+    )
+
+
 async def propose_cover_overspending(ctx: ToolContext, args: dict) -> dict:
     if ctx.actions is None:
         return _NOT_HERE
     try:
-        envelopes = await _envelopes(ctx)
-        target = _side(args.get("envelope"), envelopes)
-        source = _side(args.get("from_envelope"), envelopes)
+        known = await envelopes(ctx)
+        target = side(args.get("envelope"), known)
+        source = side(args.get("from_envelope"), known)
         month = rules.parse_month(args.get("month"), ctx.today)
     except ValueError as exc:
         return {"status": "not_proposed", "error": str(exc)}

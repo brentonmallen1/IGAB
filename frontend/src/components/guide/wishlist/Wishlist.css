@@ -652,3 +652,115 @@
     margin-left: 0;
   }
 }
+
+/* Why a wish is waiting, on its card. Set apart from the notes: this is the
+   line to read when the urge comes back. */
+.wish__why {
+  margin: 0;
+  font-size: var(--font-size-xs);
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
+.wish__why-label {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+/* ── the wishlist as a table ── */
+.wish-table__scroll {
+  overflow-x: auto;
+}
+
+.wish-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-size-sm);
+}
+
+.wish-table th,
+.wish-table td {
+  padding: var(--spacing-sm) var(--spacing-md);
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--edge);
+}
+
+.wish-table thead th {
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  background-color: var(--surface-chrome);
+}
+
+.wish-table tbody tr:last-child th,
+.wish-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.wish-table th.wish-table__num,
+.wish-table td.wish-table__num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.wish-table__name {
+  font-weight: 400;
+  min-width: 10rem;
+}
+
+.wish-table__open {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.wish-table__open:hover {
+  text-decoration: underline;
+}
+
+.wish-table__open:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+  border-radius: var(--border-radius-sm);
+}
+
+.wish-table__pin {
+  flex-shrink: 0;
+  color: var(--color-accent);
+}
+
+.wish-table__project {
+  display: block;
+  font-size: var(--font-size-xs);
+  color: var(--text-muted);
+}
+
+.wish-table__now {
+  color: var(--color-positive);
+  font-weight: 600;
+}
+
+/* The one free-text column: it may wrap, and it is the one that should. */
+.wish-table__why {
+  min-width: 12rem;
+  max-width: 22rem;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.wish-table__hint {
+  margin: var(--spacing-sm) 0 0;
+  padding: 0 var(--spacing-md);
+  font-size: var(--font-size-xs);
+  color: var(--text-muted);
+}

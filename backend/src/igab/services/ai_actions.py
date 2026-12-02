@@ -24,6 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from igab.ai import actions as rules
 from igab.db.models import AIAction, AIConversation
 from igab.domain.exceptions import InvariantViolation
+from igab.guide.wishlist_service import WishlistService
 from igab.services.budget_service import BudgetService
 from igab.services.budget_service_factory import budget_service_for
 from igab.services.settings_service import SettingsService
@@ -118,6 +119,8 @@ def served(action: AIAction) -> dict[str, Any]:
         "from_name": params.get("from_name"),
         "to_name": params.get("to_name"),
         "previous": params.get("previous"),
+        "cooling_days": params.get("cooling_days"),
+        "note": params.get("wait_reason"),
         "error": action.error,
         "batch_id": str(action.batch_id) if action.batch_id else None,
     }
@@ -184,7 +187,12 @@ class ActionService:
         try:
             async with self.session.begin_nested():
                 await self.apply(
-                    action, budget_service_for(self.session, self.user_id), self.user_id
+                    action,
+                    budget_service_for(self.session, self.user_id),
+                    self.user_id,
+                    # Proposed and applied in the same moment, so the day the
+                    # browser said it was when it asked is the day it is.
+                    _proposed_on(action),
                 )
             return
         except InvariantViolation as exc:
@@ -198,7 +206,11 @@ class ActionService:
         action.decided_at = datetime.now(UTC)
 
     async def apply(
-        self, action: AIAction, budgets: BudgetService, decided_by: uuid.UUID | None
+        self,
+        action: AIAction,
+        budgets: BudgetService,
+        decided_by: uuid.UUID | None,
+        today: date | None = None,
     ) -> None:
         """Write a pending proposal to the budget, as one undoable step.
 
@@ -206,14 +218,57 @@ class ActionService:
         budget refuses it — a month since closed, an envelope since archived —
         and leaves the proposal pending: the guards run before anything is
         written, so nothing has changed and it can be confirmed again.
+
+        ``today`` is the day it is being applied, in the person's own date.
+        Only a new wish reads it: its cooling-off counts from the day it joins
+        the list, and a card confirmed a week after it was proposed must not
+        produce a "30-day" wait with seven days already gone.
         """
         if action.status != rules.PENDING:
             raise InvariantViolation("This has already been decided.")
         params = action.params
+        if action.kind == "add_wish":
+            batch_id = await self._add_wish(params, budgets, decided_by, today)
+        else:
+            batch_id = await self._change_budget(action.kind, params, budgets)
+        action.status = rules.APPLIED
+        action.error = None
+        action.batch_id = batch_id
+        action.decided_by = decided_by
+        action.decided_at = datetime.now(UTC)
+
+    async def _add_wish(
+        self,
+        params: dict[str, Any],
+        budgets: BudgetService,
+        decided_by: uuid.UUID | None,
+        today: date | None,
+    ) -> uuid.UUID:
+        """Through `WishlistService.create`, the wishlist page's own path —
+        which is where the wishlist's switch is enforced. The lengths the
+        form's schema checks were checked when this was proposed."""
+        wishlist = WishlistService(self.session, budget_service=budgets)
+        wishlist.changes.actor_user_id = decided_by
+        with wishlist.changes.batch() as batch_id:
+            await wishlist.create(
+                self.budget_id,
+                {
+                    "name": params["to_name"],
+                    "cost": Decimal(params["amount"]),
+                    "cooling_days": params.get("cooling_days"),
+                    "wait_reason": params.get("wait_reason"),
+                    "client_today": today,
+                },
+            )
+        return batch_id
+
+    async def _change_budget(
+        self, kind: str, params: dict[str, Any], budgets: BudgetService
+    ) -> uuid.UUID:
         month = date.fromisoformat(params["month"])
         amount = Decimal(params["amount"])
         with budgets.changes.batch() as batch_id:
-            if action.kind == "set_assigned":
+            if kind == "set_assigned":
                 await budgets.set_assignment(
                     self.budget_id, uuid.UUID(params["to_category_id"]), month, amount
                 )
@@ -225,11 +280,7 @@ class ActionService:
                     amount,
                     month,
                 )
-        action.status = rules.APPLIED
-        action.error = None
-        action.batch_id = batch_id
-        action.decided_by = decided_by
-        action.decided_at = datetime.now(UTC)
+        return batch_id
 
     async def cancel(self, action: AIAction, decided_by: uuid.UUID | None) -> None:
         if action.status != rules.PENDING:
@@ -237,6 +288,11 @@ class ActionService:
         action.status = rules.CANCELLED
         action.decided_by = decided_by
         action.decided_at = datetime.now(UTC)
+
+
+def _proposed_on(action: AIAction) -> date | None:
+    raw = action.params.get("proposed_on")
+    return date.fromisoformat(raw) if raw else None
 
 
 def _optional_id(value: str | None) -> uuid.UUID | None:

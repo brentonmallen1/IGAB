@@ -27,7 +27,7 @@ from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from igab.ai.tools import action_handlers, handlers
+from igab.ai.tools import action_handlers, handlers, wish_handlers
 from igab.ai.tools.context import ToolContext
 from igab.domain.drains import TBA_LABEL
 
@@ -410,6 +410,53 @@ TOOLS: tuple[ToolSpec, ...] = (
         delegates_to="GuideService.checkup",
         slow=True,
     ),
+    ToolSpec(
+        name="list_wishes",
+        description=(
+            "The wishlist: things the household wants to buy, each with its cost, "
+            "the envelope funding it, how close it is, any cooling-off still "
+            "running, and why they chose to wait. Use it before answering "
+            "anything about a purchase they are considering."
+        ),
+        parameters=_obj(
+            {
+                "status": {
+                    "type": "string",
+                    "enum": list(wish_handlers.WISH_STATUSES),
+                    "description": "open (default), done (bought), or dropped.",
+                },
+                "search": {"type": "string", "description": "Text in the wish's name."},
+            }
+        ),
+        handler=wish_handlers.list_wishes,
+        delegates_to="WishlistService.overview",
+    ),
+    ToolSpec(
+        name="purchase_impact",
+        description=(
+            "What buying something for a given amount would leave: the envelope's "
+            "balance after it (or Ready to Assign, if no envelope is named), "
+            "whether that overspends, and how the amount compares with each open "
+            "wish. Use it when someone asks whether they can afford something or "
+            "what the impact of a purchase would be. Figures only; not advice."
+        ),
+        parameters=_obj(
+            {
+                "amount": {"type": "number", "description": "The price, more than zero."},
+                "envelope": {
+                    "type": "string",
+                    "description": (
+                        "The exact name of the envelope it would come out of. "
+                        "Omit to compare with Ready to Assign."
+                    ),
+                },
+            },
+            ("amount",),
+        ),
+        handler=wish_handlers.purchase_impact,
+        delegates_to="WishlistService.overview, BudgetService.get_budget_summary",
+        required=("amount",),
+    ),
 )
 
 BY_NAME: dict[str, ToolSpec] = {t.name: t for t in TOOLS}
@@ -498,6 +545,40 @@ ACTION_TOOLS: tuple[ToolSpec, ...] = (
         handler=action_handlers.propose_cover_overspending,
         delegates_to="BudgetService.move_money",
         required=("envelope",),
+    ),
+)
+
+ACTION_TOOLS += (
+    ToolSpec(
+        name="propose_add_wish",
+        description=(
+            "Propose adding something to the wishlist with a cooling-off period, "
+            "instead of buying it now. Use it when the person decides to wait on "
+            "a purchase, or asks to add a wish. The person must confirm."
+        ),
+        parameters=_obj(
+            {
+                "name": {"type": "string", "description": "What it is, briefly."},
+                "cost": {"type": "number", "description": "What it costs. 0 if unknown."},
+                # "number", not "integer": an integer argument is coerced
+                # before the handler sees it, and 14.5 would arrive as 14
+                # instead of being refused.
+                "cooling_days": {
+                    "type": "number",
+                    "description": (
+                        "Whole days to wait before deciding. Omit for their usual period."
+                    ),
+                },
+                "why": {
+                    "type": "string",
+                    "description": "Their own reason for waiting, in their words. Omit if none.",
+                },
+            },
+            ("name",),
+        ),
+        handler=action_handlers.propose_add_wish,
+        delegates_to="WishlistService.create",
+        required=("name",),
     ),
 )
 

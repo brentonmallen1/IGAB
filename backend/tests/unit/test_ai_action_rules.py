@@ -8,6 +8,7 @@ import pytest
 
 from igab.ai import actions as rules
 from igab.ai.actions import Envelope, NotAnEnvelope
+from igab.guide.wishlist import MAX_COOLING_DAYS, cooling_days_arg
 
 ENVELOPES = [
     Envelope("g", "Groceries", "Everyday"),
@@ -54,6 +55,7 @@ class TestTheSettings:
             "move_money": "always",
             "set_assigned": "never",
             "cover_overspending": "ask",
+            "add_wish": "ask",
         }
 
     def test_a_stored_mode_nobody_defined_falls_back_to_asking(self):
@@ -69,6 +71,7 @@ class TestTheSettings:
             "ai_action_move_money",
             "ai_action_set_assigned",
             "ai_action_cover_overspending",
+            "ai_action_add_wish",
         ]
 
 
@@ -261,6 +264,8 @@ class TestSayingAChangeWasMadeWhenNoneWas:
             "Shopping has $160.00. This change is waiting for your confirmation.",
             "It is awaiting your approval.",
             "I have also covered the overspending in Dining Out.",
+            "I've added the headphones to your wishlist.",
+            "I have put the standing desk on your wish list with a 30-day wait.",
         ],
     )
     def test_a_first_person_claim_is_one(self, answer):
@@ -276,6 +281,9 @@ class TestSayingAChangeWasMadeWhenNoneWas:
             "You moved $40 into Groceries on the 3rd.",
             "Ready to Assign is $150.00 in December 2026.",
             "I've covered the main points above.",
+            "I've added these up: $40.00 in total.",
+            "You added the kayak to your wishlist in June.",
+            "Your wishlist has two things on it.",
             "I have covered what each envelope is for.",
         ],
     )
@@ -325,3 +333,61 @@ class TestTheLockBehindConfirm:
         sql = str(decide_query(uuid.uuid4(), uuid.uuid4()).compile(dialect=postgresql.dialect()))
         assert sql.rstrip().endswith("FOR UPDATE OF ai_actions")
         assert "ai_conversations.budget_id" in sql
+
+
+class TestAddingAWish:
+    PARAMS = {"to_name": "Standing desk", "amount": "350.00", "month": "2026-09-01"}
+
+    def test_it_is_said_with_its_cooling_off(self):
+        assert rules.sentence("add_wish", {**self.PARAMS, "cooling_days": 14}) == (
+            'add "Standing desk" (350.00) to the wishlist with a 14-day cooling-off'
+        )
+
+    def test_no_period_named_is_the_usual_one(self):
+        assert "the usual cooling-off" in rules.sentence("add_wish", self.PARAMS)
+        assert "a 0-day cooling-off" in rules.sentence(
+            "add_wish", {**self.PARAMS, "cooling_days": 0}
+        )
+
+    def test_it_has_a_tool_and_a_setting_like_every_kind(self):
+        assert rules.tool_names(("add_wish",)) == ("propose_add_wish",)
+        assert rules.setting_key("add_wish") in rules.setting_defaults()
+
+
+class TestACoolingOffSomeoneNamed:
+    @pytest.mark.parametrize("unnamed", [None, ""])
+    def test_none_named_is_the_usual(self, unnamed):
+        assert cooling_days_arg(unnamed) is None
+
+    @pytest.mark.parametrize(("given", "days"), [(14, 14), ("30", 30), (0, 0), (7.0, 7)])
+    def test_whole_days(self, given, days):
+        assert cooling_days_arg(given) == days
+
+    @pytest.mark.parametrize(
+        "bad", [-1, 14.5, "14.5", "soon", True, 100_000, 10**400, float("inf"), float("nan")]
+    )
+    def test_anything_else_is_refused_not_clamped(self, bad):
+        with pytest.raises(ValueError):
+            cooling_days_arg(bad)
+
+    def test_the_longest_allowed(self):
+        assert cooling_days_arg(MAX_COOLING_DAYS) == MAX_COOLING_DAYS
+
+
+class TestTheKindsAgreeWithTheClient:
+    """The settings page and the card each word every kind. They read this
+    list from the same file this does (`shared/ai_action_kinds.json`), so a
+    kind added here cannot ship with no label, or a label with no kind."""
+
+    def test_the_shared_list_is_the_servers(self):
+        import json
+        from pathlib import Path
+
+        shared = json.loads(
+            (Path(__file__).resolve().parents[3] / "shared" / "ai_action_kinds.json").read_text()
+        )
+        assert tuple(shared["kinds"]) == rules.KINDS
+        assert shared["enabled_setting"] == rules.SETTING_ENABLED
+        assert [shared["setting_prefix"] + k for k in rules.KINDS] == [
+            rules.setting_key(k) for k in rules.KINDS
+        ]

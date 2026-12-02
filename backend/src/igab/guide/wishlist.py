@@ -13,7 +13,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from decimal import Decimal
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID
 
 from igab.domain.dates import add_months, months_ending
@@ -27,6 +27,37 @@ DEFAULT_COOLING_DAYS = 30
 #: edit, or as the default for new wishes. Served, so the form's validation
 #: never spells its own 365.
 MAX_COOLING_DAYS = 365
+
+
+def cooling_days_arg(value: Any) -> int | None:
+    """A cooling-off length someone named, or None for "the usual".
+
+    Whole days, within `MAX_COOLING_DAYS`; anything else is refused rather
+    than clamped, so a wish never cools for a period nobody chose.
+    """
+    if value is None or value == "":
+        return None
+    try:
+        number = float(value)
+        whole = not isinstance(value, bool) and number == int(number)
+    except (TypeError, ValueError, OverflowError) as exc:
+        # OverflowError: an integer too large to be a float, or an infinity.
+        raise ValueError("The cooling-off must be a whole number of days.") from exc
+    if not whole:
+        raise ValueError("The cooling-off must be a whole number of days.")
+    if not 0 <= number <= MAX_COOLING_DAYS:
+        raise ValueError(f"The cooling-off must be between 0 and {MAX_COOLING_DAYS} days.")
+    return int(number)
+
+
+#: How long a wish's name may be: the column's width, the form's limit and
+#: the assistant's, from one number.
+WISH_NAME_MAX = 200
+
+#: How long a "why I'm waiting" may be. Served like `MAX_COOLING_DAYS`, so
+#: the form never spells its own. A sentence or three: it is read back
+#: at the moment of temptation, and a page of it would not be.
+WAIT_REASON_MAX = 500
 DEFAULT_REVIEW_DAYS = 90
 #: The review cadence's bounds. Served like `MAX_COOLING_DAYS`, so the
 #: settings form validates against the range the server actually enforces

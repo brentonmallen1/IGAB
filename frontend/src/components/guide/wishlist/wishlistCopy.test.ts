@@ -1,5 +1,13 @@
 import { describe, it, expect } from 'vitest'
-import { impactLabel, reachLabel, stillWantedLine } from './wishlistCopy'
+import {
+  coolingUntil,
+  envelopeCell,
+  envelopeName,
+  impactLabel,
+  reachAnswer,
+  reachLabel,
+  stillWantedLine,
+} from './wishlistCopy'
 import type { Wish } from '../../../api/wishlist'
 
 const fmt = { formatMoney: (n: number) => `$${n}`, formatDate: (s: string) => s }
@@ -11,6 +19,7 @@ function wish(over: Partial<Wish>): Wish {
     name: 'W',
     url: null,
     notes: null,
+    wait_reason: null,
     cost: 100,
     priority: 0,
     is_priority: false,
@@ -108,5 +117,41 @@ describe('stillWantedLine', () => {
       'Added over 3 months ago and still wanted: 2 of 5'
     )
     expect(stillWantedLine({ count: 0, of: 0, months: 3 })).toBeNull()
+  })
+})
+
+describe('the decisions the card and the table share', () => {
+  const months = { state: 'months' as const, months: 3, date: null, ahead_cost: 0, progress: 0 }
+
+  it('answers how close a wish is', () => {
+    expect(reachAnswer(wish({ reach: months }))).toBe('months')
+    expect(reachAnswer(wish({ reach: { ...months, state: 'now' } }))).toBe('now')
+    expect(reachAnswer(wish({ reach: { ...months, state: 'no_rate' } }))).toBe('no_rate')
+  })
+
+  it('is "no envelope" however a wish comes to have none', () => {
+    expect(reachAnswer(wish({ reach: null }))).toBe('none')
+    expect(reachAnswer(wish({ reach: { ...months, state: 'unlinked' } }))).toBe('none')
+    const unfunded = wish({ reach: months })
+    unfunded.funding = { ...unfunded.funding, mode: 'none' }
+    expect(reachAnswer(unfunded)).toBe('none')
+  })
+
+  it("names the envelope, and says when it is the project's", () => {
+    expect(envelopeName(wish({}))).toBe('Bike Fund')
+    expect(envelopeCell(wish({}))).toBe('Bike Fund')
+    const inherited = wish({})
+    inherited.funding = { ...inherited.funding, inherited: true }
+    expect(envelopeCell(inherited)).toBe('Bike Fund (project)')
+    const none = wish({})
+    none.funding = { ...none.funding, mode: 'none' }
+    expect(envelopeName(none)).toBeNull()
+    expect(envelopeCell(none)).toBeNull()
+  })
+
+  it('gives a cooling-off date only while it is still running', () => {
+    expect(coolingUntil(wish({ cooling: true, cooling_until: '2026-09-29' }))).toBe('2026-09-29')
+    expect(coolingUntil(wish({ cooling: false, cooling_until: '2026-09-01' }))).toBeNull()
+    expect(coolingUntil(wish({}))).toBeNull()
   })
 })
