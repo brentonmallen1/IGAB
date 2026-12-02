@@ -229,10 +229,17 @@ async def _listen(
     Ollama has to close with it or the model keeps generating for nobody.
     """
     thinking_since: float | None = None
+    # The client's own timeout bounds the wait for the next piece, so a model
+    # stuck repeating itself — always sending, never finishing — passed it
+    # every time and ran until someone closed the panel. This bounds the
+    # round. Leaving the block closes the connection, which stops the model.
+    deadline = time.monotonic() + timeout
     async with aclosing(
         client.chat_stream(working, tools=tools, think=think, options=options, timeout=timeout)
     ) as pieces:
         async for kind, value in pieces:
+            if time.monotonic() > deadline:
+                raise RoundTooLong(timeout)
             if kind == "thinking":
                 if thinking_since is None:
                     thinking_since = time.monotonic()
@@ -248,6 +255,10 @@ async def _listen(
     if thinking_since is not None:
         # Thought, then went straight to a tool with no prose in between.
         yield _thought(outcome, thinking_since)
+
+
+class RoundTooLong(Exception):
+    """One round trip kept producing output past the time it was allowed."""
 
 
 def _thought(outcome: ChatOutcome, since: float) -> ChatEvent:
@@ -409,6 +420,11 @@ def _friendly(exc: BaseException) -> str:
 
     if isinstance(exc, httpx.TimeoutException):
         return "The model took too long to answer. It may be loading — try again."
+    if isinstance(exc, RoundTooLong):
+        return (
+            "The model kept going without finishing, so it was stopped. "
+            "Try asking again, or about one thing at a time."
+        )
     if isinstance(exc, httpx.ConnectError):
         return "Could not reach Ollama. Check the AI settings."
     return "Something went wrong talking to the model."

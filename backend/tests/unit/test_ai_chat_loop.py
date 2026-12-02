@@ -455,3 +455,52 @@ async def _ok_tool(ctx, name, arguments):
     return ToolInvocation(
         name=name, arguments=arguments, resolved_arguments=arguments, result={"rows": []}
     )
+
+
+class TestARoundThatNeverEnds:
+    """A model stuck repeating itself sends a piece every few milliseconds and
+    never finishes. The per-piece timeout never fires; the round has to."""
+
+    class Runaway(FakeClient):
+        def __init__(self) -> None:
+            super().__init__([])
+            self.closed = False
+
+        async def chat_stream(self, messages, **kwargs):
+            try:
+                while True:
+                    yield "content", "Groceries: $1.00\n"
+                    await asyncio.sleep(0.01)
+            finally:
+                self.closed = True
+
+    async def _run(self, monkeypatch, timeout):
+        client = self.Runaway()
+        outcome = chat_engine.ChatOutcome()
+        events = []
+        async for event in chat_engine.run_turn(
+            gateway=AIGateway(settings=None),  # type: ignore[arg-type]
+            client=client,
+            tool_ctx=None,
+            messages=[{"role": "user", "content": "list everything"}],
+            context=AICallContext(feature="chat"),
+            use_tools=False,
+            timeout=timeout,
+            outcome=outcome,
+        ):
+            events.append(event)
+        return client, events, outcome
+
+    async def test_it_is_stopped_and_the_user_is_told_why(self, monkeypatch):
+        client, events, outcome = await self._run(monkeypatch, timeout=0.05)
+        assert events[-1].type == "error"
+        assert "kept going without finishing" in events[-1].data["message"]
+        assert outcome.error is not None
+
+    async def test_the_connection_is_closed_so_the_model_stops(self, monkeypatch):
+        client, _, _ = await self._run(monkeypatch, timeout=0.05)
+        assert client.closed
+
+    async def test_it_is_recorded_as_a_failed_call(self, monkeypatch):
+        _, _, outcome = await self._run(monkeypatch, timeout=0.05)
+        assert [r.status for r in outcome.call_results] == ["error"]
