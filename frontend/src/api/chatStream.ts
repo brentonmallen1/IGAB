@@ -35,10 +35,21 @@ export interface Grounding {
   /** Figures the tools never returned, as the answer wrote them. */
   unsupported: string[]
   lookups: number
+  /** The answer says a change to the budget was proposed or made, and none
+   *  was. Absent on answers stored before the check existed. */
+  unbacked_change?: boolean
 }
 
 export type ChatStreamEvent =
-  | { type: 'start'; conversation_id: string; tools: boolean; model: string | null }
+  | {
+      type: 'start'
+      conversation_id: string
+      tools: boolean
+      model: string | null
+      /** How much the assistant may change, as of this message. Null from a
+       *  server that does not say. */
+      trust: string | null
+    }
   | { type: 'thinking'; delta: string }
   /** A stretch of reasoning ended. `ms` is the running total for the turn. */
   | { type: 'thought'; ms: number }
@@ -161,6 +172,7 @@ const PARSERS: Record<string, (d: Record<string, unknown>) => ChatStreamEvent> =
     conversation_id: String(d.conversation_id ?? ''),
     tools: Boolean(d.tools),
     model: typeof d.model === 'string' ? d.model : null,
+    trust: typeof d.trust === 'string' ? d.trust : null,
   }),
   thinking: (d) => ({ type: 'thinking', delta: String(d.delta ?? '') }),
   thought: (d) => ({ type: 'thought', ms: Number(d.ms) || 0 }),

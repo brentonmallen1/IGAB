@@ -1,5 +1,6 @@
 import os
 
+from igab.ai import actions as action_rules
 from igab.repositories.settings_repo import SettingsRepository
 from igab.services.ai_prompts import DEFAULT_PROMPTS, PROMPT_PLACEHOLDERS
 
@@ -59,10 +60,7 @@ DEFAULTS: dict[str, str] = {
     # Whether the assistant may propose changes to the budget at all, and how
     # each kind is decided — see igab.ai.actions. Off, and asking, by default:
     # nothing here should ever be the reason money moved that nobody meant to.
-    "ai_actions_enabled": "false",
-    "ai_action_move_money": "ask",
-    "ai_action_set_assigned": "ask",
-    "ai_action_cover_overspending": "ask",
+    **action_rules.setting_defaults(),
     **DEFAULT_PROMPTS,
 }
 

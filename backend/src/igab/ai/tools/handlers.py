@@ -11,6 +11,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any
 
+from igab.ai import actions as action_rules
 from igab.ai.snapshot import MONTH_TOTALS
 from igab.ai.tools.context import ToolContext
 from igab.ai.tools.shape import (
@@ -54,10 +55,7 @@ def _opt_date(args: dict, key: str) -> date | None:
     raw = args.get(key)
     if not isinstance(raw, str):
         return None
-    try:
-        return date.fromisoformat(raw.strip()[:10])
-    except ValueError:
-        return None
+    return action_rules.read_date(raw)
 
 
 async def month_grid(ctx: ToolContext, month: date) -> dict:

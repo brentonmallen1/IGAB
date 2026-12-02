@@ -31,7 +31,7 @@ router = APIRouter(route_class=CommitRoute)
 
 
 async def _pending(session, action_id: uuid.UUID, budget_id: uuid.UUID) -> AIAction:
-    action = await ActionRepository(session).get(action_id, budget_id)
+    action = await ActionRepository(session).get_to_decide(action_id, budget_id)
     if action is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No such proposal")
     if action.status != rules.PENDING:

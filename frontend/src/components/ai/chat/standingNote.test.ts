@@ -16,9 +16,14 @@ describe('standingNote', () => {
     expect(note).not.toContain('until you confirm')
   })
 
-  it('is the strictest line until the server has said, or says something new', () => {
+  it('promises nothing until the server has said, or says something new', () => {
+    // "It can't move money" is the reassuring claim. It must not be what is
+    // shown while the answer is unknown.
     for (const unknown of [undefined, null, '', 'everything']) {
-      expect(standingNote(unknown)).toBe(standingNote('none'))
+      const note = standingNote(unknown)
+      expect(note).toBe('Reads your budget and suggests.')
+      expect(note).not.toContain("can't")
+      expect(note).not.toContain('confirm')
     }
   })
 })

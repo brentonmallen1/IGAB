@@ -33,6 +33,7 @@ from sqlalchemy.orm import (
     relationship,
 )
 
+from igab.ai.actions import PENDING as PENDING_ACTION
 from igab.ai.context_window import MODEL_NAME_MAX
 from igab.domain.payee_names import MATCH_PATTERN_MAX
 
@@ -2660,7 +2661,7 @@ class AIAction(Base):
     #: applies what the card showed and not something recomputed since.
     params: Mapped[dict] = mapped_column(JSONB, nullable=False)
     #: pending | applied | cancelled | failed.
-    status: Mapped[str] = mapped_column(String(16), nullable=False, default="pending")
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default=PENDING_ACTION)
     #: Why it failed, in words a person can act on.
     error: Mapped[str | None] = mapped_column(Text)
     #: True when it was applied without asking, because the kind's setting

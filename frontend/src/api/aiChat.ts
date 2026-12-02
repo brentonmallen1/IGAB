@@ -50,7 +50,7 @@ export interface ChatMessage {
 
 /**
  * A change the assistant proposed. Facts only: the card words them
- * (actionCard.ts), and whether it needed a confirmation was the server's call
+ * (actionWording.ts), and whether it needed a confirmation was the server's call
  * (`ai/actions.py`).
  */
 export interface ChatAction {
@@ -117,9 +117,16 @@ export function useConversation(budgetId: string | null, conversationId: string 
   })
 }
 
-/** Confirm or cancel a proposed change. Confirming is a change to the budget
- *  like any other, so everything a money move stales is staled. */
-export function useDecideAction(budgetId: string) {
+/**
+ * Confirm or cancel a proposed change. Confirming is a change to the budget
+ * like any other, so everything a money move stales is staled.
+ *
+ * `onApplied` runs here, on the mutation, not from the card that pressed the
+ * button: the card can unmount while the request is out — the answer it sat
+ * in lands and the transcript redraws it — and the Undo it offers must not
+ * be lost with it.
+ */
+export function useDecideAction(budgetId: string, onApplied?: (applied: ChatAction) => void) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: ({ id, verdict }: { id: string; verdict: 'confirm' | 'cancel' }) =>
@@ -131,6 +138,7 @@ export function useDecideAction(budgetId: string) {
       if (decided.status === 'applied') {
         qc.invalidateQueries({ queryKey: [ROOT.changes, budgetId] })
         void invalidateAfterMoneyMove(qc, budgetId)
+        onApplied?.(decided)
       }
     },
     // Someone else decided it first, or the budget refused: either way what

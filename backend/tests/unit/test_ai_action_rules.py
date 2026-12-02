@@ -1,6 +1,7 @@
 """What the chat may change and who has to agree. Pure, so every rule that
 decides whether money moves is stated here without a model or a database."""
 
+from datetime import date
 from decimal import Decimal
 
 import pytest
@@ -203,3 +204,122 @@ class TestWhatTheModelIsTold:
             {"move_money": "always", "set_assigned": "ask", "cover_overspending": "ask"}
         )
         assert "apply at once, without a confirmation: propose_move_money." in loose
+
+
+class TestReadingADate:
+    def test_a_whole_day(self):
+        assert rules.read_date("2026-09-22") == date(2026, 9, 22)
+        assert rules.read_date(" 2026-09-22T10:00:00Z ") == date(2026, 9, 22)
+
+    def test_a_month_is_its_first_day(self):
+        """The spelling the tools ask for, and not an ISO date: read as "not a
+        date" it silently became today."""
+        assert rules.read_date("2026-09") == date(2026, 9, 1)
+
+    @pytest.mark.parametrize("raw", ["last month", "", "September", "2026-13", "26-09"])
+    def test_what_is_not_a_date_is_none(self, raw):
+        assert rules.read_date(raw) is None
+
+
+class TestTheMonthAChangeIsFor:
+    TODAY = date(2026, 12, 15)
+
+    @pytest.mark.parametrize("unnamed", [None, "", "   "])
+    def test_this_month_when_none_is_named(self, unnamed):
+        assert rules.parse_month(unnamed, self.TODAY) == date(2026, 12, 1)
+
+    @pytest.mark.parametrize("named", ["2026-09", "2026-09-01", "2026-09-22"])
+    def test_the_month_named_however_it_is_spelled(self, named):
+        assert rules.parse_month(named, self.TODAY) == date(2026, 9, 1)
+
+    @pytest.mark.parametrize("bad", ["last month", "September", 9, 2026.09])
+    def test_a_month_it_cannot_read_is_refused_not_replaced(self, bad):
+        """A lookup may fall back and say so. A change must not land in a
+        month nobody named."""
+        with pytest.raises(ValueError, match="YYYY-MM"):
+            rules.parse_month(bad, self.TODAY)
+
+
+class TestAnAmountTooLargeToMean:
+    def test_the_ceiling_is_allowed_and_a_cent_past_it_is_not(self):
+        assert rules.parse_amount(rules.MAX_AMOUNT) == rules.MAX_AMOUNT
+        with pytest.raises(ValueError, match="too large"):
+            rules.parse_amount(rules.MAX_AMOUNT + Decimal("0.01"))
+
+    def test_a_figure_that_would_overflow_the_ledger_never_reaches_it(self):
+        with pytest.raises(ValueError):
+            rules.parse_amount(1e30)
+
+
+class TestSayingAChangeWasMadeWhenNoneWas:
+    @pytest.mark.parametrize(
+        "answer",
+        [
+            "I've proposed moving $25.00 from Shopping to Groceries.",
+            "I have moved $40 into Groceries.",
+            "I’ve just assigned $10 to Coffee.",
+            "Shopping has $160.00. This change is waiting for your confirmation.",
+            "It is awaiting your approval.",
+            "I have also covered Dining Out.",
+        ],
+    )
+    def test_a_first_person_claim_is_one(self, answer):
+        assert rules.claims_change(answer)
+
+    @pytest.mark.parametrize(
+        "answer",
+        [
+            "You could move $25 from Shopping to Groceries.",
+            "Groceries was covered by a move you made in November.",
+            "I can't change the budget; move it from the budget page.",
+            "Would you like me to move the $10.00?",
+            "You moved $40 into Groceries on the 3rd.",
+            "Ready to Assign is $150.00 in December 2026.",
+        ],
+    )
+    def test_advice_a_question_and_history_are_not(self, answer):
+        assert not rules.claims_change(answer)
+
+
+class TestOneHomeForTheDefaults:
+    def test_every_kind_arrives_with_its_setting(self):
+        from igab.services.settings_service import DEFAULTS
+
+        shipped = rules.setting_defaults()
+        assert shipped == {
+            "ai_actions_enabled": "false",
+            **{rules.setting_key(k): "ask" for k in rules.KINDS},
+        }
+        # Spread into the settings table, not written there again.
+        assert {k: DEFAULTS[k] for k in shipped} == shipped
+
+    def test_the_modes_are_read_off_their_type(self):
+        assert rules.MODES == ("ask", "ask_once", "always", "never")
+        assert rules.DEFAULT_MODE in rules.MODES
+
+    def test_unasked_is_one_set_and_trust_reads_it(self):
+        for mode in rules.MODES:
+            modes = {"move_money": mode, "set_assigned": "never", "cover_overspending": "never"}
+            expected = (
+                "none"
+                if mode == "never"
+                else "unasked"
+                if mode in rules.UNASKED_MODES
+                else "confirm"
+            )
+            assert rules.trust(modes) == expected
+
+
+class TestTheLockBehindConfirm:
+    def test_the_read_locks_the_proposal_and_only_the_proposal(self):
+        """Two people can press Confirm on the same shared card in the same
+        second. This lock is the whole of what stops the money moving twice."""
+        import uuid
+
+        from sqlalchemy.dialects import postgresql
+
+        from igab.services.ai_actions import decide_query
+
+        sql = str(decide_query(uuid.uuid4(), uuid.uuid4()).compile(dialect=postgresql.dialect()))
+        assert sql.rstrip().endswith("FOR UPDATE OF ai_actions")
+        assert "ai_conversations.budget_id" in sql

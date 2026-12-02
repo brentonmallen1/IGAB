@@ -14,9 +14,14 @@ describe('parseFrame', () => {
       type: 'start',
       conversation_id: 'c1',
       tools: true,
-      // An older server does not say which model; that is not an error.
+      // An older server does not say which model, or how much the
+      // assistant may do; neither is an error.
       model: null,
+      trust: null,
     })
+    expect(
+      parseFrame('event: start\ndata: {"conversation_id":"c1","tools":true,"trust":"unasked"}')
+    ).toMatchObject({ trust: 'unasked' })
   })
 
   it('reads which model is answering', () => {

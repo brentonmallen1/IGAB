@@ -29,6 +29,7 @@ from typing import Any
 
 from igab.ai.tools import action_handlers, handlers
 from igab.ai.tools.context import ToolContext
+from igab.domain.drains import TBA_LABEL
 
 # The vocabularies, imported so the schemas a model reads ARE the keys the
 # query accepts. This is not the SQL this package is forbidden to write —
@@ -431,7 +432,7 @@ _ENVELOPE = {
 }
 _ENVELOPE_OR_RTA = {
     "type": "string",
-    "description": _ENVELOPE["description"] + ' Or "Ready to Assign".',
+    "description": _ENVELOPE["description"] + f' Or "{TBA_LABEL}".',
 }
 _AMOUNT = {"type": "number", "description": "Dollars and cents, more than zero."}
 _ACTION_MONTH = {

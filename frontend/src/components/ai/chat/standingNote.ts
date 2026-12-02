@@ -13,15 +13,20 @@ const NOTES: Record<ChatTrust, string> = {
   unasked: 'Reads your budget and can make some changes without asking. See System → AI.',
 }
 
+/** Said when the server has not said: no promise either way. */
+const UNKNOWN = 'Reads your budget and suggests.'
+
 /**
  * The line for how much the assistant may do, which the server works out from
- * the action settings (`ai.actions.trust`). Before the server has said, the
- * line is the strictest one: it is on screen from the first paint, and it is
- * better to under-claim for a moment than to promise a confirmation that a
- * setting has switched off.
+ * the action settings (`ai.actions.trust`).
+ *
+ * Until the server has said — the first paint, a status request that failed,
+ * a value from a newer server — the line promises nothing. "It can't move
+ * money" is the *reassuring* claim, not the cautious one, and it must never
+ * be on screen while a setting lets money move.
  */
 export function standingNote(trust: ChatTrust | string | null | undefined): string {
-  return NOTES[trust as ChatTrust] ?? NOTES.none
+  return NOTES[trust as ChatTrust] ?? UNKNOWN
 }
 
 /**

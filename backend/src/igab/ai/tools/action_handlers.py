@@ -14,10 +14,8 @@ from typing import Any
 
 from igab.ai import actions as rules
 from igab.ai.tools.context import ToolContext
-from igab.ai.tools.handlers import _date
 from igab.ai.tools.shape import money
-
-READY_TO_ASSIGN = "Ready to Assign"
+from igab.domain.drains import TBA_LABEL
 
 _NOT_HERE = {
     "status": "not_allowed",
@@ -40,7 +38,7 @@ def _side(name: str | None, envelopes: list[rules.Envelope]) -> rules.Envelope |
 def _ids(envelope: rules.Envelope | None, side: str) -> dict[str, Any]:
     return {
         f"{side}_category_id": str(envelope.id) if envelope else None,
-        f"{side}_name": envelope.name if envelope else READY_TO_ASSIGN,
+        f"{side}_name": envelope.name if envelope else TBA_LABEL,
     }
 
 
@@ -89,11 +87,11 @@ async def propose_move_money(ctx: ToolContext, args: dict) -> dict:
         envelopes = await _envelopes(ctx)
         source = _side(args.get("from_envelope"), envelopes)
         target = _side(args.get("to_envelope"), envelopes)
+        month = rules.parse_month(args.get("month"), ctx.today)
     except ValueError as exc:
         return {"status": "not_proposed", "error": str(exc)}
     if (source.id if source else None) == (target.id if target else None):
         return {"status": "not_proposed", "error": "Choose two different envelopes."}
-    month = _date(args, "month", ctx.today).replace(day=1)
     return await _propose(
         ctx,
         "move_money",
@@ -114,14 +112,14 @@ async def propose_set_assigned(ctx: ToolContext, args: dict) -> dict:
         # Zero is a real instruction here — "take everything back out".
         amount = rules.parse_amount(raw, allow_zero=True)
         target = _side(args.get("envelope"), await _envelopes(ctx))
+        month = rules.parse_month(args.get("month"), ctx.today)
     except ValueError as exc:
         return {"status": "not_proposed", "error": str(exc)}
     if target is None:
         return {
             "status": "not_proposed",
-            "error": "Ready to Assign has no assigned amount. Name an envelope.",
+            "error": f"{TBA_LABEL} has no assigned amount. Name an envelope.",
         }
-    month = _date(args, "month", ctx.today).replace(day=1)
     summary = await ctx.budgets.get_budget_summary(ctx.budget_id, month)
     previous = next(
         (b.assigned for b in summary.category_balances if b.category_id == target.id), None
@@ -152,13 +150,13 @@ async def propose_cover_overspending(ctx: ToolContext, args: dict) -> dict:
         envelopes = await _envelopes(ctx)
         target = _side(args.get("envelope"), envelopes)
         source = _side(args.get("from_envelope"), envelopes)
+        month = rules.parse_month(args.get("month"), ctx.today)
     except ValueError as exc:
         return {"status": "not_proposed", "error": str(exc)}
     if target is None:
         return {"status": "not_proposed", "error": "Name the overspent envelope to cover."}
     if source is not None and source.id == target.id:
         return {"status": "not_proposed", "error": "Choose two different envelopes."}
-    month = _date(args, "month", ctx.today).replace(day=1)
     # The amount is the budget's own figure for how far over the envelope is,
     # never the model's arithmetic.
     preview = await ctx.budgets.cover_overspent_preview(ctx.budget_id, month)

@@ -71,13 +71,12 @@ def _spec(ctx: ToolContext | None, name: str) -> ToolSpec | None:
     return spec
 
 
-def validate(name: str, arguments: dict, spec: ToolSpec | None = None) -> tuple[dict, str | None]:
-    """Coerce arguments against the tool's schema.
+def validate(spec: ToolSpec, arguments: dict) -> tuple[dict, str | None]:
+    """Coerce arguments against a tool's schema.
 
     Returns `(resolved, error)`. Unknown keys are dropped rather than rejected:
     a model that adds a plausible extra field should still get its answer.
     """
-    spec = spec or BY_NAME[name]
     properties: dict = spec.parameters.get("properties", {})
     resolved: dict = {}
     for key, value in (arguments or {}).items():
@@ -112,7 +111,7 @@ async def run(ctx: ToolContext, name: str, arguments: dict) -> ToolInvocation:
         return invocation
 
     invocation.delegates_to = spec.delegates_to
-    resolved, error = validate(name, arguments or {}, spec)
+    resolved, error = validate(spec, arguments or {})
     invocation.resolved_arguments = resolved
     if error:
         invocation.error = error

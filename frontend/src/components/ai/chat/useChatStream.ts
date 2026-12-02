@@ -7,6 +7,7 @@ import {
   type Grounding,
   type ToolCallEvent,
 } from '../../../api/chatStream'
+import type { AIStatus } from '../../../api/ai'
 import type { ChatAction } from '../../../api/aiChat'
 import { ROOT } from '../../../api/queryKeys'
 import type { PageContext } from './pageContext'
@@ -191,7 +192,20 @@ export function useChatStream(budgetId: string | null) {
           signal: controller.signal,
         })) {
           setTurn((t) => applyEvent(t, event))
-          if (event.type === 'start') conversationId = event.conversation_id
+          if (event.type === 'start') {
+            conversationId = event.conversation_id
+            // The server's word on how much it may do, as of this message.
+            // The status query is cached for minutes and only the admin's own
+            // client hears about a settings change, so without this another
+            // member kept reading "nothing happens until you confirm" after
+            // that stopped being true.
+            const trust = event.trust
+            if (trust) {
+              qc.setQueryData<AIStatus>([ROOT.aiStatus], (status) =>
+                status && status.chat_trust !== trust ? { ...status, chat_trust: trust } : status
+              )
+            }
+          }
         }
       } catch (err) {
         // An abort is the user closing the panel, not a failure to report.

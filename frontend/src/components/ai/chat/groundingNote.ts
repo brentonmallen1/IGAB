@@ -28,6 +28,16 @@ const NOTHING: GroundingNote = { tone: 'none', text: '' }
 export function groundingNote(grounding: Grounding | null | undefined): GroundingNote {
   if (!grounding) return NOTHING
 
+  // Ahead of everything about figures: the answer says a change was proposed
+  // or made, and the server knows none was. Someone reading "it's waiting for
+  // your confirmation" is otherwise left looking for a button.
+  if (grounding.unbacked_change) {
+    return {
+      tone: 'warn',
+      text: "The assistant said it proposed or made a change, but it didn't. Nothing changed and nothing is waiting.",
+    }
+  }
+
   // Figures stated with nothing looked up at all — the worst case, and worth
   // saying plainly even though every figure is technically "unsupported".
   if (grounding.figures > 0 && grounding.lookups === 0) {

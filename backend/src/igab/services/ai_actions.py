@@ -11,20 +11,24 @@ both end in `ActionService.apply`. Two paths to the ledger would be two sets
 of guards.
 """
 
+import logging
 import uuid
 from collections.abc import Mapping
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import Select, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from igab.ai import actions as rules
-from igab.db.models import AIAction
+from igab.db.models import AIAction, AIConversation
 from igab.domain.exceptions import InvariantViolation
 from igab.services.budget_service import BudgetService
+from igab.services.budget_service_factory import budget_service_for
 from igab.services.settings_service import SettingsService
+
+log = logging.getLogger(__name__)
 
 
 async def action_modes(settings: SettingsService) -> dict[str, rules.Mode]:
@@ -33,52 +37,36 @@ async def action_modes(settings: SettingsService) -> dict[str, rules.Mode]:
     return rules.read_modes(await settings.get(rules.SETTING_ENABLED), stored)
 
 
-def full_budget_service(session: AsyncSession, actor: uuid.UUID | None) -> BudgetService:
-    """A `BudgetService` that can write, outside a request.
+def decide_query(action_id: uuid.UUID, budget_id: uuid.UUID) -> Select[tuple[AIAction]]:
+    """The read behind Confirm and Cancel: one proposal, in this budget, locked.
 
-    The request path gets one from `dependencies.get_budget_service`; a change
-    applied while an answer streams has no request to get it from. Everything
-    that factory wires is wired here — the move audit trail and the import
-    anchor in particular, which the read-only tool context leaves out —
-    and `test_ai_actions.py` holds the two to the same set.
+    A function of its own so the lock can be asserted without two connections
+    racing in a test: it is the whole of what stops a double apply.
     """
-    from igab.repositories.account_repo import AccountRepository
-    from igab.repositories.budget_move_repo import BudgetMoveRepository
-    from igab.repositories.category_repo import (
-        BudgetAssignmentRepository,
-        CategoryGroupRepository,
-        CategoryRepository,
+    return (
+        select(AIAction)
+        .join(AIConversation, AIAction.conversation_id == AIConversation.id)
+        .where(AIAction.id == action_id, AIConversation.budget_id == budget_id)
+        .with_for_update(of=AIAction)
     )
-    from igab.repositories.import_anchor_repo import ImportAnchorRepository
-    from igab.repositories.snapshot_repo import SnapshotRepository
-    from igab.repositories.transaction_repo import TransactionRepository
-
-    service = BudgetService(
-        AccountRepository(session),
-        CategoryRepository(session),
-        CategoryGroupRepository(session),
-        BudgetAssignmentRepository(session),
-        TransactionRepository(session),
-        move_repo=BudgetMoveRepository(session),
-        snapshot_repo=SnapshotRepository(session),
-        anchor_repo=ImportAnchorRepository(session),
-    )
-    service.changes.actor_user_id = actor
-    return service
 
 
 class ActionRepository:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
-    async def get(self, action_id: uuid.UUID, budget_id: uuid.UUID) -> AIAction | None:
-        """Scoped by budget, through the conversation it belongs to."""
-        from igab.db.models import AIConversation
+    async def get_to_decide(self, action_id: uuid.UUID, budget_id: uuid.UUID) -> AIAction | None:
+        """A proposal, held for whoever is about to confirm or cancel it.
 
+        Scoped by budget, through the conversation it belongs to — and locked.
+        Two people looking at the same shared chat can press Confirm in the
+        same second; read without the lock both saw `pending` and both moved
+        the money. The second now waits for the first to finish and reads
+        what it decided. `populate_existing` because the session may already
+        hold the row as it was before the wait.
+        """
         result = await self.session.execute(
-            select(AIAction)
-            .join(AIConversation, AIAction.conversation_id == AIConversation.id)
-            .where(AIAction.id == action_id, AIConversation.budget_id == budget_id)
+            decide_query(action_id, budget_id).execution_options(populate_existing=True)
         )
         return result.scalar_one_or_none()
 
@@ -178,17 +166,36 @@ class ActionService:
         await self.session.flush()
         if decision == "apply":
             action.auto = True
-            try:
-                await self.apply(
-                    action, full_budget_service(self.session, self.user_id), self.user_id
-                )
-            except InvariantViolation as exc:
-                # Nobody is there to press Confirm again, so this one is over.
-                action.status = rules.FAILED
-                action.error = str(exc)
-                action.decided_at = datetime.now(UTC)
+            await self._apply_unasked(action)
         await self.session.commit()
         return action
+
+    async def _apply_unasked(self, action: AIAction) -> None:
+        """Apply a proposal nobody will be asked about, or mark it failed.
+
+        Inside a savepoint, and catching everything: this runs in the middle
+        of an answer, on the session the rest of the turn's lookups use. An
+        error that escaped would leave that transaction aborted and every
+        later lookup failing, or leave half a change behind for the next
+        commit to keep. Whatever goes wrong, the savepoint takes it back and
+        the proposal is recorded as failed — nobody is there to press Confirm
+        again, so it does not linger as pending.
+        """
+        try:
+            async with self.session.begin_nested():
+                await self.apply(
+                    action, budget_service_for(self.session, self.user_id), self.user_id
+                )
+            return
+        except InvariantViolation as exc:
+            reason = str(exc)
+        except Exception:
+            log.exception("ai: an unasked change could not be applied")
+            reason = "It could not be applied."
+        action.status = rules.FAILED
+        action.error = reason
+        action.batch_id = None
+        action.decided_at = datetime.now(UTC)
 
     async def apply(
         self, action: AIAction, budgets: BudgetService, decided_by: uuid.UUID | None

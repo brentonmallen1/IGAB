@@ -28,7 +28,7 @@ describe('useChatStream', () => {
   it('assembles prose from token deltas', async () => {
     streamChat.mockImplementation(
       scripted([
-        { type: 'start', conversation_id: 'c1', tools: true, model: null },
+        { type: 'start', conversation_id: 'c1', tools: true, model: null, trust: null },
         { type: 'token', delta: 'Groceries is ' },
         { type: 'token', delta: 'over by $42.' },
         { type: 'done', message_id: 'm1' },
@@ -45,7 +45,7 @@ describe('useChatStream', () => {
   it('returns the conversation id the server assigned', async () => {
     streamChat.mockImplementation(
       scripted([
-        { type: 'start', conversation_id: 'c-new', tools: true, model: null },
+        { type: 'start', conversation_id: 'c-new', tools: true, model: null, trust: null },
         { type: 'done', message_id: null },
       ])
     )
@@ -117,7 +117,7 @@ describe('useChatStream', () => {
   it('reports that the model cannot look anything up', async () => {
     streamChat.mockImplementation(
       scripted([
-        { type: 'start', conversation_id: 'c1', tools: false, model: null },
+        { type: 'start', conversation_id: 'c1', tools: false, model: null, trust: null },
         { type: 'done', message_id: null },
       ])
     )
@@ -217,7 +217,7 @@ describe('useChatStream', () => {
   it('learns the conversation id from the start event', async () => {
     streamChat.mockImplementation(
       scripted([
-        { type: 'start', conversation_id: 'c9', tools: true, model: null },
+        { type: 'start', conversation_id: 'c9', tools: true, model: null, trust: null },
         { type: 'done', message_id: null },
       ])
     )

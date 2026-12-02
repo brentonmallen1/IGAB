@@ -48,7 +48,7 @@ vi.mock('../../../api/aiChat', () => ({
   useSummariseConversation: () => summarise,
 }))
 vi.mock('../../../api/ai', () => ({
-  useAIStatus: () => ({ data: { enabled: true, chat_model: 'gemma4:test' } }),
+  useAIStatus: () => ({ data: { enabled: true, chat_model: 'gemma4:test', chat_trust: 'none' } }),
   useOllamaModels: () => ({
     data: [
       { name: 'gemma4:test', size: 1, capabilities: ['tools'], context_length: null },

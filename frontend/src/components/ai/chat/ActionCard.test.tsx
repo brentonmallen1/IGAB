@@ -16,7 +16,13 @@ const decide = vi.hoisted(() => ({
   variables: undefined as { verdict: string } | undefined,
 }))
 const notify = vi.hoisted(() => vi.fn())
-vi.mock('../../../api/aiChat', () => ({ useDecideAction: () => decide }))
+const onApplied = vi.hoisted(() => ({ fn: undefined as ((a: ChatAction) => void) | undefined }))
+vi.mock('../../../api/aiChat', () => ({
+  useDecideAction: (_budgetId: string, applied?: (a: ChatAction) => void) => {
+    onApplied.fn = applied
+    return decide
+  },
+}))
 vi.mock('../../../utils/toastUndo', () => ({ useUndoToast: () => notify }))
 vi.mock('../../../hooks/useFormatters', () => ({
   useFormatters: () => ({
@@ -61,31 +67,39 @@ describe('ActionCard', () => {
   it('confirms this proposal', () => {
     render(<ActionCard budgetId="b1" action={proposal} />)
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
-    expect(decide.mutate).toHaveBeenCalledWith({ id: 'a1', verdict: 'confirm' }, expect.any(Object))
+    expect(decide.mutate).toHaveBeenCalledWith({ id: 'a1', verdict: 'confirm' })
   })
 
   it('cancels this proposal', () => {
     render(<ActionCard budgetId="b1" action={proposal} />)
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-    expect(decide.mutate).toHaveBeenCalledWith({ id: 'a1', verdict: 'cancel' }, expect.any(Object))
+    expect(decide.mutate).toHaveBeenCalledWith({ id: 'a1', verdict: 'cancel' })
   })
 
-  it('offers an Undo once it has been applied', () => {
-    decide.mutate.mockImplementation((_vars, opts) =>
-      opts.onSuccess({ ...proposal, status: 'applied', batch_id: 'batch-9' })
-    )
-    render(<ActionCard budgetId="b1" action={proposal} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+  it('offers an Undo once it has been applied, even if the card has gone', () => {
+    // Handed to the mutation rather than run by the card: the answer the
+    // card sat in can land and redraw it while the request is out.
+    const view = render(<ActionCard budgetId="b1" action={proposal} />)
+    view.unmount()
+    onApplied.fn?.({ ...proposal, status: 'applied', batch_id: 'batch-9' })
     expect(notify).toHaveBeenCalledWith('Move $40.00', { batch: 'batch-9' })
   })
 
-  it('offers no Undo for a cancel', () => {
-    decide.mutate.mockImplementation((_vars, opts) =>
-      opts.onSuccess({ ...proposal, status: 'cancelled' })
-    )
+  it('takes the buttons away when someone else decided it first', () => {
+    decide.isError = true
+    decide.error = { response: { status: 409, data: { detail: 'This was already applied.' } } }
     render(<ActionCard budgetId="b1" action={proposal} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-    expect(notify).not.toHaveBeenCalled()
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    expect(screen.getByText('Already decided by someone else.')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('drops an old error once the card shows what happened', () => {
+    decide.isError = true
+    decide.error = { response: { status: 400, data: { detail: 'That month is closed.' } } }
+    render(<ActionCard budgetId="b1" action={{ ...proposal, status: 'applied' }} />)
+    expect(screen.getByText('Done')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('cannot be pressed twice while it is being applied', () => {
@@ -121,7 +135,7 @@ describe('ActionCard', () => {
 
   it("shows the budget's reason and stays live when it is refused", () => {
     decide.isError = true
-    decide.error = { response: { data: { detail: 'That month is closed.' } } }
+    decide.error = { response: { status: 400, data: { detail: 'That month is closed.' } } }
     render(<ActionCard budgetId="b1" action={proposal} />)
     expect(screen.getByRole('alert')).toHaveTextContent('That month is closed.')
     expect(screen.getByRole('button', { name: 'Confirm' })).toBeEnabled()

@@ -102,13 +102,24 @@ def _turns(
 
 
 async def _proposals(
-    repo: AIChatRepository, conversation_id: uuid.UUID
+    repo: AIChatRepository, conversation_id: uuid.UUID, messages: list[AIMessage]
 ) -> dict[uuid.UUID, list[AIAction]]:
-    """A conversation's proposed changes, under the answer each was made in."""
+    """A conversation's proposed changes, under the answer each was made in.
+
+    A proposal is made before its answer is stored, and that answer can fail
+    to be stored at all. One left without an answer is shown under the
+    nearest one — the last before it, or the first after — because a change
+    that was applied must not be the thing that goes missing from the chat.
+    """
+    answers = [m for m in messages if m.role == "assistant"]
     by_message: dict[uuid.UUID, list[AIAction]] = {}
     for action in await ActionRepository(repo.session).for_conversation(conversation_id):
-        if action.message_id is not None:
-            by_message.setdefault(action.message_id, []).append(action)
+        home = action.message_id
+        if home is None and answers:
+            before = [m for m in answers if m.created_at <= action.created_at]
+            home = (before[-1] if before else answers[0]).id
+        if home is not None:
+            by_message.setdefault(home, []).append(action)
     return by_message
 
 
@@ -117,7 +128,7 @@ async def _chat_turns(
 ) -> tuple[list[Turn], dict[uuid.UUID, str]]:
     """A conversation as the model is to read it, and who wrote in it."""
     writers = await repo.names_of({m.user_id for m in messages if m.user_id})
-    return _turns(messages, writers, await _proposals(repo, conversation_id)), writers
+    return _turns(messages, writers, await _proposals(repo, conversation_id, messages)), writers
 
 
 async def _history(
@@ -353,7 +364,15 @@ async def chat(
         persisted = False
         yield _sse(
             "start",
-            {"conversation_id": str(conversation_id), "tools": supports_tools, "model": model},
+            {
+                "conversation_id": str(conversation_id),
+                "tools": supports_tools,
+                "model": model,
+                # How much it may do, as of this message: the panel's standing
+                # line follows it, so a member whose copy of the settings is
+                # minutes old is not left reading a promise that has lapsed.
+                "trust": action_rules.trust(modes),
+            },
         )
         running = summary
         if plan.overflow:
@@ -619,7 +638,7 @@ async def _detail(
         {conversation.user_id} if conversation.user_id else set()
     )
     names = await repo.names_of(people)
-    proposals = await _proposals(repo, conversation.id)
+    proposals = await _proposals(repo, conversation.id, messages)
     return ConversationDetailResponse(
         **_facts(conversation, names),
         summary=conversation.summary,

@@ -69,16 +69,13 @@ async def build_tool_context(session, budget_id: uuid.UUID, today: date) -> Tool
     from igab.guide.service import GuideService
     from igab.repositories.account_repo import AccountRepository
     from igab.repositories.category_repo import (
-        BudgetAssignmentRepository,
-        CategoryGroupRepository,
         CategoryRepository,
     )
     from igab.repositories.liability_repo import LiabilityRepository
     from igab.repositories.payee_repo import PayeeRepository
     from igab.repositories.scheduled_transaction_repo import ScheduledTransactionRepository
-    from igab.repositories.snapshot_repo import SnapshotRepository
     from igab.repositories.transaction_repo import TransactionRepository
-    from igab.services.budget_service import BudgetService
+    from igab.services.budget_service_factory import budget_service_for
     from igab.services.liability_service import LiabilityService
     from igab.services.report_service import ReportService
 
@@ -90,14 +87,9 @@ async def build_tool_context(session, budget_id: uuid.UUID, today: date) -> Tool
         today=today,
         session=session,
         reports=ReportService(session),
-        budgets=BudgetService(
-            account_repo,
-            category_repo,
-            CategoryGroupRepository(session),
-            BudgetAssignmentRepository(session),
-            transaction_repo,
-            snapshot_repo=SnapshotRepository(session),
-        ),
+        # The one builder, so a lookup reads the budget the way the grid and a
+        # confirmed change do — import anchor included.
+        budgets=budget_service_for(session),
         guide=GuideService(session),
         categories=category_repo,
         accounts=account_repo,

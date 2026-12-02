@@ -18,7 +18,7 @@ from igab.ai.tools import executor
 from igab.ai.tools.context import build_tool_context
 from igab.db.models import AIAction, BudgetAssignment
 from igab.services import ai_service as ai_service_module
-from igab.services.ai_actions import full_budget_service
+from igab.services.budget_service_factory import budget_service_for
 
 from .factories import (
     add_budget_member,
@@ -574,10 +574,205 @@ class TestAppliedWithoutAsking:
         assert len((await db_session.execute(select(AIAction))).scalars().all()) == 1
 
 
-class TestTheWritingService:
-    def test_it_is_wired_like_the_requests_own(self, db_session):
-        """The move audit trail and the import anchor are what the read-only
-        tool context leaves out; a write without them would go unrecorded."""
-        service = full_budget_service(db_session, None)
-        for wired in ("move_repo", "snapshot_repo", "anchor_repo"):
-            assert getattr(service, wired) is not None, wired
+class TestTheBudgetServiceOutsideARequest:
+    def _requests_own(self, db_session, user):
+        """What `dependencies.get_budget_service` hands a request, built the
+        way FastAPI would."""
+        from igab import dependencies as deps
+
+        return deps.get_budget_service(
+            deps.get_account_repo(db_session),
+            deps.get_category_repo(db_session),
+            deps.get_category_group_repo(db_session),
+            deps.get_assignment_repo(db_session),
+            deps.get_transaction_repo(db_session),
+            deps.get_snapshot_repo(db_session),
+            user,
+            deps.get_budget_move_repo(db_session),
+        )
+
+    async def test_it_is_wired_exactly_like_the_requests_own(self, db_session, api_client):
+        """Not a list of attributes kept by hand: whatever the request's
+        service has, this one has. The chat's lookups once ran without the
+        import anchor and read figures the grid does not show."""
+        theirs = self._requests_own(db_session, api_client.test_user)
+        ours = budget_service_for(db_session, api_client.test_user.id)
+        wired = lambda service: {  # noqa: E731
+            name: type(value) for name, value in vars(service).items() if value is not None
+        }
+        assert wired(ours) == wired(theirs)
+        assert ours.changes.actor_user_id == theirs.changes.actor_user_id
+
+    async def test_the_chats_lookups_use_the_same_one(self, db_session, api_client, chat):
+        ctx = await build_tool_context(db_session, chat.budget.id, TODAY)
+        assert ctx.budgets.anchor_repo is not None
+        assert ctx.budgets.move_repo is not None
+
+
+class TestTheMonthAChangeIsFor:
+    async def test_a_month_written_the_way_the_tool_asks_is_that_month(self, chat):
+        """It used to be read as "not a date" and replaced with today's."""
+        await chat.allow()
+        action = _action(
+            await chat.ask(
+                "move it in October",
+                _tool(
+                    "propose_move_money",
+                    {
+                        "from_envelope": "Fun Money",
+                        "to_envelope": "Groceries",
+                        "amount": 40,
+                        "month": "2026-10",
+                    },
+                ),
+                _say("Proposed."),
+            )
+        )
+        assert action["month"] == "2026-10-01"
+
+    async def test_a_month_it_cannot_read_proposes_nothing(self, chat, db_session):
+        await chat.allow(move_money="always")
+        await chat.ask(
+            "move it last month",
+            _tool(
+                "propose_move_money",
+                {
+                    "from_envelope": "Fun Money",
+                    "to_envelope": "Groceries",
+                    "amount": 40,
+                    "month": "last month",
+                },
+            ),
+            _say("Which month?"),
+        )
+        assert _result(chat)["status"] == "not_proposed"
+        assert "YYYY-MM" in _result(chat)["error"]
+        assert (await db_session.execute(select(AIAction))).scalars().all() == []
+        assert await chat.assigned("Groceries") == Decimal("400.00")
+
+    async def test_a_lookup_reads_the_same_spelling(self, chat, db_session):
+        """The month grid for "2026-08" is August's, not today's."""
+        ctx = await build_tool_context(db_session, chat.budget.id, TODAY)
+        ran = await executor.run(ctx, "get_budget_month", {"month": "2026-08"})
+        assert ran.result["month"] == "2026-08-01"
+
+
+CLAIM = _say("I've proposed moving $40.00 from Fun Money to Groceries. It is waiting for you.")
+
+
+def _grounding(events: list[tuple[str, dict]]) -> dict:
+    return next(data for name, data in events if name == "grounding")
+
+
+class TestSayingItProposedWhenItDidNot:
+    """Seen with a real model: it looked the envelopes up, called no tool, and
+    wrote that a change was waiting for confirmation. No card, nothing
+    waiting."""
+
+    async def test_it_is_told_once_and_given_the_chance_to_do_it(self, chat):
+        await chat.allow()
+        events = await chat.ask("move it", CLAIM, MOVE, _say("Proposed."))
+        assert _action(events)["status"] == "pending"
+        assert _grounding(events)["unbacked_change"] is False
+        # The claim was taken back before the real answer arrived.
+        assert "retract" in [name for name, _ in events]
+        nudge = chat.sent[1][-1]
+        assert nudge["role"] == "user" and "did not call a tool" in nudge["content"]
+
+    async def test_a_model_that_claims_it_again_is_flagged(self, chat, db_session):
+        await chat.allow()
+        events = await chat.ask("move it", CLAIM, CLAIM)
+        assert _grounding(events)["unbacked_change"] is True
+        assert len(chat.sent) == 2  # nudged once, not in a loop
+        assert (await db_session.execute(select(AIAction))).scalars().all() == []
+
+    async def test_with_nothing_allowed_it_is_flagged_without_a_nudge(self, chat):
+        """There is no tool to send it back to."""
+        events = await chat.ask("move it", CLAIM)
+        assert _grounding(events)["unbacked_change"] is True
+        assert len(chat.sent) == 1
+
+    async def test_the_flag_is_kept_with_the_answer(self, chat, api_client):
+        await chat.ask("move it", CLAIM)
+        detail = (
+            await api_client.get(f"/api/v1/{chat.budget.id}/ai/conversations/{chat.cid}")
+        ).json()
+        assert detail["messages"][-1]["grounding"]["unbacked_change"] is True
+
+    async def test_an_answer_that_really_proposed_is_not_flagged(self, chat):
+        await chat.allow()
+        events = await chat.ask("move it", MOVE, CLAIM)
+        assert _grounding(events)["unbacked_change"] is False
+
+    async def test_saying_an_earlier_proposal_is_still_waiting_is_true(self, chat):
+        await chat.allow()
+        await chat.ask("move it", MOVE, _say("Proposed."))
+        events = await chat.ask(
+            "and?", _say("I've proposed it already. It is waiting for your confirmation.")
+        )
+        assert _grounding(events)["unbacked_change"] is False
+        assert len(chat.sent) == 3  # no nudge on the second turn
+
+    async def test_advice_is_not_a_claim(self, chat):
+        events = await chat.ask("should I?", _say("You could move $40 from Fun Money."))
+        assert _grounding(events)["unbacked_change"] is False
+
+
+class TestAnUnaskedChangeThatBlowsUp:
+    async def test_it_is_recorded_as_failed_and_the_turn_carries_on(self, chat, monkeypatch):
+        """Anything at all going wrong mid-answer: the savepoint takes it
+        back, the proposal says it failed, and the lookups after it still
+        work on the same session."""
+        from igab.services.budget_service import BudgetService
+
+        async def boom(self, *args, **kwargs):
+            raise RuntimeError("connection reset")
+
+        await chat.allow(move_money="always")
+        monkeypatch.setattr(BudgetService, "move_money", boom)
+        events = await chat.ask(
+            "move it", MOVE, _tool("list_categories", {}), _say("It could not be done.")
+        )
+        action = _action(events)
+        assert (action["status"], action["error"]) == ("failed", "It could not be applied.")
+        assert action["batch_id"] is None
+        # The lookup after it ran, on a session that is still usable.
+        assert "error" not in _result(chat)
+        assert await chat.assigned("Groceries") == Decimal("400.00")
+        assert "error" not in [name for name, _ in events]
+
+
+class TestAProposalWhoseAnswerWasNeverStored:
+    async def test_it_is_still_shown_under_the_nearest_answer(self, chat, db_session):
+        """An applied change must not be the thing missing from the chat."""
+        await chat.allow()
+        await chat.ask("hello", _say("Hi."))
+        db_session.add(
+            AIAction(
+                conversation_id=uuid.UUID(chat.cid),
+                kind="move_money",
+                params={
+                    "from_category_id": None,
+                    "from_name": "Ready to Assign",
+                    "to_category_id": str(chat.categories["Groceries"].id),
+                    "to_name": "Groceries",
+                    "amount": "5.00",
+                    "month": "2026-09-01",
+                },
+                status="applied",
+                auto=True,
+            )
+        )
+        await db_session.flush()
+        shown = await chat.actions()
+        assert [(a["status"], a["amount"]) for a in shown] == [("applied", 5.0)]
+
+
+class TestTheStandingLineFollowsTheSettings:
+    async def test_every_answer_says_how_much_it_may_do_right_now(self, chat):
+        start = lambda events: dict(events)["start"]["trust"]  # noqa: E731
+        assert start(await chat.ask("hi", _say("hello"))) == "none"
+        await chat.allow()
+        assert start(await chat.ask("hi", _say("hello"))) == "confirm"
+        await chat.allow(cover_overspending="ask_once")
+        assert start(await chat.ask("hi", _say("hello"))) == "unasked"

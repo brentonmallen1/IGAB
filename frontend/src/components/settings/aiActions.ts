@@ -1,9 +1,10 @@
 /**
  * The assistant's permission settings, as the settings page lists them.
  *
- * The kinds and modes are the server's (`ai/actions.py`); a value it does not
- * know is refused there. This is the wording, and which combinations deserve
- * a warning — presentational, and the only copy of either.
+ * Wording only. The kinds, the modes, their defaults and which combinations
+ * let a change through unasked are all the server's (`ai/actions.py`): the
+ * page shows the values it is served, and the caution follows the served
+ * `chat_trust`, so nothing here can disagree with what will happen.
  */
 
 export const ACTIONS_ENABLED_KEY = 'ai_actions_enabled'
@@ -33,25 +34,11 @@ export const ACTION_KINDS: ActionKind[] = [
   },
 ]
 
-export const ACTION_MODES = [
-  { value: 'ask', label: 'Ask every time' },
-  { value: 'ask_once', label: 'Ask once per chat' },
-  { value: 'always', label: 'Always allow' },
-  { value: 'never', label: 'Never' },
-] as const
-
-export const DEFAULT_ACTION_MODE = 'ask'
-
-/** A stored mode, or the default for a kind nobody has set. */
-export function actionMode(stored: string | undefined): string {
-  return ACTION_MODES.some((m) => m.value === stored) ? (stored as string) : DEFAULT_ACTION_MODE
-}
-
-/**
- * Whether any kind can now change the budget with no confirmation in front of
- * it. Both "always" and "ask once per chat" can: the second stops asking after
- * the first yes.
- */
-export function appliesUnasked(modes: string[]): boolean {
-  return modes.some((m) => m === 'always' || m === 'ask_once')
+/** What each mode is called. A mode the server sends that is not listed here
+ *  is shown by its own name rather than hidden. */
+export const ACTION_MODE_LABELS: Record<string, string> = {
+  ask: 'Ask every time',
+  ask_once: 'Ask once per chat',
+  always: 'Always allow',
+  never: 'Never',
 }
