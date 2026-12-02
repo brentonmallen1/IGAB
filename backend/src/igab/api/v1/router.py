@@ -8,6 +8,7 @@ from igab.api.v1 import (
     ai_actions,
     ai_chat,
     ai_jobs,
+    ai_memory,
     api_keys,
     assets,
     attachments,
@@ -65,6 +66,7 @@ api_router.include_router(ai.router, tags=["ai"])
 api_router.include_router(ai_jobs.router, tags=["ai-jobs"])
 api_router.include_router(ai_chat.router, tags=["ai-chat"])
 api_router.include_router(ai_actions.router, tags=["ai-chat"])
+api_router.include_router(ai_memory.router, tags=["ai-chat"])
 api_router.include_router(simplefin.router, tags=["simplefin"])
 api_router.include_router(scheduled_transactions.router, tags=["scheduled-transactions"])
 api_router.include_router(reconciliation.router, tags=["reconciliation"])

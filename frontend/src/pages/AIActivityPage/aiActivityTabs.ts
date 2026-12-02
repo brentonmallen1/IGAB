@@ -1,5 +1,5 @@
 /**
- * The three views of what the AI has done.
+ * The views of what the AI has done, and of what it keeps.
  *
  * Named for the household rather than the implementation. "Jobs" and "Calls"
  * mean nothing to the second, less technical person this app is built for, and
@@ -14,7 +14,7 @@ export interface AIActivityTabDef {
   blurb: string
 }
 
-export type AIActivityTab = 'scans' | 'chats' | 'calls'
+export type AIActivityTab = 'scans' | 'chats' | 'memory' | 'calls'
 
 export const AI_ACTIVITY_TABS: AIActivityTabDef[] = [
   {
@@ -27,6 +27,12 @@ export const AI_ACTIVITY_TABS: AIActivityTabDef[] = [
     id: 'chats',
     label: 'Chats',
     blurb: 'Questions you asked the assistant, and what it answered.',
+  },
+  {
+    id: 'memory',
+    label: 'Memory',
+    blurb:
+      'What the assistant keeps between conversations: plans you mentioned and purchases you weighed. Delete anything you would rather it forgot.',
   },
   {
     id: 'calls',

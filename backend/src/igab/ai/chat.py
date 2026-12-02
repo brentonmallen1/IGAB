@@ -63,6 +63,9 @@ class ChatOutcome:
     #: Changes proposed during the turn, as served, in order. The caller ties
     #: them to the answer once it has an id.
     actions: list[dict] = field(default_factory=list)
+    #: Things kept during the turn, as served, in order. Tied to the answer
+    #: the same way.
+    memories: list[dict] = field(default_factory=list)
 
 
 async def run_turn(
@@ -79,6 +82,7 @@ async def run_turn(
     outcome: ChatOutcome,
     given: Sequence[Any] = (),
     actions: Sequence[str] = (),
+    memory: bool = False,
 ) -> AsyncIterator[ChatEvent]:
     """Drive one user message to an answer, yielding events as it goes.
 
@@ -90,12 +94,13 @@ async def run_turn(
     they are against a lookup's result.
 
     `actions` names the change tools this turn is given on top of the
-    lookups: the ones the household allows, decided by the caller.
+    lookups: the ones the household allows, decided by the caller. `memory`
+    says whether it is given the tools that keep and search what it was told.
     """
     working = list(messages)
     seen: dict[str, Any] = {}
     started = time.monotonic()
-    tools = ollama_schema(actions) if use_tools else None
+    tools = ollama_schema(actions, memory=memory) if use_tools else None
     nudged = False
 
     for turn in range(executor.MAX_TURNS):
@@ -467,12 +472,14 @@ async def _dispatch(
         invocation = await executor.run(tool_ctx, name, arguments)
         if invocation.error is None and isinstance(invocation.result, dict):
             seen[key] = invocation.result
-            proposed = invocation.result.get("action")
-            if isinstance(proposed, dict) and proposed.get("id"):
-                # Only on the call that made it: a repeat answered from the
-                # cache above is the same proposal, not a second card.
-                outcome.actions.append(proposed)
-                yield ChatEvent("action", proposed)
+            # A proposal made, or something kept. Only on the call that did
+            # it: a repeat answered from the cache above is the same one, not
+            # a second card.
+            for kind, made in (("action", outcome.actions), ("memory", outcome.memories)):
+                item = invocation.result.get(kind)
+                if isinstance(item, dict) and item.get("id"):
+                    made.append(item)
+                    yield ChatEvent(kind, item)
 
     outcome.tool_invocations.append(invocation)
     result.tool_invocations.append(invocation)

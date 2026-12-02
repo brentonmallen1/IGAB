@@ -123,6 +123,10 @@ SNAPSHOT_OMITTED: Mapping[str, str] = MappingProxyType(
         "verbatim prompts and model answers besides.",
         "ai_actions": "Rides out with its conversation: what the assistant "
         "proposed changing there, and what became of each proposal.",
+        "ai_memories": "What the household told the assistant to keep: their "
+        "plans and the purchases they weighed, in their own words. Personal "
+        "prose, kept out of a snapshot and of a clone for the reason the "
+        "conversations are.",
         "ai_calls": "The model-call log. A record of what this installation "
         "did, not a part of the budget, and it is what retention prunes.",
         "ai_call_payloads": "Whole prompts and whole model responses, with the "

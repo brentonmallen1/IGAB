@@ -1,6 +1,7 @@
 import os
 
 from igab.ai import actions as action_rules
+from igab.ai import memory as memory_rules
 from igab.repositories.settings_repo import SettingsRepository
 from igab.services.ai_prompts import DEFAULT_PROMPTS, PROMPT_PLACEHOLDERS
 
@@ -61,6 +62,10 @@ DEFAULTS: dict[str, str] = {
     # each kind is decided — see igab.ai.actions. Off, and asking, by default:
     # nothing here should ever be the reason money moved that nobody meant to.
     **action_rules.setting_defaults(),
+    # Whether the assistant keeps what the household tells it between
+    # conversations — see igab.ai.memory. On: everything kept is shown on the
+    # answer that kept it, and listed under AI Activity, with Forget on both.
+    memory_rules.SETTING_ENABLED: "true",
     **DEFAULT_PROMPTS,
 }
 

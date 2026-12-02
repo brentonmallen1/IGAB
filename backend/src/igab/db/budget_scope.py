@@ -136,6 +136,8 @@ UNTRACKED_UUIDS: Mapping[tuple[str, str], str] = MappingProxyType(
         "a change. Outside the budget graph; see ai_messages.user_id.",
         ("ai_actions", "decided_by"): "The account that confirmed or cancelled "
         "it. Outside the budget graph; see ai_messages.user_id.",
+        ("ai_memories", "user_id"): "The account a remembered thing came from. "
+        "Outside the budget graph; see ai_messages.user_id.",
         ("ai_messages", "user_id"): "Who wrote a chat question: an account on "
         "the installation, outside the budget graph, so it is neither "
         "remapped nor validated — a copied budget is used by the same people. "

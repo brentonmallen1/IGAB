@@ -47,6 +47,73 @@ export interface ChatMessage {
   user_name: string | null
   /** Changes this answer proposed, each with what became of it. */
   actions: ChatAction[]
+  /** What this answer kept in memory, and still does. */
+  memories: ChatMemory[]
+}
+
+/**
+ * Something the household told the assistant that it keeps between
+ * conversations. Facts only; memoryWording.ts words them.
+ */
+export interface ChatMemory {
+  id: string
+  /** item (something considered, and what was decided) | fact. */
+  kind: string
+  text: string
+  /** For an item: the price they said, if they did. */
+  amount: number | null
+  /** For an item: considering | waiting | bought | dropped. */
+  decision: string | null
+  note: string | null
+  /** Who it came from; the memory is the household's. */
+  user_id: string | null
+  user_name: string | null
+  created_at: string | null
+  updated_at: string | null
+}
+
+export interface MemoryList {
+  /** Whether the assistant is keeping anything at all right now. */
+  enabled: boolean
+  /** The most a budget keeps. */
+  limit: number
+  memories: ChatMemory[]
+}
+
+/** A memory off the wire: its price becomes a number, in one place. */
+export function parseMemory(raw: unknown): ChatMemory {
+  const m = raw as ChatMemory & { amount: number | string | null }
+  return {
+    ...m,
+    amount: m.amount === null || m.amount === undefined ? null : parseApiDecimal(m.amount),
+  }
+}
+
+export function useMemories(budgetId: string | null, search = '') {
+  return useQuery({
+    queryKey: [ROOT.aiMemories, budgetId, search],
+    queryFn: async () => {
+      const { data } = await apiClient.get<MemoryList>(`/${budgetId}/ai/memories`, {
+        params: search ? { search } : undefined,
+      })
+      return { ...data, memories: data.memories.map(parseMemory) }
+    },
+    enabled: !!budgetId,
+  })
+}
+
+/** Make the assistant forget one thing, or with no id, everything. The
+ *  conversation that showed it kept is refreshed too. */
+export function useForgetMemory(budgetId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (memoryId: string | null) =>
+      apiClient.delete(`/${budgetId}/ai/memories${memoryId ? `/${memoryId}` : ''}`),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: [ROOT.aiMemories, budgetId] })
+      qc.invalidateQueries({ queryKey: [ROOT.aiConversation, budgetId] })
+    },
+  })
 }
 
 /**

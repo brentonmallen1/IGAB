@@ -10,7 +10,7 @@
  * quietly recovered.
  */
 
-import { parseAction, type ChatAction } from './aiChat'
+import { parseAction, parseMemory, type ChatAction, type ChatMemory } from './aiChat'
 import { API_BASE_URL, refreshAccessToken } from './client'
 import type { PageContext } from '../components/ai/chat/pageContext'
 
@@ -70,6 +70,9 @@ export type ChatStreamEvent =
   /** The assistant proposed a change. A card with Confirm and Cancel, unless
    *  a setting let it apply at once — the status says which. */
   | { type: 'action'; action: ChatAction }
+  /** The assistant kept something the person told it. Said on the answer,
+   *  with a Forget button, the moment it happens. */
+  | { type: 'memory'; memory: ChatMemory }
   /** Older messages are being folded into a summary before the answer. */
   | { type: 'summarising' }
   | { type: 'summarised'; ok: boolean }
@@ -192,6 +195,7 @@ const PARSERS: Record<string, (d: Record<string, unknown>) => ChatStreamEvent> =
     nearly_full: d.nearly_full === true,
   }),
   action: (d) => ({ type: 'action', action: parseAction(d) }),
+  memory: (d) => ({ type: 'memory', memory: parseMemory(d) }),
   summarising: () => ({ type: 'summarising' }),
   summarised: (d) => ({ type: 'summarised', ok: Boolean(d.ok) }),
   grounding: (d) => ({ type: 'grounding', grounding: d as unknown as Grounding }),

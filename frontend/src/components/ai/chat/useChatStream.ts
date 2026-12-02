@@ -8,7 +8,7 @@ import {
   type ToolCallEvent,
 } from '../../../api/chatStream'
 import type { AIStatus } from '../../../api/ai'
-import { invalidateAfterAction, type ChatAction } from '../../../api/aiChat'
+import { invalidateAfterAction, type ChatAction, type ChatMemory } from '../../../api/aiChat'
 import { ROOT } from '../../../api/queryKeys'
 import type { PageContext } from './pageContext'
 
@@ -33,6 +33,8 @@ export interface PendingTurn {
   } | null
   /** Changes proposed so far in this answer, in order. */
   actions: ChatAction[]
+  /** Things kept in memory so far in this answer, in order. */
+  memories: ChatMemory[]
   /** Older messages are being summarised before the answer starts. */
   summarising: boolean
   /** Whether the figures in the answer came from the budget. */
@@ -60,6 +62,7 @@ const EMPTY: PendingTurn = {
   tools: [],
   usage: null,
   actions: [],
+  memories: [],
   summarising: false,
   grounding: null,
   error: null,
@@ -75,7 +78,25 @@ const EMPTY: PendingTurn = {
  * readable, and an event kind this client does not know about leaves the turn
  * untouched instead of needing a default branch.
  */
+type Collected = Extract<ChatStreamEvent, { type: 'action' | 'memory' }>
+
+const COLLECTED: ReadonlySet<string> = new Set(['action', 'memory'])
+
+function isCollected(event: ChatStreamEvent): event is Collected {
+  return COLLECTED.has(event.type)
+}
+
+/** Things an answer did besides say something: a change proposed, a memory
+ *  kept. Each is added to its list, in the order it happened. */
+function collect(turn: PendingTurn, event: Collected): PendingTurn {
+  return event.type === 'action'
+    ? { ...turn, actions: [...turn.actions, event.action] }
+    : { ...turn, memories: [...turn.memories, event.memory] }
+}
+
 export function applyEvent(turn: PendingTurn, event: ChatStreamEvent): PendingTurn {
+  // What an answer did besides say something has its own, smaller, switch.
+  if (isCollected(event)) return collect(turn, event)
   switch (event.type) {
     case 'start':
       return {
@@ -109,8 +130,6 @@ export function applyEvent(turn: PendingTurn, event: ChatStreamEvent): PendingTu
           nearlyFull: event.nearly_full,
         },
       }
-    case 'action':
-      return { ...turn, actions: [...turn.actions, event.action] }
     case 'summarising':
       return { ...turn, summarising: true }
     case 'summarised':
@@ -232,6 +251,8 @@ export function useChatStream(budgetId: string | null) {
         qc.invalidateQueries({ queryKey: [ROOT.aiConversations] })
         qc.invalidateQueries({ queryKey: [ROOT.aiConversation] })
         qc.invalidateQueries({ queryKey: [ROOT.aiCalls] })
+        // Cheap, and only stale if this answer kept something.
+        qc.invalidateQueries({ queryKey: [ROOT.aiMemories] })
       }
 
       return conversationId

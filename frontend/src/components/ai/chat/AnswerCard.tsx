@@ -1,11 +1,12 @@
 import { useId, useState, type ReactNode } from 'react'
 import { AlertTriangle, Check, ChevronDown, ChevronRight, Loader2 } from 'lucide-react'
-import type { ChatAction } from '../../../api/aiChat'
+import type { ChatAction, ChatMemory } from '../../../api/aiChat'
 import type { Grounding, ToolCallEvent } from '../../../api/chatStream'
 import { useIsMobile } from '../../../hooks/useMediaQuery'
 import { useAppStore } from '../../../stores/appStore'
 import { useUIStore } from '../../../stores/uiStore'
 import { ActionCard } from './ActionCard'
+import { MemoryNote } from './MemoryNote'
 import { ChatMarkdown } from './ChatMarkdown'
 import { groundingNote } from './groundingNote'
 import { ToolList } from './ToolTrace'
@@ -36,6 +37,8 @@ export interface AnswerCardProps {
   children?: ReactNode
   /** Changes this answer proposed. Shown under it, each with its buttons. */
   actions?: ChatAction[]
+  /** What this answer kept in memory. Each is said, with a way to undo it. */
+  memories?: ChatMemory[]
 }
 
 /**
@@ -60,6 +63,7 @@ export function AnswerCard({
   working = null,
   children,
   actions = [],
+  memories = [],
 }: AnswerCardProps) {
   const budgetId = useAppStore((s) => s.currentBudgetId)
   const collapsed = useUIStore((s) => s.collapsedAnswers.has(id))
@@ -131,6 +135,10 @@ export function AnswerCard({
         {budgetId &&
           actions.map((action) => (
             <ActionCard key={action.id} budgetId={budgetId} action={action} />
+          ))}
+        {budgetId &&
+          memories.map((memory) => (
+            <MemoryNote key={memory.id} budgetId={budgetId} memory={memory} />
           ))}
         {children}
         {!live && <GroundingLine grounding={grounding} />}

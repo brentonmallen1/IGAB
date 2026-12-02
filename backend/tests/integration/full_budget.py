@@ -29,6 +29,7 @@ from igab.db.models import (
     AICallPayload,
     AIConversation,
     AIJob,
+    AIMemory,
     AIMessage,
     ApiKey,
     ApiKeyBudget,
@@ -526,6 +527,16 @@ async def build_full_budget(session: AsyncSession, owner: User) -> FullBudget:
                 role="assistant",
                 content="Two shops posted after the month turned.",
                 ai_call_id=tool_call.id,
+            ),
+            # Something the household told the assistant to keep. Private
+            # prose: leaves with the budget, stays out of snapshots and clones.
+            AIMemory(
+                budget_id=budget.id,
+                kind="item",
+                text="Standing desk",
+                amount=Decimal("350.00"),
+                decision="waiting",
+                note="After the move.",
             ),
             # A proposal the assistant made there and nobody has decided.
             # Leaves with its conversation, like the messages.
