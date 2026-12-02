@@ -72,6 +72,11 @@ class GroundingReport:
     unsupported: list[Figure] = field(default_factory=list)
     #: How many lookups the answer had available to draw on.
     lookups: int = 0
+    #: The answer says a change to the budget was proposed or made, and none
+    #: was (`ai.actions.claims_change`). Not about a figure, but the same
+    #: question this report exists to answer: is what it said backed by what
+    #: happened. Kept here so it is stored and shown with the answer.
+    unbacked_change: bool = False
 
     @property
     def checked(self) -> bool:
@@ -91,6 +96,7 @@ class GroundingReport:
             "derived": len(self.derived),
             "unsupported": [f.text for f in self.unsupported],
             "lookups": self.lookups,
+            "unbacked_change": self.unbacked_change,
         }
 
 

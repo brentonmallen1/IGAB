@@ -22,6 +22,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import StreamingResponse
 
+from igab.ai import actions as action_rules
 from igab.ai import chat as chat_engine
 from igab.ai.context import AICallContext
 from igab.ai.context_window import result_char_budget
@@ -54,9 +55,11 @@ from igab.api.v1.schemas.ai_chat import (
     ConversationDetailResponse,
     ConversationResponse,
 )
-from igab.db.models import AIConversation, AIMessage, User
+from igab.db.models import AIAction, AIConversation, AIMessage, User
 from igab.dependencies import BudgetAccess, CurrentUser, SessionDep, get_settings_service
 from igab.repositories.ai_chat_repo import AIChatRepository
+from igab.services.ai_actions import ActionRepository, ActionService, action_modes
+from igab.services.ai_actions import served as served_action
 from igab.services.ai_service import AIService
 from igab.services.settings_service import SettingsService
 
@@ -65,19 +68,32 @@ router = APIRouter(route_class=CommitRoute)
 log = logging.getLogger(__name__)
 
 
-def _turns(messages: list[AIMessage], writers: dict[uuid.UUID, str]) -> list[Turn]:
+def _turns(
+    messages: list[AIMessage],
+    writers: dict[uuid.UUID, str],
+    proposals: dict[uuid.UUID, list[AIAction]],
+) -> list[Turn]:
     """The messages history is planned over: what was said, not tool rows.
 
     ``writers`` names everyone who has written in the chat. Questions carry
     their writer's name only when there is more than one of them: in a chat
     one person has had to themselves, a name on every line is noise.
+
+    ``proposals`` are the changes each answer proposed. What became of them
+    is appended to that answer, because it was decided afterwards by a button
+    the model never saw pressed.
     """
     named = writers if len(writers) > 1 else {}
+
+    def said(m: AIMessage) -> str:
+        notes = [action_rules.reminder(a.kind, a.params, a.status) for a in proposals.get(m.id, [])]
+        return "\n".join([m.content, *notes])
+
     return [
         Turn(
             seq=m.seq,
             role=m.role,
-            content=m.content,
+            content=said(m),
             speaker=named.get(m.user_id) if m.role == "user" and m.user_id else None,
         )
         for m in messages
@@ -85,9 +101,34 @@ def _turns(messages: list[AIMessage], writers: dict[uuid.UUID, str]) -> list[Tur
     ]
 
 
-async def _writers(repo: AIChatRepository, messages: list[AIMessage]) -> dict[uuid.UUID, str]:
-    """What to call everyone who has written in these messages."""
-    return await repo.names_of({m.user_id for m in messages if m.user_id})
+async def _proposals(
+    repo: AIChatRepository, conversation_id: uuid.UUID, messages: list[AIMessage]
+) -> dict[uuid.UUID, list[AIAction]]:
+    """A conversation's proposed changes, under the answer each was made in.
+
+    A proposal is made before its answer is stored, and that answer can fail
+    to be stored at all. One left without an answer is shown under the
+    nearest one — the last before it, or the first after — because a change
+    that was applied must not be the thing that goes missing from the chat.
+    """
+    answers = [m for m in messages if m.role == "assistant"]
+    by_message: dict[uuid.UUID, list[AIAction]] = {}
+    for action in await ActionRepository(repo.session).for_conversation(conversation_id):
+        home = action.message_id
+        if home is None and answers:
+            before = [m for m in answers if m.created_at <= action.created_at]
+            home = (before[-1] if before else answers[0]).id
+        if home is not None:
+            by_message.setdefault(home, []).append(action)
+    return by_message
+
+
+async def _chat_turns(
+    repo: AIChatRepository, conversation_id: uuid.UUID, messages: list[AIMessage]
+) -> tuple[list[Turn], dict[uuid.UUID, str]]:
+    """A conversation as the model is to read it, and who wrote in it."""
+    writers = await repo.names_of({m.user_id for m in messages if m.user_id})
+    return _turns(messages, writers, await _proposals(repo, conversation_id, messages)), writers
 
 
 async def _history(
@@ -107,10 +148,9 @@ async def _history(
     Besides the asker, the model is told only about people this message
     mentions or who have written in this chat — see `ai/people.py`.
     """
-    messages = await repo.messages(conversation.id)
-    writers = await _writers(repo, messages)
+    turns, writers = await _chat_turns(repo, conversation.id, await repo.messages(conversation.id))
     plan = plan_turn(
-        _turns(messages, writers),
+        turns,
         summarised_through=conversation.summary_through_seq,
         window=window,
         context_tokens=conversation.context_tokens,
@@ -203,7 +243,13 @@ async def _conversation_for(
 
 async def _system_prompt(
     ai: AIService, body: ChatRequest, page_context: dict | None, supports_tools: bool, people: str
-) -> str:
+) -> tuple[str, dict[str, action_rules.Mode]]:
+    """The system prompt, and each kind of change's mode for this turn.
+
+    Together because the second decides part of the first: the model is told
+    about proposing changes only when the household allows some, and it is
+    given exactly the tools that paragraph names.
+    """
     system = await ai._prompt(
         "ai_prompt_chat_system",
         {
@@ -214,21 +260,28 @@ async def _system_prompt(
     # Appended rather than a placeholder in the editable prompt, so a
     # household that has rewritten that prompt is still told who is asking.
     system += "\n\n" + people
+    modes = await action_modes(ai.settings)
     if not supports_tools:
         system += (
             "\n\nYou have NO tools in this conversation, so you cannot look "
             "anything up. Say so plainly rather than guessing at figures."
         )
-    return system
+        return system, dict.fromkeys(modes, "never")
+    allowed = action_rules.render_actions(modes)
+    return system + ("\n\n" + allowed if allowed else ""), modes
 
 
 async def _prepare_turn(
-    system: dict, tool_ctx: ToolContext, result_max_chars: int, asker: str
+    system: dict,
+    tool_ctx: ToolContext,
+    result_max_chars: int,
+    asker: str,
+    actions: ActionService,
 ) -> list[list[float]]:
     """Settle what the turn needs before the model is called: size the
-    lookups' results to the window, and append this month's snapshot to the
-    system message. Returns the snapshot's figures, as a source for the
-    answer's figure check.
+    lookups' results to the window, hand the tools the means to propose a
+    change, and append this month's snapshot to the system message. Returns
+    the snapshot's figures, as a source for the answer's figure check.
 
     Read on every message rather than once per chat, so money moved between two
     questions is seen by the second. It is the summary the budget page loads.
@@ -238,6 +291,9 @@ async def _prepare_turn(
     transaction aborted, and every lookup after it would fail too.
     """
     tool_ctx.result_max_chars = result_max_chars
+    # Only when the household allows some change. Without it the tools that
+    # propose one do not exist for this turn, by name or otherwise.
+    tool_ctx.actions = actions if action_rules.offered(actions.modes) else None
     started = time.monotonic()
     try:
         grid = await month_grid(tool_ctx, tool_ctx.today.replace(day=1))
@@ -294,9 +350,9 @@ async def chat(
     quiet = await ai._never_think(client)
     timeout = float(await settings.get("ai_chat_timeout_s") or "120")
 
-    system = await _system_prompt(ai, body, page_context, supports_tools, people)
+    system, modes = await _system_prompt(ai, body, page_context, supports_tools, people)
 
-    conversation_id = conversation.id
+    conversation_id, user_id = conversation.id, current_user.id
     today = _client_today(body.client_today)
 
     async def stream():
@@ -308,7 +364,15 @@ async def chat(
         persisted = False
         yield _sse(
             "start",
-            {"conversation_id": str(conversation_id), "tools": supports_tools, "model": model},
+            {
+                "conversation_id": str(conversation_id),
+                "tools": supports_tools,
+                "model": model,
+                # How much it may do, as of this message: the panel's standing
+                # line follows it, so a member whose copy of the settings is
+                # minutes old is not left reading a promise that has lapsed.
+                "trust": action_rules.trust(modes),
+            },
         )
         running = summary
         if plan.overflow:
@@ -332,7 +396,19 @@ async def chat(
             # Its own session: the request's has been committed and handed back.
             async with AsyncSessionLocal() as stream_session:
                 tool_ctx = await build_tool_context(stream_session, budget_id, today)
-                given = await _prepare_turn(messages[0], tool_ctx, result_max_chars, asker)
+                given = await _prepare_turn(
+                    messages[0],
+                    tool_ctx,
+                    result_max_chars,
+                    asker,
+                    ActionService(
+                        stream_session,
+                        budget_id=budget_id,
+                        conversation_id=conversation_id,
+                        user_id=user_id,
+                        modes=modes,
+                    ),
+                )
                 async for event in chat_engine.run_turn(
                     gateway=gateway,
                     client=client,
@@ -349,6 +425,7 @@ async def chat(
                     timeout=timeout,
                     outcome=outcome,
                     given=given,
+                    actions=action_rules.tool_names(action_rules.offered(modes)),
                 ):
                     # The reading and the verdict ride with the count, so
                     # the panel neither divides nor holds a threshold.
@@ -500,6 +577,10 @@ async def _persist_answer(
                 # should show the same verdict it showed when it was written.
                 grounding=outcome.grounding.as_record() if outcome.grounding else None,
             )
+            # The proposals were made before this answer had an id.
+            await ActionRepository(session).attach(
+                [uuid.UUID(a["id"]) for a in outcome.actions], message.id
+            )
             conversation = await session.get(AIConversation, conversation_id)
             if conversation is not None:
                 # Bumped by hand: the assistant turn is written in a session of
@@ -557,6 +638,7 @@ async def _detail(
         {conversation.user_id} if conversation.user_id else set()
     )
     names = await repo.names_of(people)
+    proposals = await _proposals(repo, conversation.id, messages)
     return ConversationDetailResponse(
         **_facts(conversation, names),
         summary=conversation.summary,
@@ -576,6 +658,7 @@ async def _detail(
                 ai_call_id=m.ai_call_id,
                 user_id=m.user_id,
                 user_name=names.get(m.user_id) if m.user_id else None,
+                actions=[served_action(a) for a in proposals.get(m.id, [])],
             )
             for m in messages
         ],
@@ -603,7 +686,7 @@ async def summarise_conversation(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No such conversation")
     messages = await repo.messages(conversation_id)
     plan = plan_history(
-        _turns(messages, await _writers(repo, messages)),
+        (await _chat_turns(repo, conversation_id, messages))[0],
         summarised_through=conversation.summary_through_seq,
         budget_tokens=0,
         keep_at_least=KEEP_ON_REQUEST,

@@ -10,6 +10,7 @@
  * quietly recovered.
  */
 
+import { parseAction, type ChatAction } from './aiChat'
 import { API_BASE_URL, refreshAccessToken } from './client'
 import type { PageContext } from '../components/ai/chat/pageContext'
 
@@ -34,10 +35,21 @@ export interface Grounding {
   /** Figures the tools never returned, as the answer wrote them. */
   unsupported: string[]
   lookups: number
+  /** The answer says a change to the budget was proposed or made, and none
+   *  was. Absent on answers stored before the check existed. */
+  unbacked_change?: boolean
 }
 
 export type ChatStreamEvent =
-  | { type: 'start'; conversation_id: string; tools: boolean; model: string | null }
+  | {
+      type: 'start'
+      conversation_id: string
+      tools: boolean
+      model: string | null
+      /** How much the assistant may change, as of this message. Null from a
+       *  server that does not say. */
+      trust: string | null
+    }
   | { type: 'thinking'; delta: string }
   /** A stretch of reasoning ended. `ms` is the running total for the turn. */
   | { type: 'thought'; ms: number }
@@ -55,6 +67,9 @@ export type ChatStreamEvent =
       fill: number | null
       nearly_full: boolean
     }
+  /** The assistant proposed a change. A card with Confirm and Cancel, unless
+   *  a setting let it apply at once — the status says which. */
+  | { type: 'action'; action: ChatAction }
   /** Older messages are being folded into a summary before the answer. */
   | { type: 'summarising' }
   | { type: 'summarised'; ok: boolean }
@@ -157,6 +172,7 @@ const PARSERS: Record<string, (d: Record<string, unknown>) => ChatStreamEvent> =
     conversation_id: String(d.conversation_id ?? ''),
     tools: Boolean(d.tools),
     model: typeof d.model === 'string' ? d.model : null,
+    trust: typeof d.trust === 'string' ? d.trust : null,
   }),
   thinking: (d) => ({ type: 'thinking', delta: String(d.delta ?? '') }),
   thought: (d) => ({ type: 'thought', ms: Number(d.ms) || 0 }),
@@ -175,6 +191,7 @@ const PARSERS: Record<string, (d: Record<string, unknown>) => ChatStreamEvent> =
     fill: (d.fill as number | null) ?? null,
     nearly_full: d.nearly_full === true,
   }),
+  action: (d) => ({ type: 'action', action: parseAction(d) }),
   summarising: () => ({ type: 'summarising' }),
   summarised: (d) => ({ type: 'summarised', ok: Boolean(d.ok) }),
   grounding: (d) => ({ type: 'grounding', grounding: d as unknown as Grounding }),

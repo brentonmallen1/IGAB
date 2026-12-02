@@ -123,7 +123,7 @@ describe('UsersPanel', () => {
     it('saves the new name, trimmed', async () => {
       render(<UsersPanel />)
       await userEvent.click(screen.getAllByRole('button', { name: 'Rename' })[0])
-      const input = screen.getByLabelText('Display name')
+      const input = await screen.findByLabelText('Display name')
       expect(input).toHaveValue('Admin')
       await userEvent.clear(input)
       await userEvent.type(input, '  Jane Doe ')
@@ -134,7 +134,8 @@ describe('UsersPanel', () => {
     it('starts empty for an account that goes by its email, and can be left so', async () => {
       render(<UsersPanel />)
       await userEvent.click(screen.getAllByRole('button', { name: 'Rename' })[2])
-      expect(screen.getByLabelText('Display name')).toHaveValue('')
+      // Found, not got: the dialog mounts a tick after the click under load.
+      expect(await screen.findByLabelText('Display name')).toHaveValue('')
       await userEvent.click(screen.getByRole('button', { name: 'Save' }))
       expect(updateUser).toHaveBeenCalledWith({ id: 'u-old', display_name: '' })
     })

@@ -14,9 +14,14 @@ describe('parseFrame', () => {
       type: 'start',
       conversation_id: 'c1',
       tools: true,
-      // An older server does not say which model; that is not an error.
+      // An older server does not say which model, or how much the
+      // assistant may do; neither is an error.
       model: null,
+      trust: null,
     })
+    expect(
+      parseFrame('event: start\ndata: {"conversation_id":"c1","tools":true,"trust":"unasked"}')
+    ).toMatchObject({ trust: 'unasked' })
   })
 
   it('reads which model is answering', () => {
@@ -74,6 +79,31 @@ describe('parseFrame', () => {
     expect(parseFrame('event: thinking\ndata: {"delta":"let me check"}')).toEqual({
       type: 'thinking',
       delta: 'let me check',
+    })
+  })
+
+  it('reads a proposed change, with its amounts as numbers', () => {
+    // The stream carries decimals as strings; the card does arithmetic on
+    // nothing, but formats a number.
+    const frame =
+      'event: action\ndata: {"id":"a1","kind":"set_assigned","status":"pending","auto":false,' +
+      '"amount":"450.00","month":"2026-09-01","from_name":null,"to_name":"Groceries",' +
+      '"previous":"400.00","error":null,"batch_id":null}'
+    expect(parseFrame(frame)).toEqual({
+      type: 'action',
+      action: {
+        id: 'a1',
+        kind: 'set_assigned',
+        status: 'pending',
+        auto: false,
+        amount: 450,
+        month: '2026-09-01',
+        from_name: null,
+        to_name: 'Groceries',
+        previous: 400,
+        error: null,
+        batch_id: null,
+      },
     })
   })
 

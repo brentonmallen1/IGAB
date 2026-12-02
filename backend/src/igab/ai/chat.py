@@ -20,6 +20,7 @@ from contextlib import aclosing
 from dataclasses import dataclass, field
 from typing import Any
 
+from igab.ai import actions as action_rules
 from igab.ai.context import (
     STATUS_CANCELLED,
     STATUS_ERROR,
@@ -59,6 +60,9 @@ class ChatOutcome:
     error: str | None = None
     #: Whether the figures in the answer trace back to what was looked up.
     grounding: GroundingReport | None = None
+    #: Changes proposed during the turn, as served, in order. The caller ties
+    #: them to the answer once it has an id.
+    actions: list[dict] = field(default_factory=list)
 
 
 async def run_turn(
@@ -74,6 +78,7 @@ async def run_turn(
     timeout: float = 120.0,
     outcome: ChatOutcome,
     given: Sequence[Any] = (),
+    actions: Sequence[str] = (),
 ) -> AsyncIterator[ChatEvent]:
     """Drive one user message to an answer, yielding events as it goes.
 
@@ -83,11 +88,15 @@ async def run_turn(
     `given` is budget data the caller put in the prompt itself — the snapshot.
     The answer may quote it, so its figures are checked against it exactly as
     they are against a lookup's result.
+
+    `actions` names the change tools this turn is given on top of the
+    lookups: the ones the household allows, decided by the caller.
     """
     working = list(messages)
     seen: dict[str, Any] = {}
     started = time.monotonic()
-    tools = ollama_schema() if use_tools else None
+    tools = ollama_schema(actions) if use_tools else None
+    nudged = False
 
     for turn in range(executor.MAX_TURNS):
         last_turn = turn == executor.MAX_TURNS - 1
@@ -161,16 +170,17 @@ async def run_turn(
 
         tool_calls = message.get("tool_calls") or []
         if not tool_calls:
-            outcome.content = text
             outcome.call_results.append(result)
-            yield _grounding_event(outcome, text, given)
-            yield ChatEvent(
-                "usage",
-                {
-                    "prompt_tokens": result.prompt_tokens,
-                    "eval_tokens": result.completion_tokens,
-                },
-            )
+            unbacked = _unbacked_change(text, outcome, working)
+            if unbacked and not nudged and not last_turn:
+                # It said it proposed or made a change and called nothing.
+                # Once, it is told so: to actually propose it where it can,
+                # and to take the claim back where it cannot.
+                nudged = True
+                yield _nudge(working, text, can_propose=bool(actions and turn_tools))
+                continue
+            for event in _finish(outcome, text, given, unbacked, result):
+                yield event
             return
 
         if heard.streamed_prose:
@@ -182,22 +192,15 @@ async def run_turn(
         # The model asked for something. Keep its turn in the history exactly
         # as it came back, or the next round loses what it was doing.
         working.append({"role": "assistant", "content": text, "tool_calls": tool_calls})
-
-        for raw in tool_calls:
-            if _out_of_budget(outcome, started, timeout, working):
-                break
-            async for event in _dispatch(raw, tool_ctx, seen, working, outcome, result):
-                yield event
-
-        outcome.call_results.append(result)
+        async for event in _run_tools(
+            tool_calls, tool_ctx, seen, working, outcome, result, started + timeout
+        ):
+            yield event
 
     # Every turn used and the model never stopped asking for tools.
-    outcome.content = outcome.content or (
-        "I looked several things up but could not settle on an answer. "
-        "Try asking about one month or one envelope at a time."
-    )
+    outcome.content = outcome.content or _out_of_rounds(outcome)
     yield ChatEvent("token", {"delta": outcome.content})
-    yield _grounding_event(outcome, outcome.content, given)
+    yield _grounding_event(outcome, outcome.content, given, False)
 
 
 @dataclass
@@ -282,7 +285,93 @@ def _round_context(context: AICallContext, turn: int) -> AICallContext:
     )
 
 
-def _grounding_event(outcome: ChatOutcome, answer: str, given: Sequence[Any]) -> ChatEvent:
+def _out_of_rounds(outcome: ChatOutcome) -> str:
+    """What stands in for an answer the model never got round to writing.
+
+    Different when it spent its rounds proposing changes: those are on the
+    screen with buttons under this line, and "I could not settle on an
+    answer" beside them reads as though they should not be trusted.
+    """
+    if outcome.actions:
+        return (
+            "I've put what I'd change below. Nothing has happened yet: each one "
+            "waits for you to confirm or cancel it."
+            if any(a.get("status") == action_rules.PENDING for a in outcome.actions)
+            else "The changes below are what I did."
+        )
+    return (
+        "I looked several things up but could not settle on an answer. "
+        "Try asking about one month or one envelope at a time."
+    )
+
+
+async def _run_tools(
+    tool_calls: list[dict],
+    tool_ctx: ToolContext,
+    seen: dict[str, Any],
+    working: list[dict],
+    outcome: ChatOutcome,
+    result: AICallResult,
+    deadline: float,
+) -> AsyncIterator[ChatEvent]:
+    """Run the calls one round asked for, until the turn's allowance is spent."""
+    for raw in tool_calls:
+        if _out_of_budget(outcome, deadline, working):
+            break
+        async for event in _dispatch(raw, tool_ctx, seen, working, outcome, result):
+            yield event
+    outcome.call_results.append(result)
+
+
+def _nudge(working: list[dict], text: str, *, can_propose: bool) -> ChatEvent:
+    """Tell the model it proposed nothing, and take back what it just said.
+
+    Returns the event that clears the claim from the panel; the answer that
+    follows the nudge is the one that stands.
+    """
+    working += [
+        {"role": "assistant", "content": text},
+        {"role": "user", "content": action_rules.nudge(can_propose)},
+    ]
+    return ChatEvent("retract", {})
+
+
+def _finish(
+    outcome: ChatOutcome,
+    text: str,
+    given: Sequence[Any],
+    unbacked: bool,
+    result: AICallResult,
+) -> list[ChatEvent]:
+    """Close the turn on the model's answer: check it, then say what it cost."""
+    outcome.content = text
+    return [
+        _grounding_event(outcome, text, given, unbacked),
+        ChatEvent(
+            "usage",
+            {"prompt_tokens": result.prompt_tokens, "eval_tokens": result.completion_tokens},
+        ),
+    ]
+
+
+def _unbacked_change(answer: str, outcome: ChatOutcome, working: list[dict]) -> bool:
+    """Whether the answer claims a change that this turn did not make.
+
+    Not when it proposed one this turn, and not when an earlier answer in the
+    conversation did: "I proposed that a moment ago and it is still waiting"
+    is then true, and the reminders in the history are how it knows.
+    """
+    if outcome.actions or not action_rules.claims_change(answer):
+        return False
+    return not any(
+        m.get("role") == "assistant" and "[You proposed to " in str(m.get("content") or "")
+        for m in working
+    )
+
+
+def _grounding_event(
+    outcome: ChatOutcome, answer: str, given: Sequence[Any], unbacked_change: bool
+) -> ChatEvent:
     """Check the answer against what it had to go on, and say so.
 
     The prompt asks the model not to invent a figure; this is the part that
@@ -297,6 +386,7 @@ def _grounding_event(outcome: ChatOutcome, answer: str, given: Sequence[Any]) ->
     outcome.grounding = check_grounding(
         answer, [*given, *(t.result for t in outcome.tool_invocations)]
     )
+    outcome.grounding.unbacked_change = unbacked_change
     return ChatEvent("grounding", outcome.grounding.as_record())
 
 
@@ -314,12 +404,7 @@ def _absorb(result: AICallResult, message: dict, client: OllamaClient) -> str:
     return text
 
 
-def _out_of_budget(
-    outcome: ChatOutcome,
-    started: float,
-    timeout: float,
-    working: list[dict],
-) -> bool:
+def _out_of_budget(outcome: ChatOutcome, deadline: float, working: list[dict]) -> bool:
     """Whether this turn has spent its allowance of lookups or its clock.
 
     Checked before every call rather than between turns: a model can ask for a
@@ -342,7 +427,7 @@ def _out_of_budget(
             }
         )
         return True
-    return (time.monotonic() - started) > timeout
+    return time.monotonic() > deadline
 
 
 async def _dispatch(
@@ -382,6 +467,12 @@ async def _dispatch(
         invocation = await executor.run(tool_ctx, name, arguments)
         if invocation.error is None and isinstance(invocation.result, dict):
             seen[key] = invocation.result
+            proposed = invocation.result.get("action")
+            if isinstance(proposed, dict) and proposed.get("id"):
+                # Only on the call that made it: a repeat answered from the
+                # cache above is the same proposal, not a second card.
+                outcome.actions.append(proposed)
+                yield ChatEvent("action", proposed)
 
     outcome.tool_invocations.append(invocation)
     result.tool_invocations.append(invocation)

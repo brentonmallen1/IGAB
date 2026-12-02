@@ -1,8 +1,11 @@
 import { useId, useState, type ReactNode } from 'react'
 import { AlertTriangle, Check, ChevronDown, ChevronRight, Loader2 } from 'lucide-react'
+import type { ChatAction } from '../../../api/aiChat'
 import type { Grounding, ToolCallEvent } from '../../../api/chatStream'
 import { useIsMobile } from '../../../hooks/useMediaQuery'
+import { useAppStore } from '../../../stores/appStore'
 import { useUIStore } from '../../../stores/uiStore'
+import { ActionCard } from './ActionCard'
 import { ChatMarkdown } from './ChatMarkdown'
 import { groundingNote } from './groundingNote'
 import { ToolList } from './ToolTrace'
@@ -31,6 +34,8 @@ export interface AnswerCardProps {
   working?: string | null
   /** Drawn under the body: the failure and its retry. */
   children?: ReactNode
+  /** Changes this answer proposed. Shown under it, each with its buttons. */
+  actions?: ChatAction[]
 }
 
 /**
@@ -54,7 +59,9 @@ export function AnswerCard({
   live = false,
   working = null,
   children,
+  actions = [],
 }: AnswerCardProps) {
+  const budgetId = useAppStore((s) => s.currentBudgetId)
   const collapsed = useUIStore((s) => s.collapsedAnswers.has(id))
   const toggle = useUIStore((s) => s.toggleAnswerCollapsed)
   const isMobile = useIsMobile()
@@ -121,6 +128,10 @@ export function AnswerCard({
             {working ?? (tools.length > 0 ? 'Reading your budget…' : 'Thinking…')}
           </div>
         )}
+        {budgetId &&
+          actions.map((action) => (
+            <ActionCard key={action.id} budgetId={budgetId} action={action} />
+          ))}
         {children}
         {!live && <GroundingLine grounding={grounding} />}
       </div>

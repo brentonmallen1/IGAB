@@ -7,6 +7,8 @@ import {
   type Grounding,
   type ToolCallEvent,
 } from '../../../api/chatStream'
+import type { AIStatus } from '../../../api/ai'
+import type { ChatAction } from '../../../api/aiChat'
 import { ROOT } from '../../../api/queryKeys'
 import type { PageContext } from './pageContext'
 
@@ -29,6 +31,8 @@ export interface PendingTurn {
     fill: number | null
     nearlyFull: boolean
   } | null
+  /** Changes proposed so far in this answer, in order. */
+  actions: ChatAction[]
   /** Older messages are being summarised before the answer starts. */
   summarising: boolean
   /** Whether the figures in the answer came from the budget. */
@@ -55,6 +59,7 @@ const EMPTY: PendingTurn = {
   thinkingMs: null,
   tools: [],
   usage: null,
+  actions: [],
   summarising: false,
   grounding: null,
   error: null,
@@ -104,6 +109,8 @@ export function applyEvent(turn: PendingTurn, event: ChatStreamEvent): PendingTu
           nearlyFull: event.nearly_full,
         },
       }
+    case 'action':
+      return { ...turn, actions: [...turn.actions, event.action] }
     case 'summarising':
       return { ...turn, summarising: true }
     case 'summarised':
@@ -185,7 +192,20 @@ export function useChatStream(budgetId: string | null) {
           signal: controller.signal,
         })) {
           setTurn((t) => applyEvent(t, event))
-          if (event.type === 'start') conversationId = event.conversation_id
+          if (event.type === 'start') {
+            conversationId = event.conversation_id
+            // The server's word on how much it may do, as of this message.
+            // The status query is cached for minutes and only the admin's own
+            // client hears about a settings change, so without this another
+            // member kept reading "nothing happens until you confirm" after
+            // that stopped being true.
+            const trust = event.trust
+            if (trust) {
+              qc.setQueryData<AIStatus>([ROOT.aiStatus], (status) =>
+                status && status.chat_trust !== trust ? { ...status, chat_trust: trust } : status
+              )
+            }
+          }
         }
       } catch (err) {
         // An abort is the user closing the panel, not a failure to report.

@@ -3,6 +3,33 @@ import { groundingNote } from './groundingNote'
 
 const base = { figures: 0, grounded: 0, derived: 0, unsupported: [], lookups: 1 }
 
+const quiet = { figures: 0, grounded: 0, derived: 0, unsupported: [], lookups: 0 }
+
+describe('a change that was only talked about', () => {
+  it('is said plainly, even when the answer has no figures at all', () => {
+    const note = groundingNote({ ...quiet, unbacked_change: true })
+    expect(note.tone).toBe('warn')
+    expect(note.text).toContain("but it didn't")
+    expect(note.text).toContain('nothing is waiting')
+  })
+
+  it('comes ahead of anything about figures', () => {
+    const note = groundingNote({
+      ...quiet,
+      figures: 2,
+      grounded: 2,
+      lookups: 1,
+      unbacked_change: true,
+    })
+    expect(note.text).toContain('Nothing changed')
+  })
+
+  it('says nothing when the flag is off or absent', () => {
+    expect(groundingNote({ ...quiet, unbacked_change: false }).tone).toBe('none')
+    expect(groundingNote(quiet).tone).toBe('none')
+  })
+})
+
 describe('groundingNote', () => {
   it('says nothing when there is nothing to say', () => {
     // A reassurance printed under every reply is wallpaper within a day.

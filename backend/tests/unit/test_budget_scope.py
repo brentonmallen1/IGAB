@@ -99,7 +99,11 @@ class TestEveryTableIsClassified:
         # 15: `sync_run_accounts` joined (2026-09-15), anchored through its
         # run. Its FK to `accounts` is ON DELETE SET NULL, so a deleted
         # account leaves the log readable rather than taking it with it.
-        assert counted[Scope.CHILD] == 15
+        # 16: `ai_actions` joined (2026-12-02) — changes the assistant
+        # proposed in a chat, anchored through the conversation. Its second
+        # in-graph FK, to the answer that proposed it, is nullable, so the
+        # conversation stays the anchor.
+        assert counted[Scope.CHILD] == 16
         # 4: `import_account_mappings` joined as global (2026-09-06) — the
         # import mapping step's memory, keyed by account name and per user. It
         # exists to outlive the budget an import built, so budget scope is the

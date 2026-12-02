@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiClient } from './client'
+import { invalidateAfterMoneyMove } from './invalidateAfterMoneyMove'
 import { ROOT } from './queryKeys'
+import { parseApiDecimal } from '../utils/money'
 
 export interface Conversation {
   id: string
@@ -42,6 +44,33 @@ export interface ChatMessage {
   /** Who asked, on a question; null on an answer. See chatPeople.ts. */
   user_id: string | null
   user_name: string | null
+  /** Changes this answer proposed, each with what became of it. */
+  actions: ChatAction[]
+}
+
+/**
+ * A change the assistant proposed. Facts only: the card words them
+ * (actionWording.ts), and whether it needed a confirmation was the server's call
+ * (`ai/actions.py`).
+ */
+export interface ChatAction {
+  id: string
+  /** move_money | set_assigned | cover_overspending. */
+  kind: string
+  /** pending | applied | cancelled | failed. */
+  status: string
+  /** Applied without asking, because the kind's setting allowed it. */
+  auto: boolean
+  amount: number
+  /** First of the month, YYYY-MM-DD. */
+  month: string
+  from_name: string | null
+  to_name: string | null
+  /** For a new assigned amount: what it was. */
+  previous: number | null
+  error: string | null
+  /** The change-log batch to undo, once applied. */
+  batch_id: string | null
 }
 
 export interface ToolTraceEntry {
@@ -86,6 +115,49 @@ export function useConversation(budgetId: string | null, conversationId: string 
     },
     enabled: !!budgetId && !!conversationId,
   })
+}
+
+/**
+ * Confirm or cancel a proposed change. Confirming is a change to the budget
+ * like any other, so everything a money move stales is staled.
+ *
+ * `onApplied` runs here, on the mutation, not from the card that pressed the
+ * button: the card can unmount while the request is out — the answer it sat
+ * in lands and the transcript redraws it — and the Undo it offers must not
+ * be lost with it.
+ */
+export function useDecideAction(budgetId: string, onApplied?: (applied: ChatAction) => void) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, verdict }: { id: string; verdict: 'confirm' | 'cancel' }) =>
+      apiClient
+        .post<ChatAction>(`/${budgetId}/ai/actions/${id}/${verdict}`)
+        .then((r) => parseAction(r.data)),
+    onSuccess: (decided) => {
+      qc.invalidateQueries({ queryKey: [ROOT.aiConversation, budgetId] })
+      if (decided.status === 'applied') {
+        qc.invalidateQueries({ queryKey: [ROOT.changes, budgetId] })
+        void invalidateAfterMoneyMove(qc, budgetId)
+        onApplied?.(decided)
+      }
+    },
+    // Someone else decided it first, or the budget refused: either way what
+    // the card shows is out of date.
+    onError: () => void qc.invalidateQueries({ queryKey: [ROOT.aiConversation, budgetId] }),
+  })
+}
+
+/**
+ * A proposal off the wire. Amounts arrive as numbers in a conversation and as
+ * decimal strings on the stream; both become numbers here, in one place.
+ */
+export function parseAction(raw: unknown): ChatAction {
+  const a = raw as ChatAction & { amount: number | string; previous: number | string | null }
+  return {
+    ...a,
+    amount: parseApiDecimal(a.amount),
+    previous: a.previous === null || a.previous === undefined ? null : parseApiDecimal(a.previous),
+  }
 }
 
 export function useDeleteConversation(budgetId: string | null) {

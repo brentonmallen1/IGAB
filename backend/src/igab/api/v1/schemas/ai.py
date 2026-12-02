@@ -54,6 +54,11 @@ class AIStatusResponse(ApiModel):
     #: What the model advertises it can take, and what the app will ask for.
     chat_model_context_length: int | None = None
     chat_num_ctx: int | None = None
+    #: How much the assistant may change: "none" (reads only), "confirm"
+    #: (proposes; a person confirms each change) or "unasked" (some changes
+    #: can apply without a confirmation). Worked out from the action settings
+    #: in `ai.actions.trust`; the panel words its standing line from it.
+    chat_trust: str
 
 
 class OllamaModelInfo(ApiModel):

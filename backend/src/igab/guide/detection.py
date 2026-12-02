@@ -33,9 +33,7 @@ from igab.repositories.category_repo import (
     CategoryGroupRepository,
     CategoryRepository,
 )
-from igab.repositories.import_anchor_repo import ImportAnchorRepository
 from igab.repositories.liability_repo import LiabilityRepository
-from igab.repositories.snapshot_repo import SnapshotRepository
 from igab.repositories.tag_repo import TagRepository
 from igab.repositories.transaction_repo import TransactionRepository
 from igab.repositories.txn_filters import (
@@ -45,6 +43,7 @@ from igab.repositories.txn_filters import (
     POSTED,
 )
 from igab.services.budget_service import BudgetService
+from igab.services.budget_service_factory import budget_service_for
 from igab.services.category_service import CategoryService
 from igab.services.emergency_fund import EmergencyFund, emergency_fund
 from igab.services.essentials import essentials_figures
@@ -98,16 +97,13 @@ def budget_service_from(session: AsyncSession) -> BudgetService:
     Detection reads envelope balances through it rather than re-deriving them,
     so the Guide's figure for a category is the budget page's figure by
     construction — not by a comment asking two queries to stay in step.
+
+    The wiring itself has one home, `budget_service_for`. This used to be a
+    second copy of it, and had already fallen behind: it left out the move
+    audit trail, so money a wish settlement moved was never listed among the
+    month's moves.
     """
-    return BudgetService(
-        AccountRepository(session),
-        CategoryRepository(session),
-        CategoryGroupRepository(session),
-        BudgetAssignmentRepository(session),
-        TransactionRepository(session),
-        snapshot_repo=SnapshotRepository(session),
-        anchor_repo=ImportAnchorRepository(session),
-    )
+    return budget_service_for(session)
 
 
 def category_service_from(session: AsyncSession, budget_service: BudgetService) -> CategoryService:

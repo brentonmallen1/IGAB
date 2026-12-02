@@ -158,27 +158,29 @@ class TestSchemasSuitASmallModel:
 class TestValidation:
     def test_a_string_integer_is_coerced(self):
         """Small models write "3" and mean 3."""
-        resolved, error = executor.validate("income_vs_expense", {"months": "3"})
+        resolved, error = executor.validate(BY_NAME["income_vs_expense"], {"months": "3"})
         assert error is None
         assert resolved["months"] == 3
 
     def test_a_word_where_a_number_belongs_is_reported_not_guessed(self):
-        resolved, error = executor.validate("income_vs_expense", {"months": "lots"})
+        resolved, error = executor.validate(BY_NAME["income_vs_expense"], {"months": "lots"})
         assert error is None  # months is optional; the handler clamps it
         assert resolved["months"] == "lots"
 
     def test_missing_required_argument_is_an_error(self):
-        _, error = executor.validate("spending_by_category", {"start_date": "2026-01-01"})
+        _, error = executor.validate(BY_NAME["spending_by_category"], {"start_date": "2026-01-01"})
         assert error is not None and "end_date" in error
 
     def test_unknown_keys_are_dropped_not_rejected(self):
-        resolved, error = executor.validate("income_vs_expense", {"months": 3, "vibe": "good"})
+        resolved, error = executor.validate(
+            BY_NAME["income_vs_expense"], {"months": 3, "vibe": "good"}
+        )
         assert error is None
         assert "vibe" not in resolved
 
     def test_boolean_from_a_string(self):
         resolved, _ = executor.validate(
-            "spending_by_category",
+            BY_NAME["spending_by_category"],
             {"start_date": "2026-01-01", "end_date": "2026-02-01", "include_savings": "true"},
         )
         assert resolved["include_savings"] is True

@@ -28,7 +28,7 @@ describe('useChatStream', () => {
   it('assembles prose from token deltas', async () => {
     streamChat.mockImplementation(
       scripted([
-        { type: 'start', conversation_id: 'c1', tools: true, model: null },
+        { type: 'start', conversation_id: 'c1', tools: true, model: null, trust: null },
         { type: 'token', delta: 'Groceries is ' },
         { type: 'token', delta: 'over by $42.' },
         { type: 'done', message_id: 'm1' },
@@ -45,7 +45,7 @@ describe('useChatStream', () => {
   it('returns the conversation id the server assigned', async () => {
     streamChat.mockImplementation(
       scripted([
-        { type: 'start', conversation_id: 'c-new', tools: true, model: null },
+        { type: 'start', conversation_id: 'c-new', tools: true, model: null, trust: null },
         { type: 'done', message_id: null },
       ])
     )
@@ -117,7 +117,7 @@ describe('useChatStream', () => {
   it('reports that the model cannot look anything up', async () => {
     streamChat.mockImplementation(
       scripted([
-        { type: 'start', conversation_id: 'c1', tools: false, model: null },
+        { type: 'start', conversation_id: 'c1', tools: false, model: null, trust: null },
         { type: 'done', message_id: null },
       ])
     )
@@ -217,7 +217,7 @@ describe('useChatStream', () => {
   it('learns the conversation id from the start event', async () => {
     streamChat.mockImplementation(
       scripted([
-        { type: 'start', conversation_id: 'c9', tools: true, model: null },
+        { type: 'start', conversation_id: 'c9', tools: true, model: null, trust: null },
         { type: 'done', message_id: null },
       ])
     )
@@ -272,6 +272,20 @@ describe('useChatStream', () => {
  * on the last evening of one. The test above only checked the shape, which
  * both versions satisfy.
  */
+const proposal = {
+  id: 'a1',
+  kind: 'move_money',
+  status: 'pending',
+  auto: false,
+  amount: 40,
+  month: '2026-09-01',
+  from_name: 'Fun Money',
+  to_name: 'Groceries',
+  previous: null,
+  error: null,
+  batch_id: null,
+}
+
 describe('applyEvent', () => {
   const base = {
     question: 'q',
@@ -281,6 +295,7 @@ describe('applyEvent', () => {
     thinkingMs: null,
     tools: [],
     usage: null,
+    actions: [],
     summarising: false,
     grounding: null,
     error: null,
@@ -312,6 +327,14 @@ describe('applyEvent', () => {
     expect(applyEvent(busy, { type: 'summarised', ok: true }).summarising).toBe(false)
     // A failed summary ends the wait just the same: the answer still comes.
     expect(applyEvent(busy, { type: 'summarised', ok: false }).summarising).toBe(false)
+  })
+
+  it('collects the changes an answer proposes, in order', () => {
+    const one = applyEvent({ ...base }, { type: 'action', action: proposal })
+    const two = applyEvent(one, { type: 'action', action: { ...proposal, id: 'a2' } })
+    expect(two.actions.map((a) => a.id)).toEqual(['a1', 'a2'])
+    // Taking back a preamble does not take back a proposal already made.
+    expect(applyEvent(two, { type: 'retract' }).actions).toHaveLength(2)
   })
 })
 

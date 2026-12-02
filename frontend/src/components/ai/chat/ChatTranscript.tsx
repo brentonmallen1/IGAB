@@ -94,6 +94,7 @@ function Message({ message, meId }: { message: ChatMessage; meId: string | undef
           thinking={message.thinking}
           thinkingMs={message.thinking_ms}
           grounding={message.grounding}
+          actions={message.actions ?? []}
           tools={(message.tool_calls ?? []).map((t) => ({
             name: t.name,
             arguments: t.arguments,

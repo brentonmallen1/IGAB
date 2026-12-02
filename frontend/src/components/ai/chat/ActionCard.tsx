@@ -1,0 +1,87 @@
+import { Check, X } from 'lucide-react'
+import { useDecideAction, type ChatAction } from '../../../api/aiChat'
+import { apiErrorMessage } from '../../../api/client'
+import { useFormatters } from '../../../hooks/useFormatters'
+import { useUndoToast } from '../../../utils/toastUndo'
+import { actionWording, awaitsDecision } from './actionWording'
+import './ActionCard.css'
+
+/**
+ * A change the assistant proposed, with the two buttons that decide it.
+ *
+ * Nothing has happened while this shows Confirm. Confirm applies exactly what
+ * the card says — the amounts were fixed when it was proposed — through the
+ * same move the grid makes, and leaves an Undo on the toast like any other
+ * change to the budget.
+ */
+function isConflict(error: unknown): boolean {
+  return (error as { response?: { status?: number } } | null)?.response?.status === 409
+}
+
+export function ActionCard({ budgetId, action }: { budgetId: string; action: ChatAction }) {
+  const { formatMoney, formatMonth } = useFormatters()
+  const notify = useUndoToast()
+  const formats = { money: formatMoney, month: formatMonth }
+  const decide = useDecideAction(budgetId, (applied) =>
+    notify(
+      actionWording(applied, formats).title,
+      applied.batch_id ? { batch: applied.batch_id } : null
+    )
+  )
+
+  // What the server last said about it. The answer this card sits in may
+  // still be arriving, so the transcript cannot be the one to refresh it.
+  const current = decide.data ?? action
+  const words = actionWording(current, formats)
+  // Someone else got there first — two people share this chat. What it was
+  // decided as arrives with the refreshed conversation; until then the one
+  // thing known is that these buttons no longer do anything.
+  const decidedElsewhere = decide.isError && isConflict(decide.error)
+  const open = awaitsDecision(current) && !decidedElsewhere
+
+  const send = (verdict: 'confirm' | 'cancel') => decide.mutate({ id: action.id, verdict })
+
+  return (
+    <div className={`chat-action chat-action--${words.tone}`} role="group" aria-label={words.title}>
+      <div className="chat-action__what">
+        <span className="chat-action__title">{words.title}</span>
+        <span className="chat-action__detail">{words.detail}</span>
+      </div>
+
+      {open ? (
+        <div className="chat-action__buttons">
+          <button
+            type="button"
+            className="chat-action__confirm"
+            onClick={() => send('confirm')}
+            disabled={decide.isPending}
+          >
+            <Check size={13} aria-hidden />
+            {decide.isPending && decide.variables?.verdict === 'confirm' ? 'Applying…' : 'Confirm'}
+          </button>
+          <button
+            type="button"
+            className="chat-action__cancel"
+            onClick={() => send('cancel')}
+            disabled={decide.isPending}
+          >
+            <X size={13} aria-hidden />
+            Cancel
+          </button>
+        </div>
+      ) : (
+        <p className="chat-action__outcome">
+          {decidedElsewhere ? 'Already decided by someone else.' : words.outcome}
+        </p>
+      )}
+
+      {/* The budget said no and nothing was written: the card is still live,
+          and only then is there an error worth showing beside it. */}
+      {open && decide.isError && (
+        <p className="chat-action__error" role="alert">
+          {apiErrorMessage(decide.error, 'That could not be done. Nothing changed.')}
+        </p>
+      )}
+    </div>
+  )
+}
