@@ -70,6 +70,17 @@ describe('MyAccountSettings', () => {
     await waitFor(() => expect(update).toHaveBeenCalledWith({ coach_tone: 'blunt' }))
   })
 
+  it('keeps a name still being typed when a tone is picked', async () => {
+    render(<MyAccountSettings />)
+    fireEvent.change(screen.getByLabelText('Your name'), { target: { value: 'Jane D.' } })
+    fireEvent.change(screen.getByLabelText('When you are weighing a purchase'), {
+      target: { value: 'blunt' },
+    })
+    await waitFor(() => expect(update).toHaveBeenCalledWith({ coach_tone: 'blunt' }))
+    expect(screen.getByLabelText('Your name')).toHaveValue('Jane D.')
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
+  })
+
   it('says, whatever the tone, that the decision stays yours', () => {
     me.value = { ...me.value, coach_tone: 'blunt' }
     render(<MyAccountSettings />)

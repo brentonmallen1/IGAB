@@ -23,6 +23,7 @@ class TestWeighingAPurchase:
             "It's an impulse buy, I know",
             "I'm about to order the bike",
             "could I justify a new laptop",
+            "Should I get it or not?",
         ],
     )
     def test_someone_weighing_one(self, message):
@@ -39,6 +40,8 @@ class TestWeighingAPurchase:
             "How much can I assign to Vacation?",
             "Who did I pay the most this year?",
             "What's on my wishlist?",
+            "Can I get a list of last month's transactions?",
+            "Could we get a summary of spending by envelope?",
         ],
     )
     def test_a_question_that_wants_an_answer_not_a_coach(self, message):
@@ -90,6 +93,12 @@ class TestWhatTheModelIsTold:
         text = render(tone)
         assert "purchase_impact" in text and "list_wishes" in text
         assert text.index("First, the facts") < text.index("Questions worth asking")
+
+    @pytest.mark.parametrize("tone", coach.TONES)
+    def test_a_question_about_something_else_is_still_just_answered(self, tone):
+        """The conversation stays a coaching one once started; a later
+        "why is Groceries over?" in it must not be met with a question back."""
+        assert "answer that as you normally would" in render(tone)
 
     def test_it_names_who_it_is_talking_to(self):
         assert render().startswith("Jane Doe is weighing a purchase.")

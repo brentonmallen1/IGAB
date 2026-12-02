@@ -36,7 +36,9 @@ QUESTIONS = 4
 
 _ASKS = re.compile(
     r"\b(?:should|shall|could|can|may)\s+(?:i|we)\s+(?:really\s+)?"
-    r"(?:buy|get|order|afford|purchase|justify|splurge|treat)\b"
+    r"(?:buy|order|afford|purchase|justify|splurge|treat)\b"
+    # "Should I get it" is a purchase; "can I get a list of…" is a request.
+    r"|\b(?:should|shall)\s+(?:i|we)\s+(?:really\s+)?get\b"
     r"|\b(?:thinking|considering|debating|toying)\s+(?:of|about|with)?\s*"
     r"(?:buying|getting|ordering|purchasing|upgrading|splurging)\b"
     r"|\b(?:want|wanna|would\s+like|tempted|itching|dying)\s+to\s+"
@@ -152,6 +154,11 @@ def render_coach(tone: str, name: str, *, can_propose_wish: bool, can_remember: 
             "When they have decided, keep what they decided with the remember "
             "tool (kind=item), in their words."
         )
+    lines.append(
+        "If their latest message is about something else — a question about "
+        "the budget, a request to move money — answer that as you normally "
+        "would and leave the purchase alone until they return to it."
+    )
     lines.append(
         "If they describe buying they feel unable to control, or real "
         "distress about money, say plainly and kindly that this is something "

@@ -24,7 +24,8 @@ export function MyAccountSettings() {
   async function save(change: { display_name?: string; coach_tone?: string }) {
     try {
       await update.mutateAsync(change)
-      setNameDraft(null)
+      // Picking a tone must not throw away a name still being typed.
+      if (change.display_name !== undefined) setNameDraft(null)
     } catch (err: unknown) {
       toast.error(apiErrorMessage(err, 'Save failed'))
     }
