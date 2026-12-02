@@ -7,7 +7,7 @@ Recorded in the call log like every other call (feature ``chat_summary``).
 
 from igab.ai.context import AICallContext
 from igab.ai.gateway import AIGateway
-from igab.ai.history import Turn
+from igab.ai.history import Turn, said
 from igab.integrations.ollama.client import OllamaClient
 
 #: The summary's length cap. Long enough for the figures and decisions of a
@@ -22,6 +22,7 @@ Write a summary the assistant can rely on. Keep, exactly as written:
 - every money amount, with the envelope, account, payee or month it belongs to
 - what the person asked for, decided, or said they intend to do
 - anything the person said about themselves or their plans
+- who asked or said each thing, wherever a message starts with a name
 
 Leave out pleasantries and how the assistant looked things up. Plain \
 sentences or short bullet points, no headings. Do not add anything that was \
@@ -33,8 +34,12 @@ Conversation to summarise:
 
 
 def _transcript(turns: list[Turn]) -> str:
+    # A named question already says who is speaking; "Person: Sam: …" would
+    # read as Sam being quoted by somebody else.
     who = {"user": "Person", "assistant": "Assistant"}
-    return "\n\n".join(f"{who.get(t.role, t.role)}: {t.content}" for t in turns)
+    return "\n\n".join(
+        said(t) if t.speaker else f"{who.get(t.role, t.role)}: {t.content}" for t in turns
+    )
 
 
 def build_prompt(turns: list[Turn], previous: str | None) -> str:

@@ -20,6 +20,7 @@ from igab.ai.tools.context import build_tool_context
 from igab.db.models import AICall, AIConversation, AIMessage
 
 from .factories import (
+    add_budget_member,
     create_account,
     create_budget,
     create_category,
@@ -27,6 +28,7 @@ from .factories import (
     create_transaction,
     create_user,
 )
+from .test_budget_membership import as_user
 
 
 async def _enable_ai(api_client) -> None:
@@ -885,3 +887,154 @@ class TestTheBudgetSnapshot:
         kinds = [name for name, _ in _events(response.text)]
         assert "error" not in kinds and "done" in kinds
         assert "Budget snapshot" not in seen["chat"][0][0]["content"]
+
+
+class TestWhoIsAsking:
+    """The chat log is the household's. Sign-in says whose "I" each message is."""
+
+    async def _household(self, api_client, db_session):
+        jane = api_client.test_user
+        jane.display_name = "Jane Doe"
+        sam = await create_user(db_session)
+        sam.display_name = "Sam Rivera"
+        budget = await _budget(api_client, db_session)
+        await add_budget_member(db_session, budget, sam)
+        await db_session.flush()
+        return budget, jane, sam
+
+    async def _setup(self, api_client, db_session, monkeypatch):
+        await _enable_ai(api_client)
+        household = await self._household(api_client, db_session)
+        seen = _recording_model(monkeypatch)
+        TestTheStreamsOwnSession._own_session(monkeypatch, db_session)
+        return (*household, seen)
+
+    @staticmethod
+    async def _ask(api_client, budget, message, cid=None):
+        response = await api_client.post(
+            f"/api/v1/{budget.id}/ai/chat", json={"message": message, "conversation_id": cid}
+        )
+        return dict(_events(response.text))["start"]["conversation_id"]
+
+    async def test_the_model_is_told_who_is_asking(self, api_client, db_session, monkeypatch):
+        budget, _, _, seen = await self._setup(api_client, db_session, monkeypatch)
+        await self._ask(api_client, budget, "can I afford a bike?")
+        system = seen["chat"][0][0]["content"]
+        assert "The person asking is Jane Doe." in system
+
+    async def test_the_model_is_handed_the_askers_own_envelopes(
+        self, api_client, db_session, monkeypatch
+    ):
+        """By the envelope's name or its group's — and a different list for
+        each person, from the same budget."""
+        budget, _, sam, seen = await self._setup(api_client, db_session, monkeypatch)
+        shared = await create_category_group(db_session, budget, "Everyday")
+        await create_category(db_session, budget, shared, "Groceries")
+        await create_category(db_session, budget, shared, "Jane's Hobbies")
+        his = await create_category_group(db_session, budget, "Sam")
+        await create_category(db_session, budget, his, "Fun Money")
+        await db_session.flush()
+
+        def own(call: int) -> list[str]:
+            system = seen["chat"][call][0]["content"]
+            sent = json.loads(next(line for line in system.splitlines() if line.startswith("{")))
+            return [row["category"] for row in sent["own_envelopes"]]
+
+        await self._ask(api_client, budget, "what is in my envelopes?")
+        with as_user(sam):
+            await self._ask(api_client, budget, "what is in my envelopes?")
+        assert own(0) == ["Jane's Hobbies"]
+        assert own(1) == ["Fun Money"]
+
+    async def test_nobody_else_is_named_unless_the_message_names_them(
+        self, api_client, db_session, monkeypatch
+    ):
+        budget, _, _, seen = await self._setup(api_client, db_session, monkeypatch)
+        await self._ask(api_client, budget, "can I afford a bike?")
+        await self._ask(api_client, budget, "can Sam afford a bike?")
+        assert "Sam Rivera" not in seen["chat"][0][0]["content"]
+        assert "Also in this household: Sam Rivera." in seen["chat"][1][0]["content"]
+
+    async def test_someone_outside_the_budget_is_never_named(
+        self, api_client, db_session, monkeypatch
+    ):
+        """Another account on the same install, with no access to this budget."""
+        budget, _, _, seen = await self._setup(api_client, db_session, monkeypatch)
+        stranger = await create_user(db_session)
+        stranger.display_name = "Quillon"
+        await db_session.flush()
+        await self._ask(api_client, budget, "can Quillon afford a bike?")
+        assert "Also in this household" not in seen["chat"][0][0]["content"]
+
+    async def test_an_account_with_no_display_name_goes_by_its_email(
+        self, api_client, db_session, monkeypatch
+    ):
+        budget, jane, _, seen = await self._setup(api_client, db_session, monkeypatch)
+        jane.display_name = None
+        await db_session.flush()
+        await self._ask(api_client, budget, "hi")
+        name = jane.email.split("@")[0]
+        assert f"The person asking is {name}." in seen["chat"][0][0]["content"]
+
+    async def test_a_chat_one_person_has_to_themself_carries_no_names(
+        self, api_client, db_session, monkeypatch
+    ):
+        budget, _, _, seen = await self._setup(api_client, db_session, monkeypatch)
+        cid = await self._ask(api_client, budget, "first")
+        await self._ask(api_client, budget, "second", cid)
+        sent = [m["content"] for m in seen["chat"][1] if m["role"] == "user"]
+        assert sent == ["first", "second"]
+        assert "More than one person" not in seen["chat"][1][0]["content"]
+
+    async def test_a_second_person_continuing_a_chat_is_told_apart(
+        self, api_client, db_session, monkeypatch
+    ):
+        budget, jane, sam, seen = await self._setup(api_client, db_session, monkeypatch)
+        cid = await self._ask(api_client, budget, "can I afford a bike?")
+        with as_user(sam):
+            await self._ask(api_client, budget, "and can I?", cid)
+
+        system, *rest = seen["chat"][1]
+        assert "The person asking is Sam Rivera." in system["content"]
+        # Jane wrote in this chat, so Sam's turn is told about her unprompted.
+        assert "Also in this household: Jane Doe." in system["content"]
+        assert "More than one person has written" in system["content"]
+        assert [m["content"] for m in rest if m["role"] == "user"] == [
+            "Jane Doe: can I afford a bike?",
+            "Sam Rivera: and can I?",
+        ]
+
+        detail = (await api_client.get(f"/api/v1/{budget.id}/ai/conversations/{cid}")).json()
+        asked = [(m["user_name"], m["user_id"]) for m in detail["messages"] if m["role"] == "user"]
+        assert asked == [("Jane Doe", str(jane.id)), ("Sam Rivera", str(sam.id))]
+        # Answers have no writer.
+        assert all(m["user_id"] is None for m in detail["messages"] if m["role"] == "assistant")
+        # The chat is still Jane's: she started it.
+        assert (detail["user_name"], detail["user_id"]) == ("Jane Doe", str(jane.id))
+
+    async def test_the_list_says_who_started_each_chat_and_shows_everyones(
+        self, api_client, db_session, monkeypatch
+    ):
+        budget, _, sam, _ = await self._setup(api_client, db_session, monkeypatch)
+        await self._ask(api_client, budget, "mine")
+        with as_user(sam):
+            await self._ask(api_client, budget, "his")
+            listed = (await api_client.get(f"/api/v1/{budget.id}/ai/conversations")).json()
+        assert {(c["title"], c["user_name"]) for c in listed} == {
+            ("mine", "Jane Doe"),
+            ("his", "Sam Rivera"),
+        }
+
+    async def test_a_summary_on_request_is_given_the_names(
+        self, api_client, db_session, monkeypatch
+    ):
+        budget, _, sam, seen = await self._setup(api_client, db_session, monkeypatch)
+        cid = await self._ask(api_client, budget, "I want a bike.")
+        with as_user(sam):
+            await self._ask(api_client, budget, "I want a kayak.", cid)
+        await self._ask(api_client, budget, "which is cheaper?", cid)
+        resp = await api_client.post(f"/api/v1/{budget.id}/ai/conversations/{cid}/summarise")
+        assert resp.status_code == 200, resp.text
+        prompt = seen["summarise"][0]["prompt"]
+        assert "Jane Doe: I want a bike." in prompt
+        assert "Sam Rivera: I want a kayak." in prompt

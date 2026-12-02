@@ -1,13 +1,16 @@
 import { Fragment } from 'react'
 import type { ChatMessage } from '../../../api/aiChat'
+import { useCurrentUser } from '../../../api/auth'
 import { AnswerCard } from './AnswerCard'
+import { askerLabel } from './chatPeople'
 import './ChatTranscript.css'
 
-/** What you asked. Plain text on the right, so the answers are the only boxes. */
-export function UserMessage({ children }: { children: string }) {
+/** What was asked. Plain text on the right, so the answers are the only
+ *  boxes. `who` is the asker's name when it was not you. */
+export function UserMessage({ children, who = 'You' }: { children: string; who?: string }) {
   return (
     <div className="chat-msg chat-msg--user">
-      <span className="chat-msg__who">You</span>
+      <span className="chat-msg__who">{who}</span>
       <div className="chat-msg__body">{children}</div>
     </div>
   )
@@ -30,11 +33,12 @@ export function ChatTranscript({
   /** The last message the running summary covers, when there is one. */
   summarisedThrough?: string | null
 }) {
+  const meId = useCurrentUser().data?.id
   return (
     <>
       {messages.map((message) => (
         <Fragment key={message.id}>
-          <Message message={message} />
+          <Message message={message} meId={meId} />
           {/* Everything above this line is still here to read; the assistant
               now works from a summary of it. Saying where that starts is what
               makes "it forgot what I said earlier" explicable. */}
@@ -49,7 +53,7 @@ export function ChatTranscript({
   )
 }
 
-function Message({ message }: { message: ChatMessage }) {
+function Message({ message, meId }: { message: ChatMessage; meId: string | undefined }) {
   return (
     <>
       {message.role === 'assistant' ? (
@@ -71,7 +75,9 @@ function Message({ message }: { message: ChatMessage }) {
           }))}
         />
       ) : (
-        message.role === 'user' && <UserMessage>{message.content}</UserMessage>
+        message.role === 'user' && (
+          <UserMessage who={askerLabel(message, meId)}>{message.content}</UserMessage>
+        )
       )}
     </>
   )

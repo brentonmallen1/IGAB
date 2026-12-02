@@ -37,6 +37,7 @@ from igab.ai.history import (
     plan_history,
     tokens_after_summary,
 )
+from igab.ai.people import mentioned, person_name, render_people
 from igab.ai.prompts import render_page_context
 from igab.ai.snapshot import budget_snapshot, render_snapshot
 from igab.ai.summarise import summarise
@@ -52,7 +53,7 @@ from igab.api.v1.schemas.ai_chat import (
     ConversationDetailResponse,
     ConversationResponse,
 )
-from igab.db.models import AIConversation, AIMessage
+from igab.db.models import AIConversation, AIMessage, User
 from igab.dependencies import BudgetAccess, CurrentUser, SessionDep, get_settings_service
 from igab.repositories.ai_chat_repo import AIChatRepository
 from igab.services.ai_service import AIService
@@ -63,13 +64,60 @@ router = APIRouter(route_class=CommitRoute)
 log = logging.getLogger(__name__)
 
 
-def _turns(messages: list[AIMessage]) -> list[Turn]:
-    """The messages history is planned over: what was said, not tool rows."""
+def _turns(messages: list[AIMessage], writers: dict[uuid.UUID, str]) -> list[Turn]:
+    """The messages history is planned over: what was said, not tool rows.
+
+    ``writers`` names everyone who has written in the chat. Questions carry
+    their writer's name only when there is more than one of them: in a chat
+    one person has had to themselves, a name on every line is noise.
+    """
+    named = writers if len(writers) > 1 else {}
     return [
-        Turn(seq=m.seq, role=m.role, content=m.content)
+        Turn(
+            seq=m.seq,
+            role=m.role,
+            content=m.content,
+            speaker=named.get(m.user_id) if m.role == "user" and m.user_id else None,
+        )
         for m in messages
         if m.role in ("user", "assistant") and m.content
     ]
+
+
+async def _writers(repo: AIChatRepository, messages: list[AIMessage]) -> dict[uuid.UUID, str]:
+    """What to call everyone who has written in these messages."""
+    return await repo.names_of({m.user_id for m in messages if m.user_id})
+
+
+async def _history(
+    repo: AIChatRepository,
+    conversation: AIConversation,
+    asker: User,
+    message: str,
+    window: int,
+) -> tuple[HistoryPlan, str, str]:
+    """What of the chat the model is sent, who it is told it is talking to,
+    and what that person is called.
+
+    Sized to the window rather than counted: the newest messages that fit go
+    verbatim, and what is older is folded into the running summary.
+
+    Besides the asker, the model is told only about people this message
+    mentions or who have written in this chat — see `ai/people.py`.
+    """
+    messages = await repo.messages(conversation.id)
+    writers = await _writers(repo, messages)
+    plan = plan_history(
+        _turns(messages, writers),
+        summarised_through=conversation.summary_through_seq,
+        budget_tokens=history_budget(window),
+    )
+    me = person_name(asker.display_name, asker.email)
+    members = await repo.member_names(conversation.budget_id)
+    household = {uid: name for uid, name in {**members, **writers}.items() if uid != asker.id}
+    named = mentioned(message, list(household.values()))
+    others = [name for uid, name in household.items() if uid in writers or name in named]
+    return plan, render_people(me, others, labelled=len(writers) > 1), me
 
 
 async def _require_ai_enabled(settings: SettingsService) -> None:
@@ -150,7 +198,7 @@ async def _conversation_for(
 
 
 async def _system_prompt(
-    ai: AIService, body: ChatRequest, page_context: dict | None, supports_tools: bool
+    ai: AIService, body: ChatRequest, page_context: dict | None, supports_tools: bool, people: str
 ) -> str:
     system = await ai._prompt(
         "ai_prompt_chat_system",
@@ -159,6 +207,9 @@ async def _system_prompt(
             "page_context": render_page_context(page_context),
         },
     )
+    # Appended rather than a placeholder in the editable prompt, so a
+    # household that has rewritten that prompt is still told who is asking.
+    system += "\n\n" + people
     if not supports_tools:
         system += (
             "\n\nYou have NO tools in this conversation, so you cannot look "
@@ -167,7 +218,9 @@ async def _system_prompt(
     return system
 
 
-async def _add_snapshot(system: dict, tool_ctx: ToolContext, result_max_chars: int) -> list[dict]:
+async def _add_snapshot(
+    system: dict, tool_ctx: ToolContext, result_max_chars: int, asker: str
+) -> list[dict]:
     """Append this month's snapshot to the system message; return it as a source.
 
     Also sizes the lookups' results to the window, which is the other thing
@@ -188,7 +241,7 @@ async def _add_snapshot(system: dict, tool_ctx: ToolContext, result_max_chars: i
         log.exception("Could not read the budget snapshot for the chat")
         await tool_ctx.session.rollback()
         return []
-    snapshot = budget_snapshot(grid)
+    snapshot = budget_snapshot(grid, asker=asker)
     system["content"] += "\n\n" + render_snapshot(snapshot)
     log.debug("Chat budget snapshot read in %d ms", (time.monotonic() - started) * 1000)
     return [snapshot]
@@ -215,6 +268,7 @@ async def chat(
         role="user",
         content=body.message,
         page_context=page_context,
+        user_id=current_user.id,
     )
     model, _ = await ai._resolve_chat_model(conversation.model)
     client = await ai.gateway.client(model=model)
@@ -231,18 +285,12 @@ async def chat(
     options = await ai._merged_options(client, vision=False)
     window = int(options.get("num_ctx") or num_ctx)
     result_max_chars = result_char_budget(window)
-    # Sized to the window rather than counted: the newest messages that fit go
-    # verbatim, and what is older is folded into the running summary.
-    plan = plan_history(
-        _turns(await repo.messages(conversation.id)),
-        summarised_through=conversation.summary_through_seq,
-        budget_tokens=history_budget(window),
-    )
+    plan, people, asker = await _history(repo, conversation, current_user, body.message, window)
     summary = conversation.summary
     quiet = await ai._never_think(client)
     timeout = float(await settings.get("ai_chat_timeout_s") or "120")
 
-    system = await _system_prompt(ai, body, page_context, supports_tools)
+    system = await _system_prompt(ai, body, page_context, supports_tools, people)
 
     conversation_id = conversation.id
     today = _client_today(body.client_today)
@@ -280,7 +328,7 @@ async def chat(
             # Its own session: the request's has been committed and handed back.
             async with AsyncSessionLocal() as stream_session:
                 tool_ctx = await build_tool_context(stream_session, budget_id, today)
-                given = await _add_snapshot(messages[0], tool_ctx, result_max_chars)
+                given = await _add_snapshot(messages[0], tool_ctx, result_max_chars, asker)
                 async for event in chat_engine.run_turn(
                     gateway=gateway,
                     client=client,
@@ -440,6 +488,7 @@ async def list_conversations(
     repo = AIChatRepository(session)
     rows, _ = await repo.list_conversations(budget_id, limit=limit)
     counts = await repo.message_counts([c.id for c in rows])
+    names = await repo.names_of({c.user_id for c in rows if c.user_id})
     return [
         ConversationResponse(
             id=c.id,
@@ -447,6 +496,8 @@ async def list_conversations(
             created_at=c.created_at,
             updated_at=c.updated_at,
             message_count=counts.get(c.id, 0),
+            user_id=c.user_id,
+            user_name=names.get(c.user_id) if c.user_id else None,
             model=c.model,
             context_tokens=c.context_tokens,
             context_window=c.context_window,
@@ -470,16 +521,24 @@ async def get_conversation(
     conversation = await repo.get_conversation(conversation_id, budget_id)
     if conversation is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No such conversation")
-    return _detail(conversation, await repo.messages(conversation_id))
+    return await _detail(repo, conversation, await repo.messages(conversation_id))
 
 
-def _detail(conversation: AIConversation, messages: list[AIMessage]) -> ConversationDetailResponse:
+async def _detail(
+    repo: AIChatRepository, conversation: AIConversation, messages: list[AIMessage]
+) -> ConversationDetailResponse:
     through = conversation.summary_through_seq
+    people = {m.user_id for m in messages if m.user_id} | (
+        {conversation.user_id} if conversation.user_id else set()
+    )
+    names = await repo.names_of(people)
     return ConversationDetailResponse(
         id=conversation.id,
         title=conversation.title,
         created_at=conversation.created_at,
         updated_at=conversation.updated_at,
+        user_id=conversation.user_id,
+        user_name=names.get(conversation.user_id) if conversation.user_id else None,
         model=conversation.model,
         context_tokens=conversation.context_tokens,
         context_window=conversation.context_window,
@@ -498,6 +557,8 @@ def _detail(conversation: AIConversation, messages: list[AIMessage]) -> Conversa
                 grounding=m.grounding,
                 created_at=m.created_at,
                 ai_call_id=m.ai_call_id,
+                user_id=m.user_id,
+                user_name=names.get(m.user_id) if m.user_id else None,
             )
             for m in messages
         ],
@@ -525,13 +586,13 @@ async def summarise_conversation(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No such conversation")
     messages = await repo.messages(conversation_id)
     plan = plan_history(
-        _turns(messages),
+        _turns(messages, await _writers(repo, messages)),
         summarised_through=conversation.summary_through_seq,
         budget_tokens=0,
         keep_at_least=KEEP_ON_REQUEST,
     )
     if not plan.overflow:
-        return _detail(conversation, messages)
+        return await _detail(repo, conversation, messages)
 
     ai = AIService(session, settings)
     model, _ = await ai._resolve_chat_model(conversation.model)
@@ -560,7 +621,7 @@ async def summarise_conversation(
     conversation.context_tokens = tokens_after_summary(
         conversation.context_tokens, plan.overflow, folded
     )
-    return _detail(conversation, messages)
+    return await _detail(repo, conversation, messages)
 
 
 @router.delete(

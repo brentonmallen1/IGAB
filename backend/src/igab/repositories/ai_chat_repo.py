@@ -6,7 +6,15 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from igab.db.models import AICall, AICallPayload, AIConversation, AIMessage
+from igab.ai.people import person_name
+from igab.db.models import (
+    AICall,
+    AICallPayload,
+    AIConversation,
+    AIMessage,
+    BudgetMember,
+    User,
+)
 
 
 class AIChatRepository:
@@ -82,6 +90,26 @@ class AIChatRepository:
         self.session.add(message)
         await self.session.flush()
         return message
+
+    async def member_names(self, budget_id: uuid.UUID) -> dict[uuid.UUID, str]:
+        """What to call each person who can use this budget, oldest member first."""
+        rows = await self.session.execute(
+            select(User.id, User.display_name, User.email)
+            .join(BudgetMember, BudgetMember.user_id == User.id)
+            .where(BudgetMember.budget_id == budget_id, User.is_active == True)  # noqa: E712
+            .order_by(BudgetMember.created_at, User.email)
+        )
+        return {uid: person_name(name, email) for uid, name, email in rows.all()}
+
+    async def names_of(self, user_ids: set[uuid.UUID]) -> dict[uuid.UUID, str]:
+        """What to call these people, members or not: someone who has left the
+        budget still wrote the messages they wrote."""
+        if not user_ids:
+            return {}
+        rows = await self.session.execute(
+            select(User.id, User.display_name, User.email).where(User.id.in_(user_ids))
+        )
+        return {uid: person_name(name, email) for uid, name, email in rows.all()}
 
     async def delete_conversation(self, conversation: AIConversation) -> None:
         await self.session.delete(conversation)

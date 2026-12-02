@@ -80,6 +80,10 @@ class ChatMessageResponse(ApiModel):
     grounding: dict | None = None
     created_at: datetime
     ai_call_id: uuid.UUID | None = None
+    #: Who asked, on a question. The chat log is shared, so the panel names
+    #: the writer when it is not the person looking. Null on answers.
+    user_id: uuid.UUID | None = None
+    user_name: str | None = None
 
 
 class ConversationResponse(ApiModel):
@@ -88,6 +92,9 @@ class ConversationResponse(ApiModel):
     created_at: datetime
     updated_at: datetime
     message_count: int = 0
+    #: Who started it. Null when that account has been deleted.
+    user_id: uuid.UUID | None = None
+    user_name: str | None = None
     #: Null when the chat follows the assistant's default model.
     model: str | None = None
     #: How full the chat is: the model's token count for the last round trip
@@ -104,6 +111,8 @@ class ConversationDetailResponse(ApiModel):
     title: str | None
     created_at: datetime
     updated_at: datetime
+    user_id: uuid.UUID | None = None
+    user_name: str | None = None
     model: str | None = None
     context_tokens: int | None = None
     context_window: int | None = None
