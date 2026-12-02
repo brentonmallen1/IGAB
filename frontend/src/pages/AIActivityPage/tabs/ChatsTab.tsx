@@ -4,7 +4,9 @@ import { useUIStore } from '../../../stores/uiStore'
 import { useConversation, useConversations, useDeleteConversation } from '../../../api/aiChat'
 import { useFormatters } from '../../../hooks/useFormatters'
 import { confirmAsync } from '../../../stores/confirmStore'
+import { useCurrentUser } from '../../../api/auth'
 import { ChatTranscript } from '../../../components/ai/chat/ChatTranscript'
+import { someoneElse } from '../../../components/ai/chat/chatPeople'
 
 /**
  * Past conversations.
@@ -19,6 +21,7 @@ export function ChatsTab({ budgetId }: { budgetId: string }) {
   const remove = useDeleteConversation(budgetId)
   const closeTabs = useUIStore((s) => s.closeChatConversation)
   const { formatDate } = useFormatters()
+  const meId = useCurrentUser().data?.id
   const [openId, setOpenId] = useState<string | null>(null)
 
   if (isLoading) return <div className="ai-activity__empty">Loading…</div>
@@ -38,6 +41,7 @@ export function ChatsTab({ budgetId }: { budgetId: string }) {
       {conversations.map((conversation) => {
         const open = openId === conversation.id
         const title = conversation.title ?? 'Untitled'
+        const startedBy = someoneElse(conversation, meId)
         return (
           <div key={conversation.id} className={`ai-chat ${open ? 'ai-chat--open' : ''}`}>
             <div className="ai-chat-row">
@@ -51,6 +55,7 @@ export function ChatsTab({ budgetId }: { budgetId: string }) {
                 <MessageSquareText size={13} />
                 <span className="ai-chat-row__title">{title}</span>
                 <span className="ai-chat-row__meta">
+                  {startedBy && `${startedBy} · `}
                   {conversation.message_count} message
                   {conversation.message_count === 1 ? '' : 's'} ·{' '}
                   {formatDate(conversation.updated_at.slice(0, 10))}

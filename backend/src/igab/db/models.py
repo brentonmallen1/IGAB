@@ -2610,6 +2610,15 @@ class AIMessage(Base):
     ai_call_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("ai_calls.id", ondelete="SET NULL")
     )
+    #: Who wrote a question. The chat log is the household's, so one
+    #: conversation can hold more than one person's. Null on assistant turns.
+    #:
+    #: Deliberately NOT a foreign key. This table reaches its budget through
+    #: its conversation (a CHILD in `db/budget_scope.py`), and a CHILD may
+    #: point only at tables inside the budget graph; `users` is outside it.
+    #: Nothing is lost: accounts are deactivated, never deleted, and an id
+    #: that no longer resolves simply has no name to show.
+    user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

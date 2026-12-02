@@ -4,6 +4,7 @@ import { ChevronDown, ChevronUp, Search, X } from 'lucide-react'
 import { useConversations } from '../../../api/aiChat'
 import { useFormatters } from '../../../hooks/useFormatters'
 import { useUIStore } from '../../../stores/uiStore'
+import { useCurrentUser } from '../../../api/auth'
 import { buildChatList, tabTitle, type ChatListEntry } from './chatList'
 
 /**
@@ -24,6 +25,7 @@ export function ChatSwitcher({ budgetId }: { budgetId: string | null }) {
   const openConversation = useUIStore((s) => s.openChatConversation)
   const { data: conversations } = useConversations(budgetId)
   const { formatDate } = useFormatters()
+  const meId = useCurrentUser().data?.id
 
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -33,8 +35,8 @@ export function ChatSwitcher({ budgetId }: { budgetId: string | null }) {
   const active = tabs.find((t) => t.key === activeKey) ?? tabs[0]
   const title = active ? tabTitle(active, conversations) : 'New chat'
   const list = useMemo(
-    () => buildChatList({ tabs, activeKey, answering, conversations, query }),
-    [tabs, activeKey, answering, conversations, query]
+    () => buildChatList({ tabs, activeKey, answering, conversations, query, meId }),
+    [tabs, activeKey, answering, conversations, query, meId]
   )
   const othersAnswering = tabs.some((t) => t.key !== activeKey && answering.has(t.key))
 
@@ -114,7 +116,13 @@ export function ChatSwitcher({ budgetId }: { budgetId: string | null }) {
                   aria-current={entry.active ? 'true' : undefined}
                 >
                   <span className="chat-switcher__name">{entry.title}</span>
-                  {entry.answering && <span className="chat-switcher__meta">answering</span>}
+                  {entry.answering ? (
+                    <span className="chat-switcher__meta">answering</span>
+                  ) : (
+                    entry.startedBy && (
+                      <span className="chat-switcher__meta">{entry.startedBy}</span>
+                    )
+                  )}
                 </button>
                 <button
                   type="button"
@@ -135,6 +143,7 @@ export function ChatSwitcher({ budgetId }: { budgetId: string | null }) {
                   <span className="chat-switcher__name">{entry.title}</span>
                   {entry.updatedAt && (
                     <span className="chat-switcher__meta">
+                      {entry.startedBy && `${entry.startedBy} · `}
                       {formatDate(entry.updatedAt.slice(0, 10))}
                     </span>
                   )}

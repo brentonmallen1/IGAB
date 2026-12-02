@@ -1,4 +1,5 @@
 import type { Conversation } from '../../../api/aiChat'
+import { someoneElse } from './chatPeople'
 import type { ChatTab } from './chatTabs'
 
 /**
@@ -28,6 +29,8 @@ export interface ChatListEntry {
   answering: boolean
   /** When it was last added to, for chats that are not open. */
   updatedAt: string | null
+  /** Who started it, when that was not the person looking. */
+  startedBy: string | null
 }
 
 export interface ChatList {
@@ -43,10 +46,13 @@ export function buildChatList(input: {
   answering: ReadonlySet<string>
   conversations: Conversation[] | undefined
   query: string
+  /** The signed-in person, so their own chats carry no name. */
+  meId: string | null | undefined
 }): ChatList {
   const q = input.query.trim().toLowerCase()
   const matches = (title: string) => !q || title.toLowerCase().includes(q)
   const openIds = new Set(input.tabs.map((t) => t.conversationId).filter(Boolean))
+  const startedBy = (c: Conversation | undefined) => (c ? someoneElse(c, input.meId) : null)
 
   const open = input.tabs
     .map((tab) => ({
@@ -57,6 +63,7 @@ export function buildChatList(input: {
       active: tab.key === input.activeKey,
       answering: input.answering.has(tab.key),
       updatedAt: null,
+      startedBy: startedBy(input.conversations?.find((c) => c.id === tab.conversationId)),
     }))
     .filter((e) => matches(e.title))
 
@@ -70,6 +77,7 @@ export function buildChatList(input: {
       active: false,
       answering: false,
       updatedAt: c.updated_at,
+      startedBy: startedBy(c),
     }))
     .filter((e) => matches(e.title))
 

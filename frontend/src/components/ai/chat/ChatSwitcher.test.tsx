@@ -10,6 +10,9 @@ const conversations = vi.hoisted(() => ({
 vi.mock('../../../api/aiChat', () => ({
   useConversations: () => ({ data: conversations.value }),
 }))
+vi.mock('../../../api/auth', () => ({
+  useCurrentUser: () => ({ data: { id: 'u-jane' } }),
+}))
 vi.mock('../../../hooks/useFormatters', () => ({
   useFormatters: () => ({ formatDate: (d: string) => d }),
 }))

@@ -6,7 +6,7 @@ it. That the grid itself matches the app is `test_ai_tool_handlers.py`'s job.
 
 import json
 
-from igab.ai.snapshot import OVERSPENT_SHOWN, budget_snapshot, render_snapshot
+from igab.ai.snapshot import OVERSPENT_SHOWN, OWN_SHOWN, budget_snapshot, render_snapshot
 
 
 def _grid(**rows: float) -> dict:
@@ -103,3 +103,67 @@ class TestHowItIsWorded:
         text = render_snapshot(budget_snapshot(_grid(Dining=-45.0)))
         assert "without looking them up" in text
         assert "any other month" in text
+
+
+def _household() -> dict:
+    """Two groups: a shared one holding an envelope named for Jane, and one
+    named for Sam whose envelopes carry no name of their own."""
+    grid = _grid(Groceries=120.0, **{"Jane's Hobbies": 60.0})
+    grid["groups"].append(
+        {
+            "group": "Sam",
+            "categories": [
+                {"category": "Fun Money", "assigned": 40.0, "activity": 0.0, "available": 40.0},
+                {"category": "Bike Fund", "assigned": 25.0, "activity": 0.0, "available": 25.0},
+            ],
+        }
+    )
+    return grid
+
+
+class TestWhichEnvelopesAreTheAskers:
+    """Worked out here and handed over as a list: left to the model to match
+    names itself, "my envelopes" came back as the whole budget."""
+
+    def test_an_envelope_with_their_name_in_it(self):
+        snapshot = budget_snapshot(_household(), asker="Jane Doe")
+        assert snapshot["own_envelopes"] == [
+            {"category": "Jane's Hobbies", "group": "Everyday", "available": 60.0}
+        ]
+
+    def test_every_envelope_in_a_group_with_their_name(self):
+        snapshot = budget_snapshot(_household(), asker="Sam Rivera")
+        assert [row["category"] for row in snapshot["own_envelopes"]] == ["Fun Money", "Bike Fund"]
+
+    def test_shared_envelopes_are_nobodys_own(self):
+        for asker in ("Jane Doe", "Sam Rivera"):
+            own = budget_snapshot(_household(), asker=asker)["own_envelopes"]
+            assert "Groceries" not in [row["category"] for row in own]
+
+    def test_someone_with_none_gets_an_empty_list_not_a_missing_one(self):
+        """Absent would read as "not told", and the model would guess."""
+        assert budget_snapshot(_household(), asker="Al")["own_envelopes"] == []
+
+    def test_without_an_asker_the_snapshot_says_nothing_about_ownership(self):
+        snapshot = budget_snapshot(_household())
+        assert "own_envelopes" not in snapshot and "asker" not in snapshot
+        assert "own_envelopes" not in render_snapshot(snapshot)
+
+    def test_the_prompt_says_the_list_is_the_whole_answer(self):
+        text = render_snapshot(budget_snapshot(_household(), asker="Jane Doe"))
+        assert "own_envelopes is every envelope that is Jane Doe's own" in text
+        assert "Every envelope not in it is shared" in text
+
+    def test_a_long_list_is_cut_and_says_so(self):
+        grid = _grid(**{f"Jane {i:02d}": 1.0 for i in range(OWN_SHOWN + 2)})
+        snapshot = budget_snapshot(grid, asker="Jane Doe")
+        assert len(snapshot["own_envelopes"]) == OWN_SHOWN
+        assert snapshot["own_envelopes_not_listed"] == 2
+        assert "own_envelopes was cut short" in render_snapshot(snapshot)
+
+    def test_overspending_is_reported_the_same_with_or_without_an_asker(self):
+        grid = _grid(Dining=-45.0, Fuel=-20.0)
+        assert (
+            budget_snapshot(grid, asker="Jane Doe")["overspent"]
+            == budget_snapshot(grid)["overspent"]
+        )

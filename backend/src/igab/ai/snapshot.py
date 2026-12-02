@@ -16,6 +16,11 @@ import json
 from datetime import date
 from typing import Any
 
+from igab.ai.people import owns
+
+#: How many of the asker's own envelopes are listed, for the same reason.
+OWN_SHOWN = 20
+
 #: How many overspent envelopes are named. The rest are counted, not dropped
 #: silently: a cut list read as complete is how an answer comes out wrong.
 OVERSPENT_SHOWN = 10
@@ -30,19 +35,34 @@ _TOTALS = (
 )
 
 
-def budget_snapshot(grid: dict[str, Any], *, shown: int = OVERSPENT_SHOWN) -> dict[str, Any]:
-    """The month's totals and its overspent envelopes, worst first."""
-    overspent = [
+def budget_snapshot(
+    grid: dict[str, Any], *, shown: int = OVERSPENT_SHOWN, asker: str | None = None
+) -> dict[str, Any]:
+    """The month's totals, its overspent envelopes worst first, and — when the
+    asker is known — the envelopes that are their own, in grid order."""
+    rows = [
         {"category": row["category"], "group": group["group"], "available": row["available"]}
         for group in grid.get("groups", [])
         for row in group["categories"]
-        if row.get("overspent")
     ]
+    flagged = {
+        (group["group"], row["category"])
+        for group in grid.get("groups", [])
+        for row in group["categories"]
+        if row.get("overspent")
+    }
+    overspent = [row for row in rows if (row["group"], row["category"]) in flagged]
     overspent.sort(key=lambda row: (row["available"], row["category"]))
     snapshot: dict[str, Any] = {key: grid[key] for key in _TOTALS}
     snapshot["overspent"] = overspent[:shown]
     if len(overspent) > shown:
         snapshot["overspent_not_listed"] = len(overspent) - shown
+    if asker:
+        own = [row for row in rows if owns(asker, row["category"], row["group"])]
+        snapshot["asker"] = asker
+        snapshot["own_envelopes"] = own[:OWN_SHOWN]
+        if len(own) > OWN_SHOWN:
+            snapshot["own_envelopes_not_listed"] = len(own) - OWN_SHOWN
     return snapshot
 
 
@@ -65,6 +85,20 @@ def render_snapshot(snapshot: dict[str, Any]) -> str:
         "month when you do. Anything not in the snapshot, and any other month, "
         "still needs a lookup.",
     ]
+    if "own_envelopes" in snapshot:
+        who = snapshot["asker"]
+        lines.append(
+            f"own_envelopes is every envelope that is {who}'s own, already "
+            f'worked out. When {who} says "my envelopes" or "my own money", it '
+            "means exactly that list and nothing else; an empty list means "
+            f"{who} has none of their own. Every envelope not in it is shared "
+            "by the household or belongs to someone else."
+        )
+    if snapshot.get("own_envelopes_not_listed"):
+        lines.append(
+            "own_envelopes was cut short; the rest are found by the same "
+            f"rule, {snapshot['asker']}'s name in the envelope's or group's name."
+        )
     if snapshot.get("overspent_not_listed"):
         lines.append(
             "Only the most overspent envelopes are listed. get_budget_month has all of them."

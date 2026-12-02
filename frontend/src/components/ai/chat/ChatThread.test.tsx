@@ -40,6 +40,9 @@ const summarise = vi.hoisted(() => ({
   isError: false,
   error: null as unknown,
 }))
+vi.mock('../../../api/auth', () => ({
+  useCurrentUser: () => ({ data: { id: 'u-jane' } }),
+}))
 vi.mock('../../../api/aiChat', () => ({
   useConversation: () => ({ data: conversation.value }),
   useSummariseConversation: () => summarise,

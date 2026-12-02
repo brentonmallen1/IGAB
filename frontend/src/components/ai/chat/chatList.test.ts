@@ -5,10 +5,15 @@ import { buildChatList, tabTitle } from './chatList'
 const chat = (
   id: string,
   title: string | null,
-  updated_at = '2026-11-20T10:00:00Z'
+  updated_at = '2026-11-20T10:00:00Z',
+  by: { user_id: string | null; user_name: string | null } = {
+    user_id: 'u-jane',
+    user_name: 'Jane Doe',
+  }
 ): Conversation => ({
   id,
   title,
+  ...by,
   created_at: updated_at,
   updated_at,
   message_count: 2,
@@ -57,6 +62,7 @@ describe('buildChatList', () => {
       answering: none,
       conversations,
       query: '',
+      meId: 'u-jane',
     })
     expect(list.open.map((e) => e.title)).toEqual(['Can I afford the standing desk?', 'New chat'])
     expect(list.open.map((e) => e.active)).toEqual([false, true])
@@ -70,6 +76,7 @@ describe('buildChatList', () => {
       answering: none,
       conversations,
       query: '',
+      meId: 'u-jane',
     })
     expect(list.recent).toEqual([])
   })
@@ -81,6 +88,7 @@ describe('buildChatList', () => {
       answering: new Set(['a', 'b']),
       conversations,
       query: '',
+      meId: 'u-jane',
     })
     expect(list.open.map((e) => e.answering)).toEqual([true, true, false])
   })
@@ -92,6 +100,7 @@ describe('buildChatList', () => {
       answering: none,
       conversations,
       query: '  DINING ',
+      meId: 'u-jane',
     })
     expect(list.open).toEqual([])
     expect(list.recent.map((e) => e.conversationId)).toEqual(['c3'])
@@ -104,6 +113,7 @@ describe('buildChatList', () => {
       answering: none,
       conversations: [chat('c9', null)],
       query: '',
+      meId: 'u-jane',
     })
     expect(list.recent[0].title).toBe('Untitled chat')
   })
@@ -115,8 +125,54 @@ describe('buildChatList', () => {
       answering: none,
       conversations: undefined,
       query: '',
+      meId: 'u-jane',
     })
     expect(list.open[0].title).toBe('first question')
     expect(list.recent).toEqual([])
+  })
+
+  describe('whose chat it is', () => {
+    const sam = { user_id: 'u-sam', user_name: 'Sam Rivera' }
+    const shared = [chat('c1', 'mine'), chat('c2', "Sam's", undefined, sam)]
+
+    it("names who started someone else's chat, open or not", () => {
+      const list = buildChatList({
+        tabs: [tab('a', 'c2')],
+        activeKey: 'a',
+        answering: none,
+        conversations: [...shared, chat('c3', 'also his', undefined, sam)],
+        query: '',
+        meId: 'u-jane',
+      })
+      expect(list.open.map((e) => e.startedBy)).toEqual(['Sam Rivera'])
+      expect(list.recent.map((e) => e.startedBy)).toEqual([null, 'Sam Rivera'])
+    })
+
+    it('puts no name on anything in a household of one', () => {
+      const list = buildChatList({
+        tabs: [tab('a', 'c1'), tab('b')],
+        activeKey: 'a',
+        answering: none,
+        conversations: [chat('c1', 'mine'), chat('c4', 'also mine')],
+        query: '',
+        meId: 'u-jane',
+      })
+      expect([...list.open, ...list.recent].map((e) => e.startedBy)).toEqual([null, null, null])
+    })
+
+    it('lists the same chats to everyone', () => {
+      const asSam = buildChatList({
+        tabs: [],
+        activeKey: null,
+        answering: none,
+        conversations: shared,
+        query: '',
+        meId: 'u-sam',
+      })
+      expect(asSam.recent.map((e) => [e.title, e.startedBy])).toEqual([
+        ['mine', 'Jane Doe'],
+        ["Sam's", null],
+      ])
+    })
   })
 })

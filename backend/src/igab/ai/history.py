@@ -40,6 +40,9 @@ class Turn:
     seq: int
     role: str
     content: str
+    #: Who wrote it, for a question in a chat more than one person has
+    #: written in. None everywhere else, which is the usual case.
+    speaker: str | None = None
 
 
 @dataclass
@@ -105,8 +108,15 @@ def as_messages(keep: list[Turn], summary: str | None) -> list[dict]:
                 ),
             }
         )
-    out.extend({"role": t.role, "content": t.content} for t in keep)
+    out.extend({"role": t.role, "content": said(t)} for t in keep)
     return out
+
+
+def said(turn: Turn) -> str:
+    """A message as the model reads it: led by its writer's name when the
+    chat has more than one. The one place that label is written, so the live
+    history and the transcript handed to the summary agree."""
+    return f"{turn.speaker}: {turn.content}" if turn.speaker else turn.content
 
 
 def fill(context_tokens: int | None, context_window: int | None) -> float | None:

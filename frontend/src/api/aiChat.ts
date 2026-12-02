@@ -8,6 +8,9 @@ export interface Conversation {
   created_at: string
   updated_at: string
   message_count: number
+  /** Who started it, named by the server. Null once that account is gone. */
+  user_id: string | null
+  user_name: string | null
   /** The model this chat picked for itself; null follows the default. */
   model: string | null
   /** The model's token count for the last round trip, and the window it ran
@@ -38,6 +41,9 @@ export interface ChatMessage {
   } | null
   created_at: string
   ai_call_id: string | null
+  /** Who asked, on a question; null on an answer. See chatPeople.ts. */
+  user_id: string | null
+  user_name: string | null
 }
 
 export interface ToolTraceEntry {

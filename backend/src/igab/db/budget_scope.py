@@ -129,6 +129,11 @@ UNTRACKED_UUIDS: Mapping[tuple[str, str], str] = MappingProxyType(
         "that in-process caches key on (services.walk_cache). Not a row id "
         "in any table, and never carried: a copy or restore arrives with no "
         "meta row at all, which is what makes its first read rebuild.",
+        ("ai_messages", "user_id"): "Who wrote a chat question: an account on "
+        "the installation, outside the budget graph, so it is neither "
+        "remapped nor validated — a copied budget is used by the same people. "
+        "Not a foreign key because ai_messages is a CHILD and may point only "
+        "inside the graph. ai_messages is SNAPSHOT_OMITTED anyway.",
     }
 )
 
