@@ -107,6 +107,10 @@ class ChatActionResponse(ApiModel):
     to_name: str | None = None
     #: For a new assigned amount: what it was.
     previous: Decimal | None = None
+    #: For a new wish: its cooling-off in days (null = the household's usual)
+    #: and the reason given for waiting.
+    cooling_days: int | None = None
+    note: str | None = None
     error: str | None = None
     #: The change-log batch to undo, once applied.
     batch_id: uuid.UUID | None = None

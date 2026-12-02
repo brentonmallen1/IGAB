@@ -557,6 +557,7 @@ class TestEveryFieldUpdates:
             "cost": "950",
             "url": "https://example.com/canoe",
             "notes": "the red one",
+            "wait_reason": "Until the garage is cleared.",
             "project_id": project_id,
             "priority": 7,
             "is_priority": True,
@@ -570,6 +571,7 @@ class TestEveryFieldUpdates:
         assert money(row["cost"]) == Decimal("950")
         assert row["url"] == "https://example.com/canoe"
         assert row["notes"] == "the red one"
+        assert row["wait_reason"] == "Until the garage is cleared."
         assert row["project_id"] == project_id
         assert row["priority"] == 7
         assert row["is_priority"] is True
@@ -583,6 +585,7 @@ class TestEveryFieldUpdates:
             json={
                 "url": None,
                 "notes": None,
+                "wait_reason": None,
                 "project_id": None,
                 "cooling_until": None,
                 "is_priority": False,
@@ -593,6 +596,7 @@ class TestEveryFieldUpdates:
         row = r.json()
         assert row["url"] is None
         assert row["notes"] is None
+        assert row["wait_reason"] is None
         assert row["project_id"] is None
         assert row["cooling_until"] is None
         assert row["is_priority"] is False

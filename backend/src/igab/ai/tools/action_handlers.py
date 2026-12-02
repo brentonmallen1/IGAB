@@ -16,6 +16,7 @@ from igab.ai import actions as rules
 from igab.ai.tools.context import ToolContext
 from igab.ai.tools.shape import money
 from igab.domain.drains import TBA_LABEL
+from igab.guide import wishlist as wish_rules
 
 _NOT_HERE = {
     "status": "not_allowed",
@@ -139,6 +140,40 @@ async def propose_set_assigned(ctx: ToolContext, args: dict) -> dict:
             "amount": rules.cents(amount),
             "previous": rules.cents(previous),
             "month": month.isoformat(),
+        },
+    )
+
+
+async def propose_add_wish(ctx: ToolContext, args: dict) -> dict:
+    """Put something on the wishlist instead of buying it now."""
+    if ctx.actions is None:
+        return _NOT_HERE
+    name = " ".join(str(args.get("name") or "").split())
+    if not name:
+        return {"status": "not_proposed", "error": "Name the thing to add to the wishlist."}
+    try:
+        cost = rules.parse_amount(args.get("cost", 0), allow_zero=True)
+        days = wish_rules.cooling_days_arg(args.get("cooling_days"))
+    except ValueError as exc:
+        return {"status": "not_proposed", "error": str(exc)}
+    if not await ctx.wishlist.enabled(ctx.budget_id):
+        return {
+            "status": "not_proposed",
+            "error": "The wishlist is switched off for this budget. It is turned on in Settings.",
+        }
+    why = " ".join(str(args.get("why") or "").split())[: wish_rules.WAIT_REASON_MAX]
+    return await _propose(
+        ctx,
+        "add_wish",
+        {
+            "to_name": name[:200],
+            "amount": rules.cents(cost),
+            # The day it is added: what its cooling-off counts from, fixed
+            # now so confirming tomorrow does not move it.
+            "month": ctx.today.replace(day=1).isoformat(),
+            "added_on": ctx.today.isoformat(),
+            "cooling_days": days,
+            "wait_reason": why or None,
         },
     )
 

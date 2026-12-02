@@ -1670,6 +1670,12 @@ class WishlistItem(Base):
     name: Mapped[str] = mapped_column(String(200), nullable=False)
     url: Mapped[str | None] = mapped_column(Text)
     notes: Mapped[str | None] = mapped_column(Text)
+    #: Why this is being waited on rather than bought, in the person's own
+    #: words. Apart from `notes` on purpose: notes describe the thing, this is
+    #: the reason for the pause — what a cooling-off is for — and it is what
+    #: they are shown, and what the assistant reads back, when the urge
+    #: returns.
+    wait_reason: Mapped[str | None] = mapped_column(Text)
     cost: Mapped[Decimal] = mapped_column(Numeric(19, 4), default=0, nullable=False)
     category_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True),

@@ -8,6 +8,7 @@ import pytest
 
 from igab.ai import actions as rules
 from igab.ai.actions import Envelope, NotAnEnvelope
+from igab.guide.wishlist import MAX_COOLING_DAYS, cooling_days_arg
 
 ENVELOPES = [
     Envelope("g", "Groceries", "Everyday"),
@@ -54,6 +55,7 @@ class TestTheSettings:
             "move_money": "always",
             "set_assigned": "never",
             "cover_overspending": "ask",
+            "add_wish": "ask",
         }
 
     def test_a_stored_mode_nobody_defined_falls_back_to_asking(self):
@@ -69,6 +71,7 @@ class TestTheSettings:
             "ai_action_move_money",
             "ai_action_set_assigned",
             "ai_action_cover_overspending",
+            "ai_action_add_wish",
         ]
 
 
@@ -325,3 +328,40 @@ class TestTheLockBehindConfirm:
         sql = str(decide_query(uuid.uuid4(), uuid.uuid4()).compile(dialect=postgresql.dialect()))
         assert sql.rstrip().endswith("FOR UPDATE OF ai_actions")
         assert "ai_conversations.budget_id" in sql
+
+
+class TestAddingAWish:
+    PARAMS = {"to_name": "Standing desk", "amount": "350.00", "month": "2026-09-01"}
+
+    def test_it_is_said_with_its_cooling_off(self):
+        assert rules.sentence("add_wish", {**self.PARAMS, "cooling_days": 14}) == (
+            'add "Standing desk" (350.00) to the wishlist with a 14-day cooling-off'
+        )
+
+    def test_no_period_named_is_the_usual_one(self):
+        assert "the usual cooling-off" in rules.sentence("add_wish", self.PARAMS)
+        assert "a 0-day cooling-off" in rules.sentence(
+            "add_wish", {**self.PARAMS, "cooling_days": 0}
+        )
+
+    def test_it_has_a_tool_and_a_setting_like_every_kind(self):
+        assert rules.tool_names(("add_wish",)) == ("propose_add_wish",)
+        assert rules.setting_key("add_wish") in rules.setting_defaults()
+
+
+class TestACoolingOffSomeoneNamed:
+    @pytest.mark.parametrize("unnamed", [None, ""])
+    def test_none_named_is_the_usual(self, unnamed):
+        assert cooling_days_arg(unnamed) is None
+
+    @pytest.mark.parametrize(("given", "days"), [(14, 14), ("30", 30), (0, 0), (7.0, 7)])
+    def test_whole_days(self, given, days):
+        assert cooling_days_arg(given) == days
+
+    @pytest.mark.parametrize("bad", [-1, 14.5, "soon", True, 100_000])
+    def test_anything_else_is_refused_not_clamped(self, bad):
+        with pytest.raises(ValueError):
+            cooling_days_arg(bad)
+
+    def test_the_longest_allowed(self):
+        assert cooling_days_arg(MAX_COOLING_DAYS) == MAX_COOLING_DAYS

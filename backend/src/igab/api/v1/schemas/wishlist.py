@@ -6,7 +6,12 @@ from typing import Literal
 from pydantic import Field, model_validator
 
 from igab.api.v1.schemas.base import ApiModel, ClientDated
-from igab.guide.wishlist import MAX_COOLING_DAYS, MAX_REVIEW_DAYS, MIN_REVIEW_DAYS
+from igab.guide.wishlist import (
+    MAX_COOLING_DAYS,
+    MAX_REVIEW_DAYS,
+    MIN_REVIEW_DAYS,
+    WAIT_REASON_MAX,
+)
 
 Money = Decimal
 
@@ -38,6 +43,8 @@ class WishCreate(ClientDated):
     cost: Money = Field(default=Decimal("0"), ge=0)
     url: str | None = Field(default=None, max_length=2000)
     notes: str | None = Field(default=None, max_length=2000)
+    #: Why it is being waited on. See `WishlistItem.wait_reason`.
+    wait_reason: str | None = Field(default=None, max_length=WAIT_REASON_MAX)
     project_id: uuid.UUID | None = None
     priority: int | None = Field(default=None, ge=0)
     cooling_days: int | None = Field(default=None, ge=0, le=MAX_COOLING_DAYS)
@@ -57,6 +64,8 @@ class WishUpdate(ClientDated):
     cost: Money | None = Field(default=None, ge=0)
     url: str | None = Field(default=None, max_length=2000)
     notes: str | None = Field(default=None, max_length=2000)
+    #: Why it is being waited on. See `WishlistItem.wait_reason`.
+    wait_reason: str | None = Field(default=None, max_length=WAIT_REASON_MAX)
     project_id: uuid.UUID | None = None
     priority: int | None = Field(default=None, ge=0)
     #: Pin as a top priority. Capped server-side (PRIORITY_LIMIT); a full
@@ -122,6 +131,7 @@ class WishOut(ApiModel):
     name: str
     url: str | None
     notes: str | None
+    wait_reason: str | None
     cost: Decimal
     priority: int
     #: Required, not optional: a path that forgets to serialize it must raise,

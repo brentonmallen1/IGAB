@@ -27,7 +27,7 @@ from igab.domain.drains import TBA_LABEL
 from igab.domain.money import quantize_cents
 
 #: The kinds of change, in the order settings lists them.
-KINDS = ("move_money", "set_assigned", "cover_overspending")
+KINDS = ("move_money", "set_assigned", "cover_overspending", "add_wish")
 
 Mode = Literal["ask", "ask_once", "always", "never"]
 #: The same four, for checking a value: read off the type, not written again.
@@ -245,8 +245,12 @@ def sentence(kind: str, params: Mapping[str, Any]) -> str:
     """One proposal in words, for the model and for the transcript it is
     later reminded of. The card a person sees is composed by the client from
     the same fields, with their own money format."""
-    month = date.fromisoformat(params["month"]).strftime("%B %Y")
     amount = params["amount"]
+    if kind == "add_wish":
+        days = params.get("cooling_days")
+        pause = f"a {days}-day cooling-off" if days is not None else "the usual cooling-off"
+        return f'add "{params["to_name"]}" ({amount}) to the wishlist with {pause}'
+    month = date.fromisoformat(params["month"]).strftime("%B %Y")
     if kind == "set_assigned":
         return (
             f"set {params['to_name']}'s assigned amount for {month} to {amount} "
@@ -336,6 +340,7 @@ _TOOL_FOR = {
     "move_money": "propose_move_money",
     "set_assigned": "propose_set_assigned",
     "cover_overspending": "propose_cover_overspending",
+    "add_wish": "propose_add_wish",
 }
 
 

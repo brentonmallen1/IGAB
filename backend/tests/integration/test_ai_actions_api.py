@@ -221,6 +221,8 @@ class TestAProposalWaitsForAPerson:
             "from_name": "Fun Money",
             "to_name": "Groceries",
             "previous": None,
+            "cooling_days": None,
+            "note": None,
             "error": None,
             "batch_id": None,
         }

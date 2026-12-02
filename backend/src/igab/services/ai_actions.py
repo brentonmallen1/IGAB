@@ -24,6 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from igab.ai import actions as rules
 from igab.db.models import AIAction, AIConversation
 from igab.domain.exceptions import InvariantViolation
+from igab.guide.wishlist_service import WishlistService
 from igab.services.budget_service import BudgetService
 from igab.services.budget_service_factory import budget_service_for
 from igab.services.settings_service import SettingsService
@@ -118,6 +119,8 @@ def served(action: AIAction) -> dict[str, Any]:
         "from_name": params.get("from_name"),
         "to_name": params.get("to_name"),
         "previous": params.get("previous"),
+        "cooling_days": params.get("cooling_days"),
+        "note": params.get("wait_reason"),
         "error": action.error,
         "batch_id": str(action.batch_id) if action.batch_id else None,
     }
@@ -210,10 +213,43 @@ class ActionService:
         if action.status != rules.PENDING:
             raise InvariantViolation("This has already been decided.")
         params = action.params
+        if action.kind == "add_wish":
+            batch_id = await self._add_wish(params, budgets, decided_by)
+        else:
+            batch_id = await self._change_budget(action.kind, params, budgets)
+        action.status = rules.APPLIED
+        action.error = None
+        action.batch_id = batch_id
+        action.decided_by = decided_by
+        action.decided_at = datetime.now(UTC)
+
+    async def _add_wish(
+        self, params: dict[str, Any], budgets: BudgetService, decided_by: uuid.UUID | None
+    ) -> uuid.UUID:
+        """Through `WishlistService.create`, the wishlist page's own path —
+        which is where the wishlist's switch and its limits are enforced."""
+        wishlist = WishlistService(self.session, budget_service=budgets)
+        wishlist.changes.actor_user_id = decided_by
+        with wishlist.changes.batch() as batch_id:
+            await wishlist.create(
+                self.budget_id,
+                {
+                    "name": params["to_name"],
+                    "cost": Decimal(params["amount"]),
+                    "cooling_days": params.get("cooling_days"),
+                    "wait_reason": params.get("wait_reason"),
+                    "client_today": date.fromisoformat(params["added_on"]),
+                },
+            )
+        return batch_id
+
+    async def _change_budget(
+        self, kind: str, params: dict[str, Any], budgets: BudgetService
+    ) -> uuid.UUID:
         month = date.fromisoformat(params["month"])
         amount = Decimal(params["amount"])
         with budgets.changes.batch() as batch_id:
-            if action.kind == "set_assigned":
+            if kind == "set_assigned":
                 await budgets.set_assignment(
                     self.budget_id, uuid.UUID(params["to_category_id"]), month, amount
                 )
@@ -225,11 +261,7 @@ class ActionService:
                     amount,
                     month,
                 )
-        action.status = rules.APPLIED
-        action.error = None
-        action.batch_id = batch_id
-        action.decided_by = decided_by
-        action.decided_at = datetime.now(UTC)
+        return batch_id
 
     async def cancel(self, action: AIAction, decided_by: uuid.UUID | None) -> None:
         if action.status != rules.PENDING:
