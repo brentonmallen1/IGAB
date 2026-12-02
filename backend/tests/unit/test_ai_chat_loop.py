@@ -56,7 +56,9 @@ def _tool(name: str, arguments: dict) -> dict:
     }
 
 
-async def _run(client, tool_ctx=None, use_tools=True) -> tuple[list, chat_engine.ChatOutcome]:
+async def _run(
+    client, tool_ctx=None, use_tools=True, given=()
+) -> tuple[list, chat_engine.ChatOutcome]:
     outcome = chat_engine.ChatOutcome()
     events = []
     async for event in chat_engine.run_turn(
@@ -67,6 +69,7 @@ async def _run(client, tool_ctx=None, use_tools=True) -> tuple[list, chat_engine
         context=AICallContext(feature="chat"),
         use_tools=use_tools,
         outcome=outcome,
+        given=given,
     ):
         events.append(event)
     return events, outcome
@@ -250,6 +253,32 @@ class TestTheAnswerIsChecked:
         assert grounding.data["unsupported"] == []
         assert grounding.data["grounded"] == 1
         assert outcome.grounding is not None
+
+    async def test_a_figure_from_the_snapshot_needs_no_lookup(self):
+        """It was given Ready to Assign up front. Quoting it is not "figures
+        without looking anything up", which is what zero sources is shown as."""
+        events, _ = await _run(
+            FakeClient([_text("Ready to Assign is $310.00 in September.")]),
+            given=[{"month": "2026-09-01", "ready_to_assign": 310.0}],
+        )
+        grounding = next(e for e in events if e.type == "grounding")
+        assert grounding.data["unsupported"] == []
+        assert grounding.data["grounded"] == 1
+        assert grounding.data["lookups"] == 1
+
+    async def test_a_figure_beside_the_snapshot_is_still_named(self):
+        events, _ = await _run(
+            FakeClient([_text("Groceries has $88.00 left.")]),
+            given=[{"month": "2026-09-01", "ready_to_assign": 310.0}],
+        )
+        grounding = next(e for e in events if e.type == "grounding")
+        assert grounding.data["unsupported"] == ["$88.00"]
+
+    async def test_with_nothing_given_and_nothing_looked_up_there_are_no_sources(self):
+        events, _ = await _run(FakeClient([_text("Ready to Assign is $310.00.")]))
+        grounding = next(e for e in events if e.type == "grounding")
+        assert grounding.data["lookups"] == 0
+        assert grounding.data["unsupported"] == ["$310.00"]
 
     async def test_an_invented_figure_is_named(self, monkeypatch):
         async def lookup(ctx, name, arguments):

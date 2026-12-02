@@ -11,12 +11,22 @@ The important assertions are not "a model answered". They are:
 
 import json
 import uuid
+from datetime import date
 
 from sqlalchemy import select
 
+from igab.ai.tools import handlers
+from igab.ai.tools.context import build_tool_context
 from igab.db.models import AICall, AIConversation, AIMessage
 
-from .factories import create_budget, create_user
+from .factories import (
+    create_account,
+    create_budget,
+    create_category,
+    create_category_group,
+    create_transaction,
+    create_user,
+)
 
 
 async def _enable_ai(api_client) -> None:
@@ -785,3 +795,93 @@ class TestSummariseNow:
             f"/api/v1/{budget.id}/ai/conversations/{uuid.uuid4()}/summarise"
         )
         assert response.status_code == 403
+
+
+class TestTheBudgetSnapshot:
+    """What the model is told about the month before it looks anything up."""
+
+    TODAY = date(2026, 9, 15)
+
+    async def _overspent_budget(self, api_client, db_session):
+        budget = await _budget(api_client, db_session)
+        group = await create_category_group(db_session, budget, "Everyday")
+        dining = await create_category(db_session, budget, group, "Dining")
+        checking = await create_account(db_session, budget, "Harborstone Checking")
+        await create_transaction(
+            db_session, budget, checking, "-45.00", self.TODAY, category=dining
+        )
+        await db_session.flush()
+        return budget
+
+    async def _ask(self, api_client, budget):
+        return await api_client.post(
+            f"/api/v1/{budget.id}/ai/chat",
+            json={"message": "how am I doing?", "client_today": self.TODAY.isoformat()},
+        )
+
+    async def test_the_model_is_sent_this_months_figures(self, api_client, db_session, monkeypatch):
+        await _enable_ai(api_client)
+        budget = await self._overspent_budget(api_client, db_session)
+        seen = _recording_model(monkeypatch)
+        TestTheStreamsOwnSession._own_session(monkeypatch, db_session)
+        await self._ask(api_client, budget)
+
+        system = seen["chat"][0][0]
+        assert system["role"] == "system"
+        assert "Budget snapshot" in system["content"]
+        sent = json.loads(
+            next(line for line in system["content"].splitlines() if line.startswith("{"))
+        )
+        # The same figures the month lookup would return, not a second sum.
+        ctx = await build_tool_context(db_session, budget.id, self.TODAY)
+        looked_up = await handlers.get_budget_month(ctx, {})
+        assert sent["month"] == "2026-09-01"
+        assert sent["ready_to_assign"] == looked_up["ready_to_assign"]
+        assert sent["total_overspent"] == looked_up["total_overspent"]
+        assert sent["overspent"] == [
+            {"category": "Dining", "group": "Everyday", "available": -45.0}
+        ]
+
+    async def test_it_is_read_again_on_every_message(self, api_client, db_session, monkeypatch):
+        """Money moved between two questions has to be seen by the second."""
+        await _enable_ai(api_client)
+        budget = await self._overspent_budget(api_client, db_session)
+        seen = _recording_model(monkeypatch)
+        TestTheStreamsOwnSession._own_session(monkeypatch, db_session)
+        first = await self._ask(api_client, budget)
+        cid = dict(_events(first.text))["start"]["conversation_id"]
+
+        group = await create_category_group(db_session, budget, "Bills")
+        fuel = await create_category(db_session, budget, group, "Fuel")
+        checking = await create_account(db_session, budget, "Cascade Point HYSA")
+        await create_transaction(db_session, budget, checking, "-20.00", self.TODAY, category=fuel)
+        await db_session.flush()
+        await api_client.post(
+            f"/api/v1/{budget.id}/ai/chat",
+            json={
+                "message": "and now?",
+                "conversation_id": cid,
+                "client_today": self.TODAY.isoformat(),
+            },
+        )
+        assert '"Fuel"' not in seen["chat"][0][0]["content"]
+        assert '"Fuel"' in seen["chat"][1][0]["content"]
+
+    async def test_a_snapshot_that_cannot_be_read_does_not_cost_the_answer(
+        self, api_client, db_session, monkeypatch
+    ):
+        from igab.api.v1 import ai_chat
+
+        async def broken(ctx, month):
+            raise RuntimeError("summary unavailable")
+
+        await _enable_ai(api_client)
+        budget = await self._overspent_budget(api_client, db_session)
+        seen = _recording_model(monkeypatch)
+        TestTheStreamsOwnSession._own_session(monkeypatch, db_session)
+        monkeypatch.setattr(ai_chat, "month_grid", broken)
+        response = await self._ask(api_client, budget)
+
+        kinds = [name for name, _ in _events(response.text)]
+        assert "error" not in kinds and "done" in kinds
+        assert "Budget snapshot" not in seen["chat"][0][0]["content"]

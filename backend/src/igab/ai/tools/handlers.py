@@ -59,14 +59,17 @@ def _opt_date(args: dict, key: str) -> date | None:
         return None
 
 
-async def get_budget_month(ctx: ToolContext, args: dict) -> dict:
-    """The month grid.
+async def month_grid(ctx: ToolContext, month: date) -> dict:
+    """One month's grid, whole.
 
     Two calls, not one: the summary carries the figures but neither the
     envelope's name nor whether money can be assigned into it, and the
     categories carry both. This is the same join the month endpoint does.
+
+    Unsized, because it has two readers: the lookup below, which cuts it to
+    fit the window, and the snapshot the chat is given up front
+    (`ai/snapshot.py`), which keeps only the totals and what is overspent.
     """
-    month = _date(args, "month", ctx.today).replace(day=1)
     summary = await ctx.budgets.get_budget_summary(ctx.budget_id, month)
     pairs = await ctx.categories.get_all_with_group_names(ctx.budget_id)
     meta: dict[Any, dict[str, Any]] = {
@@ -105,21 +108,27 @@ async def get_budget_month(ctx: ToolContext, args: dict) -> dict:
             row["overspent"] = True
         groups[info["group"]].append(row)
 
+    return {
+        "month": month.isoformat(),
+        "ready_to_assign": money(summary.to_be_assigned),
+        "total_assigned": money(summary.total_assigned),
+        "total_activity": money(summary.total_activity),
+        "total_overspent": money(summary.total_overspent),
+        "overspent_count": summary.overspent_count,
+        "note": (
+            "Envelopes are listed under their group. An envelope marked "
+            "not_assignable cannot receive money; one marked overspent "
+            "has a negative available."
+        ),
+        "groups": [{"group": name, "categories": rows} for name, rows in groups.items()],
+    }
+
+
+async def get_budget_month(ctx: ToolContext, args: dict) -> dict:
+    """The month grid, cut to its totals when it is too large to send."""
+    month = _date(args, "month", ctx.today).replace(day=1)
     return summarize_if_large(
-        {
-            "month": month.isoformat(),
-            "ready_to_assign": money(summary.to_be_assigned),
-            "total_assigned": money(summary.total_assigned),
-            "total_activity": money(summary.total_activity),
-            "total_overspent": money(summary.total_overspent),
-            "overspent_count": summary.overspent_count,
-            "note": (
-                "Envelopes are listed under their group. An envelope marked "
-                "not_assignable cannot receive money; one marked overspent "
-                "has a negative available."
-            ),
-            "groups": [{"group": name, "categories": rows} for name, rows in groups.items()],
-        },
+        await month_grid(ctx, month),
         keep=("month", "ready_to_assign", "total_overspent", "overspent_count"),
         max_chars=ctx.result_max_chars,
     )

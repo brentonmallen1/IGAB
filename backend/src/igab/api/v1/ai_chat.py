@@ -14,6 +14,7 @@ opens its own session, the way `tasks/ai_worker.py` already does.
 
 import json
 import logging
+import time
 import uuid
 from datetime import UTC, date, datetime
 from typing import Annotated, Any
@@ -37,8 +38,10 @@ from igab.ai.history import (
     tokens_after_summary,
 )
 from igab.ai.prompts import render_page_context
+from igab.ai.snapshot import budget_snapshot, render_snapshot
 from igab.ai.summarise import summarise
-from igab.ai.tools.context import build_tool_context
+from igab.ai.tools.context import ToolContext, build_tool_context
+from igab.ai.tools.handlers import month_grid
 from igab.api.route import CommitRoute
 from igab.api.v1.schemas.ai_chat import (
     AICallDetailResponse,
@@ -164,6 +167,33 @@ async def _system_prompt(
     return system
 
 
+async def _add_snapshot(system: dict, tool_ctx: ToolContext, result_max_chars: int) -> list[dict]:
+    """Append this month's snapshot to the system message; return it as a source.
+
+    Also sizes the lookups' results to the window, which is the other thing
+    the turn needs settled before the model is called.
+
+    Read on every message rather than once per chat, so money moved between two
+    questions is seen by the second. It is the summary the budget page loads.
+
+    A failure here costs the snapshot, never the answer: the model can still
+    look the month up. The rollback matters — a failed statement leaves the
+    transaction aborted, and every lookup after it would fail too.
+    """
+    tool_ctx.result_max_chars = result_max_chars
+    started = time.monotonic()
+    try:
+        grid = await month_grid(tool_ctx, tool_ctx.today.replace(day=1))
+    except Exception:
+        log.exception("Could not read the budget snapshot for the chat")
+        await tool_ctx.session.rollback()
+        return []
+    snapshot = budget_snapshot(grid)
+    system["content"] += "\n\n" + render_snapshot(snapshot)
+    log.debug("Chat budget snapshot read in %d ms", (time.monotonic() - started) * 1000)
+    return [snapshot]
+
+
 @router.post("/{budget_id}/ai/chat")
 async def chat(
     budget_id: BudgetAccess,
@@ -250,7 +280,7 @@ async def chat(
             # Its own session: the request's has been committed and handed back.
             async with AsyncSessionLocal() as stream_session:
                 tool_ctx = await build_tool_context(stream_session, budget_id, today)
-                tool_ctx.result_max_chars = result_max_chars
+                given = await _add_snapshot(messages[0], tool_ctx, result_max_chars)
                 async for event in chat_engine.run_turn(
                     gateway=gateway,
                     client=client,
@@ -266,6 +296,7 @@ async def chat(
                     options=options,
                     timeout=timeout,
                     outcome=outcome,
+                    given=given,
                 ):
                     # The window rides with the count, so the panel divides
                     # two served numbers and holds no figure of its own.

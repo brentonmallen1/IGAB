@@ -15,7 +15,7 @@ a stream that simply stops reads to the user as a crash.
 
 import asyncio
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 from contextlib import aclosing
 from dataclasses import dataclass, field
 from typing import Any
@@ -73,11 +73,16 @@ async def run_turn(
     options: dict | None = None,
     timeout: float = 120.0,
     outcome: ChatOutcome,
+    given: Sequence[Any] = (),
 ) -> AsyncIterator[ChatEvent]:
     """Drive one user message to an answer, yielding events as it goes.
 
     `outcome` is filled in as the turn runs so the caller can persist the
     result even when the stream is cut short.
+
+    `given` is budget data the caller put in the prompt itself — the snapshot.
+    The answer may quote it, so its figures are checked against it exactly as
+    they are against a lookup's result.
     """
     working = list(messages)
     seen: dict[str, Any] = {}
@@ -158,11 +163,7 @@ async def run_turn(
         if not tool_calls:
             outcome.content = text
             outcome.call_results.append(result)
-            # Check the answer against what was actually looked up before
-            # saying it is finished. The prompt asks the model not to invent a
-            # figure; this is the part that checks whether it did.
-            outcome.grounding = check_grounding(text, [t.result for t in outcome.tool_invocations])
-            yield ChatEvent("grounding", outcome.grounding.as_record())
+            yield _grounding_event(outcome, text, given)
             yield ChatEvent(
                 "usage",
                 {
@@ -196,7 +197,7 @@ async def run_turn(
         "Try asking about one month or one envelope at a time."
     )
     yield ChatEvent("token", {"delta": outcome.content})
-    yield _grounding_event(outcome, outcome.content)
+    yield _grounding_event(outcome, outcome.content, given)
 
 
 @dataclass
@@ -270,14 +271,21 @@ def _round_context(context: AICallContext, turn: int) -> AICallContext:
     )
 
 
-def _grounding_event(outcome: ChatOutcome, answer: str) -> ChatEvent:
-    """Check the answer against what was actually looked up, and say so.
+def _grounding_event(outcome: ChatOutcome, answer: str, given: Sequence[Any]) -> ChatEvent:
+    """Check the answer against what it had to go on, and say so.
 
     The prompt asks the model not to invent a figure; this is the part that
     checks whether it did. Recorded on the outcome as well as streamed, so the
     verdict is stored with the message rather than only seen once.
+
+    What it had to go on is every lookup's result plus whatever it was `given`
+    up front. Each of those counts as a source: an answer that quotes Ready to
+    Assign from the snapshot has not "given figures without looking anything
+    up", which is what a count of zero is shown as.
     """
-    outcome.grounding = check_grounding(answer, [t.result for t in outcome.tool_invocations])
+    outcome.grounding = check_grounding(
+        answer, [*given, *(t.result for t in outcome.tool_invocations)]
+    )
     return ChatEvent("grounding", outcome.grounding.as_record())
 
 
