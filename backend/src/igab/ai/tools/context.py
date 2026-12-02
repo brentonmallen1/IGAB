@@ -27,6 +27,7 @@ if TYPE_CHECKING:
     from igab.services.budget_service import BudgetService
     from igab.services.liability_service import LiabilityService
     from igab.services.report_service import ReportService
+    from igab.services.web_reader import WebReader
 
 
 @dataclass
@@ -60,6 +61,10 @@ class ToolContext:
     #: chat turn with memory switched on. None everywhere else, the MCP
     #: endpoint included.
     memory: "MemoryService | None" = None
+    #: Reading a page the person pasted a link to, for a chat turn where the
+    #: household allows it and they have pasted one. None everywhere else,
+    #: the MCP endpoint included.
+    web: "WebReader | None" = None
 
 
 async def build_tool_context(session, budget_id: uuid.UUID, today: date) -> ToolContext:

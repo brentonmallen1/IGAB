@@ -84,6 +84,7 @@ async def run_turn(
     given: Sequence[Any] = (),
     actions: Sequence[str] = (),
     memory: bool = False,
+    web: bool = False,
 ) -> AsyncIterator[ChatEvent]:
     """Drive one user message to an answer, yielding events as it goes.
 
@@ -96,12 +97,13 @@ async def run_turn(
 
     `actions` names the change tools this turn is given on top of the
     lookups: the ones the household allows, decided by the caller. `memory`
-    says whether it is given the tools that keep and search what it was told.
+    says whether it is given the tools that keep and search what it was told,
+    `web` whether it is given the one that reads a link the person pasted.
     """
     working = list(messages)
     seen: dict[str, Any] = {}
     started = time.monotonic()
-    tools = ollama_schema(actions, memory=memory) if use_tools else None
+    tools = ollama_schema(actions, memory=memory, web=web) if use_tools else None
     nudged = False
 
     for turn in range(executor.MAX_TURNS):

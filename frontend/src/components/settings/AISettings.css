@@ -13,6 +13,12 @@
   gap: var(--spacing-sm);
 }
 
+/* A port is five digits at most; the host beside it takes the room. */
+.ai-settings__port {
+  width: 6ch;
+  flex: none;
+}
+
 .ai-settings__select {
   background: var(--input-bg);
   border: 1px solid var(--input-border);

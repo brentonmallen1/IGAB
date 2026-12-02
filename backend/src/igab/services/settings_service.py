@@ -3,6 +3,7 @@ import os
 from igab.ai import actions as action_rules
 from igab.ai import coach as coach_rules
 from igab.ai import memory as memory_rules
+from igab.ai import web as web_rules
 from igab.repositories.settings_repo import SettingsRepository
 from igab.services.ai_prompts import DEFAULT_PROMPTS, PROMPT_PLACEHOLDERS
 
@@ -72,6 +73,13 @@ DEFAULTS: dict[str, str] = {
     # pasted link starting it is a separate switch, off.
     coach_rules.SETTING_ENABLED: "true",
     coach_rules.SETTING_ON_LINKS: "false",
+    # Whether the assistant may open a link the person pasted — see
+    # igab.ai.web. Off: it is the one thing the chat does that leaves the
+    # house. The FlareSolverr proxy is a further, separate opt-in.
+    web_rules.SETTING_ENABLED: "false",
+    web_rules.SETTING_PROXY_ENABLED: "false",
+    web_rules.SETTING_PROXY_HOST: "",
+    web_rules.SETTING_PROXY_PORT: web_rules.DEFAULT_PROXY_PORT,
     **DEFAULT_PROMPTS,
 }
 

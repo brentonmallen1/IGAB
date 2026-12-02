@@ -18,7 +18,7 @@ from typing import Any
 
 from igab.ai.context import ToolInvocation
 from igab.ai.tools.context import ToolContext
-from igab.ai.tools.registry import ACTIONS_BY_NAME, BY_NAME, MEMORY_BY_NAME, ToolSpec
+from igab.ai.tools.registry import ACTIONS_BY_NAME, BY_NAME, MEMORY_BY_NAME, WEB_BY_NAME, ToolSpec
 
 logger = logging.getLogger(__name__)
 
@@ -74,6 +74,8 @@ def _spec(ctx: ToolContext | None, name: str) -> ToolSpec | None:
         spec = ACTIONS_BY_NAME.get(name)
     if spec is None and getattr(ctx, "memory", None) is not None:
         spec = MEMORY_BY_NAME.get(name)
+    if spec is None and getattr(ctx, "web", None) is not None:
+        spec = WEB_BY_NAME.get(name)
     return spec
 
 

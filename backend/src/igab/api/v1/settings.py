@@ -1,5 +1,6 @@
 import json
 import re
+from collections.abc import Callable
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -7,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from igab.ai import actions as action_rules
 from igab.ai import coach as coach_rules
 from igab.ai import memory as memory_rules
+from igab.ai import web as web_rules
 from igab.ai.context_window import CONTEXT_FLOOR
 from igab.api.route import CommitRoute
 from igab.api.v1.schemas.settings import SettingResponse, SettingUpdate
@@ -34,6 +36,10 @@ EDITABLE_KEYS = {
     memory_rules.SETTING_ENABLED,
     coach_rules.SETTING_ENABLED,
     coach_rules.SETTING_ON_LINKS,
+    web_rules.SETTING_ENABLED,
+    web_rules.SETTING_PROXY_ENABLED,
+    web_rules.SETTING_PROXY_HOST,
+    web_rules.SETTING_PROXY_PORT,
     "ai_activity_retention_days",
     "sync_log_retention_days",
     "simplefin_auto_relink",
@@ -98,7 +104,23 @@ _CHOICES: dict[str, tuple[str, ...]] = {
     memory_rules.SETTING_ENABLED: _ON_OFF,
     coach_rules.SETTING_ENABLED: _ON_OFF,
     coach_rules.SETTING_ON_LINKS: _ON_OFF,
+    web_rules.SETTING_ENABLED: _ON_OFF,
+    web_rules.SETTING_PROXY_ENABLED: _ON_OFF,
     **{action_rules.setting_key(kind): action_rules.MODES for kind in action_rules.KINDS},
+}
+
+
+#: Settings with a shape of their own: the test for it, and what to say when
+#: a value fails it.
+_FORMATS: dict[str, tuple[Callable[[str], bool], str]] = {
+    web_rules.SETTING_PROXY_HOST: (
+        lambda value: not value or web_rules.valid_proxy_host(value),
+        "a host name or address alone, with no http:// or port",
+    ),
+    web_rules.SETTING_PROXY_PORT: (
+        web_rules.valid_proxy_port,
+        "a port number between 1 and 65535",
+    ),
 }
 
 
@@ -136,6 +158,12 @@ def _validate_setting(key: str, value: str) -> None:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
                 detail=f"{key} must be one of: {', '.join(_CHOICES[key])}",
+            )
+    elif key in _FORMATS:
+        fits, wanted = _FORMATS[key]
+        if not fits(value):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=f"{key} must be {wanted}"
             )
     elif key == "backup_age_recipient":
         if value and not re.fullmatch(r"age1[0-9a-z]+", value):

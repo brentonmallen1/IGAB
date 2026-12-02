@@ -27,6 +27,7 @@ from igab.ai import actions as action_rules
 from igab.ai import chat as chat_engine
 from igab.ai import coach as coach_rules
 from igab.ai import memory as memory_rules
+from igab.ai import web as web_rules
 from igab.ai.context import AICallContext
 from igab.ai.context_window import result_char_budget
 from igab.ai.features import FEATURES
@@ -67,6 +68,7 @@ from igab.services.ai_memory import MemoryService, attach_memories, memory_enabl
 from igab.services.ai_memory import served as served_memory
 from igab.services.ai_service import AIService
 from igab.services.settings_service import SettingsService
+from igab.services.web_reader import WebReader, reader_for
 
 router = APIRouter(route_class=CommitRoute)
 
@@ -149,15 +151,27 @@ async def _chat_turns(
     return _turns(messages, writers, await _proposals(repo, conversation_id, messages)), writers
 
 
+@dataclass(frozen=True)
+class _Asker:
+    """Who is asking, as the prompt needs them: what they are called, how
+    direct they like the assistant to be about a purchase, and what has been
+    said to the assistant in the part of this chat still in play — what a
+    memory has to be made of, and the only place a readable link comes from."""
+
+    name: str
+    tone: str | None
+    said: list[str]
+
+
 async def _history(
     repo: AIChatRepository,
     conversation: AIConversation,
     asker: User,
     message: str,
     window: int,
-) -> tuple[HistoryPlan, str, str]:
+) -> tuple[HistoryPlan, str, _Asker]:
     """What of the chat the model is sent, who it is told it is talking to,
-    and what that person is called.
+    and that person as the prompt needs them.
 
     Sized to the window rather than counted: the newest messages that fit go
     verbatim, and what is older is folded into the running summary — sooner,
@@ -179,7 +193,8 @@ async def _history(
     household = {uid: name for uid, name in {**members, **writers}.items() if uid != asker.id}
     named = mentioned(message, list(household.values()))
     others = [name for uid, name in household.items() if uid in writers or name in named]
-    return plan, render_people(me, others, labelled=len(writers) > 1), me
+    who = _Asker(me, asker.coach_tone, [t.content for t in plan.keep if t.role == "user"])
+    return plan, render_people(me, others, labelled=len(writers) > 1), who
 
 
 async def _require_ai_enabled(settings: SettingsService) -> None:
@@ -259,17 +274,6 @@ async def _conversation_for(
     return conversation
 
 
-@dataclass(frozen=True)
-class _Asker:
-    """Who is asking, as the prompt needs them: what they are called, how
-    direct they like the assistant to be about a purchase, and what they have
-    said in the part of this chat still in play."""
-
-    name: str
-    tone: str | None
-    said: list[str]
-
-
 async def _coach(settings: SettingsService, asker: _Asker, modes: dict, remembers: bool) -> str:
     """The coaching paragraph, when this is a conversation in which a
     purchase is being weighed and coaching is switched on. Empty otherwise."""
@@ -293,9 +297,10 @@ async def _system_prompt(
     supports_tools: bool,
     people: str,
     asker: _Asker,
-) -> tuple[str, dict[str, action_rules.Mode], bool]:
-    """The system prompt, each kind of change's mode for this turn, and
-    whether the household's memory is on.
+) -> tuple[str, dict[str, action_rules.Mode], bool, WebReader | None]:
+    """The system prompt, each kind of change's mode for this turn, whether
+    the household's memory is on, and the reader for a link the person
+    pasted, when link reading is on and they have pasted one.
 
     Together because the second decides part of the first: the model is told
     about proposing changes only when the household allows some, and it is
@@ -319,13 +324,16 @@ async def _system_prompt(
         )
         # No tools at all: nothing can be proposed. What is remembered is
         # still shown; `_add_memory` leaves out the part about keeping more.
-        return system, dict.fromkeys(modes, "never"), await memory_enabled(ai.settings)
+        return system, dict.fromkeys(modes, "never"), await memory_enabled(ai.settings), None
     allowed = action_rules.render_actions(modes)
     remembers = await memory_enabled(ai.settings)
     # Last, so it is what the model has read most recently: how to conduct
     # this particular conversation, when it is one about buying something.
     coach = await _coach(ai.settings, asker, modes, remembers)
-    return system + ("\n\n" + allowed if allowed else "") + coach, modes, remembers
+    # Told of the link reader only on a turn that has one: see `reader_for`.
+    reader = await reader_for(ai.settings, asker.said)
+    links = "\n\n" + web_rules.render_web() if reader else ""
+    return system + ("\n\n" + allowed if allowed else "") + coach + links, modes, remembers, reader
 
 
 async def _add_memory(
@@ -361,6 +369,17 @@ async def _add_memory(
     if notes:
         system["content"] += "\n\n" + notes
     return [float(m.amount) for m in shown if m.amount is not None]
+
+
+async def _tool_context(
+    session: Any, budget_id: uuid.UUID, today: date, reader: WebReader | None
+) -> ToolContext:
+    """The turn's tools, with the means to read a pasted link when the turn
+    was given one — and only then, so the tool exists exactly where the
+    prompt says it does."""
+    tool_ctx = await build_tool_context(session, budget_id, today)
+    tool_ctx.web = reader
+    return tool_ctx
 
 
 async def _prepare_turn(
@@ -448,13 +467,8 @@ async def chat(
     quiet = await ai._never_think(client)
     timeout = float(await settings.get("ai_chat_timeout_s") or "120")
 
-    system, modes, remembers = await _system_prompt(
-        ai,
-        body,
-        page_context,
-        supports_tools,
-        people,
-        _Asker(asker, current_user.coach_tone, [t.content for t in plan.keep if t.role == "user"]),
+    system, modes, remembers, reader = await _system_prompt(
+        ai, body, page_context, supports_tools, people, asker
     )
 
     conversation_id, user_id = conversation.id, current_user.id
@@ -500,12 +514,12 @@ async def chat(
         try:
             # Its own session: the request's has been committed and handed back.
             async with AsyncSessionLocal() as stream_session:
-                tool_ctx = await build_tool_context(stream_session, budget_id, today)
+                tool_ctx = await _tool_context(stream_session, budget_id, today, reader)
                 given = await _prepare_turn(
                     messages[0],
                     tool_ctx,
                     result_max_chars,
-                    asker,
+                    asker.name,
                     ActionService(
                         stream_session,
                         budget_id=budget_id,
@@ -517,9 +531,7 @@ async def chat(
                         stream_session,
                         budget_id=budget_id,
                         user_id=user_id,
-                        # Their own messages in this chat: what a memory has
-                        # to be made of.
-                        said=[t.content for t in plan.keep if t.role == "user"],
+                        said=asker.said,
                     )
                     if remembers
                     else None,
@@ -545,6 +557,7 @@ async def chat(
                     # Offered only where the paragraph about what may be
                     # kept was written; see `_add_memory`.
                     memory=tool_ctx.memory is not None,
+                    web=reader is not None,
                 ):
                     # The reading and the verdict ride with the count, so
                     # the panel neither divides nor holds a threshold.
