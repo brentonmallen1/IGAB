@@ -13,6 +13,7 @@ function wish(over: Partial<Wish>): Wish {
     name: 'W',
     url: null,
     notes: null,
+    wait_reason: null,
     cost: 100,
     priority: 0,
     is_priority: false,

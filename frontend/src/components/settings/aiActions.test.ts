@@ -2,11 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { ACTION_KINDS, ACTION_MODE_LABELS } from './aiActions'
 
 describe('the wording for the permission settings', () => {
-  it('names the three kinds by their settings keys', () => {
+  it('names each kind by its settings key', () => {
     expect(ACTION_KINDS.map((k) => k.key)).toEqual([
       'ai_action_move_money',
       'ai_action_set_assigned',
       'ai_action_cover_overspending',
+      'ai_action_add_wish',
     ])
   })
 

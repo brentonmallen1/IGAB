@@ -34,7 +34,8 @@ export type RoadmapView = 'journey' | 'browse' | 'map'
  * The wishlist page moved out of the Guide, but its view preferences stay in
  * this store: moving them would orphan what people already have persisted
  * under the guide key, for no gain a user could see. */
-export type WishlistView = 'flat' | 'projects'
+/** `table` is every open wish as rows, to compare; the other two are cards. */
+export type WishlistView = 'flat' | 'projects' | 'table'
 export type WishlistSort = 'reach' | 'priority' | 'cost' | 'added' | 'name'
 
 interface GuideState {

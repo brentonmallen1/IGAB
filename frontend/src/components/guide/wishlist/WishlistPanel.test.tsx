@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { WishlistPanel } from './WishlistPanel'
@@ -44,6 +45,7 @@ function wish(over: Partial<Wish>): Wish {
     name: 'Bike',
     url: null,
     notes: null,
+    wait_reason: null,
     cost: 1800,
     priority: 0,
     is_priority: false,
@@ -141,6 +143,70 @@ describe('WishlistPanel', () => {
     renderPanel()
     expect(screen.getByText(/cooling off until/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Mark Bike done' })).toHaveClass('wish__done--quiet')
+  })
+
+  describe('as a table', () => {
+    const items = () => [
+      wish({ id: 'w1', name: 'Bike', priority: 0, is_priority: true }),
+      wish({ id: 'w2', name: 'Kayak', priority: 1, wait_reason: 'Until spring.' }),
+    ]
+
+    beforeEach(() => {
+      vi.mocked(wishlistApi.useWishlist).mockReturnValue({
+        data: payload({ items: items() }),
+        isLoading: false,
+      } as never)
+    })
+
+    it('is one of the views, and is remembered', async () => {
+      renderPanel()
+      expect(screen.queryByRole('table')).not.toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: 'Table' }))
+      expect(screen.getByRole('table')).toBeInTheDocument()
+      expect(useGuideStore.getState().wishlistView).toBe('table')
+    })
+
+    it('lists every open wish in one order, the pinned ones marked, not floated', () => {
+      useGuideStore.setState({ wishlistView: 'table' })
+      renderPanel()
+      const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1)
+      expect(rows).toHaveLength(2)
+      expect(within(rows[0]).getByLabelText('Top priority')).toBeInTheDocument()
+      // No strip above the table repeating the pinned wish as a card.
+      expect(screen.queryByRole('button', { name: 'Mark Bike done' })).not.toBeInTheDocument()
+    })
+
+    it('shows why each wish is waiting', () => {
+      useGuideStore.setState({ wishlistView: 'table' })
+      renderPanel()
+      expect(screen.getByRole('columnheader', { name: "Why I'm waiting" })).toBeInTheDocument()
+      expect(screen.getByText('Until spring.')).toBeInTheDocument()
+    })
+
+    it('opens the editor from a row', async () => {
+      useGuideStore.setState({ wishlistView: 'table' })
+      renderPanel()
+      await userEvent.click(screen.getByRole('button', { name: 'Kayak' }))
+      expect(await screen.findByLabelText('What')).toHaveValue('Kayak')
+    })
+
+    it('still searches', async () => {
+      useGuideStore.setState({ wishlistView: 'table' })
+      renderPanel()
+      await userEvent.type(screen.getByLabelText('Search the wishlist'), 'kay')
+      const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1)
+      expect(rows).toHaveLength(1)
+    })
+  })
+
+  it('says on the card why a wish is waiting', () => {
+    vi.mocked(wishlistApi.useWishlist).mockReturnValue({
+      data: payload({ items: [wish({ wait_reason: 'Until spring.' })] }),
+      isLoading: false,
+    } as never)
+    renderPanel()
+    expect(screen.getByText('Waiting because')).toBeInTheDocument()
+    expect(screen.getByText(/Until spring\./)).toBeInTheDocument()
   })
 
   it('the hero holds what is pinned — nothing more', () => {

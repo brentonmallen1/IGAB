@@ -55,6 +55,9 @@ export interface Wish {
   name: string
   url: string | null
   notes: string | null
+  /** Why it is being waited on, in the person's own words. Apart from notes:
+   *  notes describe the thing, this is the reason for the pause. */
+  wait_reason: string | null
   cost: number
   priority: number
   /** Pinned as a top priority — an explicit choice, capped at the served
@@ -165,6 +168,7 @@ export interface WishCreate {
   cost: number
   url?: string | null
   notes?: string | null
+  wait_reason?: string | null
   project_id?: string | null
   priority?: number | null
   cooling_days?: number | null
@@ -184,6 +188,7 @@ export interface WishUpdate {
   cost?: number
   url?: string | null
   notes?: string | null
+  wait_reason?: string | null
   project_id?: string | null
   priority?: number
   is_priority?: boolean

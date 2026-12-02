@@ -29,9 +29,23 @@ const TITLES: Record<string, (a: ChatAction, f: Formats) => string> = {
   move_money: (a, f) => `Move ${f.money(a.amount)}`,
   cover_overspending: (a, f) => `Cover ${a.to_name} with ${f.money(a.amount)}`,
   set_assigned: (a, f) => `Set ${a.to_name} to ${f.money(a.amount)}`,
+  add_wish: (a) => `Add “${a.to_name}” to the wishlist`,
 }
 
 function detail(action: ChatAction, f: Formats): string {
+  if (action.kind === 'add_wish') {
+    const days = action.cooling_days
+    const pause =
+      days === null || days === undefined
+        ? 'your usual cooling-off'
+        : days === 0
+          ? 'no cooling-off'
+          : `${days}-day cooling-off`
+    // A wish with no price yet says so rather than showing $0.00 as a cost.
+    const cost = action.amount > 0 ? f.money(action.amount) : 'no price yet'
+    const why = action.note ? `“${action.note}”` : null
+    return [cost, pause, why].filter(Boolean).join(' · ')
+  }
   const when = f.month(action.month)
   if (action.kind === 'set_assigned') {
     const was = action.previous === null ? '' : `Assigned is ${f.money(action.previous)} now · `

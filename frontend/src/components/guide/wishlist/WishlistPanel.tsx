@@ -10,7 +10,7 @@ import {
   Settings2,
 } from 'lucide-react'
 import { useAppStore } from '../../../stores/appStore'
-import { useGuideStore, type WishlistSort } from '../../../stores/guideStore'
+import { useGuideStore, type WishlistSort, type WishlistView } from '../../../stores/guideStore'
 import { useGuideOverview } from '../../../api/guide'
 import {
   useDeleteProject,
@@ -32,6 +32,7 @@ import { moveItem } from '../../../utils/listOrder'
 import { Collapsible } from '../../common/Collapsible/Collapsible'
 import { Surface } from '../../common/Surface'
 import { WishCard } from './WishCard'
+import { WishTable } from './WishTable'
 import { WishForm } from './WishForm'
 import { ProjectForm } from './ProjectForm'
 import { WishlistProjectSection } from './WishlistProjectSection'
@@ -42,6 +43,12 @@ import { GuideDialog } from '../GuideDialog'
 import { FUN_NOTE, impactLabel, stillWantedLine } from './wishlistCopy'
 import { filterWishes, groupByProject, sortWishes, splitHero, splitProjects } from './wishlistView'
 import './Wishlist.css'
+
+const VIEW_LABELS: Record<WishlistView, string> = {
+  flat: 'Flat',
+  projects: 'Projects',
+  table: 'Table',
+}
 
 const SORTS: { id: WishlistSort; label: string }[] = [
   { id: 'reach', label: 'Soonest' },
@@ -330,7 +337,9 @@ export function WishlistPanel() {
         </div>
       </header>
 
-      {hero.length > 0 && (
+      {/* A table keeps every wish in one order and marks the pinned ones, so
+          the strip that floats them above the cards has nothing to add. */}
+      {view !== 'table' && hero.length > 0 && (
         <section className="guide-wishlist__hero-section">
           <h3 className="guide-wishlist__hero-title">
             <button
@@ -380,7 +389,7 @@ export function WishlistPanel() {
             </select>
           </label>
           <div className="guide-viewswitch" role="group" aria-label="Wishlist view">
-            {(['flat', 'projects'] as const).map((v) => (
+            {(['flat', 'projects', 'table'] as const).map((v) => (
               <button
                 key={v}
                 type="button"
@@ -388,7 +397,7 @@ export function WishlistPanel() {
                 aria-pressed={view === v}
                 onClick={() => setView(v)}
               >
-                {v === 'flat' ? 'Flat' : 'Projects'}
+                {VIEW_LABELS[v]}
               </button>
             ))}
           </div>
@@ -421,6 +430,8 @@ export function WishlistPanel() {
             </p>
           ) : filtered.length === 0 ? (
             <p className="guide-wishlist__empty">Nothing matches "{query.trim()}".</p>
+          ) : view === 'table' ? (
+            <WishTable wishes={filtered} projects={data.projects} onEdit={setEditing} />
           ) : rest.length === 0 ? (
             <p className="guide-wishlist__empty">
               Everything on the list sits in your top priorities above.

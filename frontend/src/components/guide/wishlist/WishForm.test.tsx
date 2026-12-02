@@ -38,6 +38,7 @@ function wish(funding: Partial<WishFunding>, over: Partial<Wish> = {}): Wish {
     name: 'Canoe',
     url: null,
     notes: null,
+    wait_reason: null,
     cost: 900,
     priority: 0,
     is_priority: false,
@@ -177,6 +178,7 @@ describe('WishForm', () => {
     const notes = screen.getByLabelText('Notes (optional)')
     await userEvent.clear(notes)
     await userEvent.type(notes, 'the tandem')
+    await userEvent.type(screen.getByLabelText("Why I'm waiting (optional)"), 'Until spring.')
     const cooling = screen.getByLabelText(/Cooling off until/)
     await userEvent.clear(cooling)
     // fireEvent for the date value: typing into a date input is flaky in jsdom
@@ -190,6 +192,7 @@ describe('WishForm', () => {
       cost: 1200,
       url: 'https://new.example/kayak',
       notes: 'the tandem',
+      wait_reason: 'Until spring.',
       project_id: 'Cabin',
       cooling_until: '2026-10-01',
       funding: { mode: 'none', category_id: null },
@@ -274,6 +277,7 @@ describe('WishForm with a server-shaped wish', () => {
       cost: 900,
       url: null,
       notes: null,
+      wait_reason: null,
       project_id: null,
       cooling_until: '2026-10-01',
       funding: { mode: 'none', category_id: null },

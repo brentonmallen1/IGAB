@@ -20,6 +20,7 @@ const served = (over: Record<string, string> = {}) =>
     ai_action_move_money: 'ask',
     ai_action_set_assigned: 'ask',
     ai_action_cover_overspending: 'ask',
+    ai_action_add_wish: 'ask',
     ...over,
   }).map(([key, value]) => ({ key, value }))
 
@@ -46,7 +47,7 @@ describe('AIActionSettings', () => {
     settings.value = served()
     render(<AIActionSettings />)
     const selects = screen.getAllByRole('combobox')
-    expect(selects).toHaveLength(3)
+    expect(selects).toHaveLength(4)
     for (const select of selects) expect(select).toHaveValue('ask')
     expect(screen.queryByRole('note')).not.toBeInTheDocument()
   })

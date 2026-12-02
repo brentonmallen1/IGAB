@@ -64,6 +64,7 @@ export function WishForm({
   const [cost, setCost] = useState(wish ? String(wish.cost) : '')
   const [url, setUrl] = useState(wish?.url ?? '')
   const [notes, setNotes] = useState(wish?.notes ?? '')
+  const [waitReason, setWaitReason] = useState(wish?.wait_reason ?? '')
   const [projectId, setProjectId] = useState<string>(wish?.project_id ?? '')
   // Both spellings of the cooling-off, kept in step. Days count from the day
   // the wish was ADDED — so an edit shows the days its stored date already
@@ -169,6 +170,7 @@ export function WishForm({
           cost: parsedCost,
           url: url.trim() || null,
           notes: notes.trim() || null,
+          wait_reason: waitReason.trim() || null,
           project_id: projectId || null,
           ...cooling,
           // Sent even for a wish that keeps its envelope: the server treats
@@ -191,6 +193,7 @@ export function WishForm({
           cost: parsedCost,
           url: url.trim() || null,
           notes: notes.trim() || null,
+          wait_reason: waitReason.trim() || null,
           project_id: projectId || null,
           cooling_days: days.days,
           client_today: today(),
@@ -382,6 +385,18 @@ export function WishForm({
         <label className="tool__field">
           <span>Link (optional)</span>
           <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://" />
+        </label>
+        <label className="tool__field">
+          <span>Why I'm waiting (optional)</span>
+          {/* Its own field, not a line in the notes: it is what gets read
+              back when the urge returns, by you and by the assistant. */}
+          <textarea
+            value={waitReason}
+            onChange={(e) => setWaitReason(e.target.value)}
+            rows={2}
+            maxLength={500}
+            placeholder="What would make this worth it? What are you waiting to find out?"
+          />
         </label>
         <label className="tool__field">
           <span>Notes (optional)</span>

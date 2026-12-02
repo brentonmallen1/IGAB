@@ -32,6 +32,11 @@ export const ACTION_KINDS: ActionKind[] = [
     label: 'Cover an overspent envelope',
     desc: 'With exactly what it is over by.',
   },
+  {
+    key: 'ai_action_add_wish',
+    label: 'Add to the wishlist',
+    desc: 'With a cooling-off period, instead of buying now.',
+  },
 ]
 
 /** What each mode is called. A mode the server sends that is not listed here

@@ -55,7 +55,7 @@ export interface ChatMessage {
  */
 export interface ChatAction {
   id: string
-  /** move_money | set_assigned | cover_overspending. */
+  /** move_money | set_assigned | cover_overspending | add_wish. */
   kind: string
   /** pending | applied | cancelled | failed. */
   status: string
@@ -68,6 +68,10 @@ export interface ChatAction {
   to_name: string | null
   /** For a new assigned amount: what it was. */
   previous: number | null
+  /** For a new wish: its cooling-off in days (null = the household's usual)
+   *  and the reason given for waiting. Absent on other kinds. */
+  cooling_days?: number | null
+  note?: string | null
   error: string | null
   /** The change-log batch to undo, once applied. */
   batch_id: string | null
