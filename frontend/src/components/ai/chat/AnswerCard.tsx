@@ -20,6 +20,9 @@ export interface AnswerCardProps {
   grounding: Grounding | null
   /** The answer is still arriving. */
   live?: boolean
+  /** What it is doing before the first word, when that is not the usual
+   *  thinking or reading — summarising older messages, say. */
+  working?: string | null
   /** Drawn under the body: the failure and its retry. */
   children?: ReactNode
 }
@@ -43,6 +46,7 @@ export function AnswerCard({
   tools,
   grounding,
   live = false,
+  working = null,
   children,
 }: AnswerCardProps) {
   const collapsed = useUIStore((s) => s.collapsedAnswers.has(id))
@@ -108,7 +112,7 @@ export function AnswerCard({
         )}
         {live && !content && (
           <div className="answer__working">
-            {tools.length > 0 ? 'Reading your budget…' : 'Thinking…'}
+            {working ?? (tools.length > 0 ? 'Reading your budget…' : 'Thinking…')}
           </div>
         )}
         {children}

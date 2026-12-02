@@ -269,7 +269,11 @@ async def chat(
                 ):
                     # The window rides with the count, so the panel divides
                     # two served numbers and holds no figure of its own.
-                    extra = {"window": window} if event.type == "usage" else {}
+                    extra = (
+                        {"window": window, "context_tokens": _context_tokens(outcome)}
+                        if event.type == "usage"
+                        else {}
+                    )
                     yield _sse(event.type, {**event.data, **extra})
 
             # The normal path, where awaiting and yielding both still work.

@@ -118,7 +118,10 @@ function ConversationDetail({
   if (!data) return null
   return (
     <div className="ai-chat__detail">
-      <ChatTranscript messages={data.messages} />
+      <ChatTranscript
+        messages={data.messages}
+        summarisedThrough={data.summarised_through_message_id}
+      />
     </div>
   )
 }

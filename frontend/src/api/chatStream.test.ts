@@ -25,6 +25,33 @@ describe('parseFrame', () => {
     ).toMatchObject({ model: 'gemma4:test' })
   })
 
+  it('reads the fill reading and its window off a usage frame', () => {
+    expect(
+      parseFrame(
+        'event: usage\ndata: {"prompt_tokens":3000,"eval_tokens":96,"context_tokens":3096,"window":4096}'
+      )
+    ).toEqual({
+      type: 'usage',
+      prompt_tokens: 3000,
+      eval_tokens: 96,
+      context_tokens: 3096,
+      window: 4096,
+    })
+    // An older server sends neither; the meter then has nothing to show.
+    expect(parseFrame('event: usage\ndata: {"prompt_tokens":1,"eval_tokens":1}')).toMatchObject({
+      context_tokens: null,
+      window: null,
+    })
+  })
+
+  it('reads the summarising pair', () => {
+    expect(parseFrame('event: summarising\ndata: {}')).toEqual({ type: 'summarising' })
+    expect(parseFrame('event: summarised\ndata: {"ok":false}')).toEqual({
+      type: 'summarised',
+      ok: false,
+    })
+  })
+
   it('reads the thinking time, and a prose retraction', () => {
     expect(parseFrame('event: thought\ndata: {"ms":6200}')).toEqual({ type: 'thought', ms: 6200 })
     expect(parseFrame('event: thought\ndata: {}')).toEqual({ type: 'thought', ms: 0 })
@@ -55,6 +82,8 @@ describe('parseFrame', () => {
       type: 'usage',
       prompt_tokens: 10,
       eval_tokens: 4,
+      context_tokens: null,
+      window: null,
     })
     expect(parseFrame('event: done\ndata: {"message_id":"m1"}')).toEqual({
       type: 'done',

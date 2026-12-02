@@ -21,6 +21,7 @@ const turn = vi.hoisted(() => ({
     model: null,
     tools: [],
     usage: null,
+    summarising: false,
     grounding: null,
     error: null,
     toolsAvailable: true,
@@ -33,8 +34,15 @@ vi.mock('./useChatStream', () => ({
 }))
 
 const conversation = vi.hoisted(() => ({ value: undefined as unknown }))
+const summarise = vi.hoisted(() => ({
+  mutate: vi.fn(),
+  isPending: false,
+  isError: false,
+  error: null as unknown,
+}))
 vi.mock('../../../api/aiChat', () => ({
   useConversation: () => ({ data: conversation.value }),
+  useSummariseConversation: () => summarise,
 }))
 vi.mock('../../../api/ai', () => ({
   useAIStatus: () => ({ data: { enabled: true, chat_model: 'gemma4:test' } }),
@@ -71,6 +79,10 @@ function ask(text = 'Why is Groceries overspent?') {
 beforeEach(() => {
   mobile.value = false
   send.mockReset()
+  summarise.mutate.mockReset()
+  summarise.isPending = false
+  summarise.isError = false
+  summarise.error = null
   conversation.value = undefined
   useUIStore.setState({
     chatTabs: [{ ...TAB }],
@@ -174,5 +186,117 @@ describe('ChatThread: telling the chat list it is answering', () => {
     unmount()
     expect(useUIStore.getState().chatTabsAnswering.has('t1')).toBe(false)
     turn.value = { ...turn.value, question: '', streaming: false }
+  })
+})
+
+describe('ChatThread: how full the chat is', () => {
+  const stored = (tokens: number | null) => ({
+    id: 'c1',
+    title: 't',
+    model: null,
+    context_tokens: tokens,
+    context_window: tokens === null ? null : 1000,
+    nearly_full_at: 0.8,
+    summarised_through_message_id: null,
+    messages: [],
+  })
+
+  beforeEach(() => {
+    useUIStore.setState({ chatTabs: [{ ...TAB, conversationId: 'c1' }] })
+  })
+
+  it('has no meter for a chat nothing has measured', () => {
+    conversation.value = stored(null)
+    thread()
+    expect(screen.queryByRole('img', { name: /This chat is/ })).not.toBeInTheDocument()
+  })
+
+  it('shows the stored reading, quietly, while there is room', () => {
+    conversation.value = stored(180)
+    thread()
+    expect(screen.getByRole('img', { name: 'This chat is 18% full' })).toBeInTheDocument()
+    expect(screen.queryByText(/nearly full/)).not.toBeInTheDocument()
+  })
+
+  it('says so once it is nearly full, and offers both ways out', () => {
+    conversation.value = stored(860)
+    thread()
+    expect(screen.getByRole('status')).toHaveTextContent('This chat is nearly full')
+    fireEvent.click(screen.getByRole('button', { name: 'Summarise now' }))
+    expect(summarise.mutate).toHaveBeenCalledWith('c1')
+    fireEvent.click(screen.getByRole('button', { name: 'Start a new chat' }))
+    expect(useUIStore.getState().chatTabs).toHaveLength(2)
+  })
+
+  it("shows the server's reason when summarising fails", () => {
+    conversation.value = stored(860)
+    summarise.isError = true
+    summarise.error = { response: { data: { detail: 'The model could not summarise this chat.' } } }
+    thread()
+    expect(screen.getByText('The model could not summarise this chat.')).toBeInTheDocument()
+  })
+
+  it('uses the answer that just arrived until it has landed', () => {
+    conversation.value = stored(180)
+    turn.value = {
+      ...turn.value,
+      question: 'q',
+      usage: { prompt: 500, eval: 40, contextTokens: 540, window: 1000 },
+    }
+    thread()
+    expect(screen.getByRole('img', { name: 'This chat is 54% full' })).toBeInTheDocument()
+    turn.value = { ...turn.value, question: '', usage: null }
+  })
+
+  it('on a phone, flags the options button and keeps the meter inside', () => {
+    mobile.value = true
+    conversation.value = stored(860)
+    thread()
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Chat options. This chat is nearly full.' }))
+    expect(screen.getByRole('img', { name: 'This chat is 86% full' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Summarise now' }))
+    expect(summarise.mutate).toHaveBeenCalledWith('c1')
+  })
+})
+
+describe('ChatThread: where the summary starts', () => {
+  it('draws a divider after the last summarised message, and keeps them all', () => {
+    useUIStore.setState({ chatTabs: [{ ...TAB, conversationId: 'c1' }] })
+    const message = (id: string, role: string, content: string) => ({
+      id,
+      role,
+      content,
+      thinking: null,
+      thinking_ms: null,
+      tool_calls: null,
+      grounding: null,
+      created_at: '2026-11-28T10:00:00Z',
+      ai_call_id: null,
+    })
+    conversation.value = {
+      id: 'c1',
+      title: 't',
+      model: null,
+      context_tokens: 300,
+      context_window: 1000,
+      nearly_full_at: 0.8,
+      summarised_through_message_id: 'a1',
+      messages: [
+        message('u1', 'user', 'first?'),
+        message('a1', 'assistant', 'One.'),
+        message('u2', 'user', 'second?'),
+        message('a2', 'assistant', 'Two.'),
+      ],
+    }
+    thread()
+    const divider = screen.getByRole('separator')
+    expect(divider).toHaveTextContent('works from a summary of everything above')
+    expect(screen.getByText('first?')).toBeInTheDocument()
+    // After the first answer, before the second question.
+    const order = (a: Element, b: Element) =>
+      a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING
+    expect(order(screen.getByText('One.'), divider)).toBeTruthy()
+    expect(order(divider, screen.getByText('second?'))).toBeTruthy()
   })
 })

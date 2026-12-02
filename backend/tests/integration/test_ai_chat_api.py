@@ -694,7 +694,12 @@ class TestHowFullTheChatIs:
         TestTheStreamsOwnSession._own_session(monkeypatch, db_session)
         response = await api_client.post(f"/api/v1/{budget.id}/ai/chat", json={"message": "hi"})
         events = dict(_events(response.text))
-        assert events["usage"] == {"prompt_tokens": 3000, "eval_tokens": 96, "window": 4096}
+        assert events["usage"] == {
+            "prompt_tokens": 3000,
+            "eval_tokens": 96,
+            "window": 4096,
+            "context_tokens": 3096,
+        }
         cid = events["start"]["conversation_id"]
 
         detail = (await api_client.get(f"/api/v1/{budget.id}/ai/conversations/{cid}")).json()

@@ -46,7 +46,18 @@ export type ChatStreamEvent =
   | { type: 'retract' }
   | { type: 'tool_call'; name: string; arguments: Record<string, unknown> }
   | { type: 'tool_result'; result: ToolCallEvent }
-  | { type: 'usage'; prompt_tokens: number | null; eval_tokens: number | null }
+  | {
+      type: 'usage'
+      prompt_tokens: number | null
+      eval_tokens: number | null
+      /** What the whole round trip cost, by the model's count, and the
+       *  window it ran in: the two numbers the fill meter divides. */
+      context_tokens: number | null
+      window: number | null
+    }
+  /** Older messages are being folded into a summary before the answer. */
+  | { type: 'summarising' }
+  | { type: 'summarised'; ok: boolean }
   | { type: 'grounding'; grounding: Grounding }
   | { type: 'error'; message: string }
   | { type: 'done'; message_id: string | null }
@@ -161,7 +172,11 @@ const PARSERS: Record<string, (d: Record<string, unknown>) => ChatStreamEvent> =
     type: 'usage',
     prompt_tokens: (d.prompt_tokens as number | null) ?? null,
     eval_tokens: (d.eval_tokens as number | null) ?? null,
+    context_tokens: (d.context_tokens as number | null) ?? null,
+    window: (d.window as number | null) ?? null,
   }),
+  summarising: () => ({ type: 'summarising' }),
+  summarised: (d) => ({ type: 'summarised', ok: Boolean(d.ok) }),
   grounding: (d) => ({ type: 'grounding', grounding: d as unknown as Grounding }),
   error: (d) => ({ type: 'error', message: String(d.message ?? 'Something went wrong.') }),
   done: (d) => ({ type: 'done', message_id: (d.message_id as string | null) ?? null }),

@@ -183,3 +183,25 @@
   flex-shrink: 0;
   margin-top: 1px;
 }
+
+/* ── where the summary starts ───────────────────────────────────────── */
+
+/* A rule with a label in it. Everything above is still readable; this only
+   says the assistant now works from a summary of it. */
+.chat-divider {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+  font-size: 11px;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.chat-divider::before,
+.chat-divider::after {
+  content: "";
+  flex: 1;
+  min-width: var(--spacing-md);
+  height: 1px;
+  background-color: var(--edge-strong);
+}

@@ -10,6 +10,13 @@ export interface Conversation {
   message_count: number
   /** The model this chat picked for itself; null follows the default. */
   model: string | null
+  /** The model's token count for the last round trip, and the window it ran
+   *  in. Null until an answer has been measured. See chatFill.ts. */
+  context_tokens: number | null
+  context_window: number | null
+  /** The share of the window at which the chat counts as nearly full. The
+   *  server's number (`ai/history.py`), never restated here. */
+  nearly_full_at: number
 }
 
 export interface ChatMessage {
@@ -44,7 +51,10 @@ export interface ToolTraceEntry {
   error: string | null
 }
 
-export interface ConversationDetail extends Conversation {
+export interface ConversationDetail extends Omit<Conversation, 'message_count'> {
+  /** The last message the running summary covers; everything up to it
+   *  reaches the model as a summary. All the messages are still listed. */
+  summarised_through_message_id: string | null
   messages: ChatMessage[]
 }
 
@@ -146,6 +156,25 @@ export function usePurgeCallPayloads(budgetId: string | null) {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: [ROOT.aiCalls] })
       qc.invalidateQueries({ queryKey: [ROOT.aiCall] })
+    },
+  })
+}
+
+/** Summarise everything but the last exchange now, instead of waiting for the
+ *  chat to fill. */
+export function useSummariseConversation(budgetId: string | null) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (conversationId: string) => {
+      const { data } = await apiClient.post<ConversationDetail>(
+        `/${budgetId}/ai/conversations/${conversationId}/summarise`
+      )
+      return data
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: [ROOT.aiConversations] })
+      qc.invalidateQueries({ queryKey: [ROOT.aiConversation] })
+      qc.invalidateQueries({ queryKey: [ROOT.aiCalls] })
     },
   })
 }
