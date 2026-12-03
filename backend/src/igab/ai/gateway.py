@@ -18,7 +18,7 @@ live.
 import json
 import time
 
-from igab.ai import call_log
+from igab.ai import call_log, keep_alive
 from igab.ai.context import (
     STATUS_CANCELLED,
     STATUS_ERROR,
@@ -62,8 +62,10 @@ class AIGateway:
         return await self.settings.get("ollama_model") or DEFAULT_MODEL
 
     async def client(self, *, model: str | None = None) -> OllamaClient:
-        """A client for `model`, or the configured default."""
-        return OllamaClient(await self.host(), model or await self.model())
+        """A client for `model`, or the configured default, asking Ollama to
+        keep the model loaded for as long as the household chose."""
+        keep = keep_alive.request_value(await self.settings.get(keep_alive.SETTING))
+        return OllamaClient(await self.host(), model or await self.model(), keep_alive=keep)
 
     async def complete(
         self,

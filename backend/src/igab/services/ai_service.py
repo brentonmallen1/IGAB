@@ -209,9 +209,7 @@ class AIService:
         self.turned = 0
 
     async def _client(self) -> OllamaClient:
-        host = await self.settings.get("ollama_host") or "http://localhost:11434"
-        model = await self.settings.get("ollama_model") or "llama3.2"
-        return OllamaClient(host, model)
+        return await self.gateway.client()
 
     async def _resolve_vision_model(self) -> tuple[str, bool]:
         """The model receipt scans will use, and whether the vision override
@@ -222,14 +220,13 @@ class AIService:
         override = await self.settings.get("ollama_vision_model")
         if override:
             return override, True
-        return await self.settings.get("ollama_model") or "llama3.2", False
+        return await self.gateway.model(), False
 
     async def _vision_client(self) -> OllamaClient:
         """Client for vision tasks: the vision-model override when set,
         otherwise the primary model."""
-        host = await self.settings.get("ollama_host") or "http://localhost:11434"
         model, _ = await self._resolve_vision_model()
-        return OllamaClient(host, model)
+        return await self.gateway.client(model=model)
 
     async def _capabilities(self, client: OllamaClient) -> list[str] | None:
         """Model capabilities via /api/show, cached briefly. None means the
@@ -264,7 +261,7 @@ class AIService:
         override = await self.settings.get("ollama_chat_model")
         if override:
             return override, True
-        return await self.settings.get("ollama_model") or "llama3.2", False
+        return await self.gateway.model(), False
 
     async def context_window(self, client: OllamaClient) -> tuple[int, int | None]:
         """(num_ctx to request, the model's own maximum or None).
@@ -443,7 +440,7 @@ class AIService:
             if not entry["name"]:
                 return
             async with sem:
-                client = OllamaClient(host, entry["name"])
+                client = await self.gateway.client(model=entry["name"])
                 caps = await self._capabilities(client)
                 entry["context_length"] = await self._context_length(client)
             # None = the server didn't report capabilities; keep the tags

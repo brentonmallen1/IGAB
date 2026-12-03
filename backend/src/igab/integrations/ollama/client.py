@@ -127,15 +127,23 @@ class _StreamedReply:
 
 
 class OllamaClient:
-    def __init__(self, host: str, model: str) -> None:
+    def __init__(self, host: str, model: str, keep_alive: str | int | None = None) -> None:
         self.host = host.rstrip("/")
         self.model = model
+        #: Sent as Ollama's `keep_alive` on every call that runs the model, so
+        #: it stays loaded between questions (igab.ai.keep_alive). None leaves
+        #: Ollama's own five minutes.
+        self.keep_alive = keep_alive
         # Metadata of the last /api/generate response — thinking text,
         # done_reason and token counts. Kept so a parse failure can be
         # diagnosed: a thinking model may put its JSON in "thinking" and leave
         # "response" empty, which otherwise looks like the model returned
         # nothing. The counts are what the call log reports as tokens.
         self.last_meta: dict | None = None
+
+    def _keep(self, payload: dict) -> None:
+        if self.keep_alive is not None:
+            payload["keep_alive"] = self.keep_alive
 
     async def generate(
         self,
@@ -171,6 +179,7 @@ class OllamaClient:
         stop generating.
         """
         payload: dict = {"model": self.model, "prompt": prompt, "stream": True}
+        self._keep(payload)
         if system:
             payload["system"] = system
         if images:
@@ -222,6 +231,7 @@ class OllamaClient:
         ``timeout`` bounds the wait for the next piece, not the whole reply.
         """
         payload: dict = {"model": self.model, "messages": messages, "stream": True}
+        self._keep(payload)
         if tools:
             payload["tools"] = tools
         if think is not None:
