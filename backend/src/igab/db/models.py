@@ -62,6 +62,9 @@ class User(Base):
     #: people can want to be spoken to differently about the same budget.
     #: Null is the default tone.
     coach_tone: Mapped[str | None] = mapped_column(String(16))
+    #: How the assistant sounds to them (`ai/voice.py`); null is the
+    #: household's voice.
+    assistant_voice: Mapped[str | None] = mapped_column(String(16))
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     # Gates user management and global-surface writes (settings, backups).
     # sync_admin keeps the ADMIN_EMAIL user flagged at every boot.

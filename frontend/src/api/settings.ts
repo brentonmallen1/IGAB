@@ -46,6 +46,9 @@ export function useUpdateSetting() {
       // model) and caches for 5 minutes — a model change must show up in the
       // "receipts are scanned by" line immediately, not five minutes later.
       qc.invalidateQueries({ queryKey: [ROOT.aiStatus] })
+      // /auth/me serves the voice in force, which is the household's for
+      // anyone who has not picked their own.
+      qc.invalidateQueries({ queryKey: [ROOT.currentUser] })
     },
   })
 }
