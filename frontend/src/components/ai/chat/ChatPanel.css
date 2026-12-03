@@ -17,6 +17,21 @@
      every frame. The panel opens at its width, as the inspector does. */
 }
 
+/* Floating over the page, inset from its edges, under the header so the
+   header's own buttons stay reachable. Non-modal: the page behind it is
+   still the page, so it sits on the floating-bar layer, not an overlay's. */
+.chat-panel--floating {
+  position: fixed;
+  top: calc(var(--header-height) + var(--spacing-sm));
+  right: var(--spacing-sm);
+  bottom: var(--spacing-sm);
+  z-index: var(--z-float);
+  max-width: calc(100vw - 2 * var(--spacing-sm));
+  border: 1px solid var(--edge-strong);
+  border-radius: var(--border-radius-lg);
+  box-shadow: var(--shadow-lg);
+}
+
 .chat-panel__resize {
   position: absolute;
   inset-block: 0;
@@ -337,6 +352,41 @@
   flex-direction: column;
   flex: 1;
   min-height: 0;
+}
+
+/* The scroller and what floats over its foot. */
+.chat-thread__view {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Back to the newest message, when the view has been scrolled away from it.
+   Over the foot of the conversation. */
+.chat-thread__latest {
+  position: absolute;
+  left: 50%;
+  bottom: var(--spacing-sm);
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 14px;
+  border: 1px solid var(--edge-strong);
+  background: var(--surface-overlay);
+  color: var(--text-primary);
+  font-size: 12px;
+  box-shadow: var(--shadow-lg);
+  cursor: pointer;
+}
+
+.chat-thread__latest:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
 }
 
 .chat-thread[hidden] {

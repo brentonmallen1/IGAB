@@ -4,15 +4,26 @@ import { useCurrentUser } from '../../../api/auth'
 import { apiErrorMessage } from '../../../api/client'
 import { AnswerCard } from './AnswerCard'
 import { askerLabel } from './chatPeople'
+import { MessageActions } from './MessageActions'
 import './ChatTranscript.css'
 
 /** What was asked. Plain text on the right, so the answers are the only
  *  boxes. `who` is the asker's name when it was not you. */
-export function UserMessage({ children, who = 'You' }: { children: string; who?: string }) {
+export function UserMessage({
+  children,
+  who = 'You',
+  onEdit,
+}: {
+  children: string
+  who?: string
+  /** Put this question back in the composer, where one is being typed. */
+  onEdit?: () => void
+}) {
   return (
     <div className="chat-msg chat-msg--user">
       <span className="chat-msg__who">{who}</span>
       <div className="chat-msg__body">{children}</div>
+      <MessageActions text={children} onEdit={onEdit} />
     </div>
   )
 }
@@ -48,19 +59,44 @@ export function ChatTranscript({
   messages,
   summarisedThrough = null,
   summary = null,
+  onEditQuestion,
+  onAskAgain,
 }: {
   messages: ChatMessage[]
+  /** In the panel: put a question back in the box. Absent in AI Activity. */
+  onEditQuestion?: (question: string) => void
+  /** In the panel: ask the latest answer's question again. */
+  onAskAgain?: (question: string) => void
   /** The last message the running summary covers, when there is one. */
   summarisedThrough?: string | null
   /** That summary, to show on request. */
   summary?: string | null
 }) {
   const meId = useCurrentUser().data?.id
+  const lastAnswer = [...messages].reverse().find((m) => m.role === 'assistant')
+  // The question the latest answer was to: the last one asked before it.
+  const lastQuestion = lastAnswer
+    ? [...messages.slice(0, messages.indexOf(lastAnswer))].reverse().find((m) => m.role === 'user')
+        ?.content
+    : undefined
   return (
     <>
       {messages.map((message) => (
         <Fragment key={message.id}>
-          <Message message={message} meId={meId} />
+          <Message
+            message={message}
+            meId={meId}
+            onEdit={
+              onEditQuestion && message.role === 'user'
+                ? () => onEditQuestion(message.content)
+                : undefined
+            }
+            onAskAgain={
+              onAskAgain && message === lastAnswer && lastQuestion
+                ? () => onAskAgain(lastQuestion)
+                : undefined
+            }
+          />
           {/* Everything above this line is still here to read; the assistant
               now works from a summary of it. Saying where that starts is what
               makes "it forgot what I said earlier" explicable. */}
@@ -103,7 +139,17 @@ function SummaryDivider({ summary }: { summary: string | null }) {
   )
 }
 
-function Message({ message, meId }: { message: ChatMessage; meId: string | undefined }) {
+function Message({
+  message,
+  meId,
+  onEdit,
+  onAskAgain,
+}: {
+  message: ChatMessage
+  meId: string | undefined
+  onEdit?: () => void
+  onAskAgain?: () => void
+}) {
   return (
     <>
       {message.role === 'assistant' ? (
@@ -115,6 +161,7 @@ function Message({ message, meId }: { message: ChatMessage; meId: string | undef
           grounding={message.grounding}
           actions={message.actions ?? []}
           memories={message.memories ?? []}
+          onAskAgain={onAskAgain}
           tools={(message.tool_calls ?? []).map((t) => ({
             name: t.name,
             arguments: t.arguments,
@@ -128,7 +175,9 @@ function Message({ message, meId }: { message: ChatMessage; meId: string | undef
         />
       ) : (
         message.role === 'user' && (
-          <UserMessage who={askerLabel(message, meId)}>{message.content}</UserMessage>
+          <UserMessage who={askerLabel(message, meId)} onEdit={onEdit}>
+            {message.content}
+          </UserMessage>
         )
       )}
     </>

@@ -1,4 +1,4 @@
-import { MessageSquarePlus, X } from 'lucide-react'
+import { MessageSquarePlus, PanelRight, PanelRightDashed, X } from 'lucide-react'
 import { BottomSheet } from '../../common/BottomSheet/BottomSheet'
 import { useIsMobile } from '../../../hooks/useMediaQuery'
 import { useAppStore } from '../../../stores/appStore'
@@ -11,11 +11,12 @@ import { useChatPanelResize } from './useChatPanelResize'
 import './ChatPanel.css'
 
 /**
- * The assistant, beside the page rather than over it.
+ * The assistant: floating over the page by default, or docked beside it.
  *
- * In-flow rather than a floating drawer on purpose: the questions worth asking
- * here are about the figures on screen, and a panel that covers the register
- * hides the thing being discussed.
+ * Floating keeps the page its full width and reads as the assistant rather
+ * than a fourth column. Docking is one button away for when the figures being
+ * asked about must stay in view: a panel that covers the register hides the
+ * thing being discussed, which is why docked was once the only way.
  *
  * Several chats can be open at once. Each keeps its own thread mounted, so
  * an answer keeps arriving in one while you ask something else in another;
@@ -29,6 +30,8 @@ export function ChatPanel() {
   const tabs = useUIStore((s) => s.chatTabs)
   const activeKey = useUIStore((s) => s.activeChatTab)
   const newTab = useUIStore((s) => s.newChatTab)
+  const docked = useUIStore((s) => s.chatPanelDocked)
+  const setDocked = useUIStore((s) => s.setChatPanelDocked)
   const { data: status } = useAIStatus()
   const { handleProps } = useChatPanelResize()
   const isMobile = useIsMobile()
@@ -50,6 +53,18 @@ export function ChatPanel() {
         >
           <MessageSquarePlus size={15} />
         </button>
+        {!isMobile && (
+          <button
+            type="button"
+            className="chat-panel__icon"
+            onClick={() => setDocked(!docked)}
+            title={docked ? 'Float over the page' : 'Dock beside the page'}
+            aria-label={docked ? 'Float over the page' : 'Dock beside the page'}
+            aria-pressed={docked}
+          >
+            {docked ? <PanelRightDashed size={15} /> : <PanelRight size={15} />}
+          </button>
+        )}
         {!isMobile && (
           <button
             type="button"
@@ -100,7 +115,7 @@ export function ChatPanel() {
 
   return (
     <aside
-      className="chat-panel"
+      className={`chat-panel ${docked ? '' : 'chat-panel--floating'}`}
       aria-label="Budget assistant"
       style={{ '--chat-panel-width': `${width}px` } as React.CSSProperties}
     >

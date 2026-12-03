@@ -7,6 +7,7 @@ import { useAppStore } from '../../../stores/appStore'
 import { useUIStore } from '../../../stores/uiStore'
 import { ActionCard } from './ActionCard'
 import { MemoryNote } from './MemoryNote'
+import { MessageActions } from './MessageActions'
 import { ChatMarkdown } from './ChatMarkdown'
 import { groundingNote } from './groundingNote'
 import { ToolList } from './ToolTrace'
@@ -39,6 +40,8 @@ export interface AnswerCardProps {
   actions?: ChatAction[]
   /** What this answer kept in memory. Each is said, with a way to undo it. */
   memories?: ChatMemory[]
+  /** For the latest answer: ask its question again for a fresh one. */
+  onAskAgain?: () => void
 }
 
 /**
@@ -64,6 +67,7 @@ export function AnswerCard({
   children,
   actions = [],
   memories = [],
+  onAskAgain,
 }: AnswerCardProps) {
   const budgetId = useAppStore((s) => s.currentBudgetId)
   const collapsed = useUIStore((s) => s.collapsedAnswers.has(id))
@@ -142,6 +146,7 @@ export function AnswerCard({
           ))}
         {children}
         {!live && <GroundingLine grounding={grounding} />}
+        {!live && content && <MessageActions text={content} onAskAgain={onAskAgain} />}
       </div>
     </article>
   )

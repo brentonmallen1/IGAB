@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
-import { Send, SlidersHorizontal, Square } from 'lucide-react'
+import { ArrowDown, Send, SlidersHorizontal, Square } from 'lucide-react'
 import { useIsMobile, useIsTouch } from '../../../hooks/useMediaQuery'
 import { useAppStore } from '../../../stores/appStore'
 import { useUIStore } from '../../../stores/uiStore'
@@ -168,6 +168,13 @@ export function ChatThread({
     if (!message || turn.streaming) return
     setDraft('')
     setRecallAt(null)
+    await ask(message)
+  }
+
+  /** Send a question: typed, asked again from an answer, or retried. One
+   *  path, so each folds the earlier answers and follows the new one. */
+  async function ask(message: string) {
+    if (turn.streaming) return
     // Asking again: the earlier answers fold, and the view follows the new one
     // even if it had been scrolled up to re-read something.
     // The answer just given folds too, though its refetch may not have
@@ -179,6 +186,23 @@ export function ChatThread({
     // (one that failed never got a message to hand its state to).
     moveAnswerCollapsed(pendingId, null)
     await send(message, { conversationId: tab.conversationId, pageContext, model: pendingModel })
+  }
+
+  // A question put back in the box to change; the box is where it is sent.
+  function editQuestion(question: string) {
+    setDraft(question)
+    setRecallAt(null)
+    composer.current?.focus()
+  }
+
+  // Shown when the view is scrolled away from the newest message.
+  const [awayFromLatest, setAwayFromLatest] = useState(false)
+  function toLatest() {
+    const el = scroller.current
+    if (!el) return
+    el.scrollTop = el.scrollHeight
+    following.current = true
+    setAwayFromLatest(false)
   }
 
   const history = conversation?.messages ?? []
@@ -255,79 +279,95 @@ export function ChatThread({
         </p>
       )}
 
-      <div
-        className="chat-panel__scroll"
-        ref={scroller}
-        onScroll={() => {
-          const el = scroller.current
-          if (el) following.current = isAtBottom(el)
-        }}
-      >
-        <div className="chat-panel__flow" ref={content}>
-          {history.length === 0 && !showPending && !loadError && (
-            <div className="chat-panel__empty">
-              <p className="chat-panel__empty-lead">Try asking:</p>
-              {/* Real questions, not topics: naming a subject teaches nobody the
+      <div className="chat-thread__view">
+        <div
+          className="chat-panel__scroll"
+          ref={scroller}
+          onScroll={() => {
+            const el = scroller.current
+            if (!el) return
+            following.current = isAtBottom(el)
+            // Only on a change, so reading by scrolling does not re-render.
+            if (awayFromLatest === following.current) setAwayFromLatest(!following.current)
+          }}
+        >
+          <div className="chat-panel__flow" ref={content}>
+            {history.length === 0 && !showPending && !loadError && (
+              <div className="chat-panel__empty">
+                <p className="chat-panel__empty-lead">Try asking:</p>
+                {/* Real questions, not topics: naming a subject teaches nobody the
                 shape of a question that works. */}
-              <ul className="chat-panel__examples">
-                {EXAMPLES.map((example) => (
-                  <li key={example}>
-                    <button type="button" onClick={() => setDraft(example)}>
-                      {example}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
+                <ul className="chat-panel__examples">
+                  {EXAMPLES.map((example) => (
+                    <li key={example}>
+                      <button type="button" onClick={() => setDraft(example)}>
+                        {example}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
-          <ChatTranscript
-            messages={history}
-            summarisedThrough={conversation?.summarised_through_message_id}
-            summary={conversation?.summary}
-          />
+            <ChatTranscript
+              messages={history}
+              summarisedThrough={conversation?.summarised_through_message_id}
+              summary={conversation?.summary}
+              onEditQuestion={editQuestion}
+              // The stored answer is the latest only once the one drawn live
+              // has landed; until then that one offers Ask again itself.
+              onAskAgain={showPending || turn.streaming ? undefined : (q) => void ask(q)}
+            />
 
-          {showPending && (
-            <>
-              {!questionInHistory && <UserMessage>{turn.question}</UserMessage>}
-              <AnswerCard
-                id={pendingId}
-                content={turn.answer}
-                thinking={turn.thinking || null}
-                thinkingMs={turn.thinkingMs}
-                tools={turn.tools}
-                grounding={turn.grounding}
-                actions={turn.actions}
-                memories={turn.memories}
-                live={turn.streaming}
-                working={turn.summarising ? 'Summarising earlier messages…' : null}
-              >
-                {turn.error && (
-                  <div className="chat-msg__error">
-                    <span>{turn.error}</span>
-                    <button
-                      type="button"
-                      className="chat-msg__retry"
-                      onClick={() =>
-                        void send(turn.question, {
-                          conversationId: tab.conversationId,
-                          pageContext,
-                          model: pendingModel,
-                        })
-                      }
-                    >
-                      Try again
-                    </button>
-                  </div>
+            {showPending && (
+              <>
+                {!questionInHistory && (
+                  <UserMessage onEdit={() => editQuestion(turn.question)}>
+                    {turn.question}
+                  </UserMessage>
                 )}
-              </AnswerCard>
-            </>
-          )}
-          {/* Below what is shown, so it also reads right after a refetch
+                <AnswerCard
+                  id={pendingId}
+                  content={turn.answer}
+                  thinking={turn.thinking || null}
+                  thinkingMs={turn.thinkingMs}
+                  tools={turn.tools}
+                  grounding={turn.grounding}
+                  actions={turn.actions}
+                  memories={turn.memories}
+                  live={turn.streaming}
+                  onAskAgain={
+                    turn.streaming || turn.error ? undefined : () => void ask(turn.question)
+                  }
+                  working={turn.summarising ? 'Summarising earlier messages…' : null}
+                >
+                  {turn.error && (
+                    <div className="chat-msg__error">
+                      <span>{turn.error}</span>
+                      <button
+                        type="button"
+                        className="chat-msg__retry"
+                        onClick={() => void ask(turn.question)}
+                      >
+                        Try again
+                      </button>
+                    </div>
+                  )}
+                </AnswerCard>
+              </>
+            )}
+            {/* Below what is shown, so it also reads right after a refetch
             fails: the history above is then out of date. */}
-          {loadError && <ChatLoadError error={loadError} onRetry={() => void reload()} />}
-          <div ref={bottom} />
+            {loadError && <ChatLoadError error={loadError} onRetry={() => void reload()} />}
+            <div ref={bottom} />
+          </div>
         </div>
+        {awayFromLatest && (
+          <button type="button" className="chat-thread__latest" onClick={toLatest}>
+            <ArrowDown size={12} aria-hidden />
+            Latest
+          </button>
+        )}
       </div>
 
       {/* Said once the chat is nearly full, with both ways out. Desktop only:

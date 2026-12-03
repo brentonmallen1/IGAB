@@ -174,6 +174,11 @@ interface UIState {
   sidebarWidth: number
   /** The AI chat panel, open beside the page. */
   chatPanelOpen: boolean
+  /** Docked beside the page, rather than floating over it (the default).
+   *  Docked never covers the figures being asked about; floating keeps the
+   *  page its full width. A standing choice, like the width. */
+  chatPanelDocked: boolean
+  setChatPanelDocked: (docked: boolean) => void
   chatPanelWidth: number
   /** The panel's open conversations, one tab each. Never empty. */
   chatTabs: ChatTab[]
@@ -379,6 +384,8 @@ export const useUIStore = create<UIState>()(
       sidebarCollapsed: false,
       sidebarWidth: SIDEBAR_MIN_WIDTH,
       chatPanelOpen: false,
+      chatPanelDocked: false,
+      setChatPanelDocked: (docked) => set({ chatPanelDocked: docked }),
       chatPanelWidth: CHAT_PANEL_MIN_WIDTH,
       chatTabs: [FIRST_CHAT_TAB],
       activeChatTab: FIRST_CHAT_TAB.key,
@@ -725,6 +732,7 @@ export const useUIStore = create<UIState>()(
         // to a half-finished thread is worse than a fresh one.
         chatPanelOpen: s.chatPanelOpen,
         chatPanelWidth: s.chatPanelWidth,
+        chatPanelDocked: s.chatPanelDocked,
         // So is folding a section shut. A Set does not survive JSON — it
         // stringifies to `{}` — so it is stored as an array and rebuilt in
         // merge() below. Persisting the Set directly rehydrates a plain
