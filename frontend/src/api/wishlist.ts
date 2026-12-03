@@ -54,7 +54,15 @@ export interface PricePoint {
   snapshot_id: string
   price: number
   currency: string | null
+  /** Where it sorts. For a price entered by hand, show `seen_on`. */
   seen_at: string
+  /** For a price entered by hand: the day chosen, ISO, shown as is. */
+  seen_on: string | null
+  /** chat | check | hand */
+  source: string
+  /** For a price entered by hand: where it was seen. */
+  note: string | null
+  user_id: string | null
   has_screenshot: boolean
 }
 
@@ -67,20 +75,36 @@ export interface PriceSeen extends PricePoint {
   readings: number
 }
 
-/** One reading of a page (`GET …/wishlist/{id}/readings`). */
+/** One reading of a wish's price (`GET …/wishlist/{id}/readings`): what
+ *  its page said, or — with `source` "hand" — a price someone entered. */
 export interface PageReading {
   id: string
-  url: string
-  final_url: string
+  /** Null for a price entered by hand. */
+  url: string | null
+  final_url: string | null
   title: string | null
   price: number | null
   currency: string | null
-  /** browser | flaresolverr | direct */
-  via: string
-  /** chat | check */
+  /** browser | flaresolverr | direct; null for a price entered by hand */
+  via: string | null
+  /** chat | check | hand */
   source: string
   has_screenshot: boolean
   seen_at: string
+  /** For a price entered by hand: the day chosen, ISO, shown as is. */
+  seen_on: string | null
+  /** Where a hand-entered price was seen ("in store"). */
+  note: string | null
+  /** Who took the reading or entered the price, when known. */
+  user_name: string | null
+}
+
+/** A price someone saw, entered by hand (`POST …/wishlist/{id}/prices`). */
+export interface HandPriceIn {
+  price: number
+  /** The day they saw it, ISO. */
+  seen_on: string
+  note?: string | null
 }
 
 export interface Wish {
@@ -194,6 +218,8 @@ export interface Wishlist {
   /** How long a "why I'm waiting" may be. The server's limit, served so the
    *  form never spells its own. */
   max_wait_reason: number
+  /** How long "where it was seen" may be on a hand-entered price. */
+  max_price_note: number
   /** The review cadence's bounds, served so the settings form refuses what
    *  the server would refuse rather than spelling its own 7 and 365. */
   min_review_days: number
@@ -454,8 +480,46 @@ export function useCheckWishPrice(budgetId: string) {
     mutationFn: (wishId: string) =>
       apiClient.post<PageReading>(`/${budgetId}/wishlist/${wishId}/readings`).then((r) => r.data),
     onSuccess: (_, wishId) => {
-      qc.invalidateQueries({ queryKey: [ROOT.wishlist, budgetId] })
-      qc.invalidateQueries({ queryKey: [ROOT.wishReadings, budgetId, wishId] })
+      invalidatePrices(qc, budgetId, wishId)
+    },
+  })
+}
+
+/** What a change to a wish's prices refetches: the wish list, whose
+ *  `price_seen` moves with it, and the wish's own history. */
+function invalidatePrices(qc: ReturnType<typeof useQueryClient>, budgetId: string, wishId: string) {
+  void qc.invalidateQueries({ queryKey: [ROOT.wishlist, budgetId] })
+  void qc.invalidateQueries({ queryKey: [ROOT.wishReadings, budgetId, wishId] })
+}
+
+/** Add a price someone saw, on the day they saw it. */
+export function useAddWishPrice(budgetId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ wishId, body }: { wishId: string; body: HandPriceIn }) =>
+      apiClient
+        .post<PageReading>(`/${budgetId}/wishlist/${wishId}/prices`, {
+          ...body,
+          client_today: today(),
+          // Minutes east of UTC: a price for an earlier day sorts at the end
+          // of that day here, after the page's readings of it.
+          client_utc_offset: -new Date().getTimezoneOffset(),
+        })
+        .then((r) => r.data),
+    onSuccess: (_, { wishId }) => {
+      invalidatePrices(qc, budgetId, wishId)
+    },
+  })
+}
+
+/** Remove a price entered by hand. A page's reading is never removed. */
+export function useRemoveWishPrice(budgetId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ wishId, readingId }: { wishId: string; readingId: string }) =>
+      apiClient.delete(`/${budgetId}/wishlist/${wishId}/prices/${readingId}`),
+    onSuccess: (_, { wishId }) => {
+      invalidatePrices(qc, budgetId, wishId)
     },
   })
 }

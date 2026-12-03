@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Info, X } from 'lucide-react'
 import { useAnchoredPosition } from '../../../hooks/useAnchoredPosition'
+import { useOutsideDismiss } from '../../../hooks/useOutsideDismiss'
 import './InfoPopover.css'
 
 interface Props {
@@ -75,32 +76,12 @@ export function InfoPopover({ title, label = 'More information', width, children
     panelRef
   )
 
-  useEffect(() => {
-    if (!open) return
-    function onPointer(e: MouseEvent) {
-      // Both refs: the panel is portalled, so the trigger's wrapper does not
-      // contain it and a click inside the panel would read as "outside".
-      const t = e.target as Node
-      if (!triggerRef.current?.contains(t) && !panelRef.current?.contains(t)) setOpen(false)
-    }
-    function onKey(e: KeyboardEvent) {
-      if (e.key !== 'Escape') return
-      // Capture phase, and the event stops here. Escape closes the INNERMOST
-      // thing: this popover opens inside surfaces that close on Escape
-      // themselves (the ⌘K palette, modals), and letting it through meant one
-      // press dismissed both — the explanation the user just opened AND the
-      // thing they were reading it about.
-      e.stopPropagation()
-      setOpen(false)
-      triggerRef.current?.focus()
-    }
-    document.addEventListener('mousedown', onPointer)
-    document.addEventListener('keydown', onKey, true)
-    return () => {
-      document.removeEventListener('mousedown', onPointer)
-      document.removeEventListener('keydown', onKey, true)
-    }
-  }, [open])
+  // Both refs: the panel is portalled, so the trigger's wrapper does not
+  // contain it and a click inside the panel would read as "outside".
+  useOutsideDismiss(open, [triggerRef, panelRef], (by) => {
+    setOpen(false)
+    if (by === 'escape') triggerRef.current?.focus()
+  })
 
   return (
     <div className="info-pop">

@@ -138,32 +138,61 @@ class PricePoint(ApiModel):
     price: Decimal
     currency: str | None
     seen_at: datetime
+    #: For a price entered by hand: the day chosen. Show this, not `seen_at`,
+    #: which only says where it sorts.
+    seen_on: date | None
+    #: chat | check for a page's reading, hand for a price someone entered.
+    source: str
+    #: For a price entered by hand: where it was seen.
+    note: str | None
+    user_id: uuid.UUID | None
     has_screenshot: bool
 
 
 class PriceSeen(PricePoint):
-    """The latest price the wish's page stated when someone read it, and the
+    """The latest price seen — a page's or one entered by hand — and the
     last different one before it (`domain.price_seen`)."""
 
     earlier: PricePoint | None
-    #: Times the page was read, priced or not.
+    #: Readings in the wish's history, priced or not: the count its price
+    #: history lists.
     readings: int
 
 
 class PageSnapshotOut(ApiModel):
-    """One reading of a page: what it said, how it was loaded, and whether a
-    picture of it was kept."""
+    """One reading of a wish's price: what its page said, how it was loaded
+    and whether a picture was kept — or, with `source` "hand", a price
+    someone entered, who entered it and where they saw it."""
 
     id: uuid.UUID
-    url: str
-    final_url: str
+    url: str | None
+    final_url: str | None
     title: str | None
     price: Decimal | None
     currency: str | None
-    via: str
+    via: str | None
     source: str
     has_screenshot: bool
     seen_at: datetime
+    #: For a price entered by hand: the day chosen, shown as is.
+    seen_on: date | None
+    #: Where a hand-entered price was seen; null for a page's reading.
+    note: str | None
+    #: Who took the reading or entered the price, when known.
+    user_name: str | None
+
+
+class HandPriceIn(ClientDated):
+    """A price someone saw, entered by hand. Its rules — above zero, a day
+    that has come, a short note — are `domain.price_seen.check_hand_price`;
+    the bounds here only cap the request's size."""
+
+    price: Decimal = Field(max_digits=19, decimal_places=4)
+    seen_on: date
+    note: str | None = Field(None, max_length=2000)
+    #: Minutes east of UTC in the person's timezone, so a price for an
+    #: earlier day sorts at the end of their day (`hand_sort_at`).
+    client_utc_offset: int = Field(0, ge=-14 * 60, le=14 * 60)
 
 
 class WishOut(ApiModel):
@@ -331,6 +360,9 @@ class WishlistResponse(ApiModel):
     #: How long a wish's "why I'm waiting" may be. Served, like the limit
     #: above, so the form's own check cannot differ from this one.
     max_wait_reason: int
+    #: How long "where it was seen" may be on a price entered by hand
+    #: (`domain.price_seen.NOTE_MAX`), served for the same reason.
+    max_price_note: int
     #: The review cadence's bounds, served for the same reason again: the
     #: settings form refuses what the server would refuse, in its own words.
     min_review_days: int

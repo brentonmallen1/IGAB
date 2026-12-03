@@ -34,6 +34,7 @@ import { Collapsible } from '../../common/Collapsible/Collapsible'
 import { Surface } from '../../common/Surface'
 import { WishCard, type WishActions } from './WishCard'
 import { WishTable } from './WishTable'
+import { WishDetailsSheet, type DetailsAt } from './WishDetailsSheet'
 import { EVERYONE, byOwner, ownerFilters, ownerLabel, sharedBudget } from './wishOwner'
 import { WishForm } from './WishForm'
 import { ProjectForm } from './ProjectForm'
@@ -90,6 +91,9 @@ export function WishlistPanel() {
   const owner = shared && members ? (w: Wish) => ownerLabel(w.owner_user_id, members) : undefined
   const [adding, setAdding] = useState<'wish' | 'project' | null>(null)
   const [editing, setEditing] = useState<Wish | null>(null)
+  // The wish open in full, by id: it is read back from the served list on
+  // every render, so a price added or an edit saved shows at once.
+  const [details, setDetails] = useState<{ id: string; at: DetailsAt } | null>(null)
   const [editingProject, setEditingProject] = useState<WishlistProject | null>(null)
   const [reviewOpen, setReviewOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -276,6 +280,8 @@ export function WishlistPanel() {
     ? ([...data.items, ...data.history].find((w) => w.id === settling) ?? null)
     : null
 
+  const detailsWish = details ? (data.items.find((w) => w.id === details.id) ?? null) : null
+
   // One set of handlers for a wish, whichever view shows it.
   const actionsFor = (wish: Wish): WishActions => ({
     priorityFull: pinnedCount >= data.priority_limit,
@@ -284,6 +290,7 @@ export function WishlistPanel() {
     onDone: () => void endWish(wish, 'done'),
     onDrop: () => void endWish(wish, 'dropped'),
     onDelete: () => void deleteWish(wish),
+    onOpen: (at = 'top') => setDetails({ id: wish.id, at }),
   })
 
   const card = (wish: Wish, hero = false) => {
@@ -611,6 +618,18 @@ export function WishlistPanel() {
           maxCoolingDays={data.max_cooling_days}
           maxWaitReason={data.max_wait_reason}
           onClose={() => setAdding(null)}
+        />
+      )}
+      {detailsWish && details && (
+        <WishDetailsSheet
+          key={`${detailsWish.id}-${details.at}`}
+          wish={detailsWish}
+          projects={data.projects}
+          owner={owner}
+          at={details.at}
+          maxNote={data.max_price_note}
+          onEdit={() => setEditing(detailsWish)}
+          onClose={() => setDetails(null)}
         />
       )}
       {editing && (

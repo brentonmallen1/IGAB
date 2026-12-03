@@ -668,6 +668,91 @@
 }
 
 /* ── the wishlist as a table ── */
+.wish-table__wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-sm);
+}
+
+.wish-table__toolbar {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* Which columns show. A disclosure, not a menu: each tick changes the table
+   at once and the list stays open to tick the next. */
+.wish-table__columns {
+  position: relative;
+}
+
+.wish-table__columns-button {
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 var(--spacing-sm);
+  border: 1px solid var(--edge-strong);
+  border-radius: var(--border-radius-sm);
+  font-size: var(--font-size-xs);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.wish-table__columns-button:hover,
+.wish-table__columns[open] > .wish-table__columns-button {
+  color: var(--text-primary);
+  background: var(--surface-sunken);
+}
+
+.wish-table__columns-button:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.wish-table__columns > summary::-webkit-details-marker {
+  display: none;
+}
+
+.wish-table__columns-list {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 2;
+  min-width: 200px;
+  margin: 0;
+  padding: var(--spacing-sm) var(--spacing-md);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: var(--surface-overlay);
+  border: 1px solid var(--edge-strong);
+  border-radius: var(--border-radius);
+  box-shadow: var(--shadow-lg);
+  font-size: var(--font-size-sm);
+}
+
+.wish-table__columns-list legend {
+  float: left;
+  padding: 0;
+  margin-bottom: 2px;
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.wish-table__columns-list label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+}
+
+.wish-table__columns-list .guide-link-button {
+  align-self: flex-start;
+  margin-top: 2px;
+}
+
 .wish-table__scroll {
   overflow-x: auto;
 }
@@ -710,6 +795,7 @@
   min-width: 10rem;
 }
 
+/* The name reads as a link: it opens the wish in full. */
 .wish-table__open {
   display: inline-flex;
   align-items: center;
@@ -719,13 +805,49 @@
   background: none;
   font: inherit;
   font-weight: 600;
-  color: var(--text-primary);
+  color: var(--color-accent);
   text-align: left;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--color-accent) 45%, transparent);
+  text-underline-offset: 3px;
   cursor: pointer;
 }
 
 .wish-table__open:hover {
+  text-decoration-color: currentColor;
+}
+
+/* The price opens its history; with none, "Add a price" opens the form. */
+.wish-table__price {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: right;
+  white-space: nowrap;
+  border-bottom: 1px dotted var(--text-muted);
+  cursor: pointer;
+}
+
+.wish-table__price--add {
+  border-bottom: 0;
+  color: var(--color-accent);
+  font-size: var(--font-size-xs);
+}
+
+.wish-table__price:hover {
+  border-bottom-color: currentColor;
+}
+
+.wish-table__price--add:hover {
   text-decoration: underline;
+}
+
+.wish-table__price:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+  border-radius: var(--border-radius-sm);
 }
 
 .wish-table__open:focus-visible {
@@ -758,10 +880,28 @@
   overflow-wrap: anywhere;
 }
 
-/* The card's actions, one icon each, at the row's end. */
+/* The card's actions, one icon each, pinned to the right edge so a wide
+   table never scrolls them out of reach. Painted with the card's surface so
+   the columns slide under it, with a hairline to say where. */
 .wish-table__actions {
   white-space: nowrap;
   text-align: right;
+  position: sticky;
+  right: 0;
+  background-color: var(--surface-raised);
+  /* The row's hairline is drawn here too: a collapsed border does not
+     travel with a sticky cell, so the line stopped where the column began. */
+  box-shadow:
+    inset 1px 0 0 var(--edge),
+    inset 0 -1px 0 var(--edge);
+}
+
+.wish-table tbody tr:last-child .wish-table__actions {
+  box-shadow: inset 1px 0 0 var(--edge);
+}
+
+.wish-table thead th.wish-table__actions {
+  background-color: var(--surface-chrome);
 }
 
 .wish-table__act {
@@ -798,10 +938,6 @@
 .wish-table__act:disabled {
   opacity: 0.4;
   cursor: default;
-}
-
-.wish-table__act--delete:hover:not(:disabled) {
-  color: var(--color-danger);
 }
 
 @media (hover: none) {
@@ -899,54 +1035,43 @@
   cursor: default;
 }
 
-.wish-price-history {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-md);
-}
-
-.wish-price-history__table {
+.wish-details__table {
   width: 100%;
   border-collapse: collapse;
   font-size: var(--font-size-sm);
 }
 
-.wish-price-history__table th {
+.wish-details__table th {
   text-align: left;
   font-weight: 500;
   font-size: var(--font-size-xs);
-  color: var(--text-muted);
+  color: var(--text-secondary);
   padding: var(--spacing-xs) var(--spacing-sm);
 }
 
-.wish-price-history__table td {
+.wish-details__table td {
   padding: var(--spacing-xs) var(--spacing-sm);
   border-top: 1px solid var(--edge);
 }
 
-.wish-price-history__table tr[aria-selected="true"] td {
-  background: var(--surface-sunken);
-}
-
-.wish-price-history__picture {
+.wish-details__picture {
   margin: 0;
   border: 1px solid var(--edge-strong);
   border-radius: var(--border-radius-sm);
   overflow: hidden;
-  background: var(--surface-sunken);
 }
 
-.wish-price-history__picture figcaption {
+.wish-details__picture figcaption {
   display: flex;
   justify-content: space-between;
   gap: var(--spacing-sm);
   padding: var(--spacing-xs) var(--spacing-sm);
-  border-bottom: 1px solid var(--edge);
   font-size: var(--font-size-xs);
-  color: var(--text-muted);
+  color: var(--text-secondary);
+  border-bottom: 1px solid var(--edge);
 }
 
-.wish-price-history__picture img {
+.wish-details__picture img {
   display: block;
   width: 100%;
   max-height: 420px;
@@ -958,4 +1083,127 @@
 .wish-table__seen-on {
   font-size: var(--font-size-2xs);
   color: var(--text-muted);
+}
+
+/* ── a wish in full: the details sheet ─────────────────────────────── */
+
+.wish-details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-md);
+  padding: var(--spacing-md);
+  font-size: var(--font-size-sm);
+}
+
+.wish-details h3 {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+.wish-details__head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--spacing-sm);
+}
+
+.wish-details__meta {
+  flex: 1;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--font-size-xs);
+  line-height: 1.5;
+}
+
+.wish-details__figures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--spacing-sm);
+  margin: 0;
+}
+
+.wish-details__figures > div {
+  padding: var(--spacing-sm);
+  border-radius: var(--border-radius);
+  background: var(--surface-sunken);
+}
+
+.wish-details__figures dt {
+  font-size: var(--font-size-xs);
+  color: var(--text-secondary);
+}
+
+.wish-details__figures dd {
+  margin: 2px 0 0;
+  font-size: var(--font-size-md);
+  font-weight: 600;
+}
+
+.wish-details__history {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-sm);
+  scroll-margin-top: var(--spacing-md);
+}
+
+.wish-details__section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-sm);
+}
+
+.wish-details__chart {
+  height: 150px;
+}
+
+.wish-details__row-act {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.wish-details__remove {
+  color: var(--color-danger);
+}
+
+.wish-details__add {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-sm);
+  padding: var(--spacing-sm) var(--spacing-md) var(--spacing-md);
+  border-radius: var(--border-radius);
+  background: var(--surface-sunken);
+}
+
+.wish-details__add-fields {
+  display: grid;
+  grid-template-columns: 9.5rem 7.5rem minmax(0, 1fr);
+  gap: var(--spacing-sm);
+  align-items: end;
+}
+
+@media (max-width: 768px) {
+  .wish-details__add-fields {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .wish-details__where {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Touch: every small control here reaches the tap floor. */
+@media (hover: none) {
+  .wish-table__columns-button,
+  .wish-table__price,
+  .wish-details__link,
+  .wish-details__remove,
+  .wish-price__link {
+    min-height: var(--tap-min);
+    min-width: var(--tap-min);
+  }
+
+  .wish-table__columns-list label {
+    min-height: var(--tap-min);
+  }
 }

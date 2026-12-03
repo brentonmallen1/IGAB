@@ -65,6 +65,9 @@ interface GuideState {
    *  reader's own folding stands until it moves again. */
   positionSeen: StageId | null
   wishlistView: WishlistView
+  /** The table's columns this device shows beyond the wish's name, as
+   *  `WishColumnId`s; null is the defaults (`wishlistTable.WISH_COLUMNS`). */
+  wishTableColumns: string[] | null
   wishlistSort: WishlistSort
   /** The "Top priorities" strip above the wishlist card, folded away. */
   wishlistHeroCollapsed: boolean
@@ -79,6 +82,7 @@ interface GuideState {
   setActivePlanId: (id: string | null) => void
   setOpenGlossaryTerm: (term: GlossaryId | null) => void
   setWishlistView: (view: WishlistView) => void
+  setWishTableColumns: (columns: string[] | null) => void
   setWishlistSort: (sort: WishlistSort) => void
   toggleWishlistHero: () => void
   toggleWishProject: (id: string) => void
@@ -106,6 +110,7 @@ export const useGuideStore = create<GuideState>()(
       openGlossaryTerm: null,
       positionSeen: null,
       wishlistView: 'flat',
+      wishTableColumns: null,
       wishlistSort: 'reach',
       wishlistHeroCollapsed: false,
       collapsedWishProjects: [],
@@ -117,6 +122,7 @@ export const useGuideStore = create<GuideState>()(
       setActivePlanId: (id) => set({ activePlanId: id }),
       setOpenGlossaryTerm: (term) => set({ openGlossaryTerm: term }),
       setWishlistView: (view) => set({ wishlistView: view }),
+      setWishTableColumns: (columns) => set({ wishTableColumns: columns }),
       setWishlistSort: (sort) => set({ wishlistSort: sort }),
       toggleWishlistHero: () => set((s) => ({ wishlistHeroCollapsed: !s.wishlistHeroCollapsed })),
       toggleWishProject: (id) =>
@@ -167,6 +173,7 @@ export const useGuideStore = create<GuideState>()(
         activePlanId: s.activePlanId,
         positionSeen: s.positionSeen,
         wishlistView: s.wishlistView,
+        wishTableColumns: s.wishTableColumns,
         wishlistSort: s.wishlistSort,
         wishlistHeroCollapsed: s.wishlistHeroCollapsed,
         collapsedWishProjects: s.collapsedWishProjects,

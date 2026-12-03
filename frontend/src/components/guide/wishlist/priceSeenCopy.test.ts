@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PriceSeen } from '../../../api/wishlist'
-import { belowCost, changeText, priceText, seenDay } from './priceSeenCopy'
+import { belowCost, changeText, priceText, readingDay, seenDay } from './priceSeenCopy'
 
 const fmt = {
   formatMoneyIn: (n: number, c: string | null) => `${c ?? 'USD'} ${n.toFixed(2)}`,
@@ -13,6 +13,10 @@ function seen(price: number, earlier: number | null, currency: string | null = '
     price: p,
     currency,
     seen_at: `${day}T12:00:00`,
+    seen_on: null,
+    source: 'check',
+    note: null,
+    user_id: null,
     has_screenshot: false,
   })
   return {
@@ -25,6 +29,15 @@ function seen(price: number, earlier: number | null, currency: string | null = '
 describe('priceSeenCopy', () => {
   it('reads an instant as the viewer’s own day', () => {
     expect(seenDay('2027-01-10T12:00:00')).toBe('2027-01-10')
+  })
+
+  // A hand price's instant is only where it sorts: the end of its day in the
+  // person's zone is already the next day in UTC, and was shown as that.
+  it('shows a hand-entered price on the day chosen, not its sort instant', () => {
+    expect(readingDay({ seen_at: '2026-12-02T07:59:59Z', seen_on: '2026-12-01' })).toBe(
+      '2026-12-01'
+    )
+    expect(readingDay({ seen_at: '2027-01-10T12:00:00', seen_on: null })).toBe('2027-01-10')
   })
 
   it('says the price and the day it was seen, in the page’s currency', () => {

@@ -29,6 +29,7 @@ from igab.domain.drains import drains_total, shape_drains
 from igab.domain.exceptions import InvariantViolation, NotFoundError
 from igab.domain.money import quantize_cents
 from igab.domain.ordering import merge_reorder, renumber
+from igab.domain.price_seen import NOTE_MAX as PRICE_NOTE_MAX
 from igab.guide.detection import budget_service_from, category_service_from
 from igab.guide.repo import GuideRepository, set_state_recorded
 from igab.guide.service import DEFAULT_PREFS, PREFS_KEY
@@ -156,6 +157,7 @@ class WishlistService:
                 "priority_limit": PRIORITY_LIMIT,
                 "max_cooling_days": MAX_COOLING_DAYS,
                 "max_wait_reason": WAIT_REASON_MAX,
+                "max_price_note": PRICE_NOTE_MAX,
                 "min_review_days": MIN_REVIEW_DAYS,
                 "max_review_days": MAX_REVIEW_DAYS,
                 "drains": None,
@@ -202,9 +204,11 @@ class WishlistService:
             for i in items
         ]
         # What each wish's page said when someone read it: one query for all.
-        seen = await PageSnapshotService(self.session).by_link(budget_id, [i.url for i in items])
+        seen = await PageSnapshotService(self.session).for_wishes(
+            budget_id, [(i.id, i.url) for i in items]
+        )
         for item, row in zip(items, out_items, strict=True):
-            row["price_seen"] = trail_of(seen, item.url)
+            row["price_seen"] = trail_of(seen.get(item.id, []))
         open_items = [o for o in out_items if o["status"] == "open"]
         history = [o for o in out_items if o["status"] != "open"]
         count, of = still_wanted(wish_inputs, today)
@@ -233,6 +237,7 @@ class WishlistService:
             "priority_limit": PRIORITY_LIMIT,
             "max_cooling_days": MAX_COOLING_DAYS,
             "max_wait_reason": WAIT_REASON_MAX,
+            "max_price_note": PRICE_NOTE_MAX,
             "min_review_days": MIN_REVIEW_DAYS,
             "max_review_days": MAX_REVIEW_DAYS,
             "drains": drains,

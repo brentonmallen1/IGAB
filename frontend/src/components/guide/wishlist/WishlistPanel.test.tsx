@@ -39,6 +39,10 @@ vi.mock('../../../api/wishlist', async (importOriginal) => {
     useReorderWishes: vi.fn(mutation),
     useDeleteProject: vi.fn(mutation),
     useSetWishlistSettings: vi.fn(mutation),
+    useWishReadings: vi.fn(() => ({ data: [], isLoading: false })),
+    useCheckWishPrice: vi.fn(mutation),
+    useAddWishPrice: vi.fn(mutation),
+    useRemoveWishPrice: vi.fn(mutation),
   }
 })
 
@@ -91,6 +95,7 @@ function payload(over: Partial<Wishlist>): Wishlist {
     priority_limit: 3,
     max_cooling_days: 365,
     max_wait_reason: 500,
+    max_price_note: 120,
     min_review_days: 7,
     max_review_days: 365,
     drains: { month: '2026-08-01', total: 0, moves: [] },
@@ -119,6 +124,7 @@ beforeEach(() => {
   // hero or switches the view would otherwise leak into the next.
   useGuideStore.setState({
     wishlistView: 'flat',
+    wishTableColumns: null,
     wishlistSort: 'reach',
     wishlistHeroCollapsed: false,
     collapsedWishProjects: [],
@@ -184,18 +190,54 @@ describe('WishlistPanel', () => {
       expect(document.querySelector('article.wish')).toBeNull()
     })
 
-    it('shows why each wish is waiting', () => {
+    it('shows five columns until this device asks for more', () => {
       useGuideStore.setState({ wishlistView: 'table' })
       renderPanel()
-      expect(screen.getByRole('columnheader', { name: "Why I'm waiting" })).toBeInTheDocument()
-      expect(screen.getByText('Until spring.')).toBeInTheDocument()
+      const headers = screen.getAllByRole('columnheader').map((h) => h.textContent)
+      expect(headers).toEqual(['Wish', 'Cost', 'Price seen', 'Within reach', 'Envelope', ''])
+      expect(screen.queryByText('Until spring.')).not.toBeInTheDocument()
     })
 
-    it('opens the editor from a row', async () => {
+    it('adds a column from the Columns menu, remembers it, and goes back to the defaults', async () => {
+      useGuideStore.setState({ wishlistView: 'table' })
+      renderPanel()
+      await userEvent.click(screen.getByText('Columns'))
+      await userEvent.click(screen.getByRole('checkbox', { name: "Why I'm waiting" }))
+      expect(screen.getByRole('columnheader', { name: "Why I'm waiting" })).toBeInTheDocument()
+      expect(screen.getByText('Until spring.')).toBeInTheDocument()
+      expect(useGuideStore.getState().wishTableColumns).toContain('why')
+      // The name is always there and cannot be turned off.
+      expect(screen.getByRole('checkbox', { name: 'Wish' })).toBeDisabled()
+      await userEvent.click(screen.getByRole('button', { name: 'Back to the defaults' }))
+      expect(useGuideStore.getState().wishTableColumns).toBeNull()
+      expect(screen.queryByRole('columnheader', { name: "Why I'm waiting" })).toBeNull()
+    })
+
+    it('keeps the actions in a column pinned to the right edge', () => {
+      useGuideStore.setState({ wishlistView: 'table' })
+      renderPanel()
+      const row = within(screen.getByRole('table')).getAllByRole('row')[1]
+      const actions = within(row).getByRole('button', { name: 'Edit Bike' }).closest('td')
+      expect(actions).toHaveClass('wish-table__actions')
+    })
+
+    it('opens the wish in full from its name, and the editor from there', async () => {
       useGuideStore.setState({ wishlistView: 'table' })
       renderPanel()
       await userEvent.click(screen.getByRole('button', { name: 'Kayak' }))
+      const sheet = await screen.findByRole('dialog', { name: 'Kayak' })
+      expect(within(sheet).getByRole('heading', { name: 'Price history' })).toBeInTheDocument()
+      expect(within(sheet).getByRole('heading', { name: 'Add a price' })).toBeInTheDocument()
+      await userEvent.click(within(sheet).getByRole('button', { name: 'Edit' }))
       expect(await screen.findByLabelText('What')).toHaveValue('Kayak')
+    })
+
+    it('a wish with no price offers to add one, at the form', async () => {
+      useGuideStore.setState({ wishlistView: 'table' })
+      renderPanel()
+      await userEvent.click(screen.getByRole('button', { name: 'Add a price for Kayak' }))
+      const sheet = await screen.findByRole('dialog', { name: 'Kayak' })
+      expect(within(sheet).getByLabelText('Price')).toHaveFocus()
     })
 
     it('still searches', async () => {
@@ -498,11 +540,14 @@ describe('WishlistPanel', () => {
       fireEvent.click(within(row).getByRole('button', { name: 'Prioritize Bike' }))
       expect(updateMutate).toHaveBeenCalledWith({ id: 'w', is_priority: true })
 
-      fireEvent.click(within(row).getByRole('button', { name: 'Drop Bike' }))
+      // Drop and Delete end a wish, so they wait behind ⋯.
+      fireEvent.click(within(row).getByRole('button', { name: 'More actions for Bike' }))
+      fireEvent.click(screen.getByRole('menuitem', { name: /Drop/ }))
       await waitFor(() => expect(notify).toHaveBeenCalledWith('Bike dropped', 'latest'))
 
       confirmAsync.mockResolvedValue(true)
-      fireEvent.click(within(row).getByRole('button', { name: 'Delete Bike' }))
+      fireEvent.click(within(row).getByRole('button', { name: 'More actions for Bike' }))
+      fireEvent.click(screen.getByRole('menuitem', { name: /Delete/ }))
       await waitFor(() => expect(deleteAsync).toHaveBeenCalledWith('w'))
 
       fireEvent.click(within(row).getByRole('button', { name: 'Edit Bike' }))
@@ -683,7 +728,8 @@ describe('whose wishes', () => {
   it('says nothing about owners on a budget of one', () => {
     members.value = [jane]
     owned()
-    useGuideStore.setState({ wishlistView: 'table' })
+    // Even a device that asked for it on a shared budget shows none here.
+    useGuideStore.setState({ wishlistView: 'table', wishTableColumns: ['owner', 'cost'] })
     renderPanel()
     expect(screen.queryByRole('group', { name: 'Whose wishes' })).not.toBeInTheDocument()
     expect(screen.queryByRole('columnheader', { name: 'Owner' })).not.toBeInTheDocument()
@@ -692,7 +738,8 @@ describe('whose wishes', () => {
   it('shows whose each wish is and narrows the list to one person', async () => {
     members.value = [jane, sam]
     owned()
-    useGuideStore.setState({ wishlistView: 'table' })
+    // Owner is a column to ask for, offered only where there are owners.
+    useGuideStore.setState({ wishlistView: 'table', wishTableColumns: ['owner', 'cost'] })
     renderPanel()
     expect(screen.getByRole('columnheader', { name: 'Owner' })).toBeInTheDocument()
     expect(screen.getByRole('cell', { name: 'Household' })).toBeInTheDocument()

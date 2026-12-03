@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowUp, ExternalLink, Hourglass } from 'lucide-react'
 import type { Wish, WishlistProject } from '../../../api/wishlist'
 import { useFormatters } from '../../../hooks/useFormatters'
+import type { DetailsAt } from './WishDetailsSheet'
 import { WishPriceSeen } from './WishPriceSeen'
 import { coolingLabel, fundingLabel, reachLabel } from './wishlistCopy'
 
@@ -13,6 +14,8 @@ export interface WishActions {
   onDone: () => void
   onDrop: () => void
   onDelete: () => void
+  /** Open the wish in full: its figures, its price history, Add a price. */
+  onOpen: (at?: DetailsAt) => void
 }
 
 interface Props extends WishActions {
@@ -45,6 +48,7 @@ export function WishCard({
   onDone,
   onDrop,
   onDelete,
+  onOpen,
   onMoveUp,
   onMoveDown,
 }: Props) {
@@ -109,7 +113,9 @@ export function WishCard({
         </p>
       )}
       {wish.notes && <p className="wish__notes">{wish.notes}</p>}
-      {wish.url && <WishPriceSeen wish={wish} />}
+      {/* Every card, link or not: the way into its price history and Add a
+          price, as the table's price cell is. */}
+      <WishPriceSeen wish={wish} onOpen={onOpen} />
 
       {/* Every button names its wish. Read aloud, a page of cards was
           "Done, Prioritize, Edit, Drop, Delete, Done, Prioritize, …" — the
