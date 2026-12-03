@@ -51,7 +51,7 @@ export function AIAssistantSettings() {
         <select
           id="ai-household-voice"
           className="settings-select"
-          value={get('ai_assistant_voice') || 'warm'}
+          value={get('ai_assistant_voice')}
           disabled={updateSetting.isPending}
           onChange={(e) => void save('ai_assistant_voice', e.target.value)}
         >

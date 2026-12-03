@@ -32,8 +32,6 @@ export function useCurrentUser() {
   })
 }
 
-/** Change what is one's own to change: the name one goes by, and how direct
- *  the assistant is about a purchase. */
 /** What one may change about one's own account. An empty assistant_voice
  *  goes back to the household's. */
 export interface MeChange {
@@ -42,6 +40,8 @@ export interface MeChange {
   assistant_voice?: string
 }
 
+/** Change what is one's own to change: the name one goes by, how direct the
+ *  assistant is about a purchase, and how it sounds. */
 export function useUpdateMe() {
   const qc = useQueryClient()
   return useMutation({

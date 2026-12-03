@@ -40,6 +40,18 @@ class TestEveryAnswer:
         await chat.ask("why is Groceries over?", _say("It is."))
         assert "Your voice in this chat: Warm and encouraging" in _system(chat)
 
+    async def test_the_household_s_reaches_the_chat(self, chat, api_client):
+        await api_client.put("/api/v1/settings/ai_assistant_voice", json={"value": "plain"})
+        await chat.ask("hi", _say("Hello."))
+        assert "As few words as possible" in _system(chat)
+
+    async def test_it_is_said_last_so_the_coach_cannot_talk_over_it(self, chat, api_client):
+        await api_client.patch("/api/v1/auth/me", json={"assistant_voice": "plain"})
+        await chat.ask("should I buy a $249 pair of headphones?", _say("Let's look."))
+        system = _system(chat)
+        assert "is weighing a purchase" in system
+        assert system.index("Your voice in this chat") > system.index("is weighing a purchase")
+
     async def test_each_person_hears_their_own(self, chat, api_client, db_session):
         await api_client.patch("/api/v1/auth/me", json={"assistant_voice": "dry"})
         await chat.ask("hi", _say("Hello."))

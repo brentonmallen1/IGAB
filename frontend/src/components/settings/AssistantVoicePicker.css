@@ -50,7 +50,18 @@
   background: var(--surface-sunken);
 }
 
+/* The radio itself is hidden inside its own label (positioned, so it can
+   never reach past the picker and widen the page); the label draws it. */
+.voice-picker__radio {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
 .voice-picker__voice {
+  position: relative;
   display: flex;
   gap: var(--spacing-sm);
   align-items: flex-start;
@@ -68,12 +79,12 @@
   border-top: none;
 }
 
-.voice-picker__voice:hover:not(:disabled) {
+.voice-picker__voice:hover {
   background: var(--surface-raised);
 }
 
-.voice-picker__voice:focus-visible,
-.voice-picker__tone:focus-visible,
+.voice-picker__voice:has(.voice-picker__radio:focus-visible),
+.voice-picker__tone:has(.voice-picker__radio:focus-visible),
 .voice-picker__ask:focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: -2px;
@@ -133,6 +144,9 @@
 }
 
 .voice-picker__tone {
+  position: relative;
+  display: grid;
+  place-items: center;
   height: 32px;
   border: none;
   border-radius: var(--border-radius-sm);

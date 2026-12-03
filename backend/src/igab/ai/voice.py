@@ -68,9 +68,9 @@ def render_voice(voice: str) -> str:
     return "\n".join(
         [
             "Your voice in this chat: " + _MANNER[voice_or_default(voice)],
-            "This sets how you sound and replaces any earlier instruction about "
-            "tone. It never changes the figures, what you may do, or the rules "
-            "about them; and whatever the voice, never make light of real "
-            "worry about money.",
+            "This sets how you sound and holds over every other instruction "
+            "about tone or wording, the coach's included. It never changes the "
+            "figures, what you may do, or the rules about them; and whatever "
+            "the voice, never make light of real worry about money.",
         ]
     )

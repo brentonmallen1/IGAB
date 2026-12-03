@@ -65,8 +65,12 @@ describe('MyAccountSettings', () => {
     render(<MyAccountSettings />)
     const group = screen.getByRole('radiogroup', { name: 'How direct' })
     const tones = within(group).getAllByRole('radio')
-    expect(tones.map((t) => t.textContent)).toEqual(['Gentle', 'Balanced', 'Blunt'])
-    expect(tones[0]).toHaveAttribute('aria-checked', 'true')
+    expect(tones.map((t) => t.closest('label')?.textContent)).toEqual([
+      'Gentle',
+      'Balanced',
+      'Blunt',
+    ])
+    expect(tones[0]).toBeChecked()
   })
 
   it('saves a tone the moment it is picked', async () => {
@@ -101,10 +105,7 @@ describe('MyAccountSettings', () => {
     render(<MyAccountSettings />)
     const group = screen.getByRole('radiogroup', { name: 'Personality' })
     expect(within(group).getAllByRole('radio')).toHaveLength(6)
-    expect(within(group).getByRole('radio', { name: /^Warm/ })).toHaveAttribute(
-      'aria-checked',
-      'true'
-    )
+    expect(within(group).getByRole('radio', { name: /^Warm/ })).toBeChecked()
     expect(screen.getByText('The household’s, until you pick your own.')).toBeInTheDocument()
   })
 
@@ -123,7 +124,7 @@ describe('MyAccountSettings', () => {
     me.value = { ...me.value, assistant_voice: 'dry', coach_tone: 'blunt' }
     render(<MyAccountSettings />)
     expect(screen.getByText(/Groceries pays, or nobody does/)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('tab', { name: 'Tempted' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Tempted' }))
     expect(screen.getByText(/Fun Money says no/)).toBeInTheDocument()
   })
 })

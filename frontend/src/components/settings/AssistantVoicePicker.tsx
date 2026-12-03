@@ -23,6 +23,10 @@ export function AssistantVoicePicker({
   const question = SAMPLE_QUESTIONS.find((q) => q.id === asked) ?? SAMPLE_QUESTIONS[0]
   const voice = me.assistant_voice
   const tone = me.coach_tone
+  // A pick while one is saving waits for it rather than racing it.
+  const pick = (change: MeChange) => {
+    if (!saving) onSave(change)
+  }
 
   return (
     <section className="voice-picker" aria-label="Your assistant">
@@ -34,21 +38,27 @@ export function AssistantVoicePicker({
               const words = voiceWording(v)
               const on = v === voice
               return (
-                <button
+                <label
                   key={v}
-                  type="button"
-                  role="radio"
-                  aria-checked={on}
                   className={`voice-picker__voice ${on ? 'voice-picker__voice--on' : ''}`}
-                  disabled={saving}
-                  onClick={() => onSave({ assistant_voice: v })}
                 >
+                  {/* Native radios: one tab stop and the arrow keys, as a
+                      radio group should, and they stay usable while a pick
+                      is saving so focus is never dropped. */}
+                  <input
+                    type="radio"
+                    name="assistant-voice"
+                    className="voice-picker__radio"
+                    value={v}
+                    checked={on}
+                    onChange={() => pick({ assistant_voice: v })}
+                  />
                   <span className="voice-picker__dot" aria-hidden />
                   <span className="voice-picker__text">
                     <span className="voice-picker__name">{words.label}</span>
                     <span className="voice-picker__desc">{words.desc}</span>
                   </span>
-                </button>
+                </label>
               )
             })}
           </div>
@@ -60,7 +70,7 @@ export function AssistantVoicePicker({
                   type="button"
                   className="guide-link-button"
                   disabled={saving}
-                  onClick={() => onSave({ assistant_voice: '' })}
+                  onClick={() => pick({ assistant_voice: '' })}
                 >
                   Use the household’s instead
                 </button>
@@ -75,17 +85,20 @@ export function AssistantVoicePicker({
           <legend className="voice-picker__legend">How direct it is about money</legend>
           <div className="voice-picker__tones" role="radiogroup" aria-label="How direct">
             {me.coach_tones.map((t) => (
-              <button
+              <label
                 key={t}
-                type="button"
-                role="radio"
-                aria-checked={t === tone}
                 className={`voice-picker__tone ${t === tone ? 'voice-picker__tone--on' : ''}`}
-                disabled={saving}
-                onClick={() => onSave({ coach_tone: t })}
               >
+                <input
+                  type="radio"
+                  name="coach-tone"
+                  className="voice-picker__radio"
+                  value={t}
+                  checked={t === tone}
+                  onChange={() => pick({ coach_tone: t })}
+                />
                 {toneWording(t).label}
-              </button>
+              </label>
             ))}
           </div>
           <p className="voice-picker__note">
@@ -97,13 +110,12 @@ export function AssistantVoicePicker({
       <div className="voice-picker__preview">
         <div className="voice-picker__preview-head">
           <span className="voice-picker__preview-label">Preview</span>
-          <div className="voice-picker__asks" role="tablist" aria-label="Sample question">
+          <div className="voice-picker__asks" role="group" aria-label="Sample question">
             {SAMPLE_QUESTIONS.map((q) => (
               <button
                 key={q.id}
                 type="button"
-                role="tab"
-                aria-selected={q.id === question.id}
+                aria-pressed={q.id === question.id}
                 className={`voice-picker__ask ${q.id === question.id ? 'voice-picker__ask--on' : ''}`}
                 onClick={() => setAsked(q.id)}
               >
@@ -112,7 +124,7 @@ export function AssistantVoicePicker({
             ))}
           </div>
         </div>
-        <div className="voice-picker__chat" role="tabpanel" aria-live="polite">
+        <div className="voice-picker__chat" aria-live="polite">
           <p className="voice-picker__you">{question.question}</p>
           <p className="voice-picker__answer">{sampleAnswer(question.id, voice, tone)}</p>
           <p className="voice-picker__facts">{question.facts}</p>
