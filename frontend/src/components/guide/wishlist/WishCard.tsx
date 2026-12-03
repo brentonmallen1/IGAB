@@ -4,20 +4,24 @@ import { useFormatters } from '../../../hooks/useFormatters'
 import { WishPriceSeen } from './WishPriceSeen'
 import { coolingLabel, fundingLabel, reachLabel } from './wishlistCopy'
 
-interface Props {
-  wish: Wish
-  project?: WishlistProject | null
-  showProject?: boolean
-  /** Whose wish it is, in words; left out on a budget of one. */
-  owner?: string
-  hero?: boolean
-  /** The pin cap is reached — an unpinned card's Prioritize goes quiet. */
+/** What can be done to a wish, the same from its card and its table row. */
+export interface WishActions {
+  /** The pin cap is reached — an unpinned wish's Prioritize goes quiet. */
   priorityFull: boolean
   onTogglePriority: () => void
   onEdit: () => void
   onDone: () => void
   onDrop: () => void
   onDelete: () => void
+}
+
+interface Props extends WishActions {
+  wish: Wish
+  project?: WishlistProject | null
+  showProject?: boolean
+  /** Whose wish it is, in words; left out on a budget of one. */
+  owner?: string
+  hero?: boolean
   onMoveUp?: () => void
   onMoveDown?: () => void
 }

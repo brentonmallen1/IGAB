@@ -758,11 +758,48 @@
   overflow-wrap: anywhere;
 }
 
-.wish-table__hint {
-  margin: var(--spacing-sm) 0 0;
-  padding: 0 var(--spacing-md);
-  font-size: var(--font-size-xs);
-  color: var(--text-muted);
+/* The card's actions, one icon each, at the row's end. */
+.wish-table__actions {
+  white-space: nowrap;
+  text-align: right;
+}
+
+.wish-table__act {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: var(--border-radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.wish-table__act:hover:not(:disabled) {
+  background: var(--surface-sunken);
+  color: var(--text-primary);
+}
+
+.wish-table__act:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+.wish-table__act:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.wish-table__act--delete:hover:not(:disabled) {
+  color: var(--color-danger);
+}
+
+@media (pointer: coarse) {
+  .wish-table__act {
+    width: var(--tap-min);
+    height: var(--tap-min);
+  }
 }
 
 /* ── what the wish's page said ─────────────────────────────────────── */

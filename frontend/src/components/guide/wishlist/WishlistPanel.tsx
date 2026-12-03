@@ -32,7 +32,7 @@ import { parseDays } from './wishlistCooling'
 import { moveItem } from '../../../utils/listOrder'
 import { Collapsible } from '../../common/Collapsible/Collapsible'
 import { Surface } from '../../common/Surface'
-import { WishCard } from './WishCard'
+import { WishCard, type WishActions } from './WishCard'
 import { WishTable } from './WishTable'
 import { EVERYONE, byOwner, ownerFilters, ownerLabel, sharedBudget } from './wishOwner'
 import { WishForm } from './WishForm'
@@ -276,6 +276,16 @@ export function WishlistPanel() {
     ? ([...data.items, ...data.history].find((w) => w.id === settling) ?? null)
     : null
 
+  // One set of handlers for a wish, whichever view shows it.
+  const actionsFor = (wish: Wish): WishActions => ({
+    priorityFull: pinnedCount >= data.priority_limit,
+    onTogglePriority: () => update.mutate({ id: wish.id, is_priority: !wish.is_priority }),
+    onEdit: () => setEditing(wish),
+    onDone: () => void endWish(wish, 'done'),
+    onDrop: () => void endWish(wish, 'dropped'),
+    onDelete: () => void deleteWish(wish),
+  })
+
   const card = (wish: Wish, hero = false) => {
     const ordered = [...data.items].sort((a, b) => a.priority - b.priority)
     const i = ordered.findIndex((w) => w.id === wish.id)
@@ -290,12 +300,7 @@ export function WishlistPanel() {
         // itself — in projects view the section header does it for the rest.
         showProject={hero || view === 'flat'}
         owner={owner?.(wish)}
-        priorityFull={pinnedCount >= data.priority_limit}
-        onTogglePriority={() => update.mutate({ id: wish.id, is_priority: !wish.is_priority })}
-        onEdit={() => setEditing(wish)}
-        onDone={() => void endWish(wish, 'done')}
-        onDrop={() => void endWish(wish, 'dropped')}
-        onDelete={() => void deleteWish(wish)}
+        {...actionsFor(wish)}
         onMoveUp={canMove && i > 0 ? () => move(wish, -1) : undefined}
         onMoveDown={canMove && i < ordered.length - 1 ? () => move(wish, 1) : undefined}
       />
@@ -456,20 +461,12 @@ export function WishlistPanel() {
               {query.trim() ? `Nothing matches "${query.trim()}".` : 'No wishes here.'}
             </p>
           ) : view === 'table' ? (
-            <>
-              <WishTable
-                wishes={filtered}
-                projects={data.projects}
-                owner={owner}
-                onEdit={setEditing}
-              />
-              {/* Said, not left to be discovered: the table is for comparing,
-                  and the buttons that end or pin a wish live on its card. */}
-              <p className="wish-table__hint">
-                Select a wish to edit it. To mark one done, drop it or pin it, switch to Flat or
-                Projects.
-              </p>
-            </>
+            <WishTable
+              wishes={filtered}
+              projects={data.projects}
+              owner={owner}
+              actionsFor={actionsFor}
+            />
           ) : rest.length === 0 ? (
             <p className="guide-wishlist__empty">
               Everything on the list sits in your top priorities above.
