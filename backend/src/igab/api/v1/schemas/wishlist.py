@@ -41,6 +41,9 @@ class WishCreate(ClientDated):
     counts from, now and on every later edit that sets the period in days."""
 
     name: str = Field(min_length=1, max_length=WISH_NAME_MAX)
+    #: Whose wish it is. Left out, it is the person adding it's; null is the
+    #: household's.
+    owner_user_id: uuid.UUID | None = None
     cost: Money = Field(default=Decimal("0"), ge=0)
     url: str | None = Field(default=None, max_length=2000)
     notes: str | None = Field(default=None, max_length=2000)
@@ -62,6 +65,8 @@ class WishUpdate(ClientDated):
     """
 
     name: str | None = Field(default=None, min_length=1, max_length=WISH_NAME_MAX)
+    #: Null hands the wish to the household.
+    owner_user_id: uuid.UUID | None = None
     cost: Money | None = Field(default=None, ge=0)
     url: str | None = Field(default=None, max_length=2000)
     notes: str | None = Field(default=None, max_length=2000)
@@ -130,6 +135,8 @@ class WishOut(ApiModel):
     id: uuid.UUID
     project_id: uuid.UUID | None
     name: str
+    #: Whose wish it is; null is the household's.
+    owner_user_id: uuid.UUID | None
     url: str | None
     notes: str | None
     wait_reason: str | None

@@ -17,7 +17,13 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from igab.db.models import Category, CategoryGroup, WishlistItem, WishlistProject
+from igab.db.models import (
+    BudgetMember,
+    Category,
+    CategoryGroup,
+    WishlistItem,
+    WishlistProject,
+)
 from igab.domain.dates import month_start
 from igab.domain.drains import drains_total, shape_drains
 from igab.domain.exceptions import InvariantViolation, NotFoundError
@@ -345,6 +351,7 @@ class WishlistService:
             "id": item.id,
             "project_id": item.project_id,
             "name": item.name,
+            "owner_user_id": item.owner_user_id,
             "url": item.url,
             "notes": item.notes,
             "wait_reason": item.wait_reason,
@@ -451,6 +458,18 @@ class WishlistService:
             raise NotFoundError("Project", str(project_id))
         return project
 
+    async def _checked_owner(
+        self, budget_id: uuid.UUID, user_id: uuid.UUID | None
+    ) -> uuid.UUID | None:
+        """A wish belongs to someone who can use this budget, or to the
+        household (None)."""
+        if user_id is None:
+            return None
+        member = await self.session.get(BudgetMember, (budget_id, user_id))
+        if member is None:
+            raise InvariantViolation("A wish can belong only to someone who uses this budget.")
+        return user_id
+
     async def _checked_category(
         self, budget_id: uuid.UUID, category_id: uuid.UUID | None
     ) -> uuid.UUID:
@@ -551,8 +570,17 @@ class WishlistService:
         )
         return category
 
-    async def create(self, budget_id: uuid.UUID, data: dict[str, Any]) -> dict[str, Any]:
+    async def create(
+        self,
+        budget_id: uuid.UUID,
+        data: dict[str, Any],
+        *,
+        added_by: uuid.UUID | None = None,
+    ) -> dict[str, Any]:
+        """A new wish. It is ``added_by``'s unless ``data`` says whose it is —
+        another member's, or the household's with ``owner_user_id`` None."""
         await self._require_enabled(budget_id)
+        owner = await self._checked_owner(budget_id, data.get("owner_user_id", added_by))
         # The person's today, not the server's: it is the day the wish was
         # added, and every later "N days after added" edit counts from it.
         added = recorded_on(None, data.get("client_today"))
@@ -598,6 +626,7 @@ class WishlistService:
                 budget_id=budget_id,
                 project_id=project_id,
                 name=name,
+                owner_user_id=owner,
                 url=data.get("url"),
                 notes=data.get("notes"),
                 wait_reason=(data.get("wait_reason") or "").strip() or None,
@@ -635,14 +664,11 @@ class WishlistService:
         # One batch: a cost edit that moves the envelope's goal records both
         # rows as a unit, so one ⌘Z takes the pair back together.
         with self.changes.batch():
-            if "name" in data:
-                item.name = data["name"].strip()
-            for key in ("url", "notes", "cooling_until"):
-                if key in data:
-                    setattr(item, key, data[key])
-            if "wait_reason" in data:
-                # Blank is "no reason given", stored as none rather than "".
-                item.wait_reason = (data["wait_reason"] or "").strip() or None
+            _apply_words(item, data)
+            if "owner_user_id" in data and data["owner_user_id"] != item.owner_user_id:
+                # Checked only when it changes: a wish kept by someone who has
+                # since left still saves its other edits.
+                item.owner_user_id = await self._checked_owner(budget_id, data["owner_user_id"])
             if "cooling_days" in data and data["cooling_days"] is not None:
                 # The schema refuses it beside `cooling_until`, so this never
                 # overwrites a date sent in the same request.
@@ -1105,6 +1131,19 @@ class WishlistService:
 
     async def _sync_tags(self, budget_id: uuid.UUID, category_ids: list[uuid.UUID | None]) -> None:
         await sync_wishlist_tags(self.session, budget_id, category_ids)
+
+
+def _apply_words(item: WishlistItem, data: dict[str, Any]) -> None:
+    """The fields an edit sets as given: the name, link, notes, reason and
+    cooling-off date."""
+    if "name" in data:
+        item.name = data["name"].strip()
+    for key in ("url", "notes", "cooling_until"):
+        if key in data:
+            setattr(item, key, data[key])
+    if "wait_reason" in data:
+        # Blank is "no reason given", stored as none rather than "".
+        item.wait_reason = (data["wait_reason"] or "").strip() or None
 
 
 async def sync_wishlist_tags(

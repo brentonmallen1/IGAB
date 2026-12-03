@@ -28,6 +28,12 @@ vi.mock('../../../api/wishlist', async (importOriginal) => ({
   useUpdateWish: vi.fn(),
 }))
 
+const members = vi.hoisted(() => ({ value: [] as unknown[] }))
+vi.mock('../../../api/budgetMembers', () => ({
+  useBudgetMembers: () => ({ data: members.value }),
+}))
+vi.mock('../../../api/auth', () => ({ useCurrentUser: () => ({ data: { id: 'u-jane' } }) }))
+
 const create = vi.fn()
 const update = vi.fn()
 
@@ -35,6 +41,7 @@ function wish(funding: Partial<WishFunding>, over: Partial<Wish> = {}): Wish {
   return {
     id: 'w1',
     project_id: null,
+    owner_user_id: null,
     name: 'Canoe',
     url: null,
     notes: null,
@@ -424,5 +431,47 @@ describe('WishForm cooling-off in days', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add to the list' }))
     expect(screen.getByText(/whole number from 0 to 365/)).toBeInTheDocument()
     expect(create).not.toHaveBeenCalled()
+  })
+})
+
+describe('whose wish it is', () => {
+  const jane = { user_id: 'u-jane', email: 'jane@example.com', display_name: 'Jane Doe' }
+  const sam = { user_id: 'u-sam', email: 'sam@example.com', display_name: 'Sam Rivera' }
+
+  beforeEach(() => {
+    members.value = [jane, sam]
+  })
+
+  it('is not asked on a budget of one', () => {
+    members.value = [jane]
+    renderForm(null, [])
+    expect(screen.queryByLabelText('Whose wish')).not.toBeInTheDocument()
+  })
+
+  it('starts as the person adding it, and is left to the server unless changed', async () => {
+    renderForm(null, [])
+    expect(screen.getByLabelText('Whose wish')).toHaveValue('u-jane')
+    await userEvent.type(screen.getByLabelText('What'), 'Kayak')
+    await userEvent.type(screen.getByLabelText('Cost'), '600')
+    await userEvent.click(screen.getByRole('button', { name: 'Add to the list' }))
+    expect(create).toHaveBeenCalled()
+    expect(create.mock.calls[0][0]).not.toHaveProperty('owner_user_id')
+  })
+
+  it('can be someone else, or the household', async () => {
+    renderForm(null, [])
+    await userEvent.type(screen.getByLabelText('What'), 'Sofa')
+    await userEvent.type(screen.getByLabelText('Cost'), '900')
+    await userEvent.selectOptions(screen.getByLabelText('Whose wish'), 'Household')
+    await userEvent.click(screen.getByRole('button', { name: 'Add to the list' }))
+    expect(create.mock.calls[0][0]).toMatchObject({ owner_user_id: null })
+  })
+
+  it('shows the owner of a wish being edited and sends a change', async () => {
+    renderForm(wish({}, { owner_user_id: 'u-sam' }), [])
+    expect(screen.getByLabelText('Whose wish')).toHaveValue('u-sam')
+    await userEvent.selectOptions(screen.getByLabelText('Whose wish'), 'Jane Doe')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(update.mock.calls[0][0]).toMatchObject({ owner_user_id: 'u-jane' })
   })
 })

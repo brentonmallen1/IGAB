@@ -14,6 +14,7 @@ from igab.ai.tools.action_handlers import envelopes, side
 from igab.ai.tools.context import ToolContext
 from igab.ai.tools.handlers import _enum, month_grid
 from igab.ai.tools.shape import DEFAULT_ROW_LIMIT, money, with_notes
+from igab.repositories.ai_chat_repo import AIChatRepository
 
 WISH_STATUSES = ("open", "done", "dropped")
 
@@ -23,11 +24,22 @@ _OFF = {
 }
 
 
-def _wish(row: dict[str, Any]) -> dict[str, Any]:
-    """One wish as the model reads it: what it costs, where its money is,
-    how close it is, and why it is being waited on."""
+#: What a wish with no one person's name on it is called.
+HOUSEHOLD = "household"
+
+
+async def _owners(ctx: ToolContext, rows: list[dict[str, Any]]) -> dict[Any, str]:
+    """What to call each person a wish belongs to, members or not."""
+    ids = {row["owner_user_id"] for row in rows if row.get("owner_user_id")}
+    return await AIChatRepository(ctx.session).names_of(ids)
+
+
+def _wish(row: dict[str, Any], owners: dict[Any, str]) -> dict[str, Any]:
+    """One wish as the model reads it: whose it is, what it costs, where its
+    money is, how close it is, and why it is being waited on."""
     out: dict[str, Any] = {
         "name": row["name"],
+        "owner": owners.get(row.get("owner_user_id"), HOUSEHOLD),
         "cost": money(row["cost"]),
         "status": row["status"],
         "added_on": row["added_on"].isoformat() if row.get("added_on") else None,
@@ -63,8 +75,9 @@ async def _open_wishes(ctx: ToolContext, *, same_as: Any = None) -> list[dict[st
     view = await ctx.wishlist.overview(ctx.budget_id, ctx.today)
     if not view["enabled"]:
         return None
+    owners = await _owners(ctx, view["items"])
     return [
-        _wish(row)
+        _wish(row, owners)
         | ({"same_envelope": True} if same_as and row["funding"]["category_id"] == same_as else {})
         for row in view["items"]
     ]
@@ -76,7 +89,9 @@ async def list_wishes(ctx: ToolContext, args: dict) -> dict:
         return dict(_OFF)
     status = _enum(args, "status", WISH_STATUSES) or "open"
     pool = view["items"] if status == "open" else view["history"]
-    rows = [_wish(row) for row in pool if row["status"] == status]
+    picked = [row for row in pool if row["status"] == status]
+    owners = await _owners(ctx, picked)
+    rows = [_wish(row, owners) for row in picked]
     search = str(args.get("search") or "").strip().casefold()
     if search:
         rows = [r for r in rows if search in r["name"].casefold()]
@@ -93,6 +108,8 @@ async def list_wishes(ctx: ToolContext, args: dict) -> dict:
         )
     return with_notes(
         result,
+        "owner: whose wish it is; household = everyone's. A person's own wishes are "
+        "the ones with their name, and the household's are theirs too. "
         "reach.state: now = the money is there; months = that many months away at "
         "the current rate; no_rate = nothing is being set aside; unlinked = no "
         "envelope. cooling_until appears only while a wish is still cooling off.",

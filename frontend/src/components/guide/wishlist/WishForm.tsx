@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react'
+import { useCurrentUser } from '../../../api/auth'
+import { useBudgetMembers } from '../../../api/budgetMembers'
 import { useCategories, useCategoryGroups } from '../../../api/categories'
 import { apiErrorMessage } from '../../../api/client'
 import {
@@ -15,6 +17,7 @@ import { parseAmountInput } from '../../../utils/money'
 import { CategoryCombobox } from '../../common/CategoryCombobox/CategoryCombobox'
 import { GuideDialog } from '../GuideDialog'
 import { coolingUntilFromDays, daysAfterAdded, parseCoolingDays } from './wishlistCooling'
+import { ownerChoices, sharedBudget } from './wishOwner'
 
 interface Props {
   budgetId: string
@@ -101,6 +104,13 @@ export function WishForm({
   )
   const [wantBy, setWantBy] = useState('')
   const [error, setError] = useState<string | null>(null)
+  // Null until changed: a new wish is then the adder's, by the server's rule,
+  // and an edit leaves the owner as it is.
+  const [ownerDraft, setOwnerDraft] = useState<string | null>(null)
+  const { data: members } = useBudgetMembers(budgetId)
+  const { data: me } = useCurrentUser()
+  const owner = ownerDraft ?? (wish ? (wish.owner_user_id ?? '') : (me?.id ?? ''))
+  const ownerChange = ownerDraft === null ? {} : { owner_user_id: ownerDraft || null }
 
   const { data: categories } = useCategories(budgetId)
   const { data: groups } = useCategoryGroups(budgetId)
@@ -170,6 +180,7 @@ export function WishForm({
         await update.mutateAsync({
           id: wish.id,
           name: name.trim(),
+          ...ownerChange,
           cost: parsedCost,
           url: url.trim() || null,
           notes: notes.trim() || null,
@@ -193,6 +204,7 @@ export function WishForm({
         if (!days.ok) return setError(days.error)
         await create.mutateAsync({
           name: name.trim(),
+          ...ownerChange,
           cost: parsedCost,
           url: url.trim() || null,
           notes: notes.trim() || null,
@@ -267,6 +279,18 @@ export function WishForm({
             <span>Cost</span>
             <input inputMode="decimal" value={cost} onChange={(e) => setCost(e.target.value)} />
           </label>
+          {sharedBudget(members) && members && (
+            <label className="tool__field">
+              <span>Whose wish</span>
+              <select value={owner} onChange={(e) => setOwnerDraft(e.target.value)}>
+                {ownerChoices(members).map((c) => (
+                  <option key={c.value || 'household'} value={c.value}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <label className="tool__field">
             <span>Project</span>
             <select value={projectId} onChange={(e) => setProjectId(e.target.value)}>

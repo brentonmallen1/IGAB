@@ -124,7 +124,8 @@ export a report as CSV, JSON, or PNG.
 - **Credit score tracker** — scores you looked up yourself, by date and bureau
 - **A wishlist inside the budget** — a want gets an envelope, a cooling-off
   period, and a place in line; the numbers say when, and IGAB shows what
-  pulled money out of it
+  pulled money out of it. On a shared budget each wish says whose it is, or
+  that it is the household's
 - **A plain-language glossary** — what each term means, and where it lives in
   the app
 - **It never pushes** — no notifications, digests, or badges. Educational

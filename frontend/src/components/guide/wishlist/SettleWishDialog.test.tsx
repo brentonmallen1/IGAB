@@ -22,6 +22,7 @@ function wish(settlement: WishSettlement | null, status: 'done' | 'dropped' = 'd
   return {
     id: 'w1',
     project_id: null,
+    owner_user_id: null,
     name: 'Bike',
     url: null,
     notes: null,
