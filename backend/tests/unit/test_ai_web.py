@@ -267,7 +267,7 @@ class TestWhereTheBrowserIs:
         [
             "ws://obscura.lan:9222",
             "ws://192.168.1.20:9222/devtools/browser",
-            "wss://browser.example.com/?token=abc",
+            "wss://browser.example.com/devtools/browser",
             "http://chrome.lan:9222",
             "  ws://obscura.lan:9222  ",
         ],
@@ -286,6 +286,9 @@ class TestWhereTheBrowserIs:
             "ws://obscura.lan:99999",
             "ws://obscura.lan:0",
             "ws://obscura lan:9222",
+            # A token belongs in the token setting, which is never served.
+            "wss://browser.example.com/?token=abc",
+            "ws://obscura.lan:9222/#x",
         ],
     )
     def test_nowhere(self, address):

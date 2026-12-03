@@ -153,6 +153,19 @@ describe('the browser', () => {
     expect(update).toHaveBeenCalledWith({ key: 'ai_web_browser_token', value: '' })
   })
 
+  it('takes a token typed and cleared again as leaving the saved one alone', async () => {
+    settings.value = on().map((s) =>
+      s.key === 'ai_web_browser_token' ? { ...s, is_set: true } : s
+    )
+    render(<AIWebSettings />)
+    const token = screen.getByLabelText('Browser token')
+    fireEvent.change(token, { target: { value: 'oops' } })
+    fireEvent.change(token, { target: { value: '' } })
+    fireEvent.click(screen.getAllByRole('button', { name: 'Test' })[0])
+    await waitFor(() => expect(check.mutate).toHaveBeenCalledWith('browser'))
+    expect(update).not.toHaveBeenCalled()
+  })
+
   it('saves what was typed before testing it', async () => {
     settings.value = on()
     render(<AIWebSettings />)

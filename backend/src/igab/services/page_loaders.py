@@ -217,6 +217,18 @@ _MAX_MESSAGE = 16 * 1024 * 1024
 #: Seconds to wait for the page to say it has loaded before reading what is
 #: there anyway: a page whose last tracker never answers is still a page.
 _LOAD_WAIT_S = web.BROWSER_TIMEOUT_S - 10
+#: Seconds each tidying-up call gets once a visit is over, done or not: a
+#: browser that stops answering must not hold the chat after its time is up.
+_CLEANUP_S = 2
+#: Name lookups in flight at once for one page. Each holds a thread of the
+#: pool every other lookup and parse in the app shares.
+_LOOKUPS_AT_ONCE = 8
+#: Different hosts one page may reach. A page asking for more is either
+#: broken or spraying names at a slow resolver; the rest are refused.
+_MAX_HOSTS = 60
+#: Run in every page before its own scripts: no new windows. A window the
+#: page opens anyway is closed as soon as the browser reports it.
+_NO_POPUPS = "window.open = function () { return null; };"
 
 
 class _CdpError(Exception):
@@ -230,38 +242,64 @@ class _Cdp:
         self._socket = socket
         self._ids = itertools.count(1)
         self._waiting: dict[int, asyncio.Future[dict]] = {}
+        self._closed = False
         self.events: asyncio.Queue[dict] = asyncio.Queue()
 
     async def listen(self) -> None:
         try:
             async for raw in self._socket:
-                message = json.loads(raw)
-                if "id" not in message:
-                    self.events.put_nowait(message)
-                    continue
-                waiting = self._waiting.pop(message["id"], None)
-                if waiting is None or waiting.done():
-                    continue
-                if "error" in message:
-                    waiting.set_exception(_CdpError(str(message["error"].get("message", ""))))
-                else:
-                    waiting.set_result(message.get("result") or {})
+                self._take(raw)
         finally:
+            self._closed = True
             for waiting in self._waiting.values():
                 if not waiting.done():
                     waiting.set_exception(ConnectionError("The browser closed the connection."))
 
+    def _take(self, raw: Any) -> None:
+        """One message, whatever shape it arrives in: a malformed one is
+        dropped, never allowed to end the listening."""
+        try:
+            message = json.loads(raw)
+        except ValueError:
+            return
+        if not isinstance(message, dict):
+            return
+        if "id" not in message:
+            self.events.put_nowait(message)
+            return
+        waiting = self._waiting.pop(message["id"], None)
+        if waiting is None or waiting.done():
+            return
+        error = message.get("error")
+        if error is not None:
+            said = error.get("message", "") if isinstance(error, dict) else error
+            waiting.set_exception(_CdpError(str(said)))
+            return
+        result = message.get("result")
+        waiting.set_result(result if isinstance(result, dict) else {})
+
     async def call(
         self, method: str, params: dict[str, Any] | None = None, session: str | None = None
     ) -> dict:
+        if self._closed:
+            raise ConnectionError("The browser closed the connection.")
         number = next(self._ids)
         answer: asyncio.Future[dict] = asyncio.get_running_loop().create_future()
         self._waiting[number] = answer
         message: dict[str, Any] = {"id": number, "method": method, "params": params or {}}
         if session:
             message["sessionId"] = session
-        await self._socket.send(json.dumps(message))
-        return await answer
+        try:
+            await self._socket.send(json.dumps(message))
+            return await answer
+        finally:
+            self._waiting.pop(number, None)
+
+    async def tidy(self, method: str, params: dict[str, Any]) -> None:
+        """A call made on the way out: briefly, and never raising."""
+        with contextlib.suppress(Exception):
+            async with asyncio.timeout(_CLEANUP_S):
+                await self.call(method, params)
 
 
 Connect = Callable[..., Any]
@@ -269,17 +307,18 @@ Connect = Callable[..., Any]
 
 class Browser:
     """A headless browser the household runs, driven over the DevTools
-    Protocol: Obscura, Chrome, browserless, anything that speaks it.
+    Protocol: Obscura, Chrome, anything that speaks it.
 
     Each page gets a fresh browser context — no cookies or storage carried
-    between pages — and every request the page makes is paused and put to
-    the guard before it is let through, so a page cannot send the browser to
-    an address on the household's network. How far that reaches is the
-    browser's. Chrome and Obscura both pause the page and every file it asks
-    for, and Obscura also refuses private addresses itself unless told
-    otherwise. What no browser pauses is a script's WebSocket or WebRTC
-    connection — which is why the settings page asks for the browser to be
-    run where it cannot reach the household's other services.
+    between pages — and every request the page, its frames and its workers
+    make is paused and put to the guard before it is let through, so a page
+    cannot send the browser to an address on the household's network. A
+    frame or worker whose requests cannot be paused is left frozen, never let
+    run. What no browser pauses is a script's WebSocket or WebRTC connection,
+    and the browser looks a name up again for itself after the guard did —
+    so an answer that came from a private address throws the page away, and
+    the settings page asks for the browser to be run where it cannot reach
+    the household's other services. Obscura refuses private addresses itself.
     """
 
     via = "browser"
@@ -294,7 +333,8 @@ class Browser:
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         self._address = address
-        # Obscura will not serve without one; Chrome ignores it.
+        # Obscura will not serve without one; Chrome ignores it. Only ever a
+        # header: a token in an address ends up in logs.
         self._headers = {"Authorization": f"Bearer {token}"} if token else {}
         self._connect = connect
         self._transport = transport
@@ -313,12 +353,12 @@ class Browser:
             headers=self._headers,
         ) as client:
             response = await client.get(
-                urlunsplit((parts.scheme, parts.netloc, "/json/version", parts.query, ""))
+                urlunsplit((parts.scheme, parts.netloc, "/json/version", "", ""))
             )
             response.raise_for_status()
             found = urlsplit(str(response.json()["webSocketDebuggerUrl"]))
         scheme = "wss" if parts.scheme.lower() == "https" else "ws"
-        return urlunsplit((scheme, parts.netloc, found.path, found.query or parts.query, ""))
+        return urlunsplit((scheme, parts.netloc, found.path, found.query, ""))
 
     async def load(self, url: str, guard: Guard) -> Loaded:
         async with self._connect(
@@ -342,15 +382,12 @@ class Browser:
                         attached = await cdp.call(
                             "Target.attachToTarget", {"targetId": target, "flatten": True}
                         )
-                        return await _Visit(cdp, attached["sessionId"], guard).run(url)
+                        visit = _Visit(cdp, attached["sessionId"], guard, target, context)
+                        return await visit.run(url)
                     finally:
-                        with contextlib.suppress(Exception):
-                            await cdp.call("Target.closeTarget", {"targetId": target})
+                        await cdp.tidy("Target.closeTarget", {"targetId": target})
                 finally:
-                    with contextlib.suppress(Exception):
-                        await cdp.call(
-                            "Target.disposeBrowserContext", {"browserContextId": context}
-                        )
+                    await cdp.tidy("Target.disposeBrowserContext", {"browserContextId": context})
             finally:
                 listening.cancel()
                 with contextlib.suppress(asyncio.CancelledError, Exception):
@@ -358,34 +395,70 @@ class Browser:
 
 
 class _Visit:
-    """One page in one tab: let through what the guard allows, wait for the
-    page, read it."""
+    """One page in one tab: let through what the guard allows, from the page
+    and from every frame and worker it starts; wait for the page; read it."""
 
-    def __init__(self, cdp: _Cdp, session: str, guard: Guard) -> None:
+    def __init__(self, cdp: _Cdp, session: str, guard: Guard, target: str, context: str) -> None:
         self._cdp = cdp
-        self._session = session
+        self._page = session
+        #: The page's session and every frame's and worker's under it.
+        self._sessions = {session}
         self._guard = guard
-        self._allowed: dict[tuple[str, str, int], bool] = {}
+        self._target = target
+        self._context = context
+        #: Hosts the guard turned away: asked once. Hosts it allowed are
+        #: asked again on every request, since the browser looks a name up
+        #: for itself and a name may answer differently the second time.
+        self._refused: set[tuple[str, str, int]] = set()
+        self._hosts: set[tuple[str, str, int]] = set()
+        self._lookups = asyncio.Semaphore(_LOOKUPS_AT_ONCE)
         self._loaded = asyncio.Event()
         self._status: int | None = None
+        #: Set when an answer came from an address on the household's
+        #: network: the page is not handed on, however it was reached.
+        self._reached_inside = False
         #: The tab's main frame, where the browser says which it is.
         self._frame: str | None = None
-        self._deciding: set[asyncio.Task] = set()
+        self._tasks: set[asyncio.Task] = set()
 
-    async def _call(self, method: str, params: dict[str, Any] | None = None) -> dict:
-        return await self._cdp.call(method, params, self._session)
+    async def _call(
+        self, method: str, params: dict[str, Any] | None = None, session: str | None = None
+    ) -> dict:
+        return await self._cdp.call(method, params, session or self._page)
+
+    def _spawn(self, work: Awaitable[None]) -> None:
+        task = asyncio.ensure_future(work)
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+
+    async def _watch_requests(self, session: str) -> None:
+        """Pause every request this session makes, and hear about its frames
+        and workers before they start. A browser without auto-attach runs
+        frames in the page's own session, which this already pauses."""
+        with contextlib.suppress(_CdpError):
+            await self._call("Network.enable", session=session)
+        await self._call("Fetch.enable", {"patterns": [{"urlPattern": "*"}]}, session)
+        with contextlib.suppress(_CdpError):
+            await self._call(
+                "Target.setAutoAttach",
+                {"autoAttach": True, "waitForDebuggerOnStart": True, "flatten": True},
+                session,
+            )
 
     async def run(self, url: str) -> Loaded:
         await self._call("Page.enable")
         with contextlib.suppress(_CdpError):
             tree = await self._call("Page.getFrameTree")
             self._frame = ((tree.get("frameTree") or {}).get("frame") or {}).get("id")
-        # Neither is needed to read a page; both make it read better where the
-        # browser has them, so a browser without them is not refused.
-        for optional in ("Network.enable", "Page.setLifecycleEventsEnabled"):
-            with contextlib.suppress(_CdpError):
-                await self._call(optional, {"enabled": True} if "Lifecycle" in optional else None)
-        await self._call("Fetch.enable", {"patterns": [{"urlPattern": "*"}]})
+        # None of these is needed to read a page; each makes it read better
+        # or closes a door where the browser has it.
+        with contextlib.suppress(_CdpError):
+            await self._call("Page.setLifecycleEventsEnabled", {"enabled": True})
+        with contextlib.suppress(_CdpError):
+            await self._call("Page.addScriptToEvaluateOnNewDocument", {"source": _NO_POPUPS})
+        with contextlib.suppress(_CdpError):
+            await self._cdp.call("Target.setDiscoverTargets", {"discover": True})
+        await self._watch_requests(self._page)
         watching = asyncio.create_task(self._watch())
         try:
             navigated = await self._call("Page.navigate", {"url": url})
@@ -399,11 +472,17 @@ class _Visit:
             _refuse_status(self._status)
             final = await self._evaluate("location.href")
             await self._guard(final)
-            html = await self._evaluate("document.documentElement.outerHTML")
+            html = await self._evaluate(
+                f"document.documentElement.outerHTML.slice(0, {web.MAX_BYTES})"
+            )
+            if self._reached_inside:
+                raise web.Refused("That page reached for an address on your own network.")
+            # Cut in the page, so no more than this crosses the socket; cut
+            # again here for a browser that ignored the slice.
             return Loaded(html[: web.MAX_BYTES], final, Browser.via)
         finally:
             watching.cancel()
-            for task in self._deciding:
+            for task in list(self._tasks):
                 task.cancel()
 
     async def _evaluate(self, expression: str) -> str:
@@ -418,35 +497,76 @@ class _Visit:
     async def _watch(self) -> None:
         while True:
             event = await self._cdp.events.get()
-            if event.get("sessionId") not in (None, self._session):
+            params = event.get("params")
+            if not isinstance(params, dict):
                 continue
-            method, params = event.get("method"), event.get("params") or {}
-            if method == "Fetch.requestPaused":
-                # Each on its own: a slow name lookup must not hold up the rest.
-                task = asyncio.create_task(self._decide(params))
-                self._deciding.add(task)
-                task.add_done_callback(self._deciding.discard)
-            elif method == "Page.loadEventFired" or (
-                method == "Page.lifecycleEvent" and params.get("name") == "load"
-            ):
-                self._loaded.set()
-            elif method == "Network.responseReceived" and params.get("type") == "Document":
+            session = event.get("sessionId")
+            if session is None:
+                self._on_browser(event.get("method"), params)
+            elif session in self._sessions:
+                self._on_session(session, event.get("method"), params)
+
+    def _on_browser(self, method: Any, params: dict) -> None:
+        """A window the page opened: closed before it can do anything."""
+        if method != "Target.targetCreated":
+            return
+        info = params.get("targetInfo") or {}
+        ours = info.get("browserContextId") == self._context or info.get("openerId") == (
+            self._target
+        )
+        if ours and info.get("targetId") != self._target and info.get("type") == "page":
+            self._spawn(self._cdp.tidy("Target.closeTarget", {"targetId": info["targetId"]}))
+
+    def _on_session(self, session: str, method: Any, params: dict) -> None:
+        if method == "Fetch.requestPaused":
+            # Each on its own: a slow name lookup must not hold up the rest.
+            self._spawn(self._decide(session, params))
+        elif method == "Target.attachedToTarget":
+            self._spawn(self._adopt(params))
+        elif method == "Network.responseReceived":
+            response = params.get("response") or {}
+            address = str(response.get("remoteIPAddress") or "").strip("[]")
+            if address and not web.public_address(address):
+                self._reached_inside = True
+            if session == self._page and params.get("type") == "Document":
                 # The page's own answer, the last one if it was sent on.
                 # An embedded frame's answer is not the page's.
-                status = (params.get("response") or {}).get("status")
+                status = response.get("status")
                 if isinstance(status, int) and self._frame in (None, params.get("frameId")):
                     self._status = status
+        elif session == self._page and (
+            method == "Page.loadEventFired"
+            or (method == "Page.lifecycleEvent" and params.get("name") == "load")
+        ):
+            self._loaded.set()
 
-    async def _decide(self, params: dict) -> None:
+    async def _adopt(self, params: dict) -> None:
+        """A frame or worker the page started, held at its first line until
+        its requests are paused too. One whose requests cannot be paused is
+        never let go: it stays frozen, and the page reads without it."""
+        child = params.get("sessionId")
+        if not isinstance(child, str):
+            return
+        self._sessions.add(child)
+        try:
+            await self._watch_requests(child)
+        except Exception:  # noqa: BLE001 — see the docstring
+            log.info("Left a frame or worker frozen: its requests cannot be paused")
+            return
+        with contextlib.suppress(Exception):
+            await self._call("Runtime.runIfWaitingForDebugger", session=child)
+
+    async def _decide(self, session: str, params: dict) -> None:
         request_id = params.get("requestId")
         link = str((params.get("request") or {}).get("url", ""))
         try:
-            allowed = await self._may_reach(link)
-            if allowed:
-                await self._call("Fetch.continueRequest", {"requestId": request_id})
+            if await self._may_reach(link):
+                await self._call("Fetch.continueRequest", {"requestId": request_id}, session)
             else:
                 await self._call(
-                    "Fetch.failRequest", {"requestId": request_id, "errorReason": "BlockedByClient"}
+                    "Fetch.failRequest",
+                    {"requestId": request_id, "errorReason": "BlockedByClient"},
+                    session,
                 )
         except Exception:  # noqa: BLE001 — a closed tab, mostly
             log.debug("Could not answer a paused request", exc_info=True)
@@ -457,10 +577,15 @@ class _Visit:
         except web.Refused:
             return False
         key = (target.scheme, target.host, target.port)
-        if key not in self._allowed:
-            try:
+        if key in self._refused:
+            return False
+        if key not in self._hosts and len(self._hosts) >= _MAX_HOSTS:
+            return False
+        self._hosts.add(key)
+        try:
+            async with self._lookups:
                 await self._guard(link)
-                self._allowed[key] = True
-            except web.Refused:
-                self._allowed[key] = False
-        return self._allowed[key]
+        except web.Refused:
+            self._refused.add(key)
+            return False
+        return True

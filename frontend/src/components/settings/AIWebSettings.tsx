@@ -9,6 +9,8 @@ const KEY = 'ai_web_enabled'
 const BROWSER_KEY = 'ai_web_browser_enabled'
 const BROWSER_ADDRESS_KEY = 'ai_web_browser_address'
 const BROWSER_TOKEN_KEY = 'ai_web_browser_token'
+/** Served as set or not, never their value (`settings_service.WRITE_ONLY`). */
+const WRITE_ONLY: ReadonlySet<string> = new Set([BROWSER_TOKEN_KEY])
 const PROXY_KEY = 'ai_web_flaresolverr_enabled'
 const PROXY_HOST_KEY = 'ai_web_flaresolverr_host'
 const PROXY_PORT_KEY = 'ai_web_flaresolverr_port'
@@ -19,7 +21,7 @@ type Served = ReturnType<typeof useServedSettings>
  * Typed-in values not yet saved. Null until typed in: each field shows the
  * served value, and a local edit wins until it is saved.
  */
-function useDrafts({ value, save }: Served) {
+function useDrafts({ value, save }: Served, writeOnly: ReadonlySet<string>) {
   const [drafts, setDrafts] = useState<Record<string, string>>({})
   return {
     field: (key: string) => drafts[key] ?? value(key),
@@ -33,7 +35,14 @@ function useDrafts({ value, save }: Served) {
       let all = true
       for (const key of keys) {
         if (!(key in drafts)) continue
-        if (await save(key, drafts[key].trim())) {
+        const next = drafts[key].trim()
+        // A write-only field shows blank whatever is saved: blank there is
+        // "leave it", and forgetting it is its own button.
+        if (writeOnly.has(key) && !next) {
+          setDrafts(({ [key]: _, ...rest }) => rest)
+          continue
+        }
+        if (await save(key, next)) {
           setDrafts(({ [key]: _, ...rest }) => rest)
         } else {
           all = false
@@ -91,7 +100,7 @@ function LoaderTest({
 export function AIWebSettings() {
   const served = useServedSettings()
   const { value, isOn, isSet, save, toggle, busy } = served
-  const drafts = useDrafts(served)
+  const drafts = useDrafts(served, WRITE_ONLY)
   const browserKeys = [BROWSER_ADDRESS_KEY, BROWSER_TOKEN_KEY]
   const proxyKeys = [PROXY_HOST_KEY, PROXY_PORT_KEY]
 
@@ -120,7 +129,7 @@ export function AIWebSettings() {
           <ol className="ai-web-loaders">
             <li className="ai-web-loaders__item">
               <SettingsToggle
-                label="A headless browser (Obscura, Chrome, browserless)"
+                label="A headless browser (Obscura or Chrome)"
                 desc="Runs the page like a real browser, so it gets past more bot checks. Every page and file it asks for is checked first, and any on your own network is blocked. A page’s scripts can still open a live connection the check does not see, so run it where it cannot reach your other services; Obscura refuses those addresses itself."
                 checked={isOn(BROWSER_KEY)}
                 disabled={busy}

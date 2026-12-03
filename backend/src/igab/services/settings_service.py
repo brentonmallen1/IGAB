@@ -1,4 +1,5 @@
 import os
+from typing import TypedDict
 
 from igab.ai import actions as action_rules
 from igab.ai import coach as coach_rules
@@ -11,6 +12,21 @@ from igab.services.ai_prompts import DEFAULT_PROMPTS, PROMPT_PLACEHOLDERS
 #: read the settings list, and a bearer token for a service on the household's
 #: network is not something every member's browser needs to hold.
 WRITE_ONLY = frozenset({web_rules.SETTING_BROWSER_TOKEN})
+
+
+class ServedValue(TypedDict, total=False):
+    value: str | None
+    is_set: bool
+
+
+def served_value(key: str, value: str | None) -> ServedValue:
+    """A setting's value as it may be served: a write-only one as whether it
+    is set, never what it is. The one place that decides it, for the
+    listing and for what a write or a reset answers."""
+    if key in WRITE_ONLY:
+        return {"value": "", "is_set": bool(value)}
+    return {"value": value}
+
 
 DEFAULTS: dict[str, str] = {
     # Master switch for AI features — false until the user explicitly enables
@@ -137,9 +153,7 @@ class SettingsService:
                 "default_value": default,
                 "placeholders": PROMPT_PLACEHOLDERS.get(key),
             }
-            if key in WRITE_ONLY:
-                item |= {"value": "", "is_set": bool(value)}
-            result.append(item)
+            result.append(item | served_value(key, value))
         return result
 
     async def set(self, key: str, value: str) -> None:

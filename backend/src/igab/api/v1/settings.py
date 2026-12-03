@@ -15,7 +15,7 @@ from igab.api.v1.schemas.settings import SettingResponse, SettingUpdate
 from igab.dependencies import AdminUser, CurrentUser, get_settings_service
 from igab.services.ai_prompts import DEFAULT_PROMPTS
 from igab.services.ai_service import invalidate_capabilities
-from igab.services.settings_service import WRITE_ONLY, SettingsService
+from igab.services.settings_service import SettingsService, served_value
 
 router = APIRouter(route_class=CommitRoute)
 
@@ -216,9 +216,7 @@ async def update_setting(
     await svc.set(key, body.value)
     if key in _CAPABILITY_KEYS:
         invalidate_capabilities()
-    if key in WRITE_ONLY:
-        return SettingResponse(key=key, value="", is_overridden=True, is_set=bool(body.value))
-    return SettingResponse(key=key, value=body.value, is_overridden=True)
+    return SettingResponse(key=key, is_overridden=True, **served_value(key, body.value))
 
 
 @router.delete("/settings/{key}", response_model=SettingResponse)
@@ -237,6 +235,4 @@ async def reset_setting(
     if key in _CAPABILITY_KEYS:
         invalidate_capabilities()
     effective = await svc.get(key)
-    if key in WRITE_ONLY:
-        return SettingResponse(key=key, value="", is_overridden=False, is_set=bool(effective))
-    return SettingResponse(key=key, value=effective, is_overridden=False)
+    return SettingResponse(key=key, is_overridden=False, **served_value(key, effective))

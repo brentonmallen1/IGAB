@@ -86,10 +86,18 @@ class WebReader:
             raise web.Refused(COULD_NOT_LOAD) from None
 
     async def _load(self, url: str) -> Loaded:
+        """Each helper in turn, within one deadline for the lot. The last
+        loader's own time is held back from the helpers, so a page that runs
+        them all to their limits still gets its plain request."""
         *helpers, last = self._loaders
+        loop = asyncio.get_running_loop()
+        helpers_until = loop.time() + web.READ_DEADLINE_S - last.timeout
         for loader in helpers:
+            left = helpers_until - loop.time()
+            if left <= 0:
+                break
             try:
-                async with asyncio.timeout(loader.timeout):
+                async with asyncio.timeout(min(loader.timeout, left)):
                     return await loader.load(url, self.guard)
             except Exception:  # noqa: BLE001 — see `read`
                 # A help, not a dependency: on to the next way of asking.
