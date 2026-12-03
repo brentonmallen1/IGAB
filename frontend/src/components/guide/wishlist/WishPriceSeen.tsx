@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { hostOf } from '../../../utils/hostOf'
 import toast from 'react-hot-toast'
 import { apiErrorMessage } from '../../../api/client'
 import {
@@ -15,7 +16,6 @@ import {
   VIA_LABEL,
   belowCost,
   changeText,
-  hostOf,
   priceText,
   readingSaid,
   seenDay,

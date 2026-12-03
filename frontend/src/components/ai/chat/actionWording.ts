@@ -1,4 +1,5 @@
 import type { ActionKindId, ChatAction } from '../../../api/aiChat'
+import { hostOf } from '../../../utils/hostOf'
 
 /**
  * What a proposed change says on its card.
@@ -44,7 +45,8 @@ function detail(action: ChatAction, f: Formats): string {
     // A wish with no price yet says so rather than showing $0.00 as a cost.
     const cost = action.amount > 0 ? f.money(action.amount) : 'no price yet'
     const why = action.note ? `“${action.note}”` : null
-    return [cost, pause, why].filter(Boolean).join(' · ')
+    const link = action.url ? `with the link to ${hostOf(action.url)}` : null
+    return [cost, pause, why, link].filter(Boolean).join(' · ')
   }
   const when = f.month(action.month)
   if (action.kind === 'set_assigned') {

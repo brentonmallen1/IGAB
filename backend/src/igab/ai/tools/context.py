@@ -71,6 +71,9 @@ class ToolContext:
     #: envelopes are "my own" follows from it (`people.owns`). None on the
     #: MCP endpoint, which speaks for nobody in particular.
     asker: str | None = None
+    #: What the person has said in the part of this chat still in play,
+    #: oldest first: where a link they discussed is found. Empty on MCP.
+    said: tuple[str, ...] = ()
 
 
 async def build_tool_context(session, budget_id: uuid.UUID, today: date) -> ToolContext:

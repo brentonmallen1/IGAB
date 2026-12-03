@@ -420,3 +420,38 @@ class TestTheKindsAgreeWithTheClient:
         assert [shared["setting_prefix"] + k for k in rules.KINDS] == [
             rules.setting_key(k) for k in rules.KINDS
         ]
+
+
+class TestAWishFromAChat:
+    SAID = [
+        "look at https://shop.example.com/desks/walnut",
+        "or this one https://shop.example.com/desks/oak.",
+    ]
+
+    def test_the_last_link_pasted_when_none_is_named(self):
+        assert rules.wish_link(None, self.SAID) == "https://shop.example.com/desks/oak"
+
+    def test_the_one_named_when_it_is_a_web_address(self):
+        named = "https://shop.example.com/desks/walnut"
+        assert rules.wish_link(named, self.SAID) == named
+
+    @pytest.mark.parametrize("bad", ["the oak one", "javascript:alert(1)", "ftp://x.example/y"])
+    def test_a_named_one_that_is_not_a_web_address_falls_back(self, bad):
+        assert rules.wish_link(bad, self.SAID) == "https://shop.example.com/desks/oak"
+
+    def test_none_when_nothing_was_linked(self):
+        assert rules.wish_link(None, ["no links here"]) is None
+
+    def test_too_long_for_a_wish_is_left_off(self):
+        long = "https://shop.example.com/" + "a" * 2100
+        assert rules.wish_link(long, [long]) is None
+
+    def test_a_description_keeps_its_lines_and_loses_extra_spaces(self):
+        assert rules.wish_notes("  For  the office.\n Waiting.  ") == "For the office.\nWaiting."
+
+    def test_an_empty_description_is_none(self):
+        assert rules.wish_notes("   ") is None and rules.wish_notes(None) is None
+
+    def test_one_too_long_is_refused_not_cut(self):
+        with pytest.raises(ValueError, match="Keep the description under"):
+            rules.wish_notes("x" * 2001)

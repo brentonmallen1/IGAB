@@ -183,6 +183,7 @@ async def propose_add_wish(ctx: ToolContext, args: dict) -> dict:
     try:
         cost = rules.parse_amount(args.get("cost", 0), allow_zero=True)
         days = wish_rules.cooling_days_arg(args.get("cooling_days"))
+        notes = rules.wish_notes(args.get("description"))
     except ValueError as exc:
         return {"status": "not_proposed", "error": str(exc)}
     if not await ctx.wishlist.enabled(ctx.budget_id):
@@ -202,6 +203,9 @@ async def propose_add_wish(ctx: ToolContext, args: dict) -> dict:
             "proposed_on": ctx.today.isoformat(),
             "cooling_days": days,
             "wait_reason": why or None,
+            # The page the conversation was about, when there was one.
+            "url": rules.wish_link(args.get("url"), ctx.said),
+            "notes": notes,
         },
     )
 

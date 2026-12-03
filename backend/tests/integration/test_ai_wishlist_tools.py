@@ -451,6 +451,36 @@ class TestAddingAWishFromAChat:
         assert (action["status"], action["auto"]) == ("applied", True)
         assert [w.name for w in await _wishes(db_session)] == ["Standing desk"]
 
+    async def test_it_keeps_the_link_discussed_and_a_description_from_the_chat(
+        self, chat, db_session
+    ):
+        """The page they pasted is attached without the model naming it, and
+        the description the model wrote from the conversation is its notes."""
+        await chat.allow(add_wish="always")
+        await chat.ask(
+            "thinking about https://shop.example.com/desks/oak?colour=oak.",
+            _say("Tell me more."),
+        )
+        described = _tool(
+            "propose_add_wish",
+            {
+                "name": "Oak standing desk",
+                "cost": 349,
+                "description": "For the new office.\nWaiting until  the move is done.",
+            },
+        )
+        action = _action(await chat.ask("ok, wishlist it", described, _say("Added.")))
+        assert action["url"] == "https://shop.example.com/desks/oak?colour=oak"
+        (wish,) = await _wishes(db_session)
+        assert wish.url == "https://shop.example.com/desks/oak?colour=oak"
+        assert wish.notes == "For the new office.\nWaiting until the move is done."
+
+    async def test_no_link_discussed_no_link_kept(self, chat, db_session):
+        await chat.allow(add_wish="always")
+        await chat.ask("add it", ADD, _say("Added."))
+        (wish,) = await _wishes(db_session)
+        assert (wish.url, wish.notes) == (None, None)
+
     async def test_no_period_named_takes_the_households_usual(self, chat, db_session):
         await chat.allow()
         action = _action(

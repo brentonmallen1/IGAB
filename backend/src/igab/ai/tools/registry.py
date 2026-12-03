@@ -566,7 +566,9 @@ ACTION_TOOLS += (
         description=(
             "Propose adding something to the wishlist with a cooling-off period, "
             "instead of buying it now. Use it when the person decides to wait on "
-            "a purchase, or asks to add a wish. The person must confirm."
+            "a purchase, or asks to add a wish. Always write a description from "
+            "the conversation. The link they pasted is attached on its own. The "
+            "person must confirm."
         ),
         parameters=_obj(
             {
@@ -584,6 +586,22 @@ ACTION_TOOLS += (
                 "why": {
                     "type": "string",
                     "description": "Their own reason for waiting, in their words. Omit if none.",
+                },
+                "description": {
+                    "type": "string",
+                    "description": (
+                        "A few sentences for the wish's notes, written from this "
+                        "conversation unless they gave you one: what it is, why they "
+                        "want it, what was going on that brought it up, and why they "
+                        "chose to wait. In their terms, not yours; no advice."
+                    ),
+                },
+                "url": {
+                    "type": "string",
+                    "description": (
+                        "The product page, if one was discussed. Omit to use the last "
+                        "link they pasted in this chat."
+                    ),
                 },
             },
             ("name",),

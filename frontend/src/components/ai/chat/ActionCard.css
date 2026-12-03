@@ -45,6 +45,13 @@
   overflow-wrap: anywhere;
 }
 
+.chat-action__description {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-primary);
+  white-space: pre-line;
+}
+
 .chat-action__buttons {
   display: flex;
   gap: var(--spacing-sm);

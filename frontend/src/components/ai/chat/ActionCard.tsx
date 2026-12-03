@@ -46,6 +46,11 @@ export function ActionCard({ budgetId, action }: { budgetId: string; action: Cha
       <div className="chat-action__what">
         <span className="chat-action__title">{words.title}</span>
         <span className="chat-action__detail">{words.detail}</span>
+        {/* A wish's description, written from the chat: read before it is
+            confirmed, since it becomes the wish's notes. */}
+        {current.description && (
+          <span className="chat-action__description">{current.description}</span>
+        )}
       </div>
 
       {open ? (
