@@ -193,8 +193,23 @@ class TestSayingIt:
 
 
 class TestWhatTheModelIsTold:
-    def test_nothing_when_nothing_is_allowed(self):
-        assert rules.render_actions(dict.fromkeys(rules.KINDS, "never")) == ""
+    def test_told_by_name_what_it_cannot_do_when_nothing_is_allowed(self):
+        """Told nothing, a model asked to add a wish said it had."""
+        text = rules.render_actions(dict.fromkeys(rules.KINDS, "never"))
+        assert "propose_" not in text
+        assert "add anything to the wishlist" in text
+        assert "move money between envelopes" in text
+        assert "Never say it was done" in text
+
+    def test_and_what_it_cannot_do_beside_what_it_can(self):
+        modes = dict.fromkeys(rules.KINDS, "never") | {"add_wish": "ask"}
+        text = rules.render_actions(modes)
+        assert "propose_add_wish" in text
+        assert "move money between envelopes" in text
+        assert "add anything to the wishlist" not in text
+
+    def test_nothing_refused_when_everything_is_allowed(self):
+        assert "You cannot" not in rules.render_actions(dict.fromkeys(rules.KINDS, "ask"))
 
     def test_only_the_tools_it_is_given_are_named(self):
         text = rules.render_actions(

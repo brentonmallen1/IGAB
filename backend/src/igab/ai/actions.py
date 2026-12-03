@@ -381,15 +381,40 @@ def tool_names(kinds: Sequence[str]) -> tuple[str, ...]:
     return tuple(_TOOL_FOR[k] for k in kinds)
 
 
-def render_actions(modes: Mapping[str, str]) -> str:
-    """The paragraph appended to the system prompt when any change is allowed.
+#: What each kind of change is, said to the model when it may not make it,
+#: and where a person does it themselves.
+_CANNOT = {
+    "move_money": "move money between envelopes",
+    "set_assigned": "change what an envelope is assigned",
+    "cover_overspending": "cover an overspent envelope",
+    "add_wish": "add anything to the wishlist (it is added on the Wishlist page)",
+}
 
-    Empty when none is, so a chat that cannot change anything is told nothing
-    about changing things.
+
+def _cannot(kinds: Sequence[str]) -> str:
+    """What the model is told about the changes it may not make.
+
+    Said by name, not left to the general "you cannot change the budget":
+    told nothing about the wishlist, a model asked to add a wish said it had,
+    with no tool to do it and nothing added.
+    """
+    return (
+        "You cannot "
+        + "; ".join(_CANNOT[k] for k in kinds)
+        + ". There is no tool for that in this chat. If asked to, say plainly that "
+        "you cannot, and that it can be done in the app or switched on in "
+        "System → AI → What the assistant may change. Never say it was done."
+    )
+
+
+def render_actions(modes: Mapping[str, str]) -> str:
+    """The paragraph appended to the system prompt about changing things:
+    the tools it may use, and by name every change it may not make.
     """
     kinds = offered(modes)
+    refused = [k for k in KINDS if k not in kinds]
     if not kinds:
-        return ""
+        return _cannot(refused)
     # "always" only, on purpose, where `trust` also counts "ask_once". This is
     # advice to the model about a call it is about to make, and under "ask
     # once" it cannot know whether this is the first — the tool result tells
@@ -418,4 +443,6 @@ def render_actions(modes: Mapping[str, str]) -> str:
             + ", ".join(tool_names(immediate))
             + ". Be certain of the envelopes and the amount before calling them."
         )
+    if refused:
+        lines.append(_cannot(refused))
     return "\n".join(lines)

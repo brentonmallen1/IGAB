@@ -3,7 +3,9 @@ import { standingNote } from './standingNote'
 
 describe('standingNote', () => {
   it('says it cannot move money when it cannot', () => {
-    expect(standingNote('none')).toBe("Reads your budget and suggests. It can't move money.")
+    expect(standingNote('none')).toBe(
+      "Reads your budget and suggests. It can't move money or add wishes."
+    )
   })
 
   it('says changes wait for you when every one does', () => {
