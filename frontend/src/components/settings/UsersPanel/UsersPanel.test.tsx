@@ -3,7 +3,7 @@
  * offered a password reset (the API would refuse and boot would revert it),
  * you cannot deactivate yourself, and everyone else gets both actions.
  */
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ManagedUser } from '../../../api/users'
@@ -39,10 +39,42 @@ const USERS: ManagedUser[] = [
 ]
 
 const updateUser = vi.hoisted(() => vi.fn((_: unknown) => Promise.resolve({})))
+const createUser = vi.hoisted(() => vi.fn((_: unknown) => Promise.resolve({})))
 vi.mock('../../../api/users', () => ({
   useUsers: () => ({ data: USERS, isLoading: false }),
-  useCreateUser: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useCreateUser: () => ({ mutateAsync: createUser, isPending: false }),
   useUpdateUser: () => ({ mutateAsync: updateUser, isPending: false }),
+}))
+
+// The admin owns Household and Trip fund; Partner uses Household; the
+// deactivated account is on nothing.
+vi.mock('../../../api/budgets', () => ({
+  useBudgets: () => ({
+    data: [
+      { id: 'b-home', name: 'Household', role: 'owner' },
+      { id: 'b-trip', name: 'Trip fund', role: 'owner' },
+    ],
+  }),
+}))
+const changeAccess = vi.hoisted(() => vi.fn((_: unknown) => Promise.resolve()))
+vi.mock('../../../api/budgetMembers', () => ({
+  useMembersOfBudgets: () => ({
+    byBudget: {
+      'b-home': [
+        { user_id: 'u-admin', email: 'admin@home.local', display_name: 'Admin', role: 'owner' },
+        { user_id: 'u-partner', email: 'partner@home.local', display_name: null, role: 'member' },
+      ],
+      'b-trip': [
+        { user_id: 'u-admin', email: 'admin@home.local', display_name: 'Admin', role: 'owner' },
+      ],
+    },
+    isLoading: false,
+  }),
+  useChangeBudgetAccess: () => ({ mutateAsync: changeAccess, isPending: false }),
+}))
+vi.mock('../../../stores/appStore', () => ({
+  useAppStore: (pick: (s: { currentBudgetId: string }) => unknown) =>
+    pick({ currentBudgetId: 'b-trip' }),
 }))
 vi.mock('../../../api/auth', () => ({
   useCurrentUser: () => ({ data: USERS[0] }),
@@ -150,6 +182,87 @@ describe('UsersPanel', () => {
   it('marks deactivated accounts', () => {
     render(<UsersPanel />)
     expect(screen.getByText('deactivated')).toBeInTheDocument()
+  })
+})
+
+/**
+ * A new person used to sign in to an empty budget list, and the only way to
+ * give them one was a budget card's Sharing menu. Each row now says which
+ * budgets a person has, and the admin can change that here.
+ */
+describe('UsersPanel budget access', () => {
+  beforeEach(async () => {
+    await new Promise((r) => setTimeout(r, 0))
+    window.history.replaceState(null, '')
+    changeAccess.mockClear()
+    createUser.mockClear()
+  })
+  afterEach(async () => {
+    await act(() => new Promise((resolve) => setTimeout(resolve, 30)))
+  })
+
+  it("lists each person's budgets, marking the ones they own", () => {
+    render(<UsersPanel />)
+    expect(screen.getByText('Household · owner')).toBeInTheDocument()
+    expect(screen.getByText('Trip fund · owner')).toBeInTheDocument()
+    // Partner's: a member, so no "owner".
+    expect(screen.getAllByText('Household', { selector: '.users-panel__budget' })).toHaveLength(1)
+  })
+
+  it('warns about someone with no budgets', () => {
+    render(<UsersPanel />)
+    expect(
+      screen.getByText('None yet. old@home.local will see an empty budget list.')
+    ).toBeInTheDocument()
+  })
+
+  it('offers Budget access only for other active people', () => {
+    render(<UsersPanel />)
+    expect(screen.getAllByRole('button', { name: 'Budget access' })).toHaveLength(1)
+  })
+
+  it('saves only what changed', async () => {
+    render(<UsersPanel />)
+    await userEvent.click(screen.getByRole('button', { name: 'Budget access' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Budgets Partner can use' })
+    const home = within(dialog).getByRole('checkbox', { name: 'Household' })
+    const trip = within(dialog).getByRole('checkbox', { name: 'Trip fund' })
+    expect(home).toBeChecked()
+    expect(trip).not.toBeChecked()
+    await userEvent.click(home)
+    await userEvent.click(trip)
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(changeAccess).toHaveBeenCalledWith({
+      userId: 'u-partner',
+      add: ['b-trip'],
+      remove: ['b-home'],
+    })
+  })
+
+  it('sends nothing on Cancel', async () => {
+    render(<UsersPanel />)
+    await userEvent.click(screen.getByRole('button', { name: 'Budget access' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Budgets Partner can use' })
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Trip fund' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(changeAccess).not.toHaveBeenCalled()
+  })
+
+  it('adds someone with the budget you are in ticked to start', async () => {
+    render(<UsersPanel />)
+    const canUse = screen.getByRole('group', { name: 'Can use' })
+    expect(within(canUse).getByRole('checkbox', { name: 'Trip fund' })).toBeChecked()
+    expect(within(canUse).getByRole('checkbox', { name: 'Household' })).not.toBeChecked()
+    await userEvent.click(within(canUse).getByRole('checkbox', { name: 'Household' }))
+    await userEvent.type(screen.getByPlaceholderText('email@example.com'), 'sam@example.com')
+    await userEvent.type(screen.getByPlaceholderText('Initial password (min 8)'), 'longenough')
+    await userEvent.click(screen.getByRole('button', { name: 'Add user' }))
+    expect(createUser).toHaveBeenCalledWith(
+      expect.objectContaining({
+        email: 'sam@example.com',
+        budget_ids: ['b-trip', 'b-home'],
+      })
+    )
   })
 })
 

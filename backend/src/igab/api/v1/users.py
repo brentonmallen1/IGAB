@@ -22,6 +22,7 @@ from igab.db.session import get_session
 from igab.dependencies import AdminUser, CurrentUser, get_auth_service
 from igab.domain.exceptions import DuplicateError
 from igab.services.auth_service import AuthService, hash_password
+from igab.services.budget_membership import grant_member, not_owned
 
 router = APIRouter(route_class=CommitRoute)
 
@@ -77,13 +78,28 @@ async def create_user(
     body: UserCreateRequest,
     current_user: AdminUser,
     auth_service: Annotated[AuthService, Depends(get_auth_service)],
+    session: Annotated[AsyncSession, Depends(get_session)],
 ) -> UserListItem:
+    """Add someone, and give them the budgets ticked for them.
+
+    Every budget is checked before anything is written, so a refused budget
+    leaves no account behind: the person and their budgets arrive together or
+    not at all.
+    """
+    budget_ids = list(dict.fromkeys(body.budget_ids))
+    if await not_owned(session, current_user.id, budget_ids):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You can only give someone budgets you own",
+        )
     try:
         user = await auth_service.create_user(
             email=body.email, password=body.password, display_name=body.display_name
         )
     except DuplicateError as e:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(e)) from e
+    for budget_id in budget_ids:
+        await grant_member(session, budget_id=budget_id, user_id=user.id, actor_id=current_user.id)
     return _to_item(user, current_user)
 
 

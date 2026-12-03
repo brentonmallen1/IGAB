@@ -19,6 +19,7 @@ from igab.api.route import CommitRoute
 from igab.db.models import BudgetMember, User
 from igab.db.session import get_session
 from igab.dependencies import BudgetAccess, BudgetOwnerAccess, CurrentUser
+from igab.services.budget_membership import grant_member
 from igab.services.change_log import ChangeRecorder, snapshot
 
 router = APIRouter(route_class=CommitRoute)
@@ -70,17 +71,8 @@ async def add_member(
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail="Already a member of this budget"
         )
-    member = BudgetMember(budget_id=budget_id, user_id=body.user_id, role="member")
-    session.add(member)
-    await session.flush()
-    recorder = ChangeRecorder(session)
-    recorder.actor_user_id = current_user.id
-    await recorder.record(
-        budget_id=budget_id,
-        entity_type="budget_member",
-        entity_id=member.user_id,
-        action="create",
-        after=snapshot("budget_member", member),
+    member = await grant_member(
+        session, budget_id=budget_id, user_id=body.user_id, actor_id=current_user.id
     )
     return MemberResponse(
         user_id=user.id, email=user.email, display_name=user.display_name, role=member.role

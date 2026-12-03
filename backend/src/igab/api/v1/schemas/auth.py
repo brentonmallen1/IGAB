@@ -58,6 +58,9 @@ class UserCreateRequest(ApiModel):
     email: EmailStr
     password: str = Field(min_length=8)
     display_name: str | None = None
+    #: Budgets the new person can use from their first sign-in. Each must be
+    #: one the admin adding them owns; any other refuses the whole request.
+    budget_ids: list[uuid.UUID] = Field(default_factory=list, max_length=100)
 
 
 class UserUpdateRequest(ApiModel):

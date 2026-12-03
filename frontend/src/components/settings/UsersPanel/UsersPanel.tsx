@@ -1,18 +1,24 @@
 import { userLabel } from '../../../utils/userLabel'
 import { useState } from 'react'
-import { KeyRound, Pencil, ShieldCheck, ShieldOff, UserPlus, UserX } from 'lucide-react'
+import { KeyRound, Pencil, ShieldCheck, ShieldOff, UserPlus, UserX, Wallet } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useCreateUser, useUpdateUser, useUsers, type ManagedUser } from '../../../api/users'
 import { useCurrentUser } from '../../../api/auth'
+import { useBudgets } from '../../../api/budgets'
+import { useMembersOfBudgets } from '../../../api/budgetMembers'
 import { apiErrorMessage } from '../../../api/client'
 import { confirmAsync } from '../../../stores/confirmStore'
+import { useAppStore } from '../../../stores/appStore'
 import { Dialog } from '../../common/Dialog/Dialog'
+import { BudgetAccessDialog } from './BudgetAccessDialog'
+import { budgetsOf, defaultNewPersonBudgets, ownedBudgets, type PersonBudget } from './budgetAccess'
 import './UsersPanel.css'
 
 /**
  * Admin-only household user administration: create accounts, rename (every
  * account, your own and the bootstrap admin's included),
- * deactivate/reactivate, reset passwords, and grant or remove admin rights. No hard delete by design —
+ * deactivate/reactivate, reset passwords, grant or remove admin rights, and
+ * give people the budgets you own. No hard delete by design —
  * deleting a user would cascade into every budget they created; deactivation
  * revokes access (existing tokens die at the next lookup) without destroying
  * history. The env-bootstrapped admin's credential belongs to ADMIN_PASSWORD,
@@ -23,12 +29,25 @@ export function UsersPanel() {
   const { data: me } = useCurrentUser()
   const createUser = useCreateUser()
   const updateUser = useUpdateUser()
+  const { data: budgets = [] } = useBudgets()
+  const currentBudgetId = useAppStore((s) => s.currentBudgetId)
+  const { byBudget, isLoading: membersLoading } = useMembersOfBudgets(budgets.map((b) => b.id))
+  const owned = ownedBudgets(budgets)
 
   const [newEmail, setNewEmail] = useState('')
   const [newName, setNewName] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [resetTarget, setResetTarget] = useState<ManagedUser | null>(null)
   const [renameTarget, setRenameTarget] = useState<ManagedUser | null>(null)
+  const [accessTarget, setAccessTarget] = useState<ManagedUser | null>(null)
+  // null until a box is touched: the default follows the budget you are in,
+  // so it is derived on each render rather than copied into state.
+  const [pickedBudgets, setPickedBudgets] = useState<string[] | null>(null)
+  const canUse = pickedBudgets ?? defaultNewPersonBudgets(budgets, currentBudgetId)
+
+  function toggleNewBudget(id: string) {
+    setPickedBudgets(canUse.includes(id) ? canUse.filter((b) => b !== id) : [...canUse, id])
+  }
 
   async function handleAdd(e: React.FormEvent) {
     e.preventDefault()
@@ -37,11 +56,13 @@ export function UsersPanel() {
         email: newEmail.trim(),
         password: newPassword,
         display_name: newName.trim() || null,
+        budget_ids: canUse,
       })
       toast.success(`Added ${newEmail.trim()}`)
       setNewEmail('')
       setNewName('')
       setNewPassword('')
+      setPickedBudgets(null)
     } catch (err: unknown) {
       toast.error(apiErrorMessage(err, 'Could not create the user'))
     }
@@ -118,8 +139,21 @@ export function UsersPanel() {
                 {u.id === me?.id && <span className="users-panel__chip">you</span>}
               </span>
               {u.display_name && <span className="users-panel__email">{u.email}</span>}
+              {!membersLoading && (
+                <PersonBudgets user={u} budgets={budgetsOf(u.id, budgets, byBudget)} />
+              )}
             </div>
             <div className="users-panel__actions">
+              {u.id !== me?.id && u.is_active && owned.length > 0 && (
+                <button
+                  className="users-panel__btn"
+                  onClick={() => setAccessTarget(u)}
+                  title={`Choose the budgets ${userLabel(u)} can use`}
+                >
+                  <Wallet size={13} />
+                  Budget access
+                </button>
+              )}
               {/* Everyone, the bootstrap admin and yourself included: the name
                   is what the assistant calls a person and how it tells whose
                   envelopes are whose, and it is not part of any credential. */}
@@ -198,6 +232,21 @@ export function UsersPanel() {
             autoComplete="new-password"
           />
         </div>
+        {owned.length > 0 && (
+          <fieldset className="users-panel__can-use">
+            <legend className="users-panel__can-use-legend">Can use</legend>
+            {owned.map((b) => (
+              <label key={b.id} className="users-panel__check">
+                <input
+                  type="checkbox"
+                  checked={canUse.includes(b.id)}
+                  onChange={() => toggleNewBudget(b.id)}
+                />
+                {b.name}
+              </label>
+            ))}
+          </fieldset>
+        )}
         <button
           type="submit"
           className="settings-btn settings-btn--primary users-panel__add-btn"
@@ -225,6 +274,15 @@ export function UsersPanel() {
         />
       )}
 
+      {accessTarget && (
+        <BudgetAccessDialog
+          user={accessTarget}
+          budgets={budgets}
+          membersByBudget={byBudget}
+          onClose={() => setAccessTarget(null)}
+        />
+      )}
+
       {resetTarget && (
         <ResetPasswordDialog
           user={resetTarget}
@@ -242,6 +300,27 @@ export function UsersPanel() {
         />
       )}
     </div>
+  )
+}
+
+/** The budgets a person can open, or a warning that they have none. Only
+ *  budgets the signed-in admin can see are listed. */
+function PersonBudgets({ user, budgets }: { user: ManagedUser; budgets: PersonBudget[] }) {
+  return (
+    <span className="users-panel__budgets">
+      <span className="users-panel__budgets-label">Budgets</span>
+      {budgets.length === 0 ? (
+        <span className="users-panel__budgets-none">
+          None yet. {userLabel(user)} will see an empty budget list.
+        </span>
+      ) : (
+        budgets.map((b) => (
+          <span key={b.id} className="users-panel__budget">
+            {b.role === 'owner' ? `${b.name} · owner` : b.name}
+          </span>
+        ))
+      )}
+    </span>
   )
 }
 
