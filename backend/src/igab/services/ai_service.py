@@ -220,7 +220,7 @@ class AIService:
         override = await self.settings.get("ollama_vision_model")
         if override:
             return override, True
-        return await self.settings.get("ollama_model") or "llama3.2", False
+        return await self.gateway.model(), False
 
     async def _vision_client(self) -> OllamaClient:
         """Client for vision tasks: the vision-model override when set,
@@ -261,7 +261,7 @@ class AIService:
         override = await self.settings.get("ollama_chat_model")
         if override:
             return override, True
-        return await self.settings.get("ollama_model") or "llama3.2", False
+        return await self.gateway.model(), False
 
     async def context_window(self, client: OllamaClient) -> tuple[int, int | None]:
         """(num_ctx to request, the model's own maximum or None).
