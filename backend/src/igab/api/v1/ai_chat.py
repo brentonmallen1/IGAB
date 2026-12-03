@@ -27,6 +27,7 @@ from igab.ai import actions as action_rules
 from igab.ai import chat as chat_engine
 from igab.ai import coach as coach_rules
 from igab.ai import memory as memory_rules
+from igab.ai import voice as voice_rules
 from igab.ai import web as web_rules
 from igab.ai.context import AICallContext
 from igab.ai.context_window import result_char_budget
@@ -161,6 +162,8 @@ class _Asker:
     name: str
     tone: str | None
     said: list[str]
+    #: Their own voice, or None for the household's (`ai/voice.py`).
+    voice: str | None = None
 
 
 async def _history(
@@ -193,7 +196,12 @@ async def _history(
     household = {uid: name for uid, name in {**members, **writers}.items() if uid != asker.id}
     named = mentioned(message, list(household.values()))
     others = [name for uid, name in household.items() if uid in writers or name in named]
-    who = _Asker(me, asker.coach_tone, [t.content for t in plan.keep if t.role == "user"])
+    who = _Asker(
+        me,
+        asker.coach_tone,
+        [t.content for t in plan.keep if t.role == "user"],
+        asker.assistant_voice,
+    )
     return plan, render_people(me, others, labelled=len(writers) > 1), who
 
 
@@ -322,9 +330,14 @@ async def _system_prompt(
         },
     )
     # Appended rather than a placeholder in the editable prompt, so a
-    # household that has rewritten that prompt is still told who is asking.
+    # household that has rewritten that prompt is still told who is asking,
+    # and how they like to be spoken to.
     system += "\n\n" + people
     modes = await action_modes(ai.settings)
+    # Said last of all, so no paragraph after it (the coach's above all) can
+    # talk over it.
+    household = await ai.settings.get(voice_rules.SETTING_DEFAULT)
+    voice = voice_rules.render_voice(voice_rules.voice_or_default(asker.voice, household))
     if not supports_tools:
         system += (
             "\n\nYou have NO tools in this conversation, so you cannot look "
@@ -332,7 +345,12 @@ async def _system_prompt(
         )
         # No tools at all: nothing can be proposed. What is remembered is
         # still shown; `_add_memory` leaves out the part about keeping more.
-        return system, dict.fromkeys(modes, "never"), await memory_enabled(ai.settings), None
+        return (
+            system + "\n\n" + voice,
+            dict.fromkeys(modes, "never"),
+            await memory_enabled(ai.settings),
+            None,
+        )
     allowed = action_rules.render_actions(modes)
     remembers = await memory_enabled(ai.settings)
     # Last, so it is what the model has read most recently: how to conduct
@@ -341,7 +359,8 @@ async def _system_prompt(
     # Told of the link reader only on a turn that has one: see `reader_for`.
     reader = await reader_for(ai.settings, asker.said)
     links = "\n\n" + web_rules.render_web() if reader else ""
-    return system + ("\n\n" + allowed if allowed else "") + coach + links, modes, remembers, reader
+    prompt = system + ("\n\n" + allowed if allowed else "") + coach + links
+    return prompt + "\n\n" + voice, modes, remembers, reader
 
 
 async def _add_memory(

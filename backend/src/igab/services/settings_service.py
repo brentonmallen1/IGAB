@@ -4,6 +4,7 @@ from typing import TypedDict
 from igab.ai import actions as action_rules
 from igab.ai import coach as coach_rules
 from igab.ai import memory as memory_rules
+from igab.ai import voice as voice_rules
 from igab.ai import web as web_rules
 from igab.repositories.settings_repo import SettingsRepository
 from igab.services.ai_prompts import DEFAULT_PROMPTS, PROMPT_PLACEHOLDERS
@@ -93,6 +94,7 @@ DEFAULTS: dict[str, str] = {
     # a question back, rather than an answer — see igab.ai.coach. On. A bare
     # pasted link starting it is a separate switch, off.
     coach_rules.SETTING_ENABLED: "true",
+    voice_rules.SETTING_DEFAULT: voice_rules.DEFAULT_VOICE,
     coach_rules.SETTING_ON_LINKS: "false",
     # Whether the assistant may open a link the person pasted — see
     # igab.ai.web. Off: it is the one thing the chat does that leaves the

@@ -2,7 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
-from igab.ai import coach
+from igab.ai import coach, voice
 from igab.api.route import CommitRoute
 from igab.api.v1.schemas.auth import (
     ChangePasswordRequest,
@@ -13,9 +13,10 @@ from igab.api.v1.schemas.auth import (
     UserResponse,
 )
 from igab.db.models import User
-from igab.dependencies import CurrentUser, SessionDep, get_auth_service
+from igab.dependencies import CurrentUser, SessionDep, get_auth_service, get_settings_service
 from igab.domain.exceptions import AuthenticationError
 from igab.services.auth_service import AuthService
+from igab.services.settings_service import SettingsService
 
 router = APIRouter(route_class=CommitRoute)
 
@@ -44,7 +45,7 @@ async def refresh(
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(e)) from e
 
 
-def _me(user: User) -> UserResponse:
+def _me(user: User, household_voice: str | None) -> UserResponse:
     return UserResponse(
         id=user.id,
         email=user.email,
@@ -52,17 +53,23 @@ def _me(user: User) -> UserResponse:
         is_admin=user.is_admin,
         coach_tone=user.coach_tone if user.coach_tone in coach.TONES else coach.DEFAULT_TONE,
         coach_tones=list(coach.TONES),
+        assistant_voice=voice.voice_or_default(user.assistant_voice, household_voice),
+        assistant_voices=list(voice.VOICES),
+        assistant_voice_is_own=user.assistant_voice in voice.VOICES,
     )
 
 
+SettingsDep = Annotated[SettingsService, Depends(get_settings_service)]
+
+
 @router.get("/me", response_model=UserResponse)
-async def me(current_user: CurrentUser) -> UserResponse:
-    return _me(current_user)
+async def me(current_user: CurrentUser, settings: SettingsDep) -> UserResponse:
+    return _me(current_user, await settings.get(voice.SETTING_DEFAULT))
 
 
 @router.patch("/me", response_model=UserResponse)
 async def update_me(
-    body: MeUpdateRequest, current_user: CurrentUser, session: SessionDep
+    body: MeUpdateRequest, current_user: CurrentUser, session: SessionDep, settings: SettingsDep
 ) -> UserResponse:
     """Change what is one's own to change: the name one goes by, and how
     direct the assistant is about a purchase.
@@ -84,8 +91,15 @@ async def update_me(
                 detail=f"coach_tone must be one of: {', '.join(coach.TONES)}",
             )
         user.coach_tone = body.coach_tone
+    if body.assistant_voice is not None:
+        if body.assistant_voice and body.assistant_voice not in voice.VOICES:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail=f"assistant_voice must be one of: {', '.join(voice.VOICES)}",
+            )
+        user.assistant_voice = body.assistant_voice or None
     await session.flush()
-    return _me(user)
+    return _me(user, await settings.get(voice.SETTING_DEFAULT))
 
 
 @router.post("/change-password", status_code=status.HTTP_204_NO_CONTENT)
