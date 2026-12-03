@@ -75,6 +75,8 @@ async def check_now(
         raise HTTPException(
             status.HTTP_409_CONFLICT, "Reading links is switched off in System → AI."
         )
+    # Nothing is held while the page loads, which can take half a minute.
+    await service.session.commit()
     try:
         page, loaded = await reader.visit(url)
     except web.Refused as e:

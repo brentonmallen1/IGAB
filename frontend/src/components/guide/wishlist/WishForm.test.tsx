@@ -30,8 +30,6 @@ vi.mock('../../../api/wishlist', async (importOriginal) => ({
 }))
 
 const members = vi.hoisted(() => ({ value: [] as unknown[] }))
-const appSettings = vi.hoisted(() => ({ value: [] as { key: string; value: string }[] }))
-vi.mock('../../../api/settings', () => ({ useSettings: () => ({ data: appSettings.value }) }))
 const check = vi.hoisted(() => vi.fn())
 vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() } }))
 vi.mock('../../../api/budgetMembers', () => ({
@@ -131,7 +129,6 @@ beforeEach(async () => {
   create.mockReset().mockResolvedValue({ id: 'w-new' })
   update.mockReset().mockResolvedValue({ id: 'w1' })
   check.mockReset().mockResolvedValue({ price: 349, currency: 'USD' })
-  appSettings.value = []
   vi.mocked(useCreateWish).mockReturnValue({ mutateAsync: create, isPending: false } as never)
   vi.mocked(useUpdateWish).mockReturnValue({ mutateAsync: update, isPending: false } as never)
 })
@@ -485,37 +482,30 @@ describe('whose wish it is', () => {
 })
 
 describe('reading a new link once', () => {
-  async function add(link: string) {
+  async function add() {
     renderForm(null, [])
     await userEvent.type(screen.getByLabelText('What'), 'Desk')
     await userEvent.type(screen.getByLabelText('Cost'), '380')
-    if (link) await userEvent.type(screen.getByLabelText('Link (optional)'), link)
     await userEvent.click(screen.getByRole('button', { name: 'Add to the list' }))
   }
 
-  it('reads the page of a wish added with a link, while link reading is on', async () => {
-    appSettings.value = [{ key: 'ai_web_enabled', value: 'true' }]
-    await add('https://shop.example.com/desk')
+  it('reads the page when the server says the save gave it a new link', async () => {
+    create.mockResolvedValue({ id: 'w-new', read_link: true })
+    await add()
     expect(check).toHaveBeenCalledWith('w-new')
   })
 
-  it('not while link reading is off', async () => {
-    await add('https://shop.example.com/desk')
+  it('not when the server says there is nothing new to read', async () => {
+    create.mockResolvedValue({ id: 'w-new', read_link: false })
+    await add()
     expect(create).toHaveBeenCalled()
     expect(check).not.toHaveBeenCalled()
   })
 
-  it('not for a wish with no link', async () => {
-    appSettings.value = [{ key: 'ai_web_enabled', value: 'true' }]
-    await add('')
-    expect(check).not.toHaveBeenCalled()
-  })
-
-  it('not when an edit leaves the link as it was', async () => {
-    appSettings.value = [{ key: 'ai_web_enabled', value: 'true' }]
+  it('after an edit too, on the same word', async () => {
+    update.mockResolvedValue({ id: 'w1', read_link: true })
     renderForm(wish({}, { url: 'https://shop.example.com/desk' }), [])
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-    expect(update).toHaveBeenCalled()
-    expect(check).not.toHaveBeenCalled()
+    expect(check).toHaveBeenCalledWith('w1')
   })
 })

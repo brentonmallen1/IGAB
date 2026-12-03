@@ -91,6 +91,9 @@ export interface Wish {
   owner_user_id: string | null
   /** What its page said when read; null until a reading stated a price. */
   price_seen: PriceSeen | null
+  /** On a save's answer only: the server says the wish has a new link to
+   *  read now. Absent everywhere else. */
+  read_link?: boolean
   url: string | null
   notes: string | null
   /** Why it is being waited on, in the person's own words. Apart from notes:
@@ -424,6 +427,15 @@ export function useSetWishlistSettings(budgetId: string) {
   )
 }
 
+function asDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result))
+    reader.onerror = () => reject(reader.error)
+    reader.readAsDataURL(blob)
+  })
+}
+
 /** Every kept reading of a wish's page, newest first. */
 export function useWishReadings(budgetId: string, wishId: string | null) {
   return useQuery({
@@ -449,7 +461,12 @@ export function useCheckWishPrice(budgetId: string) {
 }
 
 /** A kept picture of a page, as a URL an <img> can show. The bytes behind a
- *  reading never change, so it is fetched once. */
+ *  reading never change, so it is fetched once.
+ *
+ *  A data URL, not an object URL: an object URL holds its bytes until it is
+ *  revoked, and nothing revokes one when the query leaves the cache — every
+ *  History dialog opened would have kept its pictures for the life of the
+ *  tab. A data URL is just a string, and goes with the cache entry. */
 export function usePageSnapshotPicture(budgetId: string, snapshotId: string | null) {
   return useQuery({
     queryKey: [ROOT.pageSnapshotPicture, budgetId, snapshotId],
@@ -458,7 +475,7 @@ export function usePageSnapshotPicture(budgetId: string, snapshotId: string | nu
         `/${budgetId}/page-snapshots/${snapshotId}/screenshot`,
         { responseType: 'blob' }
       )
-      return URL.createObjectURL(data)
+      return await asDataUrl(data)
     },
     enabled: !!snapshotId,
     staleTime: Infinity,

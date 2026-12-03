@@ -119,10 +119,26 @@ def _same(url: str) -> str | None:
     )
 
 
+def currency_code(value: Any) -> str | None:
+    """A page's currency as an ISO 4217 code, or None. "usd" is USD; "US
+    Dollar" is not a code, and a price beside it is kept with no currency
+    rather than one a column cannot hold or two spellings that compare as
+    different money."""
+    code = str(value or "").strip().upper()
+    return code if re.fullmatch(r"[A-Z]{3}", code) else None
+
+
 def link_key(url: str) -> str | None:
     """What a link is matched on: the same link written slightly differently
     gives the same key. How a page read in a chat finds the wish for it."""
     return _same(url)
+
+
+def new_link(before: str | None, after: str | None) -> bool:
+    """Whether saving a wish gave it a link it did not have: one, and not the
+    old one written slightly differently."""
+    key = link_key(after) if after else None
+    return key is not None and key != (link_key(before) if before else None)
 
 
 def asked_for(url: str, said: Sequence[str]) -> bool:
@@ -361,9 +377,9 @@ def read_page(html: str, url: str) -> dict[str, Any]:
     amount = product.get("price", _price(page.meta.get("price")) if "price" in page.meta else None)
     if amount is not None:
         out["price"] = amount
-        currency = product.get("currency") or page.meta.get("currency")
+        currency = currency_code(product.get("currency") or page.meta.get("currency"))
         if currency:
-            out["currency"] = _tidy(currency, 8)
+            out["currency"] = currency
     out["text"] = _tidy("".join(page.text), TEXT_SHOWN)
     if not out["title"] and not out["text"]:
         raise Refused("That page had nothing readable on it.")

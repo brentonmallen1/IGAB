@@ -172,6 +172,10 @@ class WishOut(ApiModel):
     owner_user_id: uuid.UUID | None
     #: What its page said when read; null until a reading stated a price.
     price_seen: PriceSeen | None
+    #: On a save only: the wish has a link it did not have, and link reading
+    #: is on, so its page is to be read now (POST …/readings). The server's
+    #: decision; the client only carries it out, so it can say what it found.
+    read_link: bool = False
     url: str | None
     notes: str | None
     wait_reason: str | None

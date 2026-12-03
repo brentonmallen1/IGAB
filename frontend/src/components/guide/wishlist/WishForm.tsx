@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
-import { useSettings } from '../../../api/settings'
 import { useCurrentUser } from '../../../api/auth'
 import { useBudgetMembers } from '../../../api/budgetMembers'
 import { useCategories, useCategoryGroups } from '../../../api/categories'
@@ -130,8 +129,6 @@ export function WishForm({
   )
   const create = useCreateWish(budgetId)
   const check = useCheckWishPrice(budgetId)
-  const { data: appSettings } = useSettings()
-  const readsLinks = appSettings?.find((s) => s.key === 'ai_web_enabled')?.value === 'true'
   const update = useUpdateWish(budgetId)
   const pending = create.isPending || update.isPending
   const ownsEnvelope = !!wish?.funding.owns_envelope
@@ -171,13 +168,13 @@ export function WishForm({
     return parsed.days === null ? { cooling_until: null } : { cooling_days: parsed.days }
   }
 
-  /** A link that is new on this save is read once, so the wish shows what
-   *  its page says. After the dialog closes: the result is a toast, and a
-   *  page that cannot be read costs nothing but the reading. */
-  function readNewLink(id: string) {
-    const next = url.trim()
-    if (!readsLinks || !next || next === (wish?.url ?? '')) return
-    check.mutateAsync(id).then(
+  /** The server says when a save gave the wish a new link to read
+   *  (`read_link`); it is read once, so the wish shows what its page says.
+   *  After the dialog closes: the result is a toast, and a page that
+   *  cannot be read costs nothing but the reading. */
+  function readNewLink(saved: Wish) {
+    if (!saved.read_link) return
+    check.mutateAsync(saved.id).then(
       (reading) => toast.success(readingSaid(reading, fmt)),
       (err) => toast.error(apiErrorMessage(err, 'Could not read the page'))
     )
@@ -219,7 +216,7 @@ export function WishForm({
             ...(mode === 'own' && !keepsExistingEnvelope && wantBy ? { want_by: wantBy } : {}),
           },
         })
-        readNewLink(saved.id)
+        readNewLink(saved)
       } else {
         const days = parseCoolingDays(coolingDays, maxCoolingDays)
         if (!days.ok) return setError(days.error)
@@ -239,7 +236,7 @@ export function WishForm({
             want_by: mode === 'own' && wantBy ? wantBy : null,
           },
         })
-        readNewLink(saved.id)
+        readNewLink(saved)
       }
       onClose()
     } catch (err) {

@@ -13,6 +13,8 @@ import pytest
 from sqlalchemy import select
 
 from igab.ai import web
+from igab.ai.tools.context import build_tool_context
+from igab.ai.tools.web_handlers import read_link
 from igab.config import settings as app_settings
 from igab.db.models import PageSnapshot
 from igab.services.page_loaders import Loaded
@@ -82,6 +84,33 @@ class TestReadInAChat:
         assert item["price_seen"]["price"] == 350.0
         assert item["price_seen"]["readings"] == 1
 
+    async def test_the_reading_is_committed_by_itself(self, db_session, api_client, monkeypatch):
+        """Nothing else commits a chat turn's session (`ai_chat.chat` opens its
+        own, and only memories and actions commit on it): a reading left to it
+        would be thrown away when the session closes. Called directly, since
+        the chat harness shares one session with everything that commits."""
+
+        class Reader:
+            async def visit(self, url):
+                page = {"title": "Oak standing desk", "price": 350.0, "currency": "USD"}
+                return page, Loaded(PAGE, url, "direct")
+
+        budget = await create_budget(db_session, api_client.test_user)
+        ctx = await build_tool_context(db_session, budget.id, TODAY)
+        ctx.web = Reader()  # type: ignore[assignment]
+        commits: list[int] = []
+        real = db_session.commit
+
+        async def counted():
+            rows = (await db_session.execute(select(PageSnapshot))).scalars().all()
+            commits.append(len(rows))
+            await real()
+
+        monkeypatch.setattr(db_session, "commit", counted)
+        result = await read_link(ctx, {"url": DESK})
+        assert result["status"] == "read"
+        assert commits == [1]
+
     async def test_one_that_could_not_be_read_keeps_nothing(
         self, chat, api_client, db_session, net
     ):
@@ -142,6 +171,17 @@ class TestCheckNow:
         assert r.status_code == 409 and "public internet" in r.json()["detail"]
         assert net.requests == []
 
+    async def test_a_currency_in_words_keeps_the_price_without_one(
+        self, api_client, db_session, net
+    ):
+        budget = await create_budget(db_session, api_client.test_user)
+        await _switch_on(api_client)
+        wish = await _wish(api_client, budget)
+        answering(net, priced("380.00").replace('content="USD"', 'content="US Dollar"'))
+        r = await _check(api_client, budget, wish)
+        assert r.status_code == 200, r.text
+        assert (r.json()["price"], r.json()["currency"]) == (380.0, None)
+
     async def test_a_page_with_no_price_is_a_look_but_no_price(self, api_client, db_session, net):
         budget = await create_budget(db_session, api_client.test_user)
         await _switch_on(api_client)
@@ -151,6 +191,35 @@ class TestCheckNow:
         assert r.json()["price"] is None
         (item,) = await _items(api_client, budget)
         assert item["price_seen"] is None
+
+
+class TestANewLinkIsReadOnce:
+    async def test_the_save_that_gives_a_wish_a_link_says_to_read_it(
+        self, api_client, db_session, net
+    ):
+        budget = await create_budget(db_session, api_client.test_user)
+        await _switch_on(api_client)
+        r = await api_client.post(
+            f"/api/v1/{budget.id}/wishlist",
+            json={"name": "Desk", "cost": "380", "url": DESK, "client_today": TODAY.isoformat()},
+        )
+        assert r.json()["read_link"] is True
+
+    async def test_not_while_link_reading_is_off(self, api_client, db_session):
+        budget = await create_budget(db_session, api_client.test_user)
+        assert (await _wish(api_client, budget))["read_link"] is False
+
+    async def test_not_for_the_same_link_written_differently(self, api_client, db_session, net):
+        budget = await create_budget(db_session, api_client.test_user)
+        await _switch_on(api_client)
+        wish = await _wish(api_client, budget)
+        url = f"/api/v1/{budget.id}/wishlist/{wish['id']}"
+        same = await api_client.patch(url, json={"url": "https://Shop.Example.com/desks/oak/"})
+        assert same.json()["read_link"] is False
+        other = await api_client.patch(url, json={"url": "https://shop.example.com/desks/walnut"})
+        assert other.json()["read_link"] is True
+        rename = await api_client.patch(url, json={"name": "Walnut desk"})
+        assert rename.json()["read_link"] is False
 
 
 class TestPictures:
@@ -195,6 +264,12 @@ class TestPictures:
             await self._record(db_session, budget, b"\xff\xd8more")
         rows = (await db_session.execute(select(PageSnapshot))).scalars().all()
         assert len(rows) == 2 and first.id not in {r.id for r in rows}
+        # The picture waits for the sweep: deleted now, a rollback would
+        # bring the row back without it.
+        assert path.exists()
+        old = time.time() - 3 * 86400
+        os.utime(path, (old, old))
+        await sweep_orphaned_attachment_files(db_session)
         assert not path.exists()
 
     async def test_the_nightly_sweep_leaves_them_alone(self, api_client, db_session, pictures_dir):

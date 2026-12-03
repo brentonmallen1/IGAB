@@ -30,7 +30,15 @@ export function priceText(seen: PriceSeen, fmt: Fmt): { price: string; on: strin
 export function changeText(seen: PriceSeen, fmt: Fmt): string | null {
   const before = seen.earlier
   if (!before) return null
-  const way = seen.price < before.price ? 'Down' : seen.price > before.price ? 'Up' : 'Changed'
+  // Up or down only within one currency: across two it is just a change.
+  const way =
+    seen.currency !== before.currency
+      ? 'Changed'
+      : seen.price < before.price
+        ? 'Down'
+        : seen.price > before.price
+          ? 'Up'
+          : 'Changed'
   return `${way} from ${fmt.formatMoneyIn(before.price, before.currency)} on ${fmt.formatDate(
     seenDay(before.seen_at)
   )}`

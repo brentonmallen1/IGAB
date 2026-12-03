@@ -141,6 +141,11 @@ async def reader_for(settings: SettingsService, said: Sequence[str]) -> WebReade
     return WebReader(said, loaders=await loaders_for(settings))
 
 
+async def reads_links(settings: SettingsService) -> bool:
+    """Whether link reading is switched on for the household."""
+    return await _on(settings, web.SETTING_ENABLED)
+
+
 async def reader_of_saved(settings: SettingsService, url: str) -> WebReader | None:
     """A reader for one link the household saved itself — a wish's — or None
     while link reading is off. Saved by a person, it is theirs as much as a

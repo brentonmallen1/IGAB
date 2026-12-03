@@ -6,6 +6,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
+from igab.ai import web
 from igab.api.route import CommitRoute
 from igab.api.v1.schemas.wishlist import (
     DeleteWishResponse,
@@ -22,13 +23,21 @@ from igab.api.v1.schemas.wishlist import (
     WishReorder,
     WishUpdate,
 )
-from igab.dependencies import BudgetAccess, CurrentUser, get_wishlist_service
+from igab.dependencies import (
+    BudgetAccess,
+    CurrentUser,
+    get_settings_service,
+    get_wishlist_service,
+)
 from igab.domain.exceptions import InvariantViolation, NotFoundError
 from igab.guide.wishlist_service import WishlistService
+from igab.services import web_reader
+from igab.services.settings_service import SettingsService
 
 router = APIRouter(route_class=CommitRoute)
 
 WishlistDep = Annotated[WishlistService, Depends(get_wishlist_service)]
+SettingsDep = Annotated[SettingsService, Depends(get_settings_service)]
 
 
 def _http(e: Exception) -> HTTPException:
@@ -124,15 +133,21 @@ async def delete_project(
 
 @router.post("/{budget_id}/wishlist", response_model=WishOut, status_code=201)
 async def create_wish(
-    budget_id: BudgetAccess, current_user: CurrentUser, service: WishlistDep, payload: WishCreate
+    budget_id: BudgetAccess,
+    current_user: CurrentUser,
+    service: WishlistDep,
+    settings: SettingsDep,
+    payload: WishCreate,
 ) -> WishOut:
     try:
         data = payload.model_dump()
         if "owner_user_id" not in payload.model_fields_set:
             del data["owner_user_id"]  # left out: the person adding it
-        return WishOut.model_validate(
+        out = WishOut.model_validate(
             await service.create(budget_id, data, added_by=current_user.id)
         )
+        out.read_link = web.new_link(None, out.url) and await web_reader.reads_links(settings)
+        return out
     except (InvariantViolation, NotFoundError) as e:
         raise _http(e) from e
 
@@ -153,12 +168,16 @@ async def update_wish(
     item_id: uuid.UUID,
     current_user: CurrentUser,
     service: WishlistDep,
+    settings: SettingsDep,
     payload: WishUpdate,
 ) -> WishOut:
     try:
-        return WishOut.model_validate(
+        before = (await service.get_item(budget_id, item_id)).url
+        out = WishOut.model_validate(
             await service.update(budget_id, item_id, payload.model_dump(exclude_unset=True))
         )
+        out.read_link = web.new_link(before, out.url) and await web_reader.reads_links(settings)
+        return out
     except (InvariantViolation, NotFoundError) as e:
         raise _http(e) from e
 

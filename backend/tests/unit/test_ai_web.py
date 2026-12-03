@@ -293,3 +293,37 @@ class TestWhereTheBrowserIs:
     )
     def test_nowhere(self, address):
         assert web.browser_address(address) is None
+
+
+class TestCurrencyAndNewLinks:
+    @pytest.mark.parametrize(
+        ("value", "code"),
+        [
+            ("USD", "USD"),
+            (" usd ", "USD"),
+            ("US Dollar", None),
+            ("$", None),
+            ("", None),
+            (None, None),
+        ],
+    )
+    def test_a_currency_is_a_code_or_nothing(self, value, code):
+        assert web.currency_code(value) == code
+
+    def test_a_page_naming_its_currency_in_words_keeps_the_price_without_one(self):
+        html = (
+            '<head><title>Desk</title><meta property="product:price:amount" content="380">'
+            '<meta property="product:price:currency" content="US Dollar"></head><body>x</body>'
+        )
+        page = web.read_page(html, DESK)
+        assert page["price"] == 380.0 and "currency" not in page
+
+    def test_a_new_link(self):
+        assert web.new_link(None, DESK)
+        assert web.new_link("https://shop.example.com/old", DESK)
+
+    def test_not_a_new_link(self):
+        assert not web.new_link(DESK, DESK)
+        assert not web.new_link(DESK, "HTTPS://Shop.Example.com/desks/standing-desk?colour=oak#x")
+        assert not web.new_link(DESK, None)
+        assert not web.new_link(None, "")

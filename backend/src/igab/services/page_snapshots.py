@@ -4,7 +4,10 @@ readings again.
 The readings are rows (`PageSnapshot`); a screenshot, when the browser took
 one, is a file under ATTACHMENTS_DIR/page_snapshots — a folder the nightly
 attachment sweep knows about (`tasks/attachment_sweep.py`). Each link keeps
-its latest `web.SNAPSHOTS_KEPT` readings; older ones go, pictures and all.
+its latest `web.SNAPSHOTS_KEPT` readings. An older one's row goes at once and
+its picture with the nightly sweep, once no row names it — never before the
+row is gone for good, so a rollback cannot leave a reading without its
+picture.
 """
 
 import asyncio
@@ -87,7 +90,7 @@ class PageSnapshotService:
             final_url=loaded.url,
             title=page.get("title"),
             price=_price(page),
-            currency=page.get("currency") if _price(page) is not None else None,
+            currency=web.currency_code(page.get("currency")) if _price(page) is not None else None,
             via=loaded.via,
             source=source,
             user_id=user_id,
@@ -96,12 +99,31 @@ class PageSnapshotService:
             seen_at=datetime.now(UTC),
         )
         if loaded.screenshot:
-            relative = f"{SNAPSHOT_DIR}/{budget_id}/{snapshot.id}.{_extension(loaded.screenshot)}"
-            await asyncio.to_thread(self._write, relative, loaded.screenshot)
-            snapshot.screenshot_path = relative
+            snapshot.screenshot_path = (
+                f"{SNAPSHOT_DIR}/{budget_id}/{snapshot.id}.{_extension(loaded.screenshot)}"
+            )
         self.session.add(snapshot)
         await self.session.flush()
+        if loaded.screenshot and snapshot.screenshot_path:
+            await asyncio.to_thread(self._write, snapshot.screenshot_path, loaded.screenshot)
         await self._prune(budget_id, snapshot.link_key)
+        return snapshot
+
+    async def keep_from_chat(
+        self, budget_id: uuid.UUID, url: str, page: dict[str, Any], loaded: Loaded
+    ) -> PageSnapshot | None:
+        """A reading taken in a chat, kept and committed at once: nothing else
+        commits a chat turn's session, which is why memories and actions
+        commit their own (`MemoryService.remember`). A reading that cannot be
+        kept costs the record, never the answer — and is held in a savepoint,
+        so the turn's later lookups do not fail behind it."""
+        try:
+            async with self.session.begin_nested():
+                snapshot = await self.record(budget_id, url, page, loaded, source="chat")
+        except Exception:  # noqa: BLE001
+            log.warning("Could not keep a reading of a pasted link", exc_info=True)
+            return None
+        await self.session.commit()
         return snapshot
 
     def _write(self, relative: str, picture: bytes) -> None:
@@ -111,20 +133,14 @@ class PageSnapshotService:
 
     async def _prune(self, budget_id: uuid.UUID, key: str) -> None:
         rows = await self.session.execute(
-            select(PageSnapshot.id, PageSnapshot.screenshot_path)
+            select(PageSnapshot.id)
             .where(PageSnapshot.budget_id == budget_id, PageSnapshot.link_key == key)
             .order_by(PageSnapshot.seen_at.desc(), PageSnapshot.id.desc())
             .offset(web.SNAPSHOTS_KEPT)
         )
-        old = rows.all()
-        if not old:
-            return
-        await self.session.execute(
-            delete(PageSnapshot).where(PageSnapshot.id.in_([row.id for row in old]))
-        )
-        for row in old:
-            if row.screenshot_path:
-                (self.base_dir / row.screenshot_path).unlink(missing_ok=True)
+        old = list(rows.scalars())
+        if old:
+            await self.session.execute(delete(PageSnapshot).where(PageSnapshot.id.in_(old)))
 
     async def by_link(
         self, budget_id: uuid.UUID, urls: list[str | None]

@@ -40,6 +40,12 @@ describe('priceSeenCopy', () => {
     expect(changeText(seen(349, null), fmt)).toBeNull()
   })
 
+  it('calls a move between two currencies a change, not a direction', () => {
+    const moved = seen(300, 380)
+    moved.currency = 'GBP'
+    expect(changeText(moved, fmt)).toBe('Changed from USD 380.00 on 2026-12-02')
+  })
+
   it('compares with the cost only in the budget’s own currency', () => {
     expect(belowCost(seen(349, null), 380, 'USD')).toBe(true)
     expect(belowCost(seen(349, null, null), 380, 'USD')).toBe(true)
