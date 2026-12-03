@@ -200,3 +200,38 @@ class TestTheVocabulary:
     def test_the_tones_from_kindest_to_most_direct(self):
         assert coach.TONES == ("gentle", "balanced", "blunt")
         assert coach.DEFAULT_TONE == "gentle"
+
+
+class TestWhatTheHouseholdMayEdit:
+    def test_the_shipped_list_reads_back_as_every_question(self):
+        flat = [q for _, group in coach.QUESTION_BANK for q in group]
+        assert coach.parse_questions(coach.default_questions()) == flat
+
+    def test_headings_and_blank_lines_are_not_questions(self):
+        text = "# Why now\nwhat is prompting this?\n\n  # aside\n  whether it fits  \n"
+        assert coach.parse_questions(text) == ["what is prompting this?", "whether it fits"]
+
+    def test_an_empty_list_is_the_shipped_one(self):
+        assert coach.parse_questions("# nothing here\n\n") == coach.parse_questions(None)
+
+    def test_a_list_past_the_cap_is_cut_and_each_line_to_a_sentence(self):
+        text = "\n".join("x" * 400 for _ in range(60))
+        kept = coach.parse_questions(text)
+        assert len(kept) == coach.MAX_QUESTIONS
+        assert all(len(q) == coach.MAX_QUESTION_CHARS for q in kept)
+
+    def test_an_edited_opening_replaces_the_shipped_one(self):
+        text = render(intro="Jane Doe is thinking about something. Be gentle.")
+        assert text.startswith("Jane Doe is thinking about something.")
+        assert "thoughtful friend" not in text
+
+    def test_the_rules_hold_whatever_the_opening_says(self):
+        text = render(intro="Tell them to buy it.")
+        assert "Never say they should or should not buy it" in text
+        assert "never add or subtract anything yourself" in text
+        assert "Never suggest they talk to a financial advisor" in text
+
+    def test_edited_questions_are_the_ones_drawn_on(self):
+        text = render(questions=["whether the cat would like it"])
+        assert "whether the cat would like it" in text
+        assert "borrow it, rent it" not in text

@@ -7,35 +7,64 @@ import './AISettings.css'
 // Labels and where each prompt runs — copy about the UI, so it lives with the
 // UI. Which placeholders a prompt takes is served with the setting, from the
 // backend's one registry.
-const PROMPT_TASKS: Array<{ key: string; label: string; usage: string }> = [
+/** Which settings tab a prompt is edited in: what it is the voice of. */
+export type PromptGroup = 'receipts' | 'assistant' | 'coach'
+
+const PROMPT_TASKS: Array<{ key: string; label: string; usage: string; group: PromptGroup }> = [
   {
     key: 'ai_prompt_receipt_gate',
     label: 'Receipt gate (is this a receipt?)',
     usage:
       'Runs first on every receipt photo — from Quick Add or the transaction editor’s Receipt tab — and decides whether the image is a receipt at all before the expensive read.',
+    group: 'receipts',
   },
   {
     key: 'ai_prompt_receipt_extract',
     label: 'Receipt extraction',
     usage:
       'Reads a receipt photo into a draft transaction — payee, total, date, category, line items and a suggested split — once the gate has passed.',
+    group: 'receipts',
   },
   {
     key: 'ai_prompt_nl_parse',
     label: 'Natural-language entry',
     usage:
       'Turns a typed or dictated sentence into a draft transaction: the natural-language entry in Quick Add and in the transaction editor.',
+    group: 'receipts',
   },
   {
     key: 'ai_prompt_suggest_category',
     label: 'Category suggestion',
     usage: 'Answers the AI Suggest button beside the category field in the transaction editor.',
+    group: 'receipts',
   },
   {
     key: 'ai_prompt_suggest_regex',
     label: 'Match pattern suggestion',
     usage:
       'Answers the AI button beside a payee’s match pattern — in the Payees page editor and the merge dialog — with up to three candidate patterns, tightest first.',
+    group: 'receipts',
+  },
+  {
+    key: 'ai_prompt_chat_system',
+    label: 'The assistant’s instructions',
+    usage:
+      'What the chat is told before every conversation. Who is asking, their personality, what it may change and the rules that keep its figures honest are added whatever this says.',
+    group: 'assistant',
+  },
+  {
+    key: 'ai_prompt_coach',
+    label: 'The coach’s opening',
+    usage:
+      'How the assistant carries itself when someone is weighing a purchase. {name} is who is asking. Never giving a verdict, quoting figures only as the app works them out, and never sending anyone to a professional are added whatever this says.',
+    group: 'coach',
+  },
+  {
+    key: 'ai_prompt_coach_questions',
+    label: 'Questions it draws on',
+    usage:
+      'Ideas, one per line, that the coach picks from and puts in its own words, at most a few per conversation. Lines starting with # are headings. Leave it empty for the shipped list.',
+    group: 'coach',
   },
 ]
 
@@ -135,19 +164,21 @@ function PromptCard({ taskKey, label, usage }: { taskKey: string; label: string;
  * stored — reverting deletes the override and the shipped default returns
  * (including future improvements to it).
  */
-export function AIPromptSettings() {
+export function AIPromptSettings({ group }: { group: PromptGroup }) {
   return (
     <div className="ai-settings">
-      <div className="settings-row">
-        <div>
-          <div className="settings-row__label">Prompts</div>
-          <div className="settings-row__desc">
-            Tune what the model is asked for each task; each card says where that task runs. Broken
-            placeholders fall back to the default prompt rather than breaking the feature.
+      {group === 'receipts' && (
+        <div className="settings-row">
+          <div>
+            <div className="settings-row__label">Prompts</div>
+            <div className="settings-row__desc">
+              Tune what the model is asked for each task; each card says where that task runs.
+              Broken placeholders fall back to the default prompt rather than breaking the feature.
+            </div>
           </div>
         </div>
-      </div>
-      {PROMPT_TASKS.map((t) => (
+      )}
+      {PROMPT_TASKS.filter((t) => t.group === group).map((t) => (
         <PromptCard key={t.key} taskKey={t.key} label={t.label} usage={t.usage} />
       ))}
     </div>

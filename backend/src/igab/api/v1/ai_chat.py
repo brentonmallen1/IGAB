@@ -66,6 +66,7 @@ from igab.services.ai_actions import ActionRepository, ActionService, action_mod
 from igab.services.ai_actions import served as served_action
 from igab.services.ai_memory import MemoryService, attach_memories, memory_enabled
 from igab.services.ai_memory import served as served_memory
+from igab.services.ai_prompts import DEFAULT_PROMPTS, render_prompt
 from igab.services.ai_service import AIService
 from igab.services.settings_service import SettingsService
 from igab.services.web_reader import WebReader, reader_for
@@ -282,11 +283,17 @@ async def _coach(settings: SettingsService, asker: _Asker, modes: dict, remember
     on_links = (await settings.get(coach_rules.SETTING_ON_LINKS) or "false").lower() == "true"
     if not coach_rules.coaching(asker.said, on_links=on_links):
         return ""
+    # The household's own opening and questions, when they have edited them;
+    # the rules that keep it honest are added whatever they say.
+    intro = await settings.get("ai_prompt_coach") or DEFAULT_PROMPTS["ai_prompt_coach"]
+    questions = await settings.get("ai_prompt_coach_questions")
     return "\n\n" + coach_rules.render_coach(
         asker.tone or coach_rules.DEFAULT_TONE,
         asker.name,
         can_propose_wish=modes.get("add_wish", "never") != "never",
         can_remember=remembers,
+        intro=render_prompt(intro, {"name": asker.name}),
+        questions=coach_rules.parse_questions(questions),
     )
 
 
