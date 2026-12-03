@@ -78,9 +78,12 @@ export function ChatThread({
   const content = useRef<HTMLDivElement>(null)
   const foldedChats = useUIStore((s) => s.foldedChats)
   const markChatFolded = useUIStore((s) => s.markChatFolded)
-  // Read by the size observer, which outlives a render.
+  // Read by the size observer, which outlives a render; kept in step by an
+  // effect rather than written during render.
   const arriving = useRef(false)
-  arriving.current = turn.streaming
+  useEffect(() => {
+    arriving.current = turn.streaming
+  }, [turn.streaming])
   // Whether to keep following new content. Set on scroll, read on update — a
   // ref rather than state so tracking the scroll position does not re-render
   // the thread on every wheel event.
