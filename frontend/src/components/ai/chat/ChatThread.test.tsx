@@ -103,6 +103,7 @@ beforeEach(() => {
     activeChatTab: 't1',
     chatTabsAnswering: new Set(),
     collapsedAnswers: new Set(),
+    foldedChats: new Set(),
   })
 })
 
@@ -451,10 +452,21 @@ describe('ChatThread: earlier answers fold', () => {
     expect(folded.has('a2')).toBe(false)
   })
 
-  it('only once: an answer opened again stays open', () => {
+  it('only once: an answer opened again stays open through a refetch', () => {
     const { rerender } = thread()
-    useUIStore.getState().toggleAnswerCollapsed('a1')
+    act(() => useUIStore.getState().toggleAnswerCollapsed('a1'))
+    // A refetch: a new object with a new message array.
+    const stored = conversation.value as { messages: unknown[] }
+    conversation.value = { ...stored, messages: [...stored.messages] }
     rerender(threadElement())
+    expect(useUIStore.getState().collapsedAnswers.has('a1')).toBe(false)
+  })
+
+  it('and through closing and reopening the panel', () => {
+    const first = thread()
+    act(() => useUIStore.getState().toggleAnswerCollapsed('a1'))
+    first.unmount()
+    thread()
     expect(useUIStore.getState().collapsedAnswers.has('a1')).toBe(false)
   })
 

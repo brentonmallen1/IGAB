@@ -76,8 +76,11 @@ export function ChatThread({
   const scroller = useRef<HTMLDivElement>(null)
   const bottom = useRef<HTMLDivElement>(null)
   const content = useRef<HTMLDivElement>(null)
-  // The stored chat whose earlier answers have been folded on opening.
-  const folded = useRef<string | null>(null)
+  const foldedChats = useUIStore((s) => s.foldedChats)
+  const markChatFolded = useUIStore((s) => s.markChatFolded)
+  // Read by the size observer, which outlives a render.
+  const arriving = useRef(false)
+  arriving.current = turn.streaming
   // Whether to keep following new content. Set on scroll, read on update — a
   // ref rather than state so tracking the scroll position does not re-render
   // the thread on every wheel event.
@@ -95,28 +98,30 @@ export function ChatThread({
     if (active && following.current) bottom.current?.scrollIntoView({ block: 'end' })
   }, [active, turn.answer, turn.tools.length, conversation?.messages.length])
 
-  // Content grows after the effect above has run: an answer's markdown, a
-  // card unfolding, earlier ones folding. Following the size, not just the
-  // events, keeps the newest message in view while it is being followed.
+  // Content grows after the effect above has run: an answer's markdown
+  // settling, earlier answers folding as a new one starts. Following the
+  // size keeps the newest message in view, but only while an answer is
+  // arriving: opening an earlier card at rest must not throw it out of view.
   useEffect(() => {
     const el = scroller.current
     const inner = content.current
     if (!active || !el || !inner || typeof ResizeObserver === 'undefined') return
     const watch = new ResizeObserver(() => {
-      if (following.current) el.scrollTop = el.scrollHeight
+      if (following.current && arriving.current) el.scrollTop = el.scrollHeight
     })
     watch.observe(inner)
     return () => watch.disconnect()
   }, [active])
 
   // Opening a stored chat folds all but its last answer, so it opens on the
-  // latest exchange rather than a wall of earlier ones. Once per chat: what
-  // the person opens after that stays open.
+  // latest exchange rather than a wall of earlier ones. Once per chat, kept
+  // in the store: a refetch, or closing and reopening the panel, leaves what
+  // the person opened open.
   useEffect(() => {
-    if (!conversation || folded.current === conversation.id) return
-    folded.current = conversation.id
+    if (!conversation || foldedChats.has(conversation.id)) return
+    markChatFolded(conversation.id)
     collapseAnswers(answersButLast(conversation.messages))
-  }, [conversation, collapseAnswers])
+  }, [conversation, foldedChats, markChatFolded, collapseAnswers])
 
   // Landing the caret where you type — but only with a pointer. On touch
   // this would raise the keyboard over a sheet the user has not read yet,
@@ -162,7 +167,9 @@ export function ChatThread({
     setRecallAt(null)
     // Asking again: the earlier answers fold, and the view follows the new one
     // even if it had been scrolled up to re-read something.
-    collapseAnswers(answersBefore(history))
+    // The answer just given folds too, though its refetch may not have
+    // brought it into the history yet.
+    collapseAnswers([...answersBefore(history), ...(turn.messageId ? [turn.messageId] : [])])
     following.current = true
     if (!tab.conversationId) labelTab(tab.key, message)
     // A new answer starts open, whatever became of the last one in its place
@@ -443,7 +450,7 @@ export function ChatThread({
               type="button"
               className="chat-options__row chat-options__action"
               onClick={() => {
-                collapseAnswers(history.filter((m) => m.role === 'assistant').map((m) => m.id))
+                collapseAnswers(answersBefore(history))
                 setOptionsOpen(false)
               }}
             >
