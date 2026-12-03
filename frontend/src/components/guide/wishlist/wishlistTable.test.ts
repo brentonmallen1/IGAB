@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest'
 import type { Wish, WishlistProject } from '../../../api/wishlist'
 import { reachCell, wishRows } from './wishlistTable'
 
-const fmt = { formatMoney: (n: number) => `$${n.toFixed(2)}`, formatDate: (s: string) => `<${s}>` }
+const fmt = {
+  formatMoney: (n: number) => `$${n.toFixed(2)}`,
+  formatMoneyIn: (n: number, c: string | null) => `${c ?? '$'}${n.toFixed(2)}`,
+  formatDate: (s: string) => `<${s}>`,
+  settings: { currencyCode: 'USD' },
+}
 
 function wish(over: Partial<Wish> = {}): Wish {
   return {
@@ -126,5 +131,27 @@ describe('wishRows', () => {
     expect(wishRows([wish({ reach: now })], [], fmt)[0].reachNow).toBe(true)
     const noEnvelope = wish({ reach: now, funding: { ...wish().funding, mode: 'none' } })
     expect(wishRows([noEnvelope], [], fmt)[0].reachNow).toBe(false)
+  })
+})
+
+describe('the price its page stated', () => {
+  const seen = (price: number, currency: string | null = 'USD') => ({
+    snapshot_id: 's1',
+    price,
+    currency,
+    seen_at: '2027-01-10T12:00:00',
+    has_screenshot: false,
+    earlier: null,
+    readings: 1,
+  })
+
+  it('is blank until a reading stated one', () => {
+    expect(wishRows([wish()], [], fmt)[0].priceSeen).toBeNull()
+  })
+
+  it('gives the price and the day, and says when it is below the cost', () => {
+    const [row] = wishRows([wish({ price_seen: seen(329) })], [], fmt)
+    expect(row.priceSeen).toEqual({ price: 'USD329.00', on: '<2027-01-10>', below: true })
+    expect(wishRows([wish({ price_seen: seen(399) })], [], fmt)[0].priceSeen?.below).toBe(false)
   })
 })

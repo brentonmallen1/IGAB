@@ -37,6 +37,9 @@ export function WishTable({
             <th scope="col" className="wish-table__num">
               Cost
             </th>
+            <th scope="col" className="wish-table__num">
+              Price seen
+            </th>
             <th scope="col">Within reach</th>
             <th scope="col">Envelope</th>
             <th scope="col">Cooling until</th>
@@ -63,6 +66,18 @@ export function WishTable({
               </th>
               {owner && <td>{row.owner}</td>}
               <td className="wish-table__num tabular">{row.cost}</td>
+              <td className="wish-table__num tabular">
+                {row.priceSeen ? (
+                  <>
+                    <span className={row.priceSeen.below ? 'wish-table__now' : undefined}>
+                      {row.priceSeen.price}
+                    </span>{' '}
+                    <span className="wish-table__seen-on">{row.priceSeen.on}</span>
+                  </>
+                ) : (
+                  '—'
+                )}
+              </td>
               <td className={row.reachNow ? 'wish-table__now' : undefined}>{row.reach}</td>
               <td>{row.envelope}</td>
               <td>{row.coolingUntil ?? '—'}</td>

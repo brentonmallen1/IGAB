@@ -49,12 +49,48 @@ export interface WishSettlement {
   has_goal: boolean
 }
 
+/** One price a page stated, when someone read it. */
+export interface PricePoint {
+  snapshot_id: string
+  price: number
+  currency: string | null
+  seen_at: string
+  has_screenshot: boolean
+}
+
+/** What a wish's page said: the latest stated price and the last different
+ *  one before it (`domain/price_seen.py`). The household's own readings,
+ *  never anyone else's history. */
+export interface PriceSeen extends PricePoint {
+  earlier: PricePoint | null
+  /** Times the page was read, priced or not. */
+  readings: number
+}
+
+/** One reading of a page (`GET …/wishlist/{id}/readings`). */
+export interface PageReading {
+  id: string
+  url: string
+  final_url: string
+  title: string | null
+  price: number | null
+  currency: string | null
+  /** browser | flaresolverr | direct */
+  via: string
+  /** chat | check */
+  source: string
+  has_screenshot: boolean
+  seen_at: string
+}
+
 export interface Wish {
   id: string
   project_id: string | null
   name: string
   /** Whose wish it is; null is the household's. */
   owner_user_id: string | null
+  /** What its page said when read; null until a reading stated a price. */
+  price_seen: PriceSeen | null
   url: string | null
   notes: string | null
   /** Why it is being waited on, in the person's own words. Apart from notes:
@@ -386,4 +422,45 @@ export function useSetWishlistSettings(budgetId: string) {
     'Could not save settings',
     { touchesCategory: false }
   )
+}
+
+/** Every kept reading of a wish's page, newest first. */
+export function useWishReadings(budgetId: string, wishId: string | null) {
+  return useQuery({
+    queryKey: [ROOT.wishReadings, budgetId, wishId],
+    queryFn: () =>
+      apiClient.get<PageReading[]>(`/${budgetId}/wishlist/${wishId}/readings`).then((r) => r.data),
+    enabled: !!wishId,
+  })
+}
+
+/** Read the wish's page now. Quiet: the caller says how it went, in the
+ *  server's words when it could not. */
+export function useCheckWishPrice(budgetId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (wishId: string) =>
+      apiClient.post<PageReading>(`/${budgetId}/wishlist/${wishId}/readings`).then((r) => r.data),
+    onSuccess: (_, wishId) => {
+      qc.invalidateQueries({ queryKey: [ROOT.wishlist, budgetId] })
+      qc.invalidateQueries({ queryKey: [ROOT.wishReadings, budgetId, wishId] })
+    },
+  })
+}
+
+/** A kept picture of a page, as a URL an <img> can show. The bytes behind a
+ *  reading never change, so it is fetched once. */
+export function usePageSnapshotPicture(budgetId: string, snapshotId: string | null) {
+  return useQuery({
+    queryKey: [ROOT.pageSnapshotPicture, budgetId, snapshotId],
+    queryFn: async () => {
+      const { data } = await apiClient.get<Blob>(
+        `/${budgetId}/page-snapshots/${snapshotId}/screenshot`,
+        { responseType: 'blob' }
+      )
+      return URL.createObjectURL(data)
+    },
+    enabled: !!snapshotId,
+    staleTime: Infinity,
+  })
 }

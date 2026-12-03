@@ -203,6 +203,7 @@ export function useChatStream(budgetId: string | null) {
 
       setTurn({ ...EMPTY, question: message, streaming: true })
       let conversationId = options.conversationId
+      let lastTool: string | null = null
 
       try {
         for await (const event of streamChat({
@@ -215,6 +216,12 @@ export function useChatStream(budgetId: string | null) {
           signal: controller.signal,
         })) {
           setTurn((t) => applyEvent(t, event))
+          if (event.type === 'tool_call') lastTool = event.name
+          // A page read is kept as a reading of that link; a wish for it
+          // now shows what the page said.
+          if (event.type === 'tool_result' && lastTool === 'read_link') {
+            void qc.invalidateQueries({ queryKey: [ROOT.wishlist, budgetId] })
+          }
           // A setting let a change through without asking. The budget, the
           // wishlist and the change history are now out of date behind the
           // panel, exactly as they are after a Confirm.

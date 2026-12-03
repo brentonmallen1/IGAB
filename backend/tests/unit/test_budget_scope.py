@@ -91,7 +91,10 @@ class TestEveryTableIsClassified:
         # 34: `ai_memories` joined (2026-12-02) — what the household told the
         # assistant to keep. Cascades on budget delete; SNAPSHOT_OMITTED, as
         # personal prose, like the conversations.
-        assert counted[Scope.OWNED] == 34
+        # 35: `page_snapshots` joined (2026-12-02) — what a wish's page said
+        # each time it was read. Cascades on budget delete; SNAPSHOT_OMITTED,
+        # as its pictures are files the snapshot does not carry.
+        assert counted[Scope.OWNED] == 35
         # 12: `asset_value_snapshots` rides in as its child, and
         # `budget_filter_tags` joined (2026-09-06) — a filter's tag axis,
         # scoped through its filter like `budget_filter_categories`.

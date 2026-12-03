@@ -2701,6 +2701,50 @@ class AIAction(Base):
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class PageSnapshot(Base):
+    """What a product page said when it was read: its price, and a picture of
+    it when the household keeps them.
+
+    Kept by link, not by wish: a link read in a chat before the wish exists
+    is still that wish's history once it does, and two wishes for the same
+    thing share one. `link_key` is the link reduced to what makes it the same
+    link (`ai.web.link_key`), and a wish finds its own by its url's key.
+
+    This is the household's own record of what pages said — never anyone
+    else's price history, and only as often as someone looked.
+    """
+
+    __tablename__ = "page_snapshots"
+    __table_args__ = (
+        Index("ix_page_snapshots_budget_link_seen", "budget_id", "link_key", "seen_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=new_uuid)
+    budget_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("budgets.id", ondelete="CASCADE"), nullable=False
+    )
+    #: The link as it was given, and the same reduced for matching.
+    url: Mapped[str] = mapped_column(Text, nullable=False)
+    link_key: Mapped[str] = mapped_column(Text, nullable=False)
+    #: Where the page ended up, after redirects.
+    final_url: Mapped[str] = mapped_column(Text, nullable=False)
+    title: Mapped[str | None] = mapped_column(Text)
+    #: The price the page stated as data, when it stated one.
+    price: Mapped[Decimal | None] = mapped_column(Numeric(19, 4))
+    currency: Mapped[str | None] = mapped_column(String(8))
+    #: Which loader brought it: browser | flaresolverr | direct.
+    via: Mapped[str] = mapped_column(String(16), nullable=False)
+    #: What asked: chat | check.
+    source: Mapped[str] = mapped_column(String(16), nullable=False)
+    #: Under ATTACHMENTS_DIR, when a screenshot was kept.
+    screenshot_path: Mapped[str | None] = mapped_column(Text)
+    #: Who asked. An account, outside the budget graph, as on ai_messages.
+    user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    seen_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
 class AIMemory(Base):
     """Something the household told the assistant that it keeps.
 

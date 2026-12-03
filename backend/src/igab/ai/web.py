@@ -46,6 +46,14 @@ SETTING_BROWSER_ADDRESS = "ai_web_browser_address"
 #: Sent as a bearer token; Obscura refuses to serve without one. Written,
 #: never read back: the settings list shows only whether one is saved.
 SETTING_BROWSER_TOKEN = "ai_web_browser_token"
+#: Keep a screenshot of each page the browser reads, as a record of what it
+#: said that day. Only the browser can take one.
+SETTING_SCREENSHOTS = "ai_web_screenshots"
+#: A screenshot larger than this is not kept: a page that long is not a
+#: product page, and the record is the price, not the picture.
+MAX_SCREENSHOT_BYTES = 4_000_000
+#: Readings kept per link; the oldest go first, with their pictures.
+SNAPSHOTS_KEPT = 30
 
 #: No more of a page than this is downloaded; the rest is left unread.
 MAX_BYTES = 2_000_000
@@ -109,6 +117,12 @@ def _same(url: str) -> str | None:
     return urlunsplit(
         (parts.scheme.lower(), parts.netloc.lower(), parts.path.rstrip("/"), parts.query, "")
     )
+
+
+def link_key(url: str) -> str | None:
+    """What a link is matched on: the same link written slightly differently
+    gives the same key. How a page read in a chat finds the wish for it."""
+    return _same(url)
 
 
 def asked_for(url: str, said: Sequence[str]) -> bool:
@@ -356,7 +370,10 @@ def read_page(html: str, url: str) -> dict[str, Any]:
     return out
 
 
-NOT_A_PRICE_HISTORY = "It shows the page as it is now. There is no price history."
+NOT_A_PRICE_HISTORY = (
+    "It shows the page as it is now. The only earlier prices are the ones this "
+    "household's own readings saw, listed on the wish as price_seen."
+)
 
 
 def render_web() -> str:

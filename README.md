@@ -125,7 +125,9 @@ export a report as CSV, JSON, or PNG.
 - **A wishlist inside the budget** — a want gets an envelope, a cooling-off
   period, and a place in line; the numbers say when, and IGAB shows what
   pulled money out of it. On a shared budget each wish says whose it is, or
-  that it is the household's
+  that it is the household's. With link reading on, a wish's page is read
+  when its link is saved or on Check now, and each price it states is kept —
+  a price history of your own, with a screenshot of the page if you want one
 - **A plain-language glossary** — what each term means, and where it lives in
   the app
 - **It never pushes** — no notifications, digests, or badges. Educational

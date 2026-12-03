@@ -43,6 +43,7 @@ EDITABLE_KEYS = {
     web_rules.SETTING_BROWSER_ENABLED,
     web_rules.SETTING_BROWSER_ADDRESS,
     web_rules.SETTING_BROWSER_TOKEN,
+    web_rules.SETTING_SCREENSHOTS,
     "ai_activity_retention_days",
     "sync_log_retention_days",
     "simplefin_auto_relink",
@@ -110,6 +111,7 @@ _CHOICES: dict[str, tuple[str, ...]] = {
     web_rules.SETTING_ENABLED: _ON_OFF,
     web_rules.SETTING_PROXY_ENABLED: _ON_OFF,
     web_rules.SETTING_BROWSER_ENABLED: _ON_OFF,
+    web_rules.SETTING_SCREENSHOTS: _ON_OFF,
     **{action_rules.setting_key(kind): action_rules.MODES for kind in action_rules.KINDS},
 }
 

@@ -18,7 +18,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from igab.config import settings
-from igab.db.models import Transaction, TransactionAttachment
+from igab.db.models import PageSnapshot, Transaction, TransactionAttachment
 
 logger = logging.getLogger(__name__)
 
@@ -102,6 +102,12 @@ async def sweep_orphaned_attachment_files(session: AsyncSession) -> int:
 
     result = await session.execute(select(TransactionAttachment.storage_path))
     referenced: set[str] = set()
+    # Pictures of product pages live beside the receipts; a reading's row is
+    # what keeps one (`services/page_snapshots.py`).
+    pictures = await session.execute(
+        select(PageSnapshot.screenshot_path).where(PageSnapshot.screenshot_path.is_not(None))
+    )
+    referenced.update(p for p in pictures.scalars() if p)
     for storage_path in result.scalars():
         if not storage_path:
             continue

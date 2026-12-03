@@ -1,9 +1,12 @@
 import { useMemo, useState } from 'react'
+import toast from 'react-hot-toast'
+import { useSettings } from '../../../api/settings'
 import { useCurrentUser } from '../../../api/auth'
 import { useBudgetMembers } from '../../../api/budgetMembers'
 import { useCategories, useCategoryGroups } from '../../../api/categories'
 import { apiErrorMessage } from '../../../api/client'
 import {
+  useCheckWishPrice,
   useCreateWish,
   useUpdateWish,
   type FundingMode,
@@ -18,6 +21,7 @@ import { CategoryCombobox } from '../../common/CategoryCombobox/CategoryCombobox
 import { GuideDialog } from '../GuideDialog'
 import { coolingUntilFromDays, daysAfterAdded, parseCoolingDays } from './wishlistCooling'
 import { ownerChoices, sharedBudget } from './wishOwner'
+import { readingSaid } from './priceSeenCopy'
 
 interface Props {
   budgetId: string
@@ -84,7 +88,8 @@ export function WishForm({
   )
   const [coolingUntil, setCoolingUntil] = useState(wish?.cooling_until ?? '')
   const [coolingSource, setCoolingSource] = useState<CoolingSource | null>(null)
-  const { formatDate } = useFormatters()
+  const fmt = useFormatters()
+  const { formatDate } = fmt
   // Inherited funding seeds 'none': the wish's own stored choice is "no
   // category of its own" — the envelope it shows belongs to the project. The
   // served mode says 'existing' for it, and seeding from that blocked every
@@ -124,6 +129,9 @@ export function WishForm({
     [categories, groups]
   )
   const create = useCreateWish(budgetId)
+  const check = useCheckWishPrice(budgetId)
+  const { data: appSettings } = useSettings()
+  const readsLinks = appSettings?.find((s) => s.key === 'ai_web_enabled')?.value === 'true'
   const update = useUpdateWish(budgetId)
   const pending = create.isPending || update.isPending
   const ownsEnvelope = !!wish?.funding.owns_envelope
@@ -163,6 +171,18 @@ export function WishForm({
     return parsed.days === null ? { cooling_until: null } : { cooling_days: parsed.days }
   }
 
+  /** A link that is new on this save is read once, so the wish shows what
+   *  its page says. After the dialog closes: the result is a toast, and a
+   *  page that cannot be read costs nothing but the reading. */
+  function readNewLink(id: string) {
+    const next = url.trim()
+    if (!readsLinks || !next || next === (wish?.url ?? '')) return
+    check.mutateAsync(id).then(
+      (reading) => toast.success(readingSaid(reading, fmt)),
+      (err) => toast.error(apiErrorMessage(err, 'Could not read the page'))
+    )
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault()
     setError(null)
@@ -177,7 +197,7 @@ export function WishForm({
       if (editing && wish) {
         const cooling = coolingChange()
         if (typeof cooling === 'string') return setError(cooling)
-        await update.mutateAsync({
+        const saved = await update.mutateAsync({
           id: wish.id,
           name: name.trim(),
           ...ownerChange,
@@ -199,10 +219,11 @@ export function WishForm({
             ...(mode === 'own' && !keepsExistingEnvelope && wantBy ? { want_by: wantBy } : {}),
           },
         })
+        readNewLink(saved.id)
       } else {
         const days = parseCoolingDays(coolingDays, maxCoolingDays)
         if (!days.ok) return setError(days.error)
-        await create.mutateAsync({
+        const saved = await create.mutateAsync({
           name: name.trim(),
           ...ownerChange,
           cost: parsedCost,
@@ -218,6 +239,7 @@ export function WishForm({
             want_by: mode === 'own' && wantBy ? wantBy : null,
           },
         })
+        readNewLink(saved.id)
       }
       onClose()
     } catch (err) {

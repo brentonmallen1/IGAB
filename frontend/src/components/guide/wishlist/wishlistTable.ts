@@ -1,4 +1,5 @@
 import type { Wish, WishlistProject } from '../../../api/wishlist'
+import { belowCost, priceText } from './priceSeenCopy'
 import { coolingUntil, envelopeCell, reachAnswer } from './wishlistCopy'
 
 /**
@@ -11,7 +12,9 @@ import { coolingUntil, envelopeCell, reachAnswer } from './wishlistCopy'
 
 interface Fmt {
   formatMoney: (n: number) => string
+  formatMoneyIn: (n: number, currency: string | null) => string
   formatDate: (s: string) => string
+  settings: { currencyCode: string }
 }
 
 export interface WishRow {
@@ -32,6 +35,8 @@ export interface WishRow {
   coolingUntil: string | null
   why: string | null
   added: string
+  /** The latest price its page stated, and the day; null until one did. */
+  priceSeen: { price: string; on: string; below: boolean } | null
 }
 
 /** The reach, cut down to what fits a cell. The card's sentence explains
@@ -68,6 +73,12 @@ export function wishRows(
       coolingUntil: until ? fmt.formatDate(until) : null,
       why: w.wait_reason,
       added: fmt.formatDate(w.added_on),
+      priceSeen: w.price_seen
+        ? {
+            ...priceText(w.price_seen, fmt),
+            below: belowCost(w.price_seen, w.cost, fmt.settings.currencyCode),
+          }
+        : null,
     }
   })
 }

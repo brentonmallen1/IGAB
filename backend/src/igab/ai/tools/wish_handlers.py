@@ -49,6 +49,20 @@ def _wish(row: dict[str, Any], owners: dict[Any, str]) -> dict[str, Any]:
         out["cooling_until"] = row["cooling_until"].isoformat()
     if row.get("wait_reason"):
         out["wait_reason"] = row["wait_reason"]
+    seen = row.get("price_seen")
+    if seen:
+        # What the household's own readings of its page saw: never a price
+        # history from anywhere else.
+        out["price_seen"] = {
+            "price": money(seen["price"]),
+            "currency": seen["currency"],
+            "on": seen["seen_at"].date().isoformat(),
+        }
+        if seen["earlier"]:
+            out["price_seen"]["before"] = {
+                "price": money(seen["earlier"]["price"]),
+                "on": seen["earlier"]["seen_at"].date().isoformat(),
+            }
     if row.get("is_priority"):
         out["top_priority"] = True
     reach = row.get("reach")

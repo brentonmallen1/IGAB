@@ -9,6 +9,7 @@ const KEY = 'ai_web_enabled'
 const BROWSER_KEY = 'ai_web_browser_enabled'
 const BROWSER_ADDRESS_KEY = 'ai_web_browser_address'
 const BROWSER_TOKEN_KEY = 'ai_web_browser_token'
+const SCREENSHOTS_KEY = 'ai_web_screenshots'
 /** Served as set or not, never their value (`settings_service.WRITE_ONLY`). */
 const WRITE_ONLY: ReadonlySet<string> = new Set([BROWSER_TOKEN_KEY])
 const PROXY_KEY = 'ai_web_flaresolverr_enabled'
@@ -192,6 +193,15 @@ export function AIWebSettings() {
                     </div>
                   </div>
                 </div>
+              )}
+              {isOn(BROWSER_KEY) && (
+                <SettingsToggle
+                  label="Keep a picture of each page read"
+                  desc="A screenshot beside each price the browser reads, as a record of what the page said that day. Kept on this server with the attachments; each link keeps its latest readings, and older ones go with their pictures."
+                  checked={isOn(SCREENSHOTS_KEY)}
+                  disabled={busy}
+                  onChange={() => void toggle(SCREENSHOTS_KEY)}
+                />
               )}
             </li>
 

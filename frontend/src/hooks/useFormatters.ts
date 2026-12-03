@@ -29,6 +29,18 @@ export function useFormatters() {
     [privacyMode, settings.currencyCode, settings.numberFormat]
   )
 
+  /** A figure in a currency of its own — a price as a shop's page states
+   *  it — or the budget's when it names none. Masked like every other. */
+  const formatMoneyIn = useCallback(
+    (amount: number, currencyCode: string | null) => {
+      const code = currencyCode || settings.currencyCode
+      return privacyMode
+        ? `${getCurrencySymbol(code)}${PRIVACY_MASK}`
+        : formatMoneyWithOptions(amount, code, settings.numberFormat)
+    },
+    [privacyMode, settings.currencyCode, settings.numberFormat]
+  )
+
   /** `formatMoney`, or an em dash for a figure that does not exist. */
   const formatMoneyOrDash = useCallback(
     (amount: number | null | undefined) => moneyOrDash(amount, formatMoney),
@@ -76,6 +88,7 @@ export function useFormatters() {
 
   return {
     formatMoney,
+    formatMoneyIn,
     formatMoneyOrDash,
     formatAmount,
     formatDate,

@@ -26,6 +26,8 @@
  * renaming them is a separate change from giving them one home.
  */
 export const ROOT = {
+  pageSnapshotPicture: 'page-snapshot-picture',
+  wishReadings: 'wish-readings',
   creditScores: 'credit-scores',
   accountHygiene: 'account-hygiene',
   accountTypes: 'account-types',
