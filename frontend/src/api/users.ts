@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { invalidateMembership } from './budgetMembers'
 import { apiClient } from './client'
 import { ROOT } from './queryKeys'
 
@@ -28,9 +29,17 @@ export function useUsers() {
 export function useCreateUser() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (body: { email: string; password: string; display_name?: string | null }) =>
-      apiClient.post<ManagedUser>('/users', body).then((r) => r.data),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: [ROOT.users] }),
+    mutationFn: (body: {
+      email: string
+      password: string
+      display_name?: string | null
+      /** Budgets they can use from their first sign-in; each must be yours. */
+      budget_ids?: string[]
+    }) => apiClient.post<ManagedUser>('/users', body).then((r) => r.data),
+    onSuccess: (_user, { budget_ids }) => {
+      void qc.invalidateQueries({ queryKey: [ROOT.users] })
+      if (budget_ids?.length) invalidateMembership(qc, budget_ids)
+    },
   })
 }
 

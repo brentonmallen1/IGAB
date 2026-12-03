@@ -125,6 +125,83 @@
   align-self: flex-start;
 }
 
+/* A person's budgets, under their name. */
+.users-panel__budgets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px var(--spacing-xs);
+  margin-top: 4px;
+}
+
+.users-panel__budgets-label {
+  margin-right: 2px;
+  font-size: var(--font-size-xs);
+  color: var(--text-muted);
+}
+
+.users-panel__budget {
+  padding: 1px 8px;
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  background: var(--bg-tertiary);
+  font-size: var(--font-size-xs);
+  color: var(--text-secondary);
+}
+
+.users-panel__budgets-none {
+  font-size: var(--font-size-xs);
+  color: var(--color-warning);
+}
+
+.users-panel__budgets-unknown {
+  font-size: var(--font-size-xs);
+  color: var(--text-muted);
+}
+
+.users-panel__btn:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.users-panel__can-use {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-xs) var(--spacing-md);
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.users-panel__can-use-legend {
+  float: left;
+  margin-right: var(--spacing-sm);
+  padding: 0;
+  font-size: var(--font-size-xs);
+  color: var(--text-muted);
+}
+
+/* One checkbox and its budget's name, in the add form and the access dialog. */
+.users-panel__check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--font-size-sm);
+  color: var(--text-primary);
+}
+
+.users-panel__access-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-sm);
+}
+
+.users-panel__access-owner {
+  font-size: var(--font-size-xs);
+  color: var(--text-muted);
+}
+
 /* The reset-password dialog's field and buttons are DialogForm.css. */
 .users-panel__dialog-desc {
   margin: 0;
@@ -133,7 +210,8 @@
 }
 
 @media (max-width: 768px) {
-  .users-panel__btn {
+  .users-panel__btn,
+  .users-panel__check {
     min-height: var(--tap-min);
   }
 }
