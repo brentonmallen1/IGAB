@@ -404,6 +404,7 @@ async def _prepare_turn(
     transaction aborted, and every lookup after it would fail too.
     """
     tool_ctx.result_max_chars = result_max_chars
+    tool_ctx.asker = asker
     # Only when the household allows some change. Without it the tools that
     # propose one do not exist for this turn, by name or otherwise.
     tool_ctx.actions = actions if action_rules.offered(actions.modes) else None

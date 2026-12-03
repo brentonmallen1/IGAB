@@ -14,7 +14,7 @@ from sqlalchemy import select
 
 from igab.ai.tools import executor
 from igab.ai.tools.context import build_tool_context
-from igab.db.models import AIAction, WishlistItem
+from igab.db.models import AIAction, CategoryTarget, WishlistItem
 
 from .factories import (
     create_account,
@@ -22,6 +22,7 @@ from .factories import (
     create_budget_assignment,
     create_category,
     create_category_group,
+    create_scheduled_transaction,
     create_transaction,
 )
 from .test_ai_actions_api import _action, _result, _say, _tool
@@ -271,6 +272,67 @@ class TestWhatAPurchaseWouldDo:
             db_session, budget, "purchase_impact", {"amount": 60, "envelope": "pet food"}
         )
         assert "no envelope called exactly" in told["error"]
+
+    async def test_the_envelopes_that_could_pay_leave_out_money_with_a_job(
+        self, db_session, budget
+    ):
+        """A savings target and a scheduled bill are not money to spend; an
+        envelope that is free to is offered, with what it would keep."""
+        group = await create_category_group(db_session, budget, "More")
+        gadgets = await create_category(db_session, budget, group, "Electronics")
+        rainy = await create_category(db_session, budget, group, "Emergency Fund")
+        power = await create_category(db_session, budget, group, "Electric")
+        for envelope in (gadgets, rainy, power):
+            await create_budget_assignment(db_session, budget, envelope, MONTH, "100.00")
+        db_session.add(
+            CategoryTarget(
+                category_id=rainy.id, target_type="savings_balance", target_amount=Decimal("1000")
+            )
+        )
+        checking = await create_account(db_session, budget, "Cascade Point HYSA")
+        await create_scheduled_transaction(
+            db_session, budget, checking, "-80.00", "monthly", date(2026, 9, 20), category=power
+        )
+        await db_session.flush()
+        told = await _run(db_session, budget, "purchase_impact", {"amount": 60})
+        offered = [r["envelope"] for r in told["could_pay"]]
+        assert "More / Electronics" in offered
+        assert "More / Emergency Fund" not in offered and "More / Electric" not in offered
+        row = next(r for r in told["could_pay"] if r["envelope"] == "More / Electronics")
+        assert (row["available"], row["available_after"], row["covers_it"]) == (100.0, 40.0, True)
+
+    async def test_one_with_a_job_can_still_be_named(self, db_session, budget):
+        group = await create_category_group(db_session, budget, "More")
+        rainy = await create_category(db_session, budget, group, "Emergency Fund")
+        await create_budget_assignment(db_session, budget, rainy, MONTH, "300.00")
+        db_session.add(
+            CategoryTarget(
+                category_id=rainy.id, target_type="savings_balance", target_amount=Decimal("1000")
+            )
+        )
+        await db_session.flush()
+        told = await _run(
+            db_session, budget, "purchase_impact", {"amount": 60, "envelope": "Emergency Fund"}
+        )
+        assert told["envelope"]["available_after"] == 240.0
+
+    async def test_a_split_from_their_own_when_it_falls_short(self, db_session, budget):
+        """Fun Money has $100; the rest of $130 is offered from an envelope
+        that can spare it, worked out."""
+        group = await create_category_group(db_session, budget, "More")
+        gadgets = await create_category(db_session, budget, group, "Electronics")
+        await create_budget_assignment(db_session, budget, gadgets, MONTH, "200.00")
+        await db_session.flush()
+        told = await _run(
+            db_session, budget, "purchase_impact", {"amount": 130, "envelope": "Fun Money"}
+        )
+        assert told["split"]["first"] == "Everyday / Fun Money"
+        assert (told["split"]["takes_all_of_it"], told["split"]["rest"]) == (100.0, 30.0)
+        assert told["split"]["rest_from"][0] == {
+            "envelope": "More / Electronics",
+            "available": 200.0,
+            "available_after": 170.0,
+        }
 
     @pytest.mark.parametrize("amount", [0, -5, "lots"])
     async def test_an_amount_that_is_not_one(self, db_session, budget, amount):

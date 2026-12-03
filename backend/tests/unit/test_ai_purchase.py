@@ -152,3 +152,216 @@ class TestWhatItIsNot:
     def test_it_never_says_whether_to_buy(self):
         out = impact("5000", envelope={"name": "E", "available": 1.0})
         assert not {"verdict", "recommendation", "should_buy", "affordable"} & set(out)
+
+
+def env(group: str, name: str, available: str, own: bool = False) -> dict:
+    return {"group": group, "name": name, "available": float(available), "own": own}
+
+
+#: Jane's Fun Money can't carry $249 alone; Electronics can.
+BUDGET = [
+    env("Jane", "Fun Money", "180", own=True),
+    env("Sam", "Fun Money", "55"),
+    env("Everyday", "Electronics", "310"),
+    env("Everyday", "Groceries", "187.20"),
+    env("Bills", "Rent", "1200"),
+    env("Everyday", "Dining Out", "-21.40"),
+]
+
+
+class TestWhatCouldPay:
+    def test_their_own_first_even_when_it_falls_short_then_those_that_cover_it(self):
+        out = impact("249", candidates=BUDGET)
+        assert [r["envelope"] for r in out["could_pay"]] == [
+            "Jane / Fun Money",
+            "Bills / Rent",
+            "Everyday / Electronics",
+        ]
+
+    def test_each_with_what_it_would_have_left(self):
+        rows = {r["envelope"]: r for r in impact("249", candidates=BUDGET)["could_pay"]}
+        assert rows["Jane / Fun Money"] == {
+            "envelope": "Jane / Fun Money",
+            "available": 180.0,
+            "available_after": -69.0,
+            "covers_it": False,
+            "own": True,
+        }
+        assert rows["Everyday / Electronics"]["available_after"] == 61.0
+        assert rows["Everyday / Electronics"]["covers_it"] is True
+
+    def test_exactly_enough_covers_it(self):
+        rows = {r["envelope"]: r for r in impact("310", candidates=BUDGET)["could_pay"]}
+        assert rows["Everyday / Electronics"]["available_after"] == 0.0
+        assert rows["Everyday / Electronics"]["covers_it"] is True
+
+    def test_one_cent_short_is_not_offered_unless_it_is_their_own(self):
+        rows = [r["envelope"] for r in impact("310.01", candidates=BUDGET)["could_pay"]]
+        assert "Everyday / Electronics" not in rows
+        assert "Jane / Fun Money" in rows
+
+    def test_an_overspent_envelope_is_never_offered(self):
+        rows = [r["envelope"] for r in impact("1", candidates=BUDGET)["could_pay"]]
+        assert "Everyday / Dining Out" not in rows
+
+    def test_the_envelope_already_named_is_not_offered_again(self):
+        out = impact(
+            "100",
+            envelope={"name": "Electronics", "group": "Everyday", "available": 310.0},
+            candidates=BUDGET,
+        )
+        assert "Everyday / Electronics" not in [r["envelope"] for r in out["could_pay"]]
+
+    def test_capped_so_the_few_that_fit_are_not_buried(self):
+        many = [env("G", f"E{i:02d}", "500") for i in range(20)]
+        out = impact("10", candidates=many)
+        assert len(out["could_pay"]) == 8
+
+    def test_no_candidates_no_list(self):
+        assert "could_pay" not in impact("10")
+
+
+class TestASplit:
+    def test_what_their_own_has_and_the_rest_from_elsewhere(self):
+        out = impact("249", candidates=BUDGET, ready_to_assign=D("40"))
+        assert out["split"] == {
+            "first": "Jane / Fun Money",
+            "takes_all_of_it": 180.0,
+            "rest": 69.0,
+            "rest_from": [
+                {"envelope": "Bills / Rent", "available": 1200.0, "available_after": 1131.0},
+                {
+                    "envelope": "Everyday / Electronics",
+                    "available": 310.0,
+                    "available_after": 241.0,
+                },
+                {"envelope": "Everyday / Groceries", "available": 187.2, "available_after": 118.2},
+            ],
+        }
+        # $40 unassigned cannot make up $69.
+        assert "or_rest_from_ready_to_assign" not in out["split"]
+
+    def test_ready_to_assign_offered_when_it_holds_the_rest(self):
+        out = impact("200", candidates=BUDGET, ready_to_assign=D("40"))
+        assert out["split"]["rest"] == 20.0
+        assert out["split"]["or_rest_from_ready_to_assign"] == {
+            "ready_to_assign": 40.0,
+            "ready_to_assign_after": 20.0,
+        }
+
+    def test_from_the_envelope_named_when_one_is(self):
+        out = impact(
+            "100",
+            envelope={"name": "Fun Money", "group": "Sam", "available": 55.0},
+            candidates=BUDGET,
+        )
+        assert (out["split"]["first"], out["split"]["rest"]) == ("Sam / Fun Money", 45.0)
+
+    def test_none_when_it_covers_it(self):
+        assert "split" not in impact("100", candidates=BUDGET)
+
+    def test_none_from_an_envelope_with_nothing_to_give(self):
+        broke = [env("Jane", "Fun Money", "0", own=True), env("Everyday", "Electronics", "310")]
+        assert "split" not in impact("50", candidates=broke)
+
+    def test_the_cents_add_up(self):
+        out = impact(
+            "100.01", candidates=[env("Jane", "Fun", "33.33", own=True), env("X", "Y", "70")]
+        )
+        assert out["split"]["rest"] == 66.68
+        assert out["split"]["rest_from"][0]["available_after"] == 3.32
+
+
+class TestSpendable:
+    """Which of the month's envelopes a purchase could come from."""
+
+    GRID = {
+        "groups": [
+            {
+                "group": "Jane",
+                "categories": [{"category": "Fun Money", "available": 180.0}],
+            },
+            {
+                "group": "Credit Card Payments",
+                "categories": [
+                    {
+                        "category": "Sapphire Visa",
+                        "available": 900.0,
+                        "reserved_for": "card payment",
+                    }
+                ],
+            },
+            {
+                "group": "Debts",
+                "categories": [
+                    {
+                        "category": "Harborstone loan",
+                        "available": 400.0,
+                        "reserved_for": "debt payment",
+                    }
+                ],
+            },
+            {
+                "group": "Income",
+                "categories": [{"category": "Paycheck", "available": None}],
+            },
+            {
+                "group": "Everyday",
+                "categories": [
+                    {"category": "Electronics", "available": 310.0},
+                    {"category": "Gift card", "available": 50.0, "not_assignable": True},
+                ],
+            },
+        ]
+    }
+
+    def test_never_money_already_promised_or_income(self):
+        from igab.ai.tools.wish_handlers import spendable
+
+        names = [c["name"] for c in spendable(self.GRID, "Jane Doe")]
+        assert names == ["Fun Money", "Electronics"]
+
+    def test_their_own_by_name(self):
+        from igab.ai.tools.wish_handlers import spendable
+
+        own = {c["name"]: c["own"] for c in spendable(self.GRID, "Jane Doe")}
+        assert own == {"Fun Money": True, "Electronics": False}
+
+    def test_nobody_s_own_when_nobody_is_asking(self):
+        from igab.ai.tools.wish_handlers import spendable
+
+        assert not any(c["own"] for c in spendable(self.GRID, None))
+
+
+class TestMoneyBeingKept:
+    @pytest.mark.parametrize(
+        ("group", "name"),
+        [
+            ("Savings Goals", "Vacation"),
+            ("Savings Goals", "New Laptop"),
+            ("Long term", "General Savings"),
+            ("Long term", "Emergency Fund"),
+            ("Long term", "Investing"),
+            ("Long term", "Retirement"),
+            ("Long term", "Car sinking fund"),
+        ],
+    )
+    def test_is_not_offered(self, group, name):
+        from igab.ai.tools.wish_handlers import spendable
+
+        grid = {
+            "groups": [{"group": group, "categories": [{"category": name, "available": 500.0}]}]
+        }
+        assert spendable(grid, None) == []
+
+    @pytest.mark.parametrize(
+        ("group", "name"),
+        [("Jane", "Fun Money"), ("Everyday", "Shopping"), ("Fun", "Fundraiser dinner")],
+    )
+    def test_spending_money_is(self, group, name):
+        from igab.ai.tools.wish_handlers import spendable
+
+        grid = {
+            "groups": [{"group": group, "categories": [{"category": name, "available": 500.0}]}]
+        }
+        assert [c["name"] for c in spendable(grid, None)] == [name]

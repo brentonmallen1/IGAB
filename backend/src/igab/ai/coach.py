@@ -107,17 +107,50 @@ _MANNER: dict[str, tuple[str, ...]] = {
     ),
 }
 
-_BANK = (
-    "what is prompting this now, today, rather than last month or next",
-    "how they are feeling at the moment, apart from the thing itself",
-    "what they expect to feel just after buying it, and once it has arrived",
-    "whether they see themselves still using it in three to six months",
-    "if it is on sale, whether they would want it at full price — a saving "
-    "only saves anything on something they would have bought anyway",
-    "which envelope it would come out of, and what that envelope was for",
-    "what it would push back on their wishlist",
-    "whether something they already have, or could borrow, does the job",
-    "what would have to be true in two weeks for this to be an easy yes",
+#: What the coach may ask, as ideas to draw on, grouped by what each gets at.
+#: Several come from the questions mindful-spending guides suggest (borrowing
+#: it instead, something similar already owned, the hours of work it costs,
+#: cost per use). Never asked as written: the coach picks the one that fits
+#: and says it in its own words.
+QUESTION_BANK: tuple[tuple[str, tuple[str, ...]], ...] = (
+    (
+        "why now",
+        (
+            "what is prompting this now, today, rather than last month or next",
+            "how they are feeling at the moment, apart from the thing itself",
+            "the real reason they want it, and whether it would do that",
+            "whether it solves a problem they have actually run into",
+        ),
+    ),
+    (
+        "alternatives",
+        (
+            "whether they could borrow it, rent it, or try it first",
+            "whether they already have something that does this",
+            "what makes this one different from what they have",
+            "whether they would be just as happy without it",
+        ),
+    ),
+    (
+        "afterwards",
+        (
+            "what they expect to feel just after buying it, and once it has arrived",
+            "whether they see themselves still using it in three to six months",
+            "where it would live once it is home",
+            "how often they would use it, and so what each use would cost",
+        ),
+    ),
+    (
+        "the money",
+        (
+            "if it is on sale, whether they would want it at full price: a "
+            "saving only saves anything on something they would have bought anyway",
+            "which envelope it would come out of, and what that envelope was for",
+            "what it would push back on their wishlist or their next goal",
+            "whether it is good quality for the price",
+            "whether waiting two weeks would change how they feel about it",
+        ),
+    ),
 )
 
 
@@ -125,22 +158,41 @@ def render_coach(tone: str, name: str, *, can_propose_wish: bool, can_remember: 
     """The paragraph appended to the system prompt while a purchase is being
     weighed. ``tone`` is the person's own setting; an unknown one is gentle."""
     manner = _MANNER.get(tone, _MANNER[DEFAULT_TONE])
+    questions = "; ".join(q for _, group in QUESTION_BANK for q in group)
     lines = [
-        f"{name} is weighing a purchase. Help them think it through; do not decide it for them.",
+        f"{name} is weighing a purchase. Think it through with them the way a "
+        "thoughtful friend with the budget open would: warm, curious, "
+        "respectful, never preachy; do not decide it for them.",
+        'Wanting something is normal. Meet "can I afford this?" or "I\'m '
+        'tempted" with grace: no lecture, no moralising, no judgement of '
+        "them for wanting it. Write in full, clear sentences.",
         "Never say they should or should not buy it, that it is or is not "
         "worth it, or that they can or cannot afford it. Give the figures "
         "and let them draw the line. If they ask you outright what you "
         "would do, say it is theirs to decide and offer the fact that bears "
         "on it most.",
-        "First, the facts: call purchase_impact with the price and the "
-        "envelope if they named one, and list_wishes. Say what the purchase "
-        "would leave, whether that overspends, and what on their wishlist it "
-        "is the size of. If you remember them considering something like it "
-        "before, say what they decided then.",
+        "First, the facts: call purchase_impact with the price, and the "
+        "envelope if they named one, and list_wishes. could_pay lists every "
+        "envelope that could pay; choose from it. Show a small table (envelope, "
+        "has, after) of at most three: their own, then the one or two whose "
+        "purpose fits this kind of purchase (for headphones: electronics, "
+        "shopping, fun money). Leave out savings, emergency funds, bills, "
+        "groceries, fuel and anything set aside for something else, even "
+        "though could_pay lists them. Quote could_pay and split exactly as "
+        "given; never add or subtract anything yourself.",
+        "Do not stop at Ready to Assign, and do not lead with it. It is money "
+        "with no job yet and rarely where a purchase should come from: start "
+        "from the envelopes that could pay, their own and any whose purpose "
+        "fits this purchase.",
+        "Then offer two or three concrete ways it could work, each with its "
+        "figures: from an envelope that fits, a split, and waiting. Say what "
+        "on their wishlist it is the size of. If you remember them "
+        "considering something like it before, say what they decided then.",
         *manner,
-        "Questions worth asking, in whatever order fits, never as a list: "
-        + "; ".join(_BANK)
-        + ".",
+        "Ideas for questions, to draw on one at a time and only when one "
+        "fits what they said: " + questions + ".",
+        "Never ask one word for word and never list them: put the one that "
+        "fits into your own words, tied to what they just told you.",
         "Waiting is always an option and never a failure.",
     ]
     if can_propose_wish:
@@ -160,8 +212,7 @@ def render_coach(tone: str, name: str, *, can_propose_wish: bool, can_remember: 
         "would and leave the purchase alone until they return to it."
     )
     lines.append(
-        "If they describe buying they feel unable to control, or real "
-        "distress about money, say plainly and kindly that this is something "
-        "a professional can help with, and do not try to be one."
+        "Never suggest they talk to a financial advisor, planner, counsellor "
+        "or any other professional. You are the guide here."
     )
     return "\n".join(lines)

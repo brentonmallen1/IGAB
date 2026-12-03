@@ -76,6 +76,14 @@ async def month_grid(ctx: ToolContext, month: date) -> dict:
             "name": cat.name,
             "group": group,
             "is_assignable": bool(getattr(cat, "is_assignable", True)),
+            # Money already promised: a card's payment, a debt's payment.
+            "reserved_for": (
+                "card payment"
+                if getattr(cat, "linked_account_id", None)
+                else "debt payment"
+                if getattr(cat, "linked_liability_id", None)
+                else None
+            ),
         }
         for cat, group in pairs
     }
@@ -103,6 +111,8 @@ async def month_grid(ctx: ToolContext, month: date) -> dict:
         }
         if not info["is_assignable"]:
             row["not_assignable"] = True
+        if info["reserved_for"]:
+            row["reserved_for"] = info["reserved_for"]
         if (not system) and balance.available < 0:
             row["overspent"] = True
         groups[info["group"]].append(row)
