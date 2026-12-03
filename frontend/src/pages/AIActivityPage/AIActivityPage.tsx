@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { Sparkles } from 'lucide-react'
 import { useAppStore } from '../../stores/appStore'
 import { PageHeader } from '../../components/common/PageHeader/PageHeader'
@@ -19,7 +20,16 @@ import './AIActivityPage.css'
  */
 export function AIActivityPage() {
   const budgetId = useAppStore((s) => s.currentBudgetId)
-  const [tab, setTab] = useState<AIActivityTab>('scans')
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [tab, setTab] = useState<AIActivityTab>(() => resolveTab(searchParams.get('tab')))
+  // A link can name a tab (`/ai-activity?tab=chats`, from the chat list).
+  // Read, then dropped, so the tabs below are what move between views.
+  useEffect(() => {
+    const wanted = searchParams.get('tab')
+    if (!wanted) return
+    setTab(resolveTab(wanted))
+    setSearchParams({}, { replace: true })
+  }, [searchParams, setSearchParams])
   const active = resolveTab(tab)
   const definition = AI_ACTIVITY_TABS.find((t) => t.id === active)!
 

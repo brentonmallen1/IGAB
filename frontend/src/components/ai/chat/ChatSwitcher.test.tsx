@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ChatSwitcher } from './ChatSwitcher'
@@ -7,9 +7,13 @@ import { useUIStore } from '../../../stores/uiStore'
 const conversations = vi.hoisted(() => ({
   value: [] as { id: string; title: string | null; updated_at: string }[],
 }))
+const removeChat = vi.hoisted(() => vi.fn(() => Promise.resolve()))
 vi.mock('../../../api/aiChat', () => ({
   useConversations: () => ({ data: conversations.value }),
+  useDeleteConversation: () => ({ mutateAsync: removeChat }),
 }))
+const confirm = vi.hoisted(() => vi.fn(() => Promise.resolve(true)))
+vi.mock('../../../stores/confirmStore', () => ({ confirmAsync: confirm }))
 vi.mock('../../../api/auth', () => ({
   useCurrentUser: () => ({ data: { id: 'u-jane' } }),
 }))
@@ -27,6 +31,8 @@ function open() {
 }
 
 beforeEach(() => {
+  removeChat.mockClear()
+  confirm.mockClear()
   conversations.value = [
     { id: 'c1', title: 'Why is Groceries overspent?', updated_at: '2026-11-28T10:00:00Z' },
     { id: 'c2', title: 'Can I afford the standing desk?', updated_at: '2026-11-20T10:00:00Z' },
@@ -85,6 +91,52 @@ describe('ChatSwitcher', () => {
     expect(useUIStore.getState().chatTabs.map((t) => t.conversationId)).toEqual(['c1'])
     // Closed, not deleted: it is now listed under Earlier.
     expect(screen.getByText('Can I afford the standing desk?')).toBeInTheDocument()
+  })
+
+  it('deletes an earlier chat from the list, asking first', async () => {
+    open()
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Dining Out trend since summer' }))
+    await waitFor(() => expect(removeChat).toHaveBeenCalledWith('c3'))
+    expect(confirm).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Delete “Dining Out trend since summer”?' })
+    )
+  })
+
+  it('deleting an open chat closes its tab too', async () => {
+    open()
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Can I afford the standing desk?' }))
+    await waitFor(() =>
+      expect(useUIStore.getState().chatTabs.map((t) => t.conversationId)).toEqual(['c1'])
+    )
+  })
+
+  it('keeps the chat when the question is turned down', async () => {
+    confirm.mockResolvedValueOnce(false)
+    open()
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Dining Out trend since summer' }))
+    await waitFor(() => expect(confirm).toHaveBeenCalled())
+    expect(removeChat).not.toHaveBeenCalled()
+  })
+
+  it('offers no delete for a chat still answering, or one with nothing sent', () => {
+    useUIStore.setState({
+      chatTabs: [
+        { key: 'a', conversationId: 'c1', label: null },
+        { key: 'n', conversationId: null, label: null },
+      ],
+      chatTabsAnswering: new Set(['a']),
+    })
+    open()
+    expect(screen.queryByRole('button', { name: /^Delete Why is Groceries/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Delete New chat' })).toBeNull()
+  })
+
+  it('the link to every chat opens the Chats tab', () => {
+    open()
+    expect(screen.getByRole('link', { name: 'All chats in AI Activity' })).toHaveAttribute(
+      'href',
+      '/ai-activity?tab=chats'
+    )
   })
 
   it('searches by title', () => {

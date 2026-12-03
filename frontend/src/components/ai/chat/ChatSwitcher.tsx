@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ChevronDown, ChevronUp, Search, X } from 'lucide-react'
+import { ChevronDown, ChevronUp, Search, Trash2, X } from 'lucide-react'
 import { useConversations } from '../../../api/aiChat'
 import { useFormatters } from '../../../hooks/useFormatters'
 import { useUIStore } from '../../../stores/uiStore'
 import { useCurrentUser } from '../../../api/auth'
 import { buildChatList, tabTitle, type ChatListEntry } from './chatList'
 import { NEW_CHAT } from './standingNote'
+import { useDeleteChat } from './useDeleteChat'
 
 /**
  * The current chat's name, and the way to another one.
@@ -125,6 +126,7 @@ export function ChatSwitcher({ budgetId }: { budgetId: string | null }) {
                     )
                   )}
                 </button>
+                {!entry.answering && <DeleteChat budgetId={budgetId} entry={entry} />}
                 <button
                   type="button"
                   className="chat-switcher__close"
@@ -149,6 +151,7 @@ export function ChatSwitcher({ budgetId }: { budgetId: string | null }) {
                     </span>
                   )}
                 </button>
+                <DeleteChat budgetId={budgetId} entry={entry} />
               </div>
             ))}
 
@@ -157,11 +160,30 @@ export function ChatSwitcher({ budgetId }: { budgetId: string | null }) {
             )}
           </div>
 
-          <Link to="/ai-activity" className="chat-switcher__all" onClick={close}>
+          <Link to="/ai-activity?tab=chats" className="chat-switcher__all" onClick={close}>
             All chats in AI Activity
           </Link>
         </div>
       )}
     </div>
+  )
+}
+
+/** Delete a stored chat from the list. A chat with nothing sent yet has
+ *  nothing stored, and is closed instead. */
+function DeleteChat({ budgetId, entry }: { budgetId: string | null; entry: ChatListEntry }) {
+  const deleteChat = useDeleteChat(budgetId)
+  if (!entry.conversationId) return null
+  const id = entry.conversationId
+  return (
+    <button
+      type="button"
+      className="chat-switcher__close"
+      onClick={() => void deleteChat(id, entry.title)}
+      aria-label={`Delete ${entry.title}`}
+      title="Delete this chat"
+    >
+      <Trash2 size={12} />
+    </button>
   )
 }
