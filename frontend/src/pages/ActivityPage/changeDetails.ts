@@ -42,6 +42,7 @@ const MONEY_FIELDS = new Set([
   'minimum_payment_floor',
   'planned_extra_payment',
   'original_principal',
+  'price',
 ])
 
 function money(value: unknown): string {
@@ -98,6 +99,7 @@ const CONTEXT_FIELDS: Record<string, string[]> = {
   category_target: ['category_id'],
   liability_snapshot: ['liability_id'],
   asset_value: ['asset_id'],
+  wish_price: ['wish_id'],
 }
 
 /** Read from after falling back to before, so deletes keep their context. */
@@ -114,9 +116,9 @@ function contextSuffix(change: Change, names: Names): string {
 
 type Snap = Record<string, unknown>
 
-function datedFigure(figure: unknown, snap: Snap): string {
-  // Dated balance/value points: the figure and the day it was stated for.
-  return figure ? `${money(figure)} on ${snap.date as string}` : ''
+function datedFigure(figure: unknown, day: unknown): string {
+  // Dated balance/value points and hand prices: the figure and its day.
+  return figure ? `${money(figure)} on ${day as string}` : ''
 }
 
 /** Per-entity figure lines; anything not listed (or listed but empty) falls
@@ -126,9 +128,9 @@ const FIGURE_SUMMARY: Record<string, (snap: Snap) => string> = {
   scheduled_transaction: (s) => (s.amount != null ? signedMoney(s.amount) : ''),
   assignment: (s) => (s.assigned ? `Assigned ${money(s.assigned)}` : ''),
   category_target: (s) => (s.target_amount ? `Goal ${money(s.target_amount)}` : ''),
-  liability_snapshot: (s) => datedFigure(s.balance, s),
-  asset_value: (s) => datedFigure(s.value, s),
-  wish_price: (s) => (s.price ? `${money(s.price)} seen on ${s.seen_on as string}` : ''),
+  liability_snapshot: (s) => datedFigure(s.balance, s.date),
+  asset_value: (s) => datedFigure(s.value, s.date),
+  wish_price: (s) => datedFigure(s.price, s.seen_on),
   reconciliation: (s) => (s.statement_balance ? `Statement ${money(s.statement_balance)}` : ''),
   card_ending: (s) => (s.last4 ? `Card ending ${s.last4 as string}` : ''),
 }

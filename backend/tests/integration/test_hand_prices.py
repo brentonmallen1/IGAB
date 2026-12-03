@@ -226,6 +226,25 @@ class TestRemoving:
         assert r.status_code == 200, r.text
         assert (await _listed(api_client, budget, wish)).json() == []
 
+    async def test_two_prices_on_one_past_day_each_undo(self, api_client, db_session):
+        """Both sort at the end of that day, so they share a `seen_at`; that
+        must not read as one having taken the other's place."""
+        budget = await create_budget(db_session, api_client.test_user)
+        wish = await _wish(api_client, budget, url=None)
+        day = TODAY - timedelta(days=5)
+        first = (await _add(api_client, budget, wish, "10", day)).json()
+        await _add(api_client, budget, wish, "12", day)
+        change = (await self._remove(api_client, budget, wish, first["id"])).json()["change_id"]
+        r = await api_client.post(f"/api/v1/{budget.id}/changes/{change}/undo")
+        assert r.status_code == 200, r.text
+        assert len((await _listed(api_client, budget, wish)).json()) == 2
+        r = await api_client.post(f"/api/v1/{budget.id}/changes/redo")
+        assert r.status_code == 200, r.text
+        assert len((await _listed(api_client, budget, wish)).json()) == 1
+        r = await api_client.post(f"/api/v1/{budget.id}/changes/undo")
+        assert r.status_code == 200, r.text
+        assert len((await _listed(api_client, budget, wish)).json()) == 2
+
     async def test_adding_undoes(self, api_client, db_session):
         budget = await create_budget(db_session, api_client.test_user)
         wish = await _wish(api_client, budget, url=None)

@@ -13,6 +13,7 @@ from igab.db.models import (
     Payee,
     Tag,
     User,
+    WishlistItem,
     WishlistProject,
 )
 from igab.repositories.base import BaseRepository
@@ -35,6 +36,7 @@ _REFERENCE_FIELDS: dict[str, Any] = {
     "asset_id": Asset,
     "linked_asset_id": Asset,
     "project_id": WishlistProject,
+    "wish_id": WishlistItem,
 }
 # List-shaped bookkeeping references (tag membership dumps).
 _REFERENCE_LIST_FIELDS: dict[str, Any] = {

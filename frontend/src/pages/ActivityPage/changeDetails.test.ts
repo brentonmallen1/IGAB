@@ -7,6 +7,7 @@ const ACCOUNT = '22222222-2222-2222-2222-222222222222'
 const CATEGORY = '33333333-3333-3333-3333-333333333333'
 const TAG_A = '44444444-4444-4444-4444-444444444444'
 const TAG_B = '55555555-5555-5555-5555-555555555555'
+const WISH = '66666666-6666-6666-6666-666666666666'
 
 const names = {
   [PAYEE]: 'Harborstone Market',
@@ -14,6 +15,7 @@ const names = {
   [CATEGORY]: 'Groceries',
   [TAG_A]: 'Essential',
   [TAG_B]: 'Splurge',
+  [WISH]: 'Standing desk',
 }
 
 function change(over: Partial<Change>): Change {
@@ -37,6 +39,19 @@ function change(over: Partial<Change>): Change {
 }
 
 describe('summarizeChange', () => {
+  it('says what a removed hand price was, its day, and which wish it was on', () => {
+    expect(
+      summarizeChange(
+        change({
+          entity_type: 'wish_price',
+          action: 'delete',
+          before: { wish_id: WISH, price: '349.0000', seen_on: '2026-11-09' },
+        }),
+        names
+      )
+    ).toBe('$349.00 on 2026-11-09 · Standing desk')
+  })
+
   it('says which way the spread-yearly-bills setting was flipped', () => {
     const flip = (value: unknown) =>
       summarizeChange(

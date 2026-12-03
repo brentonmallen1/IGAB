@@ -57,9 +57,10 @@ HARD_ROW_NATURAL_KEY: dict[str, tuple[str, ...]] = {
     "credit_score": ("budget_id", "recorded_on", "bureau"),
     "card_ending": ("budget_id", "last4"),
     "asset_value": ("asset_id", "date"),
-    # `seen_at` places a hand price among the wish's readings and differs
-    # between any two of them (`hand_sort_at`).
-    "wish_price": ("wish_id", "seen_at"),
+    # Nothing else can take a hand price's place: two entered for the same
+    # past day even share a `seen_at` (`hand_sort_at`). Only the row itself,
+    # already back, counts as present.
+    "wish_price": ("id",),
     "account_type": ("budget_id", "key"),
     "reconciliation": ("account_id", "reconciled_at"),
     "category_plan": ("budget_id", "name"),
@@ -516,7 +517,11 @@ class UndoRestores:
             if fields.get(fk) is None or await self.session.get(parent_model, fields[fk]) is None:
                 raise UndoConflict("What this row belonged to no longer exists")
         key = HARD_ROW_NATURAL_KEY[change.entity_type]
-        clauses = [getattr(model, col) == fields.get(col) for col in key]
+        # "id" is the change's own entity, never a snapshot field.
+        clauses = [
+            getattr(model, col) == (change.entity_id if col == "id" else fields.get(col))
+            for col in key
+        ]
         taken: Any = (await self.session.execute(select(model).where(*clauses))).scalars().first()
         if taken is not None:
             if taken.id == change.entity_id:
