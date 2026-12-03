@@ -4,9 +4,11 @@ import type { Budget } from '../../../types'
 import {
   accessChanges,
   accessRows,
+  budgetsLine,
   budgetsOf,
   defaultNewPersonBudgets,
   ownedBudgets,
+  partialSaveMessage,
 } from './budgetAccess'
 
 function budget(id: string, name: string, role: Budget['role']): Budget {
@@ -112,5 +114,61 @@ describe('accessChanges', () => {
 
   it("never removes an owner's budget", () => {
     expect(accessChanges(rows, ['theirs'], [])).toEqual({ add: [], remove: [] })
+  })
+})
+
+describe('partialSaveMessage', () => {
+  const rows = [
+    { id: 'household', name: 'Household', isOwner: false },
+    { id: 'trip', name: 'Trip fund', isOwner: false },
+  ]
+
+  // A save that added Household and then failed on Trip fund used to leave
+  // the dialog open on its first snapshot, so the next Save re-sent Household
+  // and got a 409. It now says what went through.
+  it('names what went through and what did not', () => {
+    expect(partialSaveMessage(rows, ['household'], 'trip', 'Already a member')).toBe(
+      'Changed Household. Trip fund was not changed: Already a member'
+    )
+  })
+
+  it('says only what failed when nothing went through', () => {
+    expect(partialSaveMessage(rows, [], 'trip', 'Network Error')).toBe(
+      'Trip fund was not changed: Network Error'
+    )
+  })
+})
+
+describe('budgetsLine', () => {
+  const some = [{ id: 'household', name: 'Household', role: 'member' as const }]
+
+  it('lists the budgets a person is on', () => {
+    expect(budgetsLine(some, { isActive: true, membersFailed: false })).toEqual({
+      kind: 'some',
+      budgets: some,
+    })
+  })
+
+  it('warns about an active person with none', () => {
+    expect(budgetsLine([], { isActive: true, membersFailed: false })).toEqual({
+      kind: 'none',
+      warn: true,
+    })
+  })
+
+  it('does not warn about a deactivated account', () => {
+    expect(budgetsLine([], { isActive: false, membersFailed: false })).toEqual({
+      kind: 'none',
+      warn: false,
+    })
+  })
+
+  // A failed member list used to read as "None yet", which might be false.
+  it('says it is unknown when a member list could not be read', () => {
+    expect(budgetsLine([], { isActive: true, membersFailed: true })).toEqual({ kind: 'unknown' })
+  })
+
+  it('still lists what was read when another list failed', () => {
+    expect(budgetsLine(some, { isActive: true, membersFailed: true }).kind).toBe('some')
   })
 })

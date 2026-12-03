@@ -36,7 +36,9 @@ function membersQuery(budgetId: string) {
   return { queryKey: [ROOT.budgetMembers, budgetId], queryFn: () => fetchMembers(budgetId) }
 }
 
-function invalidateMembership(qc: QueryClient, budgetIds: string[]) {
+/** Refetch the member lists of `budgetIds`, and the budget list (whose role
+ *  and Shared badge follow membership). Every change to membership ends here. */
+export function invalidateMembership(qc: QueryClient, budgetIds: string[]) {
   for (const id of budgetIds) void qc.invalidateQueries({ queryKey: [ROOT.budgetMembers, id] })
   void qc.invalidateQueries({ queryKey: [ROOT.budgets] })
 }
@@ -46,10 +48,12 @@ export function useBudgetMembers(budgetId: string | null) {
 }
 
 /** The members of each budget in `budgetIds`, keyed by budget id. A budget
- *  still loading is absent from the map. */
+ *  still loading, or whose list failed, is absent from the map; `isError`
+ *  says when the map is known to be incomplete. */
 export function useMembersOfBudgets(budgetIds: string[]): {
   byBudget: Record<string, BudgetMember[]>
   isLoading: boolean
+  isError: boolean
 } {
   return useQueries({
     queries: budgetIds.map((id) => membersQuery(id)),
@@ -58,9 +62,29 @@ export function useMembersOfBudgets(budgetIds: string[]): {
       results.forEach((r, i) => {
         if (r.data) byBudget[budgetIds[i]] = r.data
       })
-      return { byBudget, isLoading: results.some((r) => r.isLoading) }
+      return {
+        byBudget,
+        isLoading: results.some((r) => r.isLoading),
+        isError: results.some((r) => r.isError),
+      }
     },
   })
+}
+
+/** A Budget access save that stopped part way: `done` went through, the
+ *  change to `failed` did not, and nothing after it was tried. */
+export class AccessChangeError extends Error {
+  readonly done: string[]
+  readonly failed: string
+  readonly reason: unknown
+
+  constructor(done: string[], failed: string, reason: unknown) {
+    super('Budget access was only partly changed')
+    this.name = 'AccessChangeError'
+    this.done = done
+    this.failed = failed
+    this.reason = reason
+  }
 }
 
 export function useAddBudgetMember(budgetId: string) {
@@ -84,8 +108,9 @@ export function useRemoveBudgetMember(budgetId: string) {
 }
 
 /** Give one person some budgets and take others away. Runs one request per
- *  budget; whatever went through before a failure stays, and every budget
- *  touched is refetched either way so the panel shows what really happened. */
+ *  budget and stops at the first failure, throwing an `AccessChangeError`
+ *  that says what went through; every budget touched is refetched either way
+ *  so the panel shows what really happened. */
 export function useChangeBudgetAccess() {
   const qc = useQueryClient()
   return useMutation({
@@ -98,8 +123,22 @@ export function useChangeBudgetAccess() {
       add: string[]
       remove: string[]
     }) => {
-      for (const id of add) await addMember(id, userId)
-      for (const id of remove) await removeMember(id, userId)
+      const steps: [string, () => Promise<unknown>][] = [
+        ...add.map((id): [string, () => Promise<unknown>] => [id, () => addMember(id, userId)]),
+        ...remove.map((id): [string, () => Promise<unknown>] => [
+          id,
+          () => removeMember(id, userId),
+        ]),
+      ]
+      const done: string[] = []
+      for (const [id, run] of steps) {
+        try {
+          await run()
+        } catch (reason: unknown) {
+          throw new AccessChangeError(done, id, reason)
+        }
+        done.push(id)
+      }
     },
     onSettled: (_data, _err, { add, remove }) => {
       invalidateMembership(qc, [...add, ...remove])

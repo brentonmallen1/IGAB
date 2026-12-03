@@ -11,7 +11,13 @@ import { confirmAsync } from '../../../stores/confirmStore'
 import { useAppStore } from '../../../stores/appStore'
 import { Dialog } from '../../common/Dialog/Dialog'
 import { BudgetAccessDialog } from './BudgetAccessDialog'
-import { budgetsOf, defaultNewPersonBudgets, ownedBudgets, type PersonBudget } from './budgetAccess'
+import {
+  budgetsLine,
+  budgetsOf,
+  defaultNewPersonBudgets,
+  ownedBudgets,
+  type BudgetsLine,
+} from './budgetAccess'
 import './UsersPanel.css'
 
 /**
@@ -31,8 +37,15 @@ export function UsersPanel() {
   const updateUser = useUpdateUser()
   const { data: budgets = [] } = useBudgets()
   const currentBudgetId = useAppStore((s) => s.currentBudgetId)
-  const { byBudget, isLoading: membersLoading } = useMembersOfBudgets(budgets.map((b) => b.id))
+  const {
+    byBudget,
+    isLoading: membersLoading,
+    isError: membersFailed,
+  } = useMembersOfBudgets(budgets.map((b) => b.id))
   const owned = ownedBudgets(budgets)
+  // The dialog starts from the member lists as they are when it opens; a list
+  // still loading or failed would show a budget as unticked when it isn't.
+  const accessReady = !membersLoading && !membersFailed
 
   const [newEmail, setNewEmail] = useState('')
   const [newName, setNewName] = useState('')
@@ -140,7 +153,13 @@ export function UsersPanel() {
               </span>
               {u.display_name && <span className="users-panel__email">{u.email}</span>}
               {!membersLoading && (
-                <PersonBudgets user={u} budgets={budgetsOf(u.id, budgets, byBudget)} />
+                <PersonBudgets
+                  user={u}
+                  line={budgetsLine(budgetsOf(u.id, budgets, byBudget), {
+                    isActive: u.is_active,
+                    membersFailed,
+                  })}
+                />
               )}
             </div>
             <div className="users-panel__actions">
@@ -148,7 +167,14 @@ export function UsersPanel() {
                 <button
                   className="users-panel__btn"
                   onClick={() => setAccessTarget(u)}
-                  title={`Choose the budgets ${userLabel(u)} can use`}
+                  disabled={!accessReady}
+                  title={
+                    accessReady
+                      ? `Choose the budgets ${userLabel(u)} can use`
+                      : membersFailed
+                        ? "Who is on each budget couldn't be read"
+                        : 'Reading who is on each budget…'
+                  }
                 >
                   <Wallet size={13} />
                   Budget access
@@ -303,23 +329,29 @@ export function UsersPanel() {
   )
 }
 
-/** The budgets a person can open, or a warning that they have none. Only
- *  budgets the signed-in admin can see are listed. */
-function PersonBudgets({ user, budgets }: { user: ManagedUser; budgets: PersonBudget[] }) {
+/** The budgets a person can open, a warning that they have none, or that it
+ *  is not known. Only budgets the signed-in admin can see are listed. */
+function PersonBudgets({ user, line }: { user: ManagedUser; line: BudgetsLine }) {
   return (
     <span className="users-panel__budgets">
       <span className="users-panel__budgets-label">Budgets</span>
-      {budgets.length === 0 ? (
-        <span className="users-panel__budgets-none">
-          None yet. {userLabel(user)} will see an empty budget list.
-        </span>
-      ) : (
-        budgets.map((b) => (
+      {line.kind === 'unknown' && (
+        <span className="users-panel__budgets-unknown">Couldn't be read. Try again later.</span>
+      )}
+      {line.kind === 'none' &&
+        (line.warn ? (
+          <span className="users-panel__budgets-none">
+            None yet. {userLabel(user)} will see an empty budget list.
+          </span>
+        ) : (
+          <span className="users-panel__budgets-unknown">None</span>
+        ))}
+      {line.kind === 'some' &&
+        line.budgets.map((b) => (
           <span key={b.id} className="users-panel__budget">
             {b.role === 'owner' ? `${b.name} · owner` : b.name}
           </span>
-        ))
-      )}
+        ))}
     </span>
   )
 }

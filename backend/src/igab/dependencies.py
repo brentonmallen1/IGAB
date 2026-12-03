@@ -473,20 +473,12 @@ async def require_budget_owner(
     """Owner-gated operations: delete budget, manage members. Non-members get
     the usual 404; members without the owner role get 403 — they already know
     the budget exists, so the clearer error wins."""
-    from sqlalchemy import select
+    from igab.services.budget_membership import is_owner, roles_in
 
-    from igab.db.models import BudgetMember
-
-    result = await session.execute(
-        select(BudgetMember.role).where(
-            BudgetMember.budget_id == budget_id,
-            BudgetMember.user_id == current_user.id,
-        )
-    )
-    role = result.scalar_one_or_none()
+    role = (await roles_in(session, current_user.id, [budget_id])).get(budget_id)
     if role is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Budget not found")
-    if role != "owner":
+    if not is_owner(role):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Only the budget owner can do this",

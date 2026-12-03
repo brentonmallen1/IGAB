@@ -3,10 +3,11 @@
  * offered a password reset (the API would refuse and boot would revert it),
  * you cannot deactivate yourself, and everyone else gets both actions.
  */
-import { act, render, screen, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ManagedUser } from '../../../api/users'
+import { AccessChangeError } from '../../../api/budgetMembers'
 
 const USERS: ManagedUser[] = [
   {
@@ -56,9 +57,13 @@ vi.mock('../../../api/budgets', () => ({
     ],
   }),
 }))
-const changeAccess = vi.hoisted(() => vi.fn((_: unknown) => Promise.resolve()))
-vi.mock('../../../api/budgetMembers', () => ({
+const changeAccess = vi.hoisted(() => vi.fn((_: unknown): Promise<void> => Promise.resolve()))
+const membersState = vi.hoisted(() => ({ isLoading: false, isError: false }))
+vi.mock('../../../api/budgetMembers', async (importOriginal) => ({
+  AccessChangeError: (await importOriginal<typeof import('../../../api/budgetMembers')>())
+    .AccessChangeError,
   useMembersOfBudgets: () => ({
+    ...membersState,
     byBudget: {
       'b-home': [
         { user_id: 'u-admin', email: 'admin@home.local', display_name: 'Admin', role: 'owner' },
@@ -68,7 +73,6 @@ vi.mock('../../../api/budgetMembers', () => ({
         { user_id: 'u-admin', email: 'admin@home.local', display_name: 'Admin', role: 'owner' },
       ],
     },
-    isLoading: false,
   }),
   useChangeBudgetAccess: () => ({ mutateAsync: changeAccess, isPending: false }),
 }))
@@ -82,6 +86,9 @@ vi.mock('../../../api/auth', () => ({
 
 const confirm = vi.hoisted(() => vi.fn((_: unknown) => Promise.resolve(true)))
 vi.mock('../../../stores/confirmStore', () => ({ confirmAsync: confirm }))
+
+const toastError = vi.hoisted(() => vi.fn())
+vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: toastError } }))
 
 import { UsersPanel } from './UsersPanel'
 
@@ -209,16 +216,99 @@ describe('UsersPanel budget access', () => {
     expect(screen.getAllByText('Household', { selector: '.users-panel__budget' })).toHaveLength(1)
   })
 
-  it('warns about someone with no budgets', () => {
+  it('warns about an active person with no budgets', () => {
+    USERS[2].is_active = true
+    try {
+      render(<UsersPanel />)
+      expect(
+        screen.getByText('None yet. old@home.local will see an empty budget list.')
+      ).toBeInTheDocument()
+    } finally {
+      USERS[2].is_active = false
+    }
+  })
+
+  it('does not warn about a deactivated account with none', () => {
     render(<UsersPanel />)
-    expect(
-      screen.getByText('None yet. old@home.local will see an empty budget list.')
-    ).toBeInTheDocument()
+    expect(screen.queryByText(/will see an empty budget list/)).not.toBeInTheDocument()
+    expect(screen.getByText('None')).toBeInTheDocument()
   })
 
   it('offers Budget access only for other active people', () => {
     render(<UsersPanel />)
     expect(screen.getAllByRole('button', { name: 'Budget access' })).toHaveLength(1)
+  })
+
+  describe('while the member lists are not all in', () => {
+    afterEach(() => {
+      membersState.isLoading = false
+      membersState.isError = false
+    })
+
+    // The dialog snapshots the lists when it opens; one still loading would
+    // show its budget unticked, and ticking it would 409.
+    it('holds Budget access while they load', () => {
+      membersState.isLoading = true
+      render(<UsersPanel />)
+      expect(screen.getByRole('button', { name: 'Budget access' })).toBeDisabled()
+    })
+
+    it('holds Budget access when one failed, and says the budgets are unknown', () => {
+      membersState.isError = true
+      render(<UsersPanel />)
+      expect(screen.getByRole('button', { name: 'Budget access' })).toBeDisabled()
+      // Partner's Household still shows (that list was read); the account with
+      // nothing read is not told it has nothing.
+      expect(screen.queryByText(/will see an empty budget list/)).not.toBeInTheDocument()
+      expect(screen.getByText("Couldn't be read. Try again later.")).toBeInTheDocument()
+    })
+  })
+
+  describe('a save that fails', () => {
+    beforeEach(() => {
+      toastError.mockClear()
+    })
+    afterEach(() => {
+      changeAccess.mockReset()
+      changeAccess.mockImplementation(() => Promise.resolve())
+    })
+
+    async function trySwap() {
+      render(<UsersPanel />)
+      await userEvent.click(screen.getByRole('button', { name: 'Budget access' }))
+      const dialog = await screen.findByRole('dialog', { name: 'Budgets Partner can use' })
+      await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Household' }))
+      await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Trip fund' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    }
+
+    // Trip fund was added, then removing Household failed. The dialog used to
+    // stay open on its first snapshot, so Save again re-sent Trip fund: a 409.
+    it('part way: says what went through and closes', async () => {
+      const refused = { response: { data: { detail: 'Member not found' } } }
+      changeAccess.mockImplementation(() =>
+        Promise.reject(new AccessChangeError(['b-trip'], 'b-home', refused))
+      )
+      await trySwap()
+      expect(toastError).toHaveBeenCalledWith(
+        'Changed Trip fund. Household was not changed: Member not found'
+      )
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('dialog', { name: 'Budgets Partner can use' })
+        ).not.toBeInTheDocument()
+      )
+    })
+
+    it('before anything went through: stays open so Save can be tried again', async () => {
+      changeAccess.mockImplementation(() =>
+        Promise.reject(new AccessChangeError([], 'b-trip', new Error('Network Error')))
+      )
+      await trySwap()
+      // No server detail (a dropped connection): the plain fallback.
+      expect(toastError).toHaveBeenCalledWith('Trip fund was not changed: the request failed')
+      expect(screen.getByRole('dialog', { name: 'Budgets Partner can use' })).toBeInTheDocument()
+    })
   })
 
   it('saves only what changed', async () => {

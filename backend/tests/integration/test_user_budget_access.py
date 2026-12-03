@@ -159,6 +159,56 @@ class TestNewPersonWithBudgets:
         assert refused.status_code == 403
 
 
+class TestOneOwnerRule:
+    """The owner gate on routes and the check on giving a new person budgets
+    ask the same question (`budget_membership.is_owner` over `roles_in`).
+    They used to write `role == "owner"` twice."""
+
+    async def test_roles_in_and_not_owned_agree(self, db_session, api_client):
+        from igab.services.budget_membership import is_owner, not_owned, roles_in
+
+        me = api_client.test_user
+        mine = await create_budget(db_session, me, "Mine")
+        other = await create_user(db_session)
+        used = await create_budget(db_session, other, "Used")
+        await add_budget_member(db_session, used, me, role="member")
+        stranger = await create_budget(db_session, other, "Stranger")
+        missing = uuid.uuid4()
+
+        ids = [mine.id, used.id, stranger.id, missing]
+        roles = await roles_in(db_session, me.id, ids)
+        assert roles == {mine.id: "owner", used.id: "member"}
+        assert await not_owned(db_session, me.id, ids) == {used.id, stranger.id, missing}
+        assert [is_owner(roles.get(b)) for b in ids] == [True, False, False, False]
+        assert await not_owned(db_session, me.id, []) == set()
+
+    async def test_the_route_gate_and_the_new_person_check_refuse_the_same_budget(
+        self, db_session, api_client
+    ):
+        other = await create_user(db_session)
+        used = await create_budget(db_session, other, "Used")
+        await add_budget_member(db_session, used, api_client.test_user, role="member")
+        sam = await create_user(db_session)
+
+        gate = await api_client.post(f"/api/v1/{used.id}/members", json={"user_id": str(sam.id)})
+        assert gate.status_code == 403
+        new = await api_client.post(
+            "/api/v1/users",
+            json={"email": "x@example.com", "password": "longenough", "budget_ids": [str(used.id)]},
+        )
+        assert new.status_code == 403
+
+    async def test_a_budget_you_are_not_on_is_still_not_found_at_the_gate(
+        self, db_session, api_client
+    ):
+        stranger = await create_budget(db_session, await create_user(db_session), "Not yours")
+        sam = await create_user(db_session)
+        resp = await api_client.post(
+            f"/api/v1/{stranger.id}/members", json={"user_id": str(sam.id)}
+        )
+        assert resp.status_code == 404
+
+
 class TestSharingStillWorks:
     async def test_sharing_adds_a_member_and_records_who_shared(self, db_session, api_client):
         owner = api_client.test_user

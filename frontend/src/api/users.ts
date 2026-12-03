@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { invalidateMembership } from './budgetMembers'
 import { apiClient } from './client'
 import { ROOT } from './queryKeys'
 
@@ -37,8 +38,7 @@ export function useCreateUser() {
     }) => apiClient.post<ManagedUser>('/users', body).then((r) => r.data),
     onSuccess: (_user, { budget_ids }) => {
       void qc.invalidateQueries({ queryKey: [ROOT.users] })
-      for (const id of budget_ids ?? [])
-        void qc.invalidateQueries({ queryKey: [ROOT.budgetMembers, id] })
+      if (budget_ids?.length) invalidateMembership(qc, budget_ids)
     },
   })
 }

@@ -1,12 +1,16 @@
 import { useState } from 'react'
 import toast from 'react-hot-toast'
-import { useChangeBudgetAccess, type BudgetMember } from '../../../api/budgetMembers'
+import {
+  AccessChangeError,
+  useChangeBudgetAccess,
+  type BudgetMember,
+} from '../../../api/budgetMembers'
 import { apiErrorMessage } from '../../../api/client'
 import type { ManagedUser } from '../../../api/users'
 import type { Budget } from '../../../types'
 import { userLabel } from '../../../utils/userLabel'
 import { Dialog } from '../../common/Dialog/Dialog'
-import { accessChanges, accessRows } from './budgetAccess'
+import { accessChanges, accessRows, partialSaveMessage } from './budgetAccess'
 
 /**
  * Which of your budgets one person can use. Save sends only what changed,
@@ -44,7 +48,22 @@ export function BudgetAccessDialog({
       toast.success(`Saved ${who}'s budgets`)
       onClose()
     } catch (err: unknown) {
-      toast.error(apiErrorMessage(err, 'Could not change their budgets'))
+      if (!(err instanceof AccessChangeError)) {
+        toast.error(apiErrorMessage(err, 'Could not change their budgets'))
+        return
+      }
+      const reason = apiErrorMessage(err.reason, 'the request failed')
+      if (err.done.length === 0) {
+        // Nothing went through, so what the dialog started from still holds
+        // and Save can simply be tried again.
+        toast.error(partialSaveMessage(rows, [], err.failed, reason))
+        return
+      }
+      // Some of it went through: the boxes no longer match the server, and a
+      // second Save would re-send what already happened. Close, say what was
+      // done; reopening reads the refetched lists.
+      toast.error(partialSaveMessage(rows, err.done, err.failed, reason))
+      onClose()
     }
   }
 

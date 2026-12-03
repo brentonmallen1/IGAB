@@ -154,6 +154,16 @@
   color: var(--color-warning);
 }
 
+.users-panel__budgets-unknown {
+  font-size: var(--font-size-xs);
+  color: var(--text-muted);
+}
+
+.users-panel__btn:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
 .users-panel__can-use {
   display: flex;
   flex-wrap: wrap;

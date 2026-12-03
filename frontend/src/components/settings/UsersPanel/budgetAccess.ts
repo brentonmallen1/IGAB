@@ -81,3 +81,32 @@ export function accessChanges(
       .map((r) => r.id),
   }
 }
+
+/** What to tell the admin when a save stopped part way. The dialog closes
+ *  then, because what it started from is no longer true; reopening it reads
+ *  the refetched lists. */
+export function partialSaveMessage(
+  rows: AccessRow[],
+  done: string[],
+  failed: string,
+  reason: string
+): string {
+  const name = (id: string) => rows.find((r) => r.id === id)?.name ?? 'a budget'
+  const saved = done.length > 0 ? `Changed ${done.map(name).join(', ')}. ` : ''
+  return `${saved}${name(failed)} was not changed: ${reason}`
+}
+
+/** What a person's row says about their budgets. Unknown when a member list
+ *  could not be read: "none" then might be false. A deactivated account with
+ *  none is not warned about, since nobody will sign in to that list. */
+export type BudgetsLine =
+  { kind: 'unknown' } | { kind: 'none'; warn: boolean } | { kind: 'some'; budgets: PersonBudget[] }
+
+export function budgetsLine(
+  budgets: PersonBudget[],
+  { isActive, membersFailed }: { isActive: boolean; membersFailed: boolean }
+): BudgetsLine {
+  if (budgets.length > 0) return { kind: 'some', budgets }
+  if (membersFailed) return { kind: 'unknown' }
+  return { kind: 'none', warn: isActive }
+}
