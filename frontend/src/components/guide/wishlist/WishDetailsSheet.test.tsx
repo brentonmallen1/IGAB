@@ -17,11 +17,8 @@ vi.mock('../../../api/wishlist', async (importOriginal) => ({
   useCheckWishPrice: () => check,
   usePageSnapshotPicture: () => ({ data: undefined }),
 }))
-const confirm = vi.hoisted(() => vi.fn())
-vi.mock('../../../stores/confirmStore', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../stores/confirmStore')>()),
-  confirmAsync: (...args: unknown[]) => confirm(...args),
-}))
+const notify = vi.hoisted(() => vi.fn())
+vi.mock('../../../utils/toastUndo', () => ({ useUndoToast: () => notify }))
 const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
 vi.mock('react-hot-toast', () => ({ default: toasts }))
 // A chart measures its box, which jsdom does not have; the sheet's own
@@ -100,7 +97,7 @@ beforeEach(() => {
   useAppStore.setState({ currentBudgetId: 'b1' })
   readings.value = []
   for (const m of [add, remove, check]) m.mutateAsync.mockReset()
-  confirm.mockReset()
+  notify.mockReset()
   toasts.success.mockReset()
   toasts.error.mockReset()
 })
@@ -129,24 +126,24 @@ describe('WishDetailsSheet', () => {
     expect(within(rows[1]).getByRole('button', { name: /Remove the price/ })).toBeInTheDocument()
   })
 
-  it('asks before removing a hand-entered price, and removes it on yes', async () => {
+  it('removes a hand-entered price at once and offers Undo for that change', async () => {
     readings.value = [
       reading({ id: 'hand', source: 'hand', via: null, user_name: 'Jane', seen_on: '2026-11-09' }),
     ]
-    remove.mutateAsync.mockResolvedValue(undefined)
-    confirm.mockResolvedValue(true)
+    remove.mutateAsync.mockResolvedValue({ change_id: 'c1' })
     const { sheet } = open()
     await userEvent.click(within(sheet).getByRole('button', { name: /Remove the price/ }))
-    expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ destructive: true }))
     expect(remove.mutateAsync).toHaveBeenCalledWith({ wishId: 'w1', readingId: 'hand' })
+    expect(notify).toHaveBeenCalledWith(expect.stringMatching(/^Removed /), { change: 'c1' })
   })
 
-  it('keeps the price when the question is answered no', async () => {
+  it('says so when the price could not be removed', async () => {
     readings.value = [reading({ id: 'hand', source: 'hand', via: null, seen_on: '2026-11-09' })]
-    confirm.mockResolvedValue(false)
+    remove.mutateAsync.mockRejectedValue(new Error('nope'))
     const { sheet } = open()
     await userEvent.click(within(sheet).getByRole('button', { name: /Remove the price/ }))
-    expect(remove.mutateAsync).not.toHaveBeenCalled()
+    await waitFor(() => expect(toasts.error).toHaveBeenCalled())
+    expect(notify).not.toHaveBeenCalled()
   })
 
   it('shows a hand-entered price on the day chosen', () => {

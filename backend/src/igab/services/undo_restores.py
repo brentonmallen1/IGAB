@@ -30,6 +30,7 @@ from igab.db.models import (
     Liability,
     Tag,
     Transaction,
+    WishlistItem,
     category_tags,
     payee_tags,
 )
@@ -56,6 +57,9 @@ HARD_ROW_NATURAL_KEY: dict[str, tuple[str, ...]] = {
     "credit_score": ("budget_id", "recorded_on", "bureau"),
     "card_ending": ("budget_id", "last4"),
     "asset_value": ("asset_id", "date"),
+    # `seen_at` places a hand price among the wish's readings and differs
+    # between any two of them (`hand_sort_at`).
+    "wish_price": ("wish_id", "seen_at"),
     "account_type": ("budget_id", "key"),
     "reconciliation": ("account_id", "reconciled_at"),
     "category_plan": ("budget_id", "name"),
@@ -70,6 +74,7 @@ HARD_ROW_PARENT: dict[str, tuple[type, str]] = {
     "category_target": (Category, "category_id"),
     "liability_snapshot": (Liability, "liability_id"),
     "asset_value": (Asset, "asset_id"),
+    "wish_price": (WishlistItem, "wish_id"),
     "card_ending": (Account, "account_id"),
 }
 

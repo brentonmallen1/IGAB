@@ -128,6 +128,7 @@ const FIGURE_SUMMARY: Record<string, (snap: Snap) => string> = {
   category_target: (s) => (s.target_amount ? `Goal ${money(s.target_amount)}` : ''),
   liability_snapshot: (s) => datedFigure(s.balance, s),
   asset_value: (s) => datedFigure(s.value, s),
+  wish_price: (s) => (s.price ? `${money(s.price)} seen on ${s.seen_on as string}` : ''),
   reconciliation: (s) => (s.statement_balance ? `Statement ${money(s.statement_balance)}` : ''),
   card_ending: (s) => (s.last4 ? `Card ending ${s.last4 as string}` : ''),
 }
