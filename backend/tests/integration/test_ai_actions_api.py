@@ -226,6 +226,8 @@ class TestAProposalWaitsForAPerson:
             "previous": None,
             "cooling_days": None,
             "note": None,
+            "url": None,
+            "description": None,
             "error": None,
             "batch_id": None,
         }

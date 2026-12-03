@@ -391,13 +391,19 @@ async def _add_memory(
 
 
 async def _tool_context(
-    session: Any, budget_id: uuid.UUID, today: date, reader: WebReader | None
+    session: Any,
+    budget_id: uuid.UUID,
+    today: date,
+    reader: WebReader | None,
+    said: list[str],
 ) -> ToolContext:
     """The turn's tools, with the means to read a pasted link when the turn
     was given one — and only then, so the tool exists exactly where the
-    prompt says it does."""
+    prompt says it does — and what the person has said, where a link they
+    discussed is found."""
     tool_ctx = await build_tool_context(session, budget_id, today)
     tool_ctx.web = reader
+    tool_ctx.said = tuple(said)
     return tool_ctx
 
 
@@ -534,7 +540,7 @@ async def chat(
         try:
             # Its own session: the request's has been committed and handed back.
             async with AsyncSessionLocal() as stream_session:
-                tool_ctx = await _tool_context(stream_session, budget_id, today, reader)
+                tool_ctx = await _tool_context(stream_session, budget_id, today, reader, asker.said)
                 given = await _prepare_turn(
                     messages[0],
                     tool_ctx,

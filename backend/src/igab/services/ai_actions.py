@@ -121,6 +121,8 @@ def served(action: AIAction) -> dict[str, Any]:
         "previous": params.get("previous"),
         "cooling_days": params.get("cooling_days"),
         "note": params.get("wait_reason"),
+        "url": params.get("url"),
+        "description": params.get("notes"),
         "error": action.error,
         "batch_id": str(action.batch_id) if action.batch_id else None,
     }
@@ -257,6 +259,8 @@ class ActionService:
                     "cost": Decimal(params["amount"]),
                     "cooling_days": params.get("cooling_days"),
                     "wait_reason": params.get("wait_reason"),
+                    "url": params.get("url"),
+                    "notes": params.get("notes"),
                     "client_today": today,
                 },
                 # Theirs: the chat is one person asking for their own wish.

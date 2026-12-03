@@ -82,6 +82,21 @@ describe('actionWording', () => {
   })
 })
 
+describe('a wish proposed from the chat', () => {
+  const wish = (over: Partial<ChatAction> = {}) =>
+    action({ kind: 'add_wish', to_name: 'Oak desk', amount: 349, cooling_days: 14, ...over })
+
+  it('names the site of the page it keeps', () => {
+    expect(actionWording(wish({ url: 'https://shop.example.com/desks/oak' }), formats).detail).toBe(
+      '$349.00 · 14-day cooling-off · with the link to shop.example.com'
+    )
+  })
+
+  it('says nothing of a link when there is none', () => {
+    expect(actionWording(wish(), formats).detail).toBe('$349.00 · 14-day cooling-off')
+  })
+})
+
 describe('awaitsDecision', () => {
   it('is only a proposal nobody has decided', () => {
     expect(awaitsDecision(action())).toBe(true)

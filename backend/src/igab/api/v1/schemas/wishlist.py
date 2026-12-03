@@ -12,6 +12,8 @@ from igab.guide.wishlist import (
     MIN_REVIEW_DAYS,
     WAIT_REASON_MAX,
     WISH_NAME_MAX,
+    WISH_NOTES_MAX,
+    WISH_URL_MAX,
 )
 
 Money = Decimal
@@ -45,8 +47,8 @@ class WishCreate(ClientDated):
     #: household's.
     owner_user_id: uuid.UUID | None = None
     cost: Money = Field(default=Decimal("0"), ge=0)
-    url: str | None = Field(default=None, max_length=2000)
-    notes: str | None = Field(default=None, max_length=2000)
+    url: str | None = Field(default=None, max_length=WISH_URL_MAX)
+    notes: str | None = Field(default=None, max_length=WISH_NOTES_MAX)
     #: Why it is being waited on. See `WishlistItem.wait_reason`.
     wait_reason: str | None = Field(default=None, max_length=WAIT_REASON_MAX)
     project_id: uuid.UUID | None = None
@@ -68,8 +70,8 @@ class WishUpdate(ClientDated):
     #: Null hands the wish to the household.
     owner_user_id: uuid.UUID | None = None
     cost: Money | None = Field(default=None, ge=0)
-    url: str | None = Field(default=None, max_length=2000)
-    notes: str | None = Field(default=None, max_length=2000)
+    url: str | None = Field(default=None, max_length=WISH_URL_MAX)
+    notes: str | None = Field(default=None, max_length=WISH_NOTES_MAX)
     #: Why it is being waited on. See `WishlistItem.wait_reason`.
     wait_reason: str | None = Field(default=None, max_length=WAIT_REASON_MAX)
     project_id: uuid.UUID | None = None

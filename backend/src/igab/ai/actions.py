@@ -24,8 +24,10 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 from typing import Any, Literal, get_args
 
+from igab.ai import web
 from igab.domain.drains import TBA_LABEL
 from igab.domain.money import quantize_cents
+from igab.guide import wishlist as wish_rules
 from igab.services.category_matching import match_by_words
 
 #: The kinds of change, in the order settings lists them.
@@ -202,6 +204,32 @@ def guess_envelope(name: str, envelopes: Sequence[Envelope]) -> Envelope:
         if len(hits) == 1:
             return hits[0]
         raise
+
+
+def wish_link(given: Any, said: Sequence[str]) -> str | None:
+    """The link a wish proposed in a chat keeps: only ever one the person
+    pasted. The one the model names when it is one of those (as they pasted
+    it), else the last they pasted, the page the conversation was about.
+    None when they pasted none, or it is longer than a wish can hold.
+
+    Never the model's own text: a link it wrote, or misremembered, is not
+    the page they were looking at."""
+    pasted = [link for link in web.links_in(said) if len(link) <= wish_rules.WISH_URL_MAX]
+    if not pasted:
+        return None
+    wanted = web.link_key(str(given or "")) if given else None
+    named = [link for link in pasted if wanted and web.link_key(link) == wanted]
+    return (named or pasted)[-1]
+
+
+def wish_notes(value: Any) -> str | None:
+    """A wish's description from the chat, kept as written but for runs of
+    spaces; ``ValueError`` when longer than a wish's notes may be. Refused,
+    never cut: a description that stops mid-sentence misleads."""
+    text = "\n".join(" ".join(line.split()) for line in str(value or "").strip().splitlines())
+    if len(text) > wish_rules.WISH_NOTES_MAX:
+        raise ValueError(f"Keep the description under {wish_rules.WISH_NOTES_MAX} characters.")
+    return text or None
 
 
 def parse_amount(value: Any, *, allow_zero: bool = False) -> Decimal:

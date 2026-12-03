@@ -181,6 +181,10 @@ export interface ChatAction {
    *  and the reason given for waiting. Absent on other kinds. */
   cooling_days?: number | null
   note?: string | null
+  /** A wish proposed from the chat: the page it was about, and the
+   *  description written from the conversation for its notes. */
+  url?: string | null
+  description?: string | null
   error: string | null
   /** The change-log batch to undo, once applied. */
   batch_id: string | null

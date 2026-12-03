@@ -202,6 +202,11 @@ interface UIState {
   collapsedAnswers: ReadonlySet<string>
   toggleAnswerCollapsed: (id: string) => void
   collapseAnswers: (ids: string[]) => void
+  /** Stored chats whose earlier answers were folded on first opening, so
+   *  closing and reopening the panel does not fold them again. Not kept
+   *  across reloads, like `collapsedAnswers`. */
+  foldedChats: ReadonlySet<string>
+  markChatFolded: (conversationId: string) => void
   /** Hand an arriving answer's collapsed state to the stored message it has
    *  become (`to`), or just drop it (`to` null) when a new answer starts in
    *  its place. The card that is arriving has no message id yet, so it folds
@@ -462,6 +467,9 @@ export const useUIStore = create<UIState>()(
         }),
       collapseAnswers: (ids) =>
         set((s) => ({ collapsedAnswers: new Set([...s.collapsedAnswers, ...ids]) })),
+      foldedChats: new Set(),
+      markChatFolded: (id) =>
+        set((s) => (s.foldedChats.has(id) ? s : { foldedChats: new Set([...s.foldedChats, id]) })),
       moveAnswerCollapsed: (from, to) =>
         set((s) => {
           if (!s.collapsedAnswers.has(from)) return s

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ChatThread } from './ChatThread'
@@ -103,6 +103,7 @@ beforeEach(() => {
     activeChatTab: 't1',
     chatTabsAnswering: new Set(),
     collapsedAnswers: new Set(),
+    foldedChats: new Set(),
   })
 })
 
@@ -305,6 +306,8 @@ describe('ChatThread: where the summary starts', () => {
       ],
     }
     thread()
+    // Opening a stored chat folds its earlier answers; unfold them to read.
+    act(() => useUIStore.setState({ collapsedAnswers: new Set() }))
     const divider = screen.getByRole('separator')
     expect(divider).toHaveTextContent('works from a summary of everything above')
     expect(screen.getByText('first?')).toBeInTheDocument()
@@ -423,5 +426,55 @@ describe('ChatThread: the up arrow', () => {
     fireEvent.change(box(), { target: { value: 'half a' } })
     fireEvent.keyDown(box(), { key: 'ArrowUp' })
     expect(box()).toHaveValue('half a')
+  })
+})
+
+describe('ChatThread: earlier answers fold', () => {
+  beforeEach(() => {
+    useUIStore.setState({ chatTabs: [{ ...TAB, conversationId: 'c1' }] })
+    conversation.value = {
+      id: 'c1',
+      title: 't',
+      model: null,
+      messages: [
+        said('u1', 'user', 'first?'),
+        said('a1', 'assistant', 'One.'),
+        said('u2', 'user', 'second?'),
+        said('a2', 'assistant', 'Two.'),
+      ],
+    }
+  })
+
+  it('opening a stored chat folds all but its last answer', () => {
+    thread()
+    const folded = useUIStore.getState().collapsedAnswers
+    expect(folded.has('a1')).toBe(true)
+    expect(folded.has('a2')).toBe(false)
+  })
+
+  it('only once: an answer opened again stays open through a refetch', () => {
+    const { rerender } = thread()
+    act(() => useUIStore.getState().toggleAnswerCollapsed('a1'))
+    // A refetch: a new object with a new message array.
+    const stored = conversation.value as { messages: unknown[] }
+    conversation.value = { ...stored, messages: [...stored.messages] }
+    rerender(threadElement())
+    expect(useUIStore.getState().collapsedAnswers.has('a1')).toBe(false)
+  })
+
+  it('and through closing and reopening the panel', () => {
+    const first = thread()
+    act(() => useUIStore.getState().toggleAnswerCollapsed('a1'))
+    first.unmount()
+    thread()
+    expect(useUIStore.getState().collapsedAnswers.has('a1')).toBe(false)
+  })
+
+  it('asking again folds every answer before the new one', async () => {
+    thread()
+    ask('third?')
+    await waitFor(() => expect(send).toHaveBeenCalled())
+    const folded = useUIStore.getState().collapsedAnswers
+    expect(folded.has('a1') && folded.has('a2')).toBe(true)
   })
 })
