@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Sparkles } from 'lucide-react'
 import { useAppStore } from '../../stores/appStore'
@@ -21,16 +21,15 @@ import './AIActivityPage.css'
 export function AIActivityPage() {
   const budgetId = useAppStore((s) => s.currentBudgetId)
   const [searchParams, setSearchParams] = useSearchParams()
-  const [tab, setTab] = useState<AIActivityTab>(() => resolveTab(searchParams.get('tab')))
-  // A link can name a tab (`/ai-activity?tab=chats`, from the chat list).
-  // Read, then dropped, so the tabs below are what move between views.
-  useEffect(() => {
-    const wanted = searchParams.get('tab')
-    if (!wanted) return
-    setTab(resolveTab(wanted))
-    setSearchParams({}, { replace: true })
-  }, [searchParams, setSearchParams])
-  const active = resolveTab(tab)
+  const [tab, setTab] = useState<AIActivityTab>('scans')
+  // A link can name a tab (`/ai-activity?tab=chats`, from the chat list). It
+  // holds until a tab is picked here, which drops it from the address.
+  const linked = searchParams.get('tab')
+  const active = resolveTab(linked ?? tab)
+  function pick(id: AIActivityTab) {
+    setTab(id)
+    if (linked) setSearchParams({}, { replace: true })
+  }
   const definition = AI_ACTIVITY_TABS.find((t) => t.id === active)!
 
   return (
@@ -51,7 +50,7 @@ export function AIActivityPage() {
             key={t.id}
             type="button"
             className={`ai-activity__tab ${t.id === active ? 'ai-activity__tab--active' : ''}`}
-            onClick={() => setTab(t.id)}
+            onClick={() => pick(t.id)}
             aria-current={t.id === active ? 'page' : undefined}
           >
             {t.label}

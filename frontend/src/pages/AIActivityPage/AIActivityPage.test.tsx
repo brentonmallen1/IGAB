@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import { AIActivityPage } from './AIActivityPage'
@@ -35,5 +35,10 @@ describe('AIActivityPage', () => {
   it('an unknown tab in a link opens Scans rather than a blank page', () => {
     at('/ai-activity?tab=nope')
     expect(screen.getByText('scans list')).toBeInTheDocument()
+  })
+  it('a tab picked after arriving by link takes over', () => {
+    at('/ai-activity?tab=chats')
+    fireEvent.click(screen.getByRole('button', { name: 'Memory' }))
+    expect(screen.getByText('memory list')).toBeInTheDocument()
   })
 })
