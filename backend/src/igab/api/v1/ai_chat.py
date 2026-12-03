@@ -282,19 +282,27 @@ async def _conversation_for(
     return conversation
 
 
-async def _coach(settings: SettingsService, asker: _Asker, modes: dict, remembers: bool) -> str:
+async def _coach(ai: AIService, asker: _Asker, modes: dict, remembers: bool) -> str:
     """The coaching paragraph, when this is a conversation in which a
     purchase is being weighed and coaching is switched on. Empty otherwise."""
+    settings = ai.settings
     if (await settings.get(coach_rules.SETTING_ENABLED) or "true").lower() != "true":
         return ""
     on_links = (await settings.get(coach_rules.SETTING_ON_LINKS) or "false").lower() == "true"
     if not coach_rules.coaching(asker.said, on_links=on_links):
         return ""
+    # The household's own opening and questions, when they have edited them,
+    # the opening through the one prompt path every prompt takes; the rules
+    # that keep it honest are added whatever they say.
+    intro = await ai._prompt("ai_prompt_coach", {"name": asker.name})
+    questions = await settings.get("ai_prompt_coach_questions")
     return "\n\n" + coach_rules.render_coach(
         asker.tone or coach_rules.DEFAULT_TONE,
         asker.name,
         can_propose_wish=modes.get("add_wish", "never") != "never",
         can_remember=remembers,
+        intro=intro,
+        questions=coach_rules.parse_questions(questions),
     )
 
 
@@ -347,7 +355,7 @@ async def _system_prompt(
     remembers = await memory_enabled(ai.settings)
     # Last, so it is what the model has read most recently: how to conduct
     # this particular conversation, when it is one about buying something.
-    coach = await _coach(ai.settings, asker, modes, remembers)
+    coach = await _coach(ai, asker, modes, remembers)
     # Told of the link reader only on a turn that has one: see `reader_for`.
     reader = await reader_for(ai.settings, asker.said)
     links = "\n\n" + web_rules.render_web() if reader else ""

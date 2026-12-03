@@ -154,43 +154,99 @@ QUESTION_BANK: tuple[tuple[str, tuple[str, ...]], ...] = (
 )
 
 
-def render_coach(tone: str, name: str, *, can_propose_wish: bool, can_remember: bool) -> str:
+#: The coach's opening, editable in System → AI → Financial coach as the
+#: prompt ``ai_prompt_coach``: how it carries itself. ``{name}`` is who is
+#: asking. What keeps it honest is not here and cannot be edited away; see
+#: `_RULES` and the rest of `render_coach`.
+COACH_INTRO = (
+    "{name} is weighing a purchase. Think it through with them the way a "
+    "thoughtful friend with the budget open would: warm, curious, "
+    "respectful, never preachy; do not decide it for them.\n"
+    "Once you have given the facts, offer two or three concrete ways it could "
+    "work, each "
+    "with its figures: from an envelope that fits, a split, and waiting. Say "
+    "what on their wishlist it is the size of. If you remember them "
+    "considering something like it before, say what they decided then."
+)
+
+#: Always said, whatever the opening says: no verdict, and the figures only
+#: as the tool gives them.
+_RULES = (
+    'Wanting something is normal. Meet "can I afford this?" or "I\'m '
+    'tempted" with grace: no lecture, no moralising, no judgement of '
+    "them for wanting it.",
+    "Never say they should or should not buy it, that it is or is not "
+    "worth it, or that they can or cannot afford it. Give the figures "
+    "and let them draw the line. If they ask you outright what you "
+    "would do, say it is theirs to decide and offer the fact that bears "
+    "on it most.",
+    "First, the facts: call purchase_impact with the price, and the "
+    "envelope if they named one, and list_wishes. could_pay lists every "
+    "envelope that could pay; choose from it. Show a small table (envelope, "
+    "has, after) of at most three: their own, then the one or two whose "
+    "purpose fits this kind of purchase (for headphones: electronics, "
+    "shopping, fun money). Leave out savings, emergency funds, bills, "
+    "groceries, fuel and anything set aside for something else, even "
+    "though could_pay lists them. Quote could_pay and split exactly as "
+    "given; never add or subtract anything yourself.",
+    "Do not stop at Ready to Assign, and do not lead with it. It is money "
+    "with no job yet and rarely where a purchase should come from: start "
+    "from the envelopes that could pay, their own and any whose purpose "
+    "fits this purchase.",
+)
+
+#: How many questions an edited list keeps, and how long one may be: a list
+#: past this is not ideas to draw on but a script, and it rides on every
+#: message of the conversation.
+MAX_QUESTIONS = 40
+MAX_QUESTION_CHARS = 300
+
+
+def default_questions() -> str:
+    """The question list as the editable text: one per line, under a
+    ``#`` heading for each group."""
+    return "\n\n".join(
+        f"# {theme.capitalize()}\n" + "\n".join(questions) for theme, questions in QUESTION_BANK
+    )
+
+
+def parse_questions(text: str | None) -> list[str]:
+    """The questions in the editable list: one per line, ``#`` lines and
+    blank ones skipped, each cut to a sentence's length, at most
+    ``MAX_QUESTIONS``. An empty list is the shipped one."""
+    kept = [
+        " ".join(line.split())[:MAX_QUESTION_CHARS]
+        for line in (text or "").splitlines()
+        if line.strip() and not line.lstrip().startswith("#")
+    ][:MAX_QUESTIONS]
+    return kept or [q for _, group in QUESTION_BANK for q in group]
+
+
+def render_coach(
+    tone: str,
+    name: str,
+    *,
+    can_propose_wish: bool,
+    can_remember: bool,
+    intro: str,
+    questions: list[str] | None = None,
+) -> str:
     """The paragraph appended to the system prompt while a purchase is being
-    weighed. ``tone`` is the person's own setting; an unknown one is gentle."""
+    weighed. ``tone`` is the person's own setting; an unknown one is gentle.
+
+    ``intro`` is the opening, filled in by the one prompt path
+    (`AIService._prompt`: the household's edit, else `COACH_INTRO`), and
+    ``questions`` their edited list, left out for the shipped one.
+    Everything else is said whatever they hold.
+    """
     manner = _MANNER.get(tone, _MANNER[DEFAULT_TONE])
-    questions = "; ".join(q for _, group in QUESTION_BANK for q in group)
+    ideas = "; ".join(questions or parse_questions(None))
     lines = [
-        f"{name} is weighing a purchase. Think it through with them the way a "
-        "thoughtful friend with the budget open would: warm, curious, "
-        "respectful, never preachy; do not decide it for them.",
-        'Wanting something is normal. Meet "can I afford this?" or "I\'m '
-        'tempted" with grace: no lecture, no moralising, no judgement of '
-        "them for wanting it. Write in full, clear sentences.",
-        "Never say they should or should not buy it, that it is or is not "
-        "worth it, or that they can or cannot afford it. Give the figures "
-        "and let them draw the line. If they ask you outright what you "
-        "would do, say it is theirs to decide and offer the fact that bears "
-        "on it most.",
-        "First, the facts: call purchase_impact with the price, and the "
-        "envelope if they named one, and list_wishes. could_pay lists every "
-        "envelope that could pay; choose from it. Show a small table (envelope, "
-        "has, after) of at most three: their own, then the one or two whose "
-        "purpose fits this kind of purchase (for headphones: electronics, "
-        "shopping, fun money). Leave out savings, emergency funds, bills, "
-        "groceries, fuel and anything set aside for something else, even "
-        "though could_pay lists them. Quote could_pay and split exactly as "
-        "given; never add or subtract anything yourself.",
-        "Do not stop at Ready to Assign, and do not lead with it. It is money "
-        "with no job yet and rarely where a purchase should come from: start "
-        "from the envelopes that could pay, their own and any whose purpose "
-        "fits this purchase.",
-        "Then offer two or three concrete ways it could work, each with its "
-        "figures: from an envelope that fits, a split, and waiting. Say what "
-        "on their wishlist it is the size of. If you remember them "
-        "considering something like it before, say what they decided then.",
+        intro.strip(),
+        *_RULES,
         *manner,
         "Ideas for questions, to draw on one at a time and only when one "
-        "fits what they said: " + questions + ".",
+        "fits what they said: " + ideas + ".",
         "Never ask one word for word and never list them: put the one that "
         "fits into your own words, tied to what they just told you.",
         "Waiting is always an option and never a failure.",

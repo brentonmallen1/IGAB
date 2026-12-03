@@ -120,6 +120,31 @@ class TestWhoseToneItTakes:
         assert "Jane Doe is weighing a purchase." in _system(chat)
 
 
+class TestWhatTheHouseholdEdited:
+    async def test_their_opening_and_questions_reach_the_chat(self, chat, api_client):
+        await api_client.put(
+            "/api/v1/settings/ai_prompt_coach",
+            json={"value": "{name} is mulling something over. Keep it short."},
+        )
+        await api_client.put(
+            "/api/v1/settings/ai_prompt_coach_questions",
+            json={"value": "# Ours\nwhether the cat would like it"},
+        )
+        await api_client.patch("/api/v1/auth/me", json={"display_name": "Jane Doe"})
+        await chat.ask(ASK, _say("Let's look."))
+        system = _system(chat)
+        assert "Jane Doe is mulling something over. Keep it short." in system
+        assert "whether the cat would like it" in system
+        # The rules are said whatever they wrote.
+        assert "Never say they should or should not buy it" in system
+
+    async def test_resetting_brings_back_the_shipped_text(self, chat, api_client):
+        await api_client.put("/api/v1/settings/ai_prompt_coach", json={"value": "Short."})
+        await api_client.delete("/api/v1/settings/ai_prompt_coach")
+        await chat.ask(ASK, _say("Let's look."))
+        assert "thoughtful friend with the budget open" in _system(chat)
+
+
 class TestOnesOwnAccount:
     async def test_it_says_the_tone_in_force_and_every_tone_there_is(self, api_client):
         me = (await api_client.get("/api/v1/auth/me")).json()
