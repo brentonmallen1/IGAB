@@ -47,9 +47,9 @@ export function WishTable({
             <th scope="col">Cooling until</th>
             <th scope="col">Why I'm waiting</th>
             <th scope="col">Added</th>
-            <th scope="col">
-              <span className="sr-only">Actions</span>
-            </th>
+            {/* Named by aria-label: a visually hidden span is positioned
+                against <main>, outside this scroller, and widened the page. */}
+            <th scope="col" aria-label="Actions" />
           </tr>
         </thead>
         <tbody>
@@ -92,62 +92,24 @@ export function WishTable({
                 <td className="wish-table__why">{row.why ?? '—'}</td>
                 <td>{row.added}</td>
                 <td className="wish-table__actions">
-                  <button
-                    type="button"
-                    className="wish-table__act"
-                    onClick={act.onDone}
-                    aria-label={`Mark ${wish.name} done`}
-                    title={
-                      wish.cooling
-                        ? 'Still cooling off — but it is your call'
-                        : 'Bought it, or did it'
-                    }
-                  >
-                    <Check size={14} />
-                  </button>
-                  <button
-                    type="button"
-                    className="wish-table__act"
-                    onClick={act.onTogglePriority}
-                    disabled={!wish.is_priority && act.priorityFull}
-                    aria-label={`${wish.is_priority ? 'Unpin' : 'Prioritize'} ${wish.name}`}
-                    title={
-                      !wish.is_priority && act.priorityFull
-                        ? 'Top priorities are full — unpin one first'
-                        : wish.is_priority
-                          ? 'Unpin'
-                          : 'Prioritize'
-                    }
-                  >
-                    {wish.is_priority ? <StarOff size={14} /> : <Star size={14} />}
-                  </button>
-                  <button
-                    type="button"
-                    className="wish-table__act"
-                    onClick={act.onEdit}
-                    aria-label={`Edit ${wish.name}`}
-                    title="Edit"
-                  >
-                    <Pencil size={14} />
-                  </button>
-                  <button
-                    type="button"
-                    className="wish-table__act"
-                    onClick={act.onDrop}
-                    aria-label={`Drop ${wish.name}`}
-                    title="Decided against it — kept in your history as resisted"
-                  >
-                    <X size={14} />
-                  </button>
-                  <button
-                    type="button"
-                    className="wish-table__act wish-table__act--delete"
-                    onClick={act.onDelete}
-                    aria-label={`Delete ${wish.name}`}
-                    title="Remove it entirely, including from your history"
-                  >
-                    <Trash2 size={14} />
-                  </button>
+                  {rowActions(wish, act).map((b) => (
+                    <button
+                      key={b.key}
+                      type="button"
+                      className={`wish-table__act ${b.className ?? ''}`}
+                      onClick={b.onClick}
+                      disabled={b.disabled}
+                      aria-label={b.label}
+                      title={b.title}
+                    >
+                      {b.icon}
+                      {/* Words on a touch screen, where a title never shows:
+                          Drop and Delete are not the same thing. */}
+                      <span className="wish-table__act-word" aria-hidden>
+                        {b.word}
+                      </span>
+                    </button>
+                  ))}
                 </td>
               </tr>
             )
@@ -156,4 +118,70 @@ export function WishTable({
       </table>
     </div>
   )
+}
+
+interface RowAction {
+  key: string
+  icon: React.ReactNode
+  word: string
+  label: string
+  title: string
+  onClick: () => void
+  disabled?: boolean
+  className?: string
+}
+
+/** A row's actions, worded as the card words them. */
+function rowActions(wish: Wish, act: WishActions): RowAction[] {
+  const pinFull = !wish.is_priority && act.priorityFull
+  return [
+    {
+      key: 'done',
+      icon: <Check size={14} />,
+      word: 'Done',
+      label: `Mark ${wish.name} done`,
+      title: wish.cooling ? 'Still cooling off — but it is your call' : 'Bought it, or did it',
+      onClick: act.onDone,
+      // Quiet while it cools, as on the card: the friction is the feature.
+      className: wish.cooling ? 'wish-table__act--quiet' : undefined,
+    },
+    {
+      key: 'pin',
+      icon: wish.is_priority ? <StarOff size={14} /> : <Star size={14} />,
+      word: pinFull ? 'Pins full' : wish.is_priority ? 'Unpin' : 'Pin',
+      label: `${wish.is_priority ? 'Unpin' : 'Prioritize'} ${wish.name}`,
+      title: pinFull
+        ? 'Top priorities are full — unpin one first'
+        : wish.is_priority
+          ? 'Unpin'
+          : 'Prioritize',
+      onClick: act.onTogglePriority,
+      disabled: pinFull,
+    },
+    {
+      key: 'edit',
+      icon: <Pencil size={14} />,
+      word: 'Edit',
+      label: `Edit ${wish.name}`,
+      title: 'Edit',
+      onClick: act.onEdit,
+    },
+    {
+      key: 'drop',
+      icon: <X size={14} />,
+      word: 'Drop',
+      label: `Drop ${wish.name}`,
+      title: 'Decided against it — kept in your history as resisted',
+      onClick: act.onDrop,
+    },
+    {
+      key: 'delete',
+      icon: <Trash2 size={14} />,
+      word: 'Delete',
+      label: `Delete ${wish.name}`,
+      title: 'Remove it entirely, including from your history',
+      onClick: act.onDelete,
+      className: 'wish-table__act--delete',
+    },
+  ]
 }

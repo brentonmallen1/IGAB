@@ -508,6 +508,30 @@ describe('WishlistPanel', () => {
       fireEvent.click(within(row).getByRole('button', { name: 'Edit Bike' }))
       expect(await screen.findByLabelText('What')).toHaveValue('Bike')
     })
+
+    it('a row marks its wish done, and its pin goes quiet at the cap with its reason', async () => {
+      const updateAsync = vi.fn().mockResolvedValue(wish({ status: 'done' }))
+      vi.mocked(wishlistApi.useUpdateWish).mockReturnValue({
+        mutate: vi.fn(),
+        mutateAsync: updateAsync,
+        isPending: false,
+      } as never)
+      const pinned = [0, 1, 2].map((p) =>
+        wish({ id: `P${p}`, name: `W${p}`, priority: p, is_priority: true })
+      )
+      vi.mocked(wishlistApi.useWishlist).mockReturnValue({
+        data: payload({ items: [...pinned, wish({ priority: 3 })], priority_limit: 3 }),
+        isLoading: false,
+      } as never)
+      useGuideStore.setState({ wishlistView: 'table' })
+      renderPanel()
+      const pin = screen.getByRole('button', { name: 'Prioritize Bike' })
+      expect(pin).toBeDisabled()
+      expect(pin).toHaveTextContent('Pins full')
+
+      fireEvent.click(screen.getByRole('button', { name: 'Mark Bike done' }))
+      await waitFor(() => expect(updateAsync).toHaveBeenCalled())
+    })
   })
 
   it('says so when the list cannot be loaded, rather than looking empty', () => {

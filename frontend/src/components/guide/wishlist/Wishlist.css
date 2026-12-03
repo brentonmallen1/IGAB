@@ -786,6 +786,15 @@
   outline-offset: 1px;
 }
 
+.wish-table__act--quiet {
+  opacity: 0.6;
+}
+
+/* Hidden where a pointer can hover and read the title; shown on touch. */
+.wish-table__act-word {
+  display: none;
+}
+
 .wish-table__act:disabled {
   opacity: 0.4;
   cursor: default;
@@ -797,8 +806,18 @@
 
 @media (hover: none) {
   .wish-table__act {
-    width: var(--tap-min);
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    width: auto;
+    min-width: var(--tap-min);
     height: var(--tap-min);
+    padding: 0 6px;
+  }
+
+  .wish-table__act-word {
+    display: inline;
+    font-size: var(--font-size-xs);
   }
 }
 
