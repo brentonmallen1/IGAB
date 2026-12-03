@@ -181,7 +181,7 @@ describe('WishlistPanel', () => {
       expect(rows).toHaveLength(2)
       expect(within(rows[0]).getByLabelText('Top priority')).toBeInTheDocument()
       // No strip above the table repeating the pinned wish as a card.
-      expect(screen.queryByRole('button', { name: 'Mark Bike done' })).not.toBeInTheDocument()
+      expect(document.querySelector('article.wish')).toBeNull()
     })
 
     it('shows why each wish is waiting', () => {
@@ -471,6 +471,66 @@ describe('WishlistPanel', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'Drop Bike' }))
       await waitFor(() => expect(notify).toHaveBeenCalledWith('Bike dropped', 'latest'))
+    })
+
+    it("each row has the card's actions, from the same handlers", async () => {
+      const deleteAsync = vi.fn().mockResolvedValue({ envelope: null })
+      vi.mocked(wishlistApi.useDeleteWish).mockReturnValue({
+        mutate: vi.fn(),
+        mutateAsync: deleteAsync,
+        isPending: false,
+      } as never)
+      const updateAsync = vi.fn().mockResolvedValue(wish({ status: 'dropped' }))
+      const updateMutate = vi.fn()
+      vi.mocked(wishlistApi.useUpdateWish).mockReturnValue({
+        mutate: updateMutate,
+        mutateAsync: updateAsync,
+        isPending: false,
+      } as never)
+      vi.mocked(wishlistApi.useWishlist).mockReturnValue({
+        data: payload({ items: [wish({})] }),
+        isLoading: false,
+      } as never)
+      useGuideStore.setState({ wishlistView: 'table' })
+      renderPanel()
+      const row = within(screen.getByRole('table')).getAllByRole('row')[1]
+
+      fireEvent.click(within(row).getByRole('button', { name: 'Prioritize Bike' }))
+      expect(updateMutate).toHaveBeenCalledWith({ id: 'w', is_priority: true })
+
+      fireEvent.click(within(row).getByRole('button', { name: 'Drop Bike' }))
+      await waitFor(() => expect(notify).toHaveBeenCalledWith('Bike dropped', 'latest'))
+
+      confirmAsync.mockResolvedValue(true)
+      fireEvent.click(within(row).getByRole('button', { name: 'Delete Bike' }))
+      await waitFor(() => expect(deleteAsync).toHaveBeenCalledWith('w'))
+
+      fireEvent.click(within(row).getByRole('button', { name: 'Edit Bike' }))
+      expect(await screen.findByLabelText('What')).toHaveValue('Bike')
+    })
+
+    it('a row marks its wish done, and its pin goes quiet at the cap with its reason', async () => {
+      const updateAsync = vi.fn().mockResolvedValue(wish({ status: 'done' }))
+      vi.mocked(wishlistApi.useUpdateWish).mockReturnValue({
+        mutate: vi.fn(),
+        mutateAsync: updateAsync,
+        isPending: false,
+      } as never)
+      const pinned = [0, 1, 2].map((p) =>
+        wish({ id: `P${p}`, name: `W${p}`, priority: p, is_priority: true })
+      )
+      vi.mocked(wishlistApi.useWishlist).mockReturnValue({
+        data: payload({ items: [...pinned, wish({ priority: 3 })], priority_limit: 3 }),
+        isLoading: false,
+      } as never)
+      useGuideStore.setState({ wishlistView: 'table' })
+      renderPanel()
+      const pin = screen.getByRole('button', { name: 'Prioritize Bike' })
+      expect(pin).toBeDisabled()
+      expect(pin).toHaveTextContent('Pins full')
+
+      fireEvent.click(screen.getByRole('button', { name: 'Mark Bike done' }))
+      await waitFor(() => expect(updateAsync).toHaveBeenCalled())
     })
   })
 
