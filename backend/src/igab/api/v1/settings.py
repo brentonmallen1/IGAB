@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 
 from igab.ai import actions as action_rules
 from igab.ai import coach as coach_rules
+from igab.ai import keep_alive as keep_alive_rules
 from igab.ai import memory as memory_rules
 from igab.ai import voice as voice_rules
 from igab.ai import web as web_rules
@@ -32,6 +33,7 @@ EDITABLE_KEYS = {
     "ollama_chat_model",
     "ai_chat_timeout_s",
     "ai_chat_num_ctx",
+    keep_alive_rules.SETTING,
     action_rules.SETTING_ENABLED,
     *map(action_rules.setting_key, action_rules.KINDS),
     memory_rules.SETTING_ENABLED,
@@ -104,6 +106,7 @@ _ON_OFF = ("true", "false")
 #: setting may be is then one line to read.
 _CHOICES: dict[str, tuple[str, ...]] = {
     "ai_thinking": ("auto", "on", "off"),
+    keep_alive_rules.SETTING: keep_alive_rules.CHOICES,
     "update_check_enabled": _ON_OFF,
     "ai_enabled": _ON_OFF,
     action_rules.SETTING_ENABLED: _ON_OFF,

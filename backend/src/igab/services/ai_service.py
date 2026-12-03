@@ -209,9 +209,7 @@ class AIService:
         self.turned = 0
 
     async def _client(self) -> OllamaClient:
-        host = await self.settings.get("ollama_host") or "http://localhost:11434"
-        model = await self.settings.get("ollama_model") or "llama3.2"
-        return OllamaClient(host, model)
+        return await self.gateway.client()
 
     async def _resolve_vision_model(self) -> tuple[str, bool]:
         """The model receipt scans will use, and whether the vision override
@@ -227,9 +225,8 @@ class AIService:
     async def _vision_client(self) -> OllamaClient:
         """Client for vision tasks: the vision-model override when set,
         otherwise the primary model."""
-        host = await self.settings.get("ollama_host") or "http://localhost:11434"
         model, _ = await self._resolve_vision_model()
-        return OllamaClient(host, model)
+        return await self.gateway.client(model=model)
 
     async def _capabilities(self, client: OllamaClient) -> list[str] | None:
         """Model capabilities via /api/show, cached briefly. None means the

@@ -5,6 +5,7 @@ import { useAIStatus, useOllamaModels, type OllamaModel } from '../../api/ai'
 import { useSettings, useUpdateSetting } from '../../api/settings'
 import { ModelSelect } from './ModelSelect'
 import { AIContextWindow } from './AIContextWindow'
+import { AIKeepAlive } from './AIKeepAlive'
 import { windowNote, type Capability } from './modelChoice'
 import './AISettings.css'
 import { SettingsToggle } from './SettingsToggle/SettingsToggle'
@@ -123,6 +124,7 @@ export function AIModelSettings() {
       />
 
       <AIContextWindow />
+      <AIKeepAlive />
     </div>
   )
 }

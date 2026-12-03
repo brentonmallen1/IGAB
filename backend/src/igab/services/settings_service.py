@@ -3,6 +3,7 @@ from typing import TypedDict
 
 from igab.ai import actions as action_rules
 from igab.ai import coach as coach_rules
+from igab.ai import keep_alive as keep_alive_rules
 from igab.ai import memory as memory_rules
 from igab.ai import voice as voice_rules
 from igab.ai import web as web_rules
@@ -44,6 +45,10 @@ DEFAULTS: dict[str, str] = {
     # are merged on top for vision tasks only.
     "ollama_options": "{}",
     "ollama_vision_options": "{}",
+    # How long Ollama keeps a model loaded after a request — see
+    # igab.ai.keep_alive. Longer than Ollama's own five minutes, so a question
+    # asked after a pause does not wait for the model to load again.
+    keep_alive_rules.SETTING: keep_alive_rules.DEFAULT,
     # Request timeout for vision calls — big models on modest hardware are slow.
     "ai_vision_timeout_s": "300",
     # Backup agent settings — polled from the DB by scripts/db-backup.sh each

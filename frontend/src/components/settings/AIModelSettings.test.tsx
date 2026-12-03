@@ -222,6 +222,32 @@ describe('resolved model lines', () => {
   })
 })
 
+describe('keeping the model loaded', () => {
+  beforeEach(() => {
+    modelsState.data = MODELS
+    aiStatusState.data = undefined
+    updateMutate.mockClear()
+  })
+
+  function keepSelect() {
+    return screen.getByRole('combobox', { name: 'Keep the model loaded for' }) as HTMLSelectElement
+  }
+
+  it('shows the default when nothing is saved', () => {
+    settingsState.data = makeSettings('')
+    render(<AIModelSettings />)
+    expect(keepSelect()).toHaveValue('30m')
+  })
+
+  it('shows the saved choice and saves a new one', () => {
+    settingsState.data = [...makeSettings(''), { key: 'ai_keep_alive', value: '1h' }]
+    render(<AIModelSettings />)
+    expect(keepSelect()).toHaveValue('1h')
+    fireEvent.change(keepSelect(), { target: { value: '-1' } })
+    expect(updateMutate).toHaveBeenCalledWith({ key: 'ai_keep_alive', value: '-1' })
+  })
+})
+
 describe('the context window', () => {
   // One setting for every model call, so it sits with the models rather
   // than under the assistant, where it read as chat-only.
