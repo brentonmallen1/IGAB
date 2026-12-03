@@ -17,6 +17,9 @@ PROMPT_PLACEHOLDERS: dict[str, list[str]] = {
     "ai_prompt_suggest_category": ["{payee_name}", "{amount}", "{memo}", "{categories}"],
     "ai_prompt_suggest_regex": ["{names}"],
     "ai_prompt_chat_system": ["{today}", "{page_context}"],
+    "ai_prompt_coach": ["{name}"],
+    # One question per line; # lines are headings. No placeholders.
+    "ai_prompt_coach_questions": [],
 }
 
 DEFAULT_PROMPTS: dict[str, str] = {
@@ -166,3 +169,10 @@ def render_prompt(template: str, values: dict[str, str]) -> str:
 from igab.ai.prompts import CHAT_SYSTEM_PROMPT  # noqa: E402
 
 DEFAULT_PROMPTS["ai_prompt_chat_system"] = CHAT_SYSTEM_PROMPT
+
+# The coach's opening and its questions, edited in System → AI → Financial
+# coach. What keeps it honest is appended in code (`ai/coach.py`).
+from igab.ai.coach import COACH_INTRO, default_questions  # noqa: E402
+
+DEFAULT_PROMPTS["ai_prompt_coach"] = COACH_INTRO
+DEFAULT_PROMPTS["ai_prompt_coach_questions"] = default_questions()

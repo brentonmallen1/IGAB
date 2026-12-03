@@ -28,7 +28,7 @@ beforeEach(() => {
 
 describe('AIPromptSettings', () => {
   it('says where every prompt runs without opening the card', () => {
-    render(<AIPromptSettings />)
+    render(<AIPromptSettings group="receipts" />)
     expect(screen.getByText(/beside a payee’s match pattern/)).toBeInTheDocument()
     expect(screen.getByText(/AI Suggest button beside the category field/)).toBeInTheDocument()
     expect(screen.getByText(/natural-language entry in Quick Add/)).toBeInTheDocument()
@@ -36,11 +36,21 @@ describe('AIPromptSettings', () => {
   })
 
   it('shows the served placeholders once a card is open', async () => {
-    render(<AIPromptSettings />)
+    render(<AIPromptSettings group="receipts" />)
     await userEvent.click(screen.getByRole('button', { name: /Match pattern suggestion/ }))
     expect(screen.getByText('{names}')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /Receipt gate/ }))
     expect(screen.getByText('none')).toBeInTheDocument()
     expect(screen.getByText('edited')).toBeInTheDocument()
+  })
+  it('each tab shows only its own prompts', () => {
+    const { unmount } = render(<AIPromptSettings group="coach" />)
+    expect(screen.getByRole('button', { name: /The coach’s opening/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Questions it draws on/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Receipt gate/ })).toBeNull()
+    unmount()
+    render(<AIPromptSettings group="assistant" />)
+    expect(screen.getAllByRole('button', { expanded: false })).toHaveLength(1)
+    expect(screen.getByText(/rules that keep its figures honest are added/)).toBeInTheDocument()
   })
 })

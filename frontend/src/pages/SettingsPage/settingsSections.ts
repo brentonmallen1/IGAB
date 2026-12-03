@@ -250,7 +250,7 @@ export const SETTINGS_SECTIONS: SettingsSectionDef[] = [
     group: 'connections',
     description:
       'The Ollama server behind receipt scanning, suggestions, and the assistant — and which models do which job.',
-    keywords: 'ollama model receipts assistant',
+    keywords: 'ollama model receipts assistant coach prompts personality memory links',
   },
 ]
 
@@ -303,6 +303,11 @@ export function sectionHref(section: Pick<VisibleSection, 'id' | 'page'>): strin
 
 /** System → AI: where every "fix it in settings" link from an AI feature goes. */
 export const AI_SETTINGS_HREF = sectionHref({ id: 'ai', page: 'system' })
+
+/** System → AI, open on one of its tabs (`aiSettingsTabs`). */
+export function aiSettingsHref(tab: string): string {
+  return `${AI_SETTINGS_HREF}?tab=${tab}`
+}
 
 /**
  * The section a path names, or null: `/settings/budget` → `budget`. Read
