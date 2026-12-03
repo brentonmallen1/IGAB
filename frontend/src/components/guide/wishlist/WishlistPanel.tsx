@@ -12,6 +12,7 @@ import {
 import { useAppStore } from '../../../stores/appStore'
 import { useGuideStore, type WishlistSort, type WishlistView } from '../../../stores/guideStore'
 import { useGuideOverview } from '../../../api/guide'
+import { useBudgetMembers } from '../../../api/budgetMembers'
 import {
   useDeleteProject,
   useDeleteWish,
@@ -33,6 +34,7 @@ import { Collapsible } from '../../common/Collapsible/Collapsible'
 import { Surface } from '../../common/Surface'
 import { WishCard } from './WishCard'
 import { WishTable } from './WishTable'
+import { EVERYONE, byOwner, ownerFilters, ownerLabel, sharedBudget } from './wishOwner'
 import { WishForm } from './WishForm'
 import { ProjectForm } from './ProjectForm'
 import { WishlistProjectSection } from './WishlistProjectSection'
@@ -82,6 +84,10 @@ export function WishlistPanel() {
   const toggleProject = useGuideStore((s) => s.toggleWishProject)
   const setCollapsedProjects = useGuideStore((s) => s.setCollapsedWishProjects)
   const [query, setQuery] = useState('')
+  const [whose, setWhose] = useState(EVERYONE)
+  const { data: members } = useBudgetMembers(budgetId)
+  const shared = sharedBudget(members)
+  const owner = shared && members ? (w: Wish) => ownerLabel(w.owner_user_id, members) : undefined
   const [adding, setAdding] = useState<'wish' | 'project' | null>(null)
   const [editing, setEditing] = useState<Wish | null>(null)
   const [editingProject, setEditingProject] = useState<WishlistProject | null>(null)
@@ -113,12 +119,13 @@ export function WishlistPanel() {
   const setSettings = useSetWishlistSettings(budgetId ?? '')
 
   const filtered = useMemo(
-    () => (data ? sortWishes(filterWishes(data.items, data.projects, query), sort) : []),
-    [data, query, sort]
+    () =>
+      data ? sortWishes(byOwner(filterWishes(data.items, data.projects, query), whose), sort) : [],
+    [data, query, sort, whose]
   )
   const { hero, rest } = useMemo(
-    () => (query ? { hero: [], rest: filtered } : splitHero(filtered)),
-    [filtered, query]
+    () => (query || whose !== EVERYONE ? { hero: [], rest: filtered } : splitHero(filtered)),
+    [filtered, query, whose]
   )
   /** Projects whose every wish sits in the hero: their section would
    *  otherwise claim "Nothing on it yet" about a project that is full. */
@@ -272,7 +279,7 @@ export function WishlistPanel() {
   const card = (wish: Wish, hero = false) => {
     const ordered = [...data.items].sort((a, b) => a.priority - b.priority)
     const i = ordered.findIndex((w) => w.id === wish.id)
-    const canMove = sort === 'priority' && !query
+    const canMove = sort === 'priority' && !query && whose === EVERYONE
     return (
       <WishCard
         key={wish.id}
@@ -282,6 +289,7 @@ export function WishlistPanel() {
         // A hero floats above the project sections, so it names its project
         // itself — in projects view the section header does it for the rest.
         showProject={hero || view === 'flat'}
+        owner={owner?.(wish)}
         priorityFull={pinnedCount >= data.priority_limit}
         onTogglePriority={() => update.mutate({ id: wish.id, is_priority: !wish.is_priority })}
         onEdit={() => setEditing(wish)}
@@ -388,6 +396,21 @@ export function WishlistPanel() {
               ))}
             </select>
           </label>
+          {shared && members && (
+            <div className="guide-viewswitch" role="group" aria-label="Whose wishes">
+              {ownerFilters(members).map((f) => (
+                <button
+                  key={f.value}
+                  type="button"
+                  className={`guide-viewswitch__button ${whose === f.value ? 'guide-viewswitch__button--active' : ''}`}
+                  aria-pressed={whose === f.value}
+                  onClick={() => setWhose(f.value)}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          )}
           <div className="guide-viewswitch" role="group" aria-label="Wishlist view">
             {(Object.keys(VIEW_LABELS) as WishlistView[]).map((v) => (
               <button
@@ -429,10 +452,17 @@ export function WishlistPanel() {
               budget can tell you when.
             </p>
           ) : filtered.length === 0 ? (
-            <p className="guide-wishlist__empty">Nothing matches "{query.trim()}".</p>
+            <p className="guide-wishlist__empty">
+              {query.trim() ? `Nothing matches "${query.trim()}".` : 'No wishes here.'}
+            </p>
           ) : view === 'table' ? (
             <>
-              <WishTable wishes={filtered} projects={data.projects} onEdit={setEditing} />
+              <WishTable
+                wishes={filtered}
+                projects={data.projects}
+                owner={owner}
+                onEdit={setEditing}
+              />
               {/* Said, not left to be discovered: the table is for comparing,
                   and the buttons that end or pin a wish live on its card. */}
               <p className="wish-table__hint">

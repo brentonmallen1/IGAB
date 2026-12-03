@@ -182,6 +182,7 @@ SNAPSHOT_FIELDS: dict[str, tuple[str, ...]] = {
     "wishlist_item": (
         "project_id",
         "name",
+        "owner_user_id",
         "url",
         "notes",
         "wait_reason",

@@ -53,6 +53,8 @@ export interface Wish {
   id: string
   project_id: string | null
   name: string
+  /** Whose wish it is; null is the household's. */
+  owner_user_id: string | null
   url: string | null
   notes: string | null
   /** Why it is being waited on, in the person's own words. Apart from notes:
@@ -168,6 +170,8 @@ export interface FundingIn {
 
 export interface WishCreate {
   name: string
+  /** Left out, it is the person adding it's; null is the household's. */
+  owner_user_id?: string | null
   cost: number
   url?: string | null
   notes?: string | null
@@ -188,6 +192,8 @@ export interface WishUpdate {
    *  every update by `useUpdateWish`, so no call site has to remember. */
   client_today?: string
   name?: string
+  /** Null hands the wish to the household. */
+  owner_user_id?: string | null
   cost?: number
   url?: string | null
   notes?: string | null

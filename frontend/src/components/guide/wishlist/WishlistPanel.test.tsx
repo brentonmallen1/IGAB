@@ -10,6 +10,10 @@ import { useGuideOverview } from '../../../api/guide'
 import * as wishlistApi from '../../../api/wishlist'
 import type { Wish, Wishlist, WishlistProject } from '../../../api/wishlist'
 
+const members = vi.hoisted(() => ({ value: [] as unknown[] }))
+vi.mock('../../../api/budgetMembers', () => ({
+  useBudgetMembers: () => ({ data: members.value }),
+}))
 const confirmAsync = vi.fn()
 const notify = vi.fn()
 vi.mock('../../../stores/confirmStore', async (importOriginal) => ({
@@ -42,6 +46,7 @@ function wish(over: Partial<Wish>): Wish {
   return {
     id: over.name ?? 'w',
     project_id: null,
+    owner_user_id: null,
     name: 'Bike',
     url: null,
     notes: null,
@@ -107,6 +112,7 @@ beforeEach(() => {
   confirmAsync.mockReset()
   confirmAsync.mockResolvedValue(true)
   notify.mockReset()
+  members.value = []
   useAppStore.setState({ currentBudgetId: 'b1' })
   // The store is module-shared across this file: a test that collapses the
   // hero or switches the view would otherwise leak into the next.
@@ -591,5 +597,59 @@ describe('WishlistPanel', () => {
     } as never)
     renderPanel()
     expect(screen.getByText(/switched off/)).toBeInTheDocument()
+  })
+})
+
+describe('whose wishes', () => {
+  const jane = { user_id: 'u-jane', email: 'jane@example.com', display_name: 'Jane Doe' }
+  const sam = { user_id: 'u-sam', email: 'sam@example.com', display_name: 'Sam Rivera' }
+
+  function owned() {
+    vi.mocked(wishlistApi.useWishlist).mockReturnValue({
+      data: payload({
+        items: [
+          wish({ id: 'k', name: 'Kayak', owner_user_id: 'u-jane' }),
+          wish({ id: 'g', name: 'Grinder', owner_user_id: 'u-sam' }),
+          wish({ id: 's', name: 'Sofa', owner_user_id: null }),
+        ],
+      }),
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    } as unknown as ReturnType<typeof wishlistApi.useWishlist>)
+  }
+
+  it('says nothing about owners on a budget of one', () => {
+    members.value = [jane]
+    owned()
+    useGuideStore.setState({ wishlistView: 'table' })
+    renderPanel()
+    expect(screen.queryByRole('group', { name: 'Whose wishes' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('columnheader', { name: 'Owner' })).not.toBeInTheDocument()
+  })
+
+  it('shows whose each wish is and narrows the list to one person', async () => {
+    members.value = [jane, sam]
+    owned()
+    useGuideStore.setState({ wishlistView: 'table' })
+    renderPanel()
+    expect(screen.getByRole('columnheader', { name: 'Owner' })).toBeInTheDocument()
+    expect(screen.getByRole('cell', { name: 'Household' })).toBeInTheDocument()
+    const filters = screen.getByRole('group', { name: 'Whose wishes' })
+    await userEvent.click(within(filters).getByRole('button', { name: 'Sam Rivera' }))
+    const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1)
+    expect(rows.map((r) => r.textContent)).toEqual([expect.stringContaining('Grinder')])
+    await userEvent.click(within(filters).getByRole('button', { name: 'Household' }))
+    expect(screen.getByRole('table')).toHaveTextContent('Sofa')
+    expect(screen.getByRole('table')).not.toHaveTextContent('Kayak')
+  })
+
+  it('puts the owner on each card', () => {
+    members.value = [jane, sam]
+    owned()
+    renderPanel()
+    expect(screen.getAllByTitle('Whose wish').map((c) => c.textContent)).toEqual(
+      expect.arrayContaining(['Jane Doe', 'Sam Rivera', 'Household'])
+    )
   })
 })

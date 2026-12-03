@@ -17,6 +17,8 @@ interface Fmt {
 export interface WishRow {
   id: string
   name: string
+  /** Whose it is, in words; null when owners are not shown. */
+  owner: string | null
   /** Pinned as a top priority. The cards float these above the list; a table
    *  keeps everything in one order, so it marks them instead. */
   pinned: boolean
@@ -44,13 +46,19 @@ export function reachCell(w: Wish, fmt: Fmt): string {
   return w.reach.date ? fmt.formatDate(w.reach.date) : `${n} ${n === 1 ? 'month' : 'months'}`
 }
 
-export function wishRows(wishes: Wish[], projects: WishlistProject[], fmt: Fmt): WishRow[] {
+export function wishRows(
+  wishes: Wish[],
+  projects: WishlistProject[],
+  fmt: Fmt,
+  owner?: (w: Wish) => string
+): WishRow[] {
   const projectName = new Map(projects.map((p) => [p.id, p.name]))
   return wishes.map((w) => {
     const until = coolingUntil(w)
     return {
       id: w.id,
       name: w.name,
+      owner: owner ? owner(w) : null,
       pinned: w.is_priority,
       project: w.project_id ? (projectName.get(w.project_id) ?? null) : null,
       cost: fmt.formatMoney(w.cost),
