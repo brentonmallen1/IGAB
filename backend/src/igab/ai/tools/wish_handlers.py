@@ -5,15 +5,18 @@ wishlist page makes — so a wish's reach, its cooling-off and its envelope are
 the page's figures and not a second calculation of them.
 """
 
+import re
 from decimal import Decimal
 from typing import Any
 
 from igab.ai import actions as rules
+from igab.ai.people import owns
 from igab.ai.purchase import purchase_impact as impact_of
 from igab.ai.tools.action_handlers import envelopes, reading_side
 from igab.ai.tools.context import ToolContext
 from igab.ai.tools.handlers import _enum, month_grid
 from igab.ai.tools.shape import DEFAULT_ROW_LIMIT, money, with_notes
+from igab.domain.enums import TargetType
 from igab.repositories.ai_chat_repo import AIChatRepository
 
 WISH_STATUSES = ("open", "done", "dropped")
@@ -130,6 +133,81 @@ async def list_wishes(ctx: ToolContext, args: dict) -> dict:
     )
 
 
+#: Words that mark money being kept rather than spent, in an envelope's name
+#: or its group's: "Savings Goals / Vacation" is funded monthly like any
+#: other envelope, and "General Savings" has no target at all, so a target
+#: alone missed both. Only keeps it from being offered unasked; it can still
+#: be named.
+_KEPT = re.compile(
+    r"\b(?:savings?|fund|funds|invest\w*|retire\w*|emergency|goals?|sinking)\b", re.I
+)
+
+
+def _kept(name: str, group: str) -> bool:
+    return bool(_KEPT.search(name) or _KEPT.search(group))
+
+
+def spendable(
+    grid: dict[str, Any], asker: str | None, set_aside: frozenset[str] = frozenset()
+) -> list[dict[str, Any]]:
+    """The month's envelopes money could be spent from, with what they have
+    and whether each is the asker's own (`people.owns`, the rule the
+    snapshot's own_envelopes uses).
+
+    Never income or a card's or a debt's payment (`reserved_for`). Nor,
+    unless it is the asker's own, money with another job: tagged savings, an
+    envelope in ``set_aside`` ("Group / Name": saving toward a balance or
+    paying a scheduled bill), or one whose name marks money being kept. Told
+    only that an envelope could pay, a small model offered the emergency fund
+    and the electric bill for a pair of headphones, whatever it was told
+    about choosing. Their own stays: "my fun money" is where a person looks
+    first, even when a subscription comes out of it. Any envelope can still
+    be named, and is then weighed like any other.
+    """
+
+    def has_a_job(row: dict[str, Any], group: str) -> bool:
+        return (
+            bool(row.get("savings"))
+            or f"{group} / {row['category']}" in set_aside
+            or _kept(row["category"], group)
+        )
+
+    rows = [
+        (row, group["group"])
+        for group in grid["groups"]
+        for row in group["categories"]
+        if row.get("available") is not None
+        and not row.get("not_assignable")
+        and not row.get("reserved_for")
+    ]
+    out = []
+    for row, group in rows:
+        own = bool(asker) and owns(asker or "", row["category"], group)
+        if own or not has_a_job(row, group):
+            out.append(
+                {"name": row["category"], "group": group, "available": row["available"], "own": own}
+            )
+    return out
+
+
+async def set_aside(ctx: ToolContext, known: list[rules.Envelope]) -> frozenset[str]:
+    """The envelopes whose money already has a job: those with a target to
+    keep a balance (savings), and those a scheduled payment comes out of
+    (bills)."""
+    by_id = {e.id: f"{e.group} / {e.name}" for e in known}
+    saving = {
+        t.category_id
+        for t in await ctx.targets.get_by_category_ids(list(by_id))
+        if t.target_type == TargetType.SAVINGS_BALANCE
+    }
+    bills = {
+        s.category_id
+        for s in await ctx.scheduled.get_all(ctx.budget_id)
+        if s.category_id is not None and s.amount < 0
+    }
+    return frozenset(by_id[i] for i in saving | bills if i in by_id)
+
+
 async def purchase_impact(ctx: ToolContext, args: dict) -> dict:
     try:
         amount = rules.parse_amount(args.get("amount"))
@@ -137,7 +215,8 @@ async def purchase_impact(ctx: ToolContext, args: dict) -> dict:
         return {"error": str(exc)}
     grid = await month_grid(ctx, ctx.today.replace(day=1))
     try:
-        found = reading_side(args.get("envelope"), await envelopes(ctx))
+        known = await envelopes(ctx)
+        found = reading_side(args.get("envelope"), known)
     except rules.NotAnEnvelope as exc:
         return {"error": str(exc)}
     envelope = None
@@ -154,13 +233,18 @@ async def purchase_impact(ctx: ToolContext, args: dict) -> dict:
         )
         if row is None or row["available"] is None:
             return {"error": f"{found.name} holds no spendable balance this month."}
-        envelope = {"name": found.name, "available": row["available"]}
+        envelope = {
+            "name": found.name,
+            "group": found.group,
+            "available": row["available"],
+        }
     wishes = await _open_wishes(ctx, same_as=found.id if found else None)
     result = impact_of(
         amount,
         ready_to_assign=Decimal(str(grid["ready_to_assign"])),
         envelope=envelope,
         wishes=wishes or [],
+        candidates=spendable(grid, ctx.asker, await set_aside(ctx, known)),
     )
     result["month"] = grid["month"]
     asked = str(args.get("envelope") or "").strip()

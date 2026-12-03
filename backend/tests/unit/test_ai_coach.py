@@ -92,7 +92,7 @@ class TestWhatTheModelIsTold:
     def test_the_facts_come_first_from_the_apps_own_figures(self, tone):
         text = render(tone)
         assert "purchase_impact" in text and "list_wishes" in text
-        assert text.index("First, the facts") < text.index("Questions worth asking")
+        assert text.index("First, the facts") < text.index("Ideas for questions")
 
     @pytest.mark.parametrize("tone", coach.TONES)
     def test_a_question_about_something_else_is_still_just_answered(self, tone):
@@ -139,9 +139,43 @@ class TestWhatTheModelIsTold:
             "at full price",
             "which envelope it would come out of",
             "their wishlist",
+            # From the mindful-spending questions.
+            "borrow it, rent it, or try it first",
+            "already have something that does this",
+            "what makes this one different",
+            "what each use would cost",
         ):
             assert theme in text, theme
-        assert "never as a list" in text
+
+    def test_questions_are_ideas_put_in_its_own_words(self):
+        text = render()
+        assert "Never ask one word for word and never list them" in text
+        assert "into your own words, tied to what they just told you" in text
+
+    def test_every_question_in_the_bank_reaches_the_prompt(self):
+        text = render()
+        for _, questions in coach.QUESTION_BANK:
+            for question in questions:
+                assert question in text, question
+
+    def test_it_looks_past_ready_to_assign(self):
+        text = render()
+        assert "Do not stop at Ready to Assign" in text
+        assert "start\n" not in text and "from the envelopes that could pay" in text
+        assert "at most three" in text and "Leave out savings, emergency funds, bills" in text
+
+    def test_the_arithmetic_is_the_tool_s_not_the_model_s(self):
+        text = render()
+        assert "Quote could_pay and split exactly as given" in text
+        assert "never add or subtract anything yourself" in text
+
+    def test_it_offers_ways_it_could_work(self):
+        assert "two or three concrete ways it could work" in render()
+
+    @pytest.mark.parametrize("tone", coach.TONES)
+    def test_grace_in_every_tone(self, tone):
+        text = render(tone)
+        assert "no lecture, no moralising" in text
 
     def test_waiting_is_offered_only_where_a_wish_can_be_proposed(self):
         assert "propose_add_wish" in render(can_propose_wish=True)
@@ -153,10 +187,13 @@ class TestWhatTheModelIsTold:
         assert "remember tool" in render(can_remember=True)
         assert "remember tool" not in render(can_remember=False)
 
-    def test_it_does_not_play_therapist(self):
-        text = render()
-        assert "a professional can help with" in text
-        assert "do not try to be one" in text
+    @pytest.mark.parametrize("tone", coach.TONES)
+    def test_it_never_sends_anyone_to_a_professional(self, tone):
+        """The household's call: it is the guide, and the old "a
+        professional can help" line is gone for good."""
+        text = render(tone)
+        assert "Never suggest they talk to a financial advisor" in text
+        assert "a professional can help" not in text
 
 
 class TestTheVocabulary:

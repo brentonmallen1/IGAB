@@ -19,6 +19,8 @@ from igab.repositories.category_filters import (
     IS_ASSIGNABLE,
     IS_CATEGORIZABLE,
     IS_FUNDABLE,
+    LINKED,
+    LINKED_TO_CARD,
     SAVINGS_ROLE,
     SPENDABLE,
     on_tag_checklist,
@@ -378,6 +380,16 @@ class CategoryRepository(BaseRepository[Category]):
         )
         result = await self.session.execute(q.execution_options(populate_existing=True))
         return [(row[0], row[1]) for row in result.all()]
+
+    async def reserved_ids(self, budget_id: uuid.UUID) -> dict[uuid.UUID, str]:
+        """The envelopes whose money is already promised, by what for: a
+        card's payment (`LINKED_TO_CARD`) or a debt's (the rest of `LINKED`).
+        Read from the one predicate, so the chat cannot offer to spend from
+        an envelope the grid treats as a payment."""
+        rows = await self.session.execute(
+            select(Category.id, LINKED_TO_CARD).where(Category.budget_id == budget_id, LINKED)
+        )
+        return {cid: "card payment" if card else "debt payment" for cid, card in rows.all()}
 
     async def get_all_with_group_names(
         self, budget_id: uuid.UUID, include_archived: bool = False
