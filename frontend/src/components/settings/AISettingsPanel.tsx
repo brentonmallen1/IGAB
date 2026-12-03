@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { useTestAIConnection, useOllamaModels } from '../../api/ai'
 import { useSettings, useUpdateSetting } from '../../api/settings'
@@ -33,8 +34,17 @@ export function AISettingsPanel() {
   const [editHost, setEditHost] = useState('')
   const [editing, setEditing] = useState(false)
   const [retentionDraft, setRetentionDraft] = useState<string | null>(null)
-  const [tab, setTab] = useState<AISettingsTab>(() => resolveAITab(null))
+  // A link can name a tab (`aiSettingsHref('assistant')`); it holds until a
+  // tab is picked here, which drops it from the address.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const linked = searchParams.get('tab')
+  const [picked, setPicked] = useState<AISettingsTab | null>(null)
+  const tab = picked ?? resolveAITab(linked)
   const active = AI_SETTINGS_TABS.find((t) => t.id === tab) ?? AI_SETTINGS_TABS[0]
+  function setTab(id: AISettingsTab) {
+    setPicked(id)
+    if (linked) setSearchParams({}, { replace: true })
+  }
 
   const retentionDays =
     appSettings?.find((s) => s.key === 'ai_activity_retention_days')?.value ?? '30'
@@ -117,87 +127,87 @@ export function AISettingsPanel() {
           </nav>
           <p className="ai-tabs__blurb">{active.blurb}</p>
 
-          {tab === 'connection' && (
-            <>
-              <div className="settings-row">
-                <div className="ai-panel__host">
-                  <label className="settings-row__label" htmlFor="ai-host">
-                    Ollama host
-                  </label>
-                  {!editing ? (
-                    <div className="settings-row__desc">
-                      {ollamaHost || 'http://localhost:11434'}
-                    </div>
-                  ) : (
-                    <input
-                      id="ai-host"
-                      type="text"
-                      className="settings-input"
-                      value={editHost}
-                      onChange={(e) => setEditHost(e.target.value)}
-                      placeholder="http://localhost:11434"
-                      autoFocus
-                    />
-                  )}
-                </div>
+          {/* Every tab stays mounted, the inactive ones hidden: a prompt being
+              edited in one must survive a look at another. */}
+          <div hidden={tab !== 'connection'}>
+            <div className="settings-row">
+              <div className="ai-panel__host">
+                <label className="settings-row__label" htmlFor="ai-host">
+                  Ollama host
+                </label>
                 {!editing ? (
-                  <div className="ai-panel__actions">
-                    <button
-                      className="settings-btn settings-btn--secondary"
-                      onClick={() => {
-                        // Seeded when editing starts, not synced by an effect.
-                        setEditHost(ollamaHost)
-                        setEditing(true)
-                      }}
-                    >
-                      Edit
-                    </button>
-                    <button
-                      className="settings-btn settings-btn--secondary"
-                      onClick={handleTestConnection}
-                      disabled={testConnection.isPending}
-                    >
-                      {testConnection.isPending ? 'Testing…' : 'Test connection'}
-                    </button>
-                  </div>
+                  <div className="settings-row__desc">{ollamaHost || 'http://localhost:11434'}</div>
                 ) : (
-                  <div className="ai-panel__actions">
-                    <button className="settings-btn settings-btn--primary" onClick={saveHost}>
-                      Save
-                    </button>
-                    <button
-                      className="settings-btn settings-btn--secondary"
-                      onClick={() => {
-                        setEditing(false)
-                        setEditHost(ollamaHost)
-                      }}
-                    >
-                      Cancel
-                    </button>
-                  </div>
+                  <input
+                    id="ai-host"
+                    type="text"
+                    className="settings-input"
+                    value={editHost}
+                    onChange={(e) => setEditHost(e.target.value)}
+                    placeholder="http://localhost:11434"
+                    autoFocus
+                  />
                 )}
               </div>
+              {!editing ? (
+                <div className="ai-panel__actions">
+                  <button
+                    className="settings-btn settings-btn--secondary"
+                    onClick={() => {
+                      // Seeded when editing starts, not synced by an effect.
+                      setEditHost(ollamaHost)
+                      setEditing(true)
+                    }}
+                  >
+                    Edit
+                  </button>
+                  <button
+                    className="settings-btn settings-btn--secondary"
+                    onClick={handleTestConnection}
+                    disabled={testConnection.isPending}
+                  >
+                    {testConnection.isPending ? 'Testing…' : 'Test connection'}
+                  </button>
+                </div>
+              ) : (
+                <div className="ai-panel__actions">
+                  <button className="settings-btn settings-btn--primary" onClick={saveHost}>
+                    Save
+                  </button>
+                  <button
+                    className="settings-btn settings-btn--secondary"
+                    onClick={() => {
+                      setEditing(false)
+                      setEditHost(ollamaHost)
+                    }}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              )}
+            </div>
 
-              <AIModelSettings />
-              <AIAdvancedSettings />
-            </>
-          )}
+            <AIModelSettings />
+            <AIAdvancedSettings />
+          </div>
 
-          {tab === 'assistant' && (
-            <>
-              <AIAssistantSettings />
-              <AIActionSettings />
-              <AIMemorySettings />
-              <AIWebSettings />
-              <AIPromptSettings group="assistant" />
-            </>
-          )}
+          <div hidden={tab !== 'assistant'}>
+            <AIAssistantSettings />
+            <AIActionSettings />
+            <AIMemorySettings />
+            <AIWebSettings />
+            <AIPromptSettings group="assistant" />
+          </div>
 
-          {tab === 'coach' && <AICoachSettings />}
+          <div hidden={tab !== 'coach'}>
+            <AICoachSettings />
+          </div>
 
-          {tab === 'receipts' && <AIPromptSettings group="receipts" />}
+          <div hidden={tab !== 'receipts'}>
+            <AIPromptSettings group="receipts" />
+          </div>
 
-          {tab === 'activity' && (
+          <div hidden={tab !== 'activity'}>
             <div className="settings-subsection">
               <div className="settings-subsection__title">Activity log</div>
               <div className="settings-row">
@@ -232,7 +242,7 @@ export function AISettingsPanel() {
                 </div>
               </div>
             </div>
-          )}
+          </div>
         </>
       )}
     </>

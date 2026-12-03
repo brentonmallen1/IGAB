@@ -77,6 +77,7 @@ class TestWhetherThisIsThatConversation:
 def render(tone="gentle", **kw):
     kw.setdefault("can_propose_wish", True)
     kw.setdefault("can_remember", True)
+    kw.setdefault("intro", coach.COACH_INTRO.replace("{name}", "Jane Doe"))
     return coach.render_coach(tone, "Jane Doe", **kw)
 
 
@@ -230,6 +231,12 @@ class TestWhatTheHouseholdMayEdit:
         assert "Never say they should or should not buy it" in text
         assert "never add or subtract anything yourself" in text
         assert "Never suggest they talk to a financial advisor" in text
+
+    @pytest.mark.parametrize("tone", coach.TONES)
+    def test_grace_holds_whatever_the_opening_and_the_tone(self, tone):
+        """It was in the editable opening; balanced does not repeat it, so an
+        edited opening lost it there."""
+        assert "no lecture, no moralising" in render(tone, intro="Short.")
 
     def test_edited_questions_are_the_ones_drawn_on(self):
         text = render(questions=["whether the cat would like it"])

@@ -162,10 +162,8 @@ COACH_INTRO = (
     "{name} is weighing a purchase. Think it through with them the way a "
     "thoughtful friend with the budget open would: warm, curious, "
     "respectful, never preachy; do not decide it for them.\n"
-    'Wanting something is normal. Meet "can I afford this?" or "I\'m '
-    'tempted" with grace: no lecture, no moralising, no judgement of '
-    "them for wanting it. Write in full, clear sentences.\n"
-    "After the facts, offer two or three concrete ways it could work, each "
+    "Once you have given the facts, offer two or three concrete ways it could "
+    "work, each "
     "with its figures: from an envelope that fits, a split, and waiting. Say "
     "what on their wishlist it is the size of. If you remember them "
     "considering something like it before, say what they decided then."
@@ -174,6 +172,9 @@ COACH_INTRO = (
 #: Always said, whatever the opening says: no verdict, and the figures only
 #: as the tool gives them.
 _RULES = (
+    'Wanting something is normal. Meet "can I afford this?" or "I\'m '
+    'tempted" with grace: no lecture, no moralising, no judgement of '
+    "them for wanting it.",
     "Never say they should or should not buy it, that it is or is not "
     "worth it, or that they can or cannot afford it. Give the figures "
     "and let them draw the line. If they ask you outright what you "
@@ -227,21 +228,21 @@ def render_coach(
     *,
     can_propose_wish: bool,
     can_remember: bool,
-    intro: str | None = None,
+    intro: str,
     questions: list[str] | None = None,
 ) -> str:
     """The paragraph appended to the system prompt while a purchase is being
     weighed. ``tone`` is the person's own setting; an unknown one is gentle.
 
-    ``intro`` is the household's edited opening, already filled in, and
-    ``questions`` their edited list; either left out is the shipped one.
+    ``intro`` is the opening, filled in by the one prompt path
+    (`AIService._prompt`: the household's edit, else `COACH_INTRO`), and
+    ``questions`` their edited list, left out for the shipped one.
     Everything else is said whatever they hold.
     """
     manner = _MANNER.get(tone, _MANNER[DEFAULT_TONE])
     ideas = "; ".join(questions or parse_questions(None))
-    opening = intro if intro is not None else COACH_INTRO.replace("{name}", name)
     lines = [
-        opening.strip(),
+        intro.strip(),
         *_RULES,
         *manner,
         "Ideas for questions, to draw on one at a time and only when one "
