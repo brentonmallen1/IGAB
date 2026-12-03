@@ -37,6 +37,15 @@ SETTING_PROXY_ENABLED = "ai_web_flaresolverr_enabled"
 SETTING_PROXY_HOST = "ai_web_flaresolverr_host"
 SETTING_PROXY_PORT = "ai_web_flaresolverr_port"
 DEFAULT_PROXY_PORT = "8191"
+#: An optional headless browser the household runs (Obscura, Chrome, anything
+#: else that speaks the Chrome DevTools Protocol). Tried first: it gets past
+#: more bot checks than a plain request, and every request the page makes is
+#: checked on the way out.
+SETTING_BROWSER_ENABLED = "ai_web_browser_enabled"
+SETTING_BROWSER_ADDRESS = "ai_web_browser_address"
+#: Sent as a bearer token; Obscura refuses to serve without one. Written,
+#: never read back: the settings list shows only whether one is saved.
+SETTING_BROWSER_TOKEN = "ai_web_browser_token"
 
 #: No more of a page than this is downloaded; the rest is left unread.
 MAX_BYTES = 2_000_000
@@ -44,6 +53,14 @@ MAX_BYTES = 2_000_000
 TIMEOUT_S = 15
 #: Seconds for the proxy, which may be solving a challenge in a browser.
 PROXY_TIMEOUT_S = 45
+#: Seconds for the browser: connecting, loading the page and its scripts.
+BROWSER_TIMEOUT_S = 30
+#: Seconds for reading one link, every loader tried included. A hostile
+#: page can run each helper to its own limit; the chat still answers.
+READ_DEADLINE_S = 60
+#: After the page says it has loaded, how long its scripts get to fill in a
+#: price before the page is read.
+BROWSER_SETTLE_S = 1.5
 MAX_REDIRECTS = 4
 #: Characters of the page's own text handed to the model.
 TEXT_SHOWN = 3000
@@ -52,6 +69,9 @@ FIELD_MAX = 300
 MAX_PRICE = 1_000_000_000
 #: Says what it is and nothing about who is asking.
 USER_AGENT = "Mozilla/5.0 (compatible; IGAB link reader)"
+#: The page the settings' Test button loads: public, small, and there for
+#: exactly this.
+CHECK_URL = "https://www.wikipedia.org/"
 
 _PORTS = {"http": 80, "https": 443}
 _LINK = re.compile(r"https?://[^\s<>\"'`]+", re.IGNORECASE)
@@ -371,3 +391,28 @@ def valid_proxy_host(host: str) -> bool:
 
 def valid_proxy_port(port: str) -> bool:
     return bool(re.fullmatch(r"[0-9]{1,5}", port)) and 1 <= int(port) <= 65535
+
+
+_BROWSER_SCHEMES = ("ws", "wss", "http", "https")
+
+
+def browser_address(value: str) -> str | None:
+    """The browser's DevTools address, or None when the setting names no
+    place. A ``ws://`` address is the browser's own socket (Obscura's is
+    ``ws://host:9222``); an ``http://`` one is asked for that socket first,
+    as Chrome serves it at ``/json/version``. No query and no credentials:
+    the address is listed to every member, and a token belongs in the token
+    setting, which is not."""
+    value = value.strip()
+    if not value or any(c.isspace() for c in value):
+        return None
+    try:
+        parts = urlsplit(value)
+        port = parts.port
+    except ValueError:
+        return None
+    if parts.scheme.lower() not in _BROWSER_SCHEMES or not parts.hostname:
+        return None
+    if parts.username or parts.password or parts.query or parts.fragment or port == 0:
+        return None
+    return value

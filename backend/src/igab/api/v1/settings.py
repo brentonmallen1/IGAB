@@ -15,7 +15,7 @@ from igab.api.v1.schemas.settings import SettingResponse, SettingUpdate
 from igab.dependencies import AdminUser, CurrentUser, get_settings_service
 from igab.services.ai_prompts import DEFAULT_PROMPTS
 from igab.services.ai_service import invalidate_capabilities
-from igab.services.settings_service import SettingsService
+from igab.services.settings_service import SettingsService, served_value
 
 router = APIRouter(route_class=CommitRoute)
 
@@ -40,6 +40,9 @@ EDITABLE_KEYS = {
     web_rules.SETTING_PROXY_ENABLED,
     web_rules.SETTING_PROXY_HOST,
     web_rules.SETTING_PROXY_PORT,
+    web_rules.SETTING_BROWSER_ENABLED,
+    web_rules.SETTING_BROWSER_ADDRESS,
+    web_rules.SETTING_BROWSER_TOKEN,
     "ai_activity_retention_days",
     "sync_log_retention_days",
     "simplefin_auto_relink",
@@ -106,6 +109,7 @@ _CHOICES: dict[str, tuple[str, ...]] = {
     coach_rules.SETTING_ON_LINKS: _ON_OFF,
     web_rules.SETTING_ENABLED: _ON_OFF,
     web_rules.SETTING_PROXY_ENABLED: _ON_OFF,
+    web_rules.SETTING_BROWSER_ENABLED: _ON_OFF,
     **{action_rules.setting_key(kind): action_rules.MODES for kind in action_rules.KINDS},
 }
 
@@ -116,6 +120,14 @@ _FORMATS: dict[str, tuple[Callable[[str], bool], str]] = {
     web_rules.SETTING_PROXY_HOST: (
         lambda value: not value or web_rules.valid_proxy_host(value),
         "a host name or address alone, with no http:// or port",
+    ),
+    web_rules.SETTING_BROWSER_ADDRESS: (
+        lambda value: not value or web_rules.browser_address(value) is not None,
+        "a DevTools address such as ws://obscura.lan:9222 or http://chrome.lan:9222",
+    ),
+    web_rules.SETTING_BROWSER_TOKEN: (
+        lambda value: len(value) <= 512 and not any(c.isspace() for c in value),
+        "the token alone, with no spaces",
     ),
     web_rules.SETTING_PROXY_PORT: (
         web_rules.valid_proxy_port,
@@ -204,7 +216,7 @@ async def update_setting(
     await svc.set(key, body.value)
     if key in _CAPABILITY_KEYS:
         invalidate_capabilities()
-    return SettingResponse(key=key, value=body.value, is_overridden=True)
+    return SettingResponse(key=key, is_overridden=True, **served_value(key, body.value))
 
 
 @router.delete("/settings/{key}", response_model=SettingResponse)
@@ -223,4 +235,4 @@ async def reset_setting(
     if key in _CAPABILITY_KEYS:
         invalidate_capabilities()
     effective = await svc.get(key)
-    return SettingResponse(key=key, value=effective, is_overridden=False)
+    return SettingResponse(key=key, is_overridden=False, **served_value(key, effective))

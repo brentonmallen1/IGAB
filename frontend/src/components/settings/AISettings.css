@@ -299,3 +299,67 @@
   border-left: 3px solid var(--color-danger);
   border-radius: var(--border-radius-sm);
 }
+
+/* ── how pages are loaded ───────────────────────────────────────────── */
+
+/* The loaders in the order the server tries them; the number is that
+   order, so it is drawn from the list and not typed into each row. */
+.ai-web-loaders {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  counter-reset: loader;
+  border: 1px solid var(--edge);
+  border-radius: var(--border-radius-sm);
+  background: var(--surface-raised);
+}
+
+.ai-web-loaders__item {
+  counter-increment: loader;
+  position: relative;
+  padding: var(--spacing-sm) var(--spacing-md) var(--spacing-sm) calc(var(--spacing-md) + 28px);
+}
+
+.ai-web-loaders__item + .ai-web-loaders__item {
+  border-top: 1px solid var(--edge);
+}
+
+.ai-web-loaders__item::before {
+  content: counter(loader);
+  position: absolute;
+  left: var(--spacing-md);
+  top: calc(var(--spacing-sm) + 10px);
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  color: var(--text-primary);
+  background: var(--surface-sunken);
+  border: 1px solid var(--edge-strong);
+}
+
+.ai-web-loaders__fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-xs);
+  min-width: min(100%, 320px);
+}
+
+.ai-web-loaders__test {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+  font-size: var(--font-size-sm);
+}
+
+.ai-web-loaders__ok {
+  color: var(--color-positive);
+}
+
+.ai-web-loaders__fail {
+  color: var(--color-warning);
+}

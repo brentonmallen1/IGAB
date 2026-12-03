@@ -2,6 +2,8 @@
 will open, and that nothing reaches the network otherwise. With a scripted
 model and a pretend network, so what is asserted is what the server decides."""
 
+from urllib.parse import urlsplit
+
 import httpx
 import pytest
 
@@ -50,10 +52,12 @@ def net(monkeypatch):
 
     real = web_reader.WebReader.__init__
 
-    def wired(self, said, *, proxy=None, **_):
-        real(
-            self, said, proxy=proxy, resolve=resolve, transport=httpx.MockTransport(pretend.handle)
-        )
+    def wired(self, said, *, loaders=(), **_):
+        transport = httpx.MockTransport(pretend.handle)
+        for loader in loaders:
+            # The household's own services, on the same pretend network.
+            loader._transport = transport
+        real(self, said, loaders=loaders, resolve=resolve, transport=transport)
 
     monkeypatch.setattr(web_reader.WebReader, "__init__", wired)
     return pretend
@@ -196,6 +200,15 @@ class TestTheSettings:
         assert settings[web.SETTING_ENABLED] == "false"
         assert settings[web.SETTING_PROXY_ENABLED] == "false"
         assert settings[web.SETTING_PROXY_PORT] == web.DEFAULT_PROXY_PORT
+        assert settings[web.SETTING_BROWSER_ENABLED] == "false"
+        assert settings[web.SETTING_BROWSER_ADDRESS] == ""
+
+    async def test_a_browser_address_is_kept(self, api_client):
+        r = await api_client.put(
+            f"/api/v1/settings/{web.SETTING_BROWSER_ADDRESS}",
+            json={"value": "ws://obscura.lan:9222"},
+        )
+        assert r.status_code == 200
 
     @pytest.mark.parametrize(
         ("key", "value"),
@@ -208,6 +221,9 @@ class TestTheSettings:
             (web.SETTING_PROXY_PORT, "0"),
             (web.SETTING_PROXY_PORT, "70000"),
             (web.SETTING_PROXY_PORT, "http"),
+            (web.SETTING_BROWSER_ENABLED, "yes"),
+            (web.SETTING_BROWSER_ADDRESS, "obscura.lan:9222"),
+            (web.SETTING_BROWSER_ADDRESS, "ftp://obscura.lan"),
         ],
     )
     async def test_a_value_that_is_not_one(self, api_client, key, value):
@@ -225,3 +241,106 @@ class TestTheSettings:
                 f"/api/v1/settings/{web.SETTING_ENABLED}", json={"value": "true"}
             )
         assert r.status_code == 403
+
+
+class TestTheTestButton:
+    async def test_it_loads_a_known_page_through_the_one_asked_about(self, api_client, net):
+        net.names[urlsplit(web.CHECK_URL).hostname] = ["93.184.216.34"]
+        for key, value in ((web.SETTING_PROXY_HOST, "flaresolverr.lan"),):
+            await api_client.put(f"/api/v1/settings/{key}", json={"value": value})
+
+        def answer(request: httpx.Request) -> httpx.Response:
+            assert request.url.host == "flaresolverr.lan"
+            return httpx.Response(
+                200,
+                json={
+                    "status": "ok",
+                    "solution": {"url": web.CHECK_URL, "status": 200, "response": PAGE},
+                },
+            )
+
+        net.answer = answer
+        r = await api_client.post("/api/v1/ai/web/check/flaresolverr")
+        assert r.status_code == 200
+        body = r.json()
+        assert body["ok"] is True and body["title"] == "Oak standing desk"
+
+    async def test_with_no_address_it_says_so(self, api_client, net):
+        r = await api_client.post("/api/v1/ai/web/check/browser")
+        assert r.json() == {
+            "ok": False,
+            "via": "browser",
+            "seconds": None,
+            "title": None,
+            "message": "No address is set.",
+        }
+        assert net.requests == []
+
+    async def test_one_that_does_not_answer_fails_without_falling_back(self, api_client, net):
+        net.names[urlsplit(web.CHECK_URL).hostname] = ["93.184.216.34"]
+        await api_client.put(
+            f"/api/v1/settings/{web.SETTING_PROXY_HOST}", json={"value": "flaresolverr.lan"}
+        )
+
+        def down(request: httpx.Request) -> httpx.Response:
+            raise httpx.ConnectError("refused")
+
+        net.answer = down
+        body = (await api_client.post("/api/v1/ai/web/check/flaresolverr")).json()
+        assert body["ok"] is False and "ConnectError" in body["message"]
+        assert [r.url.host for r in net.requests] == ["flaresolverr.lan"]
+
+    async def test_no_such_loader(self, api_client):
+        assert (await api_client.post("/api/v1/ai/web/check/carrier-pigeon")).status_code == 404
+
+    async def test_only_an_admin_runs_it(self, api_client, db_session):
+        member = await create_user(db_session)
+        with as_user(member):
+            r = await api_client.post("/api/v1/ai/web/check/browser")
+        assert r.status_code == 403
+
+
+class TestTheBrowserToken:
+    KEY = web.SETTING_BROWSER_TOKEN
+
+    async def _listed(self, api_client) -> dict:
+        listed = (await api_client.get("/api/v1/settings")).json()
+        return next(s for s in listed if s["key"] == self.KEY)
+
+    async def test_it_is_kept_but_never_served_back(self, api_client):
+        r = await api_client.put(f"/api/v1/settings/{self.KEY}", json={"value": "a" * 64})
+        assert r.status_code == 200
+        assert r.json()["value"] == "" and r.json()["is_set"] is True
+        listed = await self._listed(api_client)
+        assert listed["value"] == "" and listed["is_set"] is True
+        assert "a" * 64 not in (await api_client.get("/api/v1/settings")).text
+
+    async def test_none_saved(self, api_client):
+        assert (await self._listed(api_client))["is_set"] is False
+
+    async def test_cleared(self, api_client):
+        await api_client.put(f"/api/v1/settings/{self.KEY}", json={"value": "a" * 64})
+        r = await api_client.delete(f"/api/v1/settings/{self.KEY}")
+        assert r.json()["is_set"] is False
+        assert (await self._listed(api_client))["is_set"] is False
+
+    async def test_a_token_with_spaces_is_not_one(self, api_client):
+        r = await api_client.put(f"/api/v1/settings/{self.KEY}", json={"value": "two words"})
+        assert r.status_code == 422
+
+    async def test_it_is_sent_to_the_browser(self, api_client, net):
+        """Saved, it reaches the browser as a bearer token."""
+        await api_client.put(f"/api/v1/settings/{self.KEY}", json={"value": "b" * 64})
+        await api_client.put(
+            f"/api/v1/settings/{web.SETTING_BROWSER_ADDRESS}",
+            json={"value": "http://chrome.lan:9222"},
+        )
+
+        def answer(request: httpx.Request) -> httpx.Response:
+            assert request.headers["authorization"] == "Bearer " + "b" * 64
+            return httpx.Response(503)
+
+        net.answer = answer
+        body = (await api_client.post("/api/v1/ai/web/check/browser")).json()
+        assert body["ok"] is False
+        assert [r.url.host for r in net.requests] == ["chrome.lan"]

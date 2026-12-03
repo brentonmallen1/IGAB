@@ -182,8 +182,11 @@ shipped.
   them all with Forget
 - **Pasted links** *(off by default)* — it can read a page you paste a link
   to, and only that: no searching, no addresses on your own network, nothing
-  about you in the request. An optional FlareSolverr helps with sites that
-  refuse plain requests
+  about you in the request. For sites that refuse plain requests it can load
+  pages in a headless browser you run —
+  [Obscura](https://github.com/h4ckf0r0day/obscura) or headless Chrome, over
+  the DevTools Protocol, with every request the page makes checked — or
+  through FlareSolverr, falling back to a plain request
 - **Receipt → transaction** — photograph a receipt (or pick an image or PDF)
   and a local vision model drafts the transaction, files the image as its
   attachment, and turns itemized lines into splits
