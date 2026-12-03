@@ -27,6 +27,7 @@ from igab.ai import actions as action_rules
 from igab.ai import chat as chat_engine
 from igab.ai import coach as coach_rules
 from igab.ai import memory as memory_rules
+from igab.ai import voice as voice_rules
 from igab.ai import web as web_rules
 from igab.ai.context import AICallContext
 from igab.ai.context_window import result_char_budget
@@ -161,6 +162,8 @@ class _Asker:
     name: str
     tone: str | None
     said: list[str]
+    #: Their own voice, or None for the household's (`ai/voice.py`).
+    voice: str | None = None
 
 
 async def _history(
@@ -193,7 +196,12 @@ async def _history(
     household = {uid: name for uid, name in {**members, **writers}.items() if uid != asker.id}
     named = mentioned(message, list(household.values()))
     others = [name for uid, name in household.items() if uid in writers or name in named]
-    who = _Asker(me, asker.coach_tone, [t.content for t in plan.keep if t.role == "user"])
+    who = _Asker(
+        me,
+        asker.coach_tone,
+        [t.content for t in plan.keep if t.role == "user"],
+        asker.assistant_voice,
+    )
     return plan, render_people(me, others, labelled=len(writers) > 1), who
 
 
@@ -314,8 +322,12 @@ async def _system_prompt(
         },
     )
     # Appended rather than a placeholder in the editable prompt, so a
-    # household that has rewritten that prompt is still told who is asking.
-    system += "\n\n" + people
+    # household that has rewritten that prompt is still told who is asking,
+    # and how they like to be spoken to.
+    voice = voice_rules.voice_or_default(
+        asker.voice, await ai.settings.get(voice_rules.SETTING_DEFAULT)
+    )
+    system += "\n\n" + people + "\n\n" + voice_rules.render_voice(voice)
     modes = await action_modes(ai.settings)
     if not supports_tools:
         system += (

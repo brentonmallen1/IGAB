@@ -31,6 +31,12 @@ class UserResponse(ApiModel):
     coach_tone: str
     #: Every tone there is, in order from kindest to most direct.
     coach_tones: list[str]
+    #: How the assistant sounds to them: their own pick, else the
+    #: household's (`ai/voice.py`). Every voice there is, in order.
+    assistant_voice: str
+    assistant_voices: list[str]
+    #: Whether assistant_voice is their own pick or the household's.
+    assistant_voice_is_own: bool
 
 
 class MeUpdateRequest(ApiModel):
@@ -39,6 +45,8 @@ class MeUpdateRequest(ApiModel):
     #: What they are called, here and by the assistant. Blank clears it.
     display_name: str | None = Field(default=None, max_length=100)
     coach_tone: str | None = None
+    #: A voice, or "" to go back to the household's.
+    assistant_voice: str | None = None
 
 
 class ChangePasswordRequest(ApiModel):

@@ -34,11 +34,18 @@ export function useCurrentUser() {
 
 /** Change what is one's own to change: the name one goes by, and how direct
  *  the assistant is about a purchase. */
+/** What one may change about one's own account. An empty assistant_voice
+ *  goes back to the household's. */
+export interface MeChange {
+  display_name?: string
+  coach_tone?: string
+  assistant_voice?: string
+}
+
 export function useUpdateMe() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (change: { display_name?: string; coach_tone?: string }) =>
-      apiClient.patch<User>('/auth/me', change).then((r) => r.data),
+    mutationFn: (change: MeChange) => apiClient.patch<User>('/auth/me', change).then((r) => r.data),
     onSuccess: (me) => {
       qc.setQueryData([ROOT.currentUser], me)
       // The Users panel lists the same name.

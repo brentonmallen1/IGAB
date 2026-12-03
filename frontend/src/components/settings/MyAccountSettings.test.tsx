@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const me = vi.hoisted(() => ({
@@ -9,6 +9,9 @@ const me = vi.hoisted(() => ({
     is_admin: false,
     coach_tone: 'gentle',
     coach_tones: ['gentle', 'balanced', 'blunt'],
+    assistant_voice: 'warm',
+    assistant_voices: ['steady', 'warm', 'playful', 'dry', 'cheer', 'plain'],
+    assistant_voice_is_own: false,
   },
 }))
 const update = vi.hoisted(() => vi.fn((_: unknown) => Promise.resolve({})))
@@ -20,7 +23,14 @@ vi.mock('../../api/auth', () => ({
 import { MyAccountSettings } from './MyAccountSettings'
 
 beforeEach(() => {
-  me.value = { ...me.value, display_name: 'Jane Doe', coach_tone: 'gentle' }
+  me.value = {
+    ...me.value,
+    display_name: 'Jane Doe',
+    coach_tone: 'gentle',
+    coach_tones: ['gentle', 'balanced', 'blunt'],
+    assistant_voice: 'warm',
+    assistant_voice_is_own: false,
+  }
   update.mockClear()
 })
 
@@ -51,31 +61,24 @@ describe('MyAccountSettings', () => {
     await waitFor(() => expect(update).toHaveBeenCalledWith({ display_name: '' }))
   })
 
-  it('lists the tones it is served, in the order served', () => {
+  it('lists the tones it is served, in the order served, the current one picked', () => {
     render(<MyAccountSettings />)
-    const select = screen.getByLabelText('When you are weighing a purchase')
-    expect(select).toHaveValue('gentle')
-    expect([...select.querySelectorAll('option')].map((o) => o.textContent)).toEqual([
-      'Gentle',
-      'Balanced',
-      'Blunt',
-    ])
+    const group = screen.getByRole('radiogroup', { name: 'How direct' })
+    const tones = within(group).getAllByRole('radio')
+    expect(tones.map((t) => t.textContent)).toEqual(['Gentle', 'Balanced', 'Blunt'])
+    expect(tones[0]).toHaveAttribute('aria-checked', 'true')
   })
 
   it('saves a tone the moment it is picked', async () => {
     render(<MyAccountSettings />)
-    fireEvent.change(screen.getByLabelText('When you are weighing a purchase'), {
-      target: { value: 'blunt' },
-    })
+    fireEvent.click(screen.getByRole('radio', { name: 'Blunt' }))
     await waitFor(() => expect(update).toHaveBeenCalledWith({ coach_tone: 'blunt' }))
   })
 
   it('keeps a name still being typed when a tone is picked', async () => {
     render(<MyAccountSettings />)
     fireEvent.change(screen.getByLabelText('Your name'), { target: { value: 'Jane D.' } })
-    fireEvent.change(screen.getByLabelText('When you are weighing a purchase'), {
-      target: { value: 'blunt' },
-    })
+    fireEvent.click(screen.getByRole('radio', { name: 'Blunt' }))
     await waitFor(() => expect(update).toHaveBeenCalledWith({ coach_tone: 'blunt' }))
     expect(screen.getByLabelText('Your name')).toHaveValue('Jane D.')
     expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
@@ -91,6 +94,36 @@ describe('MyAccountSettings', () => {
   it('shows a tone a newer server added by its own name', () => {
     me.value = { ...me.value, coach_tones: ['gentle', 'terse'], coach_tone: 'terse' }
     render(<MyAccountSettings />)
-    expect(screen.getByRole('option', { name: 'terse' })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'terse' })).toBeInTheDocument()
+  })
+
+  it('lists the personalities, the household one picked until you pick your own', () => {
+    render(<MyAccountSettings />)
+    const group = screen.getByRole('radiogroup', { name: 'Personality' })
+    expect(within(group).getAllByRole('radio')).toHaveLength(6)
+    expect(within(group).getByRole('radio', { name: /^Warm/ })).toHaveAttribute(
+      'aria-checked',
+      'true'
+    )
+    expect(screen.getByText('The household’s, until you pick your own.')).toBeInTheDocument()
+  })
+
+  it('saves a personality the moment it is picked, and can go back to the household’s', async () => {
+    render(<MyAccountSettings />)
+    fireEvent.click(screen.getByRole('radio', { name: /^Dry/ }))
+    await waitFor(() => expect(update).toHaveBeenCalledWith({ assistant_voice: 'dry' }))
+
+    me.value = { ...me.value, assistant_voice: 'dry', assistant_voice_is_own: true }
+    render(<MyAccountSettings />)
+    fireEvent.click(screen.getByRole('button', { name: 'Use the household’s instead' }))
+    await waitFor(() => expect(update).toHaveBeenCalledWith({ assistant_voice: '' }))
+  })
+
+  it('previews the pair on a sample question, and changes with either', () => {
+    me.value = { ...me.value, assistant_voice: 'dry', coach_tone: 'blunt' }
+    render(<MyAccountSettings />)
+    expect(screen.getByText(/Groceries pays, or nobody does/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('tab', { name: 'Tempted' }))
+    expect(screen.getByText(/Fun Money says no/)).toBeInTheDocument()
   })
 })
