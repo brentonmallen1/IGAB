@@ -5,6 +5,7 @@ import { apiErrorMessage } from '../../../api/client'
 import { AnswerCard } from './AnswerCard'
 import { askerLabel } from './chatPeople'
 import { MessageActions } from './MessageActions'
+import { askAgainOf, isMine } from './chatAskAgain'
 import './ChatTranscript.css'
 
 /** What was asked. Plain text on the right, so the answers are the only
@@ -73,12 +74,7 @@ export function ChatTranscript({
   summary?: string | null
 }) {
   const meId = useCurrentUser().data?.id
-  const lastAnswer = [...messages].reverse().find((m) => m.role === 'assistant')
-  // The question the latest answer was to: the last one asked before it.
-  const lastQuestion = lastAnswer
-    ? [...messages.slice(0, messages.indexOf(lastAnswer))].reverse().find((m) => m.role === 'user')
-        ?.content
-    : undefined
+  const asked = askAgainOf(messages, meId)
   return (
     <>
       {messages.map((message) => (
@@ -87,13 +83,13 @@ export function ChatTranscript({
             message={message}
             meId={meId}
             onEdit={
-              onEditQuestion && message.role === 'user'
+              onEditQuestion && message.role === 'user' && isMine(message, meId)
                 ? () => onEditQuestion(message.content)
                 : undefined
             }
             onAskAgain={
-              onAskAgain && message === lastAnswer && lastQuestion
-                ? () => onAskAgain(lastQuestion)
+              onAskAgain && asked && message.id === asked.answerId
+                ? () => onAskAgain(asked.question)
                 : undefined
             }
           />

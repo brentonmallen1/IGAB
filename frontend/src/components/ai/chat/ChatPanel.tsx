@@ -8,6 +8,7 @@ import { ChatSwitcher } from './ChatSwitcher'
 import { ChatThread } from './ChatThread'
 import { standingNote } from './standingNote'
 import { useChatPanelResize } from './useChatPanelResize'
+import { useFloatingPanel } from './useFloatingPanel'
 import './ChatPanel.css'
 
 /**
@@ -35,6 +36,8 @@ export function ChatPanel() {
   const { data: status } = useAIStatus()
   const { handleProps } = useChatPanelResize()
   const isMobile = useIsMobile()
+  const floating = open && status?.enabled === true && !isMobile && !docked
+  useFloatingPanel(floating, width)
 
   if (!open || status?.enabled !== true) return null
 

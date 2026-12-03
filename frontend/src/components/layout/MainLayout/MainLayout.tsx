@@ -71,9 +71,10 @@ export function MainLayout() {
             possible by construction. */}
         <BottomNav />
       </div>
-      {/* A sibling of the content column, not a child: the panel is a third
+      {/* A sibling of the content column, not a child. Docked, it is a third
           column beside the page, so the register stays readable while you ask
-          about it. A floating drawer would cover the thing being discussed. */}
+          about it; floating (the default), it sits over the page's right side
+          and the page's centred bars move clear of it (useFloatingPanel). */}
       <ChatPanel />
       <MoreSheet />
       <QuickAddSheet />

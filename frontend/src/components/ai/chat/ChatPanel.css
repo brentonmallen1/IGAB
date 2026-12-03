@@ -22,7 +22,9 @@
    still the page, so it sits on the floating-bar layer, not an overlay's. */
 .chat-panel--floating {
   position: fixed;
-  top: calc(var(--header-height) + var(--spacing-sm));
+  /* Where the header ends (useFloatingPanel measures it: a banner above can
+     push it down); the header's height until measured. */
+  top: calc(var(--chat-float-top, var(--header-height)) + var(--spacing-sm));
   right: var(--spacing-sm);
   bottom: var(--spacing-sm);
   z-index: var(--z-float);
@@ -382,6 +384,13 @@
   font-size: 12px;
   box-shadow: var(--shadow-lg);
   cursor: pointer;
+}
+
+@media (hover: none) {
+  .chat-thread__latest {
+    height: var(--tap-min);
+    border-radius: calc(var(--tap-min) / 2);
+  }
 }
 
 .chat-thread__latest:focus-visible {
