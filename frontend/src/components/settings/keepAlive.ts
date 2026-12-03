@@ -13,4 +13,14 @@ export const KEEP_ALIVE_CHOICES: { value: string; label: string }[] = [
   { value: '30m', label: '30 minutes' },
   { value: '1h', label: '1 hour' },
   { value: '-1', label: 'Until Ollama restarts' },
+  { value: 'ollama', label: "Ollama's own setting" },
 ]
+
+/** The choice a stored value shows as. A value outside the choices is sent
+ *  as the default by the server (`keep_alive.request_value`), so it shows as
+ *  the default too, never as whichever option happens to come first. */
+export function shownKeepAlive(stored: string | null | undefined): string {
+  return KEEP_ALIVE_CHOICES.some((c) => c.value === stored)
+    ? (stored as string)
+    : KEEP_ALIVE_DEFAULT
+}

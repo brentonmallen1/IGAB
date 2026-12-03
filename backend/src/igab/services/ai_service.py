@@ -440,7 +440,7 @@ class AIService:
             if not entry["name"]:
                 return
             async with sem:
-                client = OllamaClient(host, entry["name"])
+                client = await self.gateway.client(model=entry["name"])
                 caps = await self._capabilities(client)
                 entry["context_length"] = await self._context_length(client)
             # None = the server didn't report capabilities; keep the tags

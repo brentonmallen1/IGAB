@@ -1,7 +1,7 @@
 import toast from 'react-hot-toast'
 import { apiErrorMessage } from '../../api/client'
 import { useSettings, useUpdateSetting } from '../../api/settings'
-import { KEEP_ALIVE_CHOICES, KEEP_ALIVE_DEFAULT, KEEP_ALIVE_SETTING } from './keepAlive'
+import { KEEP_ALIVE_CHOICES, KEEP_ALIVE_SETTING, shownKeepAlive } from './keepAlive'
 import './AISettings.css'
 
 /**
@@ -12,7 +12,7 @@ import './AISettings.css'
 export function AIKeepAlive() {
   const { data: settings } = useSettings()
   const updateSetting = useUpdateSetting()
-  const value = settings?.find((s) => s.key === KEEP_ALIVE_SETTING)?.value || KEEP_ALIVE_DEFAULT
+  const value = shownKeepAlive(settings?.find((s) => s.key === KEEP_ALIVE_SETTING)?.value)
 
   async function save(next: string) {
     try {
@@ -31,7 +31,8 @@ export function AIKeepAlive() {
         </label>
         <div className="settings-row__desc">
           After the last question, so the next one does not wait for the model to load. A loaded
-          model holds its GPU or RAM memory the whole time.
+          model holds its GPU or RAM memory the whole time, and a separate chat or receipt model is
+          held too.
         </div>
       </div>
       <select

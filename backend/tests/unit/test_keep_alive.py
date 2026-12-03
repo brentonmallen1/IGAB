@@ -44,6 +44,8 @@ def test_the_default_is_a_choice_and_the_stored_default():
         ("1h", "1h"),
         # Ollama reads a string as a Go duration; "-1" has no unit.
         ("-1", -1),
+        # Nothing sent: the server's own OLLAMA_KEEP_ALIVE decides.
+        ("ollama", None),
         (None, "30m"),
         ("", "30m"),
         ("2 days", "30m"),

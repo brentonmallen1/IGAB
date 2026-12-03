@@ -1,6 +1,6 @@
 {
   "_comment": "How long Ollama keeps a model loaded. backend/src/igab/ai/keep_alive.py is the source; the frontend's labels (components/settings/keepAlive.ts) are checked against this list by both test suites.",
   "setting": "ai_keep_alive",
-  "choices": ["5m", "30m", "1h", "-1"],
+  "choices": ["5m", "30m", "1h", "-1", "ollama"],
   "default": "30m"
 }
