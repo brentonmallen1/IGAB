@@ -22,6 +22,7 @@ from .factories import (
     create_budget_assignment,
     create_category,
     create_category_group,
+    create_liability,
     create_scheduled_transaction,
     create_transaction,
 )
@@ -280,8 +281,9 @@ class TestWhatAPurchaseWouldDo:
         envelope that is free to is offered, with what it would keep."""
         group = await create_category_group(db_session, budget, "More")
         gadgets = await create_category(db_session, budget, group, "Electronics")
-        rainy = await create_category(db_session, budget, group, "Emergency Fund")
-        power = await create_category(db_session, budget, group, "Electric")
+        # Neutral names, so only the target and the schedule keep them out.
+        rainy = await create_category(db_session, budget, group, "Camera")
+        power = await create_category(db_session, budget, group, "Utilities")
         for envelope in (gadgets, rainy, power):
             await create_budget_assignment(db_session, budget, envelope, MONTH, "100.00")
         db_session.add(
@@ -297,9 +299,34 @@ class TestWhatAPurchaseWouldDo:
         told = await _run(db_session, budget, "purchase_impact", {"amount": 60})
         offered = [r["envelope"] for r in told["could_pay"]]
         assert "More / Electronics" in offered
-        assert "More / Emergency Fund" not in offered and "More / Electric" not in offered
+        assert "More / Camera" not in offered and "More / Utilities" not in offered
         row = next(r for r in told["could_pay"] if r["envelope"] == "More / Electronics")
         assert (row["available"], row["available_after"], row["covers_it"]) == (100.0, 40.0, True)
+
+    async def test_a_card_s_or_a_debt_s_payment_is_never_offered(self, db_session, budget):
+        """Read from the one linked rule (`category_filters.LINKED`), and said
+        on the month lookup too."""
+        group = await create_category_group(db_session, budget, "Payments")
+        card = await create_account(db_session, budget, "Sapphire Visa")
+        loan = await create_liability(db_session, budget, "Harborstone loan")
+        card_env = await create_category(db_session, budget, group, "Sapphire Visa")
+        loan_env = await create_category(db_session, budget, group, "Harborstone loan")
+        card_env.linked_account_id = card.id
+        loan_env.linked_liability_id = loan.id
+        for envelope in (card_env, loan_env):
+            await create_budget_assignment(db_session, budget, envelope, MONTH, "500.00")
+        await db_session.flush()
+        told = await _run(db_session, budget, "purchase_impact", {"amount": 60})
+        offered = [r["envelope"] for r in told["could_pay"]]
+        assert not any(o.startswith("Payments /") for o in offered)
+        grid = await _run(db_session, budget, "get_budget_month", {})
+        rows = {
+            r["category"]: r
+            for g in grid["groups"]
+            if g["group"] == "Payments"
+            for r in g["categories"]
+        }
+        assert rows.get("Harborstone loan", {}).get("reserved_for") == "debt payment"
 
     async def test_one_with_a_job_can_still_be_named(self, db_session, budget):
         group = await create_category_group(db_session, budget, "More")

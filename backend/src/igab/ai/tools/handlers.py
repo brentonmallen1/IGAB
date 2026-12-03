@@ -71,19 +71,16 @@ async def month_grid(ctx: ToolContext, month: date) -> dict:
     """
     summary = await ctx.budgets.get_budget_summary(ctx.budget_id, month)
     pairs = await ctx.categories.get_all_with_group_names(ctx.budget_id)
+    reserved = await ctx.categories.reserved_ids(ctx.budget_id)
     meta: dict[Any, dict[str, Any]] = {
         cat.id: {
             "name": cat.name,
             "group": group,
             "is_assignable": bool(getattr(cat, "is_assignable", True)),
-            # Money already promised: a card's payment, a debt's payment.
-            "reserved_for": (
-                "card payment"
-                if getattr(cat, "linked_account_id", None)
-                else "debt payment"
-                if getattr(cat, "linked_liability_id", None)
-                else None
-            ),
+            # Money already promised (a card's or a debt's payment), or kept
+            # as savings (its Savings or Emergency fund tag).
+            "reserved_for": reserved.get(cat.id),
+            "savings": getattr(cat, "savings_role", "none") not in (None, "none"),
         }
         for cat, group in pairs
     }
@@ -113,6 +110,8 @@ async def month_grid(ctx: ToolContext, month: date) -> dict:
             row["not_assignable"] = True
         if info["reserved_for"]:
             row["reserved_for"] = info["reserved_for"]
+        if info["savings"]:
+            row["savings"] = True
         if (not system) and balance.available < 0:
             row["overspent"] = True
         groups[info["group"]].append(row)
@@ -127,7 +126,9 @@ async def month_grid(ctx: ToolContext, month: date) -> dict:
         "note": (
             "Envelopes are listed under their group. An envelope marked "
             "not_assignable cannot receive money; one marked overspent "
-            "has a negative available."
+            "has a negative available. reserved_for names money already "
+            "promised (a card's or a debt's payment); savings marks money "
+            "being kept, by its Savings or Emergency fund tag."
         ),
         "groups": [{"group": name, "categories": rows} for name, rows in groups.items()],
     }

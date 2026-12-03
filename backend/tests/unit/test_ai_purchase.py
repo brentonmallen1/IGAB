@@ -174,9 +174,15 @@ class TestWhatCouldPay:
         out = impact("249", candidates=BUDGET)
         assert [r["envelope"] for r in out["could_pay"]] == [
             "Jane / Fun Money",
-            "Bills / Rent",
             "Everyday / Electronics",
+            "Bills / Rent",
         ]
+
+    def test_the_closest_fit_first_so_big_funds_never_crowd_out_the_one_that_fits(self):
+        """Fullest first kept eight $900 funds and dropped Electronics."""
+        funds = [env("Annual", f"Fund {i}", "900") for i in range(9)]
+        out = impact("249", candidates=[*funds, env("Everyday", "Electronics", "310")])
+        assert out["could_pay"][0]["envelope"] == "Everyday / Electronics"
 
     def test_each_with_what_it_would_have_left(self):
         rows = {r["envelope"]: r for r in impact("249", candidates=BUDGET)["could_pay"]}
@@ -200,9 +206,11 @@ class TestWhatCouldPay:
         assert "Everyday / Electronics" not in rows
         assert "Jane / Fun Money" in rows
 
-    def test_an_overspent_envelope_is_never_offered(self):
-        rows = [r["envelope"] for r in impact("1", candidates=BUDGET)["could_pay"]]
+    def test_an_overspent_envelope_is_not_offered_unless_it_is_their_own(self):
+        rows = [r["envelope"] for r in impact("0.01", candidates=BUDGET)["could_pay"]]
         assert "Everyday / Dining Out" not in rows
+        own_and_over = [env("Jane", "Fun Money", "-5", own=True)]
+        assert impact("1", candidates=own_and_over)["could_pay"][0]["available_after"] == -6.0
 
     def test_the_envelope_already_named_is_not_offered_again(self):
         out = impact(
@@ -229,13 +237,13 @@ class TestASplit:
             "takes_all_of_it": 180.0,
             "rest": 69.0,
             "rest_from": [
-                {"envelope": "Bills / Rent", "available": 1200.0, "available_after": 1131.0},
+                {"envelope": "Everyday / Groceries", "available": 187.2, "available_after": 118.2},
                 {
                     "envelope": "Everyday / Electronics",
                     "available": 310.0,
                     "available_after": 241.0,
                 },
-                {"envelope": "Everyday / Groceries", "available": 187.2, "available_after": 118.2},
+                {"envelope": "Bills / Rent", "available": 1200.0, "available_after": 1131.0},
             ],
         }
         # $40 unassigned cannot make up $69.
@@ -326,6 +334,33 @@ class TestSpendable:
 
         own = {c["name"]: c["own"] for c in spendable(self.GRID, "Jane Doe")}
         assert own == {"Fun Money": True, "Electronics": False}
+
+    def test_tagged_savings_is_not_offered(self):
+        from igab.ai.tools.wish_handlers import spendable
+
+        camera = {"category": "Camera", "available": 500.0, "savings": True}
+        grid = {"groups": [{"group": "Everyday", "categories": [camera]}]}
+        assert spendable(grid, None) == []
+
+    def test_their_own_stays_even_with_a_job(self):
+        """A subscription out of Jane's Fun Money, or a name like "Fun Fund",
+        does not hide the first place she looks."""
+        from igab.ai.tools.wish_handlers import spendable
+
+        grid = {
+            "groups": [
+                {
+                    "group": "Jane",
+                    "categories": [
+                        {"category": "Fun Money", "available": 180.0},
+                        {"category": "Fun Fund", "available": 40.0},
+                    ],
+                }
+            ]
+        }
+        kept = spendable(grid, "Jane Doe", frozenset({"Jane / Fun Money"}))
+        assert [c["name"] for c in kept] == ["Fun Money", "Fun Fund"]
+        assert spendable(grid, None, frozenset({"Jane / Fun Money"})) == []
 
     def test_nobody_s_own_when_nobody_is_asking(self):
         from igab.ai.tools.wish_handlers import spendable

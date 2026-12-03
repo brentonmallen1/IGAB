@@ -154,28 +154,40 @@ def spendable(
     and whether each is the asker's own (`people.owns`, the rule the
     snapshot's own_envelopes uses).
 
-    Never income, a card's or a debt's payment (`reserved_for`), or an
-    envelope in ``set_aside`` ("Group / Name"): one saving toward a balance or
-    paying a scheduled bill. Told only that an envelope could pay, a small
-    model offered the emergency fund and the electric bill for a pair of
-    headphones, whatever it was told about choosing. Any of them can still be
-    named, and is then weighed like any other.
+    Never income or a card's or a debt's payment (`reserved_for`). Nor,
+    unless it is the asker's own, money with another job: tagged savings, an
+    envelope in ``set_aside`` ("Group / Name": saving toward a balance or
+    paying a scheduled bill), or one whose name marks money being kept. Told
+    only that an envelope could pay, a small model offered the emergency fund
+    and the electric bill for a pair of headphones, whatever it was told
+    about choosing. Their own stays: "my fun money" is where a person looks
+    first, even when a subscription comes out of it. Any envelope can still
+    be named, and is then weighed like any other.
     """
-    return [
-        {
-            "name": row["category"],
-            "group": group["group"],
-            "available": row["available"],
-            "own": bool(asker) and owns(asker or "", row["category"], group["group"]),
-        }
+
+    def has_a_job(row: dict[str, Any], group: str) -> bool:
+        return (
+            bool(row.get("savings"))
+            or f"{group} / {row['category']}" in set_aside
+            or _kept(row["category"], group)
+        )
+
+    rows = [
+        (row, group["group"])
         for group in grid["groups"]
         for row in group["categories"]
         if row.get("available") is not None
         and not row.get("not_assignable")
         and not row.get("reserved_for")
-        and f"{group['group']} / {row['category']}" not in set_aside
-        and not _kept(row["category"], group["group"])
     ]
+    out = []
+    for row, group in rows:
+        own = bool(asker) and owns(asker or "", row["category"], group)
+        if own or not has_a_job(row, group):
+            out.append(
+                {"name": row["category"], "group": group, "available": row["available"], "own": own}
+            )
+    return out
 
 
 async def set_aside(ctx: ToolContext, known: list[rules.Envelope]) -> frozenset[str]:

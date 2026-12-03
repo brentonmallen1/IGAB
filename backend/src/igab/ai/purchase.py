@@ -69,8 +69,10 @@ def could_pay(
 
     The asker's own envelopes first, whether or not they cover it — "my fun
     money" is the first place a person looks, and that it falls short is the
-    fact they need. Then every other envelope that could pay in full, the
-    fullest first. Which of those fits the purchase is the model's to judge
+    fact they need. Then the other envelopes that could pay in full, the
+    closest fit first: the smallest balance that covers it. Fullest first
+    kept eight $900 sinking funds and dropped the $310 Electronics envelope
+    a $249 pair of headphones was for. Which of those fits the purchase is the model's to judge
     (Electronics for headphones, never the mortgage); the arithmetic is not.
     ``besides`` leaves out the envelope already named.
     """
@@ -78,7 +80,7 @@ def could_pay(
     own = [c for c in rows if c.get("own")][:OWN_OFFERED]
     others = sorted(
         (c for c in rows if not c.get("own") and _cents(c["available"]) >= amount),
-        key=lambda c: (-_cents(c["available"]), _label(c)),
+        key=lambda c: (_cents(c["available"]), _label(c)),
     )[:OTHERS_OFFERED]
     return [_row(c, amount) for c in own + others]
 
@@ -92,7 +94,7 @@ def split(
     """Take what ``base`` has and the rest from somewhere that can spare it.
 
     None when ``base`` covers it or has nothing to give. The rest is offered
-    from the other envelopes that hold enough, fullest first, and from Ready
+    from the other envelopes that hold enough, closest fit first, and from Ready
     to Assign when it does.
     """
     has = _cents(base["available"])
@@ -101,7 +103,7 @@ def split(
     rest = amount - has
     tops = sorted(
         (c for c in candidates if _label(c) != _label(base) and _cents(c["available"]) >= rest),
-        key=lambda c: (-_cents(c["available"]), _label(c)),
+        key=lambda c: (_cents(c["available"]), _label(c)),
     )[:TOPUPS_OFFERED]
     out: dict[str, Any] = {
         "first": _label(base),
