@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from igab.ai import actions as action_rules
 from igab.ai import coach as coach_rules
 from igab.ai import memory as memory_rules
+from igab.ai import voice as voice_rules
 from igab.ai import web as web_rules
 from igab.ai.context_window import CONTEXT_FLOOR
 from igab.api.route import CommitRoute
@@ -36,6 +37,7 @@ EDITABLE_KEYS = {
     memory_rules.SETTING_ENABLED,
     coach_rules.SETTING_ENABLED,
     coach_rules.SETTING_ON_LINKS,
+    voice_rules.SETTING_DEFAULT,
     web_rules.SETTING_ENABLED,
     web_rules.SETTING_PROXY_ENABLED,
     web_rules.SETTING_PROXY_HOST,
@@ -108,6 +110,7 @@ _CHOICES: dict[str, tuple[str, ...]] = {
     memory_rules.SETTING_ENABLED: _ON_OFF,
     coach_rules.SETTING_ENABLED: _ON_OFF,
     coach_rules.SETTING_ON_LINKS: _ON_OFF,
+    voice_rules.SETTING_DEFAULT: voice_rules.VOICES,
     web_rules.SETTING_ENABLED: _ON_OFF,
     web_rules.SETTING_PROXY_ENABLED: _ON_OFF,
     web_rules.SETTING_BROWSER_ENABLED: _ON_OFF,

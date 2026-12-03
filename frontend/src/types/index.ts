@@ -12,6 +12,12 @@ export interface User {
   /** Every tone there is, kindest first. Served, so the page lists no tones
    *  of its own. */
   coach_tones: string[]
+  /** How the assistant sounds to them: their own pick, else the household's
+   *  (`ai/voice.py`). Every voice there is, served, in order. */
+  assistant_voice: string
+  assistant_voices: string[]
+  /** Whether assistant_voice is their own pick or the household's. */
+  assistant_voice_is_own: boolean
 }
 
 export type NumberFormat = 'comma_dot' | 'dot_comma' | 'space_comma'

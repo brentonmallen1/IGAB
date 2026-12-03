@@ -2,11 +2,13 @@ import { useState } from 'react'
 import toast from 'react-hot-toast'
 import { useCurrentUser, useUpdateMe } from '../../api/auth'
 import { apiErrorMessage } from '../../api/client'
-import { COACH_PROMISE, toneWording } from './coachTones'
+import type { MeChange } from '../../api/auth'
+import { AssistantVoicePicker } from './AssistantVoicePicker'
 
 /**
- * What is one's own to change: the name one goes by, and how direct the
- * assistant is when a purchase is being weighed.
+ * What is one's own to change: the name one goes by, and how the
+ * assistant talks to them — its personality, and how direct it is when a
+ * purchase is being weighed.
  *
  * For everyone, not only an admin. The name is what the assistant calls a
  * person and how it tells whose envelopes are whose, so each person has to be
@@ -21,7 +23,7 @@ export function MyAccountSettings() {
   const [nameDraft, setNameDraft] = useState<string | null>(null)
   const name = nameDraft ?? me?.display_name ?? ''
 
-  async function save(change: { display_name?: string; coach_tone?: string }) {
+  async function save(change: MeChange) {
     try {
       await update.mutateAsync(change)
       // Picking a tone must not throw away a name still being typed.
@@ -32,7 +34,6 @@ export function MyAccountSettings() {
   }
 
   if (!me) return null
-  const tone = toneWording(me.coach_tone)
 
   return (
     <>
@@ -67,29 +68,11 @@ export function MyAccountSettings() {
         </div>
       </div>
 
-      <div className="settings-row">
-        <div>
-          <label className="settings-row__label" htmlFor="my-coach-tone">
-            When you are weighing a purchase
-          </label>
-          <div className="settings-row__desc">
-            {tone.desc} {COACH_PROMISE}
-          </div>
-        </div>
-        <select
-          id="my-coach-tone"
-          className="settings-select"
-          value={me.coach_tone}
-          disabled={update.isPending}
-          onChange={(e) => void save({ coach_tone: e.target.value })}
-        >
-          {me.coach_tones.map((t) => (
-            <option key={t} value={t}>
-              {toneWording(t).label}
-            </option>
-          ))}
-        </select>
-      </div>
+      <AssistantVoicePicker
+        me={me}
+        saving={update.isPending}
+        onSave={(change) => void save(change)}
+      />
     </>
   )
 }
