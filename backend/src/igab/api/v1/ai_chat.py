@@ -351,8 +351,8 @@ async def _system_prompt(
     # Told of the link reader only on a turn that has one: see `reader_for`.
     reader = await reader_for(ai.settings, asker.said)
     links = "\n\n" + web_rules.render_web() if reader else ""
-    body = system + ("\n\n" + allowed if allowed else "") + coach + links
-    return body + "\n\n" + voice, modes, remembers, reader
+    prompt = system + ("\n\n" + allowed if allowed else "") + coach + links
+    return prompt + "\n\n" + voice, modes, remembers, reader
 
 
 async def _add_memory(
