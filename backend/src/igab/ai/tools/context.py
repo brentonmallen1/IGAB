@@ -21,6 +21,7 @@ if TYPE_CHECKING:
     from igab.repositories.category_repo import CategoryRepository
     from igab.repositories.payee_repo import PayeeRepository
     from igab.repositories.scheduled_transaction_repo import ScheduledTransactionRepository
+    from igab.repositories.target_repo import TargetRepository
     from igab.repositories.transaction_repo import TransactionRepository
     from igab.services.ai_actions import ActionService
     from igab.services.ai_memory import MemoryService
@@ -50,6 +51,7 @@ class ToolContext:
     liabilities: "LiabilityService"
     scheduled: "ScheduledTransactionRepository"
     wishlist: "WishlistService"
+    targets: "TargetRepository"
     #: How large one result may be before it is summarized, sized from the
     #: context window this turn was given.
     result_max_chars: int = TOOL_RESULT_MAX_CHARS
@@ -65,6 +67,10 @@ class ToolContext:
     #: household allows it and they have pasted one. None everywhere else,
     #: the MCP endpoint included.
     web: "WebReader | None" = None
+    #: Who is asking, by the name the chat calls them, for a chat turn. Which
+    #: envelopes are "my own" follows from it (`people.owns`). None on the
+    #: MCP endpoint, which speaks for nobody in particular.
+    asker: str | None = None
 
 
 async def build_tool_context(session, budget_id: uuid.UUID, today: date) -> ToolContext:
@@ -87,6 +93,7 @@ async def build_tool_context(session, budget_id: uuid.UUID, today: date) -> Tool
     from igab.repositories.liability_repo import LiabilityRepository
     from igab.repositories.payee_repo import PayeeRepository
     from igab.repositories.scheduled_transaction_repo import ScheduledTransactionRepository
+    from igab.repositories.target_repo import TargetRepository
     from igab.repositories.transaction_repo import TransactionRepository
     from igab.services.budget_service_factory import budget_service_for
     from igab.services.liability_service import LiabilityService
@@ -116,4 +123,5 @@ async def build_tool_context(session, budget_id: uuid.UUID, today: date) -> Tool
         # On the same budget service, so a wish's reach is worked out from
         # the balances the month lookup returns.
         wishlist=WishlistService(session, budget_service=budgets),
+        targets=TargetRepository(session),
     )
