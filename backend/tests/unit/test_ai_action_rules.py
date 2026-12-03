@@ -110,6 +110,20 @@ class TestNamingAnEnvelope:
         spaced = spelled.replace("/ ", " / ").replace("sam/", "sam /")
         assert rules.resolve_envelope(spaced, ENVELOPES).id == "f2"
 
+    def test_a_write_still_needs_the_name_but_is_offered_it_whole(self):
+        """Moving money never guesses: "jane's fun" is refused, with the
+        envelope it would have meant named exactly, to try again with."""
+        with pytest.raises(NotAnEnvelope, match="Did you mean: Jane / Fun Money"):
+            rules.resolve_envelope("jane's fun", ENVELOPES)
+
+    def test_reading_figures_takes_the_one_envelope_the_words_name(self):
+        assert rules.guess_envelope("jane's fun", ENVELOPES).id == "f1"
+        assert rules.guess_envelope("Sam fun", ENVELOPES).id == "f2"
+
+    def test_reading_figures_still_refuses_when_several_fit(self):
+        with pytest.raises(NotAnEnvelope, match="Jane / Fun Money, Sam / Fun Money"):
+            rules.guess_envelope("fun", ENVELOPES)
+
     def test_nothing_named(self):
         with pytest.raises(NotAnEnvelope):
             rules.resolve_envelope("   ", ENVELOPES)

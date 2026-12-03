@@ -535,11 +535,18 @@ def _number(value: Any) -> float | None:
 
 
 async def _resolve_category(ctx: ToolContext, name: str):
-    """Name to id, through the matcher the receipt path already uses."""
-    from igab.services.category_matching import match_category
+    """Name to id, through the matcher the receipt path already uses, then by
+    word, as a person names an envelope in conversation."""
+    from igab.services.category_matching import match_by_words, match_category
 
     pairs = await ctx.categories.get_all_with_group_names(ctx.budget_id)
-    index = match_category(name, [(cat.name, group) for cat, group in pairs])
+    candidates = [(cat.name, group) for cat, group in pairs]
+    index = match_category(name, candidates)
+    if index is None:
+        # Named as a person says it, by group and a word ("jane's fun"):
+        # taken when only one envelope fits.
+        hits = match_by_words(name, candidates)
+        index = hits[0] if len(hits) == 1 else None
     return pairs[index][0].id if index is not None else None
 
 

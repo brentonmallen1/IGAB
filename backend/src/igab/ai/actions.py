@@ -17,6 +17,7 @@ ask the server to, and the server answers according to `decide`.
 """
 
 import re
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
@@ -25,6 +26,7 @@ from typing import Any, Literal, get_args
 
 from igab.domain.drains import TBA_LABEL
 from igab.domain.money import quantize_cents
+from igab.services.category_matching import match_by_words
 
 #: The kinds of change, in the order settings lists them.
 KINDS = ("move_money", "set_assigned", "cover_overspending", "add_wish")
@@ -165,11 +167,41 @@ def resolve_envelope(name: str, envelopes: Sequence[Envelope]) -> Envelope:
     for e in envelopes:
         if wanted in (norm(f"{e.group} / {e.name}"), norm(f"{e.name} ({e.group})")):
             return e
-    close = [e.name for e in envelopes if wanted in norm(e.name) or norm(e.name) in wanted]
-    hint = f" Did you mean: {', '.join(sorted(set(close))[:5])}?" if close else ""
+    close = [e for e in envelopes if wanted in norm(e.name) or norm(e.name) in wanted]
+    # Also those named by group and a word ("jane's fun"). Each offered as it
+    # must be written to be accepted: with its group when two share a name.
+    close += by_words(name, envelopes)
+    shared = Counter(norm(e.name) for e in envelopes)
+
+    def exact_name(e: Envelope) -> str:
+        return f"{e.group} / {e.name}" if shared[norm(e.name)] > 1 else e.name
+
+    offered = sorted({exact_name(e) for e in close})
+    hint = f" Did you mean: {', '.join(offered[:5])}?" if offered else ""
     raise NotAnEnvelope(
         f"There is no envelope called exactly {name!r}.{hint} Use the exact name from a lookup."
     )
+
+
+def by_words(name: str, envelopes: Sequence[Envelope]) -> list[Envelope]:
+    """The envelopes every word of ``name`` names, by group or name
+    (`category_matching.match_by_words`)."""
+    hits = match_by_words(name, [(e.name, e.group) for e in envelopes])
+    return [envelopes[i] for i in hits]
+
+
+def guess_envelope(name: str, envelopes: Sequence[Envelope]) -> Envelope:
+    """For reading figures, not moving money: the exact envelope, or else
+    the one envelope every word names. A lookup may guess where a write may
+    not; the answer says which envelope it took. Several, or none, is
+    refused as `resolve_envelope` refuses it, with the candidates."""
+    try:
+        return resolve_envelope(name, envelopes)
+    except NotAnEnvelope:
+        hits = by_words(name, envelopes)
+        if len(hits) == 1:
+            return hits[0]
+        raise
 
 
 def parse_amount(value: Any, *, allow_zero: bool = False) -> Decimal:

@@ -241,9 +241,36 @@ class TestWhatAPurchaseWouldDo:
         assert told["envelope"]["would_overspend"] is True
         assert told["envelope"]["short_by"] == 30.0
 
-    async def test_an_envelope_it_cannot_place_is_an_error_not_a_guess(self, db_session, budget):
-        told = await _run(db_session, budget, "purchase_impact", {"amount": 60, "envelope": "Fun"})
-        assert "Did you mean: Fun Money" in told["error"]
+    @pytest.mark.parametrize("said", ["Fun", "everyday fun", "my fun money envelope"])
+    async def test_an_envelope_named_in_a_person_s_own_words(self, db_session, budget, said):
+        """How it is said in a chat — by its group, by a word of its name.
+        Taken when only one envelope fits, and the answer says which."""
+        told = await _run(db_session, budget, "purchase_impact", {"amount": 60, "envelope": said})
+        assert told["envelope"]["name"] == "Fun Money"
+        assert told["envelope_understood_as"] == "Everyday / Fun Money"
+
+    async def test_by_whose_group_it_is_in(self, db_session, budget):
+        """ "jane's fun" is Fun Money in Jane's group, not the other one."""
+        mine = await create_category_group(db_session, budget, "Jane")
+        await create_category(db_session, budget, mine, "Fun Money")
+        await db_session.flush()
+        told = await _run(
+            db_session, budget, "purchase_impact", {"amount": 10, "envelope": "jane's fun"}
+        )
+        assert told["envelope_understood_as"] == "Jane / Fun Money"
+
+    async def test_two_that_fit_is_an_error_not_a_guess(self, db_session, budget):
+        other = await create_category_group(db_session, budget, "Sam")
+        await create_category(db_session, budget, other, "Fun Money")
+        await db_session.flush()
+        told = await _run(db_session, budget, "purchase_impact", {"amount": 60, "envelope": "fun"})
+        assert "Everyday / Fun Money, Sam / Fun Money" in told["error"]
+
+    async def test_one_nothing_fits_is_an_error(self, db_session, budget):
+        told = await _run(
+            db_session, budget, "purchase_impact", {"amount": 60, "envelope": "pet food"}
+        )
+        assert "no envelope called exactly" in told["error"]
 
     @pytest.mark.parametrize("amount", [0, -5, "lots"])
     async def test_an_amount_that_is_not_one(self, db_session, budget, amount):

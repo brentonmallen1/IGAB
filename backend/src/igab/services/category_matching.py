@@ -94,6 +94,48 @@ def match_category(raw: str | None, candidates: Sequence[Candidate]) -> int | No
     return None
 
 
+# Said around an envelope's name but not part of it: "my fun envelope".
+_FILLER = frozenset({"a", "an", "the", "my", "our", "envelope", "category", "for"})
+_WORD_RE = re.compile(r"[^\w]+")
+
+
+def _words(text: str) -> list[str]:
+    """The words of a name or of what someone said, for matching by word:
+    decoration stripped, casefolded, a possessive's "'s" dropped."""
+    folded = normalize_category_name(text).replace("’", "'")
+    folded = re.sub(r"'s\b", "", folded)
+    return [w for w in _WORD_RE.split(folded) if w]
+
+
+def match_by_words(raw: str | None, candidates: Sequence[Candidate]) -> list[int]:
+    """Every candidate that each word said names, by its group or its name.
+
+    How a person names an envelope in conversation: "jane's fun" for Fun
+    Money in the group named for her (Jane), "groc" for Groceries. Every word must
+    begin a word of the envelope's group or name (a trailing "s" may be a
+    possessive without its apostrophe); filler like "my" or "envelope" is
+    ignored. Returns every hit, so a caller decides what more than one means.
+
+    Not a tier of `match_category`, which also files receipts: there a model
+    echoing "Home" must not reach "Home Repair". In a chat the person said
+    it, and the answer names the envelope it was taken to mean.
+    """
+    said = [w for w in _words(raw or "") if w not in _FILLER]
+    if not said:
+        return []
+
+    def names(word: str, own: list[str]) -> bool:
+        stems = (word, word[:-1]) if len(word) > 2 and word.endswith("s") else (word,)
+        return any(o.startswith(stem) for stem in stems for o in own)
+
+    hits = []
+    for i, (name, group) in enumerate(candidates):
+        own = _words(name) + (_words(group) if group else [])
+        if all(names(word, own) for word in said):
+            hits.append(i)
+    return hits
+
+
 def canonical_label(index: int, candidates: Sequence[Candidate]) -> str:
     """The unambiguous label for a matched candidate: the real category name,
     group-qualified only when that name repeats across groups. This is what

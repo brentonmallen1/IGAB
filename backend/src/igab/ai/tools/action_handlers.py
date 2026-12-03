@@ -45,6 +45,16 @@ def side(name: Any, known: list[rules.Envelope]) -> rules.Envelope | None:
     return rules.resolve_envelope(str(name), known)
 
 
+def reading_side(name: Any, known: list[rules.Envelope]) -> rules.Envelope | None:
+    """`side` for reading figures: the envelope may be named loosely, by its
+    group and a word of its name, when only one fits (`guess_envelope`)."""
+    if name is None or (isinstance(name, str) and not name.strip()):
+        return None
+    if rules.is_ready_to_assign(str(name)):
+        return None
+    return rules.guess_envelope(str(name), known)
+
+
 def _ids(envelope: rules.Envelope | None, side: str) -> dict[str, Any]:
     return {
         f"{side}_category_id": str(envelope.id) if envelope else None,
