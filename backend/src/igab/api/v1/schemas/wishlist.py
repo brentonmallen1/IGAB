@@ -15,6 +15,7 @@ from igab.guide.wishlist import (
     WISH_NOTES_MAX,
     WISH_URL_MAX,
 )
+from igab.services.page_snapshots import NOTE_MAX
 
 Money = Decimal
 
@@ -151,19 +152,34 @@ class PriceSeen(PricePoint):
 
 
 class PageSnapshotOut(ApiModel):
-    """One reading of a page: what it said, how it was loaded, and whether a
-    picture of it was kept."""
+    """One reading of a wish's price: what its page said, how it was loaded
+    and whether a picture was kept — or, with `source` "hand", a price
+    someone entered, who entered it and where they saw it."""
 
     id: uuid.UUID
-    url: str
-    final_url: str
+    url: str | None
+    final_url: str | None
     title: str | None
     price: Decimal | None
     currency: str | None
-    via: str
+    via: str | None
     source: str
     has_screenshot: bool
     seen_at: datetime
+    #: Where a hand-entered price was seen; null for a page's reading.
+    note: str | None
+    #: Who took the reading or entered the price, when known.
+    user_name: str | None
+
+
+class HandPriceIn(ClientDated):
+    """A price someone saw, entered by hand. The server checks it
+    (`PageSnapshotService.add_by_hand`); the limits here only bound the
+    request."""
+
+    price: Decimal = Field(gt=0, max_digits=19, decimal_places=4)
+    seen_on: date
+    note: str | None = Field(None, max_length=NOTE_MAX)
 
 
 class WishOut(ApiModel):

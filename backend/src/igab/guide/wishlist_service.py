@@ -202,9 +202,11 @@ class WishlistService:
             for i in items
         ]
         # What each wish's page said when someone read it: one query for all.
-        seen = await PageSnapshotService(self.session).by_link(budget_id, [i.url for i in items])
+        seen = await PageSnapshotService(self.session).for_wishes(
+            budget_id, [(i.id, i.url) for i in items]
+        )
         for item, row in zip(items, out_items, strict=True):
-            row["price_seen"] = trail_of(seen, item.url)
+            row["price_seen"] = trail_of(seen.get(item.id, []))
         open_items = [o for o in out_items if o["status"] == "open"]
         history = [o for o in out_items if o["status"] != "open"]
         count, of = still_wanted(wish_inputs, today)

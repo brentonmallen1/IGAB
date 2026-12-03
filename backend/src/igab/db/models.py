@@ -2715,30 +2715,50 @@ class PageSnapshot(Base):
 
     This is the household's own record of what pages said — never anyone
     else's price history, and only as often as someone looked.
+
+    A price someone entered by hand is a reading too (`source` "hand"): it
+    belongs to one wish (`wish_id`) rather than to a link, so a wish with no
+    link can have one, and its link columns are empty. `seen_at` is then the
+    day they chose. Both kinds make one history (`PageSnapshotService.
+    for_wishes`), so the price trail never has two sources to disagree.
     """
 
     __tablename__ = "page_snapshots"
     __table_args__ = (
         Index("ix_page_snapshots_budget_link_seen", "budget_id", "link_key", "seen_at"),
+        Index("ix_page_snapshots_wish", "wish_id"),
+        CheckConstraint(
+            "(source = 'hand' AND wish_id IS NOT NULL AND link_key IS NULL)"
+            " OR (source <> 'hand' AND wish_id IS NULL AND link_key IS NOT NULL"
+            " AND url IS NOT NULL AND final_url IS NOT NULL AND via IS NOT NULL)",
+            name="ck_page_snapshots_hand_or_link",
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=new_uuid)
     budget_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("budgets.id", ondelete="CASCADE"), nullable=False
     )
-    #: The link as it was given, and the same reduced for matching.
-    url: Mapped[str] = mapped_column(Text, nullable=False)
-    link_key: Mapped[str] = mapped_column(Text, nullable=False)
+    #: The wish a hand-entered price belongs to; null for a page's reading.
+    wish_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("wishlist_items.id", ondelete="CASCADE")
+    )
+    #: The link as it was given, and the same reduced for matching. Null for a
+    #: hand-entered price.
+    url: Mapped[str | None] = mapped_column(Text)
+    link_key: Mapped[str | None] = mapped_column(Text)
     #: Where the page ended up, after redirects.
-    final_url: Mapped[str] = mapped_column(Text, nullable=False)
+    final_url: Mapped[str | None] = mapped_column(Text)
     title: Mapped[str | None] = mapped_column(Text)
     #: The price the page stated as data, when it stated one.
     price: Mapped[Decimal | None] = mapped_column(Numeric(19, 4))
     currency: Mapped[str | None] = mapped_column(String(8))
-    #: Which loader brought it: browser | flaresolverr | direct.
-    via: Mapped[str] = mapped_column(String(16), nullable=False)
-    #: What asked: chat | check.
+    #: Which loader brought it: browser | flaresolverr | direct. Null by hand.
+    via: Mapped[str | None] = mapped_column(String(16))
+    #: What asked: chat | check, or hand for a price someone entered.
     source: Mapped[str] = mapped_column(String(16), nullable=False)
+    #: For a hand-entered price: where it was seen ("in store"), if said.
+    note: Mapped[str | None] = mapped_column(Text)
     #: Under ATTACHMENTS_DIR, when a screenshot was kept.
     screenshot_path: Mapped[str | None] = mapped_column(Text)
     #: Who asked. An account, outside the budget graph, as on ai_messages.
