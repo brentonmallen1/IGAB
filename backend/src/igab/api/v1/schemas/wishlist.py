@@ -360,6 +360,9 @@ class WishlistResponse(ApiModel):
     #: How long a wish's "why I'm waiting" may be. Served, like the limit
     #: above, so the form's own check cannot differ from this one.
     max_wait_reason: int
+    #: How long "where it was seen" may be on a price entered by hand
+    #: (`domain.price_seen.NOTE_MAX`), served for the same reason.
+    max_price_note: int
     #: The review cadence's bounds, served for the same reason again: the
     #: settings form refuses what the server would refuse, in its own words.
     min_review_days: int

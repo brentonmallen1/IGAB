@@ -32,7 +32,8 @@ vi.mock('recharts', async (importOriginal) => ({
 }))
 
 import { WishDetailsSheet } from './WishDetailsSheet'
-import { NOTE_MAX } from './wishDetails'
+
+const NOTE_MAX = 120
 
 function wish(over: Partial<Wish> = {}): Wish {
   return {
@@ -82,7 +83,16 @@ function reading(over: Partial<PageReading>): PageReading {
 
 function open(w: Wish = wish(), at?: 'top' | 'history' | 'add') {
   const onEdit = vi.fn()
-  render(<WishDetailsSheet wish={w} projects={[]} at={at} onEdit={onEdit} onClose={vi.fn()} />)
+  render(
+    <WishDetailsSheet
+      wish={w}
+      projects={[]}
+      at={at}
+      maxNote={NOTE_MAX}
+      onEdit={onEdit}
+      onClose={vi.fn()}
+    />
+  )
   return { onEdit, sheet: screen.getByRole('dialog', { name: w.name }) }
 }
 
@@ -153,7 +163,7 @@ describe('WishDetailsSheet', () => {
     expect(within(sheet).getByRole('table')).toHaveTextContent('Dec 1, 2026')
   })
 
-  it('caps "where" at the shared limit', () => {
+  it('caps "where" at the served limit', () => {
     const { sheet } = open()
     expect(within(sheet).getByLabelText('Where (optional)')).toHaveAttribute(
       'maxLength',

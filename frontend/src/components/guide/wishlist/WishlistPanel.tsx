@@ -627,6 +627,7 @@ export function WishlistPanel() {
           projects={data.projects}
           owner={owner}
           at={details.at}
+          maxNote={data.max_price_note}
           onEdit={() => setEditing(detailsWish)}
           onClose={() => setDetails(null)}
         />

@@ -20,8 +20,8 @@ from igab.domain.exceptions import InvariantViolation
 HAND = "hand"
 
 #: Where a hand-entered price was seen ("in store", "a flyer"), at most this
-#: long once trimmed. `shared/wish_prices.json` carries the same number to
-#: the form, and both test suites check it against this one.
+#: long once trimmed. Served with the wishlist as `max_price_note`, so the
+#: form's check and its maxLength are this number.
 NOTE_MAX = 120
 
 

@@ -30,14 +30,7 @@ import { Picture } from './WishPriceSeen'
 import { confirmAsync } from '../../../stores/confirmStore'
 import { hostOf } from '../../../utils/hostOf'
 import { priceText, readingDay, readingSaid, seenDay } from './priceSeenCopy'
-import {
-  NOTE_MAX,
-  canRemove,
-  checkHandPrice,
-  pricePoints,
-  readingFrom,
-  type PricePoint,
-} from './wishDetails'
+import { canRemove, checkHandPrice, pricePoints, readingFrom, type PricePoint } from './wishDetails'
 import { wishRows } from './wishlistTable'
 
 /** Where the sheet opens: at the top, at the price history, or at the form
@@ -50,6 +43,8 @@ interface Props {
   /** Whose it is, in words; left out on a budget of one. */
   owner?: (wish: Wish) => string
   at?: DetailsAt
+  /** The served `max_price_note`: how long "where it was seen" may be. */
+  maxNote: number
   onEdit: () => void
   onClose: () => void
 }
@@ -78,7 +73,7 @@ export function WishDetailsSheet(props: Props) {
   )
 }
 
-function WishDetails({ wish, projects, owner, at = 'top', onEdit }: Props) {
+function WishDetails({ wish, projects, owner, at = 'top', maxNote, onEdit }: Props) {
   const budgetId = useAppStore((s) => s.currentBudgetId) ?? ''
   const fmt = useFormatters()
   const { data: readings, isLoading } = useWishReadings(budgetId, wish.id)
@@ -259,7 +254,7 @@ function WishDetails({ wish, projects, owner, at = 'top', onEdit }: Props) {
         )}
       </section>
 
-      <AddPrice wish={wish} budgetId={budgetId} priceRef={priceRef} />
+      <AddPrice wish={wish} budgetId={budgetId} priceRef={priceRef} maxNote={maxNote} />
     </div>
   )
 }
@@ -327,10 +322,12 @@ function AddPrice({
   wish,
   budgetId,
   priceRef,
+  maxNote,
 }: {
   wish: Wish
   budgetId: string
   priceRef: React.RefObject<HTMLInputElement | null>
+  maxNote: number
 }) {
   const add = useAddWishPrice(budgetId)
   const [price, setPrice] = useState('')
@@ -340,7 +337,7 @@ function AddPrice({
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
-    const checked = checkHandPrice({ price, day, note }, today())
+    const checked = checkHandPrice({ price, day, note }, today(), maxNote)
     if (!checked.ok) {
       setError(checked.error)
       return
@@ -380,7 +377,7 @@ function AddPrice({
           <input
             type="text"
             value={note}
-            maxLength={NOTE_MAX}
+            maxLength={maxNote}
             onChange={(e) => setNote(e.target.value)}
             placeholder="In store, a flyer, another site"
           />

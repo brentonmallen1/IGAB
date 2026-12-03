@@ -218,6 +218,8 @@ export interface Wishlist {
   /** How long a "why I'm waiting" may be. The server's limit, served so the
    *  form never spells its own. */
   max_wait_reason: number
+  /** How long "where it was seen" may be on a hand-entered price. */
+  max_price_note: number
   /** The review cadence's bounds, served so the settings form refuses what
    *  the server would refuse rather than spelling its own 7 and 365. */
   min_review_days: number

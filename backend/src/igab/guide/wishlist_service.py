@@ -29,6 +29,7 @@ from igab.domain.drains import drains_total, shape_drains
 from igab.domain.exceptions import InvariantViolation, NotFoundError
 from igab.domain.money import quantize_cents
 from igab.domain.ordering import merge_reorder, renumber
+from igab.domain.price_seen import NOTE_MAX as PRICE_NOTE_MAX
 from igab.guide.detection import budget_service_from, category_service_from
 from igab.guide.repo import GuideRepository, set_state_recorded
 from igab.guide.service import DEFAULT_PREFS, PREFS_KEY
@@ -156,6 +157,7 @@ class WishlistService:
                 "priority_limit": PRIORITY_LIMIT,
                 "max_cooling_days": MAX_COOLING_DAYS,
                 "max_wait_reason": WAIT_REASON_MAX,
+                "max_price_note": PRICE_NOTE_MAX,
                 "min_review_days": MIN_REVIEW_DAYS,
                 "max_review_days": MAX_REVIEW_DAYS,
                 "drains": None,
@@ -235,6 +237,7 @@ class WishlistService:
             "priority_limit": PRIORITY_LIMIT,
             "max_cooling_days": MAX_COOLING_DAYS,
             "max_wait_reason": WAIT_REASON_MAX,
+            "max_price_note": PRICE_NOTE_MAX,
             "min_review_days": MIN_REVIEW_DAYS,
             "max_review_days": MAX_REVIEW_DAYS,
             "drains": drains,

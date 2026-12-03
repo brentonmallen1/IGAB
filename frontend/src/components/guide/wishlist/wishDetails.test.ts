@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { PageReading } from '../../../api/wishlist'
-import shared from '../../../../../shared/wish_prices.json'
-import { NOTE_MAX, canRemove, checkHandPrice, pricePoints, readingFrom } from './wishDetails'
+import { canRemove, checkHandPrice, pricePoints, readingFrom } from './wishDetails'
+
+/** The served `max_price_note`. */
+const NOTE_MAX = 120
 import { WISH_COLUMNS, offeredColumns, shownColumns, toggleColumn } from './wishlistTable'
 
 function reading(over: Partial<PageReading>): PageReading {
@@ -89,9 +91,9 @@ describe('checkHandPrice', () => {
 
   it('sends a typed price, the day and the trimmed note', () => {
     expect(
-      checkHandPrice({ price: '$1,299.50', day: '2026-12-01', note: ' In store ' }, today)
+      checkHandPrice({ price: '$1,299.50', day: '2026-12-01', note: ' In store ' }, today, NOTE_MAX)
     ).toEqual({ ok: true, body: { price: 1299.5, seen_on: '2026-12-01', note: 'In store' } })
-    expect(checkHandPrice({ price: '20', day: today, note: '  ' }, today)).toEqual({
+    expect(checkHandPrice({ price: '20', day: today, note: '  ' }, today, NOTE_MAX)).toEqual({
       ok: true,
       body: { price: 20, seen_on: today, note: null },
     })
@@ -103,17 +105,24 @@ describe('checkHandPrice', () => {
     ['-5', 'Enter a price above zero'],
     ['abc', 'Enter a price above zero'],
   ])('refuses %j', (price, error) => {
-    expect(checkHandPrice({ price, day: today, note: '' }, today)).toEqual({ ok: false, error })
-  })
-
-  it('reads its note limit from the file the server checks against', () => {
-    expect(NOTE_MAX).toBe(shared.note_max)
+    expect(checkHandPrice({ price, day: today, note: '' }, today, NOTE_MAX)).toEqual({
+      ok: false,
+      error,
+    })
   })
 
   it('measures the note once trimmed, as the server does', () => {
-    const at = checkHandPrice({ price: '5', day: today, note: ` ${'x'.repeat(NOTE_MAX)} ` }, today)
+    const at = checkHandPrice(
+      { price: '5', day: today, note: ` ${'x'.repeat(NOTE_MAX)} ` },
+      today,
+      NOTE_MAX
+    )
     expect(at.ok).toBe(true)
-    const over = checkHandPrice({ price: '5', day: today, note: 'x'.repeat(NOTE_MAX + 1) }, today)
+    const over = checkHandPrice(
+      { price: '5', day: today, note: 'x'.repeat(NOTE_MAX + 1) },
+      today,
+      NOTE_MAX
+    )
     expect(over).toEqual({
       ok: false,
       error: `Where it was seen can be at most ${NOTE_MAX} characters`,
@@ -121,8 +130,10 @@ describe('checkHandPrice', () => {
   })
 
   it('refuses a day still to come, and no day at all', () => {
-    expect(checkHandPrice({ price: '5', day: '2026-12-04', note: '' }, today).ok).toBe(false)
-    expect(checkHandPrice({ price: '5', day: '', note: '' }, today).ok).toBe(false)
+    expect(checkHandPrice({ price: '5', day: '2026-12-04', note: '' }, today, NOTE_MAX).ok).toBe(
+      false
+    )
+    expect(checkHandPrice({ price: '5', day: '', note: '' }, today, NOTE_MAX).ok).toBe(false)
   })
 })
 

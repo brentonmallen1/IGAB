@@ -1,11 +1,9 @@
-"""The rules for a price entered by hand (`domain.price_seen`), how the chat
-words where a price came from, and the one limit the form shares."""
+"""The rules for a price entered by hand (`domain.price_seen`), and how
+the chat words where a price came from."""
 
-import json
 import uuid
 from datetime import UTC, date, datetime
 from decimal import Decimal
-from pathlib import Path
 
 import pytest
 
@@ -16,13 +14,6 @@ from igab.utils.clock import client_day, today_utc
 
 TODAY = date(2026, 12, 3)
 NOW = datetime(2026, 12, 3, 18, 30, tzinfo=UTC)
-
-
-def test_the_form_reads_the_same_note_limit():
-    shared = json.loads(
-        (Path(__file__).resolve().parents[3] / "shared" / "wish_prices.json").read_text()
-    )
-    assert shared["note_max"] == NOTE_MAX
 
 
 class TestCheck:

@@ -1,12 +1,6 @@
 import type { HandPriceIn, PageReading } from '../../../api/wishlist'
 import { parseAmountInput } from '../../../utils/money'
-import shared from '../../../../../shared/wish_prices.json'
 import { HAND_SOURCE, VIA_LABEL, readingDay } from './priceSeenCopy'
-
-/** How long "where it was seen" may be, once trimmed. The server's rule
- *  (`domain/price_seen.NOTE_MAX`), carried here by the shared file both test
- *  suites check. */
-export const NOTE_MAX: number = shared.note_max
 
 /**
  * A wish's price history as the details sheet shows it: the points to chart,
@@ -72,7 +66,9 @@ export type HandPriceCheck = { ok: true; body: HandPriceIn } | { ok: false; erro
  *  round trip, and never sends a price it could not read. */
 export function checkHandPrice(
   input: { price: string; day: string; note: string },
-  todayIso: string
+  todayIso: string,
+  /** The served `max_price_note`: the server's own limit. */
+  noteMax: number
 ): HandPriceCheck {
   const price = parseAmountInput(input.price)
   if (isNaN(price) || price <= 0) return { ok: false, error: 'Enter a price above zero' }
@@ -81,8 +77,8 @@ export function checkHandPrice(
     return { ok: false, error: "A price can't be entered for a day that hasn't come yet" }
   }
   const note = input.note.trim()
-  if (note.length > NOTE_MAX) {
-    return { ok: false, error: `Where it was seen can be at most ${NOTE_MAX} characters` }
+  if (note.length > noteMax) {
+    return { ok: false, error: `Where it was seen can be at most ${noteMax} characters` }
   }
   return { ok: true, body: { price, seen_on: input.day, note: note || null } }
 }
