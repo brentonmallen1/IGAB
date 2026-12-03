@@ -10,15 +10,16 @@ row is gone for good, so a rollback cannot leave a reading without its
 picture.
 
 A price someone entered by hand is a reading of the wish, not of a link
-(`HAND`): it is never pruned, and only it can be removed. `for_wishes` is
-the one place a wish's history is gathered, both kinds merged.
+(`price_seen.HAND`): it is never pruned, and only it can be removed.
+`for_wishes` is the one place a wish's history is gathered, both kinds
+merged. The rules for one live in `domain/price_seen.py`.
 """
 
 import asyncio
 import logging
 import uuid
 from collections.abc import Sequence
-from datetime import UTC, date, datetime, time
+from datetime import UTC, date, datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
@@ -30,7 +31,7 @@ from igab.ai import web
 from igab.config import settings
 from igab.db.models import PageSnapshot
 from igab.domain.exceptions import InvariantViolation, NotFoundError
-from igab.domain.price_seen import Reading, price_trail
+from igab.domain.price_seen import HAND, Reading, check_hand_price, hand_sort_at, price_trail
 from igab.services.page_loaders import Loaded
 
 log = logging.getLogger(__name__)
@@ -39,10 +40,6 @@ log = logging.getLogger(__name__)
 #: removes every file no receipt points at.
 SNAPSHOT_DIR = "page_snapshots"
 SOURCES = ("chat", "check")
-#: A price someone entered by hand, on one wish.
-HAND = "hand"
-#: Where a hand-entered price was seen ("in store", "a flyer").
-NOTE_MAX = 120
 
 
 def _extension(picture: bytes) -> str:
@@ -67,18 +64,16 @@ def reading(snapshot: PageSnapshot) -> Reading:
         snapshot.currency,
         snapshot.seen_at,
         snapshot.screenshot_path is not None,
+        snapshot.source,
+        snapshot.seen_on,
+        snapshot.note,
+        snapshot.user_id,
     )
 
 
 def trail_of(readings: list[PageSnapshot]) -> dict[str, Any] | None:
     """A wish's price trail from its readings gathered by `for_wishes`."""
     return price_trail([reading(s) for s in readings])
-
-
-def hand_seen_at(day: date) -> datetime:
-    """When a price entered for `day` sorts: midday UTC, which is that same
-    day wherever the household is (UTC-11 to UTC+11)."""
-    return datetime.combine(day, time(12), tzinfo=UTC)
 
 
 class PageSnapshotService:
@@ -201,18 +196,13 @@ class PageSnapshotService:
         currency: str,
         day: date,
         today: date,
+        utc_offset_minutes: int,
         note: str | None,
         user_id: uuid.UUID,
     ) -> PageSnapshot:
-        """A price someone saw, on the day they saw it. Refused for a price
-        that is not above zero, a day still to come, or an over-long note."""
-        if price <= 0:
-            raise InvariantViolation("A price must be more than zero.")
-        if day > today:
-            raise InvariantViolation("A price can't be entered for a day that hasn't come yet.")
-        note = (note or "").strip() or None
-        if note is not None and len(note) > NOTE_MAX:
-            raise InvariantViolation(f"Where it was seen can be at most {NOTE_MAX} characters.")
+        """A price someone saw, on the day they saw it (`check_hand_price`),
+        sorted among the page's readings by that day (`hand_sort_at`)."""
+        note = check_hand_price(price, day, today, note)
         snapshot = PageSnapshot(
             id=uuid.uuid4(),
             budget_id=budget_id,
@@ -222,22 +212,35 @@ class PageSnapshotService:
             source=HAND,
             note=note,
             user_id=user_id,
-            seen_at=hand_seen_at(day),
+            seen_on=day,
+            seen_at=hand_sort_at(day, today, datetime.now(UTC), utc_offset_minutes),
         )
         self.session.add(snapshot)
         await self.session.flush()
         return snapshot
 
     async def remove_by_hand(
-        self, budget_id: uuid.UUID, wish_id: uuid.UUID, snapshot_id: uuid.UUID
+        self,
+        budget_id: uuid.UUID,
+        wish_id: uuid.UUID,
+        wish_url: str | None,
+        snapshot_id: uuid.UUID,
     ) -> None:
-        """Remove a price entered by hand on this wish. A page's reading is
-        the record of what the page said, and is not removed here."""
+        """Remove a price entered by hand on this wish. Anything that is not
+        this wish's — another wish's price, another link's reading — is not
+        found. This wish's page readings are the record of what its page
+        said, and are not removed here."""
         snapshot = await self.get(budget_id, snapshot_id)
+        key = web.link_key(wish_url) if wish_url else None
+        mine = (
+            snapshot.wish_id == wish_id
+            if snapshot.source == HAND
+            else (key is not None and snapshot.link_key == key)
+        )
+        if not mine:
+            raise NotFoundError("Price", str(snapshot_id))
         if snapshot.source != HAND:
             raise InvariantViolation("Only a price entered by hand can be removed.")
-        if snapshot.wish_id != wish_id:
-            raise NotFoundError("Price", str(snapshot_id))
         await self.session.delete(snapshot)
         await self.session.flush()
 

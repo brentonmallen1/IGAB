@@ -1,0 +1,4 @@
+{
+  "_comment": "Prices entered by hand on a wish. backend/src/igab/domain/price_seen.py is the source (NOTE_MAX); the form (components/guide/wishlist/wishDetails.ts) reads this file, and both test suites check it against the source.",
+  "note_max": 120
+}

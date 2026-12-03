@@ -54,7 +54,15 @@ export interface PricePoint {
   snapshot_id: string
   price: number
   currency: string | null
+  /** Where it sorts. For a price entered by hand, show `seen_on`. */
   seen_at: string
+  /** For a price entered by hand: the day chosen, ISO, shown as is. */
+  seen_on: string | null
+  /** chat | check | hand */
+  source: string
+  /** For a price entered by hand: where it was seen. */
+  note: string | null
+  user_id: string | null
   has_screenshot: boolean
 }
 
@@ -83,6 +91,8 @@ export interface PageReading {
   source: string
   has_screenshot: boolean
   seen_at: string
+  /** For a price entered by hand: the day chosen, ISO, shown as is. */
+  seen_on: string | null
   /** Where a hand-entered price was seen ("in store"). */
   note: string | null
   /** Who took the reading or entered the price, when known. */
@@ -489,6 +499,9 @@ export function useAddWishPrice(budgetId: string) {
         .post<PageReading>(`/${budgetId}/wishlist/${wishId}/prices`, {
           ...body,
           client_today: today(),
+          // Minutes east of UTC: a price for an earlier day sorts at the end
+          // of that day here, after the page's readings of it.
+          client_utc_offset: -new Date().getTimezoneOffset(),
         })
         .then((r) => r.data),
     onSuccess: (_, { wishId }) => {

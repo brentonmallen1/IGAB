@@ -889,6 +889,14 @@
   position: sticky;
   right: 0;
   background-color: var(--surface-raised);
+  /* The row's hairline is drawn here too: a collapsed border does not
+     travel with a sticky cell, so the line stopped where the column began. */
+  box-shadow:
+    inset 1px 0 0 var(--edge),
+    inset 0 -1px 0 var(--edge);
+}
+
+.wish-table tbody tr:last-child .wish-table__actions {
   box-shadow: inset 1px 0 0 var(--edge);
 }
 
@@ -930,10 +938,6 @@
 .wish-table__act:disabled {
   opacity: 0.4;
   cursor: default;
-}
-
-.wish-table__act--delete:hover:not(:disabled) {
-  color: var(--color-danger);
 }
 
 @media (hover: none) {
@@ -1031,54 +1035,43 @@
   cursor: default;
 }
 
-.wish-price-history {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-md);
-}
-
-.wish-price-history__table {
+.wish-details__table {
   width: 100%;
   border-collapse: collapse;
   font-size: var(--font-size-sm);
 }
 
-.wish-price-history__table th {
+.wish-details__table th {
   text-align: left;
   font-weight: 500;
   font-size: var(--font-size-xs);
-  color: var(--text-muted);
+  color: var(--text-secondary);
   padding: var(--spacing-xs) var(--spacing-sm);
 }
 
-.wish-price-history__table td {
+.wish-details__table td {
   padding: var(--spacing-xs) var(--spacing-sm);
   border-top: 1px solid var(--edge);
 }
 
-.wish-price-history__table tr[aria-selected="true"] td {
-  background: var(--surface-sunken);
-}
-
-.wish-price-history__picture {
+.wish-details__picture {
   margin: 0;
   border: 1px solid var(--edge-strong);
   border-radius: var(--border-radius-sm);
   overflow: hidden;
-  background: var(--surface-sunken);
 }
 
-.wish-price-history__picture figcaption {
+.wish-details__picture figcaption {
   display: flex;
   justify-content: space-between;
   gap: var(--spacing-sm);
   padding: var(--spacing-xs) var(--spacing-sm);
-  border-bottom: 1px solid var(--edge);
   font-size: var(--font-size-xs);
-  color: var(--text-muted);
+  color: var(--text-secondary);
+  border-bottom: 1px solid var(--edge);
 }
 
-.wish-price-history__picture img {
+.wish-details__picture img {
   display: block;
   width: 100%;
   max-height: 420px;
@@ -1196,5 +1189,21 @@
 
   .wish-details__where {
     grid-column: 1 / -1;
+  }
+}
+
+/* Touch: every small control here reaches the tap floor. */
+@media (hover: none) {
+  .wish-table__columns-button,
+  .wish-table__price,
+  .wish-details__link,
+  .wish-details__remove,
+  .wish-price__link {
+    min-height: var(--tap-min);
+    min-width: var(--tap-min);
+  }
+
+  .wish-table__columns-list label {
+    min-height: var(--tap-min);
   }
 }

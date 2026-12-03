@@ -87,6 +87,19 @@ describe('WishTable actions', () => {
     expect(act.onEdit).toHaveBeenCalled()
   })
 
+  it('closes the Columns menu on Escape and on a press outside it', async () => {
+    render(<WishTable wishes={[desk]} projects={[]} actionsFor={() => actions()} />)
+    const details = screen.getByText('Columns').closest('details')!
+    await userEvent.click(screen.getByText('Columns'))
+    expect(details).toHaveAttribute('open')
+    await userEvent.keyboard('{Escape}')
+    expect(details).not.toHaveAttribute('open')
+    await userEvent.click(screen.getByText('Columns'))
+    expect(details).toHaveAttribute('open')
+    await userEvent.click(screen.getByRole('columnheader', { name: 'Wish' }))
+    expect(details).not.toHaveAttribute('open')
+  })
+
   it('opens the wish from its name, and at the price form from Add a price', async () => {
     const act = actions()
     render(<WishTable wishes={[desk]} projects={[]} actionsFor={() => act} />)

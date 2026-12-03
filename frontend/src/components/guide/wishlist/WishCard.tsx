@@ -113,7 +113,9 @@ export function WishCard({
         </p>
       )}
       {wish.notes && <p className="wish__notes">{wish.notes}</p>}
-      {(wish.url || wish.price_seen) && <WishPriceSeen wish={wish} onOpen={onOpen} />}
+      {/* Every card, link or not: the way into its price history and Add a
+          price, as the table's price cell is. */}
+      <WishPriceSeen wish={wish} onOpen={onOpen} />
 
       {/* Every button names its wish. Read aloud, a page of cards was
           "Done, Prioritize, Edit, Drop, Delete, Done, Prioritize, …" — the

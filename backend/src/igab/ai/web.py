@@ -388,7 +388,8 @@ def read_page(html: str, url: str) -> dict[str, Any]:
 
 NOT_A_PRICE_HISTORY = (
     "It shows the page as it is now. The only earlier prices are the ones this "
-    "household's own readings saw, listed on the wish as price_seen."
+    "household saw itself, listed on the wish as price_seen: its page when "
+    "someone read it, or a price a person entered by hand, with where they saw it."
 )
 
 

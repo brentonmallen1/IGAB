@@ -15,7 +15,6 @@ from igab.guide.wishlist import (
     WISH_NOTES_MAX,
     WISH_URL_MAX,
 )
-from igab.services.page_snapshots import NOTE_MAX
 
 Money = Decimal
 
@@ -139,15 +138,24 @@ class PricePoint(ApiModel):
     price: Decimal
     currency: str | None
     seen_at: datetime
+    #: For a price entered by hand: the day chosen. Show this, not `seen_at`,
+    #: which only says where it sorts.
+    seen_on: date | None
+    #: chat | check for a page's reading, hand for a price someone entered.
+    source: str
+    #: For a price entered by hand: where it was seen.
+    note: str | None
+    user_id: uuid.UUID | None
     has_screenshot: bool
 
 
 class PriceSeen(PricePoint):
-    """The latest price the wish's page stated when someone read it, and the
+    """The latest price seen — a page's or one entered by hand — and the
     last different one before it (`domain.price_seen`)."""
 
     earlier: PricePoint | None
-    #: Times the page was read, priced or not.
+    #: Readings in the wish's history, priced or not: the count its price
+    #: history lists.
     readings: int
 
 
@@ -166,6 +174,8 @@ class PageSnapshotOut(ApiModel):
     source: str
     has_screenshot: bool
     seen_at: datetime
+    #: For a price entered by hand: the day chosen, shown as is.
+    seen_on: date | None
     #: Where a hand-entered price was seen; null for a page's reading.
     note: str | None
     #: Who took the reading or entered the price, when known.
@@ -173,13 +183,16 @@ class PageSnapshotOut(ApiModel):
 
 
 class HandPriceIn(ClientDated):
-    """A price someone saw, entered by hand. The server checks it
-    (`PageSnapshotService.add_by_hand`); the limits here only bound the
-    request."""
+    """A price someone saw, entered by hand. Its rules — above zero, a day
+    that has come, a short note — are `domain.price_seen.check_hand_price`;
+    the bounds here only cap the request's size."""
 
-    price: Decimal = Field(gt=0, max_digits=19, decimal_places=4)
+    price: Decimal = Field(max_digits=19, decimal_places=4)
     seen_on: date
-    note: str | None = Field(None, max_length=NOTE_MAX)
+    note: str | None = Field(None, max_length=2000)
+    #: Minutes east of UTC in the person's timezone, so a price for an
+    #: earlier day sorts at the end of their day (`hand_sort_at`).
+    client_utc_offset: int = Field(0, ge=-14 * 60, le=14 * 60)
 
 
 class WishOut(ApiModel):

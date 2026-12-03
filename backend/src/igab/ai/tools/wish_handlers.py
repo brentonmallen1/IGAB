@@ -17,6 +17,7 @@ from igab.ai.tools.context import ToolContext
 from igab.ai.tools.handlers import _enum, month_grid
 from igab.ai.tools.shape import DEFAULT_ROW_LIMIT, money, with_notes
 from igab.domain.enums import TargetType
+from igab.domain.price_seen import HAND
 from igab.repositories.ai_chat_repo import AIChatRepository
 
 WISH_STATUSES = ("open", "done", "dropped")
@@ -32,9 +33,33 @@ HOUSEHOLD = "household"
 
 
 async def _owners(ctx: ToolContext, rows: list[dict[str, Any]]) -> dict[Any, str]:
-    """What to call each person a wish belongs to, members or not."""
+    """What to call each person a wish belongs to, or who entered one of
+    its prices, members or not."""
     ids = {row["owner_user_id"] for row in rows if row.get("owner_user_id")}
+    for row in rows:
+        seen = row.get("price_seen") or {}
+        for point in (seen, seen.get("earlier") or {}):
+            if point.get("user_id"):
+                ids.add(point["user_id"])
     return await AIChatRepository(ctx.session).names_of(ids)
+
+
+def _price_point(point: dict[str, Any], names: dict[Any, str]) -> dict[str, Any]:
+    """A price seen, as the model reads it: the figure, the day, and where it
+    came from — the wish's page, or a person who saw it and where."""
+    out: dict[str, Any] = {
+        "price": money(point["price"]),
+        "currency": point["currency"],
+        "on": (point.get("seen_on") or point["seen_at"].date()).isoformat(),
+    }
+    if point.get("source") == HAND:
+        who = names.get(point.get("user_id"), "someone in the household")
+        out["from"] = f"entered by hand by {who}"
+        if point.get("note"):
+            out["where"] = point["note"]
+    else:
+        out["from"] = "the wish's page"
+    return out
 
 
 def _wish(row: dict[str, Any], owners: dict[Any, str]) -> dict[str, Any]:
@@ -54,18 +79,11 @@ def _wish(row: dict[str, Any], owners: dict[Any, str]) -> dict[str, Any]:
         out["wait_reason"] = row["wait_reason"]
     seen = row.get("price_seen")
     if seen:
-        # What the household's own readings of its page saw: never a price
-        # history from anywhere else.
-        out["price_seen"] = {
-            "price": money(seen["price"]),
-            "currency": seen["currency"],
-            "on": seen["seen_at"].date().isoformat(),
-        }
+        # What the household itself saw — its page when someone read it, or a
+        # price someone entered — never a price history from anywhere else.
+        out["price_seen"] = _price_point(seen, owners)
         if seen["earlier"]:
-            out["price_seen"]["before"] = {
-                "price": money(seen["earlier"]["price"]),
-                "on": seen["earlier"]["seen_at"].date().isoformat(),
-            }
+            out["price_seen"]["before"] = _price_point(seen["earlier"], owners)
     if row.get("is_priority"):
         out["top_priority"] = True
     reach = row.get("reach")

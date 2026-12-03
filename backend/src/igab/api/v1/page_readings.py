@@ -20,7 +20,7 @@ from igab.guide.wishlist_service import WishlistService
 from igab.services import web_reader
 from igab.services.page_snapshots import PageSnapshotService, media_type
 from igab.services.settings_service import SettingsService
-from igab.utils.clock import recorded_on
+from igab.utils.clock import client_day
 
 router = APIRouter(route_class=CommitRoute)
 
@@ -40,6 +40,7 @@ def _out(snapshot: PageSnapshot, names: dict[uuid.UUID, str] | None = None) -> P
         source=snapshot.source,
         has_screenshot=snapshot.screenshot_path is not None,
         seen_at=snapshot.seen_at,
+        seen_on=snapshot.seen_on,
         note=snapshot.note,
         user_name=(names or {}).get(snapshot.user_id) if snapshot.user_id else None,
     )
@@ -95,14 +96,17 @@ async def add_price(
     """A price someone saw, entered by hand, in the budget's currency."""
     wish = await _wish(service, budget_id, item_id)
     budget = await service.session.get(Budget, budget_id)
+    if budget is None:  # BudgetAccess has already found it
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Budget not found")
     try:
         snapshot = await PageSnapshotService(service.session).add_by_hand(
             budget_id,
             wish.id,
             price=payload.price,
-            currency=budget.currency_code if budget else "USD",
+            currency=budget.currency_code,
             day=payload.seen_on,
-            today=recorded_on(None, payload.client_today),
+            today=client_day(payload.client_today),
+            utc_offset_minutes=payload.client_utc_offset,
             note=payload.note,
             user_id=current_user.id,
         )
@@ -124,9 +128,11 @@ async def remove_price(
     service: WishlistDep,
 ) -> None:
     """Remove a price entered by hand. A page's reading stays."""
-    await _wish(service, budget_id, item_id)
+    wish = await _wish(service, budget_id, item_id)
     try:
-        await PageSnapshotService(service.session).remove_by_hand(budget_id, item_id, snapshot_id)
+        await PageSnapshotService(service.session).remove_by_hand(
+            budget_id, wish.id, wish.url, snapshot_id
+        )
     except NotFoundError as e:
         raise HTTPException(status.HTTP_404_NOT_FOUND, str(e)) from e
     except InvariantViolation as e:

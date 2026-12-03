@@ -4,6 +4,7 @@ import type { LucideIcon } from 'lucide-react'
 import type { Wish, WishlistProject } from '../../../api/wishlist'
 import { useFormatters } from '../../../hooks/useFormatters'
 import { useIsMobile } from '../../../hooks/useMediaQuery'
+import { useOutsideDismiss } from '../../../hooks/useOutsideDismiss'
 import { useGuideStore } from '../../../stores/guideStore'
 import { ContextMenu } from '../../common/ContextMenu/ContextMenu'
 import type { WishActions } from './WishCard'
@@ -160,10 +161,16 @@ function ColumnsMenu({ ownersShown }: { ownersShown: boolean }) {
   const chosen = useGuideStore((s) => s.wishTableColumns)
   const setChosen = useGuideStore((s) => s.setWishTableColumns)
   const [open, setOpen] = useState(false)
+  const menuRef = useRef<HTMLDetailsElement>(null)
+  useOutsideDismiss(open, [menuRef], (by) => {
+    setOpen(false)
+    if (by === 'escape') menuRef.current?.querySelector('summary')?.focus()
+  })
   const shown = new Set(shownColumns(chosen, ownersShown).map((c) => c.id))
   return (
     <div className="wish-table__toolbar">
       <details
+        ref={menuRef}
         className="wish-table__columns"
         open={open}
         onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}

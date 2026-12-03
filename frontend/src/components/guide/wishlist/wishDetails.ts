@@ -1,6 +1,12 @@
 import type { HandPriceIn, PageReading } from '../../../api/wishlist'
 import { parseAmountInput } from '../../../utils/money'
-import { HAND_SOURCE, VIA_LABEL, seenDay } from './priceSeenCopy'
+import shared from '../../../../../shared/wish_prices.json'
+import { HAND_SOURCE, VIA_LABEL, readingDay } from './priceSeenCopy'
+
+/** How long "where it was seen" may be, once trimmed. The server's rule
+ *  (`domain/price_seen.NOTE_MAX`), carried here by the shared file both test
+ *  suites check. */
+export const NOTE_MAX: number = shared.note_max
 
 /**
  * A wish's price history as the details sheet shows it: the points to chart,
@@ -28,11 +34,13 @@ export function pricePoints(readings: PageReading[], budgetCurrency: string): Pr
   return readings
     .filter((r) => r.price !== null && (r.currency === null || r.currency === budgetCurrency))
     .map((r) => {
-      const day = seenDay(r.seen_at)
+      const day = readingDay(r)
       return {
         id: r.id,
         day,
-        t: new Date(r.seen_at).getTime(),
+        // A hand price sits at midday of its own day; a page reading when it
+        // was read.
+        t: r.seen_on ? new Date(`${r.seen_on}T12:00:00`).getTime() : new Date(r.seen_at).getTime(),
         price: r.price as number,
         hand: r.source === HAND_SOURCE,
       }
@@ -73,5 +81,8 @@ export function checkHandPrice(
     return { ok: false, error: "A price can't be entered for a day that hasn't come yet" }
   }
   const note = input.note.trim()
+  if (note.length > NOTE_MAX) {
+    return { ok: false, error: `Where it was seen can be at most ${NOTE_MAX} characters` }
+  }
   return { ok: true, body: { price, seen_on: input.day, note: note || null } }
 }

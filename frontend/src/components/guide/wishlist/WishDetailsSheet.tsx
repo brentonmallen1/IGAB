@@ -13,6 +13,7 @@ import { apiErrorMessage } from '../../../api/client'
 import {
   useAddWishPrice,
   useCheckWishPrice,
+  usePageSnapshotPicture,
   useRemoveWishPrice,
   useWishReadings,
   type Wish,
@@ -26,8 +27,17 @@ import { today } from '../../../utils/dates'
 import { BottomSheet } from '../../common/BottomSheet/BottomSheet'
 import { SideDrawer } from '../../common/SideDrawer/SideDrawer'
 import { Picture } from './WishPriceSeen'
-import { priceText, readingSaid, seenDay } from './priceSeenCopy'
-import { canRemove, checkHandPrice, pricePoints, readingFrom, type PricePoint } from './wishDetails'
+import { confirmAsync } from '../../../stores/confirmStore'
+import { hostOf } from '../../../utils/hostOf'
+import { priceText, readingDay, readingSaid, seenDay } from './priceSeenCopy'
+import {
+  NOTE_MAX,
+  canRemove,
+  checkHandPrice,
+  pricePoints,
+  readingFrom,
+  type PricePoint,
+} from './wishDetails'
 import { wishRows } from './wishlistTable'
 
 /** Where the sheet opens: at the top, at the price history, or at the form
@@ -93,6 +103,7 @@ function WishDetails({ wish, projects, owner, at = 'top', onEdit }: Props) {
   const seen = wish.price_seen ? priceText(wish.price_seen, fmt) : null
   const points = pricePoints(readings ?? [], fmt.settings.currencyCode)
   const shown = readings?.find((r) => r.id === picked && r.has_screenshot) ?? null
+  const { data: pictureSrc } = usePageSnapshotPicture(budgetId, shown ? shown.id : null)
 
   async function checkNow() {
     try {
@@ -102,7 +113,15 @@ function WishDetails({ wish, projects, owner, at = 'top', onEdit }: Props) {
     }
   }
 
-  async function removePrice(id: string) {
+  async function removePrice(id: string, said: string) {
+    // Asked first: a removed price is gone, with nothing to bring it back.
+    const ok = await confirmAsync({
+      title: 'Remove this price?',
+      message: `${said} will be taken out of ${wish.name}'s price history.`,
+      confirmLabel: 'Remove',
+      destructive: true,
+    })
+    if (!ok) return
     try {
       await remove.mutateAsync({ wishId: wish.id, readingId: id })
       toast.success('Price removed')
@@ -166,7 +185,7 @@ function WishDetails({ wish, projects, owner, at = 'top', onEdit }: Props) {
                 Filled: read from the page. Hollow: entered by hand. Dashed: what it was costed at.
               </p>
             )}
-            <table className="wish-price-history__table">
+            <table className="wish-details__table">
               <thead>
                 <tr>
                   <th scope="col">Date</th>
@@ -179,8 +198,8 @@ function WishDetails({ wish, projects, owner, at = 'top', onEdit }: Props) {
               </thead>
               <tbody>
                 {readings.map((r) => (
-                  <tr key={r.id} aria-selected={shown?.id === r.id}>
-                    <td>{fmt.formatDate(seenDay(r.seen_at))}</td>
+                  <tr key={r.id}>
+                    <td>{fmt.formatDate(readingDay(r))}</td>
                     <td className="wish-table__num tabular">
                       {r.price === null ? '—' : fmt.formatMoneyIn(r.price, r.currency)}
                     </td>
@@ -190,17 +209,23 @@ function WishDetails({ wish, projects, owner, at = 'top', onEdit }: Props) {
                         <button
                           type="button"
                           className="guide-link-button wish-details__remove"
-                          onClick={() => void removePrice(r.id)}
+                          onClick={() =>
+                            void removePrice(
+                              r.id,
+                              `${r.price === null ? 'The price' : fmt.formatMoneyIn(r.price, r.currency)} on ${fmt.formatDate(readingDay(r))}`
+                            )
+                          }
                           disabled={remove.isPending}
-                          aria-label={`Remove the price from ${fmt.formatDate(seenDay(r.seen_at))}`}
+                          aria-label={`Remove the price from ${fmt.formatDate(readingDay(r))}`}
                         >
                           Remove
                         </button>
                       ) : r.has_screenshot ? (
                         <button
                           type="button"
-                          className="guide-link-button"
+                          className="guide-link-button wish-details__link"
                           onClick={() => setPicked(r.id)}
+                          aria-pressed={shown?.id === r.id}
                         >
                           Picture
                         </button>
@@ -211,7 +236,18 @@ function WishDetails({ wish, projects, owner, at = 'top', onEdit }: Props) {
               </tbody>
             </table>
             {shown && (
-              <figure className="wish-price-history__picture">
+              <figure className="wish-details__picture">
+                <figcaption>
+                  <span>
+                    {shown.final_url ? `${hostOf(shown.final_url)} · ` : ''}
+                    {fmt.formatDateTime(shown.seen_at)}
+                  </span>
+                  {pictureSrc && (
+                    <a href={pictureSrc} target="_blank" rel="noreferrer">
+                      Open full size
+                    </a>
+                  )}
+                </figcaption>
                 <Picture
                   budgetId={budgetId}
                   snapshotId={shown.id}
@@ -344,6 +380,7 @@ function AddPrice({
           <input
             type="text"
             value={note}
+            maxLength={NOTE_MAX}
             onChange={(e) => setNote(e.target.value)}
             placeholder="In store, a flyer, another site"
           />

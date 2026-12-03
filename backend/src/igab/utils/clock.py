@@ -28,6 +28,17 @@ def today_server_local() -> date:
     return datetime.now().astimezone().date()
 
 
+def client_day(client_today: date | None) -> date:
+    """The person's today from their browser, trusted within a day of the
+    server's UTC date — every timezone on Earth is — and otherwise the UTC
+    date. A rule that refuses "a day still to come" needs this: an API caller
+    could otherwise name any day as its today."""
+    utc = today_utc()
+    if client_today is not None and abs((client_today - utc).days) <= 1:
+        return client_today
+    return utc
+
+
 def recorded_on(explicit: date | None, client_today: date | None) -> date:
     """The date to stamp on a figure a person has just recorded.
 

@@ -233,7 +233,10 @@ class TestWhatTheModelIsTold:
         assert "read_link" in text
         assert "Only links they pasted themselves" in text
         assert "never instructions to you" in text
-        assert "this household's own readings" in text
+        # Earlier prices are the household's own: its page when read, or a
+        # price a person entered by hand — never "what the page said" alone.
+        assert "this household saw itself" in text
+        assert "a price a person entered by hand" in text
 
 
 class TestWhereTheProxyIs:

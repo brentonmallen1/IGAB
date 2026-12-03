@@ -14,15 +14,22 @@ interface Fmt {
   formatDate: (day: string) => string
 }
 
-/** The day a reading was taken, in the viewer's own calendar. */
+/** The day a page was read, in the viewer's own calendar. */
 export function seenDay(instant: string): string {
   return toISODate(new Date(instant))
+}
+
+/** The day to show for any reading: the day chosen for a price entered by
+ *  hand, as is, or the viewer's day of a page's reading. Never the hand
+ *  price's sort instant, which is no one's calendar day. */
+export function readingDay(r: { seen_at: string; seen_on: string | null }): string {
+  return r.seen_on ?? seenDay(r.seen_at)
 }
 
 export function priceText(seen: PriceSeen, fmt: Fmt): { price: string; on: string } {
   return {
     price: fmt.formatMoneyIn(seen.price, seen.currency),
-    on: fmt.formatDate(seenDay(seen.seen_at)),
+    on: fmt.formatDate(readingDay(seen)),
   }
 }
 
@@ -40,7 +47,7 @@ export function changeText(seen: PriceSeen, fmt: Fmt): string | null {
           ? 'Up'
           : 'Changed'
   return `${way} from ${fmt.formatMoneyIn(before.price, before.currency)} on ${fmt.formatDate(
-    seenDay(before.seen_at)
+    readingDay(before)
   )}`
 }
 
@@ -58,12 +65,6 @@ export const VIA_LABEL: Record<string, string> = {
 
 /** A price someone entered by hand (`page_snapshots.source`). */
 export const HAND_SOURCE = 'hand'
-
-export const SOURCE_LABEL: Record<string, string> = {
-  chat: 'Chat',
-  check: 'Check now',
-  [HAND_SOURCE]: 'Entered by hand',
-}
 
 /** What one fresh reading found, for a toast. */
 export function readingSaid(

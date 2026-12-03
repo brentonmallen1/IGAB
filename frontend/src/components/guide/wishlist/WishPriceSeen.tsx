@@ -68,13 +68,27 @@ export function WishPriceSeen({ wish, onOpen }: { wish: Wish; onOpen: (at?: Deta
             </div>
             <div className="wish-price__muted">
               {change && <>{change} · </>}
-              <button type="button" className="guide-link-button" onClick={() => onOpen('history')}>
-                History ({seen.readings})
+              <button
+                type="button"
+                className="guide-link-button wish-price__link"
+                onClick={() => onOpen('history')}
+              >
+                Price history ({seen.readings})
               </button>
             </div>
           </>
         ) : (
-          <span className="wish-price__muted">No price read from its page yet.</span>
+          <span className="wish-price__muted">
+            {wish.url ? 'No price read from its page yet. ' : 'No price yet. '}
+            <button
+              type="button"
+              className="guide-link-button wish-price__link"
+              onClick={() => onOpen('add')}
+              aria-label={`Add a price for ${wish.name}`}
+            >
+              Add a price
+            </button>
+          </span>
         )}
       </div>
       {wish.url && (

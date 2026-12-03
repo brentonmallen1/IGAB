@@ -2718,9 +2718,10 @@ class PageSnapshot(Base):
 
     A price someone entered by hand is a reading too (`source` "hand"): it
     belongs to one wish (`wish_id`) rather than to a link, so a wish with no
-    link can have one, and its link columns are empty. `seen_at` is then the
-    day they chose. Both kinds make one history (`PageSnapshotService.
-    for_wishes`), so the price trail never has two sources to disagree.
+    link can have one, and its link columns are empty. `seen_on` is the day they chose,
+    and `seen_at` only where it sorts (`page_snapshots.hand_sort_at`). Both
+    kinds make one history (`PageSnapshotService.for_wishes`), so the price
+    trail never has two sources to disagree.
     """
 
     __tablename__ = "page_snapshots"
@@ -2728,9 +2729,11 @@ class PageSnapshot(Base):
         Index("ix_page_snapshots_budget_link_seen", "budget_id", "link_key", "seen_at"),
         Index("ix_page_snapshots_wish", "wish_id"),
         CheckConstraint(
-            "(source = 'hand' AND wish_id IS NOT NULL AND link_key IS NULL)"
+            "(source = 'hand' AND wish_id IS NOT NULL AND link_key IS NULL"
+            " AND seen_on IS NOT NULL)"
             " OR (source <> 'hand' AND wish_id IS NULL AND link_key IS NOT NULL"
-            " AND url IS NOT NULL AND final_url IS NOT NULL AND via IS NOT NULL)",
+            " AND url IS NOT NULL AND final_url IS NOT NULL AND via IS NOT NULL"
+            " AND seen_on IS NULL)",
             name="ck_page_snapshots_hand_or_link",
         ),
     )
@@ -2759,6 +2762,8 @@ class PageSnapshot(Base):
     source: Mapped[str] = mapped_column(String(16), nullable=False)
     #: For a hand-entered price: where it was seen ("in store"), if said.
     note: Mapped[str | None] = mapped_column(Text)
+    #: For a hand-entered price: the day the person chose. Shown as is.
+    seen_on: Mapped[_PyDate | None] = mapped_column(Date)
     #: Under ATTACHMENTS_DIR, when a screenshot was kept.
     screenshot_path: Mapped[str | None] = mapped_column(Text)
     #: Who asked. An account, outside the budget graph, as on ai_messages.

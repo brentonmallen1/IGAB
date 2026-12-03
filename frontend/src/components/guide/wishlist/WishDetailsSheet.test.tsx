@@ -17,6 +17,11 @@ vi.mock('../../../api/wishlist', async (importOriginal) => ({
   useCheckWishPrice: () => check,
   usePageSnapshotPicture: () => ({ data: undefined }),
 }))
+const confirm = vi.hoisted(() => vi.fn())
+vi.mock('../../../stores/confirmStore', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../stores/confirmStore')>()),
+  confirmAsync: (...args: unknown[]) => confirm(...args),
+}))
 const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
 vi.mock('react-hot-toast', () => ({ default: toasts }))
 // A chart measures its box, which jsdom does not have; the sheet's own
@@ -27,6 +32,7 @@ vi.mock('recharts', async (importOriginal) => ({
 }))
 
 import { WishDetailsSheet } from './WishDetailsSheet'
+import { NOTE_MAX } from './wishDetails'
 
 function wish(over: Partial<Wish> = {}): Wish {
   return {
@@ -67,6 +73,7 @@ function reading(over: Partial<PageReading>): PageReading {
     source: 'check',
     has_screenshot: false,
     seen_at: '2026-12-02T12:00:00Z',
+    seen_on: null,
     note: null,
     user_name: null,
     ...over,
@@ -83,6 +90,7 @@ beforeEach(() => {
   useAppStore.setState({ currentBudgetId: 'b1' })
   readings.value = []
   for (const m of [add, remove, check]) m.mutateAsync.mockReset()
+  confirm.mockReset()
   toasts.success.mockReset()
   toasts.error.mockReset()
 })
@@ -111,12 +119,46 @@ describe('WishDetailsSheet', () => {
     expect(within(rows[1]).getByRole('button', { name: /Remove the price/ })).toBeInTheDocument()
   })
 
-  it('removes a hand-entered price', async () => {
-    readings.value = [reading({ id: 'hand', source: 'hand', via: null, user_name: 'Jane' })]
+  it('asks before removing a hand-entered price, and removes it on yes', async () => {
+    readings.value = [
+      reading({ id: 'hand', source: 'hand', via: null, user_name: 'Jane', seen_on: '2026-11-09' }),
+    ]
     remove.mutateAsync.mockResolvedValue(undefined)
+    confirm.mockResolvedValue(true)
     const { sheet } = open()
     await userEvent.click(within(sheet).getByRole('button', { name: /Remove the price/ }))
+    expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ destructive: true }))
     expect(remove.mutateAsync).toHaveBeenCalledWith({ wishId: 'w1', readingId: 'hand' })
+  })
+
+  it('keeps the price when the question is answered no', async () => {
+    readings.value = [reading({ id: 'hand', source: 'hand', via: null, seen_on: '2026-11-09' })]
+    confirm.mockResolvedValue(false)
+    const { sheet } = open()
+    await userEvent.click(within(sheet).getByRole('button', { name: /Remove the price/ }))
+    expect(remove.mutateAsync).not.toHaveBeenCalled()
+  })
+
+  it('shows a hand-entered price on the day chosen', () => {
+    readings.value = [
+      reading({
+        id: 'hand',
+        source: 'hand',
+        via: null,
+        seen_on: '2026-12-01',
+        seen_at: '2026-12-02T07:59:59Z',
+      }),
+    ]
+    const { sheet } = open()
+    expect(within(sheet).getByRole('table')).toHaveTextContent('Dec 1, 2026')
+  })
+
+  it('caps "where" at the shared limit', () => {
+    const { sheet } = open()
+    expect(within(sheet).getByLabelText('Where (optional)')).toHaveAttribute(
+      'maxLength',
+      String(NOTE_MAX)
+    )
   })
 
   it('offers Check the page now only for a wish with a link', () => {

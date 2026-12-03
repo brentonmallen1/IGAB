@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { PageReading } from '../../../api/wishlist'
-import { canRemove, checkHandPrice, pricePoints, readingFrom } from './wishDetails'
+import shared from '../../../../../shared/wish_prices.json'
+import { NOTE_MAX, canRemove, checkHandPrice, pricePoints, readingFrom } from './wishDetails'
 import { WISH_COLUMNS, offeredColumns, shownColumns, toggleColumn } from './wishlistTable'
 
 function reading(over: Partial<PageReading>): PageReading {
@@ -15,6 +16,7 @@ function reading(over: Partial<PageReading>): PageReading {
     source: 'check',
     has_screenshot: false,
     seen_at: '2026-12-02T12:00:00Z',
+    seen_on: null,
     note: null,
     user_name: null,
     ...over,
@@ -22,7 +24,15 @@ function reading(over: Partial<PageReading>): PageReading {
 }
 
 const hand = (over: Partial<PageReading> = {}) =>
-  reading({ source: 'hand', url: null, final_url: null, via: null, user_name: 'Jane', ...over })
+  reading({
+    source: 'hand',
+    url: null,
+    final_url: null,
+    via: null,
+    user_name: 'Jane',
+    seen_on: '2026-11-09',
+    ...over,
+  })
 
 describe('pricePoints', () => {
   it('charts the priced readings oldest first, marking the ones entered by hand', () => {
@@ -38,6 +48,14 @@ describe('pricePoints', () => {
       ['hand', 399, true],
       ['new', 379, false],
     ])
+  })
+
+  it('puts a hand-entered price on the day chosen', () => {
+    const [point] = pricePoints(
+      [hand({ seen_on: '2026-12-01', seen_at: '2026-12-02T07:59:59Z' })],
+      'USD'
+    )
+    expect(point.day).toBe('2026-12-01')
   })
 
   it('leaves out a price in another currency, which one axis cannot hold', () => {
@@ -86,6 +104,20 @@ describe('checkHandPrice', () => {
     ['abc', 'Enter a price above zero'],
   ])('refuses %j', (price, error) => {
     expect(checkHandPrice({ price, day: today, note: '' }, today)).toEqual({ ok: false, error })
+  })
+
+  it('reads its note limit from the file the server checks against', () => {
+    expect(NOTE_MAX).toBe(shared.note_max)
+  })
+
+  it('measures the note once trimmed, as the server does', () => {
+    const at = checkHandPrice({ price: '5', day: today, note: ` ${'x'.repeat(NOTE_MAX)} ` }, today)
+    expect(at.ok).toBe(true)
+    const over = checkHandPrice({ price: '5', day: today, note: 'x'.repeat(NOTE_MAX + 1) }, today)
+    expect(over).toEqual({
+      ok: false,
+      error: `Where it was seen can be at most ${NOTE_MAX} characters`,
+    })
   })
 
   it('refuses a day still to come, and no day at all', () => {
