@@ -321,7 +321,7 @@ function AddPrice({
   }
 
   return (
-    <form className="wish-details__add" onSubmit={(e) => void submit(e)} noValidate>
+    <form className="dialog-form wish-details__add" onSubmit={(e) => void submit(e)} noValidate>
       <h3>Add a price</h3>
       <div className="wish-details__add-fields">
         <label className="dialog-form__field">

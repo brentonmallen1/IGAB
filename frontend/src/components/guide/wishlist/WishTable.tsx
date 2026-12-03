@@ -1,7 +1,9 @@
 import { useRef, useState } from 'react'
 import { Check, Columns3, MoreHorizontal, Pencil, Star, StarOff, Trash2, X } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import type { Wish, WishlistProject } from '../../../api/wishlist'
 import { useFormatters } from '../../../hooks/useFormatters'
+import { useIsMobile } from '../../../hooks/useMediaQuery'
 import { useGuideStore } from '../../../stores/guideStore'
 import { ContextMenu } from '../../common/ContextMenu/ContextMenu'
 import type { WishActions } from './WishCard'
@@ -166,7 +168,7 @@ function ColumnsMenu({ ownersShown }: { ownersShown: boolean }) {
         open={open}
         onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}
       >
-        <summary className="guide-checkup__run guide-checkup__run--secondary">
+        <summary className="wish-table__columns-button">
           <Columns3 size={13} aria-hidden /> Columns
         </summary>
         <fieldset className="wish-table__columns-list">
@@ -200,24 +202,24 @@ function ColumnsMenu({ ownersShown }: { ownersShown: boolean }) {
 
 interface RowAction {
   key: string
-  icon: React.ReactNode
+  icon: LucideIcon
   word: string
   label: string
   title: string
   onClick: () => void
   disabled?: boolean
   className?: string
+  danger?: boolean
 }
 
-/** A row's three everyday actions, worded as the card words them. Drop and
- *  Delete are behind ⋯: they end a wish, and they made the column too wide
- *  to stay in view. */
+/** A row's actions, worded as the card words them: the one list both the
+ *  buttons and the ⋯ menu are drawn from. */
 function rowActions(wish: Wish, act: WishActions): RowAction[] {
   const pinFull = !wish.is_priority && act.priorityFull
   return [
     {
       key: 'done',
-      icon: <Check size={14} />,
+      icon: Check,
       word: 'Done',
       label: `Mark ${wish.name} done`,
       title: wish.cooling ? 'Still cooling off — but it is your call' : 'Bought it, or did it',
@@ -227,7 +229,7 @@ function rowActions(wish: Wish, act: WishActions): RowAction[] {
     },
     {
       key: 'pin',
-      icon: wish.is_priority ? <StarOff size={14} /> : <Star size={14} />,
+      icon: wish.is_priority ? StarOff : Star,
       word: pinFull ? 'Pins full' : wish.is_priority ? 'Unpin' : 'Pin',
       label: `${wish.is_priority ? 'Unpin' : 'Prioritize'} ${wish.name}`,
       title: pinFull
@@ -240,26 +242,47 @@ function rowActions(wish: Wish, act: WishActions): RowAction[] {
     },
     {
       key: 'edit',
-      icon: <Pencil size={14} />,
+      icon: Pencil,
       word: 'Edit',
       label: `Edit ${wish.name}`,
       title: 'Edit',
       onClick: act.onEdit,
     },
+    {
+      key: 'drop',
+      icon: X,
+      word: 'Drop — decided against it',
+      label: `Drop ${wish.name}`,
+      title: 'Decided against it — kept in your history as resisted',
+      onClick: act.onDrop,
+    },
+    {
+      key: 'delete',
+      icon: Trash2,
+      word: 'Delete entirely',
+      label: `Delete ${wish.name}`,
+      title: 'Remove it entirely, including from your history',
+      onClick: act.onDelete,
+      danger: true,
+    },
   ]
 }
 
-const MORE = [
-  { id: 'drop', label: 'Drop — decided against it', icon: X },
-  { id: 'delete', label: 'Delete entirely', icon: Trash2, danger: true },
-]
+/** Shown as buttons on a wide screen. Drop and Delete end a wish and wait
+ *  behind ⋯; on a phone everything does, so the pinned column stays narrow
+ *  enough to leave the wish's name room. */
+const AS_BUTTONS = new Set(['done', 'pin', 'edit'])
 
 function RowActions({ wish, act }: { wish: Wish; act: WishActions }) {
+  const isMobile = useIsMobile()
   const moreRef = useRef<HTMLButtonElement>(null)
   const [menuOpen, setMenuOpen] = useState(false)
+  const all = rowActions(wish, act)
+  const buttons = isMobile ? [] : all.filter((a) => AS_BUTTONS.has(a.key))
+  const inMenu = isMobile ? all : all.filter((a) => !AS_BUTTONS.has(a.key))
   return (
     <>
-      {rowActions(wish, act).map((b) => (
+      {buttons.map((b) => (
         <button
           key={b.key}
           type="button"
@@ -269,7 +292,7 @@ function RowActions({ wish, act }: { wish: Wish; act: WishActions }) {
           aria-label={b.label}
           title={b.title}
         >
-          {b.icon}
+          <b.icon size={14} />
           {/* Words on a touch screen, where a title never shows. */}
           <span className="wish-table__act-word" aria-hidden>
             {b.word}
@@ -279,28 +302,30 @@ function RowActions({ wish, act }: { wish: Wish; act: WishActions }) {
       <button
         ref={moreRef}
         type="button"
-        className="wish-table__act"
+        className="wish-table__act wish-table__act--more"
         onClick={() => setMenuOpen(true)}
         aria-label={`More actions for ${wish.name}`}
         aria-haspopup="menu"
         aria-expanded={menuOpen}
-        title="Drop or delete"
+        title={isMobile ? 'Actions' : 'Drop or delete'}
       >
-        <MoreHorizontal size={14} />
-        <span className="wish-table__act-word" aria-hidden>
-          More
-        </span>
+        <MoreHorizontal size={16} />
       </button>
       {menuOpen && (
         <ContextMenu
-          items={MORE}
+          items={inMenu.map((a) => ({
+            id: a.key,
+            label: a.word,
+            icon: a.icon,
+            disabled: a.disabled,
+            danger: a.danger,
+          }))}
           anchor={moreRef}
           alignRight
           onClose={() => setMenuOpen(false)}
           onSelect={(id) => {
             setMenuOpen(false)
-            if (id === 'drop') act.onDrop()
-            if (id === 'delete') act.onDelete()
+            all.find((a) => a.key === id)?.onClick()
           }}
         />
       )}
