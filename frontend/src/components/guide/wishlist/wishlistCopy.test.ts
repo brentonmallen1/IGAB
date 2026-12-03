@@ -17,6 +17,7 @@ function wish(over: Partial<Wish>): Wish {
     id: 'w',
     project_id: null,
     owner_user_id: null,
+    price_seen: null,
     name: 'W',
     url: null,
     notes: null,

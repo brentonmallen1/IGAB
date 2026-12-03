@@ -11,6 +11,7 @@ FlareSolverr's own browser ended up.
 """
 
 import asyncio
+import base64
 import contextlib
 import ipaddress
 import itertools
@@ -46,6 +47,9 @@ class Loaded:
     url: str
     #: Which loader brought it: "browser", "flaresolverr" or "direct".
     via: str
+    #: A picture of the page as it was drawn, when one was asked for and the
+    #: loader can take one. Only the browser can.
+    screenshot: bytes | None = None
 
 
 class Loader(Protocol):
@@ -229,6 +233,8 @@ _MAX_HOSTS = 60
 #: Run in every page before its own scripts: no new windows. A window the
 #: page opens anyway is closed as soon as the browser reports it.
 _NO_POPUPS = "window.open = function () { return null; };"
+#: The size a page is drawn at for its picture.
+_VIEWPORT = {"width": 1280, "height": 900, "deviceScaleFactor": 1, "mobile": False}
 
 
 class _CdpError(Exception):
@@ -329,6 +335,7 @@ class Browser:
         address: str,
         *,
         token: str | None = None,
+        screenshot: bool = False,
         connect: Connect = ws_connect,
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
@@ -336,6 +343,7 @@ class Browser:
         # Obscura will not serve without one; Chrome ignores it. Only ever a
         # header: a token in an address ends up in logs.
         self._headers = {"Authorization": f"Bearer {token}"} if token else {}
+        self._screenshot = screenshot
         self._connect = connect
         self._transport = transport
 
@@ -383,7 +391,7 @@ class Browser:
                             "Target.attachToTarget", {"targetId": target, "flatten": True}
                         )
                         visit = _Visit(cdp, attached["sessionId"], guard, target, context)
-                        return await visit.run(url)
+                        return await visit.run(url, screenshot=self._screenshot)
                     finally:
                         await cdp.tidy("Target.closeTarget", {"targetId": target})
                 finally:
@@ -445,8 +453,12 @@ class _Visit:
                 session,
             )
 
-    async def run(self, url: str) -> Loaded:
+    async def run(self, url: str, *, screenshot: bool = False) -> Loaded:
         await self._call("Page.enable")
+        if screenshot:
+            # A desktop-sized page, so a picture shows what a person would.
+            with contextlib.suppress(_CdpError):
+                await self._call("Emulation.setDeviceMetricsOverride", _VIEWPORT)
         with contextlib.suppress(_CdpError):
             tree = await self._call("Page.getFrameTree")
             self._frame = ((tree.get("frameTree") or {}).get("frame") or {}).get("id")
@@ -477,13 +489,29 @@ class _Visit:
             )
             if self._reached_inside:
                 raise web.Refused("That page reached for an address on your own network.")
+            picture = await self._picture() if screenshot else None
             # Cut in the page, so no more than this crosses the socket; cut
             # again here for a browser that ignored the slice.
-            return Loaded(html[: web.MAX_BYTES], final, Browser.via)
+            return Loaded(html[: web.MAX_BYTES], final, Browser.via, picture)
         finally:
             watching.cancel()
             for task in list(self._tasks):
                 task.cancel()
+
+    async def _picture(self) -> bytes | None:
+        """The page as drawn: a JPEG where the browser makes one, else a PNG.
+        A picture that cannot be taken, or is too large to keep, is simply
+        not kept — the reading is the price, not the picture."""
+        for shot in ({"format": "jpeg", "quality": 70}, {"format": "png"}):
+            try:
+                answer = await self._call("Page.captureScreenshot", shot)
+                picture = base64.b64decode(str(answer.get("data") or ""), validate=True)
+            except (_CdpError, ValueError):
+                continue
+            if picture and len(picture) <= web.MAX_SCREENSHOT_BYTES:
+                return picture
+            return None
+        return None
 
     async def _evaluate(self, expression: str) -> str:
         answer = await self._call(

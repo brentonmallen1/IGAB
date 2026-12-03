@@ -112,6 +112,9 @@ SNAPSHOT_OMITTED: Mapping[str, str] = MappingProxyType(
         "budget_snapshot_meta": "The validity flag for that cache. Carrying it "
         "would declare a freshly imported budget's cache valid when no cache "
         "has been computed.",
+        "page_snapshots": "Readings of product pages. A reading's picture is a "
+        "file the snapshot does not carry, and a price a page stated last month "
+        "is read again in a second; kept out of clones for the same reason.",
         "transaction_attachments": "The bytes are not in the file, and "
         "storage_path embeds the source transaction id.",
         "ai_conversations": "Chat transcripts. Free prose the user typed about "

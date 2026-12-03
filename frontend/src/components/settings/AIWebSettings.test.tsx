@@ -34,6 +34,7 @@ const served = (over: Record<string, string> = {}) =>
     ai_web_browser_enabled: 'false',
     ai_web_browser_address: '',
     ai_web_browser_token: '',
+    ai_web_screenshots: 'false',
     ...over,
   }).map(([key, value]) => ({ key, value }))
 
@@ -205,5 +206,17 @@ describe('the browser', () => {
     }
     rerender(<AIWebSettings />)
     expect(screen.getByRole('status')).toHaveTextContent('No address is set.')
+  })
+})
+
+describe('pictures of pages', () => {
+  it('are offered only with the browser on, since only it can take one', () => {
+    settings.value = served({ ai_web_enabled: 'true' })
+    const { rerender } = render(<AIWebSettings />)
+    expect(screen.queryByText('Keep a picture of each page read')).not.toBeInTheDocument()
+    settings.value = served({ ai_web_enabled: 'true', ai_web_browser_enabled: 'true' })
+    rerender(<AIWebSettings />)
+    fireEvent.click(screen.getByRole('switch', { name: /Keep a picture of each page read/ }))
+    expect(update).toHaveBeenCalledWith({ key: 'ai_web_screenshots', value: 'true' })
   })
 })

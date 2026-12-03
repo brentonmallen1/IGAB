@@ -28,6 +28,7 @@ from igab.api.v1 import (
     guide,
     imports,
     liabilities,
+    page_readings,
     reconciliation,
     reports,
     scheduled_transactions,
@@ -62,6 +63,7 @@ api_router.include_router(reports.router, tags=["reports"])
 api_router.include_router(guide.router, tags=["guide"])
 api_router.include_router(emergency_fund.router, tags=["emergency-fund"])
 api_router.include_router(wishlist.router, tags=["wishlist"])
+api_router.include_router(page_readings.router, tags=["wishlist"])
 api_router.include_router(ai.router, tags=["ai"])
 api_router.include_router(ai_jobs.router, tags=["ai-jobs"])
 api_router.include_router(ai_chat.router, tags=["ai-chat"])

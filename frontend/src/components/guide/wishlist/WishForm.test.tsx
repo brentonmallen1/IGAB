@@ -26,9 +26,12 @@ vi.mock('../../../api/wishlist', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../api/wishlist')>()),
   useCreateWish: vi.fn(),
   useUpdateWish: vi.fn(),
+  useCheckWishPrice: () => ({ mutateAsync: check, isPending: false }),
 }))
 
 const members = vi.hoisted(() => ({ value: [] as unknown[] }))
+const check = vi.hoisted(() => vi.fn())
+vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() } }))
 vi.mock('../../../api/budgetMembers', () => ({
   useBudgetMembers: () => ({ data: members.value }),
 }))
@@ -42,6 +45,7 @@ function wish(funding: Partial<WishFunding>, over: Partial<Wish> = {}): Wish {
     id: 'w1',
     project_id: null,
     owner_user_id: null,
+    price_seen: null,
     name: 'Canoe',
     url: null,
     notes: null,
@@ -122,8 +126,9 @@ beforeEach(async () => {
   await new Promise((r) => setTimeout(r, 0))
   window.history.replaceState(null, '')
 
-  create.mockReset().mockResolvedValue({})
-  update.mockReset().mockResolvedValue({})
+  create.mockReset().mockResolvedValue({ id: 'w-new' })
+  update.mockReset().mockResolvedValue({ id: 'w1' })
+  check.mockReset().mockResolvedValue({ price: 349, currency: 'USD' })
   vi.mocked(useCreateWish).mockReturnValue({ mutateAsync: create, isPending: false } as never)
   vi.mocked(useUpdateWish).mockReturnValue({ mutateAsync: update, isPending: false } as never)
 })
@@ -473,5 +478,34 @@ describe('whose wish it is', () => {
     await userEvent.selectOptions(screen.getByLabelText('Whose wish'), 'Jane Doe')
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(update.mock.calls[0][0]).toMatchObject({ owner_user_id: 'u-jane' })
+  })
+})
+
+describe('reading a new link once', () => {
+  async function add() {
+    renderForm(null, [])
+    await userEvent.type(screen.getByLabelText('What'), 'Desk')
+    await userEvent.type(screen.getByLabelText('Cost'), '380')
+    await userEvent.click(screen.getByRole('button', { name: 'Add to the list' }))
+  }
+
+  it('reads the page when the server says the save gave it a new link', async () => {
+    create.mockResolvedValue({ id: 'w-new', read_link: true })
+    await add()
+    expect(check).toHaveBeenCalledWith('w-new')
+  })
+
+  it('not when the server says there is nothing new to read', async () => {
+    create.mockResolvedValue({ id: 'w-new', read_link: false })
+    await add()
+    expect(create).toHaveBeenCalled()
+    expect(check).not.toHaveBeenCalled()
+  })
+
+  it('after an edit too, on the same word', async () => {
+    update.mockResolvedValue({ id: 'w1', read_link: true })
+    renderForm(wish({}, { url: 'https://shop.example.com/desk' }), [])
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(check).toHaveBeenCalledWith('w1')
   })
 })

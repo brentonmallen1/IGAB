@@ -66,6 +66,12 @@ class WebReader:
 
     async def read(self, url: str) -> dict[str, Any]:
         """What the page at ``url`` says, or `web.Refused`."""
+        page, _ = await self.visit(url)
+        return page
+
+    async def visit(self, url: str) -> tuple[dict[str, Any], Loaded]:
+        """What the page at ``url`` says, and how it was loaded — with its
+        picture, when one was taken. Or `web.Refused`."""
         url = url.strip()
         try:
             if not web.asked_for(url, self._said):
@@ -78,7 +84,8 @@ class WebReader:
             loaded = await self._load(url)
             # Off the event loop: a large page takes the parser a moment, and
             # every other request would wait on it.
-            return await asyncio.to_thread(web.read_page, loaded.html, loaded.url)
+            page = await asyncio.to_thread(web.read_page, loaded.html, loaded.url)
+            return page, loaded
         except web.Refused:
             raise
         except Exception:  # noqa: BLE001 — whatever a hostile page or address provokes
@@ -134,6 +141,20 @@ async def reader_for(settings: SettingsService, said: Sequence[str]) -> WebReade
     return WebReader(said, loaders=await loaders_for(settings))
 
 
+async def reads_links(settings: SettingsService) -> bool:
+    """Whether link reading is switched on for the household."""
+    return await _on(settings, web.SETTING_ENABLED)
+
+
+async def reader_of_saved(settings: SettingsService, url: str) -> WebReader | None:
+    """A reader for one link the household saved itself — a wish's — or None
+    while link reading is off. Saved by a person, it is theirs as much as a
+    pasted one; where it may lead is checked all the same."""
+    if not await _on(settings, web.SETTING_ENABLED):
+        return None
+    return WebReader([url], loaders=await loaders_for(settings))
+
+
 #: The optional loaders, in the order they are tried, with their switches.
 _OPTIONAL = (
     (Browser.via, web.SETTING_BROWSER_ENABLED),
@@ -157,7 +178,10 @@ async def _configured(settings: SettingsService, via: str) -> Loader | None:
     if via == Browser.via:
         address = web.browser_address(await settings.get(web.SETTING_BROWSER_ADDRESS) or "")
         token = await settings.get(web.SETTING_BROWSER_TOKEN) or None
-        return Browser(address, token=token) if address else None
+        if not address:
+            return None
+        pictures = await _on(settings, web.SETTING_SCREENSHOTS)
+        return Browser(address, token=token, screenshot=pictures)
     if via == FlareSolverr.via:
         endpoint = web.proxy_address(
             await settings.get(web.SETTING_PROXY_HOST) or "",

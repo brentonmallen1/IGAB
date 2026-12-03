@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowUp, ExternalLink, Hourglass } from 'lucide-react'
 import type { Wish, WishlistProject } from '../../../api/wishlist'
 import { useFormatters } from '../../../hooks/useFormatters'
+import { WishPriceSeen } from './WishPriceSeen'
 import { coolingLabel, fundingLabel, reachLabel } from './wishlistCopy'
 
 interface Props {
@@ -104,6 +105,7 @@ export function WishCard({
         </p>
       )}
       {wish.notes && <p className="wish__notes">{wish.notes}</p>}
+      {wish.url && <WishPriceSeen wish={wish} />}
 
       {/* Every button names its wish. Read aloud, a page of cards was
           "Done, Prioritize, Edit, Drop, Delete, Done, Prioritize, …" — the

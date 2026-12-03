@@ -3,6 +3,7 @@ tab for each page, every request it makes put to the guard, and nothing
 handed on that the guard would not allow."""
 
 import asyncio
+import base64
 import contextlib
 import json
 
@@ -45,6 +46,7 @@ class FakeBrowser:
         remote_ip: str = PUBLIC,
         popup: bool = False,
         silent: frozenset[str] = frozenset(),
+        picture: bytes = b"\xff\xd8jpeg",
     ) -> None:
         self.html = html
         self.final = final
@@ -59,6 +61,7 @@ class FakeBrowser:
         self.popup = popup
         #: Methods the browser never answers.
         self.silent = silent
+        self.picture = picture
         self.resumed: list[str] = []
         self.closed: list[str] = []
         self.connected: list[str] = []
@@ -134,6 +137,8 @@ class FakeBrowser:
             self._navigation = message["id"]
             self._pause(params["url"])
             return None
+        if method == "Page.captureScreenshot":
+            return {"data": base64.b64encode(self.picture).decode()}
         if method == "Runtime.runIfWaitingForDebugger":
             self.resumed.append(message["sessionId"])
             for link in self.children.get(message["sessionId"], ()):
@@ -360,6 +365,47 @@ class TestWhatThePageStarts:
         # The page's own host and one more; the rest are refused unasked.
         assert browser.continued == [DESK, "https://h0.example.com/x"]
         assert sorted(browser.failed) == ["https://h1.example.com/x", "https://h2.example.com/x"]
+
+
+class TestAPictureOfThePage:
+    async def test_none_unless_asked(self):
+        browser = FakeBrowser()
+        loaded = await Browser(SOCKET, connect=browser.connect).load(DESK, guard())
+        assert loaded.screenshot is None
+        assert "Page.captureScreenshot" not in browser.methods()
+
+    async def test_taken_at_a_desktop_size_after_the_page_is_read(self):
+        browser = FakeBrowser()
+        loaded = await Browser(SOCKET, screenshot=True, connect=browser.connect).load(DESK, guard())
+        assert loaded.screenshot == b"\xff\xd8jpeg"
+        (size,) = [c for c in browser.calls if c["method"] == "Emulation.setDeviceMetricsOverride"]
+        assert size["params"]["width"] == 1280
+        (shot,) = [c for c in browser.calls if c["method"] == "Page.captureScreenshot"]
+        assert shot["params"]["format"] == "jpeg"
+
+    async def test_a_png_where_the_browser_makes_no_jpeg(self):
+        class PngOnly(FakeBrowser):
+            def _handle(self, message):
+                if message["method"] == "Page.captureScreenshot":
+                    if message["params"]["format"] == "jpeg":
+                        self._answer(message["id"], error="unsupported")
+                        return None
+                return super()._handle(message)
+
+        browser = PngOnly(picture=b"\x89PNGdata")
+        loaded = await Browser(SOCKET, screenshot=True, connect=browser.connect).load(DESK, guard())
+        assert loaded.screenshot == b"\x89PNGdata"
+
+    async def test_one_too_large_to_keep_is_not_kept(self, monkeypatch):
+        monkeypatch.setattr(web, "MAX_SCREENSHOT_BYTES", 4)
+        browser = FakeBrowser(picture=b"0123456789")
+        loaded = await Browser(SOCKET, screenshot=True, connect=browser.connect).load(DESK, guard())
+        assert loaded.screenshot is None and loaded.html == PAGE
+
+    async def test_one_that_cannot_be_taken_costs_only_the_picture(self):
+        browser = FakeBrowser(refuse=frozenset({"Page.captureScreenshot"}))
+        loaded = await Browser(SOCKET, screenshot=True, connect=browser.connect).load(DESK, guard())
+        assert loaded.screenshot is None and loaded.html == PAGE
 
 
 class TestABrowserThatMisbehaves:

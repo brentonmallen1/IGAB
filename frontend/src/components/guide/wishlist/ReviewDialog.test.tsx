@@ -18,6 +18,7 @@ function wish(name: string): Wish {
     id: name,
     project_id: null,
     owner_user_id: null,
+    price_seen: null,
     name,
     url: null,
     notes: null,

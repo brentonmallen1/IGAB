@@ -46,6 +46,14 @@ SETTING_BROWSER_ADDRESS = "ai_web_browser_address"
 #: Sent as a bearer token; Obscura refuses to serve without one. Written,
 #: never read back: the settings list shows only whether one is saved.
 SETTING_BROWSER_TOKEN = "ai_web_browser_token"
+#: Keep a screenshot of each page the browser reads, as a record of what it
+#: said that day. Only the browser can take one.
+SETTING_SCREENSHOTS = "ai_web_screenshots"
+#: A screenshot larger than this is not kept: a page that long is not a
+#: product page, and the record is the price, not the picture.
+MAX_SCREENSHOT_BYTES = 4_000_000
+#: Readings kept per link; the oldest go first, with their pictures.
+SNAPSHOTS_KEPT = 30
 
 #: No more of a page than this is downloaded; the rest is left unread.
 MAX_BYTES = 2_000_000
@@ -109,6 +117,28 @@ def _same(url: str) -> str | None:
     return urlunsplit(
         (parts.scheme.lower(), parts.netloc.lower(), parts.path.rstrip("/"), parts.query, "")
     )
+
+
+def currency_code(value: Any) -> str | None:
+    """A page's currency as an ISO 4217 code, or None. "usd" is USD; "US
+    Dollar" is not a code, and a price beside it is kept with no currency
+    rather than one a column cannot hold or two spellings that compare as
+    different money."""
+    code = str(value or "").strip().upper()
+    return code if re.fullmatch(r"[A-Z]{3}", code) else None
+
+
+def link_key(url: str) -> str | None:
+    """What a link is matched on: the same link written slightly differently
+    gives the same key. How a page read in a chat finds the wish for it."""
+    return _same(url)
+
+
+def new_link(before: str | None, after: str | None) -> bool:
+    """Whether saving a wish gave it a link it did not have: one, and not the
+    old one written slightly differently."""
+    key = link_key(after) if after else None
+    return key is not None and key != (link_key(before) if before else None)
 
 
 def asked_for(url: str, said: Sequence[str]) -> bool:
@@ -347,16 +377,19 @@ def read_page(html: str, url: str) -> dict[str, Any]:
     amount = product.get("price", _price(page.meta.get("price")) if "price" in page.meta else None)
     if amount is not None:
         out["price"] = amount
-        currency = product.get("currency") or page.meta.get("currency")
+        currency = currency_code(product.get("currency") or page.meta.get("currency"))
         if currency:
-            out["currency"] = _tidy(currency, 8)
+            out["currency"] = currency
     out["text"] = _tidy("".join(page.text), TEXT_SHOWN)
     if not out["title"] and not out["text"]:
         raise Refused("That page had nothing readable on it.")
     return out
 
 
-NOT_A_PRICE_HISTORY = "It shows the page as it is now. There is no price history."
+NOT_A_PRICE_HISTORY = (
+    "It shows the page as it is now. The only earlier prices are the ones this "
+    "household's own readings saw, listed on the wish as price_seen."
+)
 
 
 def render_web() -> str:

@@ -52,6 +52,7 @@ from igab.db.models import (
     ImportAnchor,
     ImportBatch,
     ImportPlanMonth,
+    PageSnapshot,
     ReconciliationSnapshot,
     SyncRun,
     SyncRunAccount,
@@ -537,6 +538,19 @@ async def build_full_budget(session: AsyncSession, owner: User) -> FullBudget:
                 amount=Decimal("350.00"),
                 decision="waiting",
                 note="After the move.",
+            ),
+            # What a product page said when someone read it. Leaves with the
+            # budget; stays out of snapshots, as its picture's bytes would.
+            PageSnapshot(
+                budget_id=budget.id,
+                url="https://shop.example.com/desks/oak",
+                link_key="https://shop.example.com/desks/oak",
+                final_url="https://shop.example.com/desks/oak",
+                title="Oak standing desk",
+                price=Decimal("349.00"),
+                currency="USD",
+                via="direct",
+                source="check",
             ),
             # A proposal the assistant made there and nobody has decided.
             # Leaves with its conversation, like the messages.

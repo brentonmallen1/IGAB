@@ -131,12 +131,51 @@ class SettlementOut(ApiModel):
     has_goal: bool
 
 
+class PricePoint(ApiModel):
+    snapshot_id: uuid.UUID
+    price: Decimal
+    currency: str | None
+    seen_at: datetime
+    has_screenshot: bool
+
+
+class PriceSeen(PricePoint):
+    """The latest price the wish's page stated when someone read it, and the
+    last different one before it (`domain.price_seen`)."""
+
+    earlier: PricePoint | None
+    #: Times the page was read, priced or not.
+    readings: int
+
+
+class PageSnapshotOut(ApiModel):
+    """One reading of a page: what it said, how it was loaded, and whether a
+    picture of it was kept."""
+
+    id: uuid.UUID
+    url: str
+    final_url: str
+    title: str | None
+    price: Decimal | None
+    currency: str | None
+    via: str
+    source: str
+    has_screenshot: bool
+    seen_at: datetime
+
+
 class WishOut(ApiModel):
     id: uuid.UUID
     project_id: uuid.UUID | None
     name: str
     #: Whose wish it is; null is the household's.
     owner_user_id: uuid.UUID | None
+    #: What its page said when read; null until a reading stated a price.
+    price_seen: PriceSeen | None
+    #: On a save only: the wish has a link it did not have, and link reading
+    #: is on, so its page is to be read now (POST …/readings). The server's
+    #: decision; the client only carries it out, so it can say what it found.
+    read_link: bool = False
     url: str | None
     notes: str | None
     wait_reason: str | None

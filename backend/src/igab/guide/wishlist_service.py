@@ -70,6 +70,7 @@ from igab.repositories.tag_repo import TagRepository, seed_system_tags
 from igab.repositories.target_repo import TargetRepository
 from igab.services.budget_service import BudgetService
 from igab.services.change_log import ChangeRecorder, snapshot, snapshots_match
+from igab.services.page_snapshots import PageSnapshotService, trail_of
 from igab.services.target_service import TargetService
 from igab.utils.clock import recorded_on
 
@@ -200,6 +201,10 @@ class WishlistService:
             self._item_out(i, project_inputs, names, reach, targets, settings, settlements, today)
             for i in items
         ]
+        # What each wish's page said when someone read it: one query for all.
+        seen = await PageSnapshotService(self.session).by_link(budget_id, [i.url for i in items])
+        for item, row in zip(items, out_items, strict=True):
+            row["price_seen"] = trail_of(seen, item.url)
         open_items = [o for o in out_items if o["status"] == "open"]
         history = [o for o in out_items if o["status"] != "open"]
         count, of = still_wanted(wish_inputs, today)
@@ -445,6 +450,10 @@ class WishlistService:
         raise NotFoundError("Project", str(project_id))
 
     # ── wishes ───────────────────────────────────────────────────────────────
+
+    async def get_item(self, budget_id: uuid.UUID, item_id: uuid.UUID) -> WishlistItem:
+        """A live wish of this budget, or NotFoundError."""
+        return await self._get_item(budget_id, item_id)
 
     async def _get_item(self, budget_id: uuid.UUID, item_id: uuid.UUID) -> WishlistItem:
         item = await self.session.get(WishlistItem, item_id)

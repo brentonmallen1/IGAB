@@ -104,6 +104,7 @@ DEFAULTS: dict[str, str] = {
     web_rules.SETTING_BROWSER_ENABLED: "false",
     web_rules.SETTING_BROWSER_ADDRESS: "",
     web_rules.SETTING_BROWSER_TOKEN: "",
+    web_rules.SETTING_SCREENSHOTS: "false",
     **DEFAULT_PROMPTS,
 }
 
