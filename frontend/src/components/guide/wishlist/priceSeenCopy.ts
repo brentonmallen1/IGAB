@@ -61,15 +61,6 @@ export const SOURCE_LABEL: Record<string, string> = {
   check: 'Check now',
 }
 
-/** The site a reading came from, for a caption. */
-export function hostOf(url: string): string {
-  try {
-    return new URL(url).hostname
-  } catch {
-    return url
-  }
-}
-
 /** What one fresh reading found, for a toast. */
 export function readingSaid(
   reading: { price: number | null; currency: string | null },

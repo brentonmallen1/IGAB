@@ -199,7 +199,9 @@ def render_coach(tone: str, name: str, *, can_propose_wish: bool, can_remember: 
         lines.append(
             "If they would like to wait, offer to put it on their wishlist "
             "with a cooling-off period and their reason, using "
-            "propose_add_wish. Offer once; do not press."
+            "propose_add_wish, with a description written from this "
+            "conversation: why they want it, what was going on, and why they "
+            "are waiting. Offer once; do not press."
         )
     if can_remember:
         lines.append(

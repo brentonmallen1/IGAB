@@ -58,6 +58,10 @@ WISH_NAME_MAX = 200
 #: the form never spells its own. A sentence or three: it is read back
 #: at the moment of temptation, and a page of it would not be.
 WAIT_REASON_MAX = 500
+#: How long a wish's link and its notes may be: the form's limit and the
+#: assistant's, from one number each.
+WISH_URL_MAX = 2000
+WISH_NOTES_MAX = 2000
 DEFAULT_REVIEW_DAYS = 90
 #: The review cadence's bounds. Served like `MAX_COOLING_DAYS`, so the
 #: settings form validates against the range the server actually enforces
