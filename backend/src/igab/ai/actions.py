@@ -17,6 +17,7 @@ ask the server to, and the server answers according to `decide`.
 """
 
 import re
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
@@ -25,6 +26,7 @@ from typing import Any, Literal, get_args
 
 from igab.domain.drains import TBA_LABEL
 from igab.domain.money import quantize_cents
+from igab.services.category_matching import match_by_words
 
 #: The kinds of change, in the order settings lists them.
 KINDS = ("move_money", "set_assigned", "cover_overspending", "add_wish")
@@ -165,11 +167,41 @@ def resolve_envelope(name: str, envelopes: Sequence[Envelope]) -> Envelope:
     for e in envelopes:
         if wanted in (norm(f"{e.group} / {e.name}"), norm(f"{e.name} ({e.group})")):
             return e
-    close = [e.name for e in envelopes if wanted in norm(e.name) or norm(e.name) in wanted]
-    hint = f" Did you mean: {', '.join(sorted(set(close))[:5])}?" if close else ""
+    close = [e for e in envelopes if wanted in norm(e.name) or norm(e.name) in wanted]
+    # Also those named by group and a word ("jane's fun"). Each offered as it
+    # must be written to be accepted: with its group when two share a name.
+    close += by_words(name, envelopes)
+    shared = Counter(norm(e.name) for e in envelopes)
+
+    def exact_name(e: Envelope) -> str:
+        return f"{e.group} / {e.name}" if shared[norm(e.name)] > 1 else e.name
+
+    offered = sorted({exact_name(e) for e in close})
+    hint = f" Did you mean: {', '.join(offered[:5])}?" if offered else ""
     raise NotAnEnvelope(
         f"There is no envelope called exactly {name!r}.{hint} Use the exact name from a lookup."
     )
+
+
+def by_words(name: str, envelopes: Sequence[Envelope]) -> list[Envelope]:
+    """The envelopes every word of ``name`` names, by group or name
+    (`category_matching.match_by_words`)."""
+    hits = match_by_words(name, [(e.name, e.group) for e in envelopes])
+    return [envelopes[i] for i in hits]
+
+
+def guess_envelope(name: str, envelopes: Sequence[Envelope]) -> Envelope:
+    """For reading figures, not moving money: the exact envelope, or else
+    the one envelope every word names. A lookup may guess where a write may
+    not; the answer says which envelope it took. Several, or none, is
+    refused as `resolve_envelope` refuses it, with the candidates."""
+    try:
+        return resolve_envelope(name, envelopes)
+    except NotAnEnvelope:
+        hits = by_words(name, envelopes)
+        if len(hits) == 1:
+            return hits[0]
+        raise
 
 
 def parse_amount(value: Any, *, allow_zero: bool = False) -> Decimal:
@@ -349,15 +381,40 @@ def tool_names(kinds: Sequence[str]) -> tuple[str, ...]:
     return tuple(_TOOL_FOR[k] for k in kinds)
 
 
-def render_actions(modes: Mapping[str, str]) -> str:
-    """The paragraph appended to the system prompt when any change is allowed.
+#: What each kind of change is, said to the model when it may not make it,
+#: and where a person does it themselves.
+_CANNOT = {
+    "move_money": "move money between envelopes",
+    "set_assigned": "change what an envelope is assigned",
+    "cover_overspending": "cover an overspent envelope",
+    "add_wish": "add anything to the wishlist (it is added on the Wishlist page)",
+}
 
-    Empty when none is, so a chat that cannot change anything is told nothing
-    about changing things.
+
+def _cannot(kinds: Sequence[str]) -> str:
+    """What the model is told about the changes it may not make.
+
+    Said by name, not left to the general "you cannot change the budget":
+    told nothing about the wishlist, a model asked to add a wish said it had,
+    with no tool to do it and nothing added.
+    """
+    return (
+        "You cannot "
+        + "; ".join(_CANNOT[k] for k in kinds)
+        + ". There is no tool for that in this chat. If asked to, say plainly that "
+        "you cannot, and that it can be done in the app or switched on in "
+        "System → AI → What the assistant may change. Never say it was done."
+    )
+
+
+def render_actions(modes: Mapping[str, str]) -> str:
+    """The paragraph appended to the system prompt about changing things:
+    the tools it may use, and by name every change it may not make.
     """
     kinds = offered(modes)
+    refused = [k for k in KINDS if k not in kinds]
     if not kinds:
-        return ""
+        return _cannot(refused)
     # "always" only, on purpose, where `trust` also counts "ask_once". This is
     # advice to the model about a call it is about to make, and under "ask
     # once" it cannot know whether this is the first — the tool result tells
@@ -386,4 +443,6 @@ def render_actions(modes: Mapping[str, str]) -> str:
             + ", ".join(tool_names(immediate))
             + ". Be certain of the envelopes and the amount before calling them."
         )
+    if refused:
+        lines.append(_cannot(refused))
     return "\n".join(lines)

@@ -9,9 +9,12 @@ import uuid
 from datetime import date
 from unittest.mock import AsyncMock, MagicMock
 
+import pytest
+
 from igab.services.ai_draft_service import AIDraftService, parse_extraction
 from igab.services.category_matching import (
     canonical_label,
+    match_by_words,
     match_category,
     normalize_category_name,
 )
@@ -257,3 +260,40 @@ class TestResolveCategory:
         cat = self.category("Groceries")
         svc = self.service_with([(cat, "Food")])
         assert await svc.resolve_category(uuid.uuid4(), "Restaurants") is None
+
+
+class TestMatchByWords:
+    """How a person names an envelope in a chat: by its group and a word."""
+
+    CANDIDATES = [
+        ("Fun Money", "Jane"),
+        ("Fun Money", "Sam"),
+        ("Groceries", "Everyday"),
+        ("Home Repair – $100", "Home"),
+        ("Jane's Gym", "Health"),
+    ]
+
+    @pytest.mark.parametrize(
+        ("said", "expected"),
+        [
+            ("jane's fun", [0]),
+            ("Jane’s fun money", [0]),
+            ("janes fun", [0]),
+            ("sam fun", [1]),
+            ("fun", [0, 1]),
+            ("groc", [2]),
+            ("my groceries envelope", [2]),
+            ("home repair", [3]),
+            ("jane gym", [4]),
+            ("jane", [0, 4]),
+            ("pet food", []),
+            ("", []),
+            ("the envelope", []),
+        ],
+    )
+    def test_every_word_names_the_group_or_the_name(self, said, expected):
+        assert match_by_words(said, self.CANDIDATES) == expected
+
+    def test_not_a_tier_of_the_receipt_matcher(self):
+        """A model echoing "Home" on a receipt still files nothing."""
+        assert match_category("Home", [("Home Repair", "House")]) is None

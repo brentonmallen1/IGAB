@@ -11,13 +11,15 @@ import { BottomSheet } from '../../common/BottomSheet/BottomSheet'
 import { useChatStream } from './useChatStream'
 import { describePage } from './pageContext'
 import { AnswerCard } from './AnswerCard'
-import { ChatTranscript, UserMessage } from './ChatTranscript'
+import { ChatLoadError, ChatTranscript, UserMessage } from './ChatTranscript'
 import { FillMeter } from './FillMeter'
 import { ModelPicker } from './ModelPicker'
 import { chatFill } from './chatFill'
 import { effectiveModel, modelToSend } from './chatModel'
 import { AUTO_SUMMARY_NOTE, standingNote } from './standingNote'
 import { isAtBottom } from './stickToBottom'
+import { askedBefore, isRecallKey, recall, type RecallAt } from './composerRecall'
+import { useCurrentUser } from '../../../api/auth'
 import type { ChatTab } from './chatTabs'
 
 const EXAMPLES = [
@@ -59,9 +61,16 @@ export function ChatThread({
   const { data: status } = useAIStatus()
 
   const [draft, setDraft] = useState('')
+  // Which past question the up arrow put in the composer, if any.
+  const [recallAt, setRecallAt] = useState<RecallAt>(null)
+  const meId = useCurrentUser().data?.id
   const [optionsOpen, setOptionsOpen] = useState(false)
   const { turn, send, cancel } = useChatStream(budgetId)
-  const { data: conversation } = useConversation(budgetId, tab.conversationId)
+  const {
+    data: conversation,
+    error: loadError,
+    refetch: reload,
+  } = useConversation(budgetId, tab.conversationId)
   const composer = useRef<HTMLTextAreaElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const bottom = useRef<HTMLDivElement>(null)
@@ -123,6 +132,7 @@ export function ChatThread({
     const message = draft.trim()
     if (!message || turn.streaming) return
     setDraft('')
+    setRecallAt(null)
     if (!tab.conversationId) labelTab(tab.key, message)
     // A new answer starts open, whatever became of the last one in its place
     // (one that failed never got a message to hand its state to).
@@ -131,6 +141,7 @@ export function ChatThread({
   }
 
   const history = conversation?.messages ?? []
+  const asked = askedBefore(history, meId, turn.question)
   // The live turn is authoritative until the persisted one actually arrives.
   // Keying on `streaming` alone made the answer vanish the instant the stream
   // ended and reappear a round trip later, when the invalidated conversation
@@ -211,7 +222,7 @@ export function ChatThread({
           if (el) following.current = isAtBottom(el)
         }}
       >
-        {history.length === 0 && !showPending && (
+        {history.length === 0 && !showPending && !loadError && (
           <div className="chat-panel__empty">
             <p className="chat-panel__empty-lead">Try asking:</p>
             {/* Real questions, not topics: naming a subject teaches nobody the
@@ -270,6 +281,9 @@ export function ChatThread({
             </AnswerCard>
           </>
         )}
+        {/* Below what is shown, so it also reads right after a refetch
+            fails: the history above is then out of date. */}
+        {loadError && <ChatLoadError error={loadError} onRetry={() => void reload()} />}
         <div ref={bottom} />
       </div>
 
@@ -311,8 +325,29 @@ export function ChatThread({
             ref={composer}
             className="chat-composer__input"
             value={draft}
-            onChange={(e) => setDraft(e.target.value)}
+            onChange={(e) => {
+              setDraft(e.target.value)
+              setRecallAt(null)
+            }}
             onKeyDown={(e) => {
+              const direction = e.key === 'ArrowUp' ? 'up' : e.key === 'ArrowDown' ? 'down' : null
+              if (direction && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey) {
+                const el = e.currentTarget
+                const step =
+                  isRecallKey({
+                    direction,
+                    draft,
+                    recalled: recallAt === null ? null : (asked[recallAt] ?? null),
+                    caretStart: el.selectionStart,
+                    caretEnd: el.selectionEnd,
+                  }) && recall(asked, recallAt, direction)
+                if (step) {
+                  e.preventDefault()
+                  setDraft(step.text)
+                  setRecallAt(step.at)
+                  return
+                }
+              }
               if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault()
                 void submit(e as unknown as React.FormEvent)

@@ -1,6 +1,7 @@
 import { Fragment, useId, useState } from 'react'
 import type { ChatMessage } from '../../../api/aiChat'
 import { useCurrentUser } from '../../../api/auth'
+import { apiErrorMessage } from '../../../api/client'
 import { AnswerCard } from './AnswerCard'
 import { askerLabel } from './chatPeople'
 import './ChatTranscript.css'
@@ -12,6 +13,24 @@ export function UserMessage({ children, who = 'You' }: { children: string; who?:
     <div className="chat-msg chat-msg--user">
       <span className="chat-msg__who">{who}</span>
       <div className="chat-msg__body">{children}</div>
+    </div>
+  )
+}
+
+/**
+ * A conversation that could not be loaded, said so, with a way to try again.
+ * Without it a failed load drew an empty chat — an old one opened blank, and
+ * the answer before a follow-up vanished — with no sign anything was wrong.
+ */
+export function ChatLoadError({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+  return (
+    <div className="chat-msg__error" role="alert">
+      <span>
+        {apiErrorMessage(error, 'This chat could not be loaded.')} Its messages are still saved.
+      </span>
+      <button type="button" className="chat-msg__retry" onClick={onRetry}>
+        Try again
+      </button>
     </div>
   )
 }

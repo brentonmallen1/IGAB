@@ -35,6 +35,7 @@ vi.mock('./useChatStream', () => ({
 }))
 
 const conversation = vi.hoisted(() => ({ value: undefined as unknown }))
+const loadError = vi.hoisted(() => ({ value: null as unknown, refetch: vi.fn() }))
 const summarise = vi.hoisted(() => ({
   mutate: vi.fn(),
   isPending: false,
@@ -45,7 +46,11 @@ vi.mock('../../../api/auth', () => ({
   useCurrentUser: () => ({ data: { id: 'u-jane' } }),
 }))
 vi.mock('../../../api/aiChat', () => ({
-  useConversation: () => ({ data: conversation.value }),
+  useConversation: () => ({
+    data: conversation.value,
+    error: loadError.value,
+    refetch: loadError.refetch,
+  }),
   useSummariseConversation: () => summarise,
 }))
 vi.mock('../../../api/ai', () => ({
@@ -91,6 +96,8 @@ beforeEach(() => {
   summarise.isError = false
   summarise.error = null
   conversation.value = undefined
+  loadError.value = null
+  loadError.refetch.mockReset()
   useUIStore.setState({
     chatTabs: [{ ...TAB }],
     activeChatTab: 't1',
@@ -351,5 +358,70 @@ describe('ChatThread: a card folds only when you fold it', () => {
     thread()
     ask('and now?')
     expect(collapsed()).toEqual([])
+  })
+})
+
+const said = (id: string, role: string, content: string) => ({
+  id,
+  role,
+  content,
+  thinking: null,
+  thinking_ms: null,
+  tool_calls: null,
+  grounding: null,
+  created_at: '2026-11-28T10:00:00Z',
+  ai_call_id: null,
+  user_id: 'u-jane',
+})
+
+describe('ChatThread: a chat that will not load', () => {
+  it('says so, with a way to try again, instead of drawing an empty chat', () => {
+    useUIStore.setState({ chatTabs: [{ ...TAB, conversationId: 'c1' }] })
+    loadError.value = { response: { status: 500 } }
+    thread()
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'This chat could not be loaded. Its messages are still saved.'
+    )
+    expect(screen.queryByText('Try asking:')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(loadError.refetch).toHaveBeenCalled()
+  })
+})
+
+describe('ChatThread: the up arrow', () => {
+  beforeEach(() => {
+    useUIStore.setState({ chatTabs: [{ ...TAB, conversationId: 'c1' }] })
+    conversation.value = {
+      id: 'c1',
+      title: 't',
+      model: null,
+      messages: [
+        said('u1', 'user', 'first?'),
+        said('a1', 'assistant', 'One.'),
+        said('u2', 'user', 'second?'),
+        said('a2', 'assistant', 'Two.'),
+      ],
+    }
+  })
+
+  const box = () => screen.getByLabelText('Ask a question about your budget')
+
+  it('fills in your previous questions, newest first, and back down to empty', () => {
+    thread()
+    fireEvent.keyDown(box(), { key: 'ArrowUp' })
+    expect(box()).toHaveValue('second?')
+    fireEvent.keyDown(box(), { key: 'ArrowUp' })
+    expect(box()).toHaveValue('first?')
+    fireEvent.keyDown(box(), { key: 'ArrowDown' })
+    expect(box()).toHaveValue('second?')
+    fireEvent.keyDown(box(), { key: 'ArrowDown' })
+    expect(box()).toHaveValue('')
+  })
+
+  it('leaves something being typed alone', () => {
+    thread()
+    fireEvent.change(box(), { target: { value: 'half a' } })
+    fireEvent.keyDown(box(), { key: 'ArrowUp' })
+    expect(box()).toHaveValue('half a')
   })
 })

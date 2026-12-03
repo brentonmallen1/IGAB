@@ -225,7 +225,7 @@ export function AIWebSettings() {
                     </div>
                   </div>
                   <div className="ai-web-loaders__fields">
-                    <div className="ai-settings__inline">
+                    <div className="ai-web-loaders__address">
                       <input
                         id="ai-web-proxy-host"
                         type="text"
@@ -240,7 +240,7 @@ export function AIWebSettings() {
                         aria-label="FlareSolverr port"
                         type="text"
                         inputMode="numeric"
-                        className="settings-input ai-settings__port"
+                        className="settings-input"
                         value={drafts.field(PROXY_PORT_KEY)}
                         onChange={drafts.edit(PROXY_PORT_KEY)}
                       />

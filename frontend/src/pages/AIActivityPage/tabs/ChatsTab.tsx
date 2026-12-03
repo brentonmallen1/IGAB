@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { ChevronDown, ChevronRight, MessageSquareText, PanelRightOpen, Trash2 } from 'lucide-react'
 import { useUIStore } from '../../../stores/uiStore'
-import { useConversation, useConversations, useDeleteConversation } from '../../../api/aiChat'
+import { useConversation, useConversations } from '../../../api/aiChat'
 import { useFormatters } from '../../../hooks/useFormatters'
-import { confirmAsync } from '../../../stores/confirmStore'
 import { useCurrentUser } from '../../../api/auth'
-import { ChatTranscript } from '../../../components/ai/chat/ChatTranscript'
+import { ChatLoadError, ChatTranscript } from '../../../components/ai/chat/ChatTranscript'
+import { useDeleteChat } from '../../../components/ai/chat/useDeleteChat'
 import { someoneElse } from '../../../components/ai/chat/chatPeople'
 
 /**
@@ -18,8 +18,7 @@ import { someoneElse } from '../../../components/ai/chat/chatPeople'
  */
 export function ChatsTab({ budgetId }: { budgetId: string }) {
   const { data, isLoading } = useConversations(budgetId)
-  const remove = useDeleteConversation(budgetId)
-  const closeTabs = useUIStore((s) => s.closeChatConversation)
+  const deleteChat = useDeleteChat(budgetId)
   const { formatDate } = useFormatters()
   const meId = useCurrentUser().data?.id
   const [openId, setOpenId] = useState<string | null>(null)
@@ -67,18 +66,7 @@ export function ChatsTab({ budgetId }: { budgetId: string }) {
                 className="ai-chat-row__delete"
                 aria-label={`Delete ${title}`}
                 title="Delete"
-                onClick={async () => {
-                  const ok = await confirmAsync({
-                    title: 'Delete this conversation?',
-                    message:
-                      'The messages are removed. The model calls behind them stay in Model calls.',
-                    confirmLabel: 'Delete',
-                    destructive: true,
-                  })
-                  if (!ok) return
-                  await remove.mutateAsync(conversation.id)
-                  closeTabs(conversation.id)
-                }}
+                onClick={() => void deleteChat(conversation.id, title)}
               >
                 <Trash2 size={13} />
               </button>
@@ -118,9 +106,15 @@ function ConversationDetail({
   budgetId: string
   conversationId: string
 }) {
-  const { data, isLoading } = useConversation(budgetId, conversationId)
+  const { data, isLoading, error, refetch } = useConversation(budgetId, conversationId)
   if (isLoading) return <div className="ai-chat__detail">Loading…</div>
-  if (!data) return null
+  if (!data) {
+    return error ? (
+      <div className="ai-chat__detail">
+        <ChatLoadError error={error} onRetry={() => void refetch()} />
+      </div>
+    ) : null
+  }
   return (
     <div className="ai-chat__detail">
       <ChatTranscript

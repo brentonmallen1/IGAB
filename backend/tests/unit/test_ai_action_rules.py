@@ -110,6 +110,20 @@ class TestNamingAnEnvelope:
         spaced = spelled.replace("/ ", " / ").replace("sam/", "sam /")
         assert rules.resolve_envelope(spaced, ENVELOPES).id == "f2"
 
+    def test_a_write_still_needs_the_name_but_is_offered_it_whole(self):
+        """Moving money never guesses: "jane's fun" is refused, with the
+        envelope it would have meant named exactly, to try again with."""
+        with pytest.raises(NotAnEnvelope, match="Did you mean: Jane / Fun Money"):
+            rules.resolve_envelope("jane's fun", ENVELOPES)
+
+    def test_reading_figures_takes_the_one_envelope_the_words_name(self):
+        assert rules.guess_envelope("jane's fun", ENVELOPES).id == "f1"
+        assert rules.guess_envelope("Sam fun", ENVELOPES).id == "f2"
+
+    def test_reading_figures_still_refuses_when_several_fit(self):
+        with pytest.raises(NotAnEnvelope, match="Jane / Fun Money, Sam / Fun Money"):
+            rules.guess_envelope("fun", ENVELOPES)
+
     def test_nothing_named(self):
         with pytest.raises(NotAnEnvelope):
             rules.resolve_envelope("   ", ENVELOPES)
@@ -179,8 +193,23 @@ class TestSayingIt:
 
 
 class TestWhatTheModelIsTold:
-    def test_nothing_when_nothing_is_allowed(self):
-        assert rules.render_actions(dict.fromkeys(rules.KINDS, "never")) == ""
+    def test_told_by_name_what_it_cannot_do_when_nothing_is_allowed(self):
+        """Told nothing, a model asked to add a wish said it had."""
+        text = rules.render_actions(dict.fromkeys(rules.KINDS, "never"))
+        assert "propose_" not in text
+        assert "add anything to the wishlist" in text
+        assert "move money between envelopes" in text
+        assert "Never say it was done" in text
+
+    def test_and_what_it_cannot_do_beside_what_it_can(self):
+        modes = dict.fromkeys(rules.KINDS, "never") | {"add_wish": "ask"}
+        text = rules.render_actions(modes)
+        assert "propose_add_wish" in text
+        assert "move money between envelopes" in text
+        assert "add anything to the wishlist" not in text
+
+    def test_nothing_refused_when_everything_is_allowed(self):
+        assert "You cannot" not in rules.render_actions(dict.fromkeys(rules.KINDS, "ask"))
 
     def test_only_the_tools_it_is_given_are_named(self):
         text = rules.render_actions(

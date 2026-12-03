@@ -10,7 +10,7 @@ from typing import Any
 
 from igab.ai import actions as rules
 from igab.ai.purchase import purchase_impact as impact_of
-from igab.ai.tools.action_handlers import envelopes, side
+from igab.ai.tools.action_handlers import envelopes, reading_side
 from igab.ai.tools.context import ToolContext
 from igab.ai.tools.handlers import _enum, month_grid
 from igab.ai.tools.shape import DEFAULT_ROW_LIMIT, money, with_notes
@@ -137,7 +137,7 @@ async def purchase_impact(ctx: ToolContext, args: dict) -> dict:
         return {"error": str(exc)}
     grid = await month_grid(ctx, ctx.today.replace(day=1))
     try:
-        found = side(args.get("envelope"), await envelopes(ctx))
+        found = reading_side(args.get("envelope"), await envelopes(ctx))
     except rules.NotAnEnvelope as exc:
         return {"error": str(exc)}
     envelope = None
@@ -163,6 +163,11 @@ async def purchase_impact(ctx: ToolContext, args: dict) -> dict:
         wishes=wishes or [],
     )
     result["month"] = grid["month"]
+    asked = str(args.get("envelope") or "").strip()
+    if found is not None and asked.casefold() != found.name.casefold():
+        # Said loosely and taken to mean this one: the answer names it, so a
+        # wrong guess is seen rather than believed.
+        result["envelope_understood_as"] = f"{found.group} / {found.name}"
     if wishes is None:
         with_notes(result, "The wishlist is switched off, so no wishes are compared.")
     return result

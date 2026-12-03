@@ -13,12 +13,6 @@
   gap: var(--spacing-sm);
 }
 
-/* A port is five digits at most; the host beside it takes the room. */
-.ai-settings__port {
-  width: 6ch;
-  flex: none;
-}
-
 .ai-settings__select {
   background: var(--input-bg);
   border: 1px solid var(--input-border);
@@ -347,6 +341,16 @@
   flex-direction: column;
   gap: var(--spacing-xs);
   min-width: min(100%, 320px);
+}
+
+/* A host and its port on one line: the host takes the room, the port is
+   five digits at most. A grid rather than a width on the port, which the
+   inputs' own full width outranked — the port ran off the card and the
+   host shrank to nothing. */
+.ai-web-loaders__address {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 9ch;
+  gap: var(--spacing-sm);
 }
 
 .ai-web-loaders__test {

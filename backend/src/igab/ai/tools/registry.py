@@ -453,8 +453,11 @@ TOOLS: tuple[ToolSpec, ...] = (
                 "envelope": {
                     "type": "string",
                     "description": (
-                        "The exact name of the envelope it would come out of. "
-                        "Omit to compare with Ready to Assign."
+                        "The envelope it would come out of, as the person named it: "
+                        'the exact name, or their own words for it ("jane\'s fun" '
+                        "finds Fun Money in Jane's group when only one fits; "
+                        "envelope_understood_as then says which). Omit to compare "
+                        "with Ready to Assign."
                     ),
                 },
             },
