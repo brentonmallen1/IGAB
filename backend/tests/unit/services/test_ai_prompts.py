@@ -31,6 +31,7 @@ class TestRenderPrompt:
             "memo": "",
             "names": "STARBUCKS #123\nSTARBUCKS #77",
             "page_context": "The user is looking at the budget grid for 2026-08.",
+            "name": "Jane Doe",
         }
         for key, template in DEFAULT_PROMPTS.items():
             rendered = render_prompt(template, sample_values)
