@@ -795,7 +795,7 @@
   color: var(--color-danger);
 }
 
-@media (pointer: coarse) {
+@media (hover: none) {
   .wish-table__act {
     width: var(--tap-min);
     height: var(--tap-min);
