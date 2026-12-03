@@ -441,11 +441,13 @@ TOOLS: tuple[ToolSpec, ...] = (
     ToolSpec(
         name="purchase_impact",
         description=(
-            "What buying something for a given amount would leave: the envelope's "
-            "balance after it (or Ready to Assign, if no envelope is named), "
-            "whether that overspends, and how the amount compares with each open "
-            "wish. Use it when someone asks whether they can afford something or "
-            "what the impact of a purchase would be. Figures only; not advice."
+            "What buying something for a given amount would leave: the named "
+            "envelope's balance after it (or Ready to Assign, if none is named), "
+            "the envelopes that could pay with what each would have left "
+            "(could_pay: the asker's own first), a worked split when one cannot "
+            "cover it alone, and how the amount compares with each open wish. "
+            "Use it when someone asks whether they can afford something, is "
+            "tempted, or asks what a purchase would do. Figures only; not advice."
         ),
         parameters=_obj(
             {
