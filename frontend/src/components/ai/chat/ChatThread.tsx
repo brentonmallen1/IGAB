@@ -18,6 +18,7 @@ import { chatFill } from './chatFill'
 import { effectiveModel, modelToSend } from './chatModel'
 import { AUTO_SUMMARY_NOTE, standingNote } from './standingNote'
 import { isAtBottom } from './stickToBottom'
+import { answersBefore, answersButLast } from './chatFold'
 import { askedBefore, isRecallKey, recall, type RecallAt } from './composerRecall'
 import { useCurrentUser } from '../../../api/auth'
 import type { ChatTab } from './chatTabs'
@@ -74,6 +75,15 @@ export function ChatThread({
   const composer = useRef<HTMLTextAreaElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const bottom = useRef<HTMLDivElement>(null)
+  const content = useRef<HTMLDivElement>(null)
+  const foldedChats = useUIStore((s) => s.foldedChats)
+  const markChatFolded = useUIStore((s) => s.markChatFolded)
+  // Read by the size observer, which outlives a render; kept in step by an
+  // effect rather than written during render.
+  const arriving = useRef(false)
+  useEffect(() => {
+    arriving.current = turn.streaming
+  }, [turn.streaming])
   // Whether to keep following new content. Set on scroll, read on update — a
   // ref rather than state so tracking the scroll position does not re-render
   // the thread on every wheel event.
@@ -90,6 +100,31 @@ export function ChatThread({
   useEffect(() => {
     if (active && following.current) bottom.current?.scrollIntoView({ block: 'end' })
   }, [active, turn.answer, turn.tools.length, conversation?.messages.length])
+
+  // Content grows after the effect above has run: an answer's markdown
+  // settling, earlier answers folding as a new one starts. Following the
+  // size keeps the newest message in view, but only while an answer is
+  // arriving: opening an earlier card at rest must not throw it out of view.
+  useEffect(() => {
+    const el = scroller.current
+    const inner = content.current
+    if (!active || !el || !inner || typeof ResizeObserver === 'undefined') return
+    const watch = new ResizeObserver(() => {
+      if (following.current && arriving.current) el.scrollTop = el.scrollHeight
+    })
+    watch.observe(inner)
+    return () => watch.disconnect()
+  }, [active])
+
+  // Opening a stored chat folds all but its last answer, so it opens on the
+  // latest exchange rather than a wall of earlier ones. Once per chat, kept
+  // in the store: a refetch, or closing and reopening the panel, leaves what
+  // the person opened open.
+  useEffect(() => {
+    if (!conversation || foldedChats.has(conversation.id)) return
+    markChatFolded(conversation.id)
+    collapseAnswers(answersButLast(conversation.messages))
+  }, [conversation, foldedChats, markChatFolded, collapseAnswers])
 
   // Landing the caret where you type — but only with a pointer. On touch
   // this would raise the keyboard over a sheet the user has not read yet,
@@ -133,6 +168,12 @@ export function ChatThread({
     if (!message || turn.streaming) return
     setDraft('')
     setRecallAt(null)
+    // Asking again: the earlier answers fold, and the view follows the new one
+    // even if it had been scrolled up to re-read something.
+    // The answer just given folds too, though its refetch may not have
+    // brought it into the history yet.
+    collapseAnswers([...answersBefore(history), ...(turn.messageId ? [turn.messageId] : [])])
+    following.current = true
     if (!tab.conversationId) labelTab(tab.key, message)
     // A new answer starts open, whatever became of the last one in its place
     // (one that failed never got a message to hand its state to).
@@ -222,69 +263,71 @@ export function ChatThread({
           if (el) following.current = isAtBottom(el)
         }}
       >
-        {history.length === 0 && !showPending && !loadError && (
-          <div className="chat-panel__empty">
-            <p className="chat-panel__empty-lead">Try asking:</p>
-            {/* Real questions, not topics: naming a subject teaches nobody the
+        <div className="chat-panel__flow" ref={content}>
+          {history.length === 0 && !showPending && !loadError && (
+            <div className="chat-panel__empty">
+              <p className="chat-panel__empty-lead">Try asking:</p>
+              {/* Real questions, not topics: naming a subject teaches nobody the
                 shape of a question that works. */}
-            <ul className="chat-panel__examples">
-              {EXAMPLES.map((example) => (
-                <li key={example}>
-                  <button type="button" onClick={() => setDraft(example)}>
-                    {example}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
+              <ul className="chat-panel__examples">
+                {EXAMPLES.map((example) => (
+                  <li key={example}>
+                    <button type="button" onClick={() => setDraft(example)}>
+                      {example}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
-        <ChatTranscript
-          messages={history}
-          summarisedThrough={conversation?.summarised_through_message_id}
-          summary={conversation?.summary}
-        />
+          <ChatTranscript
+            messages={history}
+            summarisedThrough={conversation?.summarised_through_message_id}
+            summary={conversation?.summary}
+          />
 
-        {showPending && (
-          <>
-            {!questionInHistory && <UserMessage>{turn.question}</UserMessage>}
-            <AnswerCard
-              id={pendingId}
-              content={turn.answer}
-              thinking={turn.thinking || null}
-              thinkingMs={turn.thinkingMs}
-              tools={turn.tools}
-              grounding={turn.grounding}
-              actions={turn.actions}
-              memories={turn.memories}
-              live={turn.streaming}
-              working={turn.summarising ? 'Summarising earlier messages…' : null}
-            >
-              {turn.error && (
-                <div className="chat-msg__error">
-                  <span>{turn.error}</span>
-                  <button
-                    type="button"
-                    className="chat-msg__retry"
-                    onClick={() =>
-                      void send(turn.question, {
-                        conversationId: tab.conversationId,
-                        pageContext,
-                        model: pendingModel,
-                      })
-                    }
-                  >
-                    Try again
-                  </button>
-                </div>
-              )}
-            </AnswerCard>
-          </>
-        )}
-        {/* Below what is shown, so it also reads right after a refetch
+          {showPending && (
+            <>
+              {!questionInHistory && <UserMessage>{turn.question}</UserMessage>}
+              <AnswerCard
+                id={pendingId}
+                content={turn.answer}
+                thinking={turn.thinking || null}
+                thinkingMs={turn.thinkingMs}
+                tools={turn.tools}
+                grounding={turn.grounding}
+                actions={turn.actions}
+                memories={turn.memories}
+                live={turn.streaming}
+                working={turn.summarising ? 'Summarising earlier messages…' : null}
+              >
+                {turn.error && (
+                  <div className="chat-msg__error">
+                    <span>{turn.error}</span>
+                    <button
+                      type="button"
+                      className="chat-msg__retry"
+                      onClick={() =>
+                        void send(turn.question, {
+                          conversationId: tab.conversationId,
+                          pageContext,
+                          model: pendingModel,
+                        })
+                      }
+                    >
+                      Try again
+                    </button>
+                  </div>
+                )}
+              </AnswerCard>
+            </>
+          )}
+          {/* Below what is shown, so it also reads right after a refetch
             fails: the history above is then out of date. */}
-        {loadError && <ChatLoadError error={loadError} onRetry={() => void reload()} />}
-        <div ref={bottom} />
+          {loadError && <ChatLoadError error={loadError} onRetry={() => void reload()} />}
+          <div ref={bottom} />
+        </div>
       </div>
 
       {/* Said once the chat is nearly full, with both ways out. Desktop only:
@@ -410,7 +453,7 @@ export function ChatThread({
               type="button"
               className="chat-options__row chat-options__action"
               onClick={() => {
-                collapseAnswers(history.filter((m) => m.role === 'assistant').map((m) => m.id))
+                collapseAnswers(answersBefore(history))
                 setOptionsOpen(false)
               }}
             >
