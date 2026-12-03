@@ -207,15 +207,19 @@ def guess_envelope(name: str, envelopes: Sequence[Envelope]) -> Envelope:
 
 
 def wish_link(given: Any, said: Sequence[str]) -> str | None:
-    """The link a wish proposed in a chat keeps: the one the model names when
-    it is a web address, else the last link the person pasted in this chat,
-    the page the conversation was about. None when there is neither, or the
-    link is longer than a wish can hold."""
-    candidates = [str(given or "").strip(), *reversed(web.links_in(said))]
-    for link in candidates:
-        if re.match(r"https?://\S+$", link, re.I) and len(link) <= wish_rules.WISH_URL_MAX:
-            return link
-    return None
+    """The link a wish proposed in a chat keeps: only ever one the person
+    pasted. The one the model names when it is one of those (as they pasted
+    it), else the last they pasted, the page the conversation was about.
+    None when they pasted none, or it is longer than a wish can hold.
+
+    Never the model's own text: a link it wrote, or misremembered, is not
+    the page they were looking at."""
+    pasted = [link for link in web.links_in(said) if len(link) <= wish_rules.WISH_URL_MAX]
+    if not pasted:
+        return None
+    wanted = web.link_key(str(given or "")) if given else None
+    named = [link for link in pasted if wanted and web.link_key(link) == wanted]
+    return (named or pasted)[-1]
 
 
 def wish_notes(value: Any) -> str | None:

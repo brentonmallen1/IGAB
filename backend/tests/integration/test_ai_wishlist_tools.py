@@ -475,6 +475,28 @@ class TestAddingAWishFromAChat:
         assert wish.url == "https://shop.example.com/desks/oak?colour=oak"
         assert wish.notes == "For the new office.\nWaiting until the move is done."
 
+    async def test_the_card_keeps_them_when_reopened_and_after_confirming(self, chat, api_client):
+        """Served the same everywhere a proposal is served, not only on the
+        live stream: a reopened chat and the Confirm answer carry both."""
+        await chat.allow()
+        await chat.ask("thinking about https://shop.example.com/desks/oak", _say("ok"))
+        described = _tool(
+            "propose_add_wish",
+            {"name": "Oak desk", "cost": 349, "description": "For the new office."},
+        )
+        action = _action(await chat.ask("wishlist it", described, _say("Proposed.")))
+        opened = await api_client.get(f"/api/v1/{chat.budget.id}/ai/conversations/{chat.cid}")
+        served = [a for m in opened.json()["messages"] for a in (m.get("actions") or [])]
+        assert (served[0]["url"], served[0]["description"]) == (
+            "https://shop.example.com/desks/oak",
+            "For the new office.",
+        )
+        decided = (await chat.decide(action["id"], "confirm")).json()
+        assert (decided["url"], decided["description"]) == (
+            "https://shop.example.com/desks/oak",
+            "For the new office.",
+        )
+
     async def test_no_link_discussed_no_link_kept(self, chat, db_session):
         await chat.allow(add_wish="always")
         await chat.ask("add it", ADD, _say("Added."))

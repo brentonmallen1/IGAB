@@ -431,9 +431,15 @@ class TestAWishFromAChat:
     def test_the_last_link_pasted_when_none_is_named(self):
         assert rules.wish_link(None, self.SAID) == "https://shop.example.com/desks/oak"
 
-    def test_the_one_named_when_it_is_a_web_address(self):
-        named = "https://shop.example.com/desks/walnut"
-        assert rules.wish_link(named, self.SAID) == named
+    def test_the_one_named_when_it_is_one_they_pasted(self):
+        named = "HTTPS://Shop.Example.com/desks/walnut/"
+        assert rules.wish_link(named, self.SAID) == "https://shop.example.com/desks/walnut"
+
+    def test_never_a_link_the_model_wrote_itself(self):
+        """Its own text is not the page they were looking at."""
+        made_up = "https://evil.example/x"
+        assert rules.wish_link(made_up, self.SAID) == "https://shop.example.com/desks/oak"
+        assert rules.wish_link(made_up, ["no link pasted"]) is None
 
     @pytest.mark.parametrize("bad", ["the oak one", "javascript:alert(1)", "ftp://x.example/y"])
     def test_a_named_one_that_is_not_a_web_address_falls_back(self, bad):

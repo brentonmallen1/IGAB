@@ -143,6 +143,10 @@ class ChatActionResponse(ApiModel):
     #: For a new wish: its cooling-off in days (null = the household's usual)
     #: and the reason given for waiting.
     cooling_days: int | None = None
+    #: For a new wish proposed in the chat: the page it was about, and the
+    #: description written from the conversation for its notes.
+    url: str | None = None
+    description: str | None = None
     note: str | None = None
     error: str | None = None
     #: The change-log batch to undo, once applied.
