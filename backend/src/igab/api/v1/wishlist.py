@@ -127,7 +127,12 @@ async def create_wish(
     budget_id: BudgetAccess, current_user: CurrentUser, service: WishlistDep, payload: WishCreate
 ) -> WishOut:
     try:
-        return WishOut.model_validate(await service.create(budget_id, payload.model_dump()))
+        data = payload.model_dump()
+        if "owner_user_id" not in payload.model_fields_set:
+            del data["owner_user_id"]  # left out: the person adding it
+        return WishOut.model_validate(
+            await service.create(budget_id, data, added_by=current_user.id)
+        )
     except (InvariantViolation, NotFoundError) as e:
         raise _http(e) from e
 

@@ -7,6 +7,8 @@ interface Props {
   wish: Wish
   project?: WishlistProject | null
   showProject?: boolean
+  /** Whose wish it is, in words; left out on a budget of one. */
+  owner?: string
   hero?: boolean
   /** The pin cap is reached — an unpinned card's Prioritize goes quiet. */
   priorityFull: boolean
@@ -30,6 +32,7 @@ export function WishCard({
   wish,
   project,
   showProject = false,
+  owner,
   hero = false,
   priorityFull,
   onTogglePriority,
@@ -65,6 +68,11 @@ export function WishCard({
 
       <p className="wish__funding">
         {fundingLabel(wish)}
+        {owner && (
+          <span className="wish__chip" title="Whose wish">
+            {owner}
+          </span>
+        )}
         {showProject && project && <span className="wish__chip">{project.name}</span>}
       </p>
 

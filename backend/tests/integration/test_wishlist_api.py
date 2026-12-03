@@ -554,6 +554,7 @@ class TestEveryFieldUpdates:
 
         changes = {
             "name": "Canoe",
+            "owner_user_id": str(api_client.test_user.id),
             "cost": "950",
             "url": "https://example.com/canoe",
             "notes": "the red one",
@@ -568,6 +569,7 @@ class TestEveryFieldUpdates:
         assert r.status_code == 200, r.text
         row = r.json()
         assert row["name"] == "Canoe"
+        assert row["owner_user_id"] == str(api_client.test_user.id)
         assert money(row["cost"]) == Decimal("950")
         assert row["url"] == "https://example.com/canoe"
         assert row["notes"] == "the red one"
@@ -583,6 +585,7 @@ class TestEveryFieldUpdates:
         r = await api_client.patch(
             url,
             json={
+                "owner_user_id": None,
                 "url": None,
                 "notes": None,
                 "wait_reason": None,
@@ -594,6 +597,7 @@ class TestEveryFieldUpdates:
         )
         assert r.status_code == 200, r.text
         row = r.json()
+        assert row["owner_user_id"] is None
         assert row["url"] is None
         assert row["notes"] is None
         assert row["wait_reason"] is None

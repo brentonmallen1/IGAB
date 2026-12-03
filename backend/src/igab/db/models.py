@@ -1674,6 +1674,15 @@ class WishlistItem(Base):
         index=True,
     )
     name: Mapped[str] = mapped_column(String(WISH_NAME_MAX), nullable=False)
+    #: Whose wish it is; None is the household's. Set to whoever adds it
+    #: unless they choose otherwise, and handed back to the household when
+    #: that person's account goes.
+    owner_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
     url: Mapped[str | None] = mapped_column(Text)
     notes: Mapped[str | None] = mapped_column(Text)
     #: Why this is being waited on rather than bought, in the person's own

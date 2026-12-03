@@ -259,6 +259,8 @@ class ActionService:
                     "wait_reason": params.get("wait_reason"),
                     "client_today": today,
                 },
+                # Theirs: the chat is one person asking for their own wish.
+                added_by=decided_by,
             )
         return batch_id
 

@@ -14,14 +14,17 @@ import { wishRows } from './wishlistTable'
 export function WishTable({
   wishes,
   projects,
+  owner,
   onEdit,
 }: {
   wishes: Wish[]
   projects: WishlistProject[]
+  /** Whose each wish is, in words; left out on a budget of one. */
+  owner?: (wish: Wish) => string
   onEdit: (wish: Wish) => void
 }) {
   const fmt = useFormatters()
-  const rows = wishRows(wishes, projects, fmt)
+  const rows = wishRows(wishes, projects, fmt, owner)
   const byId = new Map(wishes.map((w) => [w.id, w]))
 
   return (
@@ -30,6 +33,7 @@ export function WishTable({
         <thead>
           <tr>
             <th scope="col">Wish</th>
+            {owner && <th scope="col">Owner</th>}
             <th scope="col" className="wish-table__num">
               Cost
             </th>
@@ -57,6 +61,7 @@ export function WishTable({
                 </button>
                 {row.project && <span className="wish-table__project">{row.project}</span>}
               </th>
+              {owner && <td>{row.owner}</td>}
               <td className="wish-table__num tabular">{row.cost}</td>
               <td className={row.reachNow ? 'wish-table__now' : undefined}>{row.reach}</td>
               <td>{row.envelope}</td>

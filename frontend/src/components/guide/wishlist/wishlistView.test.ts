@@ -10,6 +10,7 @@ function wish(over: Partial<Wish>): Wish {
   return {
     id: over.name ?? 'w',
     project_id: null,
+    owner_user_id: null,
     name: 'W',
     url: null,
     notes: null,
