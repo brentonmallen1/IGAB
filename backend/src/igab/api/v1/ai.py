@@ -1,7 +1,7 @@
 from datetime import date
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, status
 
 from igab.api.route import CommitRoute
 from igab.api.v1.schemas.ai import (
@@ -13,9 +13,18 @@ from igab.api.v1.schemas.ai import (
     SuggestCategoryResponse,
     SuggestRegexRequest,
     SuggestRegexResponse,
+    WebLoaderCheckResponse,
 )
-from igab.dependencies import BudgetAccess, CurrentUser, get_ai_service
+from igab.dependencies import (
+    AdminUser,
+    BudgetAccess,
+    CurrentUser,
+    get_ai_service,
+    get_settings_service,
+)
+from igab.services import web_reader
 from igab.services.ai_service import AIService
+from igab.services.settings_service import SettingsService
 
 router = APIRouter(route_class=CommitRoute)
 
@@ -38,6 +47,20 @@ async def list_ollama_models(
     """List available models from the configured Ollama instance."""
     models = await ai_svc.list_models()
     return OllamaModelsResponse(models=[OllamaModelInfo(**m) for m in models])
+
+
+@router.post("/ai/web/check/{via}", response_model=WebLoaderCheckResponse)
+async def check_web_loader(
+    via: str,
+    current_user: AdminUser,
+    settings: Annotated[SettingsService, Depends(get_settings_service)],
+) -> WebLoaderCheckResponse:
+    """Load a known public page through the browser or FlareSolverr alone,
+    with the saved address. Admin only: it reaches a service on the
+    household's network."""
+    if via not in web_reader.OPTIONAL_LOADERS:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"No loader called {via!r}")
+    return WebLoaderCheckResponse(**await web_reader.check_loader(settings, via))
 
 
 @router.post("/{budget_id}/ai/suggest-category", response_model=SuggestCategoryResponse)

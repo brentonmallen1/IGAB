@@ -11,6 +11,9 @@ class SettingResponse(ApiModel):
     # Whether a stored override exists (vs env/default). None on legacy paths.
     is_overridden: bool | None = None
     default_value: str | None = None
+    # Write-only settings only: whether one is saved. Their value is never
+    # served (`settings_service.WRITE_ONLY`).
+    is_set: bool | None = None
     # Prompt settings only: the {placeholders} the template may use. Served
     # from the one registry in ai_prompts so the settings UI never keeps a copy.
     placeholders: list[str] | None = None

@@ -15,6 +15,8 @@ export function useServedSettings() {
   const updateSetting = useUpdateSetting()
   const value = (key: string) => settings?.find((s) => s.key === key)?.value ?? ''
   const isOn = (key: string) => value(key) === 'true'
+  /** A write-only setting is served as saved or not, never its value. */
+  const isSet = (key: string) => settings?.find((s) => s.key === key)?.is_set === true
 
   /** Resolves to whether it was saved. */
   async function save(key: string, next: string): Promise<boolean> {
@@ -30,6 +32,7 @@ export function useServedSettings() {
   return {
     value,
     isOn,
+    isSet,
     save,
     toggle: (key: string) => save(key, isOn(key) ? 'false' : 'true'),
     /** Not until the served values are in — a switch would otherwise show

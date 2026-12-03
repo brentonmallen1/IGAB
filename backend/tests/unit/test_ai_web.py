@@ -259,3 +259,34 @@ class TestWhereTheProxyIs:
     )
     def test_nowhere(self, host, port):
         assert web.proxy_address(host, port) is None
+
+
+class TestWhereTheBrowserIs:
+    @pytest.mark.parametrize(
+        "address",
+        [
+            "ws://obscura.lan:9222",
+            "ws://192.168.1.20:9222/devtools/browser",
+            "wss://browser.example.com/?token=abc",
+            "http://chrome.lan:9222",
+            "  ws://obscura.lan:9222  ",
+        ],
+    )
+    def test_a_devtools_address(self, address):
+        assert web.browser_address(address) == address.strip()
+
+    @pytest.mark.parametrize(
+        "address",
+        [
+            "",
+            "obscura.lan:9222",
+            "ftp://obscura.lan",
+            "ws://",
+            "ws://jane:secret@obscura.lan:9222",
+            "ws://obscura.lan:99999",
+            "ws://obscura.lan:0",
+            "ws://obscura lan:9222",
+        ],
+    )
+    def test_nowhere(self, address):
+        assert web.browser_address(address) is None

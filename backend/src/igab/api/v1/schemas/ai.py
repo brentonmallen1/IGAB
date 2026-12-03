@@ -28,6 +28,16 @@ class InsightsResponse(ApiModel):
     insights: str
 
 
+class WebLoaderCheckResponse(ApiModel):
+    """How one way of loading pages did on a known page."""
+
+    ok: bool
+    via: str
+    seconds: float | None = None
+    title: str | None = None
+    message: str | None = None
+
+
 class AIStatusResponse(ApiModel):
     enabled: bool
     available: bool

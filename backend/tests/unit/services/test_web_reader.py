@@ -6,6 +6,7 @@ import httpx
 import pytest
 
 from igab.ai import web
+from igab.services.page_loaders import FlareSolverr
 from igab.services.web_reader import WebReader
 
 DESK = "https://shop.example.com/desk"
@@ -48,11 +49,12 @@ class Net:
         return self._handler(request)
 
     def reader(self, said=(f"what about {DESK}",), proxy=None) -> WebReader:
+        transport = httpx.MockTransport(self._handle)
         return WebReader(
             list(said),
-            proxy=proxy,
+            loaders=[FlareSolverr(proxy, transport=transport)] if proxy else [],
             resolve=self.resolve,
-            transport=httpx.MockTransport(self._handle),
+            transport=transport,
         )
 
 

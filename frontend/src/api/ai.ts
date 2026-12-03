@@ -73,6 +73,26 @@ export function useTestAIConnection() {
   })
 }
 
+/** How one way of loading pages did on a known page (`POST /ai/web/check`). */
+export interface WebLoaderCheck {
+  ok: boolean
+  via: string
+  seconds: number | null
+  title: string | null
+  message: string | null
+}
+
+/** Load a known public page through the browser or FlareSolverr alone, with
+ *  the saved address. Admin only. */
+export function useCheckWebLoader() {
+  return useMutation({
+    mutationFn: async (via: 'browser' | 'flaresolverr') => {
+      const { data } = await apiClient.post<WebLoaderCheck>(`/ai/web/check/${via}`)
+      return data
+    },
+  })
+}
+
 export interface OllamaModel {
   name: string
   size: number

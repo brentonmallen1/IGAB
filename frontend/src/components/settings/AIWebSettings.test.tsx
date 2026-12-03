@@ -1,7 +1,9 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const settings = vi.hoisted(() => ({ value: [] as { key: string; value: string }[] }))
+const settings = vi.hoisted(() => ({
+  value: [] as { key: string; value: string; is_set?: boolean }[],
+}))
 const update = vi.hoisted(() =>
   vi.fn((_: { key: string; value: string }): Promise<unknown> => Promise.resolve({}))
 )
@@ -11,6 +13,14 @@ vi.mock('../../api/settings', () => ({
 }))
 const toastError = vi.hoisted(() => vi.fn())
 vi.mock('react-hot-toast', () => ({ default: { error: toastError } }))
+const check = vi.hoisted(() => ({
+  mutate: vi.fn(),
+  data: undefined as unknown,
+  isPending: false,
+  isError: false,
+  error: null,
+}))
+vi.mock('../../api/ai', () => ({ useCheckWebLoader: () => check }))
 
 import { AIWebSettings } from './AIWebSettings'
 
@@ -21,6 +31,9 @@ const served = (over: Record<string, string> = {}) =>
     ai_web_flaresolverr_enabled: 'false',
     ai_web_flaresolverr_host: '',
     ai_web_flaresolverr_port: '8191',
+    ai_web_browser_enabled: 'false',
+    ai_web_browser_address: '',
+    ai_web_browser_token: '',
     ...over,
   }).map(([key, value]) => ({ key, value }))
 
@@ -29,6 +42,8 @@ beforeEach(() => {
   update.mockReset()
   update.mockResolvedValue({})
   toastError.mockClear()
+  check.mutate.mockReset()
+  check.data = undefined
 })
 
 describe('AIWebSettings', () => {
@@ -54,14 +69,14 @@ describe('AIWebSettings', () => {
   it('offers the proxy only once link reading is on, and its address only once it is', () => {
     settings.value = served({ ai_web_enabled: 'true' })
     const { rerender } = render(<AIWebSettings />)
-    expect(screen.getAllByRole('switch')).toHaveLength(2)
+    expect(screen.getAllByRole('switch')).toHaveLength(3)
     expect(screen.queryByLabelText('FlareSolverr address')).not.toBeInTheDocument()
 
     settings.value = served({ ai_web_enabled: 'true', ai_web_flaresolverr_enabled: 'true' })
     rerender(<AIWebSettings />)
     expect(screen.getByLabelText('FlareSolverr address')).toHaveValue('')
     expect(screen.getByLabelText('FlareSolverr port')).toHaveValue('8191')
-    expect(screen.getByText(/Until a host is set, pages are loaded directly/)).toBeInTheDocument()
+    expect(screen.getByText(/Until a host is set, FlareSolverr is skipped/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
   })
 
@@ -94,5 +109,88 @@ describe('AIWebSettings', () => {
     await waitFor(() => expect(toastError).toHaveBeenCalled())
     expect(input).toHaveValue('http://flaresolverr.lan')
     expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
+  })
+})
+
+describe('the browser', () => {
+  const on = (over: Record<string, string> = {}) =>
+    served({ ai_web_enabled: 'true', ai_web_browser_enabled: 'true', ...over })
+
+  it('lists the ways a page is loaded, in the order they are tried', () => {
+    settings.value = served({ ai_web_enabled: 'true' })
+    render(<AIWebSettings />)
+    const items = screen.getAllByRole('listitem').map((li) => li.textContent ?? '')
+    expect(items[0]).toMatch(/headless browser/)
+    expect(items[1]).toMatch(/FlareSolverr/)
+    expect(items[2]).toMatch(/Directly from this server/)
+  })
+
+  it('saves an address and a token together', async () => {
+    settings.value = on()
+    render(<AIWebSettings />)
+    fireEvent.change(screen.getByLabelText('Browser address'), {
+      target: { value: 'ws://obscura.lan:9222' },
+    })
+    fireEvent.change(screen.getByLabelText('Browser token'), { target: { value: 'secret' } })
+    fireEvent.click(screen.getAllByRole('button', { name: 'Save' })[0])
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(2))
+    expect(update).toHaveBeenCalledWith({
+      key: 'ai_web_browser_address',
+      value: 'ws://obscura.lan:9222',
+    })
+    expect(update).toHaveBeenCalledWith({ key: 'ai_web_browser_token', value: 'secret' })
+  })
+
+  it('never shows a saved token, only that there is one, and can forget it', () => {
+    settings.value = on().map((s) =>
+      s.key === 'ai_web_browser_token' ? { ...s, is_set: true } : s
+    )
+    render(<AIWebSettings />)
+    const token = screen.getByLabelText('Browser token')
+    expect(token).toHaveValue('')
+    expect(token).toHaveAttribute('placeholder', 'Token saved — type to replace')
+    fireEvent.click(screen.getByRole('button', { name: 'Forget token' }))
+    expect(update).toHaveBeenCalledWith({ key: 'ai_web_browser_token', value: '' })
+  })
+
+  it('saves what was typed before testing it', async () => {
+    settings.value = on()
+    render(<AIWebSettings />)
+    fireEvent.change(screen.getByLabelText('Browser address'), {
+      target: { value: 'http://chrome.lan:9222' },
+    })
+    fireEvent.click(screen.getAllByRole('button', { name: 'Test' })[0])
+    await waitFor(() => expect(check.mutate).toHaveBeenCalledWith('browser'))
+    expect(update).toHaveBeenCalledWith({
+      key: 'ai_web_browser_address',
+      value: 'http://chrome.lan:9222',
+    })
+  })
+
+  it('does not test an address the server refused', async () => {
+    settings.value = on()
+    update.mockRejectedValue({ isAxiosError: true, response: { data: { detail: 'no' } } })
+    render(<AIWebSettings />)
+    fireEvent.change(screen.getByLabelText('Browser address'), { target: { value: 'nowhere' } })
+    fireEvent.click(screen.getAllByRole('button', { name: 'Test' })[0])
+    await waitFor(() => expect(toastError).toHaveBeenCalled())
+    expect(check.mutate).not.toHaveBeenCalled()
+  })
+
+  it('says how the test went', () => {
+    settings.value = on({ ai_web_browser_address: 'ws://obscura.lan:9222' })
+    check.data = { ok: true, via: 'browser', seconds: 1.2, title: 'Wikipedia', message: null }
+    const { rerender } = render(<AIWebSettings />)
+    expect(screen.getByRole('status')).toHaveTextContent('Loaded “Wikipedia” in 1.2 s')
+
+    check.data = {
+      ok: false,
+      via: 'browser',
+      seconds: null,
+      title: null,
+      message: 'No address is set.',
+    }
+    rerender(<AIWebSettings />)
+    expect(screen.getByRole('status')).toHaveTextContent('No address is set.')
   })
 })

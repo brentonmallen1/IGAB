@@ -7,6 +7,11 @@ from igab.ai import web as web_rules
 from igab.repositories.settings_repo import SettingsRepository
 from igab.services.ai_prompts import DEFAULT_PROMPTS, PROMPT_PLACEHOLDERS
 
+#: Settings that are written and used but never served back: any member can
+#: read the settings list, and a bearer token for a service on the household's
+#: network is not something every member's browser needs to hold.
+WRITE_ONLY = frozenset({web_rules.SETTING_BROWSER_TOKEN})
+
 DEFAULTS: dict[str, str] = {
     # Master switch for AI features — false until the user explicitly enables
     "ai_enabled": "false",
@@ -80,6 +85,9 @@ DEFAULTS: dict[str, str] = {
     web_rules.SETTING_PROXY_ENABLED: "false",
     web_rules.SETTING_PROXY_HOST: "",
     web_rules.SETTING_PROXY_PORT: web_rules.DEFAULT_PROXY_PORT,
+    web_rules.SETTING_BROWSER_ENABLED: "false",
+    web_rules.SETTING_BROWSER_ADDRESS: "",
+    web_rules.SETTING_BROWSER_TOKEN: "",
     **DEFAULT_PROMPTS,
 }
 
@@ -110,25 +118,28 @@ class SettingsService:
         return result
 
     async def get_all_detailed(self) -> list[dict]:
-        """All settings with override state, for the settings UI."""
+        """All settings with override state, for the settings UI. A
+        write-only setting is listed as set or not, never with its value."""
         rows = await self.repo.get_all()
         db_map = {r.key: r.value for r in rows}
         result = []
         for key, default in DEFAULTS.items():
             env_val = os.getenv(key.upper())
             db_val = db_map.get(key)
-            result.append(
-                {
-                    "key": key,
-                    # Same resolution as get(): an explicit-but-empty DB row
-                    # wins over env. With `or` the UI would show an env
-                    # OLLAMA_VISION_MODEL the worker correctly ignores.
-                    "value": db_val if db_val is not None else (env_val or default),
-                    "is_overridden": db_val is not None,
-                    "default_value": default,
-                    "placeholders": PROMPT_PLACEHOLDERS.get(key),
-                }
-            )
+            # Same resolution as get(): an explicit-but-empty DB row wins
+            # over env. With `or` the UI would show an env
+            # OLLAMA_VISION_MODEL the worker correctly ignores.
+            value = db_val if db_val is not None else (env_val or default)
+            item = {
+                "key": key,
+                "value": value,
+                "is_overridden": db_val is not None,
+                "default_value": default,
+                "placeholders": PROMPT_PLACEHOLDERS.get(key),
+            }
+            if key in WRITE_ONLY:
+                item |= {"value": "", "is_set": bool(value)}
+            result.append(item)
         return result
 
     async def set(self, key: str, value: str) -> None:
