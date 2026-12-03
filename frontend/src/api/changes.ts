@@ -37,6 +37,7 @@ export interface Change {
     | 'liability_snapshot'
     | 'asset'
     | 'asset_value'
+    | 'wish_price'
     | 'scheduled_transaction'
     | 'budget_view'
     | 'budget_filter'
@@ -321,6 +322,8 @@ export function invalidateAfterUndo(
 
   // Wishlist: wishes, projects, and their reorders all live under one key.
   qc.invalidateQueries({ queryKey: [ROOT.wishlist, budgetId] })
+  // A wish's price history: undoing a price entered by hand.
+  qc.invalidateQueries({ queryKey: [ROOT.wishReadings, budgetId] })
 
   // Targets — never in invalidateAfterCategoryChange, so listed here.
   qc.invalidateQueries({ queryKey: [ROOT.target] })

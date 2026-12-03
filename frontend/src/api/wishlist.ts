@@ -512,12 +512,15 @@ export function useAddWishPrice(budgetId: string) {
   })
 }
 
-/** Remove a price entered by hand. A page's reading is never removed. */
+/** Remove a price entered by hand. A page's reading is never removed. The
+ *  change it made comes back for the toast's Undo. */
 export function useRemoveWishPrice(budgetId: string) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: ({ wishId, readingId }: { wishId: string; readingId: string }) =>
-      apiClient.delete(`/${budgetId}/wishlist/${wishId}/prices/${readingId}`),
+      apiClient
+        .delete<{ change_id: string }>(`/${budgetId}/wishlist/${wishId}/prices/${readingId}`)
+        .then((r) => r.data),
     onSuccess: (_, { wishId }) => {
       invalidatePrices(qc, budgetId, wishId)
     },

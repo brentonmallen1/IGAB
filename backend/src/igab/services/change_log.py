@@ -48,6 +48,7 @@ from igab.db.models import (
     CreditScore,
     Liability,
     LiabilityBalanceSnapshot,
+    PageSnapshot,
     Payee,
     ReconciliationSnapshot,
     ScheduledTransaction,
@@ -88,6 +89,9 @@ ENTITY_MODELS: dict[str, type] = {
     "credit_score": CreditScore,
     "card_ending": AccountCardEnding,
     "asset_value": AssetValueSnapshot,
+    # A price entered by hand on a wish (a `page_snapshots` row, source
+    # "hand"). A page's readings are never recorded: nobody removes them.
+    "wish_price": PageSnapshot,
     "liability": Liability,
     "asset": Asset,
     "scheduled_transaction": ScheduledTransaction,
@@ -243,6 +247,16 @@ SNAPSHOT_FIELDS: dict[str, tuple[str, ...]] = {
     # restores it by field instead of re-running the derivation.
     "asset": ("name", "asset_type", "manual_value", "value_as_of"),
     "asset_value": ("asset_id", "date", "value", "source"),
+    "wish_price": (
+        "wish_id",
+        "price",
+        "currency",
+        "source",
+        "note",
+        "seen_on",
+        "user_id",
+        "seen_at",
+    ),
     "scheduled_transaction": (
         "account_id",
         "amount",

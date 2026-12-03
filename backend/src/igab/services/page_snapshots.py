@@ -225,11 +225,12 @@ class PageSnapshotService:
         wish_id: uuid.UUID,
         wish_url: str | None,
         snapshot_id: uuid.UUID,
-    ) -> None:
-        """Remove a price entered by hand on this wish. Anything that is not
-        this wish's — another wish's price, another link's reading — is not
-        found. This wish's page readings are the record of what its page
-        said, and are not removed here."""
+    ) -> PageSnapshot:
+        """Remove a price entered by hand on this wish, and return it (its
+        fields stay readable) for the change log. Anything that is not this
+        wish's — another wish's price, another link's reading — is not found.
+        This wish's page readings are the record of what its page said, and
+        are not removed here."""
         snapshot = await self.get(budget_id, snapshot_id)
         key = web.link_key(wish_url) if wish_url else None
         mine = (
@@ -243,6 +244,7 @@ class PageSnapshotService:
             raise InvariantViolation("Only a price entered by hand can be removed.")
         await self.session.delete(snapshot)
         await self.session.flush()
+        return snapshot
 
     async def get(self, budget_id: uuid.UUID, snapshot_id: uuid.UUID) -> PageSnapshot:
         snapshot = await self.session.get(PageSnapshot, snapshot_id)

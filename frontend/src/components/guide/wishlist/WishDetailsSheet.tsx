@@ -27,7 +27,7 @@ import { today } from '../../../utils/dates'
 import { BottomSheet } from '../../common/BottomSheet/BottomSheet'
 import { SideDrawer } from '../../common/SideDrawer/SideDrawer'
 import { Picture } from './WishPriceSeen'
-import { confirmAsync } from '../../../stores/confirmStore'
+import { useUndoToast } from '../../../utils/toastUndo'
 import { hostOf } from '../../../utils/hostOf'
 import { priceText, readingDay, readingSaid, seenDay } from './priceSeenCopy'
 import { canRemove, checkHandPrice, pricePoints, readingFrom, type PricePoint } from './wishDetails'
@@ -79,6 +79,7 @@ function WishDetails({ wish, projects, owner, at = 'top', maxNote, onEdit }: Pro
   const { data: readings, isLoading } = useWishReadings(budgetId, wish.id)
   const check = useCheckWishPrice(budgetId)
   const remove = useRemoveWishPrice(budgetId)
+  const notify = useUndoToast()
   const [picked, setPicked] = useState<string | null>(null)
   const historyRef = useRef<HTMLElement>(null)
   const priceRef = useRef<HTMLInputElement>(null)
@@ -109,17 +110,10 @@ function WishDetails({ wish, projects, owner, at = 'top', maxNote, onEdit }: Pro
   }
 
   async function removePrice(id: string, said: string) {
-    // Asked first: a removed price is gone, with nothing to bring it back.
-    const ok = await confirmAsync({
-      title: 'Remove this price?',
-      message: `${said} will be taken out of ${wish.name}'s price history.`,
-      confirmLabel: 'Remove',
-      destructive: true,
-    })
-    if (!ok) return
+    // Not asked first: the toast's Undo puts it back as it was.
     try {
-      await remove.mutateAsync({ wishId: wish.id, readingId: id })
-      toast.success('Price removed')
+      const { change_id } = await remove.mutateAsync({ wishId: wish.id, readingId: id })
+      notify(`Removed ${said}`, { change: change_id })
     } catch (err) {
       toast.error(apiErrorMessage(err, 'Could not remove the price'))
     }

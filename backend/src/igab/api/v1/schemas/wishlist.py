@@ -182,6 +182,12 @@ class PageSnapshotOut(ApiModel):
     user_name: str | None
 
 
+class RemovedPrice(ApiModel):
+    """The change a removed hand price made, for the toast's Undo."""
+
+    change_id: uuid.UUID
+
+
 class HandPriceIn(ClientDated):
     """A price someone saw, entered by hand. Its rules — above zero, a day
     that has come, a short note — are `domain.price_seen.check_hand_price`;

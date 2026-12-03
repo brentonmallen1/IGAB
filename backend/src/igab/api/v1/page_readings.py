@@ -12,12 +12,20 @@ from sqlalchemy import select
 from igab.ai import web
 from igab.ai.people import person_name
 from igab.api.route import CommitRoute
-from igab.api.v1.schemas.wishlist import HandPriceIn, PageSnapshotOut
+from igab.api.v1.schemas.wishlist import HandPriceIn, PageSnapshotOut, RemovedPrice
 from igab.db.models import Budget, PageSnapshot, User, WishlistItem
-from igab.dependencies import BudgetAccess, CurrentUser, get_settings_service, get_wishlist_service
+from igab.dependencies import (
+    BudgetAccess,
+    CurrentUser,
+    get_change_recorder,
+    get_settings_service,
+    get_wishlist_service,
+)
 from igab.domain.exceptions import InvariantViolation, NotFoundError
 from igab.guide.wishlist_service import WishlistService
 from igab.services import web_reader
+from igab.services.change_log import ChangeRecorder
+from igab.services.change_log import snapshot as change_snapshot
 from igab.services.page_snapshots import PageSnapshotService, media_type
 from igab.services.settings_service import SettingsService
 from igab.utils.clock import client_day
@@ -26,23 +34,24 @@ router = APIRouter(route_class=CommitRoute)
 
 WishlistDep = Annotated[WishlistService, Depends(get_wishlist_service)]
 SettingsDep = Annotated[SettingsService, Depends(get_settings_service)]
+Recorder = Annotated[ChangeRecorder, Depends(get_change_recorder)]
 
 
-def _out(snapshot: PageSnapshot, names: dict[uuid.UUID, str] | None = None) -> PageSnapshotOut:
+def _out(reading: PageSnapshot, names: dict[uuid.UUID, str] | None = None) -> PageSnapshotOut:
     return PageSnapshotOut(
-        id=snapshot.id,
-        url=snapshot.url,
-        final_url=snapshot.final_url,
-        title=snapshot.title,
-        price=snapshot.price,
-        currency=snapshot.currency,
-        via=snapshot.via,
-        source=snapshot.source,
-        has_screenshot=snapshot.screenshot_path is not None,
-        seen_at=snapshot.seen_at,
-        seen_on=snapshot.seen_on,
-        note=snapshot.note,
-        user_name=(names or {}).get(snapshot.user_id) if snapshot.user_id else None,
+        id=reading.id,
+        url=reading.url,
+        final_url=reading.final_url,
+        title=reading.title,
+        price=reading.price,
+        currency=reading.currency,
+        via=reading.via,
+        source=reading.source,
+        has_screenshot=reading.screenshot_path is not None,
+        seen_at=reading.seen_at,
+        seen_on=reading.seen_on,
+        note=reading.note,
+        user_name=(names or {}).get(reading.user_id) if reading.user_id else None,
     )
 
 
@@ -92,6 +101,7 @@ async def add_price(
     payload: HandPriceIn,
     current_user: CurrentUser,
     service: WishlistDep,
+    recorder: Recorder,
 ) -> PageSnapshotOut:
     """A price someone saw, entered by hand, in the budget's currency."""
     wish = await _wish(service, budget_id, item_id)
@@ -99,7 +109,7 @@ async def add_price(
     if budget is None:  # BudgetAccess has already found it
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Budget not found")
     try:
-        snapshot = await PageSnapshotService(service.session).add_by_hand(
+        added = await PageSnapshotService(service.session).add_by_hand(
             budget_id,
             wish.id,
             price=payload.price,
@@ -112,31 +122,45 @@ async def add_price(
         )
     except InvariantViolation as e:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(e)) from e
+    await recorder.record(
+        budget_id=budget_id,
+        entity_type="wish_price",
+        entity_id=added.id,
+        action="create",
+        after=change_snapshot("wish_price", added),
+    )
     me = person_name(current_user.display_name, current_user.email)
-    return _out(snapshot, {current_user.id: me})
+    return _out(added, {current_user.id: me})
 
 
-@router.delete(
-    "/{budget_id}/wishlist/{item_id}/prices/{snapshot_id}",
-    status_code=status.HTTP_204_NO_CONTENT,
-)
+@router.delete("/{budget_id}/wishlist/{item_id}/prices/{snapshot_id}", response_model=RemovedPrice)
 async def remove_price(
     budget_id: BudgetAccess,
     item_id: uuid.UUID,
     snapshot_id: uuid.UUID,
     current_user: CurrentUser,
     service: WishlistDep,
-) -> None:
-    """Remove a price entered by hand. A page's reading stays."""
+    recorder: Recorder,
+) -> RemovedPrice:
+    """Remove a price entered by hand. A page's reading stays. The change it
+    made comes back so the toast can offer Undo."""
     wish = await _wish(service, budget_id, item_id)
     try:
-        await PageSnapshotService(service.session).remove_by_hand(
+        removed = await PageSnapshotService(service.session).remove_by_hand(
             budget_id, wish.id, wish.url, snapshot_id
         )
     except NotFoundError as e:
         raise HTTPException(status.HTTP_404_NOT_FOUND, str(e)) from e
     except InvariantViolation as e:
         raise HTTPException(status.HTTP_409_CONFLICT, str(e)) from e
+    change = await recorder.record(
+        budget_id=budget_id,
+        entity_type="wish_price",
+        entity_id=removed.id,
+        action="delete",
+        before=change_snapshot("wish_price", removed),
+    )
+    return RemovedPrice(change_id=change.id)
 
 
 @router.post("/{budget_id}/wishlist/{item_id}/readings", response_model=PageSnapshotOut)

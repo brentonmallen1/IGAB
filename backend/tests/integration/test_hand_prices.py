@@ -205,7 +205,52 @@ class TestRemoving:
         wish = await _wish(api_client, budget, url=None)
         added = (await _add(api_client, budget, wish)).json()
         r = await self._remove(api_client, budget, wish, added["id"])
-        assert r.status_code == 204
+        assert r.status_code == 200
+        assert r.json()["change_id"]
+        assert (await _listed(api_client, budget, wish)).json() == []
+
+    async def test_removing_undoes_and_redoes(self, api_client, db_session):
+        """The toast's Undo puts the same price back — its day, its note, who
+        entered it, its place among the readings — and redo takes it again."""
+        budget = await create_budget(db_session, api_client.test_user)
+        wish = await _wish(api_client, budget, url=None)
+        added = (await _add(api_client, budget, wish, note="in store")).json()
+        change = (await self._remove(api_client, budget, wish, added["id"])).json()["change_id"]
+
+        r = await api_client.post(f"/api/v1/{budget.id}/changes/{change}/undo")
+        assert r.status_code == 200, r.text
+        [back] = (await _listed(api_client, budget, wish)).json()
+        assert back == added
+
+        r = await api_client.post(f"/api/v1/{budget.id}/changes/redo")
+        assert r.status_code == 200, r.text
+        assert (await _listed(api_client, budget, wish)).json() == []
+
+    async def test_two_prices_on_one_past_day_each_undo(self, api_client, db_session):
+        """Both sort at the end of that day, so they share a `seen_at`; that
+        must not read as one having taken the other's place."""
+        budget = await create_budget(db_session, api_client.test_user)
+        wish = await _wish(api_client, budget, url=None)
+        day = TODAY - timedelta(days=5)
+        first = (await _add(api_client, budget, wish, "10", day)).json()
+        await _add(api_client, budget, wish, "12", day)
+        change = (await self._remove(api_client, budget, wish, first["id"])).json()["change_id"]
+        r = await api_client.post(f"/api/v1/{budget.id}/changes/{change}/undo")
+        assert r.status_code == 200, r.text
+        assert len((await _listed(api_client, budget, wish)).json()) == 2
+        r = await api_client.post(f"/api/v1/{budget.id}/changes/redo")
+        assert r.status_code == 200, r.text
+        assert len((await _listed(api_client, budget, wish)).json()) == 1
+        r = await api_client.post(f"/api/v1/{budget.id}/changes/undo")
+        assert r.status_code == 200, r.text
+        assert len((await _listed(api_client, budget, wish)).json()) == 2
+
+    async def test_adding_undoes(self, api_client, db_session):
+        budget = await create_budget(db_session, api_client.test_user)
+        wish = await _wish(api_client, budget, url=None)
+        await _add(api_client, budget, wish)
+        r = await api_client.post(f"/api/v1/{budget.id}/changes/undo")
+        assert r.status_code == 200, r.text
         assert (await _listed(api_client, budget, wish)).json() == []
 
     async def test_its_own_pages_reading_cannot(self, api_client, db_session):

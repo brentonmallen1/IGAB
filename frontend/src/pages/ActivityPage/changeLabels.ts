@@ -15,6 +15,7 @@ const ENTITY_LABELS: Record<string, string> = {
   liability_snapshot: 'balance point',
   asset: 'asset',
   asset_value: 'value point',
+  wish_price: 'price entered by hand',
   scheduled_transaction: 'scheduled transaction',
   budget_view: 'view',
   budget_filter: 'filter',
