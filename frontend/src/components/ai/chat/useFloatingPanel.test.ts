@@ -26,7 +26,8 @@ describe('useFloatingPanel', () => {
   it('starts below wherever the header ends', () => {
     const header = document.createElement('header')
     header.className = 'header'
-    header.getBoundingClientRect = () => ({ bottom: 93 }) as DOMRect
+    Object.defineProperty(header, 'offsetTop', { value: 41 })
+    Object.defineProperty(header, 'offsetHeight', { value: 52 })
     document.body.appendChild(header)
     renderHook(() => useFloatingPanel(true, 360))
     expect(root().getPropertyValue('--chat-float-top')).toBe('93px')

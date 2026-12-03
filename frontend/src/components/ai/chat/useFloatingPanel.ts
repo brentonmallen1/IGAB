@@ -28,11 +28,13 @@ export function useFloatingPanel(floating: boolean, width: number) {
     if (!floating) return
     root.style.setProperty('--chat-float-inset', `${floatingInset(width)}px`)
 
-    const header = document.querySelector('.header')
+    const header = document.querySelector<HTMLElement>('.header')
+    // Where the header ends, from its own offsets: the shell does not
+    // scroll (the page scrolls inside <main>), so its offset from the top
+    // of the shell is its place on screen.
     const place = () => {
-      const bottom = header?.getBoundingClientRect().bottom
-      if (bottom !== undefined)
-        root.style.setProperty('--chat-float-top', `${Math.round(bottom)}px`)
+      if (!header) return
+      root.style.setProperty('--chat-float-top', `${header.offsetTop + header.offsetHeight}px`)
     }
     place()
     // A banner arriving above the header moves it without resizing it, so
