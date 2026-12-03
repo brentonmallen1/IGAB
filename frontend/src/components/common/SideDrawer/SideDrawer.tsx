@@ -21,11 +21,14 @@ export function SideDrawer({
   title,
   onClose,
   historyKey,
+  wide = false,
   children,
 }: {
   title: string
   onClose: () => void
   historyKey: string
+  /** Room for a chart and a table (a wish's price history), not a list. */
+  wide?: boolean
   children: ReactNode
 }) {
   const idRef = useRef<symbol | null>(null)
@@ -59,7 +62,7 @@ export function SideDrawer({
   return createPortal(
     <div
       ref={panelRef}
-      className="side-drawer"
+      className={`side-drawer ${wide ? 'side-drawer--wide' : ''}`}
       role="dialog"
       aria-modal="false"
       aria-label={title}

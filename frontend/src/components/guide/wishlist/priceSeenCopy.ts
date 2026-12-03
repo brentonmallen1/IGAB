@@ -56,9 +56,13 @@ export const VIA_LABEL: Record<string, string> = {
   direct: 'Direct',
 }
 
+/** A price someone entered by hand (`page_snapshots.source`). */
+export const HAND_SOURCE = 'hand'
+
 export const SOURCE_LABEL: Record<string, string> = {
   chat: 'Chat',
   check: 'Check now',
+  [HAND_SOURCE]: 'Entered by hand',
 }
 
 /** What one fresh reading found, for a toast. */

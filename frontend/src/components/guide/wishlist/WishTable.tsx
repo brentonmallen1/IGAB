@@ -1,17 +1,29 @@
-import { Check, Pencil, Star, StarOff, Trash2, X } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { Check, Columns3, MoreHorizontal, Pencil, Star, StarOff, Trash2, X } from 'lucide-react'
 import type { Wish, WishlistProject } from '../../../api/wishlist'
 import { useFormatters } from '../../../hooks/useFormatters'
+import { useGuideStore } from '../../../stores/guideStore'
+import { ContextMenu } from '../../common/ContextMenu/ContextMenu'
 import type { WishActions } from './WishCard'
-import { wishRows } from './wishlistTable'
+import {
+  offeredColumns,
+  shownColumns,
+  toggleColumn,
+  wishRows,
+  type WishColumnId,
+  type WishRow,
+} from './wishlistTable'
 
 /**
  * The wishlist as a table: every open wish on one screen, to compare.
  *
  * The cards are for living with a wish — its buttons, its cooling-off, its
- * envelope. This is for looking across them: what costs what, what is close,
- * what is still cooling, and why each one is waiting. Each row has the
- * card's own actions, from the same handlers (`WishActions`), so nothing
- * needs a switch back to the cards to be done.
+ * envelope. This is for looking across them. It shows five columns until
+ * this device asks for more (`WISH_COLUMNS`), and the actions stay pinned to
+ * the right edge, so a wide table never scrolls them out of reach. The
+ * wish's name opens it in full (`WishDetailsSheet`); the price opens it at
+ * the price history. Each row has the card's own actions, from the same
+ * handlers (`WishActions`).
  */
 export function WishTable({
   wishes,
@@ -26,96 +38,162 @@ export function WishTable({
   actionsFor: (wish: Wish) => WishActions
 }) {
   const fmt = useFormatters()
+  const chosen = useGuideStore((s) => s.wishTableColumns)
   const rows = wishRows(wishes, projects, fmt, owner)
   const byId = new Map(wishes.map((w) => [w.id, w]))
+  const columns = shownColumns(chosen, !!owner)
 
   return (
-    <div className="wish-table__scroll">
-      <table className="wish-table">
-        <thead>
-          <tr>
-            <th scope="col">Wish</th>
-            {owner && <th scope="col">Owner</th>}
-            <th scope="col" className="wish-table__num">
-              Cost
-            </th>
-            <th scope="col" className="wish-table__num">
-              Price seen
-            </th>
-            <th scope="col">Within reach</th>
-            <th scope="col">Envelope</th>
-            <th scope="col">Cooling until</th>
-            <th scope="col">Why I'm waiting</th>
-            <th scope="col">Added</th>
-            {/* Named by aria-label: a visually hidden span is positioned
-                against <main>, outside this scroller, and widened the page. */}
-            <th scope="col" aria-label="Actions" />
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => {
-            const wish = byId.get(row.id)!
-            const act = actionsFor(wish)
-            return (
-              <tr key={row.id}>
-                <th scope="row" className="wish-table__name">
-                  <button
-                    type="button"
-                    className="wish-table__open"
-                    onClick={act.onEdit}
-                    title="Edit this wish"
-                  >
-                    {row.pinned && (
-                      <Star size={11} className="wish-table__pin" aria-label="Top priority" />
-                    )}
-                    {row.name}
-                  </button>
-                  {row.project && <span className="wish-table__project">{row.project}</span>}
+    <div className="wish-table__wrap">
+      <ColumnsMenu ownersShown={!!owner} />
+      <div className="wish-table__scroll">
+        <table className="wish-table">
+          <thead>
+            <tr>
+              <th scope="col">Wish</th>
+              {columns.map((c) => (
+                <th key={c.id} scope="col" className={c.numeric ? 'wish-table__num' : undefined}>
+                  {c.label}
                 </th>
-                {owner && <td>{row.owner}</td>}
-                <td className="wish-table__num tabular">{row.cost}</td>
-                <td className="wish-table__num tabular">
-                  {row.priceSeen ? (
-                    <>
-                      <span className={row.priceSeen.below ? 'wish-table__now' : undefined}>
-                        {row.priceSeen.price}
-                      </span>{' '}
-                      <span className="wish-table__seen-on">{row.priceSeen.on}</span>
-                    </>
-                  ) : (
-                    '—'
-                  )}
-                </td>
-                <td className={row.reachNow ? 'wish-table__now' : undefined}>{row.reach}</td>
-                <td>{row.envelope}</td>
-                <td>{row.coolingUntil ?? '—'}</td>
-                <td className="wish-table__why">{row.why ?? '—'}</td>
-                <td>{row.added}</td>
-                <td className="wish-table__actions">
-                  {rowActions(wish, act).map((b) => (
-                    <button
-                      key={b.key}
-                      type="button"
-                      className={`wish-table__act ${b.className ?? ''}`}
-                      onClick={b.onClick}
-                      disabled={b.disabled}
-                      aria-label={b.label}
-                      title={b.title}
-                    >
-                      {b.icon}
-                      {/* Words on a touch screen, where a title never shows:
-                          Drop and Delete are not the same thing. */}
-                      <span className="wish-table__act-word" aria-hidden>
-                        {b.word}
-                      </span>
+              ))}
+              {/* Named by aria-label: a visually hidden span is positioned
+                  outside the scroll box and widened the page. */}
+              <th scope="col" aria-label="Actions" className="wish-table__actions" />
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => {
+              const wish = byId.get(row.id)!
+              const act = actionsFor(wish)
+              return (
+                <tr key={row.id}>
+                  <th scope="row" className="wish-table__name">
+                    <button type="button" className="wish-table__open" onClick={() => act.onOpen()}>
+                      {row.pinned && (
+                        <Star size={11} className="wish-table__pin" aria-label="Top priority" />
+                      )}
+                      {row.name}
                     </button>
+                    {row.project && <span className="wish-table__project">{row.project}</span>}
+                  </th>
+                  {columns.map((c) => (
+                    <td key={c.id} className={cellClass(c.id, row, c.numeric)}>
+                      <Cell id={c.id} row={row} wish={wish} act={act} />
+                    </td>
                   ))}
-                </td>
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
+                  <td className="wish-table__actions">
+                    <RowActions wish={wish} act={act} />
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+}
+
+function cellClass(id: WishColumnId, row: WishRow, numeric?: boolean): string | undefined {
+  const names = [
+    numeric ? 'wish-table__num tabular' : null,
+    id === 'reach' && row.reachNow ? 'wish-table__now' : null,
+    id === 'why' ? 'wish-table__why' : null,
+  ].filter(Boolean)
+  return names.length ? names.join(' ') : undefined
+}
+
+/** One cell, by column. The one place a column's id becomes what it shows. */
+function Cell({
+  id,
+  row,
+  wish,
+  act,
+}: {
+  id: WishColumnId
+  row: WishRow
+  wish: Wish
+  act: WishActions
+}) {
+  switch (id) {
+    case 'owner':
+      return <>{row.owner}</>
+    case 'cost':
+      return <>{row.cost}</>
+    case 'priceSeen':
+      return row.priceSeen ? (
+        <button
+          type="button"
+          className={`wish-table__price ${row.priceSeen.below ? 'wish-table__now' : ''}`}
+          onClick={() => act.onOpen('history')}
+          aria-label={`Price history of ${wish.name}: ${row.priceSeen.price} on ${row.priceSeen.on}`}
+        >
+          {row.priceSeen.price} <span className="wish-table__seen-on">{row.priceSeen.on}</span>
+        </button>
+      ) : (
+        <button
+          type="button"
+          className="wish-table__price wish-table__price--add"
+          onClick={() => act.onOpen('add')}
+          aria-label={`Add a price for ${wish.name}`}
+        >
+          Add a price
+        </button>
+      )
+    case 'reach':
+      return <>{row.reach}</>
+    case 'envelope':
+      return <>{row.envelope}</>
+    case 'cooling':
+      return <>{row.coolingUntil ?? '—'}</>
+    case 'why':
+      return <>{row.why ?? '—'}</>
+    case 'added':
+      return <>{row.added}</>
+  }
+}
+
+/** Which columns this device shows beyond the name, ticked on and off. */
+function ColumnsMenu({ ownersShown }: { ownersShown: boolean }) {
+  const chosen = useGuideStore((s) => s.wishTableColumns)
+  const setChosen = useGuideStore((s) => s.setWishTableColumns)
+  const [open, setOpen] = useState(false)
+  const shown = new Set(shownColumns(chosen, ownersShown).map((c) => c.id))
+  return (
+    <div className="wish-table__toolbar">
+      <details
+        className="wish-table__columns"
+        open={open}
+        onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}
+      >
+        <summary className="guide-checkup__run guide-checkup__run--secondary">
+          <Columns3 size={13} aria-hidden /> Columns
+        </summary>
+        <fieldset className="wish-table__columns-list">
+          <legend>Show columns</legend>
+          <label>
+            <input type="checkbox" checked disabled /> Wish
+          </label>
+          {offeredColumns(ownersShown).map((c) => (
+            <label key={c.id}>
+              <input
+                type="checkbox"
+                checked={shown.has(c.id)}
+                onChange={() => setChosen(toggleColumn(chosen, c.id))}
+              />{' '}
+              {c.label}
+            </label>
+          ))}
+          <button
+            type="button"
+            className="guide-link-button"
+            onClick={() => setChosen(null)}
+            disabled={chosen === null}
+          >
+            Back to the defaults
+          </button>
+        </fieldset>
+      </details>
     </div>
   )
 }
@@ -131,7 +209,9 @@ interface RowAction {
   className?: string
 }
 
-/** A row's actions, worded as the card words them. */
+/** A row's three everyday actions, worded as the card words them. Drop and
+ *  Delete are behind ⋯: they end a wish, and they made the column too wide
+ *  to stay in view. */
 function rowActions(wish: Wish, act: WishActions): RowAction[] {
   const pinFull = !wish.is_priority && act.priorityFull
   return [
@@ -166,22 +246,64 @@ function rowActions(wish: Wish, act: WishActions): RowAction[] {
       title: 'Edit',
       onClick: act.onEdit,
     },
-    {
-      key: 'drop',
-      icon: <X size={14} />,
-      word: 'Drop',
-      label: `Drop ${wish.name}`,
-      title: 'Decided against it — kept in your history as resisted',
-      onClick: act.onDrop,
-    },
-    {
-      key: 'delete',
-      icon: <Trash2 size={14} />,
-      word: 'Delete',
-      label: `Delete ${wish.name}`,
-      title: 'Remove it entirely, including from your history',
-      onClick: act.onDelete,
-      className: 'wish-table__act--delete',
-    },
   ]
+}
+
+const MORE = [
+  { id: 'drop', label: 'Drop — decided against it', icon: X },
+  { id: 'delete', label: 'Delete entirely', icon: Trash2, danger: true },
+]
+
+function RowActions({ wish, act }: { wish: Wish; act: WishActions }) {
+  const moreRef = useRef<HTMLButtonElement>(null)
+  const [menuOpen, setMenuOpen] = useState(false)
+  return (
+    <>
+      {rowActions(wish, act).map((b) => (
+        <button
+          key={b.key}
+          type="button"
+          className={`wish-table__act ${b.className ?? ''}`}
+          onClick={b.onClick}
+          disabled={b.disabled}
+          aria-label={b.label}
+          title={b.title}
+        >
+          {b.icon}
+          {/* Words on a touch screen, where a title never shows. */}
+          <span className="wish-table__act-word" aria-hidden>
+            {b.word}
+          </span>
+        </button>
+      ))}
+      <button
+        ref={moreRef}
+        type="button"
+        className="wish-table__act"
+        onClick={() => setMenuOpen(true)}
+        aria-label={`More actions for ${wish.name}`}
+        aria-haspopup="menu"
+        aria-expanded={menuOpen}
+        title="Drop or delete"
+      >
+        <MoreHorizontal size={14} />
+        <span className="wish-table__act-word" aria-hidden>
+          More
+        </span>
+      </button>
+      {menuOpen && (
+        <ContextMenu
+          items={MORE}
+          anchor={moreRef}
+          alignRight
+          onClose={() => setMenuOpen(false)}
+          onSelect={(id) => {
+            setMenuOpen(false)
+            if (id === 'drop') act.onDrop()
+            if (id === 'delete') act.onDelete()
+          }}
+        />
+      )}
+    </>
+  )
 }

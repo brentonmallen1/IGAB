@@ -39,6 +39,59 @@ export interface WishRow {
   priceSeen: { price: string; on: string; below: boolean } | null
 }
 
+export type WishColumnId =
+  'owner' | 'cost' | 'priceSeen' | 'reach' | 'envelope' | 'cooling' | 'why' | 'added'
+
+export interface WishColumn {
+  id: WishColumnId
+  label: string
+  /** Shown until this device chooses otherwise. */
+  byDefault: boolean
+  /** Right-aligned figures. */
+  numeric?: boolean
+  /** Only on a budget more than one person uses, where whose it is says
+   *  something. */
+  needsOwners?: boolean
+}
+
+/**
+ * Every column the table can show after the wish's name, in the order it
+ * shows them. The one list the header, the cells and the Columns menu all
+ * read, so none of them can add or drop a column the others don't. The name
+ * and the actions are always there and are not in it.
+ */
+export const WISH_COLUMNS: readonly WishColumn[] = [
+  { id: 'owner', label: 'Owner', byDefault: false, needsOwners: true },
+  { id: 'cost', label: 'Cost', byDefault: true, numeric: true },
+  { id: 'priceSeen', label: 'Price seen', byDefault: true, numeric: true },
+  { id: 'reach', label: 'Within reach', byDefault: true },
+  { id: 'envelope', label: 'Envelope', byDefault: true },
+  { id: 'cooling', label: 'Cooling until', byDefault: false },
+  { id: 'why', label: "Why I'm waiting", byDefault: false },
+  { id: 'added', label: 'Added', byDefault: false },
+]
+
+/** The columns the Columns menu offers: Owner only where there are owners. */
+export function offeredColumns(ownersShown: boolean): WishColumn[] {
+  return WISH_COLUMNS.filter((c) => ownersShown || !c.needsOwners)
+}
+
+/** The columns to draw, in the table's order: the device's choice, or the
+ *  defaults when it has made none. An id it saved that no longer exists is
+ *  passed over. */
+export function shownColumns(chosen: string[] | null, ownersShown: boolean): WishColumn[] {
+  return offeredColumns(ownersShown).filter((c) =>
+    chosen === null ? c.byDefault : chosen.includes(c.id)
+  )
+}
+
+/** The device's choice after one column is ticked or unticked. Starts from
+ *  the defaults the first time, so unticking one keeps the rest. */
+export function toggleColumn(chosen: string[] | null, id: WishColumnId): string[] {
+  const now = chosen ?? WISH_COLUMNS.filter((c) => c.byDefault).map((c) => c.id)
+  return now.includes(id) ? now.filter((c) => c !== id) : [...now, id]
+}
+
 /** The reach, cut down to what fits a cell. The card's sentence explains
  *  itself; a column header does that job here. Which answer it is comes from
  *  `reachAnswer`, the same one the card's sentence is written from. */

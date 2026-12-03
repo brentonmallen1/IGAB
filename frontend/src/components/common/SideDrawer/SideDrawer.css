@@ -15,6 +15,10 @@
   outline: none;
 }
 
+.side-drawer--wide {
+  width: 480px;
+}
+
 .side-drawer__header {
   display: flex;
   align-items: center;
