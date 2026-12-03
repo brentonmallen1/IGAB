@@ -478,3 +478,47 @@ describe('ChatThread: earlier answers fold', () => {
     expect(folded.has('a1') && folded.has('a2')).toBe(true)
   })
 })
+
+describe('ChatThread: message actions', () => {
+  beforeEach(() => {
+    useUIStore.setState({ chatTabs: [{ ...TAB, conversationId: 'c1' }] })
+    conversation.value = {
+      id: 'c1',
+      title: 't',
+      model: null,
+      messages: [
+        said('u1', 'user', 'first?'),
+        said('a1', 'assistant', 'One.'),
+        said('u2', 'user', 'second?'),
+        said('a2', 'assistant', 'Two.'),
+      ],
+    }
+  })
+
+  it('Edit puts a question back in the box to change', () => {
+    thread()
+    fireEvent.click(screen.getAllByRole('button', { name: 'Edit this question' })[0])
+    expect(screen.getByLabelText('Ask a question about your budget')).toHaveValue('first?')
+    expect(send).not.toHaveBeenCalled()
+  })
+
+  it('only the latest answer offers Ask again, and it asks that answer’s question', async () => {
+    thread()
+    act(() => useUIStore.setState({ collapsedAnswers: new Set() }))
+    const again = screen.getAllByRole('button', { name: 'Ask again for a new answer' })
+    expect(again).toHaveLength(1)
+    fireEvent.click(again[0])
+    await waitFor(() => expect(send).toHaveBeenCalled())
+    expect(send.mock.calls[0][0]).toBe('second?')
+  })
+
+  it('copies a message', async () => {
+    const writeText = vi.fn(() => Promise.resolve())
+    Object.assign(navigator, { clipboard: { writeText } })
+    thread()
+    act(() => useUIStore.setState({ collapsedAnswers: new Set() }))
+    fireEvent.click(screen.getAllByRole('button', { name: 'Copy' })[0])
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('first?'))
+    expect(await screen.findByRole('button', { name: 'Copied' })).toBeInTheDocument()
+  })
+})

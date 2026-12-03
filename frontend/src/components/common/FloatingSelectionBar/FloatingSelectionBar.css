@@ -4,7 +4,9 @@
      typing, and --vv-bottom is 0 unless something (keyboard, UA toolbar) is
      occluding the bottom of the layout viewport this bar is anchored to. */
   bottom: calc(var(--vv-bottom) + var(--nav-h) + var(--spacing-lg) * 2);
-  left: 50%;
+  /* Centred in the page the floating chat leaves (--chat-float-inset,
+     set by useFloatingPanel while it floats; 0 otherwise). */
+  left: calc(50% - var(--chat-float-inset, 0px) / 2);
   transform: translateX(-50%);
   background: var(--color-accent);
   border-radius: var(--border-radius-md);
