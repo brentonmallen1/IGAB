@@ -1,6 +1,7 @@
 import { Check, MinusCircle } from 'lucide-react'
 import type { StageId } from '../../content/roadmap'
 import { useSetGuideStep } from '../../api/guide'
+import { Button } from '../ui'
 
 /**
  * "Mark done" / "Skip" on a roadmap stage, and the quiet line that replaces
@@ -39,14 +40,9 @@ export function StageMark({
           )}
           {mark === 'done' ? 'you marked this done' : 'you skipped this'}
         </span>
-        <button
-          type="button"
-          className="guide-link-button"
-          onClick={() => save(null)}
-          disabled={setStep.isPending}
-        >
+        <Button variant="link" size="sm" onClick={() => save(null)} busy={setStep.isPending}>
           Undo
-        </button>
+        </Button>
         {error}
       </div>
     )
@@ -56,23 +52,13 @@ export function StageMark({
 
   return (
     <div className="guide-stage__mark guide-stage__mark--quiet">
-      <button
-        type="button"
-        className="guide-link-button"
-        onClick={() => save('done')}
-        disabled={setStep.isPending}
-      >
+      <Button variant="link" size="sm" onClick={() => save('done')} busy={setStep.isPending}>
         Mark done
-      </button>
+      </Button>
       <span aria-hidden>·</span>
-      <button
-        type="button"
-        className="guide-link-button"
-        onClick={() => save('skipped')}
-        disabled={setStep.isPending}
-      >
+      <Button variant="link" size="sm" onClick={() => save('skipped')} busy={setStep.isPending}>
         Skip
-      </button>
+      </Button>
       {error}
     </div>
   )

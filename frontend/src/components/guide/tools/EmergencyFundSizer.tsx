@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type InputHTMLAttributes } from 'react'
 import { Link } from 'react-router-dom'
 import { useAppStore } from '../../../stores/appStore'
 import { useEmergencyFundPlan, useGuideOverview } from '../../../api/guide'
@@ -8,6 +8,7 @@ import { parseAmountInput } from '../../../utils/money'
 import { otherFigureNote } from '../../../utils/essentialsFigures'
 import { SpreadSinkingFundsToggle } from '../../common/SpreadSinkingFundsToggle/SpreadSinkingFundsToggle'
 import { EmergencyFundCounting } from '../../emergencyFund/EmergencyFundCounting'
+import { Field, Input, fieldAria, useField } from '../../ui'
 
 /**
  * Months of essential spending, from the roadmap's own figures.
@@ -42,18 +43,21 @@ export function EmergencyFundSizer() {
   const other = otherFigureNote(data?.essentials, formatMoney)
 
   return (
-    <div className="tool">
+    <div className="calc">
       <div className="tool__inputs tool__grid">
-        <label className="tool__field tool__field--wide">
-          <span>
-            Months of essential spending: <strong>{months}</strong>
-            <span className="tool__hint">
-              {' '}
-              (the roadmap suggests {low}–{high})
-            </span>
-          </span>
-          <input
-            type="range"
+        <Field
+          className="tool__field--wide"
+          label={
+            <>
+              Months of essential spending: <strong>{months}</strong>
+              <span className="tool__hint">
+                {' '}
+                (the roadmap suggests {low}–{high})
+              </span>
+            </>
+          }
+        >
+          <MonthsSlider
             min={1}
             max={12}
             step={1}
@@ -65,17 +69,16 @@ export function EmergencyFundSizer() {
             <option value={low} />
             <option value={high} />
           </datalist>
-        </label>
-        <label className="tool__field">
-          <span>You can put aside each month</span>
-          <input
+        </Field>
+        <Field label="You can put aside each month">
+          <Input
             inputMode="decimal"
             value={contribution}
             onChange={(e) => setContribution(e.target.value)}
-            className={parsedContribution.bad ? 'is-invalid' : ''}
+            aria-invalid={parsedContribution.bad || undefined}
             placeholder="0"
           />
-        </label>
+        </Field>
       </div>
 
       {/* The sizer's figure can come from categories bound in the Guide,
@@ -137,4 +140,14 @@ export function EmergencyFundSizer() {
       )}
     </div>
   )
+}
+
+/**
+ * A native range slider wired to its Field. The design system has no slider:
+ * this is the only one in the app, and the browser's own is the one that
+ * works with a thumb, arrow keys and a screen reader for free.
+ */
+function MonthsSlider(props: InputHTMLAttributes<HTMLInputElement>) {
+  const field = useField()
+  return <input type="range" className="calc__range" {...props} {...fieldAria(field, props)} />
 }

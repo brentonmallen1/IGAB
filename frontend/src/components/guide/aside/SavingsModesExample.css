@@ -6,9 +6,6 @@
 }
 
 .savings-modes-example__switch {
-  margin: 0;
-  padding: 0;
-  border: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -16,33 +13,8 @@
 }
 
 .savings-modes-example__legend {
-  padding: 0;
-  margin-bottom: var(--spacing-xs);
   font-size: var(--font-size-xs);
   color: var(--text-muted);
-}
-
-.savings-modes-example__option {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--spacing-xs);
-  min-height: var(--tap-min);
-  padding: 0 var(--spacing-md);
-  border: 1px solid var(--edge);
-  border-radius: var(--border-radius-md);
-  font-size: var(--font-size-sm);
-  color: var(--text-secondary);
-  cursor: pointer;
-}
-
-.savings-modes-example__option--on {
-  border-color: var(--color-accent);
-  color: var(--text-primary);
-}
-
-.savings-modes-example__option input {
-  margin: 0;
-  accent-color: var(--color-accent);
 }
 
 .savings-modes-example__status {

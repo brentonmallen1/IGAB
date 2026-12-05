@@ -1,8 +1,10 @@
-/* The Tools tab. The fields themselves (.tool__field, .tool__grid, the input
-   paint) are the Guide's shared vocabulary in GuidePage.css — the wish and
-   project forms use them too. Results sit on the raised surface as small
-   cards. No colour beyond the shared chart ramp and the accent — a
-   calculator has nothing to be loud about. */
+/* The Tools tab. The controls are the shared primitives (components/ui); the
+   field grid (.tool__grid) is the Guide's, in GuidePage.css. Results sit on
+   the raised surface as small cards. No colour beyond the shared chart ramp
+   and the accent — a calculator has nothing to be loud about.
+
+   A calculator's root is `.calc`, not `.tool`: GuidePage.css paints every
+   `.tool input` unlayered, which would beat the primitives' look. */
 
 .guide-tools {
   display: flex;
@@ -24,6 +26,13 @@
   align-items: flex-start;
   gap: var(--spacing-lg);
   flex-wrap: wrap;
+}
+
+/* Seven calculators: on a narrow window the row scrolls sideways. */
+.guide-tools__tabs {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
 .guide-tools__title {
@@ -65,10 +74,35 @@
   padding: var(--spacing-lg);
 }
 
-.tool {
+.calc {
   display: flex;
   flex-direction: column;
   gap: var(--spacing-lg);
+}
+
+/* Calculator inputs are numbers, so their digits line up. */
+.calc input,
+.calc select {
+  font-variant-numeric: tabular-nums;
+}
+
+/* A lone number under a table (the payoff plan's extra per month): a
+   field's width, not the table's. */
+.calc__field--short {
+  align-self: flex-start;
+  width: 10rem;
+}
+
+/* The form's button sits on the fields' baseline, its error beside it. */
+.calc__submit {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--spacing-sm);
+}
+
+.calc__range {
+  width: 100%;
+  accent-color: var(--color-accent);
 }
 
 .tool__inputs {
@@ -117,20 +151,6 @@
   letter-spacing: 0.05em;
 }
 
-.tool__icon-button {
-  background: none;
-  border: none;
-  padding: var(--spacing-xs);
-  color: var(--text-muted);
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-}
-
-.tool__icon-button:hover {
-  color: var(--color-negative);
-}
-
 .tool__row-actions {
   display: flex;
   flex-direction: column;
@@ -138,9 +158,6 @@
 }
 
 .tool__add {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
   align-self: flex-start;
 }
 
@@ -209,10 +226,6 @@
 .tool__row--excluded td input {
   color: var(--text-muted);
   text-decoration: line-through;
-}
-
-.tool__row--excluded td input[type="checkbox"] {
-  text-decoration: none;
 }
 
 .tool__card-hint {

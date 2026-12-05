@@ -2,6 +2,7 @@ import { Info } from 'lucide-react'
 import type { ConceptInfo, Signal } from '../../api/guide'
 import { useFormatters } from '../../hooks/useFormatters'
 import { formatSignalFigure, signalHeadline } from './signalHeadline'
+import { Button } from '../ui'
 
 /**
  * What the app worked out about one concept, shown inside a roadmap node.
@@ -32,9 +33,9 @@ export function SignalNote({
         <span className="signal__text">
           You asked us not to track this{signal.note ? ` — ${signal.note}` : ''}.
         </span>
-        <button type="button" className="guide-link-button" onClick={onCorrect}>
+        <Button variant="link" size="sm" onClick={onCorrect}>
           Change
-        </button>
+        </Button>
       </div>
     )
   }
@@ -79,10 +80,10 @@ export function SignalNote({
         </p>
       )}
 
-      <button type="button" className="signal__correct" onClick={onCorrect}>
-        <Info size={12} aria-hidden />
+      <Button variant="link" size="sm" className="signal__correct" onClick={onCorrect}>
+        <Info aria-hidden />
         {signal.source === 'auto' ? 'How we got this' : 'You set this'}
-      </button>
+      </Button>
     </div>
   )
 }

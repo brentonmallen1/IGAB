@@ -11,25 +11,7 @@
 }
 
 .card-walk__months {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--spacing-xs);
-}
-
-.card-walk__month-tab {
-  font-size: var(--font-size-xs);
-  padding: 4px 10px;
-  min-height: var(--tap-min, 32px);
-  border: 1px solid var(--edge);
-  border-radius: var(--radius-sm);
-  background: var(--surface-raised);
-  color: var(--text-secondary);
-  cursor: pointer;
-}
-
-.card-walk__month-tab.is-on {
-  border-color: var(--color-accent);
-  color: var(--color-accent);
+  overflow-x: auto;
 }
 
 .card-walk__steps {
@@ -107,23 +89,4 @@
 .card-walk__nav {
   display: flex;
   gap: var(--spacing-sm);
-}
-
-.card-walk__nav button {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: var(--font-size-xs);
-  min-height: var(--tap-min, 36px);
-  padding: 4px 12px;
-  border: 1px solid var(--edge);
-  border-radius: var(--radius-sm);
-  background: var(--surface-raised);
-  color: var(--text-secondary);
-  cursor: pointer;
-}
-
-.card-walk__nav button:disabled {
-  opacity: 0.45;
-  cursor: default;
 }

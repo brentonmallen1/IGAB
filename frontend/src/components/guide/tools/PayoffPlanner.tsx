@@ -15,6 +15,7 @@ import { useDebouncedValue } from '../../../hooks/useDebouncedValue'
 import { toCents } from '../../../utils/money'
 import { CHART_COLORS, TOOLTIP_STYLE } from '../../reports/charts/chartColors'
 import { ContextMenu } from '../../common/ContextMenu/ContextMenu'
+import { Button, Checkbox, Field, IconButton, Input } from '../../ui'
 import {
   addableLiabilities,
   blankRow,
@@ -95,7 +96,7 @@ export function PayoffPlanner() {
   }
 
   return (
-    <div className="tool">
+    <div className="calc">
       <div className="tool__inputs">
         <table className="tool__table">
           <thead>
@@ -114,58 +115,60 @@ export function PayoffPlanner() {
               return (
                 <tr key={row.key} className={row.include ? undefined : 'tool__row--excluded'}>
                   <td>
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       checked={row.include}
-                      onChange={() => toggleInclude(row.key)}
+                      onCheckedChange={() => toggleInclude(row.key)}
                       aria-label={`Include ${row.name || 'this debt'} in the plan`}
                     />
                   </td>
                   <td>
-                    <input
+                    <Input
+                      size="sm"
                       aria-label="Debt name"
                       value={row.name}
                       onChange={(e) => update(row.key, 'name', e.target.value)}
-                      className={bad.includes('name') ? 'is-invalid' : ''}
+                      aria-invalid={bad.includes('name') || undefined}
                       placeholder="Card, loan…"
                     />
                   </td>
                   <td>
-                    <input
+                    <Input
+                      size="sm"
                       aria-label="Balance"
                       inputMode="decimal"
                       value={row.balance}
                       onChange={(e) => update(row.key, 'balance', e.target.value)}
-                      className={bad.includes('balance') ? 'is-invalid' : ''}
+                      aria-invalid={bad.includes('balance') || undefined}
                     />
                   </td>
                   <td>
-                    <input
+                    <Input
+                      size="sm"
                       aria-label="APR"
                       inputMode="decimal"
                       value={row.rate}
                       onChange={(e) => update(row.key, 'rate', e.target.value)}
-                      className={bad.includes('rate') ? 'is-invalid' : ''}
+                      aria-invalid={bad.includes('rate') || undefined}
                     />
                   </td>
                   <td>
-                    <input
+                    <Input
+                      size="sm"
                       aria-label="Minimum payment"
                       inputMode="decimal"
                       value={row.minimum}
                       onChange={(e) => update(row.key, 'minimum', e.target.value)}
-                      className={bad.includes('minimum') ? 'is-invalid' : ''}
+                      aria-invalid={bad.includes('minimum') || undefined}
                     />
                   </td>
                   <td>
-                    <button
-                      type="button"
-                      className="tool__icon-button"
+                    <IconButton
+                      variant="ghost"
+                      size="sm"
+                      label={`Remove ${row.name || 'this debt'}`}
+                      icon={<X />}
                       onClick={() => remove(row.key)}
-                      aria-label={`Remove ${row.name || 'this debt'}`}
-                    >
-                      <X size={13} />
-                    </button>
+                    />
                   </td>
                 </tr>
               )
@@ -173,9 +176,10 @@ export function PayoffPlanner() {
           </tbody>
         </table>
         <div className="tool__row-actions">
-          <button
-            type="button"
-            className="guide-link-button tool__add"
+          <Button
+            variant="link"
+            size="sm"
+            className="tool__add"
             ref={addRef}
             onClick={() => {
               if (addable.length === 0) return add()
@@ -184,8 +188,8 @@ export function PayoffPlanner() {
             aria-haspopup={addable.length > 0 ? 'menu' : undefined}
             aria-expanded={addable.length > 0 ? addOpen : undefined}
           >
-            <Plus size={12} aria-hidden /> Add a debt
-          </button>
+            <Plus aria-hidden /> Add a debt
+          </Button>
           {addOpen && (
             <ContextMenu
               items={[
@@ -210,16 +214,15 @@ export function PayoffPlanner() {
             </p>
           )}
         </div>
-        <label className="tool__field tool__field--inline">
-          <span>Extra per month</span>
-          <input
+        <Field label="Extra per month" className="calc__field--short">
+          <Input
             inputMode="decimal"
             value={extra}
             onChange={(e) => setExtra(e.target.value)}
-            className={validation.extraError ? 'is-invalid' : ''}
+            aria-invalid={validation.extraError || undefined}
             placeholder="0"
           />
-        </label>
+        </Field>
         {(Object.keys(validation.errors).length > 0 || validation.extraError) && (
           <p className="tool__error">Some figures did not parse — nothing is assumed to be zero.</p>
         )}

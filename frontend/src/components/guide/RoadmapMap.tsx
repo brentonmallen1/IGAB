@@ -13,6 +13,7 @@ import { MarkGlyph } from './PositionStrip'
 import { StepLed } from './StepLed'
 import { SignalEditor } from './SignalEditor'
 import type { SignalKey } from '../../content/roadmap'
+import { IconButton } from '../ui'
 
 const MIN_SCALE = 0.35
 const MAX_SCALE = 1.8
@@ -162,16 +163,10 @@ export function RoadmapMap() {
       <div className="flow__toolbar surface surface--chrome">
         <p className="flow__hint">Drag to move · scroll to zoom · click a box to read it</p>
         <div className="flow__zoom">
-          <button type="button" onClick={() => zoomBy(0.85)} aria-label="Zoom out" title="Zoom out">
-            <Minus size={14} />
-          </button>
+          <IconButton size="sm" label="Zoom out" icon={<Minus />} onClick={() => zoomBy(0.85)} />
           <span className="flow__zoom-level tabular">{Math.round(scale * 100)}%</span>
-          <button type="button" onClick={() => zoomBy(1.18)} aria-label="Zoom in" title="Zoom in">
-            <Plus size={14} />
-          </button>
-          <button type="button" onClick={fit} aria-label="Fit to width" title="Fit to width">
-            <Maximize2 size={14} />
-          </button>
+          <IconButton size="sm" label="Zoom in" icon={<Plus />} onClick={() => zoomBy(1.18)} />
+          <IconButton size="sm" label="Fit to width" icon={<Maximize2 />} onClick={fit} />
         </div>
       </div>
 

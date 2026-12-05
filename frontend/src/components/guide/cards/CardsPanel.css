@@ -22,23 +22,6 @@
   margin-bottom: var(--spacing-sm);
 }
 
-.cards-intent {
-  font-size: var(--font-size-sm);
-  padding: 6px 14px;
-  min-height: var(--tap-min, 38px);
-  border: 1px solid var(--edge);
-  border-radius: var(--radius-sm);
-  background: var(--surface-raised);
-  color: var(--text-secondary);
-  cursor: pointer;
-  text-align: left;
-}
-
-.cards-intent.is-on {
-  border-color: var(--color-accent);
-  color: var(--color-accent);
-}
-
 .cards-intent__detail {
   font-size: var(--font-size-sm);
   color: var(--text-secondary);

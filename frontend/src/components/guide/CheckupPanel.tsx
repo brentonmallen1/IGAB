@@ -10,6 +10,7 @@ import { useFormatters } from '../../hooks/useFormatters'
 import { Surface } from '../common/Surface'
 import { CheckupBlock } from './CheckupBlock'
 import { HealthReportDialog } from './HealthReportDialog'
+import { Button } from '../ui'
 
 /**
  * The Checkup tab: each metric against the target the roadmap states, and
@@ -70,15 +71,15 @@ export function CheckupPanel() {
           </p>
         </div>
         <div className="guide-checkup__actions">
-          <button
-            type="button"
-            className="guide-checkup__run"
+          <Button
+            variant="primary"
             onClick={runReport}
-            disabled={!budgetId || run.isPending || isLoading}
+            busy={run.isPending}
+            disabled={!budgetId || isLoading}
           >
-            <Activity size={14} aria-hidden />
-            {run.isPending ? 'Running…' : 'Run health report'}
-          </button>
+            <Activity aria-hidden />
+            Run health report
+          </Button>
           <span className="guide-checkup__last">
             {data?.last_run ? `Last run ${formatDateTime(data.last_run)}` : 'Never run'}
           </span>

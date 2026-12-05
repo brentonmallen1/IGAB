@@ -12,6 +12,7 @@ import { stageElementId } from './roadmapPosition'
 import { StepLed } from './StepLed'
 import { StageMark } from './StageMark'
 import type { SignalKey } from '../../content/roadmap'
+import { Button } from '../ui'
 
 /**
  * The whole roadmap, open, in reading order — including both sides of every
@@ -60,9 +61,10 @@ export function RoadmapBrowse() {
               {!mark && (
                 <StageStatusChip verdict={position.statuses.get(stage.id)} current={current} />
               )}
-              <button
-                type="button"
-                className="guide-link-button guide-browse__fold"
+              <Button
+                variant="link"
+                size="sm"
+                className="guide-browse__fold"
                 onClick={() =>
                   setCollapsed((c) =>
                     c.includes(stage.id) ? c.filter((x) => x !== stage.id) : [...c, stage.id]
@@ -71,7 +73,7 @@ export function RoadmapBrowse() {
                 aria-expanded={!isCollapsed}
               >
                 {isCollapsed ? 'Show' : 'Hide'}
-              </button>
+              </Button>
             </div>
             <p className="guide-browse__summary">{stage.summary}</p>
             {guide.budgetId && (

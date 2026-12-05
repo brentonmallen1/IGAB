@@ -14,6 +14,7 @@ import { isTrackedAsset } from '../../../utils/accountKinds'
 import { budgetEffectLines } from '../../../utils/moneyMoves'
 import { systemTagName } from '../../settings/TagsPanel/systemTagHelp'
 import { GuideTabLink } from '../GuideTabLink'
+import { CheckboxField, Field, SegmentedControl, Select } from '../../ui'
 import { ClassChip } from './ClassChip'
 import {
   EXPLORER_AMOUNT,
@@ -66,26 +67,18 @@ export function MoneyExplorer({ state, onChange, families }: Props) {
   const labelOf = (key: string) => types.find((t) => t.key === key)?.label ?? key
 
   return (
-    <div className="tool money-explorer">
+    <div className="calc money-explorer">
       <div className="money-explorer__controls">
-        <div className="guide-viewswitch" role="group" aria-label="Kind of move">
-          {(
-            [
-              ['transfer', 'Transfer between accounts'],
-              ['transaction', 'Money in or out'],
-            ] as const
-          ).map(([kind, label]) => (
-            <button
-              key={kind}
-              type="button"
-              className={`guide-viewswitch__button ${state.kind === kind ? 'guide-viewswitch__button--active' : ''}`}
-              aria-pressed={state.kind === kind}
-              onClick={() => onChange({ ...state, kind })}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          label="Kind of move"
+          className="money-explorer__kind"
+          value={state.kind}
+          onValueChange={(kind) => onChange({ ...state, kind })}
+          options={[
+            { value: 'transfer', label: 'Transfer between accounts' },
+            { value: 'transaction', label: 'Money in or out' },
+          ]}
+        />
 
         <div className="tool__grid">
           <Side
@@ -102,9 +95,8 @@ export function MoneyExplorer({ state, onChange, families }: Props) {
               onChange={(to) => onChange({ ...state, to })}
             />
           ) : (
-            <label className="tool__field">
-              <span>Direction</span>
-              <select
+            <Field label="Direction">
+              <Select
                 value={state.direction}
                 onChange={(e) =>
                   onChange({ ...state, direction: e.target.value as ExplorerState['direction'] })
@@ -112,16 +104,24 @@ export function MoneyExplorer({ state, onChange, families }: Props) {
               >
                 <option value="in">Money in</option>
                 <option value="out">Money out</option>
-              </select>
-            </label>
+              </Select>
+            </Field>
           )}
-          <div className="tool__field">
-            <label htmlFor="money-explorer-category">Category</label>
-            <select
-              id="money-explorer-category"
+          <Field
+            label="Category"
+            hint={
+              categoryBlocked ? (
+                'Neither side can hold a category: only a budget account’s row can, and on a transfer only when the other account is off budget.'
+              ) : SAVINGS_KINDS.includes(state.category) ? (
+                <GuideTabLink tab="aside" anchor="savings-modes">
+                  In the budget or leaving it?
+                </GuideTabLink>
+              ) : undefined
+            }
+          >
+            <Select
               value={categoryBlocked ? 'none' : state.category}
               disabled={categoryBlocked}
-              aria-describedby={categoryBlocked ? 'money-explorer-no-category' : undefined}
               onChange={(e) => onChange({ ...state, category: e.target.value as CategoryKind })}
             >
               {CATEGORY_OPTIONS.map((o) => (
@@ -129,21 +129,8 @@ export function MoneyExplorer({ state, onChange, families }: Props) {
                   {o.label}
                 </option>
               ))}
-            </select>
-            {!categoryBlocked && SAVINGS_KINDS.includes(state.category) && (
-              <span className="tool__hint">
-                <GuideTabLink tab="aside" anchor="savings-modes">
-                  In the budget or leaving it?
-                </GuideTabLink>
-              </span>
-            )}
-            {categoryBlocked && (
-              <span id="money-explorer-no-category" className="tool__hint">
-                Neither side can hold a category: only a budget account’s row can, and on a transfer
-                only when the other account is off budget.
-              </span>
-            )}
-          </div>
+            </Select>
+          </Field>
         </div>
       </div>
 
@@ -181,41 +168,36 @@ function Side({
   const tracked =
     type && isTrackedAsset({ on_budget: side.onBudget, classification: type.classification })
   return (
-    <fieldset className="tool__field money-explorer__side">
-      <legend>{title}</legend>
-      <select
-        aria-label={`${title} account type`}
-        value={side.typeKey}
-        onChange={(e) => {
-          const next = types.find((t) => t.key === e.target.value)
-          if (next) onChange(sideForType(next))
-        }}
-      >
-        {types.map((t) => (
-          <option key={t.key} value={t.key}>
-            {t.label}
-          </option>
-        ))}
-      </select>
-      <label className="tool__field--inline money-explorer__toggle">
-        <input
-          type="checkbox"
+    <Field group label={title}>
+      <div className="money-explorer__side">
+        <Select
+          aria-label={`${title} account type`}
+          value={side.typeKey}
+          onChange={(e) => {
+            const next = types.find((t) => t.key === e.target.value)
+            if (next) onChange(sideForType(next))
+          }}
+        >
+          {types.map((t) => (
+            <option key={t.key} value={t.key}>
+              {t.label}
+            </option>
+          ))}
+        </Select>
+        <CheckboxField
+          label="On budget"
           checked={side.onBudget}
-          onChange={(e) => onChange({ ...side, onBudget: e.target.checked })}
+          onCheckedChange={(onBudget) => onChange({ ...side, onBudget })}
         />
-        On budget
-      </label>
-      {tracked && (
-        <label className="tool__field--inline money-explorer__toggle">
-          <input
-            type="checkbox"
+        {tracked && (
+          <CheckboxField
+            label="Counts as savings"
             checked={side.countsAsSavings}
-            onChange={(e) => onChange({ ...side, countsAsSavings: e.target.checked })}
+            onCheckedChange={(countsAsSavings) => onChange({ ...side, countsAsSavings })}
           />
-          Counts as savings
-        </label>
-      )}
-    </fieldset>
+        )}
+      </div>
+    </Field>
   )
 }
 

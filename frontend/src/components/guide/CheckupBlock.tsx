@@ -17,6 +17,7 @@ import {
   metricProgress,
   metricStatus,
 } from './checkupCopy'
+import { Button } from '../ui'
 
 interface Props {
   metric: CheckupMetric
@@ -101,14 +102,10 @@ export function CheckupBlock({ metric, finding, thresholds, onGoToStage }: Props
         )}
         <div className="checkup-block__actions">
           {stageDef && (
-            <button
-              type="button"
-              className="guide-link-button"
-              onClick={() => onGoToStage(stageDef.id)}
-            >
+            <Button variant="link" size="sm" onClick={() => onGoToStage(stageDef.id)}>
               Step {stageDef.step} — {stageDef.title}
               <ArrowRight size={11} aria-hidden />
-            </button>
+            </Button>
           )}
           {copy?.tool && (
             <Link to={guideToolHref(copy.tool)} className="guide-link-button">

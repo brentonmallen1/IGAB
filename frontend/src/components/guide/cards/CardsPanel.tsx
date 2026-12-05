@@ -9,6 +9,7 @@ import { CARD_CATCH_OUTS } from './cardCatchOuts'
 import { CardWalkthrough } from './CardWalkthrough'
 import '../GuideArticle.css'
 import './CardsPanel.css'
+import { ToggleChip } from '../../ui'
 
 function Section({
   anchor,
@@ -107,15 +108,13 @@ export function CardsPanel() {
       >
         <div className="cards-intents" role="group" aria-label="How you use this card">
           {(data?.intents ?? []).map((i) => (
-            <button
+            <ToggleChip
               key={i.id}
-              type="button"
-              className={`cards-intent ${intent === i.id ? 'is-on' : ''}`}
-              aria-pressed={intent === i.id}
+              pressed={intent === i.id}
               onClick={() => setIntent(intent === i.id ? null : i.id)}
             >
               {i.label}
-            </button>
+            </ToggleChip>
           ))}
         </div>
         {chosen ? (

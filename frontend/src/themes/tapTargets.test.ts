@@ -32,7 +32,6 @@ const CASES: Array<[file: string, selector: string, prop: string]> = [
   ['pages/AccountPage/AccountSheets.css', '.account-sheet .liability-terms__link', 'min-height'],
   // Every section fold — on a phone the register's Upcoming starts folded.
   ['components/common/Collapsible/Collapsible.css', '.collapsible__header', 'min-height'],
-  ['pages/GuidePage/GuidePage.css', '.guide-nav__tab', 'min-height'],
   ['pages/BudgetSelectorPage/BudgetSelectorPage.css', '.ynab-mapping__disposition', 'min-height'],
   ['pages/BudgetSelectorPage/BudgetSelectorPage.css', '.ynab-mapping__type', 'min-height'],
   [

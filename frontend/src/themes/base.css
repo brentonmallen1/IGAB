@@ -634,13 +634,11 @@ textarea:focus-visible {
    read as anything but smeared; the listening mic (.nl-form__mic--listening)
    has its own pulse.
 
-   ALSO excluded, as a category: the accent-FILLED active state of a tab row
-   or count picker (.guide-nav__tab--active, .mm-sheet__count-btn--active).
-   A glow needs air around it, and these have none: the scroller
-   (.guide-nav__tabs) clips overflow, so the bloom gets a hard straight cut,
-   and the count buttons sit 2-4px apart over --bg-secondary, so a later
-   sibling paints over the glow on one side. The shared SegmentedControl and
-   Tabs carry no glow at all. */
+   ALSO excluded, as a category: the accent-FILLED active state of a count
+   picker (.mm-sheet__count-btn--active). A glow needs air around it, and
+   these buttons sit 2-4px apart over --bg-secondary, so a later sibling
+   paints over the glow on one side. The shared SegmentedControl and Tabs
+   carry no glow at all. */
 [class*='btn--primary'],
 .integrity-panel__run-btn,
 .confirm-sheet__confirm,

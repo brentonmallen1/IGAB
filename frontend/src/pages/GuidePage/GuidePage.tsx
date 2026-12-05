@@ -13,6 +13,7 @@ import { MoneyPanel } from '../../components/guide/money/MoneyPanel'
 import { AsidePanel } from '../../components/guide/aside/AsidePanel'
 import { CardsPanel } from '../../components/guide/cards/CardsPanel'
 import { useAnchorScroll } from '../../hooks/useAnchorScroll'
+import { Tabs } from '../../components/ui'
 import './GuidePage.css'
 
 /**
@@ -102,18 +103,13 @@ export function GuidePage() {
   return (
     <div className={`guide-page ${fixedHeight ? 'guide-page--fixed' : ''}`}>
       <nav className="guide-nav" aria-label="Guide navigation">
-        <div className="guide-nav__tabs">
-          {tabs.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              className={`guide-nav__tab ${tab.id === activeTab ? 'guide-nav__tab--active' : ''}`}
-              onClick={() => setActiveTab(tab.id)}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
+        <Tabs
+          label="Guide sections"
+          className="guide-nav__tabs"
+          value={activeTab}
+          onValueChange={setActiveTab}
+          options={tabs.map((tab) => ({ value: tab.id, label: tab.label }))}
+        />
       </nav>
 
       <main className="guide-content">{renderTab()}</main>

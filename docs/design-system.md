@@ -198,6 +198,9 @@ hand.
 - The house pickers do the same: `Combobox`, `CategoryCombobox` and
   `PickerField` inside a Field are named by its label and drawn as its box;
   outside one (a register cell) they keep the caller's look.
+- `group` is for a label over **several** controls: a − 2 + stepper, a
+  From / To pair of pickers. The label names the group (`role="group"`),
+  because a `<label>` would only have named the first control.
 - `hideLabel` keeps the label for a screen reader only: a row of controls
   under a heading that already says what they are (a split's lines).
 - **`LockedValue`** is a value that cannot change here (a reconciled row's
@@ -438,7 +441,29 @@ A page joins that list in the PR that migrates it, so an old class such as
    control); rows and tiles that open something (a scan's thumbnail, a
    chat row, a model call's heading, the switcher's chats); the chat
    composer's auto-growing box; an empty chat's example questions. Then
-   the Guide.
+   the Guide. **Done:** its section tabs, the tools' picker, the category
+   planner's plans and the card walkthrough's months are `Tabs`; the
+   roadmap's Journey / Browse / Map, the money explorer's two modes and
+   the savings example's switch `SegmentedControl`s; the glossary's search
+   a `SearchInput` and its topics and the card intents `ToggleChip`s;
+   every calculator field a Field (the tools' `.tool` field paint is
+   gone); the Guide's text links `Button variant="link"`. Left raw on
+   purpose: the map's boxes and their fold marks (graph nodes at fixed
+   positions), the roadmap's position dots, stage headers and rows that
+   fold open, the answer tiles of a decision, the glossary's term chips
+   (they open a definition, they don't filter), the paycheck column's
+   name (a heading edited in place), the emergency fund's range slider.
+   The wishlist still uses `.guide-link-button`, `.guide-viewswitch`,
+   `.guide-icon-button`, `.guide-checkup__run` and `.tool__field`; those
+   go with its redesign.
+
+8. Colour pass, once every area is on the primitives. The owner's read
+   after step 7: the migrated screens lost the colour that said "you can
+   press this" (accent pills, accent-outlined buttons, filled one-of-two
+   choices), so what is clickable is harder to see. The fix belongs in
+   `components/ui` only (the secondary button's border and text, the
+   chosen segment, the selected tab, a chip that is on, icon buttons), so
+   one change reaches every screen. Reviewed by look, like the steps above.
 
 The wishlist is not migrated control by control. It is being redesigned as a
 whole (what it does as well as how it looks), and moves onto the primitives

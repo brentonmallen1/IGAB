@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useFormatters } from '../../../hooks/useFormatters'
 import { parseAmountInput } from '../../../utils/money'
 import { compareTransfer } from './balanceTransferMath'
+import { Field, Input } from '../../ui'
 
 function num(raw: string, fallback = 0): number {
   const n = parseAmountInput(raw)
@@ -42,9 +43,8 @@ export function BalanceTransfer() {
     set: (v: string) => void,
     props: Record<string, string> = {}
   ) => (
-    <label className="tool__field">
-      <span>{label}</span>
-      <input
+    <Field label={label}>
+      <Input
         type="number"
         inputMode="decimal"
         min="0"
@@ -53,11 +53,11 @@ export function BalanceTransfer() {
         onChange={(e) => set(e.target.value)}
         {...props}
       />
-    </label>
+    </Field>
   )
 
   return (
-    <div className="tool">
+    <div className="calc">
       <div className="tool__inputs tool__grid">
         {field('Balance to move', balance, setBalance, { placeholder: '2400' })}
         {field('Current card APR %', currentApr, setCurrentApr)}

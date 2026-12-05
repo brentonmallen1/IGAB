@@ -79,6 +79,21 @@ describe('Field', () => {
       'Last synced: never'
     )
   })
+
+  it('a group names its buttons together, not the first one alone', () => {
+    // The paycheck stepper: a <label> would name only the − button.
+    render(
+      <Field group label="Paychecks this month" hint="Up to ten.">
+        <IconButton label="Fewer paychecks" icon={<span />} />
+        <span>2</span>
+        <IconButton label="More paychecks" icon={<span />} />
+      </Field>
+    )
+    const group = screen.getByRole('group', { name: 'Paychecks this month' })
+    expect(group).toHaveAccessibleDescription('Up to ten.')
+    expect(screen.getByRole('button', { name: 'Fewer paychecks' })).toBeInTheDocument()
+    expect(document.querySelector('label')).toBeNull()
+  })
 })
 
 describe('Button', () => {

@@ -22,9 +22,13 @@ export interface FieldProps {
   /** The label is for a screen reader only: a row of controls under a
    *  heading that already says what they are (a split's lines). */
   hideLabel?: boolean
+  /** The control is several buttons acting as one (a − 2 + stepper): the
+   *  label names the group instead of pointing at one control, which a
+   *  <label> would do. */
+  group?: boolean
   className?: string
   /** Exactly one control: Input, Textarea, Select, or a house picker that
-   *  reads `useField()`. */
+   *  reads `useField()` — or, with `group`, the group's buttons. */
   children: ReactNode
 }
 
@@ -43,10 +47,16 @@ export function Field({
   inline = false,
   action,
   hideLabel = false,
+  group = false,
   className,
   children,
 }: FieldProps) {
   const id = useId()
+  const labelId = `${id}-label`
+  // A group's name is a span the group points at; a <label> would point at
+  // one control and name only that.
+  const Label = group ? 'span' : 'label'
+  const labelFor = group ? { id: labelId } : { htmlFor: id }
   const note = error ?? hint
   const noteId = note ? `${id}-note` : undefined
   // Literal class strings: Tailwind only generates what it can read whole.
@@ -77,22 +87,29 @@ export function Field({
       <div className={cn('grid min-w-0 content-start gap-xs', at?.grid, className)}>
         {action ? (
           <span className={cn('flex items-center gap-xs', at?.label)}>
-            <label htmlFor={id} className="text-sm font-medium text-fg">
+            <Label {...labelFor} className="text-sm font-medium text-fg">
               {label}
-            </label>
+            </Label>
             {/* A 28px icon button inside a 20px label line: let it overhang
                 rather than push the control down. */}
             <span className="-my-xs inline-flex">{action}</span>
           </span>
         ) : (
-          <label
-            htmlFor={id}
+          <Label
+            {...labelFor}
             className={cn('text-sm font-medium text-fg', at?.label, hideLabel && 'sr-only')}
           >
             {label}
-          </label>
+          </Label>
         )}
-        <div className={cn('flex min-w-0 flex-col', at?.control)}>{children}</div>
+        <div
+          className={cn('flex min-w-0 flex-col', at?.control)}
+          role={group ? 'group' : undefined}
+          aria-labelledby={group ? labelId : undefined}
+          aria-describedby={group ? noteId : undefined}
+        >
+          {children}
+        </div>
         {note && (
           <p
             id={noteId}
