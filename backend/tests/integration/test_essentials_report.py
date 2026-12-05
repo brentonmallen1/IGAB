@@ -12,6 +12,7 @@ from igab.services.essentials import essentials_summary
 from igab.services.report_service import ReportService
 from igab.services.transaction_service import SplitSpec
 
+from .complete_months import one_day_in_each
 from .factories import (
     create_account,
     create_budget,
@@ -155,10 +156,8 @@ async def test_split_lines_count_under_their_own_category(db_session):
 async def test_reserve_targets_are_one_three_six_twelve_months(db_session):
     services, budget, checking, rent, fun, tags, essential = await _world(db_session)
     await tags.set_category_tags(rent.id, [essential.id])
-    for offset in (5, 35, 65):
-        await create_transaction(
-            db_session, budget, checking, "-1200.00", TODAY - timedelta(days=offset), category=rent
-        )
+    for day in one_day_in_each(3):
+        await create_transaction(db_session, budget, checking, "-1200.00", day, category=rent)
 
     report = await essentials_summary(db_session, budget.id, 12)
     assert report["essentials"].monthly == Decimal("1200.00")
@@ -176,10 +175,8 @@ async def test_guide_overview_and_report_agree_on_the_ninety_day_figure(db_sessi
     target), the Overview card and the report headline."""
     services, budget, checking, rent, fun, tags, essential = await _world(db_session)
     await tags.set_category_tags(rent.id, [essential.id])
-    for offset in (5, 35, 65):
-        await create_transaction(
-            db_session, budget, checking, "-1200.00", TODAY - timedelta(days=offset), category=rent
-        )
+    for day in one_day_in_each(3):
+        await create_transaction(db_session, budget, checking, "-1200.00", day, category=rent)
     await create_transaction(
         db_session, budget, checking, "-999.00", TODAY - timedelta(days=5), category=fun
     )
