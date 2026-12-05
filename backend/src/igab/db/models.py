@@ -2697,7 +2697,8 @@ class AIAction(Base):
     kind: Mapped[str] = mapped_column(String(32), nullable=False)
     #: What exactly would change: envelope ids and the names they had when
     #: proposed, the amount, the month. Fixed at proposal time, so Confirm
-    #: applies what the card showed and not something recomputed since.
+    #: applies what the card showed and not something recomputed since. An
+    #: applied `add_wish` gains one key, `wish_id`: the row it became.
     params: Mapped[dict] = mapped_column(JSONB, nullable=False)
     #: pending | applied | cancelled | failed.
     status: Mapped[str] = mapped_column(String(16), nullable=False, default=PENDING_ACTION)

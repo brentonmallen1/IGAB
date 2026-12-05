@@ -147,6 +147,10 @@ class ChatActionResponse(ApiModel):
     #: description written from the conversation for its notes.
     url: str | None = None
     description: str | None = None
+    #: For a new wish, once applied: the wish it became, so the card can open
+    #: it. Not proof it is still on the list — it may since have been bought,
+    #: dropped or undone.
+    wish_id: uuid.UUID | None = None
     note: str | None = None
     error: str | None = None
     #: The change-log batch to undo, once applied.
