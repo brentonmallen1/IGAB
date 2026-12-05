@@ -63,6 +63,10 @@ export function MoveMoneyPopover({
     function onKey(e: KeyboardEvent) {
       // Let an open combobox consume Escape to close just its dropdown
       if (e.key === 'Escape' && !(e.target as HTMLElement).closest?.('.combobox--open')) {
+        // Claimed: this press closed the popover and does nothing behind it
+        // (`useEscapeToClear`). Not `useOutsideDismiss` — the combobox inside
+        // portals its list out of this panel and keeps its own Escape.
+        e.stopPropagation()
         onClose()
       }
     }

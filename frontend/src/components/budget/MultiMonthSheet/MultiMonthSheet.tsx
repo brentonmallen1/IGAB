@@ -122,7 +122,12 @@ export function MultiMonthSheet({ budgetId }: Props) {
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') setMultiMonthOpen(false)
+      if (e.key !== 'Escape') return
+      // Claimed, so the press that closes the sheet does not also clear the
+      // selection behind it. Bubble phase on purpose: a cell being edited
+      // stops the key first, to cancel the edit and keep the sheet.
+      e.stopPropagation()
+      setMultiMonthOpen(false)
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)

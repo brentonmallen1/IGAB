@@ -1,6 +1,7 @@
 import { X } from 'lucide-react'
 import './FloatingSelectionBar.css'
 import { keepsSelection } from '../../../utils/keepsSelection'
+import { useEscapeToClear } from '../../../hooks/useEscapeToClear'
 
 interface ButtonProps {
   onClick: () => void
@@ -34,6 +35,9 @@ interface Props {
 }
 
 export function FloatingSelectionBar({ label, sublabel, sublabelPlain, onClose, children }: Props) {
+  // Here rather than in each page: whatever draws this bar has a selection,
+  // and `onClose` is already how that selection is cleared.
+  useEscapeToClear(onClose)
   return (
     <div className="fsb" {...keepsSelection}>
       <button
