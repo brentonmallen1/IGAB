@@ -12,15 +12,20 @@ from datetime import date, timedelta
 from types import SimpleNamespace
 from unittest.mock import patch
 
+import pytest
+
 from igab.domain.matching import (
     DEDUP_AUTO_DATE_MAX_DAYS,
     DEDUP_AUTO_MATCH_THRESHOLD,
     DEDUP_STRUCTURAL_MIN_PAYEE,
     DEDUP_TIGHT_DATE_DAYS,
     MATCH_PASS_REACH,
+    BankClaim,
     MatchCandidate,
     MatchDecision,
     decide_match,
+    reverse_match_mode,
+    settle_claims,
     settles_within,
 )
 
@@ -388,3 +393,68 @@ class TestBankFileOverCleanedPayees:
         d = decide_match("TRADER JOE'S", TODAY, True, [cand])
         assert d.action == "auto"
         assert d.score >= DEDUP_AUTO_MATCH_THRESHOLD
+
+
+def _claim(action: str, days: int, score: float = 0.7) -> BankClaim:
+    return BankClaim(uuid.uuid4(), MatchDecision(action, uuid.uuid4(), score, days))  # type: ignore[arg-type]
+
+
+class TestSettleClaims:
+    """Several bank rows may each say an entered row is theirs."""
+
+    def test_nothing_claims_it(self) -> None:
+        assert settle_claims([]) is None
+
+    @pytest.mark.parametrize("action", ["auto", "review"])
+    def test_a_lone_claim_keeps_the_ladders_action(self, action: str) -> None:
+        claim = _claim(action, 2)
+        assert settle_claims([claim]) == (claim, action)
+
+    def test_the_same_day_claims_before_a_day_off(self) -> None:
+        """The sync's own order: its passes of widening reach."""
+        same_day, next_day = _claim("auto", 0), _claim("auto", 1)
+        assert settle_claims([next_day, same_day]) == (same_day, "auto")
+
+    def test_a_day_off_claims_before_anything_further(self) -> None:
+        next_day, lagged = _claim("auto", 1), _claim("auto", 4, score=0.95)
+        assert settle_claims([lagged, next_day]) == (next_day, "auto")
+
+    def test_two_equally_near_is_a_question_about_the_stronger(self) -> None:
+        """Two charges, one entry: never merged, whatever each said."""
+        weak, strong = _claim("auto", 0, score=0.81), _claim("auto", 0, score=0.92)
+        assert settle_claims([weak, strong]) == (strong, "review")
+
+    def test_a_sure_claim_beside_a_question_is_still_a_question(self) -> None:
+        """Neither settles before the last pass, and there both do: two bank
+        rows of one amount pointing at one entry, however sure one of them
+        is. The stronger is proposed."""
+        wonders, sure = _claim("review", 0, score=0.6), _claim("auto", 3, score=0.71)
+        assert settle_claims([wonders, sure]) == (sure, "review")
+
+    def test_two_questions_propose_the_stronger(self) -> None:
+        one, other = _claim("review", 7, score=0.5), _claim("review", 2, score=0.6)
+        assert settle_claims([one, other]) == (other, "review")
+
+
+class TestReverseMatchMode:
+    @pytest.mark.parametrize(
+        ("created_via", "is_transfer", "mode"),
+        [
+            ("manual", False, "merge"),
+            ("scheduled", False, "merge"),
+            # Rows from before the column existed were typed or imported; the
+            # change log calls them manual too (`source_for`).
+            (None, False, "merge"),
+            ("manual", True, "suggest"),
+            ("scheduled", True, "suggest"),
+            ("ai_receipt", False, "suggest"),
+            ("ai_nl", False, "suggest"),
+            ("import", False, "suggest"),
+            ("ynab", False, "suggest"),
+            ("sync", False, None),
+            ("sync", True, None),
+            ("projection", False, None),
+        ],
+    )
+    def test_by_origin(self, created_via: str | None, is_transfer: bool, mode: str | None) -> None:
+        assert reverse_match_mode(created_via, is_transfer=is_transfer) == mode

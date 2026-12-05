@@ -103,7 +103,7 @@ class TestAcceptLinkGuards:
         svc = make_service()
         txn = make_txn(sync_id="t-1")
 
-        await svc._accept_link(txn, txn, 0.99)
+        await svc._accept_link(txn, txn)
 
         svc.txn_service.merge.assert_not_awaited()
 
@@ -112,7 +112,7 @@ class TestAcceptLinkGuards:
         synced = make_txn(sync_id="t-1", is_deleted=True)
         manual = make_txn()
 
-        await svc._accept_link(synced, manual, 0.99)
+        await svc._accept_link(synced, manual)
 
         svc.txn_service.merge.assert_not_awaited()
 
@@ -121,10 +121,12 @@ class TestAcceptLinkGuards:
         synced = make_txn(sync_id="t-1", sync_source="simplefin")
         manual = make_txn()
 
-        await svc._accept_link(synced, manual, 0.99)
+        await svc._accept_link(synced, manual)
 
         # No picks: the merge's own defaults, as a sync's auto-accept needs.
-        svc.txn_service.merge.assert_awaited_once_with(BUDGET_ID, [synced.id, manual.id], keep=None)
+        svc.txn_service.merge.assert_awaited_once_with(
+            BUDGET_ID, [synced.id, manual.id], keep=None, source="manual"
+        )
 
     async def test_accept_link_hands_the_reviews_picks_to_the_merge(self) -> None:
         svc = make_service()
@@ -132,9 +134,11 @@ class TestAcceptLinkGuards:
         manual = make_txn()
         keep = MergeKeep(payee=synced.id)
 
-        await svc._accept_link(synced, manual, 0.99, keep)
+        await svc._accept_link(synced, manual, keep)
 
-        svc.txn_service.merge.assert_awaited_once_with(BUDGET_ID, [synced.id, manual.id], keep=keep)
+        svc.txn_service.merge.assert_awaited_once_with(
+            BUDGET_ID, [synced.id, manual.id], keep=keep, source="manual"
+        )
 
 
 class TestAcceptMatch:

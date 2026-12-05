@@ -29,6 +29,9 @@ from typing import Any, Literal
 
 from rapidfuzz import fuzz
 
+from igab.domain.import_identity import FILE_IMPORT_ORIGINS
+from igab.domain.projected_interest import PROJECTION_ORIGIN
+
 #: How far apart two postings may be and still look like one transaction.
 #: Banks post two to five days after the date a user records.
 DATE_WINDOW_DAYS = 5
@@ -322,3 +325,82 @@ def settles_within(decision: MatchDecision, reach_days: int | None) -> bool:
     if reach_days is None:
         return True
     return decision.action == "auto" and decision.days <= reach_days
+
+
+# ─── The same question, asked from the other side ────────────────────────────
+#
+# The ladder is written for a bank record arriving beside rows that already
+# exist. A person also types a row AFTER the bank's copy is in: the sync ran
+# at noon, the receipt came out of a pocket at six. Nothing compared the two —
+# three such pairs sat in one household's register for a month, side by side,
+# with no match record ever written.
+#
+# There is no second ladder for it. Each bank row near the entered one is put
+# back in the position it held when it arrived — it is the incoming record,
+# the unlinked rows around it are the candidates — and `decide_match` is asked
+# again. The entered row is matched only where a bank row's own decision picks
+# it. What is new is only what follows: more than one bank row may pick the
+# same entered row, and something has to say which.
+
+
+@dataclass(frozen=True)
+class BankClaim:
+    """A bank row whose decision, asked again, picks the entered row."""
+
+    bank_row_id: uuid.UUID
+    decision: MatchDecision
+
+
+def settle_claims(
+    claims: Sequence[BankClaim],
+) -> tuple[BankClaim, Literal["auto", "review"]] | None:
+    """Which bank row an entered row belongs to, when several claim it, and
+    whether that may be acted on unasked.
+
+    The sync's own order (`MATCH_PASS_REACH`), for the sync's own reason: a
+    bank row on the entered row's day claims before one a day off, and that
+    before anything further. Within one reach:
+
+    - one claim is the answer, with the action the ladder gave it;
+    - two or more is a question. Two bank rows of one amount equally near one
+      typed row are two charges and one entry, and nothing here knows which
+      charge the person meant — the strongest is proposed, never merged.
+
+    None when nothing claims the row.
+    """
+    for reach in MATCH_PASS_REACH:
+        within = [c for c in claims if settles_within(c.decision, reach)]
+        if len(within) == 1:
+            only = within[0]
+            return only, "auto" if only.decision.action == "auto" else "review"
+        if within:
+            return max(within, key=lambda c: (c.decision.score, -c.decision.days)), "review"
+    return None
+
+
+#: What matching may do with a row that was just entered or edited, by where
+#: the row came from: fold the bank's copy into it, only ask, or stay out.
+ReverseMatchMode = Literal["merge", "suggest"]
+
+
+def reverse_match_mode(created_via: str | None, *, is_transfer: bool) -> ReverseMatchMode | None:
+    """How far matching may go for a row of this origin.
+
+    - a row a person typed, or a schedule posted for them, **merges**: the
+      person said what it is, and the bank's copy is the uncategorized twin
+      they would otherwise have to find and merge by hand;
+    - a row the AI read off a receipt or a sentence only **suggests** — its
+      amount and date are a reading, not a statement — and so does a transfer
+      leg, where a merge reaches into a second account, and a file-imported
+      row someone has since edited;
+    - the bank's own rows and the app's projections are never the entered
+      side at all (None): one is the other half of the question, the other is
+      retired by the ledger rule and never matched (`MATCHABLE_ROW`).
+    """
+    if created_via in ("sync", PROJECTION_ORIGIN):
+        return None
+    if is_transfer or created_via in FILE_IMPORT_ORIGINS:
+        return "suggest"
+    if created_via is not None and created_via.startswith("ai"):
+        return "suggest"
+    return "merge"

@@ -5,11 +5,13 @@ import {
   useQuery,
   useQueries,
   useQueryClient,
+  type QueryClient,
 } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import toast from 'react-hot-toast'
 import { apiClient, apiErrorMessage } from './client'
 import type {
+  BankMatch,
   BudgetTransactionsResponse,
   BulkActionResult,
   MergeKeep,
@@ -22,6 +24,8 @@ import type {
 import type { TransactionFilters } from '../utils/searchParser'
 import { hasActiveFilters } from '../utils/searchParser'
 import { invalidateAfterTransactionChange } from './invalidateAfterTransactionChange'
+import { invalidateMatchLists } from './simplefin'
+import { bankMatchMessage } from '../utils/bankMatchMessage'
 import { ROOT } from './queryKeys'
 import { reportBulkFailures } from './reportBulkFailures'
 // One implementation, in payees.ts. Re-exported because four components
@@ -317,17 +321,38 @@ export function usePayeeTransactions(
   })
 }
 
+/** A create's or an edit's answer: the row as saved, and what became of the
+ *  bank's copy of it when there was one. */
+export type TransactionWriteResult = Transaction & { bank_match: BankMatch | null }
+
+/** A saved row turned out to have a bank copy already in the register: the
+ *  duplicate marks are stale, and the person is told — one row now stands
+ *  where they may expect two. In the two hooks rather than at their eight
+ *  call sites, so no editor can save a row and merge it in silence. Its own
+ *  toast id: the call site's "added" toast, with its Undo, stays beside it. */
+function afterBankMatch(qc: QueryClient, match: BankMatch | null) {
+  const message = bankMatchMessage(match)
+  if (message === null) return
+  invalidateMatchLists(qc)
+  toast(message, { id: 'bank-match', duration: 6000 })
+}
+
 export function useCreateTransaction(budgetId: string) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (data: TransactionCreate) =>
-      apiClient.post<Transaction>(`/${budgetId}/transactions`, data).then((r) => r.data),
-    onSuccess: (txn) =>
+      apiClient.post<TransactionWriteResult>(`/${budgetId}/transactions`, data).then((r) => r.data),
+    onSuccess: (txn) => {
+      afterBankMatch(qc, txn.bank_match)
+      // A merge can touch a row in view on another account's register only
+      // through a transfer, which is never merged unasked — so the account
+      // that was written is still the only register to refetch.
       void invalidateAfterTransactionChange(qc, {
         budgetId,
         accountId: txn.account_id,
         transactionIds: [txn.id],
-      }),
+      })
+    },
   })
 }
 
@@ -345,7 +370,7 @@ export type TransactionUpdatePayload = Partial<Transaction> & {
  *  anything. Only the server knows the second — it drops unchanged fields and
  *  records nothing for a no-op — and an editor that cannot tell a save from a
  *  no-op is how a dropped edit looked exactly like a kept one. */
-export type TransactionUpdateResult = Transaction & { changed: boolean }
+export type TransactionUpdateResult = TransactionWriteResult & { changed: boolean }
 
 export function useUpdateTransaction(budgetId: string) {
   const qc = useQueryClient()
@@ -358,8 +383,10 @@ export function useUpdateTransaction(budgetId: string) {
         .then((r) => r.data),
     // A link/retarget/break writes the OTHER account's row too, so the
     // register goes wide rather than narrowing to `txn.account_id`.
-    onSuccess: (txn) =>
-      void invalidateAfterTransactionChange(qc, { budgetId, transactionIds: [txn.id] }),
+    onSuccess: (txn) => {
+      afterBankMatch(qc, txn.bank_match)
+      void invalidateAfterTransactionChange(qc, { budgetId, transactionIds: [txn.id] })
+    },
   })
 }
 

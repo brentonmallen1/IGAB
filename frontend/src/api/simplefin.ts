@@ -572,10 +572,7 @@ export function useAcceptMatch(budgetId: string | null) {
     mutationFn: ({ matchId, keep }: { matchId: string; keep?: MergeKeep }) =>
       apiClient.post(`/simplefin/matches/${matchId}/accept`, { keep: keep ?? null }),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: [ROOT.simplefinMatches] })
-      // Every account's list: the review dialog passes no accountId, and
-      // [key, undefined] matches no cached [key, id] — the banner went stale.
-      qc.invalidateQueries({ queryKey: [ROOT.pendingMatchesAccount] })
+      invalidateMatchLists(qc)
       // Accepting merges two rows into one: a transaction change like any
       // other. Its hand-kept copy of that list had missed the reconcile
       // status, whose in_review_count is exactly what a merge settles.
@@ -609,12 +606,20 @@ export function useRejectMatch() {
   })
 }
 
-/** What a "keep separate" makes stale — one pair or all of them. */
-function invalidateAfterMatchRejected(qc: QueryClient) {
+/** Every list of open pairs: the budget's, and each account's. One spelling
+ *  for the three things that change them — a pair accepted, a pair kept
+ *  separate, and a pair the server queued or settled while saving a row
+ *  (`afterBankMatch` in api/transactions). */
+export function invalidateMatchLists(qc: QueryClient) {
   qc.invalidateQueries({ queryKey: [ROOT.simplefinMatches] })
   // Every account's list: the review dialog passes no accountId, and
   // [key, undefined] matches no cached [key, id] — the banner went stale.
   qc.invalidateQueries({ queryKey: [ROOT.pendingMatchesAccount] })
+}
+
+/** What a "keep separate" makes stale — one pair or all of them. */
+function invalidateAfterMatchRejected(qc: QueryClient) {
+  invalidateMatchLists(qc)
   // Rejecting moves no money but closes the pair, and an open pair is
   // what holds a reconciliation back (`in_review_count`).
   qc.invalidateQueries({ queryKey: [ROOT.reconcileStatus] })

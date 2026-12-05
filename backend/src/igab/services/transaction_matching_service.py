@@ -5,16 +5,33 @@ and the on-demand duplicate scan. Which pairs the sync queues is the ladder's
 (`domain.matching.decide_match`). Accepting is a merge —
 TransactionService.merge, the one merge — so the review queue and the user's
 explicit merge cannot drift.
+
+It also asks the ladder's question from the other side: `match_entered`, for
+a row written after the bank's copy of it is already in the register. Same
+candidate search, same ladder, same merge — see `domain.matching`.
 """
 
 import uuid
+from collections.abc import Collection
+from dataclasses import dataclass
 from datetime import date
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from igab.db.models import Transaction
-from igab.domain.matching import payee_similarity
+from igab.domain.bank_posting import FeedRecord
+from igab.domain.exceptions import InvariantViolation
+from igab.domain.matching import (
+    DEDUP_DATE_WINDOW_DAYS,
+    BankClaim,
+    MatchCandidate,
+    MatchDecision,
+    decide_match,
+    payee_similarity,
+    reverse_match_mode,
+    settle_claims,
+)
 from igab.domain.merging import MergeKeep
 from igab.repositories.payee_repo import PayeeRepository
 from igab.repositories.transaction_match_repo import TransactionMatchRepository
@@ -43,6 +60,23 @@ def _payee_similarity(a: str, b: str) -> float:
     return payee_similarity(a, b, unknown=_UNKNOWN_PAYEE_SCORE)
 
 
+@dataclass(frozen=True)
+class BankMatchOutcome:
+    """What matching did with an entered row and the bank's copy of it."""
+
+    #: `merged`: the bank's copy was folded into the entered row, which now
+    #: carries its bank link. `review`: the pair was queued as a question.
+    action: Literal["merged", "review"]
+    entered_id: uuid.UUID
+    bank_row_id: uuid.UUID
+    match_id: uuid.UUID
+    score: float
+    #: The change-log batch the merge was recorded under — the caller's own
+    #: when it holds one, so an entry and its merge undo together. None for a
+    #: review, which changed neither row.
+    batch_id: uuid.UUID | None = None
+
+
 class TransactionMatchingService:
     def __init__(
         self,
@@ -67,8 +101,9 @@ class TransactionMatchingService:
         self,
         synced_txn: Transaction,
         manual_txn: Transaction,
-        confidence: float,
         keep: MergeKeep | None = None,
+        *,
+        source: str = "manual",
     ) -> None:
         """Merge the pair down to one row — TransactionService.merge is the one
         merge; who survives and what the bank row contributes are decided
@@ -78,16 +113,23 @@ class TransactionMatchingService:
         if synced_txn.is_deleted or manual_txn.is_deleted:
             return  # stale match — one side is already gone
         await self.txn_service.merge(
-            synced_txn.budget_id, [synced_txn.id, manual_txn.id], keep=keep
+            synced_txn.budget_id, [synced_txn.id, manual_txn.id], keep=keep, source=source
         )
 
-    async def accept_match(self, match_id: uuid.UUID, keep: MergeKeep | None = None) -> None:
+    async def accept_match(
+        self, match_id: uuid.UUID, keep: MergeKeep | None = None, *, source: str = "manual"
+    ) -> uuid.UUID | None:
         """Accept the pair as one transaction. `keep` is the review's picks
         for the fields the two rows disagree on — `TransactionService.merge`'s
-        own argument, passed through."""
+        own argument, passed through.
+
+        `source` is who decided: a person in the review, or the app itself
+        (`_settle_pair`, on the ladder's say-so). Returns the batch the accept
+        was recorded under, None when there was nothing to accept.
+        """
         match = await self.match_repo.get(match_id)
         if match is None or match.status == "accepted":
-            return
+            return None
         from sqlalchemy import select
 
         synced = (
@@ -107,9 +149,175 @@ class TransactionMatchingService:
             if synced is None or manual is None or synced.is_deleted or manual.is_deleted:
                 await self.match_repo.update_status(match_id, "rejected")
             else:
-                await self._accept_link(synced, manual, float(match.confidence_score), keep)
+                await self._accept_link(synced, manual, keep, source=source)
                 await self.match_repo.update_status(match_id, "accepted")
-            await self._record_match_decision(match, before, batch_id=batch_id)
+            await self._record_match_decision(match, before, batch_id=batch_id, source=source)
+        return batch_id
+
+    # ─── The ladder, asked from the bank row's side ──────────────────────────
+
+    async def decide_for_bank_row(
+        self, bank_row: Transaction, *, exclude_ids: Collection[uuid.UUID] = ()
+    ) -> tuple[MatchDecision, dict[uuid.UUID, Transaction]]:
+        """What the ladder says of a bank row that is already in the register,
+        were it arriving now: the decision, and the candidates it was made
+        over.
+
+        The sync's own two steps — `find_existing_match_candidates`, then
+        `decide_match` — over the record `FeedRecord.from_transaction` reads
+        back off the row. Nothing here scores or ranks; that is the point.
+
+        Rows this one was already answered "not the same" against are left
+        out of the pool (`rejected_partner_ids`), with whatever the caller
+        has claimed elsewhere in the same run.
+        """
+        feed = FeedRecord.from_transaction(bank_row)
+        excluded = {
+            bank_row.id,
+            *exclude_ids,
+            *await self.match_repo.rejected_partner_ids(bank_row.id),
+        }
+        candidates = await self.txn_repo.find_existing_match_candidates(
+            bank_row.account_id,
+            feed.amount,
+            feed.date,
+            date_window_days=DEDUP_DATE_WINDOW_DAYS,
+            exclude_ids=excluded,
+            include_provisional=feed.posted,
+        )
+        decision = decide_match(
+            feed.payee,
+            feed.date,
+            feed.posted,
+            [MatchCandidate.from_row(txn, payee_name) for txn, payee_name in candidates],
+        )
+        return decision, {txn.id: txn for txn, _ in candidates}
+
+    async def match_entered(
+        self, entered: Transaction, *, source: str = "manual"
+    ) -> BankMatchOutcome | None:
+        """A row was just entered, or its amount, date or account just
+        changed: is the bank's copy of it already here?
+
+        Every bank row of its amount nearby is asked the ladder's question
+        (`decide_for_bank_row`); the entered row is matched only to one whose
+        decision picks it, and `settle_claims` says which when several do.
+        What then happens is `reverse_match_mode`'s by the row's origin — fold
+        the bank's copy in, or only ask.
+
+        Called by name at each place a row is entered (the create and update
+        endpoints, a schedule posting, an AI entry) and never from inside
+        `TransactionService.create`: a file import, the sync's own rows, an
+        opening balance, a reconcile adjustment and an undo's restore all
+        come through there, and none of them is a person saying "this
+        happened".
+
+        A row that already carries a bank id is matched already. None when
+        nothing was done.
+        """
+        mode = reverse_match_mode(entered.created_via, is_transfer=entered.transfer_id is not None)
+        if mode is None:
+            return None
+        if entered.is_deleted or entered.parent_transaction_id is not None:
+            return None
+        if entered.sync_id is not None:
+            return None
+        bank_rows = await self.txn_repo.find_unclaimed_bank_rows(
+            entered.account_id,
+            entered.amount,
+            entered.date,
+            date_window_days=DEDUP_DATE_WINDOW_DAYS,
+        )
+        claimants: dict[uuid.UUID, Transaction] = {}
+        claims: list[BankClaim] = []
+        for bank_row in bank_rows:
+            decision, _ = await self.decide_for_bank_row(bank_row)
+            if decision.candidate_id == entered.id:
+                claimants[bank_row.id] = bank_row
+                claims.append(BankClaim(bank_row.id, decision))
+        settled = settle_claims(claims)
+        if settled is None:
+            return None
+        claim, action = settled
+        return await self._settle_pair(
+            claimants[claim.bank_row_id],
+            entered,
+            claim.decision,
+            merge=action == "auto" and mode == "merge",
+            source=source,
+        )
+
+    async def _settle_pair(
+        self,
+        bank_row: Transaction,
+        entered: Transaction,
+        decision: MatchDecision,
+        *,
+        merge: bool,
+        source: str,
+    ) -> BankMatchOutcome | None:
+        """Act on a pair the ladder put together: fold the bank's copy into
+        the entered row, or queue the question.
+
+        Either way the pair gets its match record first, and a merge is that
+        record being accepted — `accept_match`, the review's own path, in
+        whatever batch the caller holds. So an automatic merge leaves the
+        same trace a reviewed one does, and taking it back leaves one too
+        (`_may_fold`).
+
+        A pair that already has a record — open, accepted or answered no — is
+        left exactly as it is.
+        """
+        if await self.match_repo.exists_for_pair(bank_row.id, entered.id):
+            return None
+        match = await self.match_repo.create(
+            synced_transaction_id=bank_row.id,
+            manual_transaction_id=entered.id,
+            confidence_score=decision.score,
+        )
+        batch_id: uuid.UUID | None = None
+        if merge and await self._may_fold(bank_row, entered):
+            batch_id = await self.accept_match(match.id, source=source)
+        return BankMatchOutcome(
+            action="merged" if batch_id is not None else "review",
+            entered_id=entered.id,
+            bank_row_id=bank_row.id,
+            match_id=match.id,
+            score=decision.score,
+            batch_id=batch_id,
+        )
+
+    async def _may_fold(self, bank_row: Transaction, entered: Transaction) -> bool:
+        """May the bank's copy be folded into the entered row without asking?
+
+        Four things, each a way the unasked merge would cost something:
+
+        - the bank row has not been approved or reconciled. Once it has, a
+          person has looked at it and kept it as a transaction of its own —
+          and whatever they filed it under is theirs, which a merge that
+          keeps the entered row's bookkeeping would drop;
+        - it has not been folded into an entry once already and taken back
+          (`has_abandoned_pair`). An entry and its merge undo as one step,
+          so without this the only answer to a merge that was not wanted was
+          to type the row again and have it merged again. After one undo the
+          next entry is asked about, and "keep separate" is final;
+        - the merge would be accepted at all (`preview_merge` raises the
+          plan's own refusal);
+        - the row that stays is the entered one. Where the plan keeps the
+          bank row instead (it is a split or a transfer leg), the entry the
+          person just made would vanish into it; that is a question.
+        """
+        if bank_row.approved or bank_row.cleared == "reconciled":
+            return False
+        if await self.match_repo.has_abandoned_pair(bank_row.id):
+            return False
+        try:
+            preview = await self.txn_service.preview_merge(
+                entered.budget_id, [bank_row.id, entered.id]
+            )
+        except InvariantViolation:
+            return False
+        return preview.survivor_id == entered.id
 
     async def reject_match(self, match_id: uuid.UUID) -> None:
         match = await self.match_repo.get(match_id)
@@ -120,7 +328,12 @@ class TransactionMatchingService:
         await self._record_match_decision(match, before)
 
     async def _record_match_decision(
-        self, match, before: dict, batch_id: uuid.UUID | None = None
+        self,
+        match,
+        before: dict,
+        batch_id: uuid.UUID | None = None,
+        *,
+        source: str = "manual",
     ) -> None:
         refreshed = await self.match_repo.get(match.id)
         if refreshed is None:
@@ -140,6 +353,7 @@ class TransactionMatchingService:
             before=before,
             after=after,
             batch_id=batch_id,
+            source=source,
         )
 
     async def scan_for_duplicates(
@@ -220,10 +434,12 @@ def build_transaction_matching_service(
     """The matching service over one session, sharing the caller's
     TransactionService so every accept goes through the same merge (and the
     same change-log actor)."""
-    return TransactionMatchingService(
+    service = TransactionMatchingService(
         session,
         TransactionRepository(session),
         TransactionMatchRepository(session),
         PayeeRepository(session),
         txn_service,
     )
+    service.changes.actor_user_id = txn_service.changes.actor_user_id
+    return service

@@ -9,6 +9,7 @@ from igab.domain.schedule import stored_next_occurrence, validate_schedule
 from igab.repositories.scheduled_transaction_repo import ScheduledTransactionRepository
 from igab.services.change_log import ChangeRecorder, snapshot, snapshots_match
 from igab.services.ownership import require_in_budget
+from igab.services.transaction_matching_service import build_transaction_matching_service
 from igab.services.transaction_service import TransactionCreate, TransactionService
 
 
@@ -241,7 +242,7 @@ class ScheduledTransactionService:
         # after "enter now" takes back the created transaction AND the
         # schedule's advanced dates, not one without the other.
         with self.txn_service.changes.batch() as batch_id:
-            await self.txn_service.create(
+            posted = await self.txn_service.create(
                 budget_id,
                 TransactionCreate(
                     account_id=sched.account_id,
@@ -259,6 +260,16 @@ class ScheduledTransactionService:
                     scheduled_transaction_id=sched.id,
                 ),
             )
+            # The bank's copy may already be in: a bill entered early from a
+            # schedule the bank has since posted, or a night the sync ran
+            # first. The sync's ladder absorbs a bank record that arrives
+            # AFTER this row; this is the same ladder for one that got here
+            # before it. In this batch, so taking the posting back takes the
+            # merge back with it.
+            matching = build_transaction_matching_service(
+                self.txn_service.session, self.txn_service
+            )
+            await matching.match_entered(posted, source=source)
             await self._advance(sched, source=source, batch_id=batch_id, posted_on=posted_on)
 
     async def process_due(self, budget_id: uuid.UUID, today: date) -> int:

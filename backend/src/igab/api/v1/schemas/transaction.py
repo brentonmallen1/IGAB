@@ -228,7 +228,33 @@ class TransactionResponse(ApiModel):
     model_config = {"from_attributes": True}
 
 
-class TransactionUpdateResponse(TransactionResponse):
+class BankMatchResponse(ApiModel):
+    """What entering or editing a row did about the bank's copy of it
+    (`TransactionMatchingService.match_entered`)."""
+
+    #: `merged`: the bank's copy was folded into this row. `review`: the pair
+    #: is queued as a possible duplicate.
+    action: Literal["merged", "review"]
+    match_id: uuid.UUID
+    bank_transaction_id: uuid.UUID
+    #: What undoing the merge is addressed by; None for a review.
+    batch_id: uuid.UUID | None
+
+
+class TransactionWriteResponse(TransactionResponse):
+    """A create's or an edit's answer: the row as saved, and what became of
+    the bank's copy of it, when there was one.
+
+    `bank_match` is required and nullable. A row typed after the bank's copy
+    arrived may be merged with it on the way in; the screen has to say so —
+    one row appears where the person may expect two — and a path that forgot
+    the field would merge in silence.
+    """
+
+    bank_match: BankMatchResponse | None
+
+
+class TransactionUpdateResponse(TransactionWriteResponse):
     """A PATCH's answer: the row as saved, and whether the request wrote anything.
 
     The service drops fields that did not change (the editor sends every one it

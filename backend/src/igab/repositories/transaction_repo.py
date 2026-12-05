@@ -59,6 +59,7 @@ from igab.repositories.txn_filters import (
     AWAITING_APPROVAL,
     AWAITING_CATEGORY,
     BALANCE_ROW,
+    BANK_AMOUNT,
     BANK_DATE,
     BANK_UNLINKED,
     BUDGET_MONTH,
@@ -90,6 +91,7 @@ from igab.repositories.txn_filters import (
     PREDATES_IMPORT,
     PROVISIONALLY_LINKED,
     SPENDING_ROW,
+    UNCLAIMED_BANK_ROW,
     UNCLAIMED_CARD_ROW,
     UNPAIRED_TRANSFER_LEG,
     ListingOrder,
@@ -1896,6 +1898,41 @@ class TransactionRepository(BaseRepository[Transaction]):
             query = query.where(Transaction.id.notin_(list(exclude_ids)))
         result = await self.session.execute(query)
         return [(row[0], row[1]) for row in result.all()]
+
+    async def find_unclaimed_bank_rows(
+        self,
+        account_id: uuid.UUID,
+        amount: Decimal,
+        on: date,
+        *,
+        date_window_days: int,
+        limit: int = 5,
+    ) -> list[Transaction]:
+        """The bank's own rows on the account that a row of this amount, dated
+        `on`, might be the same transaction as — nearest first.
+
+        The other direction of `find_existing_match_candidates`: that one is
+        asked by a bank record looking for the person's row, this one by the
+        person's row looking for bank records that would have looked for it.
+        It only finds who to ask. Whether a pair is one transaction is still
+        the ladder's, asked from the bank row's side
+        (`TransactionMatchingService.decide_for_bank_row`).
+        """
+        from datetime import timedelta
+
+        window = timedelta(days=date_window_days)
+        result = await self.session.execute(
+            self.with_computed(select(Transaction))
+            .where(
+                Transaction.account_id == account_id,
+                BANK_AMOUNT == amount,
+                BANK_DATE.between(on - window, on + window),
+                UNCLAIMED_BANK_ROW,
+            )
+            .order_by(func.abs(BANK_DATE - on), Transaction.date.desc(), Transaction.id)
+            .limit(limit)
+        )
+        return list(result.scalars().all())
 
     async def find_duplicate_candidate_pairs(
         self,

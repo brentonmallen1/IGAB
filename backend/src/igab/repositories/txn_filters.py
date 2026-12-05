@@ -246,16 +246,25 @@ def orphaned_link(feed_sync_ids: Collection[str], since: date, feed_date: date):
     )
 
 
-#: A row the user (or their file import) wrote and no bank feed has touched —
-#: what the review-queue matcher pairs a freshly synced row against.
-#: `sync_id` alone misses id-less feeds: a sync-created row without a bank id
-#: is still bank-sourced, never a "manual" match candidate.
-USER_ENTERED = and_(
-    Transaction.import_id.is_(None),
-    Transaction.sync_id.is_(None),
-    Transaction.sync_source.is_(None),
-    Transaction.linked_transaction_id.is_(None),
-)
+#: A row the bank sync itself wrote: the bank's copy of a transaction, as
+#: opposed to a row a person typed, a file import, a schedule or the AI. By
+#: origin rather than by link, on purpose — a person's row that the sync
+#: matched carries `sync_id` and `sync_source` too, and it is not the bank's
+#: copy of anything: it is the row the bank's copy was folded into.
+SYNC_WRITTEN = Transaction.created_via == "sync"
+
+#: The bank's copy still standing as a row of its own — what a row entered
+#: AFTER it may turn out to be the same transaction as
+#: (`TransactionMatchingService.match_entered`). The mirror of the sync's
+#: candidate pool: there the bank record arrives and looks for the person's
+#: row; here the person's row arrives and the bank's is already in.
+UNCLAIMED_BANK_ROW = and_(MATCHABLE_ROW, SYNC_WRITTEN)
+
+#: The amount the bank put on a row: its own figure when the row keeps one,
+#: else the row's. The SQL spelling of `FeedRecord.from_transaction`'s amount,
+#: so a search for bank rows "of this amount" and the record the ladder is
+#: then asked about cannot disagree on which amount that is.
+BANK_AMOUNT = func.coalesce(Transaction.bank_amount, Transaction.amount)
 
 
 def sync_created_pending(source: str):
@@ -405,9 +414,10 @@ DUPLICATED_IN_REVIEW = (
 #: The cleared rows a pending review is holding beside the bank's own copy —
 #: the slice of the cleared balance `domain.bank_balance` reports as
 #: `in_review`. Disjoint from CLEARED_AHEAD_OF_BANK by construction (both
-#: queueing paths release the person's row's bank link first, and the matcher
-#: pairs only USER_ENTERED rows), and kept disjoint here explicitly so a row
-#: can never be subtracted from the gap twice.
+#: queueing paths release the person's row's bank link first, and the ladder
+#: offers a posted record only rows no bank id has posted against), and kept
+#: disjoint here explicitly so a row can never be subtracted from the gap
+#: twice.
 IN_REVIEW_CLEARED = and_(BALANCE_ROW, CLEARED, DUPLICATED_IN_REVIEW, not_(CLEARED_AHEAD_OF_BANK))
 
 

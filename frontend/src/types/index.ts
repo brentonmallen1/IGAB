@@ -754,6 +754,19 @@ export interface Payee {
   tags?: TagSimple[]
 }
 
+/** What entering or editing a row did about the bank's copy of it. Served,
+ *  required and nullable, on a create's and a PATCH's answer only (backend
+ *  `BankMatchResponse`; decided by `TransactionMatchingService.match_entered`). */
+export interface BankMatch {
+  /** `merged`: the bank's copy was folded into this row. `review`: the pair
+   *  is queued as a possible duplicate. */
+  action: 'merged' | 'review'
+  match_id: string
+  bank_transaction_id: string
+  /** The change the merge was recorded under; null for a review. */
+  batch_id: string | null
+}
+
 export interface TransactionCreate {
   account_id: string
   date: string
