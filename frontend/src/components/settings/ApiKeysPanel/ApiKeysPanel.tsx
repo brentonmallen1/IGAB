@@ -21,7 +21,7 @@ import {
   type McpClientKind,
 } from './mcpConnect'
 import './ApiKeysPanel.css'
-import { Button } from '../../ui'
+import { Button, Select } from '../../ui'
 
 /**
  * Read-only keys for connecting an assistant.
@@ -171,8 +171,8 @@ function ConnectSection() {
 
         <label className="mcp-connect__field">
           <span className="mcp-connect__label">Client</span>
-          <select
-            className="settings-select"
+          <Select
+            className="settings-control"
             value={kind}
             onChange={(e) => setKind(e.target.value as McpClientKind)}
           >
@@ -181,7 +181,7 @@ function ConnectSection() {
                 {c.label}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
 
         <div className="mcp-connect__field">
@@ -348,11 +348,7 @@ function IssuedKeyDialog({ issued, onClose }: { issued: ApiKeyCreated; onClose: 
 
         <label className="dialog-form__field">
           <span>Client</span>
-          <select
-            className="settings-select"
-            value={kind}
-            onChange={(e) => setKind(e.target.value as McpClientKind)}
-          >
+          <select value={kind} onChange={(e) => setKind(e.target.value as McpClientKind)}>
             {MCP_CLIENTS.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.label}

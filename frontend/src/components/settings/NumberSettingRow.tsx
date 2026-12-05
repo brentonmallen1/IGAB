@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
 import { useSettings, useUpdateSetting } from '../../api/settings'
+import { Input } from '../ui'
 
 /**
  * One whole-number app setting, saved on blur.
@@ -55,10 +56,10 @@ export function NumberSettingRow({ label, desc, settingKey, min, max }: NumberSe
         <div className="settings-row__desc">{desc}</div>
         {error && <div className="bkp-field-error">{error}</div>}
       </div>
-      <input
+      <Input
         type="number"
         inputMode="numeric"
-        className="settings-input bkp-number-input"
+        className="bkp-number-input"
         min={min}
         max={max}
         value={draft ?? saved}

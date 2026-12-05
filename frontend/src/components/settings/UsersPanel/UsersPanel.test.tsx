@@ -168,7 +168,8 @@ describe('UsersPanel', () => {
     it('saves the new name, trimmed', async () => {
       render(<UsersPanel />)
       await userEvent.click(screen.getAllByRole('button', { name: 'Rename' })[0])
-      const input = await screen.findByLabelText('Display name')
+      // In the dialog: the add-user form below has its own Display name.
+      const input = await within(await screen.findByRole('dialog')).findByLabelText('Display name')
       expect(input).toHaveValue('Admin')
       await userEvent.clear(input)
       await userEvent.type(input, '  Jane Doe ')
@@ -180,7 +181,9 @@ describe('UsersPanel', () => {
       render(<UsersPanel />)
       await userEvent.click(screen.getAllByRole('button', { name: 'Rename' })[2])
       // Found, not got: the dialog mounts a tick after the click under load.
-      expect(await screen.findByLabelText('Display name')).toHaveValue('')
+      expect(
+        await within(await screen.findByRole('dialog')).findByLabelText('Display name')
+      ).toHaveValue('')
       await userEvent.click(screen.getByRole('button', { name: 'Save' }))
       expect(updateUser).toHaveBeenCalledWith({ id: 'u-old', display_name: '' })
     })
@@ -344,8 +347,8 @@ describe('UsersPanel budget access', () => {
     expect(within(canUse).getByRole('checkbox', { name: 'Trip fund' })).toBeChecked()
     expect(within(canUse).getByRole('checkbox', { name: 'Household' })).not.toBeChecked()
     await userEvent.click(within(canUse).getByRole('checkbox', { name: 'Household' }))
-    await userEvent.type(screen.getByPlaceholderText('email@example.com'), 'sam@example.com')
-    await userEvent.type(screen.getByPlaceholderText('Initial password (min 8)'), 'longenough')
+    await userEvent.type(screen.getByLabelText('Email'), 'sam@example.com')
+    await userEvent.type(screen.getByLabelText('Initial password'), 'longenough')
     await userEvent.click(screen.getByRole('button', { name: 'Add user' }))
     expect(createUser).toHaveBeenCalledWith(
       expect.objectContaining({

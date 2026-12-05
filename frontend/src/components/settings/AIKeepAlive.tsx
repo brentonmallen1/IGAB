@@ -3,6 +3,7 @@ import { apiErrorMessage } from '../../api/client'
 import { useSettings, useUpdateSetting } from '../../api/settings'
 import { KEEP_ALIVE_CHOICES, KEEP_ALIVE_SETTING, shownKeepAlive } from './keepAlive'
 import './AISettings.css'
+import { Field, Select } from '../ui'
 
 /**
  * How long Ollama keeps a model loaded after a request. Ollama's own five
@@ -24,20 +25,20 @@ export function AIKeepAlive() {
   }
 
   return (
-    <div className="settings-row">
-      <div>
-        <label className="settings-row__label" htmlFor="ai-keep-alive">
-          Keep the model loaded for
-        </label>
-        <div className="settings-row__desc">
+    <Field
+      inline="desktop"
+      className="settings-field"
+      label="Keep the model loaded for"
+      hint={
+        <>
           After the last question, so the next one does not wait for the model to load. A loaded
           model holds its GPU or RAM memory the whole time, and a separate chat or receipt model is
           held too.
-        </div>
-      </div>
-      <select
-        id="ai-keep-alive"
-        className="settings-select"
+        </>
+      }
+    >
+      <Select
+        className="settings-control"
         value={value}
         onChange={(e) => void save(e.target.value)}
       >
@@ -46,7 +47,7 @@ export function AIKeepAlive() {
             {c.label}
           </option>
         ))}
-      </select>
-    </div>
+      </Select>
+    </Field>
   )
 }

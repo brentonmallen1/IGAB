@@ -173,6 +173,13 @@ hand.
 - **Stacked** (default) for forms and dialogs. **Inline** (`inline`) for a
   switch, a checkbox or a short select in a settings row. A text field is
   never inline.
+- **`inline="desktop"`** is a settings row: label and hint on the left, the
+  control on the right on a desktop, stacked at full width on a phone (a
+  180px select beside a paragraph squeezes the words to a few letters a
+  line). Settings rows use it with `className="settings-field"` for the row's
+  padding and ruling, and give a Select `settings-control` for its width.
+- An on/off setting is `SettingsToggle`, not a Field: the whole row is the
+  tap target, and the description is not part of the switch's name.
 - An **error** replaces the hint, turns the border negative, is announced,
   and says what to do: "Enter an amount, like 12.50", never "Invalid".
 - A **hint** is one line, and only when the label is not enough.
@@ -350,6 +357,10 @@ A page joins that list in the PR that migrates it, so an old class such as
    styles) move with their areas below. Buttons that disable themselves
    with a "Saving…" label while they work still need moving to `busy`.
 4. Settings: SettingsToggle onto `Switch`, settings inputs onto `Field`.
+   **Done.** Every settings select and number box is in a Field, so each
+   has a label a screen reader finds; the add-user and change-password
+   forms have visible labels instead of placeholders. Fields inside dialogs
+   move with a forms pass.
 5. Wishlist: one field list shared by card, table and drawer; forms on
    `Field`.
 6. Register, reports, Guide, AI activity.

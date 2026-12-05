@@ -65,11 +65,9 @@ function renderPage() {
 }
 
 function wishlistSwitch() {
-  // The row is found by its label rather than by position, so reordering the
-  // settings list does not silently point this at the Checkup toggle.
-  const label = screen.getByText('Wishlist')
-  const row = label.closest('.settings-row') as HTMLElement
-  return row.querySelector('input[type="checkbox"]') as HTMLInputElement
+  // By name, so reordering the settings list cannot silently point this at
+  // the Checkup toggle. The switch is named by its row's label alone.
+  return screen.getByRole('switch', { name: 'Wishlist' })
 }
 
 describe('the Wishlist switch', () => {

@@ -19,7 +19,7 @@ import {
   type BudgetsLine,
 } from './budgetAccess'
 import './UsersPanel.css'
-import { Button } from '../../ui'
+import { Button, Field, Input } from '../../ui'
 
 /**
  * Admin-only household user administration: create accounts, rename (every
@@ -232,32 +232,31 @@ export function UsersPanel() {
 
       <form className="users-panel__add" onSubmit={handleAdd}>
         <div className="users-panel__add-fields">
-          <input
-            className="settings-input"
-            type="email"
-            placeholder="email@example.com"
-            value={newEmail}
-            onChange={(e) => setNewEmail(e.target.value)}
-            required
-            autoComplete="off"
-          />
-          <input
-            className="settings-input"
-            type="text"
-            placeholder="Display name (optional)"
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-          />
-          <input
-            className="settings-input"
-            type="password"
-            placeholder="Initial password (min 8)"
-            value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
-            minLength={8}
-            required
-            autoComplete="new-password"
-          />
+          {/* Labelled fields. The placeholders were the only labels, and a
+              placeholder is gone the moment you start typing. */}
+          <Field label="Email">
+            <Input
+              type="email"
+              placeholder="email@example.com"
+              value={newEmail}
+              onChange={(e) => setNewEmail(e.target.value)}
+              required
+              autoComplete="off"
+            />
+          </Field>
+          <Field label="Display name" hint="Optional">
+            <Input type="text" value={newName} onChange={(e) => setNewName(e.target.value)} />
+          </Field>
+          <Field label="Initial password" hint="At least 8 characters">
+            <Input
+              type="password"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              minLength={8}
+              required
+              autoComplete="new-password"
+            />
+          </Field>
         </div>
         {owned.length > 0 && (
           <fieldset className="users-panel__can-use">

@@ -3,7 +3,7 @@ import { ChevronDown, ChevronRight } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useSettings, useUpdateSetting } from '../../api/settings'
 import './AISettings.css'
-import { Button } from '../ui'
+import { Button, Field, Input, Select } from '../ui'
 
 function isJsonObject(value: string): boolean {
   try {
@@ -71,27 +71,27 @@ export function AIAdvancedSettings() {
 
       {open && (
         <div className="ai-settings__disclosure-body" id="ai-advanced-body">
-          <div className="settings-row">
-            <div>
-              <label className="settings-row__label" htmlFor="ai-thinking">
-                Thinking
-              </label>
-              <div className="settings-row__desc">
+          <Field
+            inline="desktop"
+            className="settings-field"
+            label="Thinking"
+            hint={
+              <>
                 Auto enables thinking only when the model reports supporting it. Off turns it off
                 even for a model that thinks by default.
-              </div>
-            </div>
-            <select
-              id="ai-thinking"
-              className="settings-select"
+              </>
+            }
+          >
+            <Select
+              className="settings-control"
               value={get('ai_thinking') || 'auto'}
               onChange={(e) => void save('ai_thinking', e.target.value)}
             >
               <option value="auto">Auto (recommended)</option>
               <option value="on">Always on</option>
               <option value="off">Off</option>
-            </select>
-          </div>
+            </Select>
+          </Field>
 
           <div className="settings-row">
             <div>
@@ -102,13 +102,13 @@ export function AIAdvancedSettings() {
                 Bigger models on modest hardware need more patience.
               </div>
             </div>
-            <div className="ai-settings__inline">
-              <input
+            <div className="settings-inline">
+              <Input
                 id="ai-vision-timeout"
                 type="number"
                 inputMode="numeric"
                 min={10}
-                className="settings-input ai-settings__timeout"
+                className="ai-settings__timeout"
                 value={editTimeout}
                 onChange={(e) => setDraft('ai_vision_timeout_s', e.target.value)}
               />

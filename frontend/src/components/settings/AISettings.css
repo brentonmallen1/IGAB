@@ -7,12 +7,6 @@
   margin-top: var(--spacing-sm);
 }
 
-.ai-settings__inline {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-sm);
-}
-
 .ai-settings__select {
   background: var(--input-bg);
   border: 1px solid var(--input-border);
@@ -268,7 +262,7 @@
   }
 
   .settings-section#ai .ai-panel__actions,
-  .settings-section#ai .ai-settings__inline {
+  .settings-section#ai .settings-inline {
     justify-content: flex-end;
   }
 

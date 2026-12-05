@@ -33,7 +33,7 @@ import {
   type RestoreProgress,
 } from './restoreProgress'
 import './BackupsPanel.css'
-import { Button, IconButton } from '../../ui'
+import { Button, IconButton, Input } from '../../ui'
 
 const KIND_LABEL: Record<BackupFile['kind'], string> = {
   db: 'Database',
@@ -77,9 +77,9 @@ function RecipientSettingRow() {
         </div>
         {error && <div className="bkp-field-error">{error}</div>}
       </div>
-      <input
+      <Input
         type="text"
-        className="settings-input bkp-recipient-input"
+        className="bkp-recipient-input"
         placeholder="age1… (empty = unencrypted)"
         spellCheck={false}
         value={draft ?? saved}

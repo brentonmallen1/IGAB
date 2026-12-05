@@ -42,7 +42,6 @@
 .bkp-recipient-input {
   width: min(24rem, 100%);
   font-family: var(--font-mono, monospace);
-  font-size: var(--font-size-sm);
 }
 
 .bkp-field-error {
@@ -92,10 +91,17 @@
   border-bottom: none;
 }
 
-.bkp-table__name {
+/* `td.` so it outranks `.bkp-table td`'s nowrap, below. */
+.bkp-table td.bkp-table__name {
   color: var(--text-primary);
   font-family: var(--font-mono, monospace);
   font-size: var(--font-size-xs);
+  /* The one cell that may wrap. A file name is one unbroken word, so with
+     every cell on one line the table outgrew its card and the download
+     button at the end was cut off. Anywhere, because the name has no
+     spaces to break at. */
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .bkp-table__name-inner {

@@ -8,10 +8,14 @@ export interface FieldProps {
   hint?: ReactNode
   /** Replaces the hint while set, and marks the control invalid. */
   error?: ReactNode
-  /** Label beside the control instead of above it, at every width — for a
-   *  switch, a checkbox or a short select in a settings row. A text field is
-   *  never inline: it needs the width. */
-  inline?: boolean
+  /** Label beside the control instead of above it — for a switch, a
+   *  checkbox, a short select or a number in a settings row. A text field is
+   *  never inline: it needs the width.
+   *
+   *  `true` holds at every width (a switch stays beside its words). `'desktop'`
+   *  stacks on a phone, where a 180px select beside a paragraph would squeeze
+   *  the words into a column a few letters wide. */
+  inline?: boolean | 'desktop'
   className?: string
   /** Exactly one control: Input, Textarea, Select, or a house picker that
    *  reads `useField()`. */
@@ -30,37 +34,40 @@ export function Field({ label, hint, error, inline = false, className, children 
   const id = useId()
   const note = error ?? hint
   const noteId = note ? `${id}-note` : undefined
+  // Literal class strings: Tailwind only generates what it can read whole.
+  const at =
+    inline === true
+      ? {
+          grid: 'grid-cols-[minmax(0,1fr)_auto] items-center gap-x-md gap-y-2xs',
+          label: 'col-start-1 row-start-1',
+          control: 'col-start-2 row-span-2 row-start-1',
+          note: 'col-start-1 row-start-2',
+        }
+      : inline === 'desktop'
+        ? {
+            grid: 'desktop:grid-cols-[minmax(0,1fr)_auto] desktop:items-center desktop:gap-x-md desktop:gap-y-2xs',
+            label: 'desktop:col-start-1 desktop:row-start-1',
+            control: 'desktop:col-start-2 desktop:row-span-2 desktop:row-start-1',
+            note: 'desktop:col-start-1 desktop:row-start-2',
+          }
+        : null
   return (
     <FieldContext.Provider value={{ id, describedBy: noteId, invalid: Boolean(error) }}>
       {/* One grid, two arrangements. Stacked: label, control, note. Inline:
           label and note down the left, the control centred on the right. The
-          DOM order is the same either way, so a screen reader hears it the same. */}
-      <div
-        className={cn(
-          'grid min-w-0 gap-xs',
-          inline && 'grid-cols-[minmax(0,1fr)_auto] items-center gap-x-md gap-y-2xs',
-          className
-        )}
-      >
-        <label
-          htmlFor={id}
-          className={cn('text-sm font-medium text-fg', inline && 'col-start-1 row-start-1')}
-        >
+          DOM order is the same either way, so a screen reader hears it the same.
+          content-start: a Field stretched by a form grid (beside one with a
+          hint) shared the extra height out among its rows, and its box sat
+          lower than its neighbours'. */}
+      <div className={cn('grid min-w-0 content-start gap-xs', at?.grid, className)}>
+        <label htmlFor={id} className={cn('text-sm font-medium text-fg', at?.label)}>
           {label}
         </label>
-        <div
-          className={cn('flex min-w-0 flex-col', inline && 'col-start-2 row-span-2 row-start-1')}
-        >
-          {children}
-        </div>
+        <div className={cn('flex min-w-0 flex-col', at?.control)}>{children}</div>
         {note && (
           <p
             id={noteId}
-            className={cn(
-              'text-xs',
-              error ? 'text-negative' : 'text-fg-muted',
-              inline && 'col-start-1 row-start-2'
-            )}
+            className={cn('text-xs', error ? 'text-negative' : 'text-fg-muted', at?.note)}
             role={error ? 'alert' : undefined}
           >
             {note}

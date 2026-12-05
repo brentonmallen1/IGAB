@@ -14,7 +14,7 @@ import { AICoachSettings } from './AICoachSettings'
 import { AI_SETTINGS_TABS, resolveAITab, type AISettingsTab } from './aiSettingsTabs'
 import './AISettingsPanel.css'
 import { SettingsToggle } from './SettingsToggle/SettingsToggle'
-import { Button } from '../ui'
+import { Button, Input } from '../ui'
 
 /**
  * The AI section's body, in the order a person sets it up: switch it on, point it
@@ -139,10 +139,9 @@ export function AISettingsPanel() {
                 {!editing ? (
                   <div className="settings-row__desc">{ollamaHost || 'http://localhost:11434'}</div>
                 ) : (
-                  <input
+                  <Input
                     id="ai-host"
                     type="text"
-                    className="settings-input"
                     value={editHost}
                     onChange={(e) => setEditHost(e.target.value)}
                     placeholder="http://localhost:11434"
@@ -217,12 +216,12 @@ export function AISettingsPanel() {
                   </div>
                 </div>
                 <div className="ai-panel__actions">
-                  <input
+                  <Input
                     id="ai-retention"
                     type="number"
                     inputMode="numeric"
                     min={0}
-                    className="settings-input ai-panel__retention-input"
+                    className="ai-panel__retention-input"
                     value={editRetention}
                     onChange={(e) => setRetentionDraft(e.target.value)}
                   />

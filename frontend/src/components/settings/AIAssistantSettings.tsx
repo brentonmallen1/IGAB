@@ -4,7 +4,7 @@ import { useSettings, useUpdateSetting } from '../../api/settings'
 import { useCurrentUser } from '../../api/auth'
 import { voiceWording } from './assistantVoices'
 import './AISettings.css'
-import { Button } from '../ui'
+import { Button, Field, Input, Select } from '../ui'
 
 /**
  * How the chat panel runs: how long an answer may take. The context window
@@ -39,19 +39,19 @@ export function AIAssistantSettings() {
     <div className="settings-subsection">
       <div className="settings-subsection__title">Assistant</div>
 
-      <div className="settings-row">
-        <div>
-          <label className="settings-row__label" htmlFor="ai-household-voice">
-            Household personality
-          </label>
-          <div className="settings-row__desc">
+      <Field
+        inline="desktop"
+        className="settings-field"
+        label="Household personality"
+        hint={
+          <>
             How the assistant sounds to anyone who has not picked their own. Each person picks
             theirs in Settings → Account.
-          </div>
-        </div>
-        <select
-          id="ai-household-voice"
-          className="settings-select"
+          </>
+        }
+      >
+        <Select
+          className="settings-control"
           value={get('ai_assistant_voice')}
           disabled={updateSetting.isPending}
           onChange={(e) => void save('ai_assistant_voice', e.target.value)}
@@ -61,8 +61,8 @@ export function AIAssistantSettings() {
               {voiceWording(v).label}
             </option>
           ))}
-        </select>
-      </div>
+        </Select>
+      </Field>
 
       <div className="settings-row">
         <div>
@@ -73,13 +73,13 @@ export function AIAssistantSettings() {
             An answer can take several round trips while it looks things up.
           </div>
         </div>
-        <div className="ai-settings__inline">
-          <input
+        <div className="settings-inline">
+          <Input
             id="ai-chat-timeout"
             type="number"
             inputMode="numeric"
             min={10}
-            className="settings-input ai-settings__timeout"
+            className="ai-settings__timeout"
             value={editTimeout}
             onChange={(e) => setTimeoutDraft(e.target.value)}
           />

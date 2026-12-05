@@ -1,6 +1,7 @@
 import type { OllamaModel } from '../../api/ai'
 import { sameOllamaModel } from '../../api/ai'
 import { formatTokens, modelOptions, type Capability } from './modelChoice'
+import { Select } from '../ui'
 
 /**
  * One control for "which model does this job".
@@ -36,9 +37,9 @@ export function ModelSelect({
 
   return (
     <div className="model-select">
-      <select
+      <Select
         id={id}
-        className="settings-select model-select__control"
+        className="settings-control model-select__control"
         value={current}
         onChange={(e) => onChange(e.target.value)}
         disabled={disabled}
@@ -51,7 +52,7 @@ export function ModelSelect({
             {o.label}
           </option>
         ))}
-      </select>
+      </Select>
       {selected && (selected.capabilities.length > 0 || selected.context_length) && (
         <span className="model-select__caps">
           {selected.capabilities.map((c) => (

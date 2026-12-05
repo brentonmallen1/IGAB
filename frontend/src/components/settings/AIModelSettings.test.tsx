@@ -47,13 +47,13 @@ function makeSettings(visionModel: string, chatModel = '') {
 }
 
 function visionToggle() {
-  return screen.getByRole('switch', { name: /different model for receipts/ }) as HTMLInputElement
+  return screen.getByRole('switch', { name: /different model for receipts/ })
 }
 
 function assistantToggle() {
   return screen.getByRole('switch', {
     name: /different model for the assistant/,
-  }) as HTMLInputElement
+  })
 }
 
 const MODELS = [
@@ -88,29 +88,29 @@ describe('vision override sync', () => {
   it('shows the override as ON with its value when the server has one', () => {
     settingsState.data = makeSettings('gemma4:31b')
     render(<AIModelSettings />)
-    expect(visionToggle().checked).toBe(true)
+    expect(visionToggle()).toBeChecked()
     expect(screen.getByLabelText('Receipt model')).toHaveValue('gemma4:31b')
   })
 
   it('picks up a server value that changes AFTER the initial load', () => {
     settingsState.data = makeSettings('')
     const { rerender } = render(<AIModelSettings />)
-    expect(visionToggle().checked).toBe(false)
+    expect(visionToggle()).not.toBeChecked()
 
     settingsState.data = makeSettings('gemma4:31b')
     rerender(<AIModelSettings />)
-    expect(visionToggle().checked).toBe(true)
+    expect(visionToggle()).toBeChecked()
     expect(screen.getByLabelText('Receipt model')).toHaveValue('gemma4:31b')
   })
 
   it('syncs back to OFF when the server value is cleared elsewhere', () => {
     settingsState.data = makeSettings('gemma4:31b')
     const { rerender } = render(<AIModelSettings />)
-    expect(visionToggle().checked).toBe(true)
+    expect(visionToggle()).toBeChecked()
 
     settingsState.data = makeSettings('')
     rerender(<AIModelSettings />)
-    expect(visionToggle().checked).toBe(false)
+    expect(visionToggle()).not.toBeChecked()
   })
 
   it('keeps a saved model the server no longer lists', () => {
@@ -132,7 +132,7 @@ describe('assistant override', () => {
   it('lists models without tool calling but does not let them be chosen', () => {
     settingsState.data = makeSettings('', 'gemma4:31b')
     render(<AIModelSettings />)
-    expect(assistantToggle().checked).toBe(true)
+    expect(assistantToggle()).toBeChecked()
     const option = within(screen.getByLabelText('Assistant model')).getByRole('option', {
       name: /moondream/,
     }) as HTMLOptionElement
