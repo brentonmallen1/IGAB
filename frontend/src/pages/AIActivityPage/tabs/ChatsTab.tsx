@@ -63,6 +63,7 @@ export function ChatsTab({ budgetId }: { budgetId: string }) {
               </button>
               <ContinueButton conversationId={conversation.id} title={title} />
               <IconButton
+                variant="remove"
                 size="sm"
                 className="ai-chat-row__action"
                 label={`Delete ${title}`}

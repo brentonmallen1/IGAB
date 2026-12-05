@@ -260,7 +260,8 @@ export interface SegmentedControlProps<T extends string> {
 }
 
 /**
- * One of a few, all visible: a sunken track with the chosen segment raised.
+ * One of a few, all visible: a sunken track with the chosen segment filled
+ * in the accent (on reads as filled everywhere; design-system.md step 8).
  * The Guide's view switch, kept. Never empty — pressing the chosen segment
  * again does nothing, rather than leaving no view selected.
  */
@@ -296,10 +297,10 @@ export function SegmentedControl<T extends string>({
           title={o.title}
           className={cn(
             'inline-flex cursor-pointer items-center justify-center gap-xs whitespace-nowrap rounded-control',
-            'font-medium text-fg-secondary transition-colors duration-150 hover:not-disabled:text-fg',
+            'font-medium text-fg-secondary transition-colors duration-150',
+            'hover:not-disabled:data-[state=off]:text-fg',
             'disabled:cursor-not-allowed disabled:opacity-50',
-            'data-[state=on]:bg-raised data-[state=on]:font-semibold data-[state=on]:text-fg',
-            'data-[state=on]:shadow-raised',
+            'data-[state=on]:bg-accent data-[state=on]:font-semibold data-[state=on]:text-fg-inverse',
             '[&_svg]:size-icon',
             size === 'sm' ? 'h-control-sm px-sm text-xs' : 'h-control px-md text-sm',
             fill && 'min-w-0 flex-1',

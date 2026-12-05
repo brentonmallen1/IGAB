@@ -72,6 +72,7 @@ export const IconButtons: Story = {
       <IconButton label="Edit" icon={<Pencil />} />
       <IconButton label="Sync now" icon={<RefreshCw />} />
       <IconButton label="Delete" icon={<Trash2 />} variant="danger" />
+      <IconButton label="Remove this row" icon={<Trash2 />} variant="remove" />
       <IconButton label="Add" icon={<Plus />} size="sm" />
     </div>
   ),

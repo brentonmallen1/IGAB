@@ -80,7 +80,7 @@
 }
 
 .sidebar-switcher--open {
-  border-color: var(--color-accent);
+  border-color: var(--sidebar-accent);
 }
 
 .sidebar-switcher__go,
@@ -136,7 +136,7 @@
 .sidebar__logo-text {
   font-size: var(--font-size-lg);
   font-weight: 700;
-  color: var(--color-accent);
+  color: var(--sidebar-accent);
   letter-spacing: 1px;
 }
 
@@ -191,8 +191,8 @@
 }
 
 .sidebar__nav-item.active {
-  background-color: color-mix(in srgb, var(--color-accent) 12%, transparent);
-  color: var(--color-accent);
+  background-color: color-mix(in srgb, var(--sidebar-accent) 12%, transparent);
+  color: var(--sidebar-accent);
 }
 
 .sidebar__nav-item--logout {
@@ -353,7 +353,7 @@ button.sidebar__group-label:hover {
 }
 
 .sidebar__liability-icon--managed {
-  color: var(--color-accent);
+  color: var(--sidebar-accent);
 }
 
 /* Rows are separated by a hairline, not by whitespace alone. Scoped to
@@ -425,12 +425,11 @@ button.sidebar__group-label:hover {
    plus the resting hover wash says "this one" without inventing a second
    vocabulary, and keeps the two meanings apart — the chip is the page you are
    on, this is the account that page is about.
-   Accent is used only as a 2px edge, never behind text, so no theme's
-   `--color-accent` has to clear AA against `--sidebar-bg`. */
+   The accent here is only a 2px edge, never behind text. */
 .sidebar__account--active {
   background-color: var(--sidebar-hover);
   color: var(--sidebar-text-primary);
-  box-shadow: inset 2px 0 0 var(--color-accent);
+  box-shadow: inset 2px 0 0 var(--sidebar-accent);
 }
 
 /* The register shortcut is normally revealed on hover. On the active row it
@@ -544,7 +543,7 @@ button.sidebar__group-label:hover {
 .sidebar__resizer:hover,
 .sidebar__resizer:focus-visible,
 .sidebar__resizer--active {
-  background-color: color-mix(in srgb, var(--color-accent) 45%, transparent);
+  background-color: color-mix(in srgb, var(--sidebar-accent) 45%, transparent);
   box-shadow: none;
 }
 
@@ -624,7 +623,7 @@ button.sidebar__group-label:hover {
 .sidebar__account-mini--active {
   background-color: var(--sidebar-hover);
   color: var(--sidebar-text-primary);
-  border-color: var(--color-accent);
+  border-color: var(--sidebar-accent);
 }
 
 .sidebar__account-mini-letter {

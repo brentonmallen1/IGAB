@@ -115,28 +115,6 @@
   background-color: var(--color-accent-hover);
 }
 
-/* Multi-month view (desktop only) */
-.tba-hero__months-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 6px 12px;
-  background-color: var(--bg-secondary);
-  border: 1px solid var(--border-color);
-  color: var(--text-secondary);
-  font-size: var(--font-size-sm);
-  font-weight: 600;
-  border-radius: var(--border-radius-sm);
-  transition:
-    color var(--transition-fast),
-    border-color var(--transition-fast);
-}
-
-.tba-hero__months-btn:hover {
-  color: var(--text-primary);
-  border-color: var(--color-accent);
-}
-
 /* Overspent chip */
 .tba-hero__overspent-chip {
   display: inline-flex;
@@ -163,22 +141,6 @@
 }
 
 /* History button — opens the month's move log in a modal */
-.tba-hero__history-btn {
-  display: inline-flex;
-  align-items: center;
-  padding: 4px;
-  color: var(--text-muted);
-  border-radius: var(--border-radius-sm);
-  transition:
-    color var(--transition-fast),
-    background-color var(--transition-fast);
-}
-
-.tba-hero__history-btn:hover {
-  color: var(--text-primary);
-  background-color: var(--bg-hover);
-}
-
 /* ── Move history modal ─────────────────────────────────────────────────── */
 
 .tba-history-modal {
@@ -411,8 +373,7 @@
 
   /* The chips are actions here: hold them to the tap floor. */
   .tba-hero__overspent-chip,
-  .tba-hero__last-month,
-  .tba-hero__history-btn {
+  .tba-hero__last-month {
     min-height: var(--tap-min);
   }
 

@@ -99,6 +99,7 @@ export function MemoryTab({ budgetId }: { budgetId: string }) {
                   </span>
                 </div>
                 <IconButton
+                  variant="remove"
                   size="sm"
                   label={`Forget ${memory.text}`}
                   icon={<Trash2 />}

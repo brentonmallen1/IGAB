@@ -1,4 +1,5 @@
 import { cva } from 'class-variance-authority'
+import { TONE_WASH } from './tones'
 
 /**
  * The one button. docs/design-system.md § Buttons says which variant a
@@ -8,7 +9,14 @@ import { cva } from 'class-variance-authority'
  *   secondary  every other action with a label (Cancel, Export, Add)
  *   danger     an action that deletes or cannot be taken back
  *   ghost      quiet actions inside dense UI: toolbars, rows, card headers
+ *   remove     the ✕ or bin beside one item that takes it out of a list
  *   link       an action that reads as part of a sentence
+ *
+ * Everything pressable is drawn in the accent, so it reads as pressable
+ * before the pointer finds it; solid accent fill is kept for the primary and
+ * for whatever is ON (a pressed toggle, a chosen segment, a chip that is on).
+ * The owner's colour pass (design-system.md, step 8): grey secondaries and
+ * icons read as labels.
  *   bar        an action on a solid accent bar (selection, reconcile);
  *              barPrimary for that bar's one finishing action
  *
@@ -26,8 +34,9 @@ export const buttonVariants = cva(
     'transition-colors duration-150',
     'disabled:cursor-not-allowed disabled:opacity-50',
     'aria-busy:cursor-progress',
-    // A toggle (aria-pressed) that is on: the accent, which is for state.
-    'aria-pressed:border-accent aria-pressed:text-accent',
+    // A toggle (aria-pressed) that is on: filled, as every "on" is.
+    'aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-fg-inverse',
+    'aria-pressed:hover:not-disabled:bg-accent-hover',
     // An icon is sized from the label beside it; lucide's default 24px would
     // set the button's height instead.
     '[&_svg]:size-icon [&_svg]:shrink-0',
@@ -39,10 +48,18 @@ export const buttonVariants = cva(
       variant: {
         primary:
           'bg-accent text-fg-inverse hover:not-disabled:bg-accent-hover border-accent hover:not-disabled:border-accent-hover shadow-glow-accent',
-        secondary: 'border-edge-strong bg-transparent text-fg hover:not-disabled:bg-hover',
+        // The accent's tinted box (the accent Banner's, held to AA by
+        // contrast.test); on hover it fills, as the primary is.
+        secondary: [
+          TONE_WASH.accent,
+          'text-accent hover:not-disabled:border-accent hover:not-disabled:bg-accent hover:not-disabled:text-fg-inverse',
+        ],
         danger: 'border-negative bg-transparent text-negative hover:not-disabled:bg-negative/10',
-        ghost:
-          'bg-transparent text-fg-secondary hover:not-disabled:bg-hover hover:not-disabled:text-fg',
+        ghost: 'bg-transparent text-accent hover:not-disabled:bg-accent/12',
+        // Grey until the pointer is on it, then red: it deletes, so it is
+        // not drawn as an invitation, and says what it does when reached.
+        remove:
+          'bg-transparent text-fg-muted hover:not-disabled:bg-negative/12 hover:not-disabled:text-negative',
         link: 'border-0 bg-transparent text-accent underline-offset-2 hover:not-disabled:underline',
         // On a solid accent bar (the floating selection bar, the reconcile
         // bar): a dark wash on the accent, the label in the canvas colour.

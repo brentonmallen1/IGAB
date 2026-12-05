@@ -204,6 +204,7 @@ export function SplitTransactionEditor({ transaction: txn, categories, categoryG
               </Field>
 
               <IconButton
+                variant="remove"
                 label={`Remove split ${i + 1}`}
                 icon={<Trash2 />}
                 onClick={() => removeSplit(split.tempId)}

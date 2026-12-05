@@ -45,11 +45,6 @@ const CASES: Array<[file: string, selector: string, prop: string]> = [
   ['components/budget/BudgetFilterBar/BudgetToolsSheet.css', '.budget-tools__row', 'min-height'],
   ['components/budget/BudgetFilterBar/BudgetToolsSheet.css', '.budget-tools__link', 'min-height'],
   [
-    'components/budget/BudgetFilterBar/BudgetToolsSheet.css',
-    '.budget-tools__density button',
-    'min-height',
-  ],
-  [
     'components/budget/BudgetFilterBar/BudgetFilterStrip.css',
     '.budget-filter-strip__chip',
     'min-height',

@@ -166,7 +166,7 @@ export function LoanCompare() {
                   <td>
                     {rows.length > 1 && (
                       <IconButton
-                        variant="ghost"
+                        variant="remove"
                         size="sm"
                         label={`Remove ${r.name}`}
                         icon={<X />}

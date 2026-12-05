@@ -16,6 +16,7 @@ import {
   SelectChip,
   Switch,
   Tabs,
+  ToggleChip,
 } from '.'
 import { Combobox } from '../common/Combobox/Combobox'
 
@@ -450,10 +451,11 @@ describe('Button on an accent bar', () => {
     )
   })
 
-  it('draws a pressed toggle in the accent', () => {
+  it('fills a pressed toggle with the accent, as every "on" is', () => {
     render(<IconButton label="Show split lines" icon={<span />} aria-pressed />)
     expect(screen.getByRole('button', { name: 'Show split lines' })).toHaveClass(
-      'aria-pressed:text-accent'
+      'aria-pressed:bg-accent',
+      'aria-pressed:text-fg-inverse'
     )
   })
 })
@@ -475,5 +477,42 @@ describe('SelectChip', () => {
     const select = screen.getByRole('combobox', { name: 'View' })
     expect(select).toBeDisabled()
     expect(select).toHaveAttribute('title', "This report doesn't roll up by groups")
+  })
+})
+
+describe('colour: pressable things in the accent, "on" filled', () => {
+  it('a remove button is grey until hovered, then red', () => {
+    render(<IconButton variant="remove" label="Remove Car Loan" icon={<span />} />)
+    const b = screen.getByRole('button', { name: 'Remove Car Loan' })
+    expect(b).toHaveClass('text-fg-muted', 'hover:not-disabled:text-negative')
+    expect(b).not.toHaveClass('text-accent')
+  })
+
+  it('a plain chip is accent at rest and filled when on', () => {
+    const { rerender } = render(<ToggleChip pressed={false}>Housing</ToggleChip>)
+    const chip = screen.getByRole('button', { name: 'Housing' })
+    expect(chip).toHaveClass('text-accent', 'border-accent/40')
+    rerender(<ToggleChip pressed>Housing</ToggleChip>)
+    expect(chip).toHaveClass('bg-accent', 'text-fg-inverse')
+  })
+
+  // The first colour-pass mock painted every pressed chip in the accent, and
+  // Overspent lost its red: a toned chip says what it is about in its tone.
+  it('a toned chip keeps its tone, on or off', () => {
+    const { rerender } = render(
+      <ToggleChip pressed={false} tone="negative">
+        Overspent 8
+      </ToggleChip>
+    )
+    const chip = screen.getByRole('button', { name: 'Overspent 8' })
+    expect(chip).toHaveClass('text-negative')
+    expect(chip).not.toHaveClass('text-accent')
+    rerender(
+      <ToggleChip pressed tone="negative">
+        Overspent 8
+      </ToggleChip>
+    )
+    expect(chip).toHaveClass('text-negative', 'bg-negative/12')
+    expect(chip).not.toHaveClass('bg-accent')
   })
 })

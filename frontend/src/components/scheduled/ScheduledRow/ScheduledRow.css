@@ -82,6 +82,10 @@
   /* Where the cleared toggle sits on a real row: 60px, so the two buttons
      stack rather than widen the column and break the alignment above. */
   grid-column: 9;
+  /* Both grid rows (frequency over date): two stacked 28px buttons fit
+     beside the date's two lines instead of making the first row taller. */
+  grid-row: 1 / span 2;
+  align-self: center;
   flex-direction: column;
   align-items: stretch;
   gap: 2px;
@@ -179,30 +183,6 @@
   justify-content: flex-end;
 }
 
-.scheduled-row__btn {
-  padding: 2px 8px;
-  border: 1px solid var(--border-color);
-  border-radius: var(--border-radius-sm);
-  background: var(--bg-secondary);
-  color: var(--text-primary);
-  font-size: var(--font-size-xs);
-  font-style: normal;
-  cursor: pointer;
-}
-
-.scheduled-row__btn:hover:not(:disabled) {
-  background: var(--bg-hover);
-}
-
-.scheduled-row__btn:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.scheduled-row__btn--secondary {
-  color: var(--text-muted);
-}
-
 /* ── Phone: one card for both layouts ───────────────────────────────────
    Six (or eight) columns cannot fit 390px. Payee and amount lead; the
    second line says which account (page) or which envelope (register); then
@@ -295,11 +275,5 @@
     /* The register stacks them into its 60px column; a card has the width. */
     flex-direction: row;
     align-items: center;
-  }
-
-  .scheduled-row__btn {
-    min-height: var(--tap-min);
-    padding-left: var(--spacing-md);
-    padding-right: var(--spacing-md);
   }
 }

@@ -1,6 +1,6 @@
 import { ChevronDown, type LucideIcon } from 'lucide-react'
 import { forwardRef, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react'
-import { CHIP_BASE, CHIP_ON, CHIP_REST, CHIP_TEXT } from './chipStyles'
+import { CHIP_BASE, CHIP_ON, CHIP_REST, CHIP_REST_PLAIN, CHIP_TEXT } from './chipStyles'
 import { cn } from './cn'
 import type { Tone } from './tones'
 
@@ -30,7 +30,12 @@ export const ToggleChip = forwardRef<HTMLButtonElement, ToggleChipProps>(functio
       ref={ref}
       type={type ?? 'button'}
       aria-pressed={pressed}
-      className={cn(CHIP_BASE, CHIP_TEXT[tone], pressed ? CHIP_ON[tone] : CHIP_REST, className)}
+      className={cn(
+        CHIP_BASE,
+        CHIP_TEXT[tone],
+        pressed ? CHIP_ON[tone] : tone === 'neutral' ? CHIP_REST_PLAIN : CHIP_REST,
+        className
+      )}
       {...props}
     />
   )
@@ -111,7 +116,9 @@ export function SelectChip({
       data-slot="select-chip"
       className={cn(
         CHIP_BASE,
-        active ? cn(CHIP_ON.accent, CHIP_TEXT.accent) : cn(CHIP_REST, 'text-fg'),
+        // Carrying a choice: the accent's wash, so the value it holds reads
+        // as set without competing with a filled chip that is on.
+        active ? cn(CHIP_ON.accent, CHIP_TEXT.accent) : CHIP_REST_PLAIN,
         // The select is invisible, so its ring would be too; the face draws
         // the one ring instead.
         'has-[select:focus-visible]:shadow-focus',

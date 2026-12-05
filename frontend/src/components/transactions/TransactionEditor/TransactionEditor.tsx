@@ -1117,6 +1117,7 @@ export function TransactionEditor({
                             />
                           </Field>
                           <IconButton
+                            variant="remove"
                             label="Remove split"
                             icon={<Trash2 />}
                             noTooltip

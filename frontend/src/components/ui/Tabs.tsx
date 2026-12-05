@@ -21,8 +21,8 @@ export interface TabsProps<T extends string> {
 }
 
 /**
- * A row of tabs that swaps the panel under it: the selected one underlined
- * in the accent, the others secondary text. The tab row only; the owner
+ * A row of tabs that swaps the panel under it: the selected one in the
+ * accent, underlined over the accent's wash; the others secondary text. The tab row only; the owner
  * renders the panel for `value`.
  *
  * Arrow keys move between tabs and Enter or Space opens one (manual
@@ -87,8 +87,8 @@ export function Tabs<T extends string>({
             className={cn(
               '-mb-px inline-flex h-control cursor-pointer items-center justify-center gap-xs',
               'whitespace-nowrap border-b-2 border-transparent px-md text-sm font-medium',
-              'text-fg-secondary transition-colors duration-150 hover:text-fg',
-              'aria-selected:border-accent aria-selected:text-fg',
+              'rounded-t-control text-fg-secondary transition-colors duration-150 hover:text-fg',
+              'aria-selected:border-accent aria-selected:bg-accent/12 aria-selected:text-accent',
               'aria-disabled:cursor-default aria-disabled:opacity-50 aria-disabled:hover:text-fg-secondary',
               '[&_svg]:size-icon [&_svg]:shrink-0',
               fill && 'min-w-0 flex-1 phone:px-xs',

@@ -687,7 +687,7 @@ function PlanTabs(props: {
               onClick={props.onDuplicate}
             />
             <IconButton
-              variant="ghost"
+              variant="remove"
               size="sm"
               label={`Delete ${active.name}`}
               icon={<Trash2 />}
@@ -782,7 +782,7 @@ function ItemRow(props: {
         </Select>
       )}
       <IconButton
-        variant="ghost"
+        variant="remove"
         size="sm"
         label={`Remove ${item.name || 'row'}`}
         icon={<X />}

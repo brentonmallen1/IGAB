@@ -72,11 +72,24 @@ that stops a second one from growing back.
 | `text-fg-secondary` | `--text-secondary` | Labels, supporting text |
 | `text-fg-muted` | `--text-muted` | Hints, placeholders, timestamps |
 | `border-edge` / `border-edge-strong` | `--edge` / `--edge-strong` | Hairlines / control borders |
-| `accent` | `--color-accent` | The one action to take; selection |
+| `accent` | `--color-accent` | Anything you can press (its text, edge or a wash); solid fill for the primary and for whatever is on |
 | `positive` | `--color-positive` | Funded, done, money in |
 | `warning` | `--color-warning` | A decision is coming |
 | `negative` | `--color-negative` | Wrong, short, overspent |
 | `info` | `--color-info` | Worth knowing |
+
+**One colour says "you can press this".** Secondary buttons, icon buttons,
+plain filter chips and quiet row actions are drawn in the accent; the primary
+and anything that is on (a chosen segment, a pressed toggle, a chip that is
+on) are filled with it. Grey is for words, not controls. Status colours keep
+their meanings and are never borrowed for this. The Default palette's accent
+is violet, the one hue no status uses: its old blue was the info tone's
+blue, and in Dark only a pale, washed-out blue passes contrast on the
+blue-grey surfaces. Every other palette keeps its own accent.
+
+The sidebar stays dark in the light themes, so it reads `--sidebar-accent`
+(the dark sibling's accent in those themes): a light page's accent there
+failed AA in 19 of 20.
 
 `src/themes/contrast.test.ts` holds every theme to WCAG AA for these pairs,
 including tone text on the tinted wash Banner and Badge use (`TONE_TINT`,
@@ -133,9 +146,10 @@ A component that must fit the space it is **given** rather than the window
 | Variant | For | Example |
 |---|---|---|
 | `primary` | The one action the view or dialog exists for. **At most one** visible at a time. | Assign, Save, Move money |
-| `secondary` (default) | Every other labelled action | Cancel, Export, Add account |
+| `secondary` (default) | Every other labelled action: accent text on the accent's tinted box, filled on hover | Cancel, Export, Add account |
 | `danger` | Deletes, or cannot be taken back | Delete payee, Remove connection |
-| `ghost` | Quiet actions inside dense UI | Row actions, card header tools, "Add category" |
+| `ghost` | Quiet actions inside dense UI: accent text, no box | Row actions, card header tools, "Add category" |
+| `remove` | The ✕ or bin that takes one item out of a list: grey, red on hover | A calculator's row, a split line, a chat |
 | `link` | An action inside a sentence | "See all transactions" |
 | `bar` / `barPrimary` | On a solid accent bar (the selection bar, the reconcile bar); `barPrimary` for the bar's one finishing action | Archive, Create adjustment / Finish reconciling |
 
@@ -161,8 +175,8 @@ A component that must fit the space it is **given** rather than the window
 - Tests ask for the role, not the classes: every Button and IconButton
   carries `data-variant`.
 
-- **A toggle** carries `aria-pressed`; when on it takes the accent edge and
-  text (state is what the accent is for). Its name stays put ("Show split
+- **A toggle** carries `aria-pressed`; when on it is filled with the accent,
+  as everything that is on is. Its name stays put ("Show split
   lines"); a tooltip may say what a click will do.
 
 **IconButton** is a button that is only an icon. `label` is required: it is
@@ -226,21 +240,21 @@ use the house `Combobox`.
 | `Checkbox` | A bare box inside a row that has its own layout: picking several from a list with a balance or a count beside each name. Its row's `<label>` names it. |
 | `RadioGroup` | One of a few where each option needs a sentence: "Everything" or "Structure only". A visible question as its label; `detail` shows what the chosen option needs next (a picker). |
 | `Switch` | A setting that takes effect **immediately**. If nothing happens until Save, it is a Checkbox. |
-| `SegmentedControl` | One of 2 to 5 views or modes, all visible: chart period, list or board. Never empty. `fill` for two sentence-long modes across a dialog. An option that can't be chosen right now is `disabled` with a `title` saying why. A long row (the reports' date presets) scrolls sideways; it never breaks onto a second line inside its track. |
+| `SegmentedControl` | One of 2 to 5 views or modes, all visible: chart period, list or board. The chosen one is filled with the accent. Never empty. `fill` for two sentence-long modes across a dialog. An option that can't be chosen right now is `disabled` with a `title` saying why. A long row (the reports' date presets) scrolls sideways; it never breaks onto a second line inside its track. |
 
 **Filter chips** narrow what a list shows, in a filter bar:
 
 | | When |
 |---|---|
-| `ToggleChip` | One filter, on or off: "Overspent 8". `tone` says what it is about; on, it fills with that tone's wash. |
+| `ToggleChip` | One filter, on or off: "Overspent 8". `tone` says what it is about; on, it fills with that tone's wash. A plain (neutral) chip is accent at rest and filled solid when on. |
 | `SelectChip` | One of a list behind a native select: "More filters", the views picker. `fill` for full width in a sheet. `disabled` dims a filter the current mode ignores, with a `title` saying so; it stays drawn so a choice made in another mode doesn't look cleared. |
 
 Both are bordered, `h-control-sm`, with the button's corners, so a row of
 them reads as controls. The budget's statuses and More filters were coloured
 words with no edge, which read as figures and a label.
 
-**Tabs** swap the panel under them: the selected tab underlined in the
-accent, the rest secondary text. Arrow keys move, Enter or Space opens, and
+**Tabs** swap the panel under them: the selected tab in accent text on the
+accent's wash, underlined; the rest secondary text. Arrow keys move, Enter or Space opens, and
 only the selected tab is in the Tab order. `inactive` shows a tab that can't
 be used right now; pressing it still calls `onValueChange` so its owner can
 say why (the editor's Describe and From receipt, once an entry is started).
@@ -457,13 +471,20 @@ A page joins that list in the PR that migrates it, so an old class such as
    `.guide-icon-button`, `.guide-checkup__run` and `.tool__field`; those
    go with its redesign.
 
-8. Colour pass, once every area is on the primitives. The owner's read
-   after step 7: the migrated screens lost the colour that said "you can
-   press this" (accent pills, accent-outlined buttons, filled one-of-two
-   choices), so what is clickable is harder to see. The fix belongs in
-   `components/ui` only (the secondary button's border and text, the
-   chosen segment, the selected tab, a chip that is on, icon buttons), so
-   one change reaches every screen. Reviewed by look, like the steps above.
+8. Colour pass. **Done.** The owner's read after step 7: the migrated
+   screens lost the colour that said "you can press this", so what is
+   clickable was harder to see. Of three options shown on real screens
+   (accent for chosen things only; plus actions; filled) the owner picked
+   filled, then found the Default blue too easy to lose, and picked violet
+   from four accents. The look lives in `components/ui` (buttonVariants,
+   chipStyles, Tabs, SegmentedControl), plus the `remove` variant for the
+   delete-one-item ✕. Three hand-made controls the shots exposed moved on:
+   the budget's row-density switch (two drifted copies, desktop and the
+   phone Tools sheet), Months and the history clock in the budget header,
+   and Enter / Skip on scheduled rows (which now span the row's two lines,
+   so an upcoming row is shorter, not taller). The light themes' sidebar
+   accent was fixed and is tested. Still hand-made: Assign and the two
+   overspent pills in the budget header, and the app bar's icons.
 
 The wishlist is not migrated control by control. It is being redesigned as a
 whole (what it does as well as how it looks), and moves onto the primitives

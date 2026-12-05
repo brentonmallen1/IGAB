@@ -5,7 +5,7 @@ import { useBudgetFilters } from '../../../api/budgetFilters'
 import { useBudgetViews } from '../../../api/budgetViews'
 import { useUIStore, BUDGET_ROW_MODES } from '../../../stores/uiStore'
 import { ContextMenu } from '../../common/ContextMenu/ContextMenu'
-import { SelectChip, ToggleChip } from '../../ui'
+import { SegmentedControl, SelectChip, ToggleChip } from '../../ui'
 import type { CategoryBalance } from '../../../types'
 import { reorderBlock } from '../reorderAvailability'
 import './BudgetFilterBar.css'
@@ -301,20 +301,17 @@ export function BudgetFilterBar({
       <CategorySearch className="budget-filter-bar__search" />
 
       <div className="budget-filter-bar__menu-wrap">
-        <div className="budget-filter-bar__density" role="group" aria-label="Row density">
-          {BUDGET_ROW_MODES.map((mode) => (
-            <button
-              key={mode.value}
-              type="button"
-              className={`budget-filter-bar__density-btn ${budgetRowMode === mode.value ? 'active' : ''}`}
-              onClick={() => setBudgetRowMode(mode.value)}
-              aria-pressed={budgetRowMode === mode.value}
-              title={mode.hint}
-            >
-              {mode.label}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          label="Row density"
+          size="sm"
+          value={budgetRowMode}
+          onValueChange={setBudgetRowMode}
+          options={BUDGET_ROW_MODES.map((mode) => ({
+            value: mode.value,
+            label: mode.label,
+            title: mode.hint,
+          }))}
+        />
         <button
           ref={menuAnchorRef}
           className="budget-filter-bar__menu-btn"

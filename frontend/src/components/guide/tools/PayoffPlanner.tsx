@@ -163,7 +163,7 @@ export function PayoffPlanner() {
                   </td>
                   <td>
                     <IconButton
-                      variant="ghost"
+                      variant="remove"
                       size="sm"
                       label={`Remove ${row.name || 'this debt'}`}
                       icon={<X />}

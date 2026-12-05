@@ -63,6 +63,11 @@ const CARDS_BODY_TINT = washPercent(
   'components/budget/CreditCardsSection/CreditCardsSection.css',
   '.credit-cards__body'
 )
+/** The sidebar's page-you-are-on chip: a wash of the sidebar accent. */
+const SIDEBAR_ACTIVE_TINT = washPercent(
+  'components/layout/Sidebar/Sidebar.css',
+  '.sidebar__nav-item.active'
+)
 
 type RGBA = [number, number, number, number]
 
@@ -424,6 +429,18 @@ function checksFor(theme: string): Check[] {
   add('warning dot on sidebar-bg', token(theme, 'sidebar-warning'), sidebarGround, AA_NON_TEXT)
   add('approve dot on sidebar-bg', token(theme, 'sidebar-info'), sidebarGround, AA_NON_TEXT)
   add('pending dot on sidebar-bg', token(theme, 'sidebar-text-muted'), sidebarGround, AA_NON_TEXT)
+  // The page you are on, and the logo: accent text on the sidebar. Never
+  // checked until the colour pass, and failing in 19 of 20 light themes
+  // (1.08:1 at worst) — a light page's accent on the dark sidebar. Those
+  // themes set --sidebar-accent to their dark variant's accent.
+  const sidebarAccent = token(theme, 'sidebar-accent')
+  add('sidebar-accent on sidebar-bg', sidebarAccent, sidebarGround, AA_TEXT)
+  add(
+    `sidebar-accent on its ${SIDEBAR_ACTIVE_TINT}% wash (the page you are on)`,
+    sidebarAccent,
+    sidebarAccent && sidebarGround ? tint(sidebarAccent, sidebarGround, SIDEBAR_ACTIVE_TINT) : null,
+    AA_TEXT
+  )
   // The same dot on the Accounts page (also the phone's Accounts tab), which
   // sits on the raised surface and reads the page's own tokens.
   const raised = token(theme, 'surface-raised') ?? token(theme, 'bg-secondary')

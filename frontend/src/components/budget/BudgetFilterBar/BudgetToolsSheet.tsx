@@ -2,7 +2,7 @@ import { ChevronRight, Funnel, Layers } from 'lucide-react'
 import { useFormatters } from '../../../hooks/useFormatters'
 import { BUDGET_ROW_MODES, type QuickFilter } from '../../../stores/uiStore'
 import { BottomSheet } from '../../common/BottomSheet/BottomSheet'
-import { SelectChip, type SelectChipGroup } from '../../ui'
+import { SegmentedControl, SelectChip, type SelectChipGroup } from '../../ui'
 import type { StatusButton } from '../budgetFilterMenu'
 import './BudgetToolsSheet.css'
 
@@ -139,19 +139,18 @@ export function BudgetToolsSheet({
               />
             </div>
           </div>
-          <div className="budget-tools__density" role="group" aria-label="Row density">
-            {BUDGET_ROW_MODES.map((mode) => (
-              <button
-                key={mode.value}
-                type="button"
-                className={rowMode === mode.value ? 'active' : ''}
-                aria-pressed={rowMode === mode.value}
-                onClick={() => onRowMode(mode.value)}
-              >
-                {mode.label}
-              </button>
-            ))}
-          </div>
+          <SegmentedControl
+            label="Row density"
+            className="budget-tools__density"
+            fill
+            value={rowMode}
+            onValueChange={onRowMode}
+            options={BUDGET_ROW_MODES.map((mode) => ({
+              value: mode.value,
+              label: mode.label,
+              title: mode.hint,
+            }))}
+          />
           <div className="budget-tools__manage">
             <button type="button" onClick={() => onManage('new')}>
               New filter

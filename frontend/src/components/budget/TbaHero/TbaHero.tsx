@@ -25,6 +25,7 @@ import { TbaDrawer } from './TbaDrawer'
 import { useGridNarrowing } from '../gridNarrowing'
 import type { AssignStrategy } from '../../../types'
 import { figureClass, signTone } from '../../../utils/figureTone'
+import { Button, IconButton } from '../../ui'
 import './TbaHero.css'
 
 interface Props {
@@ -145,14 +146,10 @@ export function TbaHero({ budgetId, month }: Props) {
 
           {/* Compact, Months is the Assign menu's last row instead. */}
           {!isMobile && !compact && (
-            <button
-              className="tba-hero__months-btn"
-              onClick={() => setMultiMonthOpen(true)}
-              title="Side-by-side multi-month view"
-            >
-              <CalendarRange size={13} />
+            <Button onClick={() => setMultiMonthOpen(true)} title="Side-by-side multi-month view">
+              <CalendarRange aria-hidden />
               Months
-            </button>
+            </Button>
           )}
 
           {overspent > 0 && (
@@ -193,15 +190,12 @@ export function TbaHero({ budgetId, month }: Props) {
           )}
 
           {!isMobile && (
-            <button
-              className="tba-hero__history-btn"
+            <IconButton
+              label="Money moved this month"
+              icon={<History />}
               onClick={() => setDrawerOpen(true)}
               aria-haspopup="dialog"
-              aria-label="Money moved this month"
-              title="Money moved this month"
-            >
-              <History size={15} />
-            </button>
+            />
           )}
 
           {isMobile && (

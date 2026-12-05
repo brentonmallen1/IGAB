@@ -131,6 +131,12 @@
   --sidebar-warning: var(--color-warning);
   /* The same for an info mark — an account's rows to approve. */
   --sidebar-info: var(--color-info);
+  /* The accent on the sidebar: the page you are on, the logo, the open
+     switcher. A light theme's accent is dark enough for white paper and
+     fails on its dark sidebar (1.08:1 at worst, in 19 of 20), so those
+     themes set their dark variant's accent here; contrast.test.ts holds
+     every theme to AA on the sidebar and on the selected page's wash. */
+  --sidebar-accent: var(--color-accent);
 
   /* Tag color slots — fallbacks; each theme overrides with its own palette */
   --tag-red: #e57373;

@@ -178,6 +178,7 @@ function DeleteChat({ budgetId, entry }: { budgetId: string | null; entry: ChatL
   const id = entry.conversationId
   return (
     <IconButton
+      variant="remove"
       size="sm"
       noTooltip
       className="chat-switcher__close"

@@ -182,7 +182,7 @@ export function CreditScoreTracker() {
                   <td>{s.source ?? '—'}</td>
                   <td className="tool__row-actions">
                     <IconButton
-                      variant="ghost"
+                      variant="remove"
                       size="sm"
                       label={`Remove the score from ${formatDate(s.recorded_on)}`}
                       icon={<X />}

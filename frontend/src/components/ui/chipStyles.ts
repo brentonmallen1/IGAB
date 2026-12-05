@@ -19,15 +19,21 @@ export const CHIP_BASE = [
   'phone:min-h-tap',
 ]
 
-/** At rest: the secondary button's edge, no fill. */
+/** A toned chip at rest ("Overspent 8"): a grey edge, so the tone's colour
+ *  is the label's alone and says what the filter is about. */
 export const CHIP_REST = 'border-edge-strong bg-transparent hover:not-disabled:bg-hover'
 
-/** On (pressed, or carrying a choice): the tone's wash, the one contrast.test
- *  holds to AA. Neutral's wash is the sunken grey, so its edge darkens too or
- *  "on" would differ from "off" by a shade of grey alone. */
+/** A plain chip at rest (a topic, "More filters"): drawn in the accent like
+ *  every other pressable thing, an accent edge and no fill. */
+export const CHIP_REST_PLAIN =
+  'border-accent/40 bg-transparent text-accent hover:not-disabled:bg-accent/12'
+
+/** On. A toned chip takes its tone's wash, the one contrast.test holds to
+ *  AA. A plain chip fills solid with the accent, as a chosen segment does:
+ *  on reads as filled everywhere. */
 export const CHIP_ON: Record<Tone, string> = {
   ...TONE_WASH,
-  neutral: 'bg-sunken border-fg-muted',
+  neutral: 'bg-accent border-accent text-fg-inverse',
 }
 
 export { TONE_TEXT as CHIP_TEXT }
