@@ -70,8 +70,11 @@ describe('AccountField', () => {
   it('reads the account and its lock reason when it cannot move', () => {
     renderField({ value: 'a1', current: CHECKING, lockReason: 'The bank feed decides' })
     expect(screen.queryByRole('combobox', { name: 'Account' })).toBeNull()
-    expect(screen.getByLabelText('Account: Harborstone Checking')).toBeTruthy()
-    expect(screen.getByText('The bank feed decides')).toBeTruthy()
+    // Named by the label, read as the account, and described by the reason.
+    const locked = screen.getByLabelText('Account')
+    expect(locked.tagName).toBe('OUTPUT')
+    expect(locked).toHaveTextContent('Harborstone Checking')
+    expect(locked).toHaveAccessibleDescription('The bank feed decides')
   })
 
   it('on a phone, opens a sheet with the same groups', () => {

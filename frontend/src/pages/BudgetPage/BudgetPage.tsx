@@ -266,10 +266,10 @@ export function BudgetPage() {
               Activity
             </FloatingSelectionBar.Button>
           )}
-          <button ref={moveRef} className="fsb__btn" onClick={() => setMoveMenuOpen(true)}>
+          <FloatingSelectionBar.Button ref={moveRef} onClick={() => setMoveMenuOpen(true)}>
             <FolderInput size={14} />
             Move to Group
-          </button>
+          </FloatingSelectionBar.Button>
           <FloatingSelectionBar.Button
             onClick={handleArchiveSelected}
             title={`Archive ${selectedCount} categories`}

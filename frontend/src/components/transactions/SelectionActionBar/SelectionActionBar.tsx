@@ -178,10 +178,10 @@ export function SelectionActionBar({
 
       <FloatingSelectionBar.Divider />
 
-      <button ref={moreRef} className="fsb__btn" onClick={() => setMoreOpen(true)}>
+      <FloatingSelectionBar.Button ref={moreRef} onClick={() => setMoreOpen(true)}>
         <MoreHorizontal size={14} />
         More
-      </button>
+      </FloatingSelectionBar.Button>
 
       {moreOpen && (
         <ContextMenu

@@ -11,6 +11,7 @@ import {
 import { useSubmitReceipt } from '../../../api/aiJobs'
 import { queuedMessage, WAITS_FOR_AN_ACCOUNT } from '../../ai/queuedMessage'
 import './ReceiptScanTab.css'
+import { Button, IconButton } from '../../ui'
 import { apiErrorMessage } from '../../../api/client'
 import { AI_SETTINGS_HREF } from '../../../pages/SettingsPage/settingsSections'
 
@@ -128,24 +129,23 @@ export function ReceiptScanTab({ budgetId, accountId, aiEnabled, onQueued, onClo
           ) : (
             <img src={previewUrl!} alt="Receipt preview" className="receipt-scan__preview-img" />
           )}
-          <button
-            type="button"
+          <IconButton
+            label="Remove receipt"
+            icon={<X />}
+            noTooltip
             className="receipt-scan__preview-remove"
             onClick={() => setStage({ kind: 'pick' })}
-            aria-label="Remove"
-          >
-            <X size={14} />
-          </button>
+          />
         </div>
-        <button
-          type="button"
+        <Button
+          variant="primary"
           className="receipt-scan__submit"
           onClick={handleScan}
-          disabled={submitReceipt.isPending}
+          busy={submitReceipt.isPending}
         >
-          <Sparkles size={13} />
-          {submitReceipt.isPending ? 'Queuing…' : 'Scan receipt'}
-        </button>
+          {!submitReceipt.isPending && <Sparkles aria-hidden />}
+          Scan receipt
+        </Button>
         <span className="receipt-scan__hint">
           {accountId
             ? "It's read in the background and turns up in your transactions to review."
@@ -168,8 +168,19 @@ export function ReceiptScanTab({ budgetId, accountId, aiEnabled, onQueued, onClo
         onDrop={handleDrop}
         onClick={() => fileInputRef.current?.click()}
       >
-        <Upload size={20} />
-        <span>{dragOver ? 'Drop receipt to scan' : 'Click, drag, or paste a receipt'}</span>
+        <Upload size={20} aria-hidden />
+        {/* The zone takes a click and a drop; the button is how a keyboard
+            gets to the picker — a clickable div is not in the Tab order. */}
+        <Button
+          size="sm"
+          onClick={(e) => {
+            e.stopPropagation()
+            fileInputRef.current?.click()
+          }}
+        >
+          Choose a receipt
+        </Button>
+        <span>{dragOver ? 'Drop receipt to scan' : 'or drag or paste one here'}</span>
         <span className="receipt-scan__hint">Image or PDF, max {MAX_ATTACHMENT_LABEL}</span>
         <input
           ref={fileInputRef}

@@ -1,6 +1,7 @@
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, Lock } from 'lucide-react'
 import {
   forwardRef,
+  type ReactNode,
   type InputHTMLAttributes,
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
@@ -94,3 +95,31 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
     </span>
   )
 })
+
+/**
+ * A value that cannot be changed here, drawn as the field box it would be:
+ * sunken, muted, a lock before it. Inside a Field the label names it (an
+ * <output> is labelable), and the hint says why it is locked — a disabled
+ * input would say "not now" without ever saying why.
+ *
+ * A reconciled row's Cleared state, an account a row cannot leave.
+ */
+export function LockedValue({ children, className }: { children: ReactNode; className?: string }) {
+  const field = useField()
+  return (
+    <output
+      {...fieldAria(field, {})}
+      className={inputLook(
+        'md',
+        cn(
+          'flex cursor-not-allowed items-center gap-xs bg-sunken text-fg-muted',
+          '[&_svg]:size-icon [&_svg]:shrink-0',
+          className
+        )
+      )}
+    >
+      <Lock aria-hidden />
+      <span className="truncate">{children}</span>
+    </output>
+  )
+}

@@ -31,10 +31,11 @@ function specificity(selector: string): [number, number, number] {
 const outranks = (a: [number, number, number], b: [number, number, number]) =>
   a[0] !== b[0] ? a[0] > b[0] : a[1] !== b[1] ? a[1] > b[1] : a[2] > b[2]
 
-/** Every selector that sets border-color on an editor input, by rule body. */
+/** Every selector that sets border-color on an editor amount or date box:
+ *  the direction rules (by field) and the check (by its class). */
 function borderSelectors(): Array<{ selector: string; body: string }> {
   return topLevelRules(CSS).flatMap(([sel, body]) =>
-    /border-color/.test(body) && /txn-editor__input/.test(sel)
+    /border-color/.test(body) && /txn-editor__(field--|input--check)/.test(sel)
       ? sel.split(',').map((s) => ({ selector: s.trim(), body }))
       : []
   )
@@ -52,7 +53,7 @@ describe('the receipt-check outline on an amount box', () => {
   it('outranks the direction border on an unfocused box', () => {
     const direction = borderSelectors().filter(
       (r) =>
-        /txn-editor__field--(outflow|inflow)/.test(r.selector) &&
+        /txn-editor__field--(outflow|inflow) input/.test(r.selector) &&
         !r.selector.includes(':focus') &&
         !r.selector.includes('--check')
     )

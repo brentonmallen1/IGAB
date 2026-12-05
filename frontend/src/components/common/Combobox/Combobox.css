@@ -17,6 +17,41 @@
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 20%, transparent);
 }
 
+/* Inside a <Field> the box is the shared field look (inputLook, on the
+   element), so a picker and an Input beside it are one box. These rules are
+   only what a wrapped input needs: the layout, the one focus ring on the box
+   rather than on the input it clips, and the invalid edge. */
+.combobox__field {
+  display: flex;
+  align-items: center;
+  padding-inline: 0;
+  overflow: hidden;
+}
+
+.combobox__field:focus-within {
+  box-shadow: var(--focus-ring);
+}
+
+.combobox__field:has(.combobox__input[aria-invalid="true"]) {
+  border-color: var(--color-negative);
+}
+
+.combobox__field--disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.combobox__field .combobox__input {
+  align-self: stretch;
+  padding: 0 var(--spacing-sm);
+  /* The field's text size, as an Input's: 1em of what it sits in. */
+  font-size: var(--control-font-size, 1em);
+}
+
+.combobox__field .combobox__input:focus-visible {
+  box-shadow: none;
+}
+
 .combobox__input {
   flex: 1;
   padding: 4px var(--spacing-xs);

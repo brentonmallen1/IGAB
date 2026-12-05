@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
-import { Lock } from 'lucide-react'
 import { PickerField } from '../../common/PickerField/PickerField'
+import { Field, LockedValue } from '../../ui'
 import { accountPicker } from '../../../utils/accountLists'
 import type { Account } from '../../../types'
 
@@ -68,16 +68,9 @@ export function AccountField({
   }, [picker, current])
 
   return (
-    <div className="txn-editor__field">
-      <span className="txn-editor__label">{label}</span>
+    <Field label={label} hint={lockReason ?? note}>
       {lockReason ? (
-        <div
-          className="txn-editor__input txn-editor__locked"
-          aria-label={`${label}: ${current?.name ?? ''}`}
-        >
-          <Lock size={12} aria-hidden />
-          {current?.name ?? '—'}
-        </div>
+        <LockedValue>{current?.name ?? '—'}</LockedValue>
       ) : (
         <PickerField
           value={value}
@@ -87,10 +80,8 @@ export function AccountField({
           noneLabel="Select account…"
           sheetTitle={label}
           searchPlaceholder="Search accounts…"
-          aria-label={label}
         />
       )}
-      {(lockReason || note) && <span className="txn-editor__field-note">{lockReason ?? note}</span>}
-    </div>
+    </Field>
   )
 }

@@ -229,9 +229,10 @@ describe('a control larger than the floor', () => {
 
   it('finds the controls (a green run must mean something)', () => {
     expect(classes.size).toBeGreaterThan(80)
-    // The register's editor field, the budget's assign input via AmountInput,
-    // and the inline register cell via InlineInput.
-    for (const c of ['txn-editor__input', 'category-row__input', 'inline-input']) {
+    // The shared picker's input (the editor's fields moved onto the
+    // primitives, which size nothing), the budget's assign input via
+    // AmountInput, and the inline register cell via InlineInput.
+    for (const c of ['combobox__input', 'category-row__input', 'inline-input']) {
       expect(classes, c).toContain(c)
     }
     const sized = controlRules.filter((r) => /(?:^|[;\s])font-size\s*:/.test(r.body))

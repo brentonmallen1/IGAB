@@ -393,14 +393,9 @@ export function CategoryPlanner() {
           label={`${selected.size} row${selected.size === 1 ? '' : 's'} selected`}
           onClose={() => setSelected(new Set())}
         >
-          <button
-            ref={moveRef}
-            type="button"
-            className="fsb__btn"
-            onClick={() => setMoveOpen(true)}
-          >
+          <FloatingSelectionBar.Button ref={moveRef} onClick={() => setMoveOpen(true)}>
             <FolderInput size={14} aria-hidden /> Move to paycheck
-          </button>
+          </FloatingSelectionBar.Button>
           {moveOpen && (
             <ContextMenu
               items={labels.map((label, i) => ({ id: String(i), label }))}

@@ -3,6 +3,7 @@ import { ChevronDown } from 'lucide-react'
 import { Combobox, type ComboboxOption } from '../Combobox/Combobox'
 import { SelectionSheet, type SelectionSheetSection } from '../SelectionSheet/SelectionSheet'
 import { useIsMobile } from '../../../hooks/useMediaQuery'
+import { fieldAria, inputLook, useField } from '../../ui'
 import './PickerField.css'
 
 const NONE = '__none__'
@@ -54,6 +55,9 @@ export function PickerField({
   'aria-label': ariaLabel,
 }: Props) {
   const isMobile = useIsMobile()
+  // Inside a <Field> the phone trigger is the field's box and its label names
+  // it; the desktop Combobox reads the same context itself.
+  const field = useField()
   const [sheetOpen, setSheetOpen] = useState(false)
 
   if (isMobile) {
@@ -62,11 +66,16 @@ export function PickerField({
       <>
         <button
           type="button"
-          className={`picker-field__trigger ${className}`}
+          className={
+            field
+              ? inputLook('md', `picker-field__trigger--field ${className}`)
+              : `picker-field__trigger ${className}`
+          }
           onClick={() => setSheetOpen(true)}
           disabled={disabled}
           aria-label={ariaLabel}
           aria-haspopup="dialog"
+          {...(field ? fieldAria(field, {}) : {})}
         >
           <span className={selected ? 'picker-field__value' : 'picker-field__placeholder'}>
             {selected?.label ?? noneLabel}

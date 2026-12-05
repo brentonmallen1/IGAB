@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { ChevronDown, Plus } from 'lucide-react'
 import { useAnchoredPosition } from '../../../hooks/useAnchoredPosition'
 import { DROPDOWN_MIN_WIDTH } from '../../../utils/anchoredPosition'
+import { fieldAria, inputLook, useField } from '../../ui'
 import './Combobox.css'
 
 export interface ComboboxOption {
@@ -52,6 +53,10 @@ export function Combobox({
   'aria-label': ariaLabel,
   'aria-labelledby': ariaLabelledby,
 }: Props) {
+  // Inside a <Field>: the label names the input, and the box takes the field
+  // look so a picker beside an Input is the same box. Outside one (a register
+  // cell), the caller's look.
+  const field = useField()
   const selectedOption = value ? options.find((o) => o.id === value) : null
   const [query, setQuery] = useState(autoFocus ? '' : (selectedOption?.label ?? ''))
   const [open, setOpen] = useState(autoFocus)
@@ -312,7 +317,13 @@ export function Combobox({
 
   return (
     <div ref={triggerRef} className={`combobox ${className} ${open ? 'combobox--open' : ''}`}>
-      <div className="combobox__trigger">
+      <div
+        className={
+          field
+            ? inputLook('md', `combobox__field${disabled ? ' combobox__field--disabled' : ''}`)
+            : 'combobox__trigger'
+        }
+      >
         <input
           ref={inputRef}
           className="combobox__input"
@@ -329,6 +340,7 @@ export function Combobox({
           aria-autocomplete="list"
           aria-label={ariaLabel}
           aria-labelledby={ariaLabelledby}
+          {...(field ? fieldAria(field, {}) : {})}
         />
         <span className="combobox__arrow">
           <ChevronDown size={12} />

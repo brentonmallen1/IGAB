@@ -137,6 +137,7 @@ A component that must fit the space it is **given** rather than the window
 | `danger` | Deletes, or cannot be taken back | Delete payee, Remove connection |
 | `ghost` | Quiet actions inside dense UI | Row actions, card header tools, "Add category" |
 | `link` | An action inside a sentence | "See all transactions" |
+| `bar` / `barPrimary` | On a solid accent bar (the selection bar, the reconcile bar); `barPrimary` for the bar's one finishing action | Archive, Create adjustment / Finish reconciling |
 
 - **Labels are verbs** that say what happens: "Move money", not "OK". A
   destructive confirm repeats the verb: "Delete", not "Yes".
@@ -159,6 +160,10 @@ A component that must fit the space it is **given** rather than the window
   reach it.
 - Tests ask for the role, not the classes: every Button and IconButton
   carries `data-variant`.
+
+- **A toggle** carries `aria-pressed`; when on it takes the accent edge and
+  text (state is what the accent is for). Its name stays put ("Show split
+  lines"); a tooltip may say what a click will do.
 
 **IconButton** is a button that is only an icon. `label` is required: it is
 the accessible name and the hover tooltip. If a reader would hesitate over
@@ -190,6 +195,17 @@ hand.
 - A house control that renders its own `<input>` reads `useField()`:
   `AmountInput` inside a Field takes its id, its description and the field
   look (`inputLook`); outside one, its look is the caller's.
+- The house pickers do the same: `Combobox`, `CategoryCombobox` and
+  `PickerField` inside a Field are named by its label and drawn as its box;
+  outside one (a register cell) they keep the caller's look.
+- `hideLabel` keeps the label for a screen reader only: a row of controls
+  under a heading that already says what they are (a split's lines).
+- **`LockedValue`** is a value that cannot change here (a reconciled row's
+  Cleared state, an account a bank-fed row cannot leave): the field box,
+  sunken, with a lock. The Field's hint says why.
+- **`SearchInput`** is a search box: the field look, a magnifier, and a
+  clear button while it holds text. It needs an `aria-label` unless a Field
+  names it; a placeholder is not a name.
 - In a dialog, `.dialog-form__field` is only for a **group** under one
   caption (a mode switch and the box it reveals). Its caption is drawn like a
   Field's label; it sets no font size, because Inputs inherit theirs.
@@ -220,8 +236,14 @@ Both are bordered, `h-control-sm`, with the button's corners, so a row of
 them reads as controls. The budget's statuses and More filters were coloured
 words with no edge, which read as figures and a label.
 
-Tabs that change the page's content and URL (Reports, Guide) stay
-navigation links; they become a `Tabs` primitive when their pages migrate.
+**Tabs** swap the panel under them: the selected tab underlined in the
+accent, the rest secondary text. Arrow keys move, Enter or Space opens, and
+only the selected tab is in the Tab order. `inactive` shows a tab that can't
+be used right now; pressing it still calls `onValueChange` so its owner can
+say why (the editor's Describe and From receipt, once an entry is started).
+The editor's entry methods are the first; AI Activity and the Assign menu
+drew the same underline by hand, and Reports drew filled pills. Tabs that
+change the page's URL (Reports, Guide) take it when their pages migrate.
 
 ### Banners
 
@@ -254,9 +276,11 @@ grey falls under AA on the warmer washes in some palettes.
   stack of boxes (the duplicate review's checks).
 - **Not a Banner:** an error in a form field (Field's `error`), a result that
   goes away by itself (a toast), or a figure's state (colour on the figure).
-- **Still legacy:** the app-wide strips (offline, card due), the AI review
-  banner in the transaction editor, and the explanation panels (credit-card
-  callout, hygiene findings) move with their areas.
+- **Still legacy:** the app-wide strips (offline, card due) and the
+  credit-card callout move with their areas. The AI review banner is a
+  Banner (accent; warning when a read failed a check; negative when the read
+  failed). Hygiene findings stay quiet raised cards, not Banners: they are
+  explanations with lists, and a page can carry several.
 
 ### Badges
 
@@ -377,7 +401,16 @@ A page joins that list in the PR that migrates it, so an old class such as
    view editor's in-place rename (pickers, not form fields), and the Guide's
    planning tools (step 7).
 6. Register: the transaction editor, the toolbar and the reconcile bar
-   first; then the grid's own cell controls and the phone quick-add sheet.
+   first. **Done:** every editor field in a Field (its labels now name their
+   controls), the transfer switch a CheckboxField (nothing happens until
+   Save), the partner question a RadioGroup, the notes and the AI review
+   banner Banners, the entry methods `Tabs`; the search box `SearchInput`;
+   the selection bar and the reconcile bar on the `bar` variants; hygiene,
+   the phone header and Tools sheet on Button, IconButton and Switch. Left
+   raw on purpose: the payee dropdown's and search syntax's options (list
+   options, like a Combobox's), the merge preview's value picks, a filter
+   chip's ✕, a hygiene row's name (a name that navigates). Next: the grid's
+   own cell controls, the quick-add and split sheets.
 7. Reports, Guide, AI activity.
 
 The wishlist is not migrated control by control. It is being redesigned as a

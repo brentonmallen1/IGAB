@@ -16,14 +16,13 @@ const CASES: Array<[file: string, selector: string, prop: string]> = [
   ['pages/PayeesPage/PayeesPage.css', '.payees-btn', 'min-height'],
   // The phone's account header: one row, and the two sheets behind it. The
   // desktop header (its fold control, its action buttons, the duplicates
-  // banner) is not drawn on a phone, so it owes the floor nowhere.
+  // banner) is not drawn on a phone, so it owes the floor nowhere. Its
+  // primary, its tools button and the sheets' notice buttons are the shared
+  // Button and IconButton now, which carry the floor themselves
+  // (primitives.test.tsx).
   ['pages/AccountPage/AccountPhoneHeader.css', '.account-phone-header__notice', 'min-height'],
   ['pages/AccountPage/AccountPhoneHeader.css', '.account-phone-header__notice', 'min-width'],
-  ['pages/AccountPage/AccountPhoneHeader.css', '.account-phone-header__primary', 'min-height'],
-  ['pages/AccountPage/AccountPhoneHeader.css', '.account-phone-header__tools', 'min-height'],
-  ['pages/AccountPage/AccountPhoneHeader.css', '.account-phone-header__tools', 'min-width'],
   ['pages/AccountPage/AccountSheets.css', '.account-sheet__action', 'min-height'],
-  ['pages/AccountPage/AccountSheets.css', '.account-sheet__notice-btn', 'min-height'],
   [
     'pages/AccountPage/AccountSheets.css',
     '.account-sheet .account-page__pill-button',

@@ -25,7 +25,7 @@
   width: 220px;
 }
 
-/* The bar's action buttons are .fsb__btn, sized in FloatingSelectionBar.css.
+/* The bar's action buttons are the shared Button (variant "bar").
    These are the controls this component owns. */
 @media (max-width: 768px) {
   .sab__categorize > button,

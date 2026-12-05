@@ -59,21 +59,9 @@
   color: var(--text-primary);
 }
 
+/* A link Button in the sentence: the sentence's size. */
 .reconcile-modal__review {
-  padding: 0;
-  border: none;
-  background: none;
-  color: var(--color-accent);
-  font: inherit;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  cursor: pointer;
-}
-
-.reconcile-modal__review:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
-  border-radius: var(--border-radius-sm);
+  font-size: inherit;
 }
 
 /* The field, its error and the buttons are DialogForm.css. What is ours: the

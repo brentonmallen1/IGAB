@@ -17,7 +17,16 @@
   opacity: 0.6;
 }
 
-.picker-field__trigger svg {
+.picker-field__trigger--field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-xs);
+  text-align: left;
+}
+
+.picker-field__trigger svg,
+.picker-field__trigger--field svg {
   color: var(--text-muted);
   flex-shrink: 0;
 }

@@ -7,6 +7,7 @@ import { fromCents, toCents } from '../../utils/money'
 import { keepsSelection } from '../../utils/keepsSelection'
 import { HELD_FOR_REVIEW, useFinishReconcile } from './useFinishReconcile'
 import './ReconcileStatusBar.css'
+import { Button, IconButton } from '../ui'
 
 interface Props {
   budgetId: string | null
@@ -81,14 +82,13 @@ export function ReconcileStatusBar({ budgetId, accountId, onReviewDuplicates }: 
       role="status"
       {...keepsSelection}
     >
-      <button
-        className="reconcile-bar__close"
+      <IconButton
+        variant="bar"
+        size="sm"
+        label="Stop reconciling"
+        icon={<X />}
         onClick={cancelReconciliation}
-        title="Stop reconciling"
-        aria-label="Stop reconciling"
-      >
-        <X size={14} />
-      </button>
+      />
 
       <span className="reconcile-bar__label">Reconciling</span>
 
@@ -116,33 +116,35 @@ export function ReconcileStatusBar({ budgetId, accountId, onReviewDuplicates }: 
       <div className="reconcile-bar__divider" />
 
       {inReview > 0 && (
-        <button className="reconcile-bar__btn" onClick={onReviewDuplicates} title={HELD_FOR_REVIEW}>
+        <Button variant="bar" onClick={onReviewDuplicates} title={HELD_FOR_REVIEW}>
           {inReview === 1
             ? 'Review 1 possible duplicate'
             : `Review ${inReview} possible duplicates`}
-        </button>
+        </Button>
       )}
 
       {isBalanced ? (
-        <button
-          className="reconcile-bar__btn reconcile-bar__btn--primary"
+        <Button
+          variant="barPrimary"
           onClick={handleFinish}
-          disabled={finishing || inReview > 0}
+          busy={finishing}
+          disabled={inReview > 0}
           title={inReview > 0 ? HELD_FOR_REVIEW : undefined}
         >
-          {finishing ? 'Finishing…' : 'Finish reconciling'}
-        </button>
+          Finish reconciling
+        </Button>
       ) : (
-        <button
-          className="reconcile-bar__btn"
+        <Button
+          variant="bar"
           onClick={handleCreateAdjustment}
-          disabled={createAdjustment.isPending || inReview > 0}
+          busy={createAdjustment.isPending}
+          disabled={inReview > 0}
           title={
             inReview > 0 ? HELD_FOR_REVIEW : 'Add a cleared transaction covering the difference'
           }
         >
-          {createAdjustment.isPending ? 'Creating…' : 'Create adjustment'}
-        </button>
+          Create adjustment
+        </Button>
       )}
 
       {error && (

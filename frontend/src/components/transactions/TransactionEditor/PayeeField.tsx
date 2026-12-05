@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Account, Payee } from '../../../types'
 import { payeeChoices } from './payeeChoices'
+import { Field, Input } from '../../ui'
 
 interface Props {
   value: string
@@ -47,12 +48,9 @@ export function PayeeField({
   const transfers = offerTransfers ? choices.transfers : []
 
   return (
-    <div className="txn-editor__field">
-      <label className="txn-editor__label">Payee</label>
+    <Field label="Payee">
       <div className="txn-editor__payee-wrap" ref={ref}>
-        <input
-          type="text"
-          className="txn-editor__input"
+        <Input
           value={value}
           onChange={(e) => {
             onType(e.target.value)
@@ -98,6 +96,6 @@ export function PayeeField({
           </div>
         )}
       </div>
-    </div>
+    </Field>
   )
 }

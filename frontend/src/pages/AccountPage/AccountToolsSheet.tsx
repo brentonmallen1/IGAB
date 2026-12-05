@@ -8,6 +8,7 @@ import type { DriftNotice } from './bankDriftNotice'
 import type { RefetchHandle } from '../../hooks/useRefetchAccountWindow'
 import type { RegisterToggle } from '../../components/transactions/TransactionTable/registerToggles'
 import './AccountSheets.css'
+import { Switch } from '../../components/ui'
 
 interface Props {
   open: boolean
@@ -171,17 +172,13 @@ export function AccountToolsSheet({
           {/* Toggles, not actions: the sheet stays open so the change is
               seen to take. */}
           {toggles.map(({ id, noun, icon: Icon, show, onChange }) => (
-            <button
-              key={id}
-              type="button"
-              className="account-sheet__action account-sheet__toggle"
-              aria-pressed={show}
-              onClick={() => onChange(!show)}
-            >
+            // The whole row is the tap target, as a settings switch is; the
+            // switch takes effect at once, which is what a switch says.
+            <label key={id} className="account-sheet__action account-sheet__toggle">
               <Icon size={18} aria-hidden="true" />
               <span>Show {noun}</span>
-              <span className="account-sheet__switch" aria-hidden="true" />
-            </button>
+              <Switch checked={show} onCheckedChange={onChange} />
+            </label>
           ))}
         </section>
 

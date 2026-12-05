@@ -74,47 +74,13 @@
   border: 1px solid color-mix(in srgb, var(--color-info) 40%, transparent);
 }
 
-.account-phone-header__primary {
-  padding: 0 var(--spacing-md);
-  border: none;
-  border-radius: var(--border-radius-sm);
-  background-color: var(--color-accent);
-  color: var(--text-inverse);
-  font-size: var(--font-size-sm);
-  font-weight: 600;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.account-phone-header__primary:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.account-phone-header__tools {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--border-color);
-  border-radius: var(--border-radius-sm);
-  background-color: var(--surface-raised);
-  color: var(--text-primary);
-  cursor: pointer;
-}
-
 @media (max-width: 768px) {
-  .account-phone-header__notice,
-  .account-phone-header__primary {
+  .account-phone-header__notice {
     min-height: var(--tap-min);
   }
 
   .account-phone-header__notice {
     min-width: var(--tap-min);
     justify-content: center;
-  }
-
-  .account-phone-header__tools {
-    min-width: var(--tap-min);
-    min-height: var(--tap-min);
   }
 }

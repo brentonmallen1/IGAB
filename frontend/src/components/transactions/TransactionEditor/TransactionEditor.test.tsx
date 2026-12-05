@@ -815,8 +815,8 @@ describe('TransactionEditor on a reconciled transaction', () => {
 
     expect(document.querySelector('input[type="date"]')).toBeDisabled()
     amountInputs().forEach((input) => expect(input).toBeDisabled())
-    expect(screen.getByLabelText('Cleared: reconciled')).toBeInTheDocument()
-    expect(screen.getByRole('note')).toHaveTextContent('locked')
+    expect(screen.getByLabelText('Cleared')).toHaveTextContent('Reconciled')
+    expect(screen.getByText(/the amount, date and cleared state are locked/)).toBeInTheDocument()
 
     fireEvent.change(screen.getByPlaceholderText('Optional note...'), {
       target: { value: 'filed properly' },
@@ -1345,13 +1345,13 @@ describe('a projected interest row', () => {
 
   it('carries the note', () => {
     renderEditor({ transaction: projection })
-    expect(screen.getByRole('note')).toHaveTextContent(/Projected interest/)
-    expect(screen.getByRole('note')).toHaveTextContent(/makes it yours/)
+    const note = screen.getByText(/Projected interest/).closest('[data-tone]')
+    expect(note).toHaveTextContent(/makes it yours/)
   })
 
   it('an ordinary row carries none', () => {
     renderEditor({ transaction: { ...projection, projected_interest_month: null } })
-    expect(screen.queryByRole('note')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Projected interest/)).not.toBeInTheDocument()
   })
 })
 

@@ -9,6 +9,8 @@ import { cva } from 'class-variance-authority'
  *   danger     an action that deletes or cannot be taken back
  *   ghost      quiet actions inside dense UI: toolbars, rows, card headers
  *   link       an action that reads as part of a sentence
+ *   bar        an action on a solid accent bar (selection, reconcile);
+ *              barPrimary for that bar's one finishing action
  *
  * Hover changes the BACKGROUND, never opacity. `dialog-btn` faded to 0.8 on
  * hover, which drops accent-on-inverse text below AA in the lighter palettes
@@ -24,6 +26,8 @@ export const buttonVariants = cva(
     'transition-colors duration-150',
     'disabled:cursor-not-allowed disabled:opacity-50',
     'aria-busy:cursor-progress',
+    // A toggle (aria-pressed) that is on: the accent, which is for state.
+    'aria-pressed:border-accent aria-pressed:text-accent',
     // An icon is sized from the label beside it; lucide's default 24px would
     // set the button's height instead.
     '[&_svg]:size-icon [&_svg]:shrink-0',
@@ -40,6 +44,15 @@ export const buttonVariants = cva(
         ghost:
           'bg-transparent text-fg-secondary hover:not-disabled:bg-hover hover:not-disabled:text-fg',
         link: 'border-0 bg-transparent text-accent underline-offset-2 hover:not-disabled:underline',
+        // On a solid accent bar (the floating selection bar, the reconcile
+        // bar): a dark wash on the accent, the label in the canvas colour.
+        // Two stylesheets held byte-identical copies of this (fsb__btn and
+        // reconcile-bar__btn).
+        bar: 'border-0 bg-[rgba(0,0,0,0.15)] text-[var(--bg-primary)] hover:not-disabled:bg-[rgba(0,0,0,0.25)]',
+        // The bar's one finishing action: the canvas colour as its fill, so it
+        // is the brightest thing on the bar.
+        barPrimary:
+          'border-0 bg-[var(--bg-primary)] font-semibold text-accent hover:not-disabled:bg-[color-mix(in_srgb,var(--bg-primary)_85%,var(--color-accent))]',
       },
       size: {
         sm: 'h-control-sm px-sm text-xs',

@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useState } from 'react'
 import { Checkbox, CheckboxField, RadioGroup, SegmentedControl, Switch } from './Choice'
 import { Field } from './Field'
+import { Tabs } from './Tabs'
 
 const meta: Meta = { title: 'Primitives/Choice' }
 export default meta
@@ -113,3 +114,24 @@ function Period() {
 }
 
 export const Segmented: Story = { render: () => <Period /> }
+
+function Entry() {
+  const [tab, setTab] = useState<'manual' | 'describe' | 'receipt'>('manual')
+  return (
+    <div className="max-w-[520px]">
+      <Tabs
+        label="Entry method"
+        fill
+        value={tab}
+        onValueChange={setTab}
+        options={[
+          { value: 'manual', label: 'Manual entry' },
+          { value: 'describe', label: 'Describe it' },
+          { value: 'receipt', label: 'From receipt', inactive: true },
+        ]}
+      />
+    </div>
+  )
+}
+
+export const TabRow: Story = { render: () => <Entry /> }

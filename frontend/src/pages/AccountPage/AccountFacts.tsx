@@ -13,6 +13,7 @@ import { Pill } from '../../components/common/Pill/Pill'
 import { ageLabel } from '../../utils/age'
 import type { DriftNotice } from './bankDriftNotice'
 import { refetchLabel, type RefetchHandle } from '../../hooks/useRefetchAccountWindow'
+import { Button } from '../../components/ui'
 
 /**
  * The account's standing facts — what it is, whether it is connected, when it
@@ -138,14 +139,15 @@ export function BankDriftLine({
         {notice.refetch && refetch && (
           <>
             {' '}
-            <button
-              type="button"
+            <Button
+              variant="link"
+              size="sm"
               className="account-page__bank-refetch"
               onClick={refetch.run}
               disabled={refetch.isPending}
             >
               {refetchLabel(refetch.isPending)}
-            </button>
+            </Button>
           </>
         )}
       </span>

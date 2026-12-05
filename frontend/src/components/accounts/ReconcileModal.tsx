@@ -126,9 +126,9 @@ export function ReconcileModal({ accountId, accountName, onReviewDuplicates }: P
             {inReview === 1
               ? '1 possible duplicate is waiting in review, so this balance counts it twice.'
               : `${inReview} possible duplicates are waiting in review, so this balance counts them twice.`}{' '}
-            <button type="button" className="reconcile-modal__review" onClick={onReviewDuplicates}>
+            <Button variant="link" className="reconcile-modal__review" onClick={onReviewDuplicates}>
               {inReview === 1 ? 'Review it' : 'Review them'}
-            </button>
+            </Button>
           </p>
         )}
 

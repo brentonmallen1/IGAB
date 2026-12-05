@@ -8,11 +8,15 @@ import {
   Field,
   IconButton,
   Input,
+  LockedValue,
   RadioGroup,
+  SearchInput,
   SegmentedControl,
   Select,
   Switch,
+  Tabs,
 } from '.'
+import { Combobox } from '../common/Combobox/Combobox'
 
 /**
  * What the primitives promise beyond their look — each is a bug some
@@ -264,5 +268,151 @@ describe('Banner', () => {
     rerender(<Banner onDismiss={onDismiss}>Note</Banner>)
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
     expect(onDismiss).toHaveBeenCalledOnce()
+  })
+})
+
+describe('Field with a house picker', () => {
+  // The editor's Category and Account pickers sat beside 32px Inputs at
+  // their own 26px with their own corners, and their visible labels named
+  // nothing (aria-label carried the name, the <label> pointed nowhere).
+  it('names the Combobox by its label and gives it the field look', () => {
+    render(
+      <Field label="Category" hint="Where the money went.">
+        <Combobox value={null} options={[{ id: 'c1', label: 'Groceries' }]} onChange={() => {}} />
+      </Field>
+    )
+    const input = screen.getByRole('combobox', { name: 'Category' })
+    expect(input).toHaveAccessibleDescription('Where the money went.')
+    expect(input.parentElement).toHaveClass('h-control', 'rounded-control', 'combobox__field')
+  })
+
+  it('leaves a Combobox outside a Field with its own look', () => {
+    render(<Combobox value={null} options={[]} onChange={() => {}} aria-label="Category" />)
+    expect(screen.getByRole('combobox').parentElement).toHaveClass('combobox__trigger')
+  })
+
+  it('hides the label from sight, not from a screen reader', () => {
+    render(
+      <Field label="Split amount" hideLabel>
+        <Input />
+      </Field>
+    )
+    expect(screen.getByRole('textbox', { name: 'Split amount' })).toBeInTheDocument()
+    expect(screen.getByText('Split amount')).toHaveClass('sr-only')
+  })
+})
+
+describe('LockedValue', () => {
+  // A reconciled row's Cleared box was a div with an aria-label of its own,
+  // so the visible "Cleared" above it labelled nothing.
+  it('is named by the Field and says why it is locked', () => {
+    render(
+      <Field label="Account" hint="Bank-fed rows stay in their account.">
+        <LockedValue>Harborstone Checking</LockedValue>
+      </Field>
+    )
+    const value = screen.getByLabelText('Account')
+    expect(value).toHaveTextContent('Harborstone Checking')
+    expect(value).toHaveAccessibleDescription('Bank-fed rows stay in their account.')
+  })
+})
+
+describe('Tabs', () => {
+  function Entry({ inactive = false, onPick = vi.fn() }) {
+    const [tab, setTab] = useState<'manual' | 'receipt'>('manual')
+    return (
+      <Tabs
+        label="Entry method"
+        value={tab}
+        onValueChange={(t) => {
+          onPick(t)
+          if (!(t === 'receipt' && inactive)) setTab(t)
+        }}
+        options={[
+          { value: 'manual', label: 'Manual entry' },
+          { value: 'receipt', label: 'From receipt', inactive },
+        ]}
+      />
+    )
+  }
+
+  it('selects by click, with only the selected tab in the Tab order', () => {
+    render(<Entry />)
+    const receipt = screen.getByRole('tab', { name: 'From receipt' })
+    expect(receipt).toHaveAttribute('tabindex', '-1')
+    fireEvent.click(receipt)
+    expect(receipt).toHaveAttribute('aria-selected', 'true')
+    expect(receipt).toHaveAttribute('tabindex', '0')
+  })
+
+  it('moves focus with the arrows without opening a tab', () => {
+    const onPick = vi.fn()
+    render(<Entry onPick={onPick} />)
+    const manual = screen.getByRole('tab', { name: 'Manual entry' })
+    manual.focus()
+    fireEvent.keyDown(manual, { key: 'ArrowRight' })
+    expect(screen.getByRole('tab', { name: 'From receipt' })).toHaveFocus()
+    expect(onPick).not.toHaveBeenCalled()
+  })
+
+  it('still reports a press on an inactive tab, so its owner can say why', () => {
+    const onPick = vi.fn()
+    render(<Entry inactive onPick={onPick} />)
+    const receipt = screen.getByRole('tab', { name: 'From receipt' })
+    expect(receipt).toHaveAttribute('aria-disabled', 'true')
+    fireEvent.click(receipt)
+    expect(onPick).toHaveBeenCalledWith('receipt')
+    expect(receipt).toHaveAttribute('aria-selected', 'false')
+  })
+})
+
+describe('SearchInput', () => {
+  it('offers a clear button only while there is text', () => {
+    const onClear = vi.fn()
+    const { rerender } = render(
+      <SearchInput
+        aria-label="Search transactions"
+        value=""
+        onClear={onClear}
+        onChange={() => {}}
+      />
+    )
+    expect(screen.queryByRole('button', { name: 'Clear search' })).not.toBeInTheDocument()
+    rerender(
+      <SearchInput
+        aria-label="Search transactions"
+        value="rent"
+        onClear={onClear}
+        onChange={() => {}}
+      />
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }))
+    expect(onClear).toHaveBeenCalledOnce()
+    expect(screen.getByRole('searchbox', { name: 'Search transactions' })).toHaveClass('h-control')
+  })
+})
+
+describe('Button on an accent bar', () => {
+  // fsb__btn and reconcile-bar__btn were byte-identical copies in two
+  // stylesheets; the selection bar and the reconcile bar now share one.
+  it('is a variant, readable by tests', () => {
+    render(
+      <>
+        <Button variant="bar">Archive</Button>
+        <Button variant="barPrimary">Finish reconciling</Button>
+      </>
+    )
+    expect(screen.getByRole('button', { name: 'Archive' })).toHaveAttribute('data-variant', 'bar')
+    expect(screen.getByRole('button', { name: 'Finish reconciling' })).toHaveAttribute(
+      'data-variant',
+      'barPrimary'
+    )
+  })
+
+  it('draws a pressed toggle in the accent', () => {
+    render(<IconButton label="Show split lines" icon={<span />} aria-pressed />)
+    expect(screen.getByRole('button', { name: 'Show split lines' })).toHaveClass(
+      'aria-pressed:text-accent'
+    )
   })
 })

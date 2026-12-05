@@ -19,6 +19,9 @@ export interface FieldProps {
   /** A small button beside the label — "what do these mean?" — that is not
    *  part of the control's name, as it would be inside the <label>. */
   action?: ReactNode
+  /** The label is for a screen reader only: a row of controls under a
+   *  heading that already says what they are (a split's lines). */
+  hideLabel?: boolean
   className?: string
   /** Exactly one control: Input, Textarea, Select, or a house picker that
    *  reads `useField()`. */
@@ -39,6 +42,7 @@ export function Field({
   error,
   inline = false,
   action,
+  hideLabel = false,
   className,
   children,
 }: FieldProps) {
@@ -81,7 +85,10 @@ export function Field({
             <span className="-my-xs inline-flex">{action}</span>
           </span>
         ) : (
-          <label htmlFor={id} className={cn('text-sm font-medium text-fg', at?.label)}>
+          <label
+            htmlFor={id}
+            className={cn('text-sm font-medium text-fg', at?.label, hideLabel && 'sr-only')}
+          >
             {label}
           </label>
         )}

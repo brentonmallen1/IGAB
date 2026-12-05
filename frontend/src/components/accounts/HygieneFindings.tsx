@@ -18,6 +18,7 @@ import { confirmAsync } from '../../stores/confirmStore'
 import { parseApiDecimal } from '../../utils/money'
 import { useUndoToast } from '../../utils/toastUndo'
 import './HygieneFindings.css'
+import { Button, IconButton } from '../ui'
 
 /** Past this many, a finding's list folds behind "Show N more" — the panel
  *  is read top to bottom, and nine rows of one finding push the next out. */
@@ -209,42 +210,50 @@ export function HygieneFindings({
               <p className="hygiene__action">
                 <span className="hygiene__action-label">What to do</span> {f.action}
                 {f.kind === 'unlinked_card_payments' && f.items.length > 0 && (
-                  <button
-                    type="button"
+                  <Button
+                    variant="link"
+                    size="sm"
                     className="hygiene__link"
                     onClick={() => linkCardPayments(f)}
                     disabled={linkPayments.isPending}
                   >
                     {linkPayments.isPending ? 'Linking…' : `Link all ${f.items.length}`}
-                    <ChevronRight size={12} />
-                  </button>
+                    <ChevronRight aria-hidden />
+                  </Button>
                 )}
                 {f.kind === 'categorized_tracking_rows' && (
-                  <button
-                    type="button"
+                  <Button
+                    variant="link"
+                    size="sm"
                     className="hygiene__link"
                     onClick={repairTrackingCategories}
                     disabled={stripCategories.isPending}
                   >
                     {stripCategories.isPending ? 'Removing…' : 'Remove the categories'}
-                    <ChevronRight size={12} />
-                  </button>
+                    <ChevronRight aria-hidden />
+                  </Button>
                 )}
                 {f.kind === 'unpaired_transfer_legs' && (
-                  <button
-                    type="button"
+                  <Button
+                    variant="link"
+                    size="sm"
                     className="hygiene__link"
                     onClick={repairTransfers}
                     disabled={repair.isPending}
                   >
                     {repair.isPending ? 'Matching…' : 'Match them up'}
-                    <ChevronRight size={12} />
-                  </button>
+                    <ChevronRight aria-hidden />
+                  </Button>
                 )}
                 {t && (
-                  <button type="button" className="hygiene__link" onClick={() => go(t.to)}>
-                    {t.label} <ChevronRight size={12} />
-                  </button>
+                  <Button
+                    variant="link"
+                    size="sm"
+                    className="hygiene__link"
+                    onClick={() => go(t.to)}
+                  >
+                    {t.label} <ChevronRight aria-hidden />
+                  </Button>
                 )}
               </p>
               {f.why && (
@@ -255,15 +264,12 @@ export function HygieneFindings({
               )}
             </div>
             {onDismiss && (
-              <button
-                type="button"
-                className="hygiene__dismiss"
+              <IconButton
+                size="sm"
+                label={`Dismiss: ${f.title}`}
+                icon={<X />}
                 onClick={() => onDismiss(f)}
-                aria-label={`Dismiss: ${f.title}`}
-                title="Dismiss — this kind of suggestion won't come back"
-              >
-                <X size={14} />
-              </button>
+              />
             )}
           </div>
         )
@@ -332,24 +338,24 @@ function FindingItems({
               </span>
             )}
             {item.action && (
-              <button
-                type="button"
-                className="hygiene__row-action"
+              <Button
+                variant="link"
+                size="sm"
                 onClick={() => onAct(item)}
                 disabled={busy}
                 aria-label={`${ACTION_LABELS[item.action]} ${item.label}`}
               >
                 {ACTION_LABELS[item.action]}
-              </button>
+              </Button>
             )}
           </li>
         )
       })}
       {hidden > 0 && (
         <li>
-          <button type="button" className="hygiene__link" onClick={() => setExpanded(true)}>
+          <Button variant="link" size="sm" onClick={() => setExpanded(true)}>
             Show {hidden} more
-          </button>
+          </Button>
         </li>
       )}
     </ul>

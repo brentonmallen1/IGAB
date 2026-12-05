@@ -3,6 +3,7 @@ import { TransactionSearch } from '../TransactionSearch/TransactionSearch'
 import { SearchHelp } from '../TransactionSearch/SearchHelp'
 import type { RegisterToggle } from './registerToggles'
 import './TransactionTable.css'
+import { Button, IconButton } from '../../ui'
 
 interface Props {
   searchQuery: string
@@ -29,33 +30,34 @@ export function RegisterToolbar({ searchQuery, onSearchChange, onAdd, pay, toggl
           <SearchHelp />
         </span>
       </div>
-      {/* A toggle, so its name stays put and aria-pressed carries the state;
-          the tooltip says what a click will do. On the phone account page
+      {/* A toggle, so its name stays put and aria-pressed carries the state
+          (the accent edge when on); the tooltip says what a click will do.
+          On the phone account page
           these move into Tools; the all-accounts register has no such sheet,
           so they stay here there. */}
       {toggles.map(({ id, noun, icon: Icon, show, onChange }) => (
-        <button
+        <IconButton
           key={id}
-          type="button"
-          className="transaction-table__toggle-btn"
+          variant="secondary"
+          label={`Show ${noun}`}
           aria-pressed={show}
-          aria-label={`Show ${noun}`}
+          // The name stays put; the tooltip says what a click will do.
+          noTooltip
           title={show ? `Hide ${noun}` : `Show ${noun}`}
+          icon={<Icon />}
           onClick={() => onChange(!show)}
-        >
-          <Icon size={14} aria-hidden />
-        </button>
+        />
       ))}
       {pay && (
-        <button type="button" className="transaction-table__pay-btn" onClick={pay.onClick}>
-          <Banknote size={14} />
+        <Button onClick={pay.onClick}>
+          <Banknote aria-hidden />
           {pay.label}
-        </button>
+        </Button>
       )}
-      <button className="transaction-table__add-btn" onClick={onAdd}>
-        <Plus size={14} />
+      <Button variant="primary" className="transaction-table__add-btn" onClick={onAdd}>
+        <Plus aria-hidden />
         Add Transaction
-      </button>
+      </Button>
     </div>
   )
 }

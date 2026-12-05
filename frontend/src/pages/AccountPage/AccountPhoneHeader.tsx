@@ -2,6 +2,7 @@ import { AlertTriangle, Info, SlidersHorizontal } from 'lucide-react'
 import { amountTone } from '../../utils/figureTone'
 import { type AccountNotice, noticesLabel, noticesTone } from './accountNotices'
 import './AccountPhoneHeader.css'
+import { Button, IconButton } from '../../components/ui'
 
 interface Props {
   balance: number
@@ -74,23 +75,17 @@ export function AccountPhoneHeader({
           <span className="tabular">{notices.length}</span>
         </button>
       )}
-      <button
-        type="button"
-        className="account-phone-header__primary"
-        onClick={primary.onClick}
-        disabled={primary.disabled}
-      >
+      <Button variant="primary" onClick={primary.onClick} disabled={primary.disabled}>
         {primary.label}
-      </button>
-      <button
-        type="button"
-        className="account-phone-header__tools"
+      </Button>
+      <IconButton
+        variant="secondary"
+        label="Account tools"
+        noTooltip
+        icon={<SlidersHorizontal />}
         onClick={onOpenTools}
         aria-haspopup="dialog"
-        aria-label="Account tools"
-      >
-        <SlidersHorizontal size={18} aria-hidden="true" />
-      </button>
+      />
     </section>
   )
 }

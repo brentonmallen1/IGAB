@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { Field } from './Field'
-import { Input, Select, Textarea } from './Input'
+import { Input, LockedValue, Select, Textarea } from './Input'
+import { SearchInput } from './SearchInput'
+import { useState } from 'react'
 import { Button } from './Button'
 
 const meta: Meta<typeof Field> = { title: 'Primitives/Field', component: Field }
@@ -57,6 +59,30 @@ export const Toolbar: Story = {
         <option>Last used</option>
       </Select>
       <Button size="sm">Merge</Button>
+    </div>
+  ),
+}
+
+function Search() {
+  const [q, setQ] = useState('category:"Dining Out"')
+  return (
+    <SearchInput
+      aria-label="Search transactions"
+      placeholder="Search transactions…"
+      value={q}
+      onChange={(e) => setQ(e.target.value)}
+      onClear={() => setQ('')}
+    />
+  )
+}
+
+export const Search_and_locked: Story = {
+  render: () => (
+    <div className="flex max-w-[420px] flex-col gap-md">
+      <Search />
+      <Field label="Account" hint="Your bank feed decides which account this one lives in.">
+        <LockedValue>Harborstone Checking</LockedValue>
+      </Field>
     </div>
   ),
 }
