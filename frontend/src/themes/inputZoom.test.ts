@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { rulesWithContext, stripComments, type ContextRule } from '../test-utils/cssRules'
 import { escapeRegex } from '../utils/payeeRegex'
+import { buildTailwind, scannedCandidates } from '../test-utils/tailwind'
 
 /**
  * The 16px input floor: it lives once, and it wins.
@@ -25,7 +26,8 @@ import { escapeRegex } from '../utils/payeeRegex'
  * normal one whatever its specificity; among important ones only another
  * important declaration, or a cascade layer, could take precedence. So: the
  * floor is important and unconditional on width, no other stylesheet
- * declares an important font-size, and nothing uses @layer. Inline styles
+ * declares an important font-size, and nothing layered — base.css's resets,
+ * or the CSS Tailwind generates — declares anything important. Inline styles
  * from React cannot be important. Together those mean no rule anywhere can
  * set a text control under 16px on a touch device.
  */
@@ -87,10 +89,22 @@ describe('the iOS focus-zoom floor', () => {
     expect(rivals, 'an important font-size can beat the floor on a control').toEqual([])
   })
 
-  it('cannot be outranked by a cascade layer', () => {
-    // Important declarations in a layer beat unlayered important ones.
-    const layered = sheets.filter((s) => /@layer\b/.test(s.src)).map((s) => s.file)
-    expect(layered).toEqual([])
+  it('cannot be outranked by a cascade layer', async () => {
+    // Important declarations in a layer beat unlayered important ones. Two
+    // things are layered: base.css's plain resets and Tailwind's output
+    // (themes/tailwind.css). The stylesheets are covered by the test above —
+    // no rule in any of them, layered or not, has an important font-size —
+    // so what is left is the CSS Tailwind GENERATES, which is in no file.
+    // Build it from everything its folders could ask for: it must declare
+    // nothing important (the `!` modifier is how it would).
+    const generated = await buildTailwind(scannedCandidates())
+    expect(generated).not.toMatch(/!important/)
+    // And base.css's layered block stays plain resets.
+    const layered = sheets.filter((s) => /@layer\s+(?!theme|base|components|utilities)/.test(s.src))
+    expect(
+      layered.map((s) => s.file),
+      'only the four layers tailwind.css declares'
+    ).toEqual([])
   })
 
   it('cannot be outranked from script', () => {

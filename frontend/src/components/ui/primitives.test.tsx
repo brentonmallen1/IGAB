@@ -1,0 +1,150 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+import { Banner, Button, Field, IconButton, Input, SegmentedControl, Select, Switch } from '.'
+
+/**
+ * What the primitives promise beyond their look — each is a bug some
+ * hand-rolled control in this app shipped with.
+ */
+
+describe('Field', () => {
+  it('names the control by its label and describes it by its hint', () => {
+    render(
+      <Field label="Payee" hint="As it reads in the register.">
+        <Input />
+      </Field>
+    )
+    const input = screen.getByRole('textbox', { name: 'Payee' })
+    expect(input).toHaveAccessibleDescription('As it reads in the register.')
+    expect(input).not.toHaveAttribute('aria-invalid')
+  })
+
+  it('an error replaces the hint, marks the control invalid and is announced', () => {
+    render(
+      <Field label="Amount" hint="In dollars." error="Enter an amount, like 12.50">
+        <Input />
+      </Field>
+    )
+    const input = screen.getByRole('textbox', { name: 'Amount' })
+    expect(input).toHaveAttribute('aria-invalid', 'true')
+    expect(input).toHaveAccessibleDescription('Enter an amount, like 12.50')
+    expect(screen.queryByText('In dollars.')).not.toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter an amount')
+  })
+
+  it('wires a Select and a Switch the same way', () => {
+    render(
+      <>
+        <Field label="Account">
+          <Select>
+            <option>Sapphire Visa</option>
+          </Select>
+        </Field>
+        <Field inline label="Sync enabled" hint="Last synced: never">
+          <Switch />
+        </Field>
+      </>
+    )
+    expect(screen.getByRole('combobox', { name: 'Account' })).toBeInTheDocument()
+    expect(screen.getByRole('switch', { name: 'Sync enabled' })).toHaveAccessibleDescription(
+      'Last synced: never'
+    )
+  })
+})
+
+describe('Button', () => {
+  it('does not submit the form it sits in unless it says so', () => {
+    const onSubmit = vi.fn((e: React.FormEvent) => e.preventDefault())
+    render(
+      <form onSubmit={onSubmit}>
+        <Button>Cancel</Button>
+        <Button type="submit">Save</Button>
+      </form>
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(onSubmit).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(onSubmit).toHaveBeenCalledOnce()
+  })
+
+  it('while busy: still focusable and named, but a press does nothing', () => {
+    const onClick = vi.fn()
+    render(
+      <Button busy onClick={onClick}>
+        Saving
+      </Button>
+    )
+    const button = screen.getByRole('button', { name: 'Saving' })
+    expect(button).not.toBeDisabled()
+    expect(button).toHaveAttribute('aria-busy', 'true')
+    fireEvent.click(button)
+    expect(onClick).not.toHaveBeenCalled()
+  })
+
+  it('asChild styles a link without nesting a button in it', () => {
+    render(
+      <Button asChild variant="link">
+        <a href="/accounts">All accounts</a>
+      </Button>
+    )
+    const link = screen.getByRole('link', { name: 'All accounts' })
+    expect(link.querySelector('button')).toBeNull()
+  })
+})
+
+describe('IconButton', () => {
+  it('is named by its label, not its icon', () => {
+    render(<IconButton label="Delete" icon={<svg />} noTooltip />)
+    expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument()
+  })
+})
+
+describe('SegmentedControl', () => {
+  it('moves to the pressed option, and pressing the chosen one leaves it chosen', () => {
+    const onValueChange = vi.fn()
+    render(
+      <SegmentedControl
+        label="Period"
+        value="6m"
+        onValueChange={onValueChange}
+        options={[
+          { value: '3m', label: '3 months' },
+          { value: '6m', label: '6 months' },
+        ]}
+      />
+    )
+    expect(screen.getByRole('radiogroup', { name: 'Period' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('radio', { name: '6 months' }))
+    expect(onValueChange).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('radio', { name: '3 months' }))
+    expect(onValueChange).toHaveBeenCalledWith('3m')
+  })
+})
+
+describe('Banner', () => {
+  it('is silent on load, and announced when it arrives because of an action', () => {
+    const { rerender } = render(<Banner tone="negative">Sync failed</Banner>)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    rerender(
+      <Banner tone="negative" live>
+        Sync failed
+      </Banner>
+    )
+    expect(screen.getByRole('alert')).toHaveTextContent('Sync failed')
+    rerender(
+      <Banner tone="info" live>
+        Synced
+      </Banner>
+    )
+    expect(screen.getByRole('status')).toHaveTextContent('Synced')
+  })
+
+  it('offers a dismiss only when it can be dismissed', () => {
+    const onDismiss = vi.fn()
+    const { rerender } = render(<Banner>Note</Banner>)
+    expect(screen.queryByRole('button', { name: 'Dismiss' })).not.toBeInTheDocument()
+    rerender(<Banner onDismiss={onDismiss}>Note</Banner>)
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
+    expect(onDismiss).toHaveBeenCalledOnce()
+  })
+})

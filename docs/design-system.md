@@ -1,0 +1,311 @@
+# IGAB design system
+
+This is the one place that says what IGAB's interface looks like, and why.
+The primitives in `frontend/src/components/ui` are the implementation;
+Storybook (`npm run storybook` in `frontend/`) shows every one in every theme,
+at phone, half-window and desktop widths.
+
+The brand rules, *Steady. Clear. Trustworthy.*, the anti-references, and the
+40-theme requirement live in [CLAUDE.md § Design Context](../CLAUDE.md#design-context).
+This document turns them into components.
+
+## Why this exists
+
+An audit on 2026-12-05 counted what had grown up without a shared vocabulary:
+
+| | Count |
+|---|---|
+| Raw `<button>`s | 830, in **133** class families |
+| Ways a button reacts to hover | 4 (text colour, background, opacity, border) |
+| Focus looks on text fields alone | 5 |
+| Banner and notice styles | about 40, most a faint wash on the same surface as the content around them |
+| Segmented-control styles | about 20, almost each used in one file |
+| Badge and pill styles | about 66 |
+
+Each one was reasonable on the day it was written. Together they made the app
+feel unreliable, which in a money app reads as *the numbers* being unreliable.
+The fix is the same one CLAUDE.md applies to logic:
+**one implementation of each control**, chosen deliberately, and a ratchet
+that stops a second one from growing back.
+
+## How styling works
+
+| Layer | Where | Rule |
+|---|---|---|
+| Tokens | `src/themes/base.css`, one file per palette | Every colour, size and radius is a CSS custom property. Themes set them; nothing else invents one. |
+| Tailwind | `src/themes/tailwind.css` | Utilities bound to those tokens and nothing else: `bg-raised`, `text-fg-muted`, `p-md`, `rounded-sm`. The default palette is gone; `bg-red-500` does not exist. No preflight reset. |
+| Primitives | `src/components/ui` | Button, IconButton, Field, Input, Textarea, Select, Checkbox, Switch, SegmentedControl, Banner, Badge. Radix underneath for keyboard and ARIA; the look is ours. |
+| House components | `src/components/common` | Dialog, BottomSheet, SideDrawer, Tooltip, Combobox, ContextMenu, Surface, PageHeader. Kept as they are (see [Overlays](#overlays)). |
+| Legacy CSS | `*.css` beside each component | Stays until its area migrates, then is deleted in that PR. |
+
+**Rules:**
+
+1. **Use the primitive.** A raw `<button>`, `<input>`, `<select>` or
+   `<textarea>` outside `components/ui` is counted per file, and the count only
+   goes down (see [Adoption](#adoption)).
+2. **`className` on a primitive is for placement**: margin, width, grid
+   position. A different look is a new variant, added to the primitive, with a
+   story.
+3. **Only the scale.** No raw pixel values (`p-[13px]`) outside
+   `components/ui`. A primitive may use one where its geometry needs it (the
+   switch is 40px wide), with a comment saying so.
+4. **Colour means something.** The accent, positive, warning, negative and
+   info colours mark state. A box is not tinted to make it look nicer.
+5. **One focus ring.** `base.css` draws `--focus-ring` on every
+   focus-visible control. No primitive or page overrides it.
+6. **Every control reaches 44px on a phone** (`--tap-min`). The primitives do
+   this themselves; a page never adds its own floor.
+
+## Tokens
+
+### Colour roles
+
+| Class | Token | Use |
+|---|---|---|
+| `bg-canvas` | `--surface-canvas` | The page |
+| `bg-raised` | `--surface-raised` | Cards, sections |
+| `bg-sunken` | `--surface-sunken` | Wells inside a card: table bodies, a segmented track |
+| `bg-chrome` | `--surface-chrome` | Toolbars, filter bars, sticky headers, page header band |
+| `bg-overlay` | `--surface-overlay` | Dialogs, sheets, popovers |
+| `bg-hover` | `--bg-hover` | Hover on a quiet control or row |
+| `text-fg` | `--text-primary` | Body text, figures, banner text |
+| `text-fg-secondary` | `--text-secondary` | Labels, supporting text |
+| `text-fg-muted` | `--text-muted` | Hints, placeholders, timestamps |
+| `border-edge` / `border-edge-strong` | `--edge` / `--edge-strong` | Hairlines / control borders |
+| `accent` | `--color-accent` | The one action to take; selection |
+| `positive` | `--color-positive` | Funded, done, money in |
+| `warning` | `--color-warning` | A decision is coming |
+| `negative` | `--color-negative` | Wrong, short, overspent |
+| `info` | `--color-info` | Worth knowing |
+
+`src/themes/contrast.test.ts` holds every theme to WCAG AA for these pairs,
+including tone text on the tinted wash Banner and Badge use (`TONE_TINT`,
+imported from `components/ui/tones.ts`, so changing the wash changes the
+test).
+
+### Spacing
+
+`2xs` 2px · `xs` 4px · `sm` 8px · `md` 16px · `lg` 24px · `xl` 32px. Nothing
+between them. A control does not need a 6px or 12px pad because its height is
+its own token:
+
+| | Height |
+|---|---|
+| `h-control-sm` | 28px. Toolbars, table rows, dense lists |
+| `h-control` | 32px. Everywhere else |
+| `min-h-tap` | 44px. Every control on a phone (built in) |
+
+Gaps: `gap-xs` inside a control (icon to label), `gap-sm` between controls,
+`gap-md` between fields, `gap-lg` between sections.
+
+### Type
+
+| Class | Size | Use |
+|---|---|---|
+| `text-display` | 28px | A page's one headline figure (Ready to Assign, an account balance) |
+| `text-xl` | 22px | Page title |
+| `text-lg` | 18px | Section title, dialog title |
+| `text-base` | 14px | Body |
+| `text-sm` | 13px | Controls, table text, banner text |
+| `text-xs` | 11px | Hints, meta, badges |
+| `text-2xs` | 10px | Upper-case labels only |
+
+Weights: `font-medium` for controls and labels, `font-semibold` for titles,
+`font-bold` only for a display figure. Fields never set a text size: `base.css`
+sizes them and lifts them to 16px on touch screens, where iOS zooms into
+anything smaller.
+
+### Widths
+
+One breakpoint, the one `useIsMobile()` uses: `phone:` is 768px and below,
+`desktop:` is above. `touch:` is `(hover: none)`, the same test `useIsTouch()`
+makes.
+
+A component that must fit the space it is **given** rather than the window
+(a header in a half-width window, a card in a column) uses a container query:
+`@container` on the parent, then `@sm:` (480px), `@md:` (640px) or `@lg:`
+(900px) on the children.
+
+## Components
+
+### Buttons
+
+| Variant | For | Example |
+|---|---|---|
+| `primary` | The one action the view or dialog exists for. **At most one** visible at a time. | Assign, Save, Move money |
+| `secondary` (default) | Every other labelled action | Cancel, Export, Add account |
+| `danger` | Deletes, or cannot be taken back | Delete payee, Remove connection |
+| `ghost` | Quiet actions inside dense UI | Row actions, card header tools, "Add category" |
+| `link` | An action inside a sentence | "See all transactions" |
+
+- **Labels are verbs** that say what happens: "Move money", not "OK". A
+  destructive confirm repeats the verb: "Delete", not "Yes".
+- **Order:** in a dialog footer, Cancel then the action, with the action
+  rightmost. In a toolbar, the most-used action leftmost.
+- **Hover changes the background, never opacity.** Fading a primary button
+  drops its label under AA in the lighter palettes, at the moment someone is
+  about to press it.
+- **Busy, not disabled.** While saving, `busy` shows a spinner and ignores
+  presses, but the button keeps its label and its focus. Disable a button only
+  when it can't apply here, and say why in its tooltip or beside it.
+- Sizes: `md` by default, `sm` in toolbars and dense rows.
+- A link that looks like a button: `<Button asChild><Link …/></Button>`.
+
+**IconButton** is a button that is only an icon. `label` is required: it is
+the accessible name and the hover tooltip. If a reader would hesitate over
+the icon, use a Button with words.
+
+### Fields
+
+`<Field label hint error>` wraps exactly one control and wires the label,
+hint and error to it. Never write `id`, `htmlFor` or `aria-describedby` by
+hand.
+
+- **Stacked** (default) for forms and dialogs. **Inline** (`inline`) for a
+  switch, a checkbox or a short select in a settings row. A text field is
+  never inline.
+- An **error** replaces the hint, turns the border negative, is announced,
+  and says what to do: "Enter an amount, like 12.50", never "Invalid".
+- A **hint** is one line, and only when the label is not enough.
+- `Input`, `Select` and `Textarea` share one look, and the same height as a
+  Button of the same size, so a toolbar lines up.
+
+**Select or Combobox.** `Select` is a native `<select>`: up to about fifteen
+options, no search. On the installed iPhone app the native picker is the one
+a thumb already knows. Longer or grouped lists (accounts, categories, payees)
+use the house `Combobox`.
+
+### Choosing one or several
+
+| | When |
+|---|---|
+| `Checkbox` | Picking several from a list, or one option in a form that is saved with a button |
+| `Switch` | A setting that takes effect **immediately**. If nothing happens until Save, it is a Checkbox. |
+| `SegmentedControl` | One of 2 to 5 views or modes, all visible: chart period, list or board. Never empty. |
+
+Tabs that change the page's content and URL (Reports, Guide) stay
+navigation links; they become a `Tabs` primitive when their pages migrate.
+
+### Banners
+
+A Banner is a notice about this page or section: something to know or to act
+on. It is a box tinted from its tone, with a border and icon in that tone, so
+it reads as a notice on any surface. The text stays body colour; secondary
+grey falls under AA on the warmer washes in some palettes.
+
+| Tone | Means | Example |
+|---|---|---|
+| `neutral` | A fact; nothing to do | "Read-only: this month was imported." |
+| `info` | Worth knowing; may offer an action | "3 possible duplicates · Review" |
+| `accent` | The one thing on this view to act on | "$420 ready to assign" |
+| `positive` | Done | "Reconciled." |
+| `warning` | A decision is coming | "Sapphire Visa payment due in 4 days" |
+| `negative` | Something is wrong | "Sync failed. Harborstone asked to reconnect." |
+
+- **Placement:** under the page header and above the content it is about, or
+  at the top of the section it concerns. Never more than two stacked; past
+  that, summarise ("3 accounts need attention") and link.
+- **Title** is the news in a few words; the body is one or two sentences; at
+  most two action buttons, `size="sm"`.
+- **Dismissible** only if it stays true afterwards (a tip), never for a
+  problem that still exists.
+- `live` when it appears because of something the person just did, so a
+  screen reader announces it. Not for a banner present on load.
+- **Not a Banner:** an error in a form field (Field's `error`), a result that
+  goes away by itself (a toast), or a figure's state (colour on the figure).
+
+### Badges
+
+A short, non-pressable label on a thing: its status ("Reconciled",
+"Bank-pending") or its kind ("Essential", "Loan"). The tone colour on a 12%
+wash of itself. A count in a corner stays `count-badge` (base.css). A chip
+you can press is a Button or a SegmentedControl option.
+
+## Page anatomy
+
+```
+┌─ page header (bg-chrome band) ─────────────────────────────────┐
+│ ‹ Accounts                                                     │
+│ Title (text-xl, semibold)   meta badges        [actions →]     │
+│ subtitle (text-sm, fg-muted)                                   │
+└────────────────────────────────────────────────────────────────┘
+  Banner(s)                                          gap-md
+  Section (Surface raised)                            gap-lg
+  Section …
+```
+
+- **Every page uses `PageHeader`.** Seven pages draw their own today
+  (Budget, Guide, Settings, Wishlist, Import, System, Budget selector); each
+  moves to it as it migrates.
+- **The title stands out:** `text-xl` semibold in a `bg-chrome` band with a
+  hairline under it, so the page's name is the first thing read. The one
+  headline figure (Ready to Assign, an account's balance) is `text-display`
+  and belongs to the page body, not the header.
+- **It fits the space it is given.** The header is a container. Below `@md`
+  (640px of its own width, which is what a half-width window leaves beside
+  the sidebar), the actions move to their own row and the title truncates
+  with its full text in a tooltip. The account header broke at half width
+  because its balance row could neither wrap nor shrink. Container queries
+  fix that where media queries could not.
+- On a phone the title moves into the app header (unchanged).
+
+## Overlays
+
+Dialog, BottomSheet, SideDrawer, Tooltip, ContextMenu and Combobox stay as
+they are. They already share one geometry (`useAnchoredPosition`, which
+measures the *visual* viewport so a raised keyboard is respected) and one
+exit contract (close button, backdrop tap, gesture, a history entry so the
+iPhone app's edge swipe closes them), pinned by `overlayContract.test.tsx`.
+Radix's Popover, Menu and Dialog would bring a second positioning engine and
+a second dismissal model. CLAUDE.md forbids a second implementation, so Radix
+is used only where nothing floats: checkboxes, switches, toggle groups and
+`Slot`.
+
+A `Menu` primitive comes with the first migration that needs one, built on
+`ContextMenu`.
+
+## Adoption
+
+`src/components/ui/rawControls.test.ts` counts raw controls in every file
+outside `components/ui` against `rawControls.baseline.json` (1,159 in 277
+files at the start). A file may go down, never up, and a new file starts at
+zero. When a migration lowers a count, write the new baseline with
+`UPDATE_RAW_CONTROLS=1 npx vitest run src/components/ui/rawControls`; until
+then the test fails, so freed slack can't be spent again.
+
+Tailwind scans only `components/ui` and the folders listed in `tailwind.css`.
+A page joins that list in the PR that migrates it, so an old class such as
+`.hidden` can never pick up a utility by accident.
+
+**Migration order**, reported problems first:
+
+1. Banners: every notice family moves to `Banner`.
+2. Page headers: `PageHeader` gets the band and the container query; the
+   Account and Budget headers adopt it.
+3. Buttons and filters: `dialog-btn` (250 uses) and `settings-btn` (83),
+   then More filters, Sign out and the long tail.
+4. Settings: SettingsToggle onto `Switch`, settings inputs onto `Field`.
+5. Wishlist: one field list shared by card, table and drawer; forms on
+   `Field`.
+6. Register, reports, Guide, AI activity.
+
+Each migration PR deletes the CSS it replaces, lowers the baseline, and
+updates the tests that read those class names (89 test files do today).
+
+## Decisions to approve
+
+These change how existing screens look once their area migrates. Each is the
+recommendation; any can be reversed before the first page moves.
+
+1. **Hover by background on every button.** Primary hover is
+   `--color-accent-hover`. Ends opacity fading.
+2. **One focus ring everywhere.** Dialog fields lose their softer glow and
+   take the same ring as buttons.
+3. **32px controls.** Fields grow about 3px (from about 29px) to match
+   buttons, so a row of a field and a button lines up.
+4. **Banner look.** A 12% tint with a 40% border in the tone colour, a tone
+   icon, and body-colour text, as in Storybook "Banner and Badge".
+5. **Page title at 22px in a chrome band**, up from 18px with no band.
+6. **Native select** for short lists; Combobox for long ones.
+7. **Secondary buttons use the strong edge with primary text** (from
+   `settings-btn`), not `dialog-btn`'s fainter grey border and grey label.

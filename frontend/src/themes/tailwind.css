@@ -1,0 +1,134 @@
+/* Tailwind, bound to the theme tokens. See docs/design-system.md.
+
+   No preflight. Tailwind's reset would restyle every unmigrated page at once;
+   the app keeps its own small reset (base.css, in the `base` layer below).
+
+   Every colour, size and radius a utility can draw is one of the palette's own
+   custom properties, so all 40 theme variants — and contrast.test.ts, which
+   holds them to AA — carry over to anything built with these classes. The
+   default palette (red-500, slate-200, …) is cleared: a class that names a
+   colour no theme defines does not exist.
+
+   `inline` makes each utility write the palette variable itself
+   (`bg-accent` → `background-color: var(--color-accent)`), so a theme switch
+   needs no rebuild. `reference` stops Tailwind declaring its own copies on
+   :root: without it the build emits `--color-accent: var(--color-accent)`,
+   a cycle that only works while every palette's own declaration wins. */
+
+@layer theme, base, components, utilities;
+
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+
+/* Only these folders are scanned for class names. Unmigrated code is not:
+   its own classes (`.hidden`, `.truncate`, `.active` …) must never pick up a
+   Tailwind utility of the same name. A page joins this list in the change
+   that migrates it. */
+@source "../components/ui";
+
+@theme inline reference {
+  /* Clear the defaults: only the scale below exists. */
+  --breakpoint-*: initial;
+  --container-*: initial;
+  --color-*: initial;
+  --spacing: initial;
+  --spacing-*: initial;
+  --radius-*: initial;
+  --text-*: initial;
+  --font-weight-*: initial;
+  --shadow-*: initial;
+  --font-*: initial;
+  --animate-*: initial;
+
+  /* Surfaces (base.css "Surfaces"). */
+  --color-canvas: var(--surface-canvas);
+  --color-raised: var(--surface-raised);
+  --color-sunken: var(--surface-sunken);
+  --color-chrome: var(--surface-chrome);
+  --color-overlay: var(--surface-overlay);
+  --color-hover: var(--bg-hover);
+  --color-input: var(--input-bg);
+
+  /* Text. */
+  --color-fg: var(--text-primary);
+  --color-fg-secondary: var(--text-secondary);
+  --color-fg-muted: var(--text-muted);
+  --color-fg-inverse: var(--text-inverse);
+
+  /* Lines. */
+  --color-edge: var(--edge);
+  --color-edge-strong: var(--edge-strong);
+  --color-input-border: var(--input-border);
+
+  /* State. Colour carries meaning here and nowhere else. */
+  --color-accent: var(--color-accent);
+  --color-accent-hover: var(--color-accent-hover);
+  --color-positive: var(--color-positive);
+  --color-negative: var(--color-negative);
+  --color-warning: var(--color-warning);
+  --color-info: var(--color-info);
+
+  /* Spacing: the five steps of base.css and nothing between them. A control's
+     height is its own token, so no control needs a 6px or 12px pad to reach
+     it. Never a raw px value in a class. */
+  --spacing-0: 0px;
+  --spacing-px: 1px;
+  --spacing-2xs: 2px;
+  --spacing-xs: var(--spacing-xs);
+  --spacing-sm: var(--spacing-sm);
+  --spacing-md: var(--spacing-md);
+  --spacing-lg: var(--spacing-lg);
+  --spacing-xl: var(--spacing-xl);
+  /* Control heights: compact (toolbars, table rows), default, and the touch
+     floor base.css already holds every tap target to. */
+  --spacing-control-sm: 28px;
+  --spacing-control: 32px;
+  --spacing-tap: var(--tap-min);
+  /* An icon inside a control: sized from the control's text, so a compact
+     button's icon shrinks with its label. `size-icon`. */
+  --spacing-icon: 1.15em;
+
+  --radius-sm: var(--border-radius-sm);
+  --radius-md: var(--border-radius-md);
+  --radius-lg: var(--border-radius-lg);
+  --radius-full: 9999px;
+
+  --text-2xs: var(--font-size-2xs);
+  --text-xs: var(--font-size-xs);
+  --text-sm: var(--font-size-sm);
+  --text-base: var(--font-size-base);
+  --text-md: var(--font-size-md);
+  --text-lg: var(--font-size-lg);
+  --text-xl: var(--font-size-xl);
+  --text-display: var(--font-size-display);
+
+  --font-weight-normal: 400;
+  --font-weight-medium: var(--font-weight-medium);
+  --font-weight-semibold: var(--font-weight-semibold);
+  --font-weight-bold: var(--font-weight-bold);
+
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+
+  --shadow-raised: var(--elevation-raised);
+  --shadow-overlay: var(--elevation-overlay);
+
+  /* base.css owns the `spin` keyframes (one rotation for every spinner) and
+     the reduced-motion switch-off; Tailwind only names it. */
+  --animate-spin: spin 1s linear infinite;
+
+  /* One width breakpoint, the one useIsMobile() asks (breakpoints.test.ts).
+     `desktop:` is its complement; phones get the `phone:` variant below. */
+  --breakpoint-desktop: 769px;
+
+  /* Container sizes, for anything that must fit the space it is GIVEN rather
+     than the window — a header in a half-width window, a card in a column.
+     `@container` on the parent, `@md:` on the child. */
+  --container-sm: 480px;
+  --container-md: 640px;
+  --container-lg: 900px;
+}
+
+/* The phone layout, and the one touch test (`useIsTouch()` asks the same). */
+@custom-variant phone (@media (max-width: 768px));
+@custom-variant touch (@media (hover: none));

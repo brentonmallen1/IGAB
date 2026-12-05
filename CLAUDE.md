@@ -30,7 +30,14 @@ Self-hosted YNAB-like envelope budgeting app. Single-user, zero-based budgeting.
 - `unset CORS_ORIGINS` before sourcing .env locally — bash mangles JSON arrays
 
 ## Frontend Conventions
-- Per-component CSS files (`ComponentName.css`) — no global styling
+- **UI follows [docs/design-system.md](docs/design-system.md).** Controls come
+  from `src/components/ui` (Button, IconButton, Field, Input, Select, Checkbox,
+  Switch, SegmentedControl, Banner, Badge), styled with Tailwind utilities that
+  are bound to the theme tokens. A raw `<button>`/`<input>`/`<select>`/
+  `<textarea>` outside `components/ui` is ratcheted by `rawControls.test.ts`.
+  `npm run storybook` shows every primitive in every theme.
+- Unmigrated components keep their per-component CSS file (`ComponentName.css`).
+  The migration that replaces it deletes it. No new global styling.
 - State: Zustand stores in `src/stores/`
 - API calls: React Query + axios via `src/api/`
 - Charts: recharts; icons: lucide-react
@@ -125,6 +132,7 @@ Two traps this rule catches, both of which produced real bugs:
 | Frontend, cross-feature | `frontend/src/utils/` |
 | Frontend, feature-local | a colocated pure module (`reviewSection.ts`, `budgetTotals.ts`) |
 | Frontend UI geometry | `frontend/src/utils/anchoredPosition.ts` + `hooks/useAnchoredPosition.ts` |
+| Frontend controls and their look | `frontend/src/components/ui/` (see docs/design-system.md) |
 | A constant two layers both need | one of the above, never once in TS and again in CSS |
 
 Anything in `services/` that is a *rule* rather than an *orchestration* belongs

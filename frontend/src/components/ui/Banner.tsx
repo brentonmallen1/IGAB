@@ -1,0 +1,86 @@
+import { AlertTriangle, CheckCircle2, Info, OctagonAlert, Sparkles, X } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { cn } from './cn'
+import { IconButton } from './IconButton'
+import { TONE_TEXT, TONE_WASH, type Tone } from './tones'
+
+const ICONS: Record<Tone, ReactNode> = {
+  neutral: <Info />,
+  info: <Info />,
+  accent: <Sparkles />,
+  positive: <CheckCircle2 />,
+  warning: <AlertTriangle />,
+  negative: <OctagonAlert />,
+}
+
+export interface BannerProps {
+  tone?: Tone
+  /** One short line: the news. Optional — a one-sentence banner is just body. */
+  title?: ReactNode
+  children?: ReactNode
+  /** Buttons for what to do about it. A Banner offers at most two. */
+  actions?: ReactNode
+  /** Shows a close button. Only for news that stays true after dismissal. */
+  onDismiss?: () => void
+  /** Announce it to a screen reader when it appears (it arrived because of
+   *  something the person just did). Off for a banner present on load. */
+  live?: boolean
+  className?: string
+}
+
+/**
+ * A notice about this page or this section: something to know or to act on.
+ *
+ * A box — tinted from its tone, with a border in that tone and the icon in
+ * it — so it reads as a notice on any surface. The owner's report was that
+ * banners blended in; the audit found forty notice families, most a faint
+ * wash or plain muted text on the same surface as the content around them.
+ * The words stay body text: the tone colours the box, not the sentence.
+ *
+ * Not for an error inside a form (that is Field's `error`), or a result that
+ * goes away by itself (that is a toast).
+ */
+export function Banner({
+  tone = 'info',
+  title,
+  children,
+  actions,
+  onDismiss,
+  live = false,
+  className,
+}: BannerProps) {
+  return (
+    <div
+      role={live ? (tone === 'negative' ? 'alert' : 'status') : undefined}
+      className={cn(
+        'flex items-start gap-sm rounded-md border px-md py-sm text-sm text-fg',
+        TONE_WASH[tone],
+        className
+      )}
+    >
+      <span aria-hidden className={cn('mt-2xs flex shrink-0 [&_svg]:size-md', TONE_TEXT[tone])}>
+        {ICONS[tone]}
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col gap-xs">
+        <div className="min-w-0">
+          {title && <p className="font-semibold">{title}</p>}
+          {/* Body text, never secondary: grey on the warm washes falls under AA
+              in some palettes (contrast.test.ts). The title is set apart by
+              weight alone. */}
+          {children && <div>{children}</div>}
+        </div>
+        {actions && <div className="flex flex-wrap items-center gap-sm">{actions}</div>}
+      </div>
+      {onDismiss && (
+        <IconButton
+          label="Dismiss"
+          icon={<X />}
+          size="sm"
+          noTooltip
+          onClick={onDismiss}
+          className="-my-2xs -mr-xs"
+        />
+      )}
+    </div>
+  )
+}

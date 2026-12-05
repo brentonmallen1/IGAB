@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest'
 // overrides are conditional, so folding them into the base token maps would
 // test a state the default render never reaches.
 import { stripComments, topLevelRules } from '../test-utils/cssRules'
+import { TONE_TINT } from '../components/ui/tones'
 
 /**
  * Every theme ships its own palette, and a palette that looks right can still
@@ -294,6 +295,27 @@ function checksFor(theme: string): Check[] {
   ]) {
     for (const surface of SURFACES) {
       add(`${fg} on ${surface}`, token(theme, fg), token(theme, surface), AA_TEXT)
+    }
+  }
+
+  // components/ui's tinted primitives (Badge, Banner): the tone's own label
+  // and the banner's body text, on the one wash they share. TONE_TINT is
+  // imported, so changing the wash changes what is checked.
+  for (const tone of SEMANTIC) {
+    const colour = token(theme, tone)
+    for (const base of TINT_BASES) {
+      const surface = token(theme, base)
+      if (!colour || !surface) continue
+      const wash = tint(colour, surface, TONE_TINT)
+      add(`${tone} on its ui ${TONE_TINT}% wash over ${base}`, colour, wash, AA_TEXT)
+      // Primary only: secondary text on the warmer washes sits at 4.3:1 in
+      // some palettes, which is why a Banner's body is never secondary.
+      add(
+        `text-primary in a ${tone} ui banner over ${base}`,
+        token(theme, 'text-primary'),
+        wash,
+        AA_TEXT
+      )
     }
   }
 

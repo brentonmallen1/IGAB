@@ -328,10 +328,39 @@
   --color-info-text: var(--color-info);
 }
 
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
+/* The plain element resets sit in the `base` layer (declared in
+   tailwind.css), beneath every unlayered rule and beneath Tailwind's
+   utilities. Unlayered they would beat the utilities outright — `* { padding:
+   0 }` would erase every `p-md` on a primitive. Class rules already beat
+   element rules, so nothing unmigrated moves. The focus-ring rules below stay
+   unlayered on purpose: every control, old or new, shows the same ring. */
+@layer base {
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  button {
+    cursor: pointer;
+    border: none;
+    background: none;
+    font-family: inherit;
+    font-size: inherit;
+    color: inherit;
+  }
+
+  input,
+  select,
+  textarea {
+    font-family: inherit;
+    font-size: var(--control-font-size, 1em);
+  }
+
+  a {
+    color: var(--color-accent);
+    text-decoration: none;
+  }
 }
 
 html,
@@ -355,15 +384,6 @@ body {
   overscroll-behavior-y: none;
 }
 
-button {
-  cursor: pointer;
-  border: none;
-  background: none;
-  font-family: inherit;
-  font-size: inherit;
-  color: inherit;
-}
-
 button:focus-visible,
 a:focus-visible,
 [role="button"]:focus-visible,
@@ -383,23 +403,11 @@ a:focus-visible,
   inherits: false;
 }
 
-input,
-select,
-textarea {
-  font-family: inherit;
-  font-size: var(--control-font-size, 1em);
-}
-
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
-}
-
-a {
-  color: var(--color-accent);
-  text-decoration: none;
 }
 
 /* Scrollbar styling */

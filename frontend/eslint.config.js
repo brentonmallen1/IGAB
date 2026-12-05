@@ -235,7 +235,7 @@ const RESTRICTED_SYNTAX = [
 ]
 
 export default defineConfig([
-  globalIgnores(['dist']),
+  globalIgnores(['dist', 'storybook-static']),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [
@@ -296,6 +296,12 @@ export default defineConfig([
       'src/components/transactions/TransactionTable/TransactionTable.tsx',
     ],
     rules: { 'no-restricted-syntax': ['error', NO_BARE_PARSE_FLOAT, NO_UTC_DATE_SLICE] },
+  },
+  {
+    // Storybook's preview is configuration that happens to hold a component
+    // (the theme frame); it is never hot-swapped as an app module.
+    files: ['.storybook/**/*.{ts,tsx}'],
+    rules: { 'react-refresh/only-export-components': 'off' },
   },
   {
     // Tests stub the viewport to state a case; that is the point of them.
