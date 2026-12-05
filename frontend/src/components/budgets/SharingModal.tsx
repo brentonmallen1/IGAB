@@ -13,7 +13,7 @@ import { apiErrorMessage } from '../../api/client'
 import { confirmAsync } from '../../stores/confirmStore'
 import { Dialog } from '../common/Dialog/Dialog'
 import './SharingModal.css'
-import { Button } from '../ui'
+import { Button, Select } from '../ui'
 
 /**
  * Budget membership management, opened from the budget card's menu.
@@ -125,7 +125,7 @@ export function SharingModal({
           ) : (
             <form className="dialog-form sharing-modal__add" onSubmit={handleAdd}>
               <div className="sharing-modal__add-row">
-                <select
+                <Select
                   value={selectedUserId}
                   onChange={(e) => {
                     setSelectedUserId(e.target.value)
@@ -139,7 +139,7 @@ export function SharingModal({
                       {u.display_name ? `${u.display_name} (${u.email})` : u.email}
                     </option>
                   ))}
-                </select>
+                </Select>
                 <Button type="submit" variant="primary" disabled={addMember.isPending}>
                   <UserPlus size={13} aria-hidden="true" />
                   {addMember.isPending ? 'Sharing…' : 'Share'}

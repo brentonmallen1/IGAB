@@ -4,7 +4,7 @@ import { useCreateAsset, useDeleteAsset, useUpdateAsset, type Asset } from '../.
 import { confirmAsync } from '../../stores/confirmStore'
 import { parseAmountInput } from '../../utils/money'
 import { Dialog } from '../common/Dialog/Dialog'
-import { Button } from '../ui'
+import { Button, Field, Input, Select } from '../ui'
 
 const TYPES = [
   { value: 'property', label: 'Property' },
@@ -106,25 +106,22 @@ export function AssetSettingsModal({ budgetId, asset, onClose, onDeleted }: Prop
       }
     >
       <form id={FORM_ID} className="dialog-form" onSubmit={handleSubmit}>
-        <label className="dialog-form__field">
-          <span>Name</span>
-          <input value={name} onChange={(e) => setName(e.target.value)} autoFocus={!asset} />
-        </label>
-        <label className="dialog-form__field">
-          <span>Kind</span>
-          <select value={assetType ?? 'other'} onChange={(e) => setAssetType(e.target.value)}>
+        <Field label="Name">
+          <Input value={name} onChange={(e) => setName(e.target.value)} autoFocus={!asset} />
+        </Field>
+        <Field label="Kind">
+          <Select value={assetType ?? 'other'} onChange={(e) => setAssetType(e.target.value)}>
             {TYPES.map((t) => (
               <option key={t.value} value={t.value}>
                 {t.label}
               </option>
             ))}
-          </select>
-        </label>
+          </Select>
+        </Field>
         {!asset && (
           <>
-            <label className="dialog-form__field">
-              <span>What is it worth?</span>
-              <input
+            <Field label="What is it worth?">
+              <Input
                 type="number"
                 min="0"
                 step="0.01"
@@ -133,11 +130,10 @@ export function AssetSettingsModal({ budgetId, asset, onClose, onDeleted }: Prop
                 onChange={(e) => setValue(e.target.value)}
                 placeholder="Optional — you can add this later"
               />
-            </label>
-            <label className="dialog-form__field">
-              <span>As of (optional — defaults to today)</span>
-              <input type="date" value={asOf} onChange={(e) => setAsOf(e.target.value)} />
-            </label>
+            </Field>
+            <Field label="As of (optional — defaults to today)">
+              <Input type="date" value={asOf} onChange={(e) => setAsOf(e.target.value)} />
+            </Field>
           </>
         )}
       </form>

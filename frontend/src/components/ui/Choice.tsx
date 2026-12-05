@@ -1,6 +1,11 @@
 import { Check, Minus } from 'lucide-react'
-import { Checkbox as RadixCheckbox, Switch as RadixSwitch, ToggleGroup } from 'radix-ui'
-import { forwardRef, type ComponentPropsWithoutRef, type ReactNode } from 'react'
+import {
+  Checkbox as RadixCheckbox,
+  RadioGroup as RadixRadioGroup,
+  Switch as RadixSwitch,
+  ToggleGroup,
+} from 'radix-ui'
+import { forwardRef, useId, type ComponentPropsWithoutRef, type ReactNode } from 'react'
 import { cn } from './cn'
 import { useField } from './fieldContext'
 
@@ -50,6 +55,152 @@ export const Checkbox = forwardRef<
   )
 })
 
+export interface CheckboxFieldProps {
+  label: ReactNode
+  /** Under the label, in the muted size. Read as the box's description. */
+  hint?: ReactNode
+  checked: boolean
+  onCheckedChange: (checked: boolean) => void
+  disabled?: boolean
+  className?: string
+}
+
+/**
+ * A box and the sentence it answers, the box on the sentence's first line.
+ * Clicking the words ticks it. A form's yes/no question ("Back up first"),
+ * or one of several picks in a list.
+ *
+ * The old dialog checkbox was a native box inside a <label>, centred on the
+ * words, so beside a wrapped paragraph it floated at the middle; a modifier
+ * class fixed that in some dialogs and not others.
+ */
+export function CheckboxField({
+  label,
+  hint,
+  checked,
+  onCheckedChange,
+  disabled,
+  className,
+}: CheckboxFieldProps) {
+  const id = useId()
+  return (
+    <div className={cn('flex items-start gap-sm', className)}>
+      <Checkbox
+        id={id}
+        checked={checked}
+        disabled={disabled}
+        onCheckedChange={(c) => onCheckedChange(c === true)}
+        aria-describedby={hint ? `${id}-hint` : undefined}
+        // The box is 16px against a 20px first line: 2px down centres it there.
+        className="mt-[2px]"
+      />
+      <div className="flex min-w-0 flex-col gap-2xs">
+        <label
+          htmlFor={id}
+          className={cn(
+            'cursor-pointer text-sm text-fg',
+            disabled && 'cursor-not-allowed opacity-50'
+          )}
+        >
+          {label}
+        </label>
+        {hint && (
+          <p id={`${id}-hint`} className="m-0 text-xs text-fg-muted">
+            {hint}
+          </p>
+        )}
+      </div>
+    </div>
+  )
+}
+
+export interface RadioOption<T extends string> {
+  value: T
+  label: ReactNode
+  hint?: ReactNode
+  /** Under the option's words, outside its label: what this choice needs
+   *  next (a picker), shown by the caller only while it is chosen. */
+  detail?: ReactNode
+  disabled?: boolean
+}
+
+export interface RadioGroupProps<T extends string> {
+  /** The question, shown above the options like a field's label. */
+  label: ReactNode
+  value: T
+  onValueChange: (value: T) => void
+  options: RadioOption<T>[]
+  className?: string
+}
+
+/**
+ * One of a few, each with room to explain itself: the options are sentences,
+ * not segment labels. Arrow keys move the choice, as in any radio group.
+ * For two to five short words, all visible, use SegmentedControl.
+ */
+export function RadioGroup<T extends string>({
+  label,
+  value,
+  onValueChange,
+  options,
+  className,
+}: RadioGroupProps<T>) {
+  const id = useId()
+  return (
+    <div className={cn('flex flex-col gap-sm', className)}>
+      <span id={`${id}-label`} className="text-sm font-medium text-fg">
+        {label}
+      </span>
+      <RadixRadioGroup.Root
+        value={value}
+        onValueChange={(v) => onValueChange(v as T)}
+        aria-labelledby={`${id}-label`}
+        className="flex flex-col gap-sm"
+      >
+        {options.map((o) => {
+          const itemId = `${id}-${o.value}`
+          return (
+            <div key={o.value} className="flex items-start gap-sm">
+              <RadixRadioGroup.Item
+                id={itemId}
+                value={o.value}
+                disabled={o.disabled}
+                aria-describedby={o.hint ? `${itemId}-hint` : undefined}
+                className={cn(
+                  'mt-[2px] inline-flex size-md shrink-0 cursor-pointer items-center justify-center',
+                  'rounded-full border border-input-border bg-input',
+                  'data-[state=checked]:border-accent',
+                  'disabled:cursor-not-allowed disabled:opacity-50',
+                  'tap-expand'
+                )}
+              >
+                <RadixRadioGroup.Indicator className="block size-sm rounded-full bg-accent" />
+              </RadixRadioGroup.Item>
+              <div className="flex min-w-0 flex-col gap-2xs">
+                <label
+                  htmlFor={itemId}
+                  className={cn(
+                    'cursor-pointer text-sm text-fg',
+                    o.disabled && 'cursor-not-allowed opacity-50'
+                  )}
+                >
+                  {o.label}
+                </label>
+                {o.hint && (
+                  <p id={`${itemId}-hint`} className="m-0 text-xs text-fg-muted">
+                    {o.hint}
+                  </p>
+                )}
+                {o.detail && <div className="mt-xs">{o.detail}</div>}
+              </div>
+            </div>
+          )
+        })}
+      </RadixRadioGroup.Root>
+    </div>
+  )
+}
+
 /** Off: the field's own track (--input-border is held to 3:1 against it).
  *  On: the accent, knob inverted. The settings switch, kept. */
 export const Switch = forwardRef<
@@ -98,6 +249,9 @@ export interface SegmentedControlProps<T extends string> {
   /** What the group chooses, for a screen reader ("Chart period"). */
   label: string
   size?: 'sm' | 'md'
+  /** The whole width, segments shared equally — two sentence-long modes
+   *  in a dialog, where a fit-to-content track left a ragged gap. */
+  fill?: boolean
   className?: string
 }
 
@@ -112,6 +266,7 @@ export function SegmentedControl<T extends string>({
   options,
   label,
   size = 'md',
+  fill = false,
   className,
 }: SegmentedControlProps<T>) {
   return (
@@ -123,7 +278,8 @@ export function SegmentedControl<T extends string>({
       }}
       aria-label={label}
       className={cn(
-        'inline-flex w-fit shrink-0 items-center gap-2xs rounded-md border border-edge-strong bg-sunken p-2xs',
+        'inline-flex shrink-0 items-center gap-2xs rounded-md border border-edge-strong bg-sunken p-2xs',
+        fill ? 'flex w-full' : 'w-fit',
         className
       )}
     >
@@ -139,6 +295,7 @@ export function SegmentedControl<T extends string>({
             'data-[state=on]:shadow-raised',
             '[&_svg]:size-icon',
             size === 'sm' ? 'h-control-sm px-sm text-xs' : 'h-control px-md text-sm',
+            fill && 'min-w-0 flex-1',
             'phone:min-h-tap'
           )}
         >

@@ -19,7 +19,7 @@ import {
   type BudgetsLine,
 } from './budgetAccess'
 import './UsersPanel.css'
-import { Button, Field, Input } from '../../ui'
+import { Button, Checkbox, Field, Input } from '../../ui'
 
 /**
  * Admin-only household user administration: create accounts, rename (every
@@ -263,10 +263,9 @@ export function UsersPanel() {
             <legend className="users-panel__can-use-legend">Can use</legend>
             {owned.map((b) => (
               <label key={b.id} className="users-panel__check">
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={canUse.includes(b.id)}
-                  onChange={() => toggleNewBudget(b.id)}
+                  onCheckedChange={() => toggleNewBudget(b.id)}
                 />
                 {b.name}
               </label>
@@ -397,9 +396,8 @@ function RenameDialog({
           What <strong>{user.email}</strong> is called. The assistant uses this name for them, and
           treats envelopes and groups with their first name in the title as theirs.
         </p>
-        <label className="dialog-form__field">
-          <span>Display name</span>
-          <input
+        <Field label="Display name">
+          <Input
             type="text"
             placeholder="Leave empty to go by the email"
             value={name}
@@ -408,7 +406,7 @@ function RenameDialog({
             autoFocus
             autoComplete="off"
           />
-        </label>
+        </Field>
       </form>
     </Dialog>
   )
@@ -464,9 +462,8 @@ function ResetPasswordDialog({
           Set a new password for <strong>{userLabel(user)}</strong>. Tell them out-of-band; they can
           change it themselves afterwards in Settings → Account.
         </p>
-        <label className="dialog-form__field">
-          <span>New password</span>
-          <input
+        <Field label="New password">
+          <Input
             type="password"
             placeholder="At least 8 characters"
             value={password}
@@ -478,7 +475,7 @@ function ResetPasswordDialog({
             autoFocus
             autoComplete="new-password"
           />
-        </label>
+        </Field>
       </form>
     </Dialog>
   )

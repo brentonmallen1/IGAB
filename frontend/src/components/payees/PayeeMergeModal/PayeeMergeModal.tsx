@@ -16,7 +16,7 @@ import { PatternCandidates, PatternMatchPreview } from '../PatternSuggest/Patter
 import { patternCandidates } from '../PatternSuggest/patternCandidates'
 import { usePatternSuggestion } from '../PatternSuggest/usePatternSuggestion'
 import { Dialog } from '../../common/Dialog/Dialog'
-import { Banner, Button } from '../../ui'
+import { Banner, Button, CheckboxField, Input, RadioGroup } from '../../ui'
 import './PayeeMergeModal.css'
 import { choosablePayees } from '../../../utils/payees'
 
@@ -351,17 +351,12 @@ export function PayeeMergeModal({ payees, allPayees, onConfirm, onCancel, isPend
 
         <div className="pmerge-divider" />
 
-        <label className="dialog-form__field dialog-form__field--inline">
-          <input
-            type="checkbox"
-            checked={addToMappingSamples}
-            onChange={(e) => setAddToMappingSamples(e.target.checked)}
-          />
-          <span>Add absorbed names to fuzzy match list</span>
-        </label>
-        <p className="dialog-form__hint">
-          Future imports with these names will automatically match the surviving payee.
-        </p>
+        <CheckboxField
+          label="Add absorbed names to fuzzy match list"
+          hint="Future imports with these names will automatically match the surviving payee."
+          checked={addToMappingSamples}
+          onCheckedChange={setAddToMappingSamples}
+        />
 
         {addToMappingSamples && (
           <div className="pmerge-preview scroll-list">
@@ -382,68 +377,37 @@ export function PayeeMergeModal({ payees, allPayees, onConfirm, onCancel, isPend
               <strong>{effectiveTarget?.name}</strong> already has a pattern:{' '}
               <code className="pmerge-existing-pattern">{existingPattern}</code>
             </p>
-            <div
-              className="pmerge-pattern-actions"
-              role="radiogroup"
-              aria-label="Pattern reconciliation"
-            >
-              <label className="pmerge-pattern-action">
-                <input
-                  type="radio"
-                  name="pattern-action"
-                  checked={patternAction === 'keep'}
-                  onChange={() => choosePatternAction('keep')}
-                />
-                <span>Keep</span>
-              </label>
-              <label
-                className={`pmerge-pattern-action ${!existingPatternValid ? 'pmerge-pattern-action--disabled' : ''}`}
-              >
-                <input
-                  type="radio"
-                  name="pattern-action"
-                  checked={patternAction === 'extend'}
-                  onChange={() => choosePatternAction('extend')}
-                  disabled={!existingPatternValid}
-                />
-                <span>Extend</span>
-              </label>
-              <label className="pmerge-pattern-action">
-                <input
-                  type="radio"
-                  name="pattern-action"
-                  checked={patternAction === 'replace'}
-                  onChange={() => choosePatternAction('replace')}
-                />
-                <span>Replace</span>
-              </label>
-            </div>
-            {!existingPatternValid && (
-              <p className="dialog-form__hint">
-                The stored pattern isn't a valid regex, so it can't be extended — keep it or replace
-                it.
-              </p>
-            )}
-            {patternAction === 'extend' && (
-              <p className="dialog-form__hint">
-                The new pattern is combined with the existing one — names matching either will map
-                to the surviving payee.
-              </p>
-            )}
+            <RadioGroup
+              label="With the existing pattern"
+              value={patternAction}
+              onValueChange={choosePatternAction}
+              options={[
+                { value: 'keep', label: 'Keep it' },
+                {
+                  value: 'extend',
+                  label: 'Extend it',
+                  hint: existingPatternValid
+                    ? 'The new pattern is combined with the existing one — names matching either will map to the surviving payee.'
+                    : 'The stored pattern isn’t a valid regex, so it can’t be extended — keep it or replace it.',
+                  disabled: !existingPatternValid,
+                },
+                { value: 'replace', label: 'Replace it' },
+              ]}
+            />
           </>
         ) : (
           <>
-            <label className="dialog-form__field dialog-form__field--inline">
-              <input type="checkbox" checked={usePattern} onChange={togglePattern} />
-              <span className="pmerge-checkbox-row__text">
-                <Regex size={13} aria-hidden />
-                Set a match pattern (regex)
-              </span>
-            </label>
-            <p className="dialog-form__hint">
-              Incoming transactions whose payee matches this pattern map to the surviving payee —
-              useful when banks append random codes. Case-insensitive.
-            </p>
+            <CheckboxField
+              label={
+                <span className="pmerge-checkbox-row__text">
+                  <Regex size={13} aria-hidden />
+                  Set a match pattern (regex)
+                </span>
+              }
+              hint="Incoming transactions whose payee matches this pattern map to the surviving payee — useful when banks append random codes. Case-insensitive."
+              checked={usePattern}
+              onCheckedChange={togglePattern}
+            />
           </>
         )}
 
@@ -451,7 +415,7 @@ export function PayeeMergeModal({ payees, allPayees, onConfirm, onCancel, isPend
           <div className="pmerge-pattern">
             {patternEditing && (
               <div className="pmerge-pattern__input-row">
-                <input
+                <Input
                   className="pmerge-pattern__input"
                   type="text"
                   value={pattern}

@@ -12,7 +12,7 @@ import { WaitingReceiptsNote } from './WaitingReceiptsNote'
 import { useFormatters } from '../../hooks/useFormatters'
 import { HELD_FOR_REVIEW, useFinishReconcile } from './useFinishReconcile'
 import './ReconcileModal.css'
-import { Button } from '../ui'
+import { Button, Field, Input } from '../ui'
 
 interface Props {
   accountId: string
@@ -142,10 +142,12 @@ export function ReconcileModal({ accountId, accountName, onReviewDuplicates }: P
 
         <form className="dialog-form reconcile-modal__form" onSubmit={handleContinue}>
           {showInput && (
-            <div className="dialog-form__field reconcile-modal__field">
-              <label htmlFor="reconcile-balance-input">What does your bank say?</label>
-              <input
-                id="reconcile-balance-input"
+            <Field
+              label="What does your bank say?"
+              error={error}
+              className="reconcile-modal__field"
+            >
+              <Input
                 ref={inputRef}
                 type="text"
                 inputMode="decimal"
@@ -157,8 +159,7 @@ export function ReconcileModal({ accountId, accountName, onReviewDuplicates }: P
                   setError(null)
                 }}
               />
-              {error && <p className="dialog-form__error">{error}</p>}
-            </div>
+            </Field>
           )}
 
           {finishError && !showInput && (

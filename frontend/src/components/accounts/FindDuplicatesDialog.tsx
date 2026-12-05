@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Dialog } from '../common/Dialog/Dialog'
 import { LOOKBACK_CHOICES, type DuplicateScanScope } from './duplicateScan'
-import { Button } from '../ui'
+import { Button, CheckboxField, Field, Select } from '../ui'
 
 interface Props {
   accountName: string
@@ -55,10 +55,8 @@ export function FindDuplicatesDialog({ accountName, initial, onScan, onClose, is
           Looks in {accountName} for pairs with the same amount a few days apart, and lists them for
           you to merge or keep separate. Pairs you have already answered are not asked again.
         </p>
-        <div className="dialog-form__field">
-          <label htmlFor="find-duplicates-lookback">How far back</label>
-          <select
-            id="find-duplicates-lookback"
+        <Field label="How far back">
+          <Select
             value={lookbackDays === null ? 'all' : String(lookbackDays)}
             onChange={(e) =>
               setLookbackDays(e.target.value === 'all' ? null : Number(e.target.value))
@@ -69,16 +67,13 @@ export function FindDuplicatesDialog({ accountName, initial, onScan, onClose, is
                 {c.label}
               </option>
             ))}
-          </select>
-        </div>
-        <label className="dialog-form__field dialog-form__field--inline">
-          <input
-            type="checkbox"
-            checked={includeReconciled}
-            onChange={(e) => setIncludeReconciled(e.target.checked)}
-          />
-          <span>Include reconciled transactions</span>
-        </label>
+          </Select>
+        </Field>
+        <CheckboxField
+          label="Include reconciled transactions"
+          checked={includeReconciled}
+          onCheckedChange={(checked) => setIncludeReconciled(checked)}
+        />
         <p className="dialog-form__hint">
           {includeReconciled
             ? 'A reconciled transaction is only ever paired with one that is not — two reconciled ones cannot be merged.'

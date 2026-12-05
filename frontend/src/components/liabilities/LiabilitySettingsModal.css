@@ -12,66 +12,19 @@
   margin-bottom: var(--spacing-sm);
 }
 
-/* A checkbox beside a title and a line of explanation, so it aligns to the
-   title rather than the middle of the pair. Two classes, to outrank the
-   inline field's centring whichever stylesheet loads first. */
-.dialog-form__field--inline.liability-modal__promo-toggle {
-  align-items: flex-start;
+/* The promotional-financing box: space above it, as the start of its own
+   part of the form. Its deferred-interest box sits at the foot of the row it
+   shares with the end date. */
+.liability-modal__promo-toggle {
   margin-top: var(--spacing-sm);
 }
 
-.liability-modal__promo-toggle input {
-  margin-top: 3px;
-}
-
-.liability-modal__promo-toggle span {
-  display: flex;
-  flex-direction: column;
-}
-
-.liability-modal__promo-toggle strong {
-  font-size: var(--font-size-sm);
-  color: var(--text-primary);
-  font-weight: var(--font-weight-semibold);
-}
-
-.liability-modal__promo-toggle small {
-  font-size: var(--font-size-xs);
-  color: var(--text-muted);
-}
-
-.dialog-form__field--inline.liability-modal__promo-toggle--sub {
-  margin-top: 0;
+.liability-modal__promo-toggle--sub {
   align-self: end;
 }
 
 /* A minimum payment is a rule, not only a number: two modes, and the second
    reveals what it needs. */
-.liability-modal__segmented {
-  display: flex;
-  gap: 2px;
-  padding: 2px;
-  background: var(--bg-tertiary);
-  border-radius: var(--border-radius-sm);
-}
-
-.liability-modal__segmented button {
-  flex: 1;
-  padding: var(--spacing-xs) var(--spacing-sm);
-  border: none;
-  border-radius: calc(var(--border-radius-sm) - 1px);
-  background: transparent;
-  color: var(--text-secondary);
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.liability-modal__segmented button.is-selected {
-  background: var(--bg-primary);
-  color: var(--text-primary);
-  font-weight: 500;
-}
-
 .liability-modal__rule {
   display: grid;
   grid-template-columns: 1fr 1fr;

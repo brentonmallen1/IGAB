@@ -14,7 +14,7 @@ import { AmountInput } from '../common/AmountInput/AmountInput'
 import { Dialog } from '../common/Dialog/Dialog'
 import './CardPaymentModal.css'
 import { cardCoverage } from '../../utils/cardCoverage'
-import { Button } from '../ui'
+import { Button, Field, Select } from '../ui'
 
 interface Props {
   budgetId: string
@@ -182,26 +182,24 @@ export function CardPaymentModal({ budgetId, accountId, onClose }: Props) {
       }
     >
       <form id="card-payment-form" className="dialog-form" onSubmit={handleSubmit}>
-        <label className="dialog-form__field">
-          <span>From</span>
-          <select value={supplyId} onChange={(e) => setSupplyId(e.target.value)}>
+        <Field label="From">
+          <Select value={supplyId} onChange={(e) => setSupplyId(e.target.value)}>
             {supplyAccounts.map((a) => (
               <option key={a.id} value={a.id}>
                 {a.name} — {formatMoney(a.balance)}
               </option>
             ))}
-          </select>
-        </label>
+          </Select>
+        </Field>
 
-        <label className="dialog-form__field">
-          <span>Amount</span>
+        <Field label="Amount">
           <AmountInput
             value={amount}
             onValueChange={setAmount}
             className="card-payment__amount"
             autoFocus
           />
-        </label>
+        </Field>
 
         {presets.length > 0 && (
           <div className="card-payment__presets" role="group" aria-label="Suggested amounts">
@@ -219,15 +217,14 @@ export function CardPaymentModal({ budgetId, accountId, onClose }: Props) {
         )}
 
         {isLoan && (
-          <label className="dialog-form__field">
-            <span>Extra to principal (optional)</span>
+          <Field label="Extra to principal (optional)">
             <AmountInput
               value={extra}
               onValueChange={setExtra}
               className="card-payment__amount"
               placeholder="0"
             />
-          </label>
+          </Field>
         )}
 
         {isLoan ? (

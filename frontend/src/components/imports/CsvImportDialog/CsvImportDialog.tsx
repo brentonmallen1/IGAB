@@ -22,7 +22,7 @@ import {
   rowTag,
 } from '../../../utils/csvImportOutcome'
 import './CsvImportDialog.css'
-import { Button } from '../../ui'
+import { Button, Field, Select } from '../../ui'
 
 /** The fields a column can be mapped to, in the order they are asked about. */
 const FIELDS: { key: CsvField; label: string; hint?: string }[] = [
@@ -206,10 +206,16 @@ export function CsvImportDialog({ budgetId, accountId, accountName, onClose }: P
           <div className="dialog-form csv-import__mapping-form">
             <div className="csv-import__mapping">
               {FIELDS.map((f) => (
-                <label key={f.key} className="dialog-form__field">
-                  <span>{f.label}</span>
-                  {f.hint && <small className="dialog-form__hint">{f.hint}</small>}
-                  <select
+                <Field
+                  key={f.key}
+                  label={
+                    <>
+                      <span>{f.label}</span>
+                      {f.hint && <small className="dialog-form__hint">{f.hint}</small>}
+                    </>
+                  }
+                >
+                  <Select
                     value={mapping[f.key] ?? ''}
                     onChange={(e) => setColumn(f.key, e.target.value)}
                   >
@@ -219,8 +225,8 @@ export function CsvImportDialog({ budgetId, accountId, accountName, onClose }: P
                         {h}
                       </option>
                     ))}
-                  </select>
-                </label>
+                  </Select>
+                </Field>
               ))}
             </div>
           </div>

@@ -380,7 +380,8 @@ describe('UsersPanel reset-password dialog', () => {
     await openReset()
     const input = screen.getByLabelText('New password')
     expect(input.closest('form')).toHaveClass('dialog-form')
-    expect(input.closest('label')).toHaveClass('dialog-form__field')
+    // Named by a visible <label> (the shared Field), not a placeholder.
+    expect(screen.getByText('New password').tagName).toBe('LABEL')
     expect(screen.getByRole('button', { name: 'Set password' })).toHaveAttribute(
       'data-variant',
       'primary'

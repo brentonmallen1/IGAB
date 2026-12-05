@@ -127,22 +127,10 @@
   font-size: var(--font-size-xs);
 }
 
-/* A compact per-row control, smaller than a form field on purpose: the list
-   is read down a column of them. Its own height, so DialogForm.css's
-   one-line field height does not apply. */
+/* A compact per-row control: the small Select, since the list is read down
+   a column of them. */
 .view-editor__select {
   width: 100%;
-  height: auto;
-  padding: 3px 6px;
-  border: 1px solid var(--input-border, var(--border-color));
-  border-radius: var(--border-radius-sm);
-  background: var(--input-bg);
-  color: var(--text-primary);
-  font-size: var(--font-size-xs);
-}
-
-.view-editor__select:disabled {
-  opacity: 0.5;
 }
 
 .view-editor__hide {
@@ -157,31 +145,12 @@
 
 /* Whether the view drops what it hasn't placed. Sits above the groups because
    it changes what the rest of the dialog means. */
+/* The view-wide choice, boxed so it reads apart from the per-category rows. */
 .view-editor__toggle {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--spacing-xs);
   padding: var(--spacing-xs) var(--spacing-sm);
   border: 1px solid var(--border-color);
   border-radius: var(--border-radius-sm);
   background: var(--bg-secondary);
-  color: var(--text-primary);
-  font-size: var(--font-size-sm);
-  cursor: pointer;
-}
-
-.view-editor__toggle input {
-  margin-top: 2px;
-  accent-color: var(--color-accent);
-  cursor: pointer;
-}
-
-.view-editor__toggle-hint {
-  display: block;
-  margin-top: 2px;
-  color: var(--text-muted);
-  font-size: var(--font-size-xs);
-  line-height: 1.4;
 }
 
 /* The group name, editable where it is shown. Borderless until focused so the

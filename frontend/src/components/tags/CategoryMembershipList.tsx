@@ -12,6 +12,7 @@ import {
   toggleChecked,
   type MembershipDraft,
 } from './membershipList'
+import { Checkbox, Field, Input, Select } from '../ui'
 import './CategoryMembershipList.css'
 
 interface Props {
@@ -57,17 +58,15 @@ export function CategoryMembershipList({
 
   return (
     <div className={`membership-list${fillsSheet ? ' membership-list--fill' : ''}`}>
-      <label className="dialog-form__field membership-list__filter" htmlFor={`${base}-filter`}>
-        Filter
-        <input
-          id={`${base}-filter`}
+      <Field label="Filter" className="membership-list__filter">
+        <Input
           type="search"
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
           placeholder="Category or group"
           autoComplete="off"
         />
-      </label>
+      </Field>
       {savingsTag && (
         <p className="dialog-form__hint">
           Each checked envelope counts as saved while it’s in the budget, or when it leaves the
@@ -100,12 +99,11 @@ export function CategoryMembershipList({
                         className={`membership-list__choice${implied ? ' membership-list__choice--implied' : ''}`}
                         htmlFor={id}
                       >
-                        <input
+                        <Checkbox
                           id={id}
-                          type="checkbox"
                           checked={checked}
                           disabled={implied}
-                          onChange={() => {
+                          onCheckedChange={() => {
                             if (!implied) onChange(toggleChecked(draft, row.id))
                           }}
                         />
@@ -161,8 +159,9 @@ function ModeSelect({
   const known = servedDefault(draft, row)
   const value = draftMode(draft, row) ?? ''
   return (
-    <select
+    <Select
       id={id}
+      size="sm"
       className="membership-list__mode"
       aria-label={`${row.name} counts as saved`}
       value={value}
@@ -174,6 +173,6 @@ function ModeSelect({
           {o.short}
         </option>
       ))}
-    </select>
+    </Select>
   )
 }

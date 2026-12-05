@@ -1,6 +1,5 @@
-import { useId } from 'react'
 import { HelpCircle } from 'lucide-react'
-import './AccountSettingsModal.css'
+import { Field, IconButton, Select } from '../ui'
 
 interface Props {
   value: string
@@ -10,33 +9,30 @@ interface Props {
 }
 
 /** The account-type select with its "what do these mean?" button, for the New
- *  Account and Account Settings forms. The label is a `<label htmlFor>` rather
- *  than a wrapper so the help button is not part of the select's name. What a
- *  type change resets is the caller's: a new account takes the type's
- *  on-budget default, an existing one keeps its own. */
+ *  Account and Account Settings forms. The button is the Field's action, so
+ *  it is not part of the select's name. What a type change resets is the
+ *  caller's: a new account takes the type's on-budget default, an existing
+ *  one keeps its own. */
 export function AccountTypeField({ value, options, onChange, onHelp }: Props) {
-  const id = useId()
   return (
-    <div className="dialog-form__field">
-      <span>
-        <label htmlFor={id}>Type</label>
-        <button
-          type="button"
-          className="acct-modal__type-help"
+    <Field
+      label="Type"
+      action={
+        <IconButton
+          size="sm"
+          label="What do account types mean?"
+          icon={<HelpCircle />}
           onClick={onHelp}
-          aria-label="What do account types mean?"
-          title="What do account types mean?"
-        >
-          <HelpCircle size={12} />
-        </button>
-      </span>
-      <select id={id} value={value} onChange={(e) => onChange(e.target.value)}>
+        />
+      }
+    >
+      <Select value={value} onChange={(e) => onChange(e.target.value)}>
         {options.map((t) => (
           <option key={t.key} value={t.key}>
             {t.label}
           </option>
         ))}
-      </select>
-    </div>
+      </Select>
+    </Field>
   )
 }

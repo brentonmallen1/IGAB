@@ -11,7 +11,7 @@ import {
   transferTargets,
 } from '../transferConversion'
 import './MakeTransferDialog.css'
-import { Button } from '../../ui'
+import { Button, Field, RadioGroup, Select } from '../../ui'
 
 /**
  * Turn one register row into a transfer, without opening the editor.
@@ -112,9 +112,8 @@ export function MakeTransferDialog({
           {transaction.memo ? ` · ${transaction.memo}` : ''}
         </p>
 
-        <label className="dialog-form__field">
-          <span>{transaction.amount < 0 ? 'Money went to' : 'Money came from'}</span>
-          <select
+        <Field label={transaction.amount < 0 ? 'Money went to' : 'Money came from'}>
+          <Select
             autoFocus
             value={accountId}
             onChange={(e) => {
@@ -122,7 +121,6 @@ export function MakeTransferDialog({
               setPartnerChoice(null)
               setError(null)
             }}
-            aria-label="Transfer account"
           >
             <option value="">Select account…</option>
             {targets.map((a) => (
@@ -130,46 +128,33 @@ export function MakeTransferDialog({
                 {a.name}
               </option>
             ))}
-          </select>
-        </label>
+          </Select>
+        </Field>
 
         {/* More than one row over there could be this transfer's other half.
             Guessing would either link the wrong money or write a duplicate,
             so the answer is the user's. */}
         {candidates.length > 0 && (
-          <div className="dialog-form__field">
-            <span>Which transaction in {target?.name} is the other side?</span>
-            {candidates.map((c) => (
-              <label key={c.id} className="dialog-form__field--inline">
-                <input
-                  type="radio"
-                  name="make-transfer-partner"
-                  checked={partnerChoice === c.id}
-                  onChange={() => {
-                    setPartnerChoice(c.id)
-                    setError(null)
-                  }}
-                />
-                <span>
-                  {c.date} · {formatMoney(c.amount)}
-                  {c.memo ? ` · ${c.memo}` : ''}
-                  {c.cleared === 'reconciled' ? ' · reconciled' : ''}
-                </span>
-              </label>
-            ))}
-            <label className="dialog-form__field--inline">
-              <input
-                type="radio"
-                name="make-transfer-partner"
-                checked={partnerChoice === CREATE_NEW_PARTNER}
-                onChange={() => {
-                  setPartnerChoice(CREATE_NEW_PARTNER)
-                  setError(null)
-                }}
-              />
-              <span>None of these — add the matching transaction to {target?.name}</span>
-            </label>
-          </div>
+          <RadioGroup
+            label={`Which transaction in ${target?.name} is the other side?`}
+            value={partnerChoice ?? ''}
+            onValueChange={(v) => {
+              setPartnerChoice(v)
+              setError(null)
+            }}
+            options={[
+              ...candidates.map((c) => ({
+                value: c.id,
+                label: `${c.date} · ${formatMoney(c.amount)}${c.memo ? ` · ${c.memo}` : ''}${
+                  c.cleared === 'reconciled' ? ' · reconciled' : ''
+                }`,
+              })),
+              {
+                value: CREATE_NEW_PARTNER,
+                label: `None of these — add the matching transaction to ${target?.name}`,
+              },
+            ]}
+          />
         )}
       </div>
     </Dialog>

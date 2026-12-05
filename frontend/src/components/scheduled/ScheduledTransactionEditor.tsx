@@ -18,7 +18,7 @@ import { Dialog } from '../common/Dialog/Dialog'
 import { GroupedCategoryOptions } from '../common/GroupedCategoryOptions/GroupedCategoryOptions'
 import { confirmAsync } from '../../stores/confirmStore'
 import { apiErrorMessage } from '../../api/client'
-import { Button } from '../ui'
+import { Button, Field, Input, Select } from '../ui'
 
 /** The form lives in the scroll region; its submit button lives in the pinned
  *  footer, and `form=` is what joins them. */
@@ -194,32 +194,29 @@ export function ScheduledTransactionEditor({ budgetId, existing, initial, onClos
       }
     >
       <form id={FORM_ID} className="dialog-form" onSubmit={handleSubmit} noValidate>
-        <label className="dialog-form__field">
-          <span>Account</span>
-          <select value={accountId} onChange={(e) => setAccountId(e.target.value)}>
+        <Field label="Account">
+          <Select value={accountId} onChange={(e) => setAccountId(e.target.value)}>
             <option value="">Select account…</option>
             {accounts.map((a) => (
               <option key={a.id} value={a.id}>
                 {a.name}
               </option>
             ))}
-          </select>
-        </label>
+          </Select>
+        </Field>
 
         <div className="dialog-form__row">
-          <label className="dialog-form__field">
-            <span>Type</span>
-            <select
+          <Field label="Type">
+            <Select
               value={isOutflow ? 'out' : 'in'}
               onChange={(e) => setIsOutflow(e.target.value === 'out')}
             >
               <option value="out">Outflow</option>
               <option value="in">Inflow</option>
-            </select>
-          </label>
-          <label className="dialog-form__field">
-            <span>Amount</span>
-            <input
+            </Select>
+          </Field>
+          <Field label="Amount">
+            <Input
               type="number"
               inputMode="decimal"
               step="0.01"
@@ -227,30 +224,27 @@ export function ScheduledTransactionEditor({ budgetId, existing, initial, onClos
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
             />
-          </label>
+          </Field>
         </div>
 
         <div className="dialog-form__row">
-          <label className="dialog-form__field">
-            <span>Frequency</span>
-            <select value={frequency} onChange={(e) => setFrequency(e.target.value)}>
+          <Field label="Frequency">
+            <Select value={frequency} onChange={(e) => setFrequency(e.target.value)}>
               {FREQUENCIES.map((f) => (
                 <option key={f.value} value={f.value}>
                   {f.label}
                 </option>
               ))}
-            </select>
-          </label>
-          <label className="dialog-form__field">
-            <span>{isOnce ? 'Date' : 'Start date'}</span>
-            <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
-          </label>
+            </Select>
+          </Field>
+          <Field label={isOnce ? 'Date' : 'Start date'}>
+            <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+          </Field>
         </div>
 
         {isTwiceMonthly && (
-          <label className="dialog-form__field">
-            <span>Second day of the month</span>
-            <input
+          <Field label="Second day of the month">
+            <Input
               type="number"
               inputMode="numeric"
               min="1"
@@ -260,24 +254,22 @@ export function ScheduledTransactionEditor({ budgetId, existing, initial, onClos
               onChange={(e) => setSecondDay(e.target.value)}
               placeholder="e.g. 15 — the first is the start date's day"
             />
-          </label>
+          </Field>
         )}
 
         {!isOnce && (
-          <label className="dialog-form__field">
-            <span>End date</span>
-            <input
+          <Field label="End date">
+            <Input
               type="date"
               value={endDate}
               min={startDate}
               onChange={(e) => setEndDate(e.target.value)}
             />
-          </label>
+          </Field>
         )}
 
-        <label className="dialog-form__field">
-          <span>Transfer to</span>
-          <select
+        <Field label="Transfer to">
+          <Select
             value={transferTo}
             onChange={(e) => {
               setTransferTo(e.target.value)
@@ -290,30 +282,27 @@ export function ScheduledTransactionEditor({ budgetId, existing, initial, onClos
                 {a.name}
               </option>
             ))}
-          </select>
-        </label>
+          </Select>
+        </Field>
 
-        <label className="dialog-form__field">
-          <span>Category</span>
-          <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+        <Field label="Category">
+          <Select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
             <option value="">No category</option>
             <GroupedCategoryOptions groups={groupedCategories} />
-          </select>
-        </label>
+          </Select>
+        </Field>
 
-        <label className="dialog-form__field">
-          <span>Memo</span>
-          <input
+        <Field label="Memo">
+          <Input
             type="text"
             value={memo}
             onChange={(e) => setMemo(e.target.value)}
             placeholder="Optional…"
           />
-        </label>
+        </Field>
 
-        <label className="dialog-form__field">
-          <span>Remind days before</span>
-          <input
+        <Field label="Remind days before">
+          <Input
             type="number"
             inputMode="numeric"
             min="0"
@@ -321,7 +310,7 @@ export function ScheduledTransactionEditor({ budgetId, existing, initial, onClos
             value={reminderDays}
             onChange={(e) => setReminderDays(e.target.value)}
           />
-        </label>
+        </Field>
       </form>
     </Dialog>
   )

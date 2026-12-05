@@ -3,6 +3,7 @@ import {
   COUNTS_TOWARD_EMERGENCY_FUND_NEEDS_SAVINGS,
 } from '../../constants/accountTypes'
 import { isTrackedAsset } from '../../utils/accountKinds'
+import { CheckboxField } from '../ui'
 
 interface Props {
   onBudget: boolean
@@ -27,24 +28,17 @@ export function CountsTowardEmergencyFundField({
   if (!isTrackedAsset({ on_budget: onBudget, classification: classification ?? null })) {
     return null
   }
-  // The hint sits outside the label, as Counts as savings' does, so the
-  // checkbox's accessible name stays "Counts toward emergency fund".
   return (
-    <div className="dialog-form__field">
-      <label className="dialog-form__field dialog-form__field--inline">
-        <input
-          type="checkbox"
-          checked={countsAsSavings && checked}
-          disabled={!countsAsSavings}
-          onChange={(e) => onChange(e.target.checked)}
-        />
-        <span>Counts toward emergency fund</span>
-      </label>
-      <p className="dialog-form__hint">
-        {countsAsSavings
+    <CheckboxField
+      label="Counts toward emergency fund"
+      hint={
+        countsAsSavings
           ? COUNTS_TOWARD_EMERGENCY_FUND_HELP
-          : COUNTS_TOWARD_EMERGENCY_FUND_NEEDS_SAVINGS}
-      </p>
-    </div>
+          : COUNTS_TOWARD_EMERGENCY_FUND_NEEDS_SAVINGS
+      }
+      checked={countsAsSavings && checked}
+      onCheckedChange={onChange}
+      disabled={!countsAsSavings}
+    />
   )
 }

@@ -115,10 +115,10 @@ describe('restoring a budget from a file', () => {
       'secondary'
     )
     expect(replaceBtn()).toHaveAttribute('data-variant', 'danger')
-    expect(screen.getByRole('checkbox').closest('label')).toHaveClass(
-      'dialog-form__field',
-      'dialog-form__field--inline'
-    )
+    // The shared CheckboxField: named by its sentence.
+    expect(
+      screen.getByRole('checkbox', { name: 'Save a snapshot of the current state first' })
+    ).toBeInTheDocument()
   })
 
   it('passes the typed name and the pre-snapshot choice through', async () => {

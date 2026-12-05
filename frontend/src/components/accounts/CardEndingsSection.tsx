@@ -10,7 +10,7 @@ import {
 } from '../../api/cardEndings'
 import { apiErrorMessage } from '../../api/client'
 import './CardEndingsSection.css'
-import { Button } from '../ui'
+import { Button, Input } from '../ui'
 
 const FOUR_DIGITS = /^\d{4}$/
 
@@ -150,7 +150,7 @@ function EndingEditor({
       }}
     >
       <div className="card-endings__inputs">
-        <input
+        <Input
           className="card-endings__last4"
           value={last4}
           onChange={(e) => {
@@ -163,7 +163,7 @@ function EndingEditor({
           autoComplete="off"
           autoFocus
         />
-        <input
+        <Input
           value={label}
           onChange={(e) => setLabel(e.target.value)}
           placeholder="Whose card, or Apple Pay (optional)"

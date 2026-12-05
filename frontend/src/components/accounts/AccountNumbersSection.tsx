@@ -5,7 +5,7 @@ import { useSimpleFINConfig } from '../../api/simplefin'
 import { fetchAccountSecrets, type AccountSecrets } from '../../api/accounts'
 import { apiErrorMessage } from '../../api/client'
 import type { Account } from '../../types'
-import { Button } from '../ui'
+import { Button, Input } from '../ui'
 
 interface Props {
   account: Account | undefined
@@ -105,14 +105,14 @@ export function AccountNumbersSection({ account, onSave }: Props) {
           aria-label="Edit account numbers"
           onKeyDown={onEditorKeyDown}
         >
-          <input
+          <Input
             value={routingNumber}
             onChange={(e) => setRoutingNumber(e.target.value)}
             placeholder="Routing number"
             aria-label="Routing number"
             autoComplete="off"
           />
-          <input
+          <Input
             value={accountNumber}
             onChange={(e) => setAccountNumber(e.target.value)}
             placeholder="Account number"

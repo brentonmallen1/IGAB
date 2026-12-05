@@ -848,8 +848,7 @@
 .guide-wishlist__search,
 .guide-wishlist__sort select,
 .guide-wishlist__settings input,
-.guide-glossary__search,
-.binding__field input {
+.guide-glossary__search {
   padding: var(--spacing-xs) var(--spacing-sm);
   background: var(--input-bg);
   border: 1px solid var(--input-border);
@@ -869,8 +868,7 @@
 .guide-wishlist__search:focus,
 .guide-wishlist__sort select:focus,
 .guide-wishlist__settings input:focus,
-.guide-glossary__search:focus-within,
-.binding__field input:focus {
+.guide-glossary__search:focus-within {
   outline: none;
   border-color: var(--input-focus-ring);
   box-shadow: var(--input-focus-shadow);
@@ -1693,14 +1691,6 @@
   flex-direction: column;
   gap: var(--spacing-sm);
   padding-left: var(--spacing-lg);
-}
-
-.binding__field {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: var(--font-size-2xs);
-  color: var(--text-muted);
 }
 
 .binding__caveat {

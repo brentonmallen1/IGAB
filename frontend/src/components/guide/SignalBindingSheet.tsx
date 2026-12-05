@@ -8,7 +8,7 @@ import {
 } from '../../api/guide'
 import { parseAmountInput } from '../../utils/money'
 import { GuideDialog } from './GuideDialog'
-import { Button } from '../ui'
+import { Button, Checkbox, Field, Input } from '../ui'
 
 /**
  * Correcting what the app decided about one concept.
@@ -182,10 +182,9 @@ export function SignalBindingSheet({
                 <div className="binding__options">
                   {options.map((option) => (
                     <label key={option.id} className="binding__option">
-                      <input
-                        type="checkbox"
+                      <Checkbox
                         checked={(selected[type] ?? []).includes(option.id)}
-                        onChange={() => toggle(type, option.id)}
+                        onCheckedChange={() => toggle(type, option.id)}
                       />
                       <span className="binding__option-name">{option.name}</span>
                       {option.detail && (
@@ -201,34 +200,28 @@ export function SignalBindingSheet({
           {concept.allows_external && (
             <div className="binding__external">
               <label className="binding__option">
-                <input
-                  type="checkbox"
-                  checked={external}
-                  onChange={(e) => setExternal(e.target.checked)}
-                />
+                <Checkbox checked={external} onCheckedChange={(c) => setExternal(c === true)} />
                 <span className="binding__option-name">I also hold some of this elsewhere</span>
               </label>
               {external && (
                 <div className="binding__external-fields">
-                  <label className="binding__field">
-                    <span>Amount (optional)</span>
-                    <input
+                  <Field label="Amount (optional)">
+                    <Input
                       type="text"
                       inputMode="decimal"
                       value={amount}
                       onChange={(e) => setAmount(e.target.value)}
                       placeholder="Leave blank if you would rather not say"
                     />
-                  </label>
-                  <label className="binding__field">
-                    <span>Note (optional)</span>
-                    <input
+                  </Field>
+                  <Field label="Note (optional)">
+                    <Input
                       type="text"
                       value={note}
                       onChange={(e) => setNote(e.target.value)}
                       placeholder="e.g. credit union, not tracked here"
                     />
-                  </label>
+                  </Field>
                   <p className="binding__caveat">
                     We will show this as something you told us, dated today. It never counts towards
                     net worth or any report — those come from your transactions only.

@@ -15,7 +15,7 @@ import { Dialog } from '../../common/Dialog/Dialog'
 import { useDragReorder } from '../../../hooks/useDragReorder'
 import { moveItem } from '../../../utils/listOrder'
 import './BudgetViewModal.css'
-import { Button } from '../../ui'
+import { Button, Checkbox, CheckboxField, Field, Input, Select } from '../../ui'
 
 /** The form scrolls; its submit button is in the pinned footer, joined by id. */
 const FORM_ID = 'view-editor-form'
@@ -285,38 +285,33 @@ function ViewEditor({
           time. Anything you don’t place shows under <strong>Unassigned</strong>.
         </p>
 
-        <label className="dialog-form__field">
-          <span>View name</span>
-          <input
+        <Field label="View name">
+          <Input
             ref={nameRef}
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Need / Want / Save"
             maxLength={100}
           />
-        </label>
+        </Field>
 
-        <label className="view-editor__toggle">
-          {/* With no groups, everything is unassigned — hiding the unassigned
-              would render the budget page empty. The grid ignores the flag in
-              that case (viewGrouping.ts); disabling it here says so up front. */}
-          <input
-            type="checkbox"
-            checked={effectiveHideUnassigned}
-            disabled={groupNames.length === 0}
-            onChange={(e) => setHideUnassigned(e.target.checked)}
-          />
-          <span>
-            Hide unassigned categories
-            <span className="view-editor__toggle-hint">
-              {groupNames.length === 0
-                ? 'Add a group first — with no groups, every category is unassigned and hiding them would leave this view empty.'
-                : hideUnassigned
-                  ? 'Anything you don’t place is left out of this view — including categories you add later.'
-                  : 'Anything you don’t place shows under Unassigned, so new categories don’t go missing.'}
-            </span>
-          </span>
-        </label>
+        {/* With no groups, everything is unassigned — hiding the unassigned
+            would render the budget page empty. The grid ignores the flag in
+            that case (viewGrouping.ts); disabling it here says so up front. */}
+        <CheckboxField
+          className="view-editor__toggle"
+          label="Hide unassigned categories"
+          hint={
+            groupNames.length === 0
+              ? 'Add a group first — with no groups, every category is unassigned and hiding them would leave this view empty.'
+              : hideUnassigned
+                ? 'Anything you don’t place is left out of this view — including categories you add later.'
+                : 'Anything you don’t place shows under Unassigned, so new categories don’t go missing.'
+          }
+          checked={effectiveHideUnassigned}
+          disabled={groupNames.length === 0}
+          onCheckedChange={setHideUnassigned}
+        />
 
         <div className="dialog-form__field" role="group" aria-labelledby={groupsLabelId}>
           <span id={groupsLabelId}>
@@ -412,7 +407,7 @@ function ViewEditor({
               </span>
             ))}
             <span className="view-editor__add-group">
-              <input
+              <Input
                 className="view-editor__add-input"
                 aria-label="New group name"
                 value={newGroup}
@@ -461,7 +456,8 @@ function ViewEditor({
                       {groupNameById.get(cat.category_group_id)}
                     </span>
                   </span>
-                  <select
+                  <Select
+                    size="sm"
                     className="view-editor__select"
                     value={a?.group ?? ''}
                     onChange={(e) => assign(cat.id, e.target.value || null)}
@@ -474,7 +470,7 @@ function ViewEditor({
                         {g}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                   <label
                     className="view-editor__hide"
                     title={
@@ -483,11 +479,10 @@ function ViewEditor({
                         : 'Leave this category out of this view'
                     }
                   >
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       checked={effectiveHidden}
                       disabled={hiddenByFlag}
-                      onChange={() => toggleHidden(cat.id)}
+                      onCheckedChange={() => toggleHidden(cat.id)}
                     />
                     Hide
                   </label>

@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useState } from 'react'
 import { useUpsertTarget, useDeleteTarget } from '../../api/targets'
 import type { CategoryTarget } from '../../types'
 import { TARGET_TYPES, WEEKDAYS, buildTargetPayload, targetTakesLimit } from './targetForm'
@@ -6,7 +6,7 @@ import { TargetSuggestionChips } from './TargetSuggestionChips'
 import { Dialog } from '../common/Dialog/Dialog'
 import './TargetEditor.css'
 import { MAX_FUNDING_DAY } from '../../utils/targets'
-import { Button } from '../ui'
+import { Button, Field, Input, Select } from '../ui'
 
 /** The form scrolls; its submit button is in the pinned footer, joined by id. */
 const FORM_ID = 'target-editor-form'
@@ -30,9 +30,6 @@ export function TargetEditor({ categoryId, categoryName, existing, onClose }: Pr
     existing?.target_limit != null ? String(existing.target_limit) : ''
   )
   const [error, setError] = useState<string | null>(null)
-  const typeId = useId()
-  const checkAfterId = useId()
-  const limitId = useId()
 
   const upsert = useUpsertTarget(categoryId)
   const del = useDeleteTarget(categoryId)
@@ -95,22 +92,18 @@ export function TargetEditor({ categoryId, categoryName, existing, onClose }: Pr
       {/* noValidate: buildTargetPayload is the validation, and its message
           belongs in the footer — a browser bubble on `required` pre-empted it. */}
       <form id={FORM_ID} onSubmit={handleSubmit} className="dialog-form" noValidate>
-        <div className="dialog-form__field">
-          {/* The hint sits outside the label so it is not part of the name. */}
-          <label htmlFor={typeId}>Type</label>
-          <select id={typeId} value={targetType} onChange={(e) => setTargetType(e.target.value)}>
+        <Field label="Type" hint={help}>
+          <Select value={targetType} onChange={(e) => setTargetType(e.target.value)}>
             {TARGET_TYPES.map((t) => (
               <option key={t.value} value={t.value}>
                 {t.label}
               </option>
             ))}
-          </select>
-          {help && <p className="dialog-form__hint">{help}</p>}
-        </div>
+          </Select>
+        </Field>
 
-        <label className="dialog-form__field">
-          <span>Amount</span>
-          <input
+        <Field label="Amount">
+          <Input
             type="number"
             inputMode="decimal"
             step="0.01"
@@ -118,7 +111,7 @@ export function TargetEditor({ categoryId, categoryName, existing, onClose }: Pr
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
           />
-        </label>
+        </Field>
 
         <TargetSuggestionChips
           categoryId={categoryId}
@@ -127,31 +120,30 @@ export function TargetEditor({ categoryId, categoryName, existing, onClose }: Pr
         />
 
         {targetType === 'weekly_funding' && (
-          <label className="dialog-form__field">
-            <span>Every</span>
-            <select value={weekday} onChange={(e) => setWeekday(e.target.value)}>
+          <Field label="Every">
+            <Select value={weekday} onChange={(e) => setWeekday(e.target.value)}>
               <option value="">Pick a day…</option>
               {WEEKDAYS.map((d) => (
                 <option key={d.value} value={d.value}>
                   {d.label}
                 </option>
               ))}
-            </select>
-          </label>
+            </Select>
+          </Field>
         )}
 
         {targetType === 'savings_balance' && (
-          <label className="dialog-form__field">
-            <span>By (optional)</span>
-            <input type="date" value={targetDate} onChange={(e) => setTargetDate(e.target.value)} />
-          </label>
+          <Field label="By (optional)">
+            <Input type="date" value={targetDate} onChange={(e) => setTargetDate(e.target.value)} />
+          </Field>
         )}
 
         {targetTakesLimit(targetType) && (
-          <div className="dialog-form__field">
-            <label htmlFor={limitId}>Stop at (optional)</label>
-            <input
-              id={limitId}
+          <Field
+            label="Stop at (optional)"
+            hint="Fill until the envelope holds this much. While it does, it counts as funded."
+          >
+            <Input
               type="number"
               inputMode="decimal"
               step="0.01"
@@ -160,16 +152,14 @@ export function TargetEditor({ categoryId, categoryName, existing, onClose }: Pr
               onChange={(e) => setLimit(e.target.value)}
               placeholder="No limit"
             />
-            <p className="dialog-form__hint">
-              Fill until the envelope holds this much. While it does, it counts as funded.
-            </p>
-          </div>
+          </Field>
         )}
 
-        <div className="dialog-form__field">
-          <label htmlFor={checkAfterId}>Check after day (optional)</label>
-          <input
-            id={checkAfterId}
+        <Field
+          label="Check after day (optional)"
+          hint="Until this day of the month an unmet target reads pending, not underfunded."
+        >
+          <Input
             type="number"
             inputMode="numeric"
             min="1"
@@ -179,10 +169,7 @@ export function TargetEditor({ categoryId, categoryName, existing, onClose }: Pr
             onChange={(e) => setCheckAfterDay(e.target.value)}
             placeholder="Budget's funding day"
           />
-          <p className="dialog-form__hint">
-            Until this day of the month an unmet target reads pending, not underfunded.
-          </p>
-        </div>
+        </Field>
       </form>
     </Dialog>
   )

@@ -29,7 +29,7 @@ import { CardEndingsSection } from './CardEndingsSection'
 import { confirmAsync } from '../../stores/confirmStore'
 import { closeAccountMessage } from './closeAccountMessage'
 import { BUDGET_START_NOTE } from './budgetStartNote'
-import { Button } from '../ui'
+import { Button, CheckboxField, Field, Input, Select } from '../ui'
 
 interface Props {
   accountId: string
@@ -218,10 +218,9 @@ export function AccountSettingsModal({ accountId, onClose }: Props) {
         }
       >
         <form id="acct-settings-form" className="dialog-form" onSubmit={handleSave}>
-          <label className="dialog-form__field">
-            <span>Name</span>
-            <input ref={nameRef} value={name} onChange={(e) => setName(e.target.value)} />
-          </label>
+          <Field label="Name">
+            <Input ref={nameRef} value={name} onChange={(e) => setName(e.target.value)} />
+          </Field>
           <AccountTypeField
             value={accountType}
             options={typeOptions}
@@ -235,14 +234,11 @@ export function AccountSettingsModal({ accountId, onClose }: Props) {
             }}
             onHelp={() => setShowTypeInfo(true)}
           />
-          <label className="dialog-form__field dialog-form__field--inline">
-            <input
-              type="checkbox"
-              checked={onBudget}
-              onChange={(e) => setOnBudget(e.target.checked)}
-            />
-            <span>On budget</span>
-          </label>
+          <CheckboxField
+            label="On budget"
+            checked={onBudget}
+            onCheckedChange={(checked) => setOnBudget(checked)}
+          />
           <CountsAsSavingsField
             onBudget={onBudget}
             classification={classification}
@@ -256,14 +252,13 @@ export function AccountSettingsModal({ accountId, onClose }: Props) {
             checked={countsTowardEmergencyFund}
             onChange={setCountsTowardEmergencyFund}
           />
-          <label className="dialog-form__field">
-            <span>Note</span>
-            <input
+          <Field label="Note">
+            <Input
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder="Optional note…"
             />
-          </label>
+          </Field>
           <AccountNumbersSection
             account={account}
             onSave={(patch) => updateAccount.mutateAsync({ id: accountId, ...patch })}
@@ -273,21 +268,21 @@ export function AccountSettingsModal({ accountId, onClose }: Props) {
               and now everything is red". That spending predates the
               budget: it is opening debt, not overspending to cover. The
               hint sits outside the label so it is not part of the name. */}
-          <div className="dialog-form__field">
-            <label htmlFor="acct-budget-start">Budget starts</label>
-            <input
-              id="acct-budget-start"
+          <Field
+            label="Budget starts"
+            hint={
+              budgetStart
+                ? BUDGET_START_NOTE
+                : 'Leave empty to treat this account’s whole history as part of your budget. ' +
+                  'Set a date when an account arrives with history from before you tracked it.'
+            }
+          >
+            <Input
               type="date"
               value={budgetStart}
               onChange={(e) => setBudgetStart(e.target.value)}
             />
-            <p className="dialog-form__hint">
-              {budgetStart
-                ? BUDGET_START_NOTE
-                : 'Leave empty to treat this account’s whole history as part of your budget. ' +
-                  'Set a date when an account arrives with history from before you tracked it.'}
-            </p>
-          </div>
+          </Field>
 
           {/* SimpleFIN section */}
           {firstConnection && (
@@ -328,14 +323,11 @@ export function AccountSettingsModal({ accountId, onClose }: Props) {
                   <div className="acct-modal__sf-meta">
                     {formatSyncAge(account.last_simplefin_sync_at ?? null)}
                   </div>
-                  <label className="dialog-form__field dialog-form__field--inline">
-                    <input
-                      type="checkbox"
-                      checked={account.simplefin_sync_enabled ?? true}
-                      onChange={(e) => updateSyncSettings.mutate(e.target.checked)}
-                    />
-                    <span>Sync enabled</span>
-                  </label>
+                  <CheckboxField
+                    label="Sync enabled"
+                    checked={account.simplefin_sync_enabled ?? true}
+                    onCheckedChange={(checked) => updateSyncSettings.mutate(checked)}
+                  />
                   {/* The recovery after a gap. A sync only asks the bank for
                       the days since it last served this account; after the
                       bank re-linked, or when the balance here is off from
@@ -371,7 +363,7 @@ export function AccountSettingsModal({ accountId, onClose }: Props) {
                     </Button>
                   ) : (
                     <div className="acct-modal__sf-picker">
-                      <select
+                      <Select
                         defaultValue=""
                         disabled={link.isPending || remoteLoading}
                         onChange={(e) => e.target.value && handleLink(e.target.value)}
@@ -388,7 +380,7 @@ export function AccountSettingsModal({ accountId, onClose }: Props) {
                             {ra.name ?? ra.id}
                           </option>
                         ))}
-                      </select>
+                      </Select>
                       <Button
                         onClick={() => {
                           setShowLinkPicker(false)

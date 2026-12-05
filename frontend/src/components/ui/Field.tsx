@@ -16,6 +16,9 @@ export interface FieldProps {
    *  stacks on a phone, where a 180px select beside a paragraph would squeeze
    *  the words into a column a few letters wide. */
   inline?: boolean | 'desktop'
+  /** A small button beside the label — "what do these mean?" — that is not
+   *  part of the control's name, as it would be inside the <label>. */
+  action?: ReactNode
   className?: string
   /** Exactly one control: Input, Textarea, Select, or a house picker that
    *  reads `useField()`. */
@@ -30,7 +33,15 @@ export interface FieldProps {
  * An error is in words and says what to do ("Enter an amount, like 12.50"),
  * never just "Invalid".
  */
-export function Field({ label, hint, error, inline = false, className, children }: FieldProps) {
+export function Field({
+  label,
+  hint,
+  error,
+  inline = false,
+  action,
+  className,
+  children,
+}: FieldProps) {
   const id = useId()
   const note = error ?? hint
   const noteId = note ? `${id}-note` : undefined
@@ -60,9 +71,20 @@ export function Field({ label, hint, error, inline = false, className, children 
           hint) shared the extra height out among its rows, and its box sat
           lower than its neighbours'. */}
       <div className={cn('grid min-w-0 content-start gap-xs', at?.grid, className)}>
-        <label htmlFor={id} className={cn('text-sm font-medium text-fg', at?.label)}>
-          {label}
-        </label>
+        {action ? (
+          <span className={cn('flex items-center gap-xs', at?.label)}>
+            <label htmlFor={id} className="text-sm font-medium text-fg">
+              {label}
+            </label>
+            {/* A 28px icon button inside a 20px label line: let it overhang
+                rather than push the control down. */}
+            <span className="-my-xs inline-flex">{action}</span>
+          </span>
+        ) : (
+          <label htmlFor={id} className={cn('text-sm font-medium text-fg', at?.label)}>
+            {label}
+          </label>
+        )}
         <div className={cn('flex min-w-0 flex-col', at?.control)}>{children}</div>
         {note && (
           <p

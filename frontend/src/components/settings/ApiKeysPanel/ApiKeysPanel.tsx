@@ -21,7 +21,7 @@ import {
   type McpClientKind,
 } from './mcpConnect'
 import './ApiKeysPanel.css'
-import { Button, Select } from '../../ui'
+import { Button, CheckboxField, Field, Input, Select, Textarea } from '../../ui'
 
 /**
  * Read-only keys for connecting an assistant.
@@ -275,35 +275,29 @@ function NewKeyDialog({
       }
     >
       <div className="dialog-form">
-        <label className="dialog-form__field">
-          <span>Name</span>
-          <input
+        <Field label="Name" hint="Only ever for you — it says which key a row in the list is.">
+          <Input
             autoFocus
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Claude on the laptop"
             maxLength={100}
           />
-          <span className="dialog-form__hint">
-            Only ever for you — it says which key a row in the list is.
-          </span>
-        </label>
+        </Field>
 
         <div className="dialog-form__field">
           <span>Budgets this key may read</span>
           {(budgets ?? []).map((budget) => (
-            <label key={budget.id} className="dialog-form__field--inline">
-              <input
-                type="checkbox"
-                checked={selected.includes(budget.id)}
-                onChange={(e) =>
-                  setSelected((prev) =>
-                    e.target.checked ? [...prev, budget.id] : prev.filter((id) => id !== budget.id)
-                  )
-                }
-              />
-              <span>{budget.name}</span>
-            </label>
+            <CheckboxField
+              key={budget.id}
+              label={budget.name}
+              checked={selected.includes(budget.id)}
+              onCheckedChange={(checked) =>
+                setSelected((prev) =>
+                  checked ? [...prev, budget.id] : prev.filter((id) => id !== budget.id)
+                )
+              }
+            />
           ))}
           <span className="dialog-form__hint">
             The key can read these and nothing else. Naming more than one means the assistant has to
@@ -340,37 +334,38 @@ function IssuedKeyDialog({ issued, onClose }: { issued: ApiKeyCreated; onClose: 
           the one time it can be shown. If you lose it, revoke this key and make another.
         </p>
 
-        <label className="dialog-form__field">
-          <span>Key</span>
-          <input readOnly value={issued.key} onFocus={(e) => e.currentTarget.select()} />
-        </label>
+        <Field label="Key">
+          <Input readOnly value={issued.key} onFocus={(e) => e.currentTarget.select()} />
+        </Field>
         <CopyButton text={issued.key} label="Copy key" />
 
-        <label className="dialog-form__field">
-          <span>Client</span>
-          <select value={kind} onChange={(e) => setKind(e.target.value as McpClientKind)}>
+        <Field label="Client">
+          <Select value={kind} onChange={(e) => setKind(e.target.value as McpClientKind)}>
             {MCP_CLIENTS.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.label}
               </option>
             ))}
-          </select>
-        </label>
+          </Select>
+        </Field>
 
-        <label className="dialog-form__field">
-          <span>{client.fieldLabel}</span>
-          <textarea
+        <Field
+          label={client.fieldLabel}
+          hint={
+            <>
+              Any MCP client works — it is an ordinary bearer token. Point yours at{' '}
+              <code>{mcpEndpoint(origin)}</code> with this key in an Authorization header. The same
+              instructions are in Settings afterwards; this key is not.
+            </>
+          }
+        >
+          <Textarea
             readOnly
             rows={snippet.split('\n').length + 1}
             value={snippet}
             onFocus={(e) => e.currentTarget.select()}
           />
-          <span className="dialog-form__hint">
-            Any MCP client works — it is an ordinary bearer token. Point yours at{' '}
-            <code>{mcpEndpoint(origin)}</code> with this key in an Authorization header. The same
-            instructions are in Settings afterwards; this key is not.
-          </span>
-        </label>
+        </Field>
         <CopyButton text={snippet} label={client.copyLabel} />
       </div>
     </Dialog>

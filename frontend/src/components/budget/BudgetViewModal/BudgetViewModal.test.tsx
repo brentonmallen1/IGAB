@@ -45,7 +45,7 @@ const SAVED_VIEW = {
 
 function hideBoxFor(category: string) {
   const row = screen.getByLabelText(`Group for ${category}`).closest('.view-editor__row')!
-  return within(row as HTMLElement).getByRole('checkbox') as HTMLInputElement
+  return within(row as HTMLElement).getByRole('checkbox')
 }
 
 beforeEach(() => {
@@ -71,13 +71,13 @@ describe('BudgetViewModal', () => {
       render(<BudgetViewModal budgetId="b1" viewId="v1" onClose={() => {}} />)
 
       const flag = screen.getByRole('checkbox', { name: /^Hide unassigned categories/ })
-      expect(hideBoxFor('Fun Money').checked).toBe(false)
+      expect(hideBoxFor('Fun Money')).not.toBeChecked()
 
       fireEvent.click(flag)
 
       const box = hideBoxFor('Fun Money')
-      expect(box.checked).toBe(true)
-      expect(box.disabled).toBe(true)
+      expect(box).toBeChecked()
+      expect(box).toBeDisabled()
     })
 
     it('placed rows are untouched by the flag', () => {
@@ -85,8 +85,8 @@ describe('BudgetViewModal', () => {
       fireEvent.click(screen.getByRole('checkbox', { name: /^Hide unassigned categories/ }))
 
       const box = hideBoxFor('Rent')
-      expect(box.checked).toBe(false)
-      expect(box.disabled).toBe(false)
+      expect(box).not.toBeChecked()
+      expect(box).toBeEnabled()
     })
 
     it('an individually hidden row keeps its own checkbox editable', () => {
@@ -94,8 +94,8 @@ describe('BudgetViewModal', () => {
       fireEvent.click(screen.getByRole('checkbox', { name: /^Hide unassigned categories/ }))
 
       const box = hideBoxFor('Dining Out')
-      expect(box.checked).toBe(true)
-      expect(box.disabled).toBe(false)
+      expect(box).toBeChecked()
+      expect(box).toBeEnabled()
     })
 
     it('turning the flag back off releases the rows', () => {
@@ -105,8 +105,8 @@ describe('BudgetViewModal', () => {
       fireEvent.click(flag)
 
       const box = hideBoxFor('Fun Money')
-      expect(box.checked).toBe(false)
-      expect(box.disabled).toBe(false)
+      expect(box).not.toBeChecked()
+      expect(box).toBeEnabled()
     })
   })
 })

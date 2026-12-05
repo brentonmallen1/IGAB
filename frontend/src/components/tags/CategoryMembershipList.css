@@ -90,12 +90,9 @@
 
 /* A fixed width, so rows line up and the control does not resize with the
    longest option. */
-.membership-list__mode.membership-list__mode {
+.membership-list__mode {
   flex-shrink: 0;
   width: 9.5rem;
-  height: auto;
-  padding: 2px var(--spacing-xs);
-  font-size: var(--font-size-xs);
 }
 
 @media (max-width: 768px) {
@@ -118,8 +115,7 @@
     min-height: var(--tap-min);
   }
 
-  .membership-list__mode.membership-list__mode {
+  .membership-list__mode {
     width: 7.5rem;
-    min-height: 32px;
   }
 }

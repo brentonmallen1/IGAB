@@ -34,7 +34,7 @@ that stops a second one from growing back.
 |---|---|---|
 | Tokens | `src/themes/base.css`, one file per palette | Every colour, size and radius is a CSS custom property. Themes set them; nothing else invents one. |
 | Tailwind | `src/themes/tailwind.css` | Utilities bound to those tokens and nothing else: `bg-raised`, `text-fg-muted`, `p-md`, `rounded-sm`. The default palette is gone; `bg-red-500` does not exist. No preflight reset. |
-| Primitives | `src/components/ui` | Button, IconButton, Field, Input, Textarea, Select, Checkbox, Switch, SegmentedControl, ToggleChip, SelectChip, Banner, Badge, PageHeader. Radix underneath for keyboard and ARIA; the look is ours. |
+| Primitives | `src/components/ui` | Button, IconButton, Field, Input, Textarea, Select, Checkbox, CheckboxField, RadioGroup, Switch, SegmentedControl, ToggleChip, SelectChip, Banner, Badge, PageHeader. Radix underneath for keyboard and ARIA; the look is ours. |
 | House components | `src/components/common` | Dialog, BottomSheet, SideDrawer, Tooltip, Combobox, ContextMenu, Surface. Kept as they are (see [Overlays](#overlays)). |
 | Legacy CSS | `*.css` beside each component | Stays until its area migrates, then is deleted in that PR. |
 
@@ -185,6 +185,14 @@ hand.
 - A **hint** is one line, and only when the label is not enough.
 - `Input`, `Select` and `Textarea` share one look, and the same height as a
   Button of the same size, so a toolbar lines up.
+- `action` puts a small button beside the label ("what do these mean?")
+  without making it part of the control's name.
+- A house control that renders its own `<input>` reads `useField()`:
+  `AmountInput` inside a Field takes its id, its description and the field
+  look (`inputLook`); outside one, its look is the caller's.
+- In a dialog, `.dialog-form__field` is only for a **group** under one
+  caption (a mode switch and the box it reveals). Its caption is drawn like a
+  Field's label; it sets no font size, because Inputs inherit theirs.
 
 **Select or Combobox.** `Select` is a native `<select>`: up to about fifteen
 options, no search. On the installed iPhone app the native picker is the one
@@ -195,9 +203,11 @@ use the house `Combobox`.
 
 | | When |
 |---|---|
-| `Checkbox` | Picking several from a list, or one option in a form that is saved with a button |
+| `CheckboxField` | One yes/no in a form saved with a button: the box, its sentence, an optional hint under the words. The box sits on the sentence's first line. |
+| `Checkbox` | A bare box inside a row that has its own layout: picking several from a list with a balance or a count beside each name. Its row's `<label>` names it. |
+| `RadioGroup` | One of a few where each option needs a sentence: "Everything" or "Structure only". A visible question as its label; `detail` shows what the chosen option needs next (a picker). |
 | `Switch` | A setting that takes effect **immediately**. If nothing happens until Save, it is a Checkbox. |
-| `SegmentedControl` | One of 2 to 5 views or modes, all visible: chart period, list or board. Never empty. |
+| `SegmentedControl` | One of 2 to 5 views or modes, all visible: chart period, list or board. Never empty. `fill` for two sentence-long modes across a dialog. |
 
 **Filter chips** narrow what a list shows, in a filter bar:
 
@@ -361,9 +371,18 @@ A page joins that list in the PR that migrates it, so an old class such as
    has a label a screen reader finds; the add-user and change-password
    forms have visible labels instead of placeholders. Fields inside dialogs
    move with a forms pass.
-5. Wishlist: one field list shared by card, table and drawer; forms on
-   `Field`.
-6. Register, reports, Guide, AI activity.
+5. Dialog forms: every `dialog-form` field onto Field, CheckboxField,
+   RadioGroup and SegmentedControl; DialogForm.css keeps layout only.
+   **Done.** Left on purpose: the payee merge's "Keep this name" list and the
+   view editor's in-place rename (pickers, not form fields), and the Guide's
+   planning tools (step 7).
+6. Register: the transaction editor, the toolbar and the reconcile bar
+   first; then the grid's own cell controls and the phone quick-add sheet.
+7. Reports, Guide, AI activity.
+
+The wishlist is not migrated control by control. It is being redesigned as a
+whole (what it does as well as how it looks), and moves onto the primitives
+as part of that.
 
 Each migration PR deletes the CSS it replaces, lowers the baseline, and
 updates the tests that read those class names (89 test files do today).

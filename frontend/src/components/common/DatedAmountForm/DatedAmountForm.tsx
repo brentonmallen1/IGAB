@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { parseAmountInput } from '../../../utils/money'
 import { Dialog } from '../Dialog/Dialog'
-import { Button } from '../../ui'
+import { Button, Field, Input } from '../../ui'
 
 /** The form lives in the scroll region; its submit button lives in the pinned
  *  footer, and `form=` is what joins them. */
@@ -71,9 +71,8 @@ export function DatedAmountForm({
       }
     >
       <form id={FORM_ID} className="dialog-form" onSubmit={handleSubmit} noValidate>
-        <label className="dialog-form__field">
-          <span>{amountLabel}</span>
-          <input
+        <Field label={amountLabel}>
+          <Input
             type="number"
             min="0"
             step="0.01"
@@ -83,11 +82,10 @@ export function DatedAmountForm({
             autoFocus
             placeholder={placeholder}
           />
-        </label>
-        <label className="dialog-form__field">
-          <span>As of (optional — defaults to today)</span>
-          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-        </label>
+        </Field>
+        <Field label="As of (optional — defaults to today)">
+          <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+        </Field>
       </form>
     </Dialog>
   )

@@ -16,8 +16,13 @@ export {
 } from './Chip'
 export {
   Checkbox,
+  CheckboxField,
+  RadioGroup,
   SegmentedControl,
   Switch,
+  type CheckboxFieldProps,
+  type RadioGroupProps,
+  type RadioOption,
   type SegmentedControlProps,
   type SegmentedOption,
 } from './Choice'
@@ -26,5 +31,6 @@ export { Field, type FieldProps } from './Field'
 export { useField } from './fieldContext'
 export { IconButton, type IconButtonProps } from './IconButton'
 export { Input, Select, Textarea, type InputProps, type SelectProps } from './Input'
+export { fieldAria, inputLook } from './inputLook'
 export { PAGE_HEADER_SLOT_ID, PageHeader, type PageHeaderProps } from './PageHeader'
 export { TONE_TINT, type Tone } from './tones'

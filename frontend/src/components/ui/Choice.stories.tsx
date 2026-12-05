@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useState } from 'react'
-import { Checkbox, SegmentedControl, Switch } from './Choice'
+import { Checkbox, CheckboxField, RadioGroup, SegmentedControl, Switch } from './Choice'
 import { Field } from './Field'
 
 const meta: Meta = { title: 'Primitives/Choice' }
@@ -20,6 +20,51 @@ export const Checkboxes: Story = {
       </label>
     </div>
   ),
+}
+
+export const CheckboxFields: Story = {
+  render: function Render() {
+    const [a, setA] = useState(true)
+    const [b, setB] = useState(false)
+    return (
+      <div className="flex max-w-[480px] flex-col gap-md">
+        <CheckboxField label="Closed" checked={a} onCheckedChange={setA} />
+        <CheckboxField
+          label="Back up this budget before restoring"
+          hint="A snapshot is taken first, so the restore can be undone by restoring it. The box sits on the first line however long the words run."
+          checked={b}
+          onCheckedChange={setB}
+        />
+        <CheckboxField label="Unavailable" checked={false} onCheckedChange={() => {}} disabled />
+      </div>
+    )
+  },
+}
+
+export const RadioGroups: Story = {
+  render: function Render() {
+    const [v, setV] = useState<'all' | 'structure'>('all')
+    return (
+      <RadioGroup
+        className="max-w-[480px]"
+        label="What to copy"
+        value={v}
+        onValueChange={setV}
+        options={[
+          {
+            value: 'all',
+            label: 'Everything',
+            hint: 'Transactions, assignments, schedules and history.',
+          },
+          {
+            value: 'structure',
+            label: 'Structure only',
+            hint: 'Accounts, categories, targets and payees, with the register emptied.',
+          },
+        ]}
+      />
+    )
+  },
 }
 
 export const Switches: Story = {

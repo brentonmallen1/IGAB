@@ -1,13 +1,13 @@
 import { ChevronDown } from 'lucide-react'
 import {
   forwardRef,
-  type AriaAttributes,
   type InputHTMLAttributes,
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
 } from 'react'
 import { cn } from './cn'
 import { useField } from './fieldContext'
+import { fieldAria, fieldBase, inputLook } from './inputLook'
 
 /**
  * Text fields: one look for Input, Textarea and Select, so a row that mixes
@@ -22,26 +22,6 @@ import { useField } from './fieldContext'
  * there were five focus looks for fields alone (DialogForm's soft shadow,
  * settings' border-plus-ring, three outline variants).
  */
-const fieldBase = [
-  'w-full min-w-0 rounded-control border border-input-border bg-input px-sm text-fg',
-  'placeholder:text-fg-muted',
-  'disabled:cursor-not-allowed disabled:opacity-50',
-  'aria-invalid:border-negative',
-  'transition-colors duration-150',
-]
-
-/** Takes id / aria-describedby / aria-invalid from an enclosing <Field>. */
-function fieldAria(
-  field: ReturnType<typeof useField>,
-  props: Pick<AriaAttributes, 'aria-describedby' | 'aria-invalid'> & { id?: string }
-) {
-  return {
-    id: props.id ?? field?.id,
-    'aria-describedby': props['aria-describedby'] ?? field?.describedBy,
-    'aria-invalid': props['aria-invalid'] ?? (field?.invalid || undefined),
-  }
-}
-
 export interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'size'> {
   size?: 'sm' | 'md'
 }
@@ -54,12 +34,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
   return (
     <input
       ref={ref}
-      className={cn(
-        fieldBase,
-        size === 'sm' ? 'h-control-sm' : 'h-control',
-        'phone:min-h-tap',
-        className
-      )}
+      className={inputLook(size, className)}
       {...props}
       {...fieldAria(field, props)}
     />

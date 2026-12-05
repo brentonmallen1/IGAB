@@ -68,7 +68,7 @@ describe('CountsTowardEmergencyFundField', () => {
   it('is disabled, unchecked and says why until Counts as savings is on', () => {
     field({ countsAsSavings: false, checked: true })
     expect(mark()).toBeDisabled()
-    expect(mark()?.checked).toBe(false)
+    expect(mark()).not.toBeChecked()
     expect(screen.getByText('Turn on Counts as savings first')).toBeInTheDocument()
   })
 
@@ -104,12 +104,12 @@ describe('AddAccountModal emergency-fund mark', () => {
     render(<AddAccountModal onClose={vi.fn()} initialTypeKey="savings" />)
     await userEvent.click(screen.getByRole('checkbox', { name: 'On budget' }))
     await userEvent.click(mark()!)
-    expect(mark()?.checked).toBe(true)
+    expect(mark()).toBeChecked()
 
     await userEvent.click(saves())
     await userEvent.click(saves())
 
-    expect(mark()?.checked).toBe(false)
+    expect(mark()).not.toBeChecked()
   })
 
   it('sends the choice with the new account', async () => {

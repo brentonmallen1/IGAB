@@ -33,7 +33,7 @@ import {
   type RestoreProgress,
 } from './restoreProgress'
 import './BackupsPanel.css'
-import { Button, IconButton, Input } from '../../ui'
+import { Button, CheckboxField, IconButton, Input } from '../../ui'
 
 const KIND_LABEL: Record<BackupFile['kind'], string> = {
   db: 'Database',
@@ -133,17 +133,17 @@ function RestoreModal({ file, onConfirm, onCancel, isPending, error }: RestoreMo
           that backup will be lost.
         </p>
         <p>The app will briefly go offline and restart once the restore finishes.</p>
-        <label className="dialog-form__field dialog-form__field--inline dialog-form__field--multiline bkp-modal__prebackup">
-          <input
-            type="checkbox"
-            checked={preBackup}
-            onChange={(e) => setPreBackup(e.target.checked)}
-          />
-          <span>
-            Back up current data first (recommended) — saved as a <em>pre-restore</em> backup you
-            can return to
-          </span>
-        </label>
+        <CheckboxField
+          className="bkp-modal__prebackup"
+          label={
+            <>
+              Back up current data first (recommended) — saved as a <em>pre-restore</em> backup you
+              can return to
+            </>
+          }
+          checked={preBackup}
+          onCheckedChange={(checked) => setPreBackup(checked)}
+        />
       </div>
     </Dialog>
   )

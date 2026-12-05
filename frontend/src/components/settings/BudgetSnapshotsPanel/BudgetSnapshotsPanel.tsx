@@ -47,7 +47,7 @@ import { formatBytes } from '../../../utils/formatBytes'
 import { Dialog } from '../../common/Dialog/Dialog'
 import '../BackupsPanel/BackupsPanel.css'
 import './BudgetSnapshotsPanel.css'
-import { Button } from '../../ui'
+import { Button, CheckboxField, Field, Input } from '../../ui'
 
 function totalRows(counts: Record<string, number>): number {
   return Object.values(counts).reduce((sum, n) => sum + n, 0)
@@ -125,19 +125,20 @@ function RestoreModal({
             contains are kept; any attached to newer transactions are let go.
           </p>
         )}
-        <label className="dialog-form__field dialog-form__field--inline dialog-form__field--multiline bkp-modal__prebackup">
-          <input
-            type="checkbox"
-            checked={preSnapshot}
-            onChange={(e) => setPreSnapshot(e.target.checked)}
-          />
-          <span>Save a snapshot of the current state first</span>
-        </label>
-        <label className="dialog-form__field">
-          <span>
-            Type <strong>{budgetName}</strong> to confirm
-          </span>
-          <input
+        <CheckboxField
+          className="bkp-modal__prebackup"
+          label="Save a snapshot of the current state first"
+          checked={preSnapshot}
+          onCheckedChange={(checked) => setPreSnapshot(checked)}
+        />
+        <Field
+          label={
+            <>
+              Type <strong>{budgetName}</strong> to confirm
+            </>
+          }
+        >
+          <Input
             type="text"
             value={typed}
             onChange={(e) => {
@@ -148,7 +149,7 @@ function RestoreModal({
             aria-label="Budget name"
             aria-invalid={mismatch || undefined}
           />
-        </label>
+        </Field>
       </form>
     </Dialog>
   )

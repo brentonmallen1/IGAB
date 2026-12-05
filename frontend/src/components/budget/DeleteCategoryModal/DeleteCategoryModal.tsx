@@ -18,7 +18,7 @@ import { parseApiDecimal } from '../../../utils/money'
 // and button styles are imported by hand rather than arriving with Dialog.tsx.
 import '../../common/Dialog/DialogForm.css'
 import './DeleteCategoryModal.css'
-import { Button } from '../../ui'
+import { Button, RadioGroup } from '../../ui'
 
 interface Props {
   budgetId: string
@@ -249,60 +249,39 @@ export function DeleteCategoryModal({ budgetId, target, month, onClose, onDelete
             </dl>
 
             {txnCount > 0 && (
-              <fieldset className="delete-category-modal__choice">
-                <legend>What happens to the transactions?</legend>
-
-                <label className="delete-category-modal__option">
-                  <input
-                    type="radio"
-                    name="disposition"
-                    checked={mode === 'move'}
-                    onChange={() => setMode('move')}
-                  />
-                  <span>
-                    <strong>Move them to another category</strong>
-                    <em>
-                      Keeps this spending in reports, under the category you pick — and the money
-                      that covered it moves too, so that category&rsquo;s balance is not affected.
-                    </em>
-                  </span>
-                </label>
-                {mode === 'move' && (
-                  <div className="delete-category-modal__picker">
-                    <CategoryCombobox
-                      value={moveTo}
-                      onChange={(id) => {
-                        setMoveTo(id)
-                        setFormError(null)
-                      }}
-                      groups={destinations}
-                      placeholder="Choose a category…"
-                      sheetTitle="Move transactions to"
-                      aria-label="Move transactions to"
-                    />
-                  </div>
-                )}
-
-                <label className="delete-category-modal__option">
-                  <input
-                    type="radio"
-                    name="disposition"
-                    checked={mode === 'uncategorize'}
-                    onChange={() => {
-                      setMode('uncategorize')
-                      setFormError(null)
-                    }}
-                  />
-                  <span>
-                    <strong>Leave them uncategorized</strong>
-                    <em>
-                      They&rsquo;ll show &ldquo;Needs Category&rdquo; with a note saying what they
-                      used to be, and drop out of reports that group by category until you file
-                      them.
-                    </em>
-                  </span>
-                </label>
-              </fieldset>
+              <RadioGroup
+                label="What happens to the transactions?"
+                value={mode}
+                onValueChange={(m) => {
+                  setMode(m)
+                  setFormError(null)
+                }}
+                options={[
+                  {
+                    value: 'move',
+                    label: 'Move them to another category',
+                    hint: 'Keeps this spending in reports, under the category you pick — and the money that covered it moves too, so that category’s balance is not affected.',
+                    detail: mode === 'move' && (
+                      <CategoryCombobox
+                        value={moveTo}
+                        onChange={(id) => {
+                          setMoveTo(id)
+                          setFormError(null)
+                        }}
+                        groups={destinations}
+                        placeholder="Choose a category…"
+                        sheetTitle="Move transactions to"
+                        aria-label="Move transactions to"
+                      />
+                    ),
+                  },
+                  {
+                    value: 'uncategorize',
+                    label: 'Leave them uncategorized',
+                    hint: 'They’ll show “Needs Category” with a note saying what they used to be, and drop out of reports that group by category until you file them.',
+                  },
+                ]}
+              />
             )}
 
             {preview.references.length > 0 && (

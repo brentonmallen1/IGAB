@@ -32,6 +32,13 @@ import { CsvImportDialog } from '../../imports/CsvImportDialog/CsvImportDialog'
 import type { PayeeWithCount } from '../../../api/payees'
 import type { Transaction } from '../../../types'
 
+/** The shared Field: the control is named by a visible <label for>, not
+ *  wrapped in one and not by a placeholder. */
+function expectSharedField(control: HTMLElement) {
+  expect(control.id).not.toBe('')
+  expect(document.querySelector(`label[for="${control.id}"]`)).not.toBeNull()
+}
+
 vi.mock('../../../api/scheduledTransactions', () => ({
   useCreateScheduledTransaction: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useUpdateScheduledTransaction: () => ({ mutateAsync: vi.fn(), isPending: false }),
@@ -131,7 +138,7 @@ describe.each(Object.entries(FORMS))('%s', (_, form) => {
     render(form())
     const name = screen.getByLabelText('Name')
     expect(name.closest('form')).toHaveClass('dialog-form')
-    expect(name.closest('label')).toHaveClass('dialog-form__field')
+    expectSharedField(name)
   })
 
   it('keeps its actions in the footer, in the shared buttons', () => {
@@ -218,7 +225,7 @@ describe.each(Object.entries(SWEEP_C_FORMS))('%s', (_, form) => {
     render(form.render())
     const field = screen.getByLabelText(form.label)
     expect(field.closest('form')).toHaveClass('dialog-form')
-    expect(field.closest('label')).toHaveClass('dialog-form__field')
+    expectSharedField(field)
   })
 
   it('submits from the footer with an enabled shared primary', () => {
@@ -312,23 +319,11 @@ describe.each(Object.entries(SWEEP_C_FOOTERS))('%s', (_, dialog) => {
 describe('DialogForm.css', () => {
   const css = stripComments(readFileSync(resolve(__dirname, 'DialogForm.css'), 'utf8'))
 
-  // Selectors with whitespace collapsed: prettier breaks a long :where() over lines.
-  const rules = topLevelRules(css).map(([sel, body]) => [sel.replace(/\s+/g, ' ').trim(), body])
-
-  it('styles text controls and leaves checkboxes their native box', () => {
-    const control = rules.find(([sel]) => sel.endsWith('select, textarea )'))
-    expect(control?.[0]).toMatch(/:not\(\[type="checkbox"\], \[type="radio"\]/)
-    expect(control?.[1]).toMatch(/border:\s*1px solid var\(--input-border\)/)
-  })
-
-  it('aligns a multi-line choice to its first line (sweep A)', () => {
-    const multi = rules.find(([sel]) => sel === '.dialog-form__field--multiline')
-    expect(multi?.[1]).toMatch(/align-items:\s*flex-start/)
-  })
-
-  it('focuses a field on the input focus-ring token', () => {
-    const focus = rules.find(([sel]) => sel.endsWith('textarea ):focus'))
-    expect(focus?.[1]).toMatch(/border-color:\s*var\(--input-focus-ring\)/)
+  // Fields are the shared Input/Select/Textarea now. A rule here that
+  // styled a control would be a second look for it, and would win: this
+  // stylesheet is unlayered and the primitives' utilities are not.
+  it('styles no control: the primitives do', () => {
+    for (const [sel] of topLevelRules(css)) expect(sel).not.toMatch(/\b(input|select|textarea)\b/)
   })
 })
 
@@ -394,7 +389,7 @@ describe.each(Object.entries(BUDGET_FORMS))('%s', (_, form) => {
     render(form.render())
     const field = screen.getByLabelText(form.field)
     expect(field.closest('form')).toHaveClass('dialog-form')
-    expect(field.closest('label')).toHaveClass('dialog-form__field')
+    expectSharedField(field)
   })
 
   it('keeps its actions in the footer, in the shared buttons', () => {

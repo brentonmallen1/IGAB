@@ -1,6 +1,18 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { Banner, Button, Field, IconButton, Input, SegmentedControl, Select, Switch } from '.'
+import { useState } from 'react'
+import {
+  Banner,
+  Button,
+  CheckboxField,
+  Field,
+  IconButton,
+  Input,
+  RadioGroup,
+  SegmentedControl,
+  Select,
+  Switch,
+} from '.'
 
 /**
  * What the primitives promise beyond their look — each is a bug some
@@ -30,6 +42,18 @@ describe('Field', () => {
     expect(input).toHaveAccessibleDescription('Enter an amount, like 12.50')
     expect(screen.queryByText('In dollars.')).not.toBeInTheDocument()
     expect(screen.getByRole('alert')).toHaveTextContent('Enter an amount')
+  })
+
+  it('an action beside the label is not part of the control’s name', () => {
+    render(
+      <Field label="Type" action={<IconButton label="What do types mean?" icon={<span />} />}>
+        <Select>
+          <option>Checking</option>
+        </Select>
+      </Field>
+    )
+    expect(screen.getByRole('combobox', { name: 'Type' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'What do types mean?' })).toBeInTheDocument()
   })
 
   it('wires a Select and a Switch the same way', () => {
@@ -146,6 +170,62 @@ describe('SegmentedControl', () => {
     expect(onValueChange).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('radio', { name: '3 months' }))
     expect(onValueChange).toHaveBeenCalledWith('3m')
+  })
+})
+
+describe('CheckboxField', () => {
+  function Box({ onChange = () => {} }: { onChange?: (c: boolean) => void }) {
+    const [on, setOn] = useState(false)
+    return (
+      <CheckboxField
+        label="Back up first"
+        hint="A copy is saved before anything is replaced."
+        checked={on}
+        onCheckedChange={(c) => {
+          setOn(c)
+          onChange(c)
+        }}
+      />
+    )
+  }
+
+  it('is named by its sentence, described by its hint, and the words tick it', () => {
+    const onChange = vi.fn()
+    render(<Box onChange={onChange} />)
+    const box = screen.getByRole('checkbox', { name: 'Back up first' })
+    expect(box).toHaveAccessibleDescription('A copy is saved before anything is replaced.')
+    fireEvent.click(screen.getByText('Back up first'))
+    expect(box).toBeChecked()
+    // A plain boolean, never Radix's 'indeterminate'.
+    expect(onChange).toHaveBeenLastCalledWith(true)
+  })
+})
+
+describe('RadioGroup', () => {
+  function Scope() {
+    const [v, setV] = useState<'all' | 'structure'>('all')
+    return (
+      <RadioGroup
+        label="What to copy"
+        value={v}
+        onValueChange={setV}
+        options={[
+          { value: 'all', label: 'Everything' },
+          { value: 'structure', label: 'Structure only', hint: 'The register is emptied.' },
+        ]}
+      />
+    )
+  }
+
+  it('is one named group; an option is named by its words and described by its hint', () => {
+    render(<Scope />)
+    expect(screen.getByRole('radiogroup', { name: 'What to copy' })).toBeInTheDocument()
+    const structure = screen.getByRole('radio', { name: 'Structure only' })
+    expect(structure).toHaveAccessibleDescription('The register is emptied.')
+    expect(screen.getByRole('radio', { name: 'Everything' })).toBeChecked()
+    fireEvent.click(screen.getByText('Structure only'))
+    expect(structure).toBeChecked()
+    expect(screen.getByRole('radio', { name: 'Everything' })).not.toBeChecked()
   })
 })
 

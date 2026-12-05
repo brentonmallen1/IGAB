@@ -12,7 +12,7 @@ import {
 import { centsToInputString } from '../../../utils/amountExpression'
 import { randomUUID } from '../../../utils/uuid'
 import { seedCentsFromTarget, type DraftItem } from './plannerMath'
-import { Button } from '../../ui'
+import { Button, Field, Select } from '../../ui'
 
 /**
  * "Pull in budget categories" — picking rows for the plan out of the budget.
@@ -116,10 +116,9 @@ export function ImportPanel(props: {
       </div>
     ) : (
       <div className="dialog-actions planner__import-footer">
-        <label className="dialog-form__field dialog-form__field--inline planner__import-destination">
-          <span>Add under</span>
-          <select
-            aria-label="Which paycheck the rows go under"
+        <Field inline label="Add under" className="planner__import-destination">
+          <Select
+            size="sm"
             value={destination}
             onChange={(e) => setDestination(Number(e.target.value))}
           >
@@ -128,8 +127,8 @@ export function ImportPanel(props: {
                 Paycheck {i + 1}
               </option>
             ))}
-          </select>
-        </label>
+          </Select>
+        </Field>
         {error && picked.length === 0 && (
           <span className="dialog-form__error" role="alert">
             {error}
