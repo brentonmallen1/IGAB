@@ -676,6 +676,14 @@ export interface Transaction {
    */
   awaiting_approval: boolean
   awaiting_category: boolean
+  /**
+   * The person's own row, matched to a charge the bank has authorised and
+   * not yet posted: in the balance, and due to clear by itself when the
+   * charge posts. Served (`txn_filters.USER_ROW_ON_HOLD`, the expression the
+   * sync's own sweep reads); the client has no bank id to work it out from.
+   * Drawn by `clearedCellState`.
+   */
+  bank_pending: boolean
   /** The month this row counts in for budget math, first-of-month ISO date.
    *  Its own month, except a late arrival — dated in the month before an
    *  import, arriving after it — which counts in the import month. Server

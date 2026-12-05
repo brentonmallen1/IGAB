@@ -177,6 +177,12 @@ class TransactionResponse(ApiModel):
     #: Required: a path that forgets raises rather than hiding work.
     awaiting_approval: bool
     awaiting_category: bool
+    #: The person's row, matched to a charge the bank has not posted yet: it
+    #: clears by itself when the charge does. Server-computed
+    #: (`USER_ROW_ON_HOLD` in txn_filters.py) — the client has no bank id to
+    #: read, and the sync's own sweep reads the same expression. Required: a
+    #: path that forgot would draw the row as unmatched.
+    bank_pending: bool
     #: The month this row counts in for budget math, and whether that is before
     #: the import month of an anchored budget (where editing it moves no
     #: envelope). Server-computed (`BUDGET_MONTH`, `PREDATES_IMPORT` in

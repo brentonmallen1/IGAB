@@ -277,19 +277,27 @@ def sync_created_pending(source: str):
     )
 
 
-def user_row_linked_to_hold(source: str):
-    """A row the person entered, matched while the bank record was still an
-    auth hold: `uncleared`, carrying the hold's id, nothing posted against it.
+#: A row the person entered, matched while the bank record was still an auth
+#: hold: `uncleared`, carrying the hold's id, nothing posted against it.
+#:
+#: `uncleared` only — a row the person marked cleared is done as far as they
+#: are concerned, and pre-`bank_posted_date` legacy rows are `cleared`, so a
+#: sweep built on this can never unlink one of them.
+#:
+#: Also what the register serves as `bank_pending` (`Transaction.bank_pending`).
+#: The state is real and it used to be drawn as two contradictions at once:
+#: the link icon said "matched to your bank" and the cleared column said "not
+#: yet confirmed by the bank". It is a state, not a `cleared` value, on
+#: purpose: a stored `pending` on a person's row is what the hold sweep
+#: deletes and what every balance leaves out, and their entry is money they
+#: have spent whether or not the bank has finished saying so.
+USER_ROW_ON_HOLD = and_(PROVISIONALLY_LINKED, Transaction.cleared == "uncleared")
 
-    `uncleared` only — a row the person marked cleared is done as far as
-    they are concerned, and pre-`bank_posted_date` legacy rows are `cleared`,
-    so a sweep built on this can never unlink one of them.
-    """
-    return and_(
-        PROVISIONALLY_LINKED,
-        Transaction.cleared == "uncleared",
-        Transaction.sync_source == source,
-    )
+
+def user_row_linked_to_hold(source: str):
+    """`USER_ROW_ON_HOLD` for one feed's holds — what that feed's sync judges
+    by absence."""
+    return and_(USER_ROW_ON_HOLD, Transaction.sync_source == source)
 
 
 def linked_to_a_hold(source: str):

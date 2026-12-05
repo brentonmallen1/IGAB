@@ -943,6 +943,21 @@ class Transaction(Base):
     awaiting_approval: Mapped[bool] = query_expression()
     awaiting_category: Mapped[bool] = query_expression()
 
+    #: The person's own row, matched to a charge the bank has authorised and
+    #: not yet posted (`txn_filters.USER_ROW_ON_HOLD`): counted in the balance
+    #: as any entry is, and due to clear by itself when the charge posts.
+    #:
+    #: Not a column, and not a `cleared` value. It is three columns read
+    #: together (the bank id, the absent posting date, `uncleared`), each
+    #: written by a different path, so a stored copy would be a fourth thing
+    #: to keep true; and a stored `pending` on a person's row is what the hold
+    #: sweep removes and what the balance leaves out. The sync's absence
+    #: judgment reads the same expression, so what the register calls
+    #: bank-pending is exactly what a sync will clear or release.
+    #: Populated by `TransactionRepository.with_computed`; required on the
+    #: response, like needs_category.
+    bank_pending: Mapped[bool] = query_expression()
+
     #: The month this row counts in for budget math — `txn_filters.BUDGET_MONTH`,
     #: its own month except a late arrival, which counts in the import month.
     #: And whether it counts before the import month on an anchored budget

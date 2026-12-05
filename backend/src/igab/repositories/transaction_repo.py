@@ -94,6 +94,7 @@ from igab.repositories.txn_filters import (
     UNCLAIMED_BANK_ROW,
     UNCLAIMED_CARD_ROW,
     UNPAIRED_TRANSFER_LEG,
+    USER_ROW_ON_HOLD,
     ListingOrder,
     join_split_parent,
     linked_to_a_hold,
@@ -178,6 +179,7 @@ class TransactionRepository(BaseRepository[Transaction]):
             with_expression(Transaction.payee_of_record_id, PAYEE_OF_RECORD_ID),
             with_expression(Transaction.awaiting_approval, NEEDS_APPROVAL),
             with_expression(Transaction.awaiting_category, NEEDS_FILING),
+            with_expression(Transaction.bank_pending, USER_ROW_ON_HOLD),
         )
 
     async def get(self, id: uuid.UUID) -> Transaction | None:
