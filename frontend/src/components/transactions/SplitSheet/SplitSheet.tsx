@@ -12,6 +12,7 @@ import { expressionToCents } from '../../../utils/amountExpression'
 import { randomUUID } from '../../../utils/uuid'
 import type { SplitDraft } from '../../../stores/transactionEditStore'
 import { splitProgress, splitStatus } from './splitSummary'
+import { Button } from '../../ui'
 import './SplitSheet.css'
 
 /** Which picker is up: a line's category, or where the rest goes. One
@@ -138,20 +139,18 @@ export function SplitSheet({
         footer={
           <div className="split-sheet__footer">
             {coverable && (
-              <button
-                type="button"
-                className="split-sheet__cover"
+              <Button
                 onClick={() => {
                   setOpenId(null)
                   setPicker({ kind: 'cover' })
                 }}
               >
                 Cover the remaining {money(check.remainingCents)}…
-              </button>
+              </Button>
             )}
-            <button type="button" className="split-sheet__done" onClick={onClose}>
+            <Button variant="primary" onClick={onClose}>
               Done
-            </button>
+            </Button>
           </div>
         }
       >
@@ -260,9 +259,8 @@ export function SplitSheet({
                     />
                   </div>
                   <div className="split-sheet__leg-actions">
-                    <button
-                      type="button"
-                      className="split-sheet__remove"
+                    <Button
+                      variant="danger"
                       onClick={() => {
                         setOpenId(null)
                         onChange(legs.filter((l) => l.tempId !== leg.tempId))
@@ -270,16 +268,10 @@ export function SplitSheet({
                       disabled={!canRemoveSplitLine(legs.length)}
                       aria-label={`Remove split ${n}`}
                     >
-                      <Trash2 size={15} aria-hidden />
+                      <Trash2 aria-hidden />
                       Remove line
-                    </button>
-                    <button
-                      type="button"
-                      className="split-sheet__fold"
-                      onClick={() => setOpenId(null)}
-                    >
-                      Done with line
-                    </button>
+                    </Button>
+                    <Button onClick={() => setOpenId(null)}>Done with line</Button>
                   </div>
                 </li>
               )
@@ -289,22 +281,20 @@ export function SplitSheet({
             <p className="split-sheet__single">One line saves as a single category, not a split.</p>
           )}
 
-          <button
-            type="button"
-            className="split-sheet__add"
+          <Button
             onClick={() => {
               const leg = newLeg()
               onChange([...legs, leg])
               setOpenId(leg.tempId)
             }}
           >
-            <Plus size={15} aria-hidden />
+            <Plus aria-hidden />
             Add line
-          </button>
+          </Button>
           {onUnsplit && (
-            <button type="button" className="split-sheet__unsplit" onClick={onUnsplit}>
+            <Button variant="ghost" className="split-sheet__unsplit" onClick={onUnsplit}>
               Don't split this transaction
-            </button>
+            </Button>
           )}
         </div>
       </BottomSheet>

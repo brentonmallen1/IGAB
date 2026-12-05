@@ -1,3 +1,4 @@
+import { Button, Checkbox } from '../../ui'
 import { useMemo, useRef, useEffect, useLayoutEffect, useState, useCallback, memo } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { ChevronUp, ChevronDown, Info, Link2, GitMerge, X } from 'lucide-react'
@@ -470,11 +471,6 @@ export function TransactionTable({ accountId, budgetId, highlightId, onInteracti
       sumAmounts(transactions.filter((t) => selectedTransactionIds.has(t.id)).map((t) => t.amount)),
     [transactions, selectedTransactionIds]
   )
-  const headerCheckboxRef = useRef<HTMLInputElement>(null)
-
-  if (headerCheckboxRef.current) {
-    headerCheckboxRef.current.indeterminate = someSelected && !allSelected
-  }
 
   // Unreconciled rows first, then everything, then nothing — see selectAllStep.
   const handleSelectAll = useCallback(() => {
@@ -861,21 +857,19 @@ export function TransactionTable({ accountId, budgetId, highlightId, onInteracti
               Potential duplicate
             </span>
             <div className="txn-duplicate-group__actions">
-              <button
-                className="txn-duplicate-group__btn txn-duplicate-group__btn--merge"
-                onClick={() => setMatchModalInitialId(match.id)}
-              >
-                <GitMerge size={11} />
+              <Button size="sm" onClick={() => setMatchModalInitialId(match.id)}>
+                <GitMerge aria-hidden />
                 Merge
-              </button>
-              <button
-                className="txn-duplicate-group__btn txn-duplicate-group__btn--dismiss"
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
                 onClick={() => rejectMatch.mutate(match.id)}
-                disabled={rejectMatch.isPending}
+                busy={rejectMatch.isPending}
               >
-                <X size={11} />
+                <X aria-hidden />
                 Dismiss
-              </button>
+              </Button>
             </div>
           </div>
         </div>
@@ -1170,12 +1164,10 @@ export function TransactionTable({ accountId, budgetId, highlightId, onInteracti
         {/* Sticky header */}
         <div className="transaction-table__header">
           <div className="txn-col txn-col--checkbox txn-col--checkbox-group" {...keepsSelection}>
-            <input
-              ref={headerCheckboxRef}
-              type="checkbox"
+            <Checkbox
               className="txn-checkbox txn-checkbox--header"
-              checked={allSelected}
-              onChange={handleSelectAll}
+              checked={allSelected ? true : someSelected ? 'indeterminate' : false}
+              onCheckedChange={handleSelectAll}
               aria-label="Select all transactions"
             />
             {hasLinkedTransactions && (

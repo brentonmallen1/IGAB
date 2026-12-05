@@ -41,6 +41,7 @@ import { PROJECTED_INTEREST_LABEL } from '../../../utils/projectedInterest'
 import { countsInAnotherMonth, lateArrivalLabel } from '../../../utils/lateArrival'
 import { Combobox, type ComboboxOption } from '../../common/Combobox/Combobox'
 import { InlineInput } from '../../common/InlineInput/InlineInput'
+import { Checkbox } from '../../ui'
 import { DatePicker } from '../../common/DatePicker/DatePicker'
 import { ContextMenu, type ContextMenuItem } from '../../common/ContextMenu/ContextMenu'
 import type { AnchorSource } from '../../../hooks/useAnchoredPosition'
@@ -516,12 +517,16 @@ export const TransactionRow = memo(function TransactionRow({
     >
       {/* Checkbox */}
       <div className="txn-col txn-col--checkbox" onClick={(e) => e.stopPropagation()}>
-        <input
-          type="checkbox"
+        {/* The click, not onCheckedChange: a shift-click selects the run
+            from the last row picked, and only the click carries the key. */}
+        <Checkbox
           className="txn-checkbox"
           checked={isSelected}
-          onChange={(e) => onSelect(txn.id, (e.nativeEvent as MouseEvent).shiftKey)}
-          onClick={(e) => e.stopPropagation()}
+          aria-label={`Select ${payeeName || 'transaction'}`}
+          onClick={(e) => {
+            e.stopPropagation()
+            onSelect(txn.id, e.shiftKey)
+          }}
         />
       </div>
 

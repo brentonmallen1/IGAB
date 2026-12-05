@@ -173,14 +173,6 @@
   }
 }
 
-@media (max-width: 768px) {
-  .txn-duplicate-group__btn {
-    min-height: var(--tap-min);
-    padding-left: var(--spacing-md);
-    padding-right: var(--spacing-md);
-  }
-}
-
 /* Duplicate group */
 .txn-duplicate-group {
   position: relative;
@@ -209,44 +201,6 @@
 .txn-duplicate-group__actions {
   display: flex;
   gap: var(--spacing-xs);
-}
-
-.txn-duplicate-group__btn {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 8px;
-  border-radius: var(--border-radius-sm);
-  font-size: var(--font-size-xs);
-  cursor: pointer;
-  transition:
-    background-color var(--transition-fast),
-    opacity var(--transition-fast);
-}
-
-.txn-duplicate-group__btn:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.txn-duplicate-group__btn--merge {
-  background: var(--color-warning);
-  color: var(--bg-primary);
-}
-
-.txn-duplicate-group__btn--merge:hover:not(:disabled) {
-  opacity: 0.85;
-}
-
-.txn-duplicate-group__btn--dismiss {
-  background: transparent;
-  color: var(--text-muted);
-  border: 1px solid var(--border-color);
-}
-
-.txn-duplicate-group__btn--dismiss:hover:not(:disabled) {
-  background: var(--bg-hover);
-  color: var(--text-primary);
 }
 
 /* Select linked button */

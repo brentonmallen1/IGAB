@@ -409,8 +409,21 @@ A page joins that list in the PR that migrates it, so an old class such as
    the phone header and Tools sheet on Button, IconButton and Switch. Left
    raw on purpose: the payee dropdown's and search syntax's options (list
    options, like a Combobox's), the merge preview's value picks, a filter
-   chip's ✕, a hygiene row's name (a name that navigates). Next: the grid's
-   own cell controls, the quick-add and split sheets.
+   chip's ✕, a hygiene row's name (a name that navigates). Then the grid
+   and the phone sheets. **Done:** the row and select-all boxes are the
+   shared `Checkbox` (each row's named after its payee), the inline split
+   editor's lines are Fields like the editor's split, the duplicate pair's
+   actions, the quick-add's and split sheet's buttons are Buttons, Spent /
+   Received a `SegmentedControl`, and a failed receipt upload a warning
+   Banner. Left raw on purpose: the grid's 16px marks (status glyphs, the
+   cleared circle, ⋯, Select linked), because a 28px button would make
+   every row taller; the sort headers; rows that open something (a split
+   line, the split summary, the quick-add's Payee, Category and Account
+   rows, a folded split line); the quick-add's date chips (Other is the
+   phone's own date picker under a chip); the Split action at the foot of
+   the category list; hidden file pickers. The quick-add rows, the split
+   sheet's rows and the account sheets are one phone pattern (label,
+   value, chevron) that could become one shared list row.
 7. Reports, Guide, AI activity.
 
 The wishlist is not migrated control by control. It is being redesigned as a

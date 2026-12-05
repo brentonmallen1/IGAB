@@ -13,7 +13,7 @@
  * hook — "no request" is asserted on the wire, not on a stubbed hook.
  */
 import type { ReactNode } from 'react'
-import { act, render, renderHook, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -435,8 +435,7 @@ describe('register select all', () => {
     cleared: 'reconciled',
   })
   const selected = () => [...useUIStore.getState().selectedTransactionIds].sort()
-  const header = () =>
-    screen.getByRole('checkbox', { name: 'Select all transactions' }) as HTMLInputElement
+  const header = () => screen.getByRole('checkbox', { name: 'Select all transactions' })
 
   beforeEach(() => {
     h.rows = [plain, locked]
@@ -448,16 +447,43 @@ describe('register select all', () => {
 
     act(() => header().click())
     expect(selected()).toEqual(['plain-1'])
-    expect(header().indeterminate).toBe(true)
-    expect(header().checked).toBe(false)
+    expect(header()).toBePartiallyChecked()
 
     act(() => header().click())
     expect(selected()).toEqual(['locked-1', 'plain-1'])
-    expect(header().indeterminate).toBe(false)
-    expect(header().checked).toBe(true)
+    expect(header()).toBeChecked()
 
     act(() => header().click())
     expect(selected()).toEqual([])
+  })
+})
+
+describe('register row checkbox', () => {
+  // The row's box is the shared Checkbox now (a button, not an <input>), so
+  // the shift key comes from the click itself; a shift-click must still take
+  // the run from the last row picked.
+  const third = makeTransaction({ id: 'third-1', account_id: 'acc-1', amount: -5 })
+  const selected = () => [...useUIStore.getState().selectedTransactionIds].sort()
+  const rowBoxes = () =>
+    screen
+      .getAllByRole('checkbox')
+      .filter((el) => el.getAttribute('aria-label') !== 'Select all transactions')
+
+  beforeEach(() => {
+    h.rows = [split, plain, third]
+  })
+
+  it('is named, and a shift-click selects the rows between', async () => {
+    renderTable()
+    await screen.findAllByText('Groceries')
+    const boxes = rowBoxes()
+    expect(boxes).toHaveLength(3)
+    boxes.forEach((b) => expect(b.getAttribute('aria-label')).toMatch(/^Select /))
+
+    fireEvent.click(boxes[0])
+    expect(boxes[0]).toBeChecked()
+    fireEvent.click(rowBoxes()[2], { shiftKey: true })
+    expect(selected()).toEqual(['plain-1', 'split-1', 'third-1'])
   })
 })
 
