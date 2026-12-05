@@ -80,6 +80,23 @@
   padding: 0 var(--spacing-sm) 4px;
 }
 
+/* On a desktop the label and the sections under it were one flush column of
+   text at one indent, so a label read as one more section — a page you could
+   not open. Two things now say "heading": a hairline and room above every
+   group after the first, and the sections sitting a step in from the label
+   that names them. A phone needs neither: there each group is already a card
+   with its label outside it. */
+@media (min-width: 769px) {
+  .settings-nav__group + .settings-nav__group {
+    padding-top: var(--spacing-md);
+    border-top: 1px solid var(--edge);
+  }
+
+  .settings-nav__group .settings-nav__link {
+    margin-left: var(--spacing-sm);
+  }
+}
+
 .settings-nav__link {
   display: flex;
   align-items: center;

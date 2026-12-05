@@ -1,4 +1,5 @@
 import { PageHeader } from '../../components/common/PageHeader/PageHeader'
+import { Surface } from '../../components/common/Surface'
 import { useCallback, useEffect } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { TransactionTable } from '../../components/transactions/TransactionTable/TransactionTable'
@@ -52,15 +53,17 @@ export function AllTransactionsPage() {
 
   return (
     <div className="all-txns-page">
-      <PageHeader
-        title="All Transactions"
-        subtitle={
-          <span className="all-txns-page__hint">
-            Every account in this budget — filter with <code>account:</code>, <code>category:</code>
-            , or <code>payee:</code>
-          </span>
-        }
-      />
+      <Surface variant="chrome" className="all-txns-page__header">
+        <PageHeader
+          title="All Transactions"
+          subtitle={
+            <span className="all-txns-page__hint">
+              Every account in this budget — filter with <code>account:</code>,{' '}
+              <code>category:</code>, or <code>payee:</code>
+            </span>
+          }
+        />
+      </Surface>
       <div className="all-txns-page__body">
         <TransactionTable
           accountId={null}
