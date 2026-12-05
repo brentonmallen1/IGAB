@@ -131,6 +131,11 @@ export interface Account {
   uncategorized_count: number
   unapproved_count: number
   pending_count: number
+  /** Posted rows not yet reconciled and not dated in the future — what a
+   *  reconcile started now would have to work with. Served
+   *  (backend: txn_filters.awaiting_reconcile); a paged register cannot be
+   *  counted here. Read through utils/reconcileAvailability. */
+  unreconciled_count: number
   created_at: string
   updated_at: string
 }

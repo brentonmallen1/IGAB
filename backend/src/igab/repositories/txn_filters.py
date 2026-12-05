@@ -345,6 +345,29 @@ def not_future(as_of: date):
     return Transaction.date <= as_of
 
 
+def awaiting_reconcile(as_of: date) -> ColumnElement[bool]:
+    """Rows a reconcile started today would still have something to do with:
+    posted, not yet reconciled, and not dated in the future.
+
+    What the account header counts to decide whether Reconcile has any work
+    (`AccountRepository.attention_counts_for`), and the partition
+    `ReconciliationService.get_status` reports its uncleared half of.
+
+    **Deliberately narrower than the register's `is: unreconciled`
+    (NOT_RECONCILED alone), by exactly two sets:**
+
+    - a pending hold — the bank has not posted it, so no statement carries it
+      and a reconcile can neither tick it nor sign it off;
+    - a future-dated row — a statement cannot reflect what has not happened
+      (`not_future`).
+
+    Both are rows the register rightly lists as unreconciled and a reconcile
+    rightly cannot touch. Pinned by
+    `test_pending_and_future_rows_are_the_gap_from_the_register_filter`.
+    """
+    return and_(BALANCE_ROW, NOT_RECONCILED, not_future(as_of))
+
+
 _BANK_COPY = aliased(Transaction)
 
 #: The person's own row in a pending review pair. The feed posted a row the
