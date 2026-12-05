@@ -27,7 +27,7 @@ from igab.domain.matching import (
 )
 from igab.integrations.simplefin.client import SimpleFINFeed
 
-from .session_stubs import without_projected_interest, writable_session
+from .session_stubs import wire_connection, without_projected_interest, writable_session
 
 # ─── Import ID Generation Tests ──────────────────────────────────────────────
 
@@ -541,6 +541,7 @@ class TestSimpleFINSyncDeduplication:
         account.id = uuid.uuid4()
         account.budget_id = budget_id
         account.simplefin_account_id = "sf-acct-1"
+        account.simplefin_connection_id = None
         account.simplefin_sync_enabled = True
         account.first_sync_complete = True
         # Not a MagicMock: the import path compares it against a row's date.
@@ -570,7 +571,7 @@ class TestSimpleFINSyncDeduplication:
         existing_txn.date = date.today()
         existing_txn.cleared = "cleared"
 
-        mock_svc.repo.get = AsyncMock(return_value=conn)
+        wire_connection(mock_svc, conn)
         mock_svc.account_repo.get_linked_simplefin_accounts = AsyncMock(return_value=[account])
         mock_svc.txn_repo.get_oldest_cleared_date_for_account = AsyncMock(
             return_value=date.today() - timedelta(days=5)
@@ -603,7 +604,7 @@ class TestSimpleFINSyncDeduplication:
                 return_value="https://user:pass@example.com",
             ),
         ):
-            result = await mock_svc.sync(conn.id, budget_id)
+            result = await mock_svc.sync(conn.id)
 
         assert result["matched"] == 1
         assert result["skipped"] == 0
@@ -628,6 +629,7 @@ class TestSimpleFINSyncDeduplication:
         account.id = uuid.uuid4()
         account.budget_id = budget_id
         account.simplefin_account_id = "sf-acct-1"
+        account.simplefin_connection_id = None
         account.simplefin_sync_enabled = True
         account.first_sync_complete = True
         # Not a MagicMock: the import path compares it against a row's date.
@@ -657,7 +659,7 @@ class TestSimpleFINSyncDeduplication:
         existing_txn.date = date.today()
         existing_txn.cleared = "cleared"
 
-        mock_svc.repo.get = AsyncMock(return_value=conn)
+        wire_connection(mock_svc, conn)
         mock_svc.account_repo.get_linked_simplefin_accounts = AsyncMock(return_value=[account])
         mock_svc.txn_repo.get_oldest_cleared_date_for_account = AsyncMock(
             return_value=date.today() - timedelta(days=5)
@@ -690,7 +692,7 @@ class TestSimpleFINSyncDeduplication:
                 return_value="https://user:pass@example.com",
             ),
         ):
-            await mock_svc.sync(conn.id, budget_id)
+            await mock_svc.sync(conn.id)
 
         # Should have stamped sync_id (since existing_txn.sync_id was None)
         mock_svc.txn_repo.update.assert_called_once()
@@ -720,6 +722,7 @@ class TestSimpleFINSyncDeduplication:
         account.id = uuid.uuid4()
         account.budget_id = budget_id
         account.simplefin_account_id = "sf-acct-1"
+        account.simplefin_connection_id = None
         account.simplefin_sync_enabled = True
         account.first_sync_complete = True
         # Not a MagicMock: the import path compares it against a row's date.
@@ -751,7 +754,7 @@ class TestSimpleFINSyncDeduplication:
         existing_txn.date = date.today()
         existing_txn.cleared = "cleared"
 
-        mock_svc.repo.get = AsyncMock(return_value=conn)
+        wire_connection(mock_svc, conn)
         mock_svc.account_repo.get_linked_simplefin_accounts = AsyncMock(return_value=[account])
         mock_svc.txn_repo.get_oldest_cleared_date_for_account = AsyncMock(
             return_value=date.today() - timedelta(days=5)
@@ -784,7 +787,7 @@ class TestSimpleFINSyncDeduplication:
                 return_value="https://user:pass@example.com",
             ),
         ):
-            await mock_svc.sync(conn.id, budget_id)
+            await mock_svc.sync(conn.id)
 
         # Should stamp sync_id (doesn't conflict with import_id)
         mock_svc.txn_repo.update.assert_called_once()
@@ -904,6 +907,7 @@ class TestDedupScoring:
         account.id = uuid.uuid4()
         account.budget_id = budget_id
         account.simplefin_account_id = "sf-acct-1"
+        account.simplefin_connection_id = None
         account.simplefin_sync_enabled = True
         account.first_sync_complete = True
         # Not a MagicMock: the import path compares it against a row's date.
@@ -921,7 +925,7 @@ class TestDedupScoring:
         unrelated_txn.bank_posted_date = None
         unrelated_txn.cleared = "cleared"
 
-        svc.repo.get = AsyncMock(return_value=conn)
+        wire_connection(svc, conn)
         svc.account_repo.get_linked_simplefin_accounts = AsyncMock(return_value=[account])
         svc.txn_repo.get_oldest_cleared_date_for_account = AsyncMock(
             return_value=date.today() - timedelta(days=5)
@@ -954,7 +958,7 @@ class TestDedupScoring:
                 return_value="https://user:pass@example.com",
             ),
         ):
-            result = await svc.sync(conn.id, budget_id)
+            result = await svc.sync(conn.id)
 
         # Should have imported (not skipped) because payee similarity is too low
         assert result["imported"] == 1

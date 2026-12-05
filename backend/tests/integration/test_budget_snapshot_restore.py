@@ -238,6 +238,69 @@ class TestARestorePutsTheBudgetBack:
         assert row[0] == "acct-fictional-1"
         assert row[1] is True
 
+    async def test_the_bank_connection_is_kept_and_the_account_still_names_it(
+        self, api_client, db_session, snapshot_store
+    ):
+        """The file does not carry the connection — it is a credential. So a
+        restore that cleared the budget and wrote back only what the file
+        holds would disconnect the bank, and the account that named the
+        connection would come back naming nothing."""
+        full = await build_full_budget(db_session, api_client.test_user)
+        body = await _export(api_client, full.id)
+
+        await _restore(api_client, full.id, body, confirm=full.budget.name)
+
+        connections = _table("simplefin_connections")
+        standing = (
+            (
+                await db_session.execute(
+                    select(connections.c.id).where(connections.c.budget_id == full.id)
+                )
+            )
+            .scalars()
+            .all()
+        )
+        assert standing == [full.connection_id]
+        accounts = _table("accounts")
+        pointer = (
+            await db_session.execute(
+                select(accounts.c.simplefin_connection_id).where(
+                    accounts.c.id == full.account_ids[0]
+                )
+            )
+        ).scalar_one()
+        assert pointer == full.connection_id
+
+    async def test_a_connection_removed_since_the_export_is_not_named(
+        self, api_client, db_session, snapshot_store
+    ):
+        """The file remembers an account pointing at a connection that has
+        since been removed. Writing that pointer back is a foreign key to
+        nothing — the restore would fail whole. The account comes back naming
+        no connection, which the next sync settles."""
+        full = await build_full_budget(db_session, api_client.test_user)
+        body = await _export(api_client, full.id)
+        connections = _table("simplefin_connections")
+        await db_session.execute(connections.delete().where(connections.c.id == full.connection_id))
+        await db_session.commit()
+
+        resp = await _restore(api_client, full.id, body, confirm=full.budget.name)
+
+        assert resp.status_code == 200, resp.text
+        accounts = _table("accounts")
+        pointers = (
+            (
+                await db_session.execute(
+                    select(accounts.c.simplefin_connection_id).where(
+                        accounts.c.budget_id == full.id
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
+        assert pointers and all(p is None for p in pointers)
+
     async def test_the_restored_budget_is_still_sound(self, api_client, db_session, snapshot_store):
         full = await build_full_budget(db_session, api_client.test_user)
         body = await _export(api_client, full.id)
@@ -389,6 +452,38 @@ class TestAForeignSnapshot:
             .all()
         )
         assert all(link is None for link in links)
+
+    async def test_a_foreign_snapshot_names_no_connection_and_removes_none(
+        self, api_client, db_session, snapshot_store
+    ):
+        """The file's accounts pointed at the SOURCE budget's connection. Kept,
+        that pointer would have this budget's account syncing through another
+        budget's bank; and the budget's own connection is not the file's to
+        remove."""
+        source = await build_full_budget(db_session, api_client.test_user)
+        target = await build_full_budget(db_session, api_client.test_user)
+        body = await _export(api_client, source.id)
+
+        await _restore(api_client, target.id, body, confirm=target.budget.name)
+
+        accounts = _table("accounts")
+        pointers = (
+            (
+                await db_session.execute(
+                    select(accounts.c.simplefin_connection_id).where(
+                        accounts.c.budget_id == target.id
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
+        assert pointers and all(p is None for p in pointers)
+        connections = _table("simplefin_connections")
+        standing = dict(
+            (await db_session.execute(select(connections.c.id, connections.c.budget_id))).all()
+        )
+        assert standing == {source.connection_id: source.id, target.connection_id: target.id}
 
 
 class TestWhoMayRestore:

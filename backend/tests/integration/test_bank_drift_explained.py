@@ -82,7 +82,7 @@ async def _setup(db_session):
     account = await create_account(
         db_session, budget, "Harborstone Checking", simplefin_account_id=ACCT
     )
-    conn = await create_simplefin_connection(db_session, user)
+    conn = await create_simplefin_connection(db_session, user, budget)
     await db_session.flush()
     return services, budget, account, conn
 
@@ -140,7 +140,7 @@ class TestBalanceDateIsStored:
             balance_dates={ACCT: computed_at},
         )
         with PATCH_DECRYPT:
-            await svc.sync(conn.id, budget.id)
+            await svc.sync(conn.id)
         await db_session.refresh(account)
         assert account.simplefin_balance_date == computed_at
 
@@ -150,7 +150,7 @@ class TestBalanceDateIsStored:
         services, budget, account, conn = await _setup(db_session)
         svc = _service(services, _holds(), balances={ACCT: Decimal("1000.00")})
         with PATCH_DECRYPT:
-            await svc.sync(conn.id, budget.id)
+            await svc.sync(conn.id)
         await db_session.refresh(account)
         assert account.simplefin_balance_date is None
 
@@ -163,7 +163,7 @@ class TestAGapTheFeedHasNotCaughtUpWith:
         services, budget, account, conn = await _setup(db_session)
         svc = _service(services, _holds(), balances={ACCT: Decimal("0.00")})
         with PATCH_DECRYPT:
-            await svc.sync(conn.id, budget.id)
+            await svc.sync(conn.id)
 
         await _tick_cleared(services, budget, account.id)
         cleared = await services.account_repo.get_cleared_balance(account.id)
@@ -173,7 +173,7 @@ class TestAGapTheFeedHasNotCaughtUpWith:
         # The bank still reports zero: it has posted none of it.
         svc = _service(services, _holds(), balances={ACCT: Decimal("0.00")})
         with PATCH_DECRYPT:
-            result = await svc.sync(conn.id, budget.id)
+            result = await svc.sync(conn.id)
         assert result["balance_drift"] == []
 
     async def test_an_unexplained_remainder_is_still_a_fault(self, db_session):
@@ -183,7 +183,7 @@ class TestAGapTheFeedHasNotCaughtUpWith:
         services, budget, account, conn = await _setup(db_session)
         svc = _service(services, _holds(), balances={ACCT: Decimal("0.00")})
         with PATCH_DECRYPT:
-            await svc.sync(conn.id, budget.id)
+            await svc.sync(conn.id)
         await _tick_cleared(services, budget, account.id)
         await services.transactions.create(
             budget.id,
@@ -194,7 +194,7 @@ class TestAGapTheFeedHasNotCaughtUpWith:
 
         svc = _service(services, _holds(), balances={ACCT: Decimal("0.00")})
         with PATCH_DECRYPT:
-            result = await svc.sync(conn.id, budget.id)
+            result = await svc.sync(conn.id)
         [drift] = result["balance_drift"]
         assert Decimal(drift["unposted_cleared"]) == UNPOSTED_TOTAL
         assert Decimal(drift["unexplained_amount"]) == Decimal("25.00")
@@ -205,7 +205,7 @@ class TestAGapTheFeedHasNotCaughtUpWith:
         services, budget, account, conn = await _setup(db_session)
         svc = _service(services, _holds(), balances={ACCT: Decimal("0.00")})
         with PATCH_DECRYPT:
-            await svc.sync(conn.id, budget.id)
+            await svc.sync(conn.id)
         await services.transactions.create(budget.id, _typed_row(account.id))
         cleared = await services.account_repo.get_cleared_balance(account.id)
         await _reconcile(db_session, account, cleared)
@@ -217,7 +217,7 @@ class TestAGapTheFeedHasNotCaughtUpWith:
             balance_dates={ACCT: datetime(2020, 1, 1, tzinfo=UTC)},
         )
         with PATCH_DECRYPT:
-            result = await svc.sync(conn.id, budget.id)
+            result = await svc.sync(conn.id)
         assert result["balance_drift"] == []
 
 
@@ -226,7 +226,7 @@ class TestWhatTheAccountPageIsServed:
         services, budget, account, conn = await _setup(db_session)
         svc = _service(services, _holds(), balances={ACCT: Decimal("0.00")})
         with PATCH_DECRYPT:
-            await svc.sync(conn.id, budget.id)
+            await svc.sync(conn.id)
         await _tick_cleared(services, budget, account.id)
         cleared = await services.account_repo.get_cleared_balance(account.id)
         await _reconcile(db_session, account, cleared)
@@ -241,7 +241,7 @@ class TestWhatTheAccountPageIsServed:
         services, budget, account, conn = await _setup(db_session)
         svc = _service(services, _holds(), balances={ACCT: Decimal("0.00")})
         with PATCH_DECRYPT:
-            await svc.sync(conn.id, budget.id)
+            await svc.sync(conn.id)
         await _tick_cleared(services, budget, account.id)
         first = next(r for r in await _live_rows(db_session, account.id) if r.sync_id == "hold-0")
         await services.transactions.delete(budget.id, first.id)
@@ -264,7 +264,7 @@ class TestWhatTheAccountPageIsServed:
         account = await create_account(
             db_session, budget, "Harborstone Checking", simplefin_account_id=ACCT
         )
-        conn = await create_simplefin_connection(db_session, api_client.test_user)
+        conn = await create_simplefin_connection(db_session, api_client.test_user, budget)
         services = make_services(db_session)
         own = await services.transactions.create(
             budget.id,
@@ -280,7 +280,7 @@ class TestWhatTheAccountPageIsServed:
         posted = bank_txn("rx-1", "-64.20", TODAY - timedelta(days=1), payee="SPH RX", posted=True)
         svc = _service(services, [posted], balances={ACCT: Decimal("-54.20")})
         with PATCH_DECRYPT:
-            await svc.sync(conn.id, budget.id)
+            await svc.sync(conn.id)
         # The ladder would not reach back 200 days, so the pair is queued as
         # the matching service's own review would queue it.
         bank_copy = next(r for r in await _live_rows(db_session, account.id) if r.sync_id)
@@ -323,7 +323,7 @@ class TestWhatTheAccountPageIsServed:
         services, budget, account, conn = await _setup(db_session)
         svc = _service(services, _holds(), balances={ACCT: Decimal("0.00")})
         with PATCH_DECRYPT:
-            await svc.sync(conn.id, budget.id)
+            await svc.sync(conn.id)
         assert await services.account_repo.get_newest_cleared_on(account.id) is None
 
 
@@ -342,7 +342,7 @@ class TestARowClearedAheadOfTheBankStaysAdoptable:
         services, budget, account, conn = await _setup(db_session)
         svc = _service(services, _holds(), balances={ACCT: Decimal("0.00")})
         with PATCH_DECRYPT:
-            await svc.sync(conn.id, budget.id)
+            await svc.sync(conn.id)
         await _tick_cleared(services, budget, account.id)
         assert len(await _live_rows(db_session, account.id)) == len(HOLDS)
 
@@ -353,7 +353,7 @@ class TestARowClearedAheadOfTheBankStaysAdoptable:
         )
         svc = _service(services, [_holds()[1], reposted], balances={ACCT: Decimal("0.00")})
         with PATCH_DECRYPT:
-            await svc.sync(conn.id, budget.id)
+            await svc.sync(conn.id)
 
         after = await _live_rows(db_session, account.id)
         assert len(after) == len(HOLDS), "the posting claimed the row it belonged to"
@@ -367,7 +367,7 @@ class TestARowClearedAheadOfTheBankStaysAdoptable:
         services, budget, account, conn = await _setup(db_session)
         svc = _service(services, _holds(), balances={ACCT: Decimal("0.00")})
         with PATCH_DECRYPT:
-            await svc.sync(conn.id, budget.id)
+            await svc.sync(conn.id)
         await _tick_cleared(services, budget, account.id)
 
         posted = [
@@ -376,7 +376,7 @@ class TestARowClearedAheadOfTheBankStaysAdoptable:
         ]
         svc = _service(services, posted, balances={ACCT: UNPOSTED_TOTAL})
         with PATCH_DECRYPT:
-            await svc.sync(conn.id, budget.id)
+            await svc.sync(conn.id)
 
         rows = await _live_rows(db_session, account.id)
         assert all(r.bank_posted_date is not None for r in rows)
@@ -392,14 +392,14 @@ class TestARowClearedAheadOfTheBankStaysAdoptable:
         services, budget, account, conn = await _setup(db_session)
         svc = _service(services, _holds(), balances={ACCT: Decimal("0.00")})
         with PATCH_DECRYPT:
-            await svc.sync(conn.id, budget.id)
+            await svc.sync(conn.id)
         await _tick_cleared(services, budget, account.id)
 
         # Both ids vanish from the feed: the bank dropped the holds.
         survivor = bank_txn("unrelated", "-5.00", TODAY, payee="CASCADE COFFEE", posted=True)
         svc = _service(services, [survivor], balances={ACCT: Decimal("-5.00")})
         with PATCH_DECRYPT:
-            await svc.sync(conn.id, budget.id)
+            await svc.sync(conn.id)
 
         rows = await _live_rows(db_session, account.id)
         assert len([r for r in rows if r.sync_id and r.sync_id.startswith("hold-")]) == len(HOLDS)

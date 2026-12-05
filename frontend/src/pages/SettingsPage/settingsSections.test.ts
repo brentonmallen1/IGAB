@@ -99,10 +99,10 @@ describe('the gates', () => {
   })
 
   it('flag SimpleFIN only on the page that renders it', () => {
-    const system = visibleSettingsSections({ ...admin, page: 'system', sfWarn: 'no key' })
-    expect(system.find((s) => s.id === 'simplefin')?.warn).toBe('no key')
     const settings = visibleSettingsSections({ ...admin, page: 'settings', sfWarn: 'no key' })
-    expect(settings.some((s) => s.warn)).toBe(false)
+    expect(settings.find((s) => s.id === 'simplefin')?.warn).toBe('no key')
+    const system = visibleSettingsSections({ ...admin, page: 'system', sfWarn: 'no key' })
+    expect(system.some((s) => s.warn)).toBe(false)
   })
 })
 

@@ -360,6 +360,17 @@ class Account(Base):
 
     simplefin_account_id: Mapped[str | None] = mapped_column(String(255))
     simplefin_account_name: Mapped[str | None] = mapped_column(String(255))
+    #: The bank connection that serves this account. Routing, not identity:
+    #: the link is still `simplefin_account_id`, and this only says which of
+    #: a budget's connections to ask for it. Null means "not known yet" — an
+    #: account linked before connections belonged to budgets, or one whose
+    #: connection was removed — and the next run whose feed offers the
+    #: account fills it (`SimpleFINService._claim`).
+    simplefin_connection_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("simplefin_connections.id", ondelete="SET NULL"),
+        index=True,
+    )
     simplefin_sync_enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     first_sync_complete: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     last_simplefin_sync_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -1947,11 +1958,30 @@ class AppSetting(Base):
 
 
 class SimpleFINConnection(Base):
+    """A bank connection: the encrypted SimpleFIN access URL for one budget.
+
+    It belongs to the BUDGET. It used to belong to whoever pasted the setup
+    token, and every guard asked "is this yours?" — so a second member of the
+    budget saw linked accounts whose Sync button answered "Connection not
+    found". Access is budget membership now, like every other budget-owned
+    row (`dependencies.require_connection_access`).
+
+    `budget_id` is declared before `user_id` so the budget stays the first
+    NOT NULL foreign key, which is how `db/budget_scope` attributes a row.
+    """
+
     __tablename__ = "simplefin_connections"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=new_uuid)
-    user_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    budget_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("budgets.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    #: Who connected it — the creator of record, and nothing more. It decides
+    #: who (besides a budget owner) may remove the connection or list the
+    #: bank's other accounts; it does not decide who may sync. Null once that
+    #: account is gone: the budget keeps its bank link.
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), index=True
     )
     access_url_encrypted: Mapped[str] = mapped_column(Text, nullable=False)
     last_sync_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -1979,7 +2009,7 @@ class SimpleFINConnection(Base):
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
     )
 
-    user: Mapped["User"] = relationship()
+    user: Mapped["User | None"] = relationship()
 
 
 # ─── Import Account Mappings ──────────────────────────────────────────────────

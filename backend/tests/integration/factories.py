@@ -340,8 +340,17 @@ async def create_scheduled_transaction(
     return sched
 
 
-async def create_simplefin_connection(session: AsyncSession, user: User) -> SimpleFINConnection:
-    conn = SimpleFINConnection(user_id=user.id, access_url_encrypted="test-not-encrypted")
+async def create_simplefin_connection(
+    session: AsyncSession, user: User, budget: Budget
+) -> SimpleFINConnection:
+    """A bank connection ``user`` made for ``budget``. Each call stands for a
+    separate setup, so each gets its own access URL — two rows with the same
+    one share a daily quota (`SimpleFINRepository.sharing_quota`)."""
+    conn = SimpleFINConnection(
+        budget_id=budget.id,
+        user_id=user.id,
+        access_url_encrypted=f"test-not-encrypted-{uuid.uuid4()}",
+    )
     session.add(conn)
     await session.flush()
     return conn

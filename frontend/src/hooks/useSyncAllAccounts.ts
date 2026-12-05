@@ -15,7 +15,7 @@ import { useAppStore } from '../stores/appStore'
  */
 export function useSyncAllAccounts() {
   const budgetId = useAppStore((s) => s.currentBudgetId)
-  const { data: connections = [] } = useSimpleFINConnections()
+  const { data: connections = [] } = useSimpleFINConnections(budgetId)
   const syncAll = useSyncAllSimpleFIN(budgetId)
   const [lastSummary, setLastSummary] = useState<string | null>(null)
 

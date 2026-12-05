@@ -60,7 +60,7 @@ async def _world(db_session, user=None):
     account = await create_account(
         db_session, budget, "Sapphire Visa", simplefin_account_id=SF_ACCT
     )
-    conn = await create_simplefin_connection(db_session, user)
+    conn = await create_simplefin_connection(db_session, user, budget)
     return services, budget, account, conn
 
 
@@ -110,7 +110,7 @@ async def test_class_a_a_hold_older_than_the_window_is_judged(db_session):
         ],
     )
     with PATCH_DECRYPT:
-        await svc.sync(conn.id, budget.id)
+        await svc.sync(conn.id)
     await db_session.refresh(account)
     assert account.last_simplefin_sync_at is not None
 
@@ -118,7 +118,7 @@ async def test_class_a_a_hold_older_than_the_window_is_judged(db_session):
     # window would start five days back — three days after the hold.
     svc.client = FakeBridge([bank_txn("t-a", "-4.00", TODAY - timedelta(days=1))])
     with PATCH_DECRYPT:
-        result = await svc.sync(conn.id, budget.id)
+        result = await svc.sync(conn.id)
 
     asked_from = svc.client.requests[-1].since
     assert asked_from is not None
@@ -139,8 +139,8 @@ async def test_a_hold_still_reported_is_left_alone_however_old(db_session):
     hold = bank_txn("t-hold", "-120.00", TODAY - timedelta(days=8), posted=False)
     svc = _service(services, [hold, bank_txn("t-a", "-4.00", TODAY)])
     with PATCH_DECRYPT:
-        await svc.sync(conn.id, budget.id)
-        result = await svc.sync(conn.id, budget.id)
+        await svc.sync(conn.id)
+        result = await svc.sync(conn.id)
     assert result["removed_pending"] == 0
     assert (await _latest_run(db_session, budget)).no_longer_reported == []
 
@@ -155,7 +155,7 @@ async def test_class_b_a_row_linked_to_a_dropped_hold_is_kept_and_listed(db_sess
     )
     svc.client = FakeBridge([bank_txn("t-other", "-3.00", TODAY, payee="CORNER CAFE")])
     with PATCH_DECRYPT:
-        result = await svc.sync(conn.id, budget.id)
+        result = await svc.sync(conn.id)
 
     assert result["kept_unreported"] == 1 and result["removed_pending"] == 0, result
     manual = await _get(db_session, manual.id)
@@ -181,7 +181,7 @@ async def test_a_kept_row_a_posting_later_claims_leaves_the_list(db_session):
     )
     svc.client = FakeBridge([bank_txn("t-other", "-3.00", TODAY, payee="CORNER CAFE")])
     with PATCH_DECRYPT:
-        await svc.sync(conn.id, budget.id)
+        await svc.sync(conn.id)
     assert len(await _listed(db_session, budget)) == 1
 
     svc.client = FakeBridge(
@@ -191,7 +191,7 @@ async def test_a_kept_row_a_posting_later_claims_leaves_the_list(db_session):
         ]
     )
     with PATCH_DECRYPT:
-        await svc.sync(conn.id, budget.id)
+        await svc.sync(conn.id)
     manual = await _get(db_session, manual.id)
     assert manual.sync_id == "t-late", "the posting matched the kept row"
     assert await _listed(db_session, budget) == []
@@ -205,12 +205,12 @@ async def test_class_c_a_posted_row_missing_from_the_feed_is_kept_and_listed_onc
     day = TODAY - timedelta(days=1)
     svc = _service(services, [bank_txn("t-1", "-25.00", day), bank_txn("t-2", "-9.00", EARLIER)])
     with PATCH_DECRYPT:
-        await svc.sync(conn.id, budget.id)
+        await svc.sync(conn.id)
     [posted] = [r for r in await _live_rows(db_session, account.id) if r.sync_id == "t-1"]
 
     svc.client = FakeBridge([bank_txn("t-2", "-9.00", EARLIER)])
     with PATCH_DECRYPT:
-        first = await svc.sync(conn.id, budget.id)
+        first = await svc.sync(conn.id)
     assert first["kept_unreported"] == 1, first
     [entry] = (await _latest_run(db_session, budget)).no_longer_reported
     assert entry["kind"] == POSTED and entry["action"] == KEPT
@@ -221,7 +221,7 @@ async def test_class_c_a_posted_row_missing_from_the_feed_is_kept_and_listed_onc
 
     # Still missing an hour later: news once, not every run.
     with PATCH_DECRYPT:
-        second = await svc.sync(conn.id, budget.id)
+        second = await svc.sync(conn.id)
     assert second["kept_unreported"] == 0
     assert (await _latest_run(db_session, budget)).no_longer_reported == []
     assert len(await _listed(db_session, budget)) == 1
@@ -229,7 +229,7 @@ async def test_class_c_a_posted_row_missing_from_the_feed_is_kept_and_listed_onc
     # The bank reports it again: the omission was momentary.
     svc.client = FakeBridge([bank_txn("t-1", "-25.00", day), bank_txn("t-2", "-9.00", EARLIER)])
     with PATCH_DECRYPT:
-        await svc.sync(conn.id, budget.id)
+        await svc.sync(conn.id)
     [back] = (await _latest_run(db_session, budget)).no_longer_reported
     assert back["action"] == REPORTED_AGAIN and back["transaction_id"] == str(posted.id)
     assert await _listed(db_session, budget) == []
@@ -246,11 +246,11 @@ async def test_class_c_a_posting_older_than_the_banks_own_history_is_not_judged(
         services, [hold, bank_txn("t-old", "-30.00", TODAY - timedelta(days=20)), recent]
     )
     with PATCH_DECRYPT:
-        await svc.sync(conn.id, budget.id)
+        await svc.sync(conn.id)
 
     svc.client = FakeBridge([hold, recent])
     with PATCH_DECRYPT:
-        result = await svc.sync(conn.id, budget.id)
+        result = await svc.sync(conn.id)
     assert result["kept_unreported"] == 0 and result["removed_pending"] == 0, result
     assert await _listed(db_session, budget) == []
 
@@ -260,14 +260,14 @@ async def test_a_reconciled_row_the_bank_dropped_is_listed_without_a_delete(db_s
     day = TODAY - timedelta(days=1)
     svc = _service(services, [bank_txn("t-1", "-25.00", day), bank_txn("t-2", "-9.00", EARLIER)])
     with PATCH_DECRYPT:
-        await svc.sync(conn.id, budget.id)
+        await svc.sync(conn.id)
     [posted] = [r for r in await _live_rows(db_session, account.id) if r.sync_id == "t-1"]
     posted.cleared = "reconciled"
     await db_session.flush()
 
     svc.client = FakeBridge([bank_txn("t-2", "-9.00", EARLIER)])
     with PATCH_DECRYPT:
-        await svc.sync(conn.id, budget.id)
+        await svc.sync(conn.id)
     [item] = await _listed(db_session, budget)
     assert item.transaction_id == posted.id and item.action is None
 
@@ -283,7 +283,7 @@ async def test_class_d_an_account_the_feed_carried_no_rows_for_is_not_judged(db_
     hold = _on_card(bank_txn("t-card-hold", "-40.00", TODAY, posted=False))
     svc = _service(services, [bank_txn("t-a", "-4.00", TODAY), hold])
     with PATCH_DECRYPT:
-        await svc.sync(conn.id, budget.id)
+        await svc.sync(conn.id)
 
     svc.client = FakeBridge(
         [bank_txn("t-a", "-4.00", TODAY), bank_txn("t-b", "-6.00", TODAY)],
@@ -291,7 +291,7 @@ async def test_class_d_an_account_the_feed_carried_no_rows_for_is_not_judged(db_
         names={CARD_SF: "Cascade Card"},
     )
     with PATCH_DECRYPT:
-        result = await svc.sync(conn.id, budget.id)
+        result = await svc.sync(conn.id)
 
     assert result["removed_pending"] == 0, result
     assert [r.sync_id for r in await _live_rows(db_session, card.id)] == ["t-card-hold"]
@@ -302,10 +302,10 @@ async def test_class_d_an_empty_feed_records_nothing(db_session):
     services, budget, account, conn = await _world(db_session)
     svc = _service(services, [bank_txn("t-hold", "-40.00", TODAY, posted=False)])
     with PATCH_DECRYPT:
-        await svc.sync(conn.id, budget.id)
+        await svc.sync(conn.id)
     svc.client = FakeBridge([], balances={SF_ACCT: Decimal("0")}, names={SF_ACCT: "Sapphire"})
     with PATCH_DECRYPT:
-        result = await svc.sync(conn.id, budget.id)
+        result = await svc.sync(conn.id)
     assert result["removed_pending"] == 0 and result["kept_unreported"] == 0
     assert len(await _live_rows(db_session, account.id)) == 1
     assert await _listed(db_session, budget) == []
@@ -315,12 +315,12 @@ async def test_class_d_an_orphaned_account_records_nothing(db_session):
     services, budget, account, conn = await _world(db_session)
     svc = _service(services, [bank_txn("t-hold", "-40.00", TODAY, posted=False)])
     with PATCH_DECRYPT:
-        await svc.sync(conn.id, budget.id)
+        await svc.sync(conn.id)
     # The bank stopped offering this account; another account's rows arrive.
     stranger = {**bank_txn("t-x", "-1.00", TODAY), "account_id": "sf-unlinked"}
     svc.client = FakeBridge([stranger], names={"sf-unlinked": "Northwind Checking"})
     with PATCH_DECRYPT:
-        result = await svc.sync(conn.id, budget.id)
+        result = await svc.sync(conn.id)
     assert result["orphaned_links"], result
     assert result["removed_pending"] == 0
     assert len(await _live_rows(db_session, account.id)) == 1
@@ -340,7 +340,7 @@ async def test_class_d_an_account_sync_judges_only_the_account_it_asked_for(db_s
         ],
     )
     with PATCH_DECRYPT:
-        await svc.sync(conn.id, budget.id)
+        await svc.sync(conn.id)
 
     # Both holds dropped; only the checking account is asked for.
     svc.client = FakeBridge(
@@ -350,7 +350,7 @@ async def test_class_d_an_account_sync_judges_only_the_account_it_asked_for(db_s
         ]
     )
     with PATCH_DECRYPT:
-        result = await svc.sync(conn.id, budget.id, account_simplefin_id=SF_ACCT)
+        result = await svc.sync(conn.id, account_simplefin_id=SF_ACCT)
     assert svc.client.filters[-1] == (SF_ACCT,)
     assert result["removed_pending"] == 1
     assert [r.sync_id for r in await _live_rows(db_session, card.id)] == ["t-card-hold"]
@@ -366,14 +366,14 @@ async def _dropped_hold(db_session, services, budget, account, conn):
     dining = await create_category(db_session, budget, group, "Dining")
     svc = _service(services, [bank_txn("t-hold", "-48.00", day, posted=False)])
     with PATCH_DECRYPT:
-        await svc.sync(conn.id, budget.id)
+        await svc.sync(conn.id)
     [hold] = await _live_rows(db_session, account.id)
     await services.transactions.update(
         budget.id, hold.id, TransactionUpdate(category_id=dining.id, memo="team lunch")
     )
     svc.client = FakeBridge([bank_txn("t-z", "-2.00", TODAY, payee="ELSEWHERE")])
     with PATCH_DECRYPT:
-        result = await svc.sync(conn.id, budget.id)
+        result = await svc.sync(conn.id)
     assert result["removed_pending"] == 1
     return svc, hold, dining
 
@@ -404,7 +404,7 @@ async def test_restore_brings_the_hold_back_with_the_users_edits(db_session, api
 
     # The next sync does not remove it again, and the run's other work stands.
     with PATCH_DECRYPT:
-        again = await svc.sync(conn.id, budget.id)
+        again = await svc.sync(conn.id)
     assert again["removed_pending"] == 0
     live = {r.id for r in await _live_rows(db_session, account.id)}
     assert hold.id in live and len(live) == 2
@@ -446,7 +446,7 @@ async def test_restore_brings_back_a_split_holds_lines(db_session, api_client):
     day = TODAY - timedelta(days=2)
     svc = _service(services, [bank_txn("t-hold", "-30.00", day, posted=False)])
     with PATCH_DECRYPT:
-        await svc.sync(conn.id, budget.id)
+        await svc.sync(conn.id)
     [hold] = await _live_rows(db_session, account.id)
     await services.transactions.convert_to_split(
         budget.id,
@@ -455,7 +455,7 @@ async def test_restore_brings_back_a_split_holds_lines(db_session, api_client):
     )
     svc.client = FakeBridge([bank_txn("t-z", "-2.00", TODAY, payee="ELSEWHERE")])
     with PATCH_DECRYPT:
-        await svc.sync(conn.id, budget.id)
+        await svc.sync(conn.id)
 
     r = await api_client.post(
         f"/api/v1/{budget.id}/accounts/hygiene/restore-dropped-hold",
@@ -475,7 +475,7 @@ async def test_a_hold_the_bank_reports_again_leaves_the_list(db_session):
         [bank_txn("t-hold", "-48.00", day, posted=False), bank_txn("t-z", "-2.00", TODAY)]
     )
     with PATCH_DECRYPT:
-        await svc.sync(conn.id, budget.id)
+        await svc.sync(conn.id)
     assert await _listed(db_session, budget) == []
 
 

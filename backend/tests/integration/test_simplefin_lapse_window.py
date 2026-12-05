@@ -80,7 +80,7 @@ async def _setup(db_session, user=None):
     account = await create_account(
         db_session, budget, "Harborstone Checking", simplefin_account_id=ACCT
     )
-    conn = await create_simplefin_connection(db_session, user)
+    conn = await create_simplefin_connection(db_session, user, budget)
     await db_session.flush()
     return services, budget, account, conn
 
@@ -105,7 +105,7 @@ class TestTheWindowFollowsTheBanksClock:
                     earlier,
                     balances={ACCT: Decimal("-12.50")},
                     balance_dates={ACCT: frozen},
-                ).sync(conn.id, budget.id)
+                ).sync(conn.id)
 
         await db_session.refresh(account)
         assert account.last_simplefin_sync_at is not None
@@ -120,7 +120,7 @@ class TestTheWindowFollowsTheBanksClock:
             honour_window=True,
         )
         with PATCH_DECRYPT:
-            result = await svc.sync(conn.id, budget.id)
+            result = await svc.sync(conn.id)
 
         [asked] = svc.client.requests
         assert asked.since is not None
@@ -157,7 +157,7 @@ class TestALapsedLinkKeepsItsStamp:
                 names={ACCT: "HARBORSTONE CHECKING", OTHER: "SAPPHIRE SAVINGS"},
                 connections={ACCT: CONN, OTHER: OTHER_CONN},
                 errors=[lapse],
-            ).sync(conn.id, budget.id)
+            ).sync(conn.id)
         assert [e["code"] for e in result["bank_errors"]] == ["con.auth"]
 
         await db_session.refresh(account)
@@ -184,11 +184,11 @@ class TestALapsedLinkKeepsItsStamp:
                     names={ACCT: "HARBORSTONE CHECKING"},
                     connections={ACCT: CONN},
                     errors=[lapse],
-                ).sync(conn.id, budget.id)
+                ).sync(conn.id)
             svc = _service(
                 services, [], names={ACCT: "HARBORSTONE CHECKING"}, connections={ACCT: CONN}
             )
-            await svc.sync(conn.id, budget.id)
+            await svc.sync(conn.id)
 
         [asked] = svc.client.requests
         assert asked.since is not None
@@ -216,11 +216,9 @@ class TestAStandingGapIsAnAdvisory:
         ledger = Decimal("-120.00")
         with PATCH_DECRYPT:
             # The first sync agrees, so no opening anchor absorbs the gap.
-            await _service(services, rows, balances={ACCT: ledger}).sync(conn.id, budget.id)
+            await _service(services, rows, balances={ACCT: ledger}).sync(conn.id)
             for _ in range(runs):
-                await _service(services, rows, balances={ACCT: ledger - self.MISSING}).sync(
-                    conn.id, budget.id
-                )
+                await _service(services, rows, balances={ACCT: ledger - self.MISSING}).sync(conn.id)
         return budget, account
 
     async def _served(self, api_client, budget, account) -> list[dict]:

@@ -310,13 +310,13 @@ async def test_a_synced_lender_row_of_equal_cents_replaces_the_projection(db_ses
     await db_session.flush()
     from .factories import create_simplefin_connection
 
-    conn = await create_simplefin_connection(db_session, m.user)  # type: ignore[arg-type]
+    conn = await create_simplefin_connection(db_session, m.user, m.budget)  # type: ignore[arg-type]
     await _pay(m, THIS)
     projection = await _only_projection(db_session, m.loan.id)
 
     svc = _service(m.services, [bank_txn("int-1", "-120.00", THIS, payee="INTEREST")])
     with PATCH_DECRYPT:
-        result = await svc.sync(conn.id, m.budget.id)
+        result = await svc.sync(conn.id)
 
     live = await _rows(db_session, m.loan.id)
     synced = [r for r in live if r.sync_id == "int-1"]

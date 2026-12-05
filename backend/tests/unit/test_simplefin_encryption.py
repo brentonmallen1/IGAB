@@ -134,7 +134,7 @@ def test_require_configured_is_silent_when_the_key_is_good(with_key):
 def _service_with_recording_client() -> tuple[SimpleFINService, MagicMock]:
     svc = SimpleFINService(
         session=MagicMock(),
-        repo=MagicMock(create=AsyncMock()),
+        repo=MagicMock(create=AsyncMock(), get_all_for_budget=AsyncMock(return_value=[])),
         account_repo=MagicMock(),
         txn_repo=MagicMock(),
         txn_service=MagicMock(),
@@ -153,7 +153,7 @@ async def test_setup_does_not_claim_the_token_when_the_key_is_missing(with_key):
     svc, client = _service_with_recording_client()
 
     with pytest.raises(SimpleFINNotConfigured):
-        await svc.setup(uuid.uuid4(), "c2V0dXAtdG9rZW4=")
+        await svc.setup(uuid.uuid4(), uuid.uuid4(), "c2V0dXAtdG9rZW4=")
 
     client.claim_access_url.assert_not_awaited()
     svc.repo.create.assert_not_awaited()
@@ -164,7 +164,7 @@ async def test_setup_does_not_claim_the_token_when_the_key_is_malformed(with_key
     svc, client = _service_with_recording_client()
 
     with pytest.raises(SimpleFINNotConfigured):
-        await svc.setup(uuid.uuid4(), "c2V0dXAtdG9rZW4=")
+        await svc.setup(uuid.uuid4(), uuid.uuid4(), "c2V0dXAtdG9rZW4=")
 
     client.claim_access_url.assert_not_awaited()
 
@@ -173,8 +173,8 @@ async def test_setup_claims_and_stores_when_configured(with_key):
     with_key(VALID_KEY)
     svc, client = _service_with_recording_client()
 
-    user_id = uuid.uuid4()
-    await svc.setup(user_id, "c2V0dXAtdG9rZW4=")
+    budget_id, user_id = uuid.uuid4(), uuid.uuid4()
+    await svc.setup(budget_id, user_id, "c2V0dXAtdG9rZW4=")
 
     client.claim_access_url.assert_awaited_once()
     stored = svc.repo.create.await_args.kwargs["access_url_encrypted"]

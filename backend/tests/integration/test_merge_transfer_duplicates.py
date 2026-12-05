@@ -416,7 +416,7 @@ async def test_a_sync_does_not_pair_bank_rows_queued_against_a_typed_transfer(db
     it unasked; "PAYMENT THANK YOU" on the card side names nothing, and is
     asked about. Before that rung both were asked."""
     services, user, budget, checking, card = await _budget(db_session)
-    conn = await create_simplefin_connection(db_session, user)
+    conn = await create_simplefin_connection(db_session, user, budget)
     a, b = await _typed_payment(services, budget, checking, card)
     before = await _balances(services, checking, card)
 
@@ -435,7 +435,7 @@ async def test_a_sync_does_not_pair_bank_rows_queued_against_a_typed_transfer(db
         ]
     )
     with patch("igab.services.simplefin_service.decrypt", return_value="https://u:p@x.test"):
-        result = await svc.sync(conn.id, budget.id)
+        result = await svc.sync(conn.id)
 
     assert (result["matched"], result["review_queued"]) == (1, 1), (
         "the side whose name agrees attaches; the other is asked about, not guessed"

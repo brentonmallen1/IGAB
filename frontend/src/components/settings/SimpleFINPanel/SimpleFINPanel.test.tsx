@@ -2,37 +2,38 @@
  * The quota bars draw the limits the server serves. The panel used to write
  * "/ 12" itself — a second copy of a number the service enforces, free to
  * disagree with it the day either changes.
+ *
+ * And a budget's connections, one card each: each with its own quota (it
+ * used to draw the first connection's numbers under every one), Remove only
+ * for whoever may remove it, and the install-wide relink switch once, for
+ * admins — it used to repeat under every connection, for everyone.
  */
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { SimpleFINPanel } from './SimpleFINPanel'
-import type { SimpleFINRateLimitStatus } from '../../../types'
+import type { SimpleFINConnection, SimpleFINRateLimitStatus } from '../../../types'
 
-const status = vi.hoisted(() => ({
-  current: undefined as SimpleFINRateLimitStatus | undefined,
+const state = vi.hoisted(() => ({
+  status: {} as Record<string, SimpleFINRateLimitStatus | undefined>,
+  connections: [] as Partial<SimpleFINConnection>[],
+  isAdmin: false,
 }))
 
 vi.mock('../../../api/simplefin', () => {
   const idle = () => ({ mutate: vi.fn(), isPending: false })
   return {
-    useSimpleFINConnections: () => ({
-      data: [
-        {
-          id: 'conn-1',
-          last_sync_at: null,
-          sync_enabled: true,
-          sync_hours: [],
-          last_sync_error: null,
-          last_sync_error_at: null,
-        },
-      ],
+    useSimpleFINConnections: () => ({ data: state.connections }),
+    connectionLabel: (i: number) => `Bank connection ${i + 1}`,
+    useSimpleFINRateLimitStatus: (id: string | null) => ({
+      data: id ? state.status[id] : undefined,
     }),
-    primaryConnection: (cs?: { id: string }[]) => cs?.[0] ?? null,
-    useSimpleFINRateLimitStatus: () => ({ data: status.current }),
     useUpdateSimpleFINConnection: idle,
     useDeleteSimpleFINConnection: idle,
   }
 })
+vi.mock('../../../api/auth', () => ({
+  useCurrentUser: () => ({ data: { is_admin: state.isAdmin } }),
+}))
 vi.mock('../../../api/settings', () => ({
   useSettings: () => ({ data: [] }),
   useUpdateSetting: () => ({ mutate: vi.fn() }),
@@ -45,6 +46,20 @@ vi.mock('../../simplefin/SimpleFINSetup', () => ({
   SimpleFINConfigNotice: () => null,
 }))
 vi.mock('../SyncSchedule/SyncSchedule', () => ({ SyncSchedule: () => null }))
+
+function connection(over: Partial<SimpleFINConnection> = {}): Partial<SimpleFINConnection> {
+  return {
+    id: 'conn-1',
+    budget_id: 'b1',
+    can_manage: true,
+    last_sync_at: null,
+    sync_enabled: true,
+    sync_hours: [],
+    last_sync_error: null,
+    last_sync_error_at: null,
+    ...over,
+  }
+}
 
 function served(over: Partial<SimpleFINRateLimitStatus>): SimpleFINRateLimitStatus {
   return {
@@ -61,36 +76,81 @@ function served(over: Partial<SimpleFINRateLimitStatus>): SimpleFINRateLimitStat
   }
 }
 
+beforeEach(() => {
+  state.connections = [connection()]
+  state.status = {}
+  state.isAdmin = false
+})
+
 describe('SimpleFINPanel quota', () => {
   it('reads each limit from the status response', () => {
     // Deliberately not 12: a hard-coded copy would still draw "/ 12".
-    status.current = served({
+    state.status['conn-1'] = served({
       global_used: 3,
       global_limit: 10,
       account_used: 2,
       account_limit: 14,
     })
-    render(<SimpleFINPanel />)
+    render(<SimpleFINPanel budgetId="b1" />)
     expect(screen.getByText('3 / 10')).toBeInTheDocument()
     expect(screen.getByText('2 / 14')).toBeInTheDocument()
   })
 
   it('fills each bar against its own limit', () => {
-    status.current = served({
+    state.status['conn-1'] = served({
       global_used: 5,
       global_limit: 10,
       account_used: 7,
       account_limit: 14,
     })
-    const { container } = render(<SimpleFINPanel />)
+    const { container } = render(<SimpleFINPanel budgetId="b1" />)
     const fills = [...container.querySelectorAll<HTMLElement>('.sf-usage__fill')]
     expect(fills.map((f) => f.style.transform)).toEqual(['scaleX(0.5)', 'scaleX(0.5)'])
   })
 
   it('draws an empty bar, not NaN, for a zero limit', () => {
-    status.current = served({ global_used: 0, global_limit: 0 })
-    const { container } = render(<SimpleFINPanel />)
+    state.status['conn-1'] = served({ global_used: 0, global_limit: 0 })
+    const { container } = render(<SimpleFINPanel budgetId="b1" />)
     const [global] = container.querySelectorAll<HTMLElement>('.sf-usage__fill')
     expect(global.style.transform).toBe('scaleX(0)')
+  })
+
+  it('draws each connection’s own quota, not the first one’s twice', () => {
+    state.connections = [connection({ id: 'conn-1' }), connection({ id: 'conn-2' })]
+    state.status['conn-1'] = served({ global_used: 1, global_limit: 10 })
+    state.status['conn-2'] = served({ global_used: 4, global_limit: 10 })
+    render(<SimpleFINPanel budgetId="b1" />)
+    expect(screen.getByText('1 / 10')).toBeInTheDocument()
+    expect(screen.getByText('4 / 10')).toBeInTheDocument()
+    expect(screen.getByText('Bank connection 2')).toBeInTheDocument()
+  })
+})
+
+describe('SimpleFINPanel permissions', () => {
+  it('offers Remove only on a connection the viewer may remove', () => {
+    state.connections = [
+      connection({ id: 'mine', can_manage: true }),
+      connection({ id: 'janes', can_manage: false }),
+    ]
+    render(<SimpleFINPanel budgetId="b1" />)
+    expect(screen.getAllByRole('button', { name: 'Remove connection' })).toHaveLength(1)
+  })
+
+  it('lets any member connect another bank', () => {
+    state.connections = [connection({ can_manage: false })]
+    render(<SimpleFINPanel budgetId="b1" />)
+    expect(screen.getByRole('button', { name: 'Connect another bank' })).toBeInTheDocument()
+  })
+
+  it('draws the install-wide relink switch once, for an admin', () => {
+    state.connections = [connection({ id: 'conn-1' }), connection({ id: 'conn-2' })]
+    state.isAdmin = true
+    render(<SimpleFINPanel budgetId="b1" />)
+    expect(screen.getAllByText(/Relink automatically/)).toHaveLength(1)
+  })
+
+  it('and not at all for anyone else, who could not save it', () => {
+    render(<SimpleFINPanel budgetId="b1" />)
+    expect(screen.queryByText(/Relink automatically/)).not.toBeInTheDocument()
   })
 })

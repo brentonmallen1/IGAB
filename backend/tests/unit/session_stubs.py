@@ -52,3 +52,30 @@ def without_projected_interest(service):
     """
     service.projected_interest = MagicMock(settle=AsyncMock(), settle_account=AsyncMock())
     return service
+
+
+def wire_connection(svc, conn) -> None:
+    """Give a `SimpleFINService` built on mocks one bank connection, in a
+    budget that has no other.
+
+    Everything a run asks the repository about a connection besides the row
+    itself: who shares its access URL (nobody — the lock and the request
+    counters are its alone) and what else the budget has connected (nothing).
+    And the consequence the service draws from that, applied the way the
+    database would: every linked account that names no connection is this
+    one's, so the accounts a test hands the run are its targets without each
+    test having to say so.
+    """
+    conn.budget_id = MagicMock()
+    svc.repo.get = AsyncMock(return_value=conn)
+    svc.repo.sharing_quota = AsyncMock(return_value=[conn])
+    svc.repo.get_all_for_budget = AsyncMock(return_value=[conn])
+    svc.repo.update_all = AsyncMock()
+    svc.session.refresh = AsyncMock()
+
+    def claim(_budget_id, connection_id) -> None:
+        for account in svc.account_repo.get_linked_simplefin_accounts.return_value:
+            if account.simplefin_connection_id is None:
+                account.simplefin_connection_id = connection_id
+
+    svc.account_repo.claim_unrouted_links = AsyncMock(side_effect=claim)

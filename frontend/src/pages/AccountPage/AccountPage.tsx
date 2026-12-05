@@ -29,14 +29,9 @@ import { confirmAsync } from '../../stores/confirmStore'
 import { useAccounts, useScanDuplicates } from '../../api/accounts'
 import { useLiabilities } from '../../api/liabilities'
 import { usePendingReviewCountForAccount } from '../../api/transactions'
-import {
-  formatSyncSummary,
-  usePrimaryConnection,
-  useSyncSimpleFIN,
-  usePendingMatchesForAccount,
-  useRejectAllMatches,
-} from '../../api/simplefin'
+import { usePendingMatchesForAccount, useRejectAllMatches } from '../../api/simplefin'
 import { useAppStore } from '../../stores/appStore'
+import { useSyncAccount } from '../../hooks/useSyncAccount'
 import { useUIStore } from '../../stores/uiStore'
 import { useFormatters } from '../../hooks/useFormatters'
 import { resolveHeaderCollapsed } from './headerCollapse'
@@ -84,8 +79,7 @@ export function AccountPage() {
     cancelReconciliation,
     setTransactionSearch,
   } = useUIStore()
-  const firstConnection = usePrimaryConnection()
-  const sync = useSyncSimpleFIN(budgetId)
+  const sync = useSyncAccount(budgetId)
   const refetchWindow = useRefetchAccountWindow(accountId, budgetId)
   const [syncMsg, setSyncMsg] = useState<string | null>(null)
   const activeModal = useUIStore((s) => s.activeModal)
@@ -170,32 +164,11 @@ export function AccountPage() {
   const headerCollapsed = resolveHeaderCollapsed(storedHeaderCollapsed, isReconcilingHere)
 
   async function handleSync() {
-    if (!firstConnection || !account?.simplefin_account_id) return
+    if (!account) return
     setSyncMsg(null)
-    try {
-      const result = await sync.mutateAsync({
-        connectionId: firstConnection.id,
-        accountSimplefinId: account.simplefin_account_id,
-      })
-      if (result.error) {
-        toast.error(result.error)
-        setSyncMsg(null)
-      } else {
-        // The same line the sidebar's sync shows — this page used to compose
-        // its own, which went on saying "Imported 0, skipped 586" after the
-        // shared one had learned to name a broken link.
-        const msg = formatSyncSummary(result)
-        setSyncMsg(msg)
-        if (result.orphaned_links.length > 0 || result.balance_drift.length > 0) {
-          toast.error(msg)
-        } else {
-          toast.success(msg)
-        }
-      }
-    } catch {
-      toast.error('Sync failed — check your connection')
-      setSyncMsg(null)
-    }
+    // The same line, and the same toast, as the sidebar's and the Accounts
+    // page's sync: one hook (useSyncAccount).
+    setSyncMsg(await sync.run(account))
   }
 
   if (!budgetId || !accountId) {
@@ -315,7 +288,7 @@ export function AccountPage() {
             refetch={bankRefetch}
             terms={terms}
             onShowUnreconciled={showUnreconciled}
-            onSync={isConnected && firstConnection ? () => void handleSync() : null}
+            onSync={isConnected ? () => void handleSync() : null}
             syncing={sync.isPending}
             onImport={() => setShowCsvImport(true)}
             onScanDuplicates={() => setShowScanDialog(true)}
@@ -398,7 +371,7 @@ export function AccountPage() {
               <button
                 className="account-page__action-btn account-page__action-btn--sync"
                 onClick={handleSync}
-                disabled={sync.isPending || !firstConnection}
+                disabled={sync.isPending}
               >
                 {sync.isPending ? 'Syncing…' : 'Sync'}
               </button>

@@ -11,7 +11,6 @@ from igab.api.v1.schemas.simplefin import (
     AccountSyncStatusResponse,
     LinkSimpleFINRequest,
     RateLimitStatus,
-    RefetchRequest,
     RejectAllMatchesResponse,
     SimpleFINConfigResponse,
     SimpleFINConnectionResponse,
@@ -28,12 +27,15 @@ from igab.api.v1.schemas.simplefin import (
     UnservedAccount,
 )
 from igab.api.v1.schemas.transaction import AcceptMatchRequest
+from igab.db.models import Account, SimpleFINConnection
 from igab.dependencies import (
     AccountAccess,
     BudgetAccess,
     ConnectionAccess,
+    ConnectionManager,
     CurrentUser,
     MatchAccess,
+    SessionDep,
     get_account_repo,
     get_change_recorder,
     get_simplefin_service,
@@ -50,6 +52,7 @@ from igab.integrations.simplefin.encryption import (
 )
 from igab.repositories.account_repo import AccountRepository
 from igab.repositories.sync_run_repo import SyncRunRepository
+from igab.services.budget_membership import may_manage_connection, roles_in
 from igab.services.change_log import ChangeRecorder, snapshot, snapshots_match
 from igab.services.simplefin_service import RateLimitError, SimpleFINService
 from igab.services.transaction_matching_service import TransactionMatchingService
@@ -117,14 +120,46 @@ async def get_simplefin_config(current_user: CurrentUser) -> SimpleFINConfigResp
     )
 
 
+async def _served(
+    session: SessionDep, user_id: uuid.UUID, conns: list[SimpleFINConnection]
+) -> list[SimpleFINConnectionResponse]:
+    """Connections as one person is shown them: the row's own facts, and
+    whether THEY may manage it. The one place a connection is serialized."""
+    roles = await roles_in(session, user_id, {c.budget_id for c in conns})
+    return [
+        SimpleFINConnectionResponse(
+            id=c.id,
+            budget_id=c.budget_id,
+            user_id=c.user_id,
+            can_manage=may_manage_connection(
+                roles.get(c.budget_id), connected_it=c.user_id == user_id
+            ),
+            last_sync_at=c.last_sync_at,
+            sync_enabled=c.sync_enabled,
+            sync_hours=c.sync_hours,
+            global_requests_today=c.global_requests_today,
+            account_requests_today=c.account_requests_today,
+            last_sync_error=c.last_sync_error,
+            last_sync_error_at=c.last_sync_error_at,
+            created_at=c.created_at,
+            updated_at=c.updated_at,
+        )
+        for c in conns
+    ]
+
+
 @router.post("/simplefin/setup", response_model=SimpleFINConnectionResponse, status_code=201)
 async def setup_simplefin(
     body: SimpleFINSetupRequest,
+    budget_id: BudgetAccess,
     current_user: CurrentUser,
+    session: SessionDep,
     svc: Annotated[SimpleFINService, Depends(get_simplefin_service)],
 ) -> SimpleFINConnectionResponse:
+    """Connect a bank to a budget. Any member may: it is their bank, and
+    the budget's connection from then on."""
     try:
-        conn = await svc.setup(current_user.id, body.setup_token)
+        conn = await svc.setup(budget_id, current_user.id, body.setup_token)
     except Exception as e:
         logger.exception("SimpleFIN setup failed")
         raise HTTPException(
@@ -135,16 +170,18 @@ async def setup_simplefin(
             ),
             detail=_setup_error_message(e),
         ) from e
-    return SimpleFINConnectionResponse.model_validate(conn)
+    return (await _served(session, current_user.id, [conn]))[0]
 
 
 @router.get("/simplefin/connections", response_model=list[SimpleFINConnectionResponse])
 async def list_connections(
+    budget_id: BudgetAccess,
     current_user: CurrentUser,
+    session: SessionDep,
     svc: Annotated[SimpleFINService, Depends(get_simplefin_service)],
 ) -> list[SimpleFINConnectionResponse]:
-    conns = await svc.list_connections(current_user.id)
-    return [SimpleFINConnectionResponse.model_validate(c) for c in conns]
+    """The budget's bank connections — the same list for every member."""
+    return await _served(session, current_user.id, await svc.list_connections(budget_id))
 
 
 @router.put("/simplefin/connections/{connection_id}", response_model=SimpleFINConnectionResponse)
@@ -152,20 +189,22 @@ async def update_connection(
     connection_id: ConnectionAccess,
     body: SimpleFINUpdateRequest,
     current_user: CurrentUser,
+    session: SessionDep,
     svc: Annotated[SimpleFINService, Depends(get_simplefin_service)],
 ) -> SimpleFINConnectionResponse:
     updates = body.model_dump(exclude_none=True)
     conn = await svc.update_connection(connection_id, **updates)
-    return SimpleFINConnectionResponse.model_validate(conn)
+    return (await _served(session, current_user.id, [conn]))[0]
 
 
 # Connection lifecycle is deliberately absent from the change log (see
-# change_log.py's exclusion list): connections are user-scoped credentials
-# with no budget to file under. The budget-visible effects of a sync — the
-# transactions — record through TransactionService as source="system".
+# change_log.py's exclusion list): a connection is a credential, and a log
+# entry could neither re-create one from a spent setup token nor bring a
+# removed one back. The budget-visible effects of a sync — the transactions
+# — record through TransactionService as source="system".
 @router.delete("/simplefin/connections/{connection_id}", status_code=204)
 async def delete_connection(
-    connection_id: ConnectionAccess,
+    connection_id: ConnectionManager,
     current_user: CurrentUser,
     svc: Annotated[SimpleFINService, Depends(get_simplefin_service)],
 ) -> None:
@@ -186,12 +225,15 @@ async def get_connection_status(
 
 @router.get("/simplefin/connections/{connection_id}/accounts")
 async def get_remote_accounts(
-    connection_id: ConnectionAccess,
+    connection_id: ConnectionManager,
     current_user: CurrentUser,
     svc: Annotated[SimpleFINService, Depends(get_simplefin_service)],
 ) -> list[dict]:
     """The bank's accounts, for the link picker — a request to the bridge
-    that counts against the all-accounts quota, so it can be refused."""
+    that counts against the all-accounts quota, so it can be refused.
+
+    Every account the bank offers, including ones never brought into this
+    budget, which is why it is the connecting person's or an owner's to ask."""
     try:
         return await svc.get_remote_accounts(connection_id)
     except RateLimitError as e:
@@ -226,10 +268,11 @@ async def sync_connection(
     connection_id: ConnectionAccess,
     current_user: CurrentUser,
     svc: Annotated[SimpleFINService, Depends(get_simplefin_service)],
-    budget_id: BudgetAccess,
     account_simplefin_id: str | None = None,
 ) -> SyncResult:
-    result = await svc.sync(connection_id, budget_id, account_simplefin_id=account_simplefin_id)
+    """Sync one connection into its own budget. No budget is named: the
+    connection has exactly one."""
+    result = await svc.sync(connection_id, account_simplefin_id=account_simplefin_id)
     return SyncResult(**result)
 
 
@@ -239,13 +282,13 @@ async def sync_all_connections(
     current_user: CurrentUser,
     svc: Annotated[SimpleFINService, Depends(get_simplefin_service)],
 ) -> SyncAllResult:
-    """Sync every connection this user has, in one go.
+    """Sync every connection the budget has, in one go.
 
     The Accounts page's "Sync All" only ever reached `connections[0]`, so a
     second bank was never synced by it. This is the one implementation the
     page, the sidebar and the command palette all call.
     """
-    result = await svc.sync_all(current_user.id, budget_id)
+    result = await svc.sync_all(budget_id)
     return SyncAllResult(**result)
 
 
@@ -276,7 +319,15 @@ async def link_account(
     current_user: CurrentUser,
     account_repo: Annotated[AccountRepository, Depends(get_account_repo)],
     recorder: Annotated[ChangeRecorder, Depends(get_change_recorder)],
+    svc: Annotated[SimpleFINService, Depends(get_simplefin_service)],
 ) -> None:
+    # The connection named must be one of this account's own budget's: a
+    # link that pointed an account at another budget's bank would have that
+    # budget's runs writing here.
+    account = await account_repo.get_or_raise(account_id)
+    conn = await svc.repo.get(body.connection_id)
+    if conn is None or conn.budget_id != account.budget_id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Connection not found")
     # A relink also forgets when the account last synced, so the next run
     # asks the bank for the full window rather than the days since the run
     # that served nothing. The first relink after the bridge re-issued an
@@ -288,6 +339,7 @@ async def link_account(
         account_id,
         simplefin_account_id=body.simplefin_account_id,
         simplefin_account_name=body.simplefin_account_name,
+        simplefin_connection_id=conn.id,
         last_simplefin_sync_at=None,
     )
 
@@ -295,7 +347,6 @@ async def link_account(
 @router.post("/accounts/{account_id}/simplefin-refetch", response_model=SyncResult)
 async def refetch_account(
     account_id: AccountAccess,
-    body: RefetchRequest,
     current_user: CurrentUser,
     account_repo: Annotated[AccountRepository, Depends(get_account_repo)],
     svc: Annotated[SimpleFINService, Depends(get_simplefin_service)],
@@ -307,18 +358,55 @@ async def refetch_account(
     90 days. Safe to press at any time — rows the register already holds
     re-stamp or skip, and only what is missing imports — which is what makes
     it a button rather than a support procedure.
+
+    Which connection to ask is the account's own. The request used to name
+    one, and the page naming it sent whichever connection it had listed
+    first.
     """
     account = await account_repo.get_or_raise(account_id)
+    connection_id = await _serving_connection(account, svc)
+    await account_repo.update(account_id, last_simplefin_sync_at=None)
+    result = await svc.sync(connection_id, account_simplefin_id=account.simplefin_account_id)
+    return SyncResult(**result)
+
+
+@router.post("/accounts/{account_id}/simplefin-sync", response_model=SyncResult)
+async def sync_account(
+    account_id: AccountAccess,
+    current_user: CurrentUser,
+    account_repo: Annotated[AccountRepository, Depends(get_account_repo)],
+    svc: Annotated[SimpleFINService, Depends(get_simplefin_service)],
+) -> SyncResult:
+    """Sync one account, through the connection that serves it.
+
+    The sidebar, the Accounts page and the account itself each picked a
+    connection to send — the budget's first — so with two banks one bank's
+    account went to the other bank's feed. Which connection is the server's
+    to say, here and in the refetch above, from the one helper."""
+    account = await account_repo.get_or_raise(account_id)
+    connection_id = await _serving_connection(account, svc)
+    result = await svc.sync(connection_id, account_simplefin_id=account.simplefin_account_id)
+    return SyncResult(**result)
+
+
+async def _serving_connection(account: Account, svc: SimpleFINService) -> uuid.UUID:
+    """The connection a one-account request goes through: the one the
+    account names. In a budget with one connection that is the one, said or
+    not yet; with several, an account that names none waits for the first
+    run whose feed offers it, and is not guessed."""
     if not account.simplefin_account_id:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Account is not linked")
-    conn = await svc.repo.get(body.connection_id)
-    if conn is None or conn.user_id != current_user.id:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Connection not found")
-    await account_repo.update(account_id, last_simplefin_sync_at=None)
-    result = await svc.sync(
-        body.connection_id, account.budget_id, account_simplefin_id=account.simplefin_account_id
-    )
-    return SyncResult(**result)
+    await svc.claim_for_sole(account.budget_id)
+    await svc.session.refresh(account)
+    if account.simplefin_connection_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                "This account is not tied to one of the budget's bank connections yet. "
+                "Run Sync All once: the connection that offers it takes it from there."
+            ),
+        )
+    return account.simplefin_connection_id
 
 
 @router.delete("/accounts/{account_id}/link-simplefin", status_code=204)
@@ -329,7 +417,12 @@ async def unlink_account(
     recorder: Annotated[ChangeRecorder, Depends(get_change_recorder)],
 ) -> None:
     await _recorded_account_update(
-        recorder, account_repo, account_id, simplefin_account_id=None, simplefin_account_name=None
+        recorder,
+        account_repo,
+        account_id,
+        simplefin_account_id=None,
+        simplefin_account_name=None,
+        simplefin_connection_id=None,
     )
 
 
@@ -444,22 +537,20 @@ async def get_sync_health(
 ) -> SyncHealthResponse:
     """Whether anything about bank sync needs attention right now.
 
-    This is what badges the nav. It reads the most recent run only: a finding
-    from three runs ago would claim a link is broken after it was fixed, and
-    an app that cries wolf is one whose badges get ignored — which is the
-    failure mode this whole feature exists to correct.
+    This is what badges the nav. It reads each connection's most recent run
+    only: a finding from three runs ago would claim a link is broken after
+    it was fixed, and an app that cries wolf is one whose badges get ignored
+    — which is the failure mode this whole feature exists to correct.
     """
-    latest = await runs.latest_with_orphans(budget_id)
-    if latest is None:
+    latest = await runs.latest_per_connection(budget_id)
+    if not latest:
         return SyncHealthResponse()
-    detail = await runs.get(latest.id)
-    accounts = detail.accounts if detail is not None else []
 
     # Drift is re-judged against the ledger as it stands now. The run said
     # "off by X"; the person then deleted the duplicates; the badge must not
     # go on saying X until the next hourly run happens to agree.
     still_off: list[dict] = []
-    for entry in latest.balance_drift:
+    for entry in (e for run in latest for e in run.balance_drift):
         try:
             account = await account_repo.get_or_raise(uuid.UUID(str(entry.get("account_id"))))
         except (NotFoundError, ValueError):
@@ -471,20 +562,28 @@ async def get_sync_health(
             still_off.append(drift_record(account.id, entry.get("account_name"), drift))
 
     return SyncHealthResponse(
-        orphaned_links=latest.orphaned_links,
-        needs_auth=[e for e in latest.bank_errors if e.get("code") == "con.auth"],
+        # Each names the connection whose feed it was judged against: the
+        # suggested replacement is an account on THAT feed, so that is the
+        # connection a relink has to go through.
+        orphaned_links=[
+            {**orphan, "connection_id": run.connection_id}
+            for run in latest
+            for orphan in run.orphaned_links
+        ],
+        needs_auth=[e for run in latest for e in run.bank_errors if e.get("code") == "con.auth"],
         balance_drift=still_off,
         # Not re-judged like drift above: a refusal is a statement about
         # what the run declined to write, and nothing the user does to the
         # register afterwards makes it untrue. It clears on the next sync.
-        refused_anchors=list(latest.refused_anchors or []),
+        refused_anchors=[note for run in latest for note in (run.refused_anchors or [])],
         unserved=[
             UnservedAccount(account_id=a.account_id, account_name=a.account_name)
-            for a in accounts
+            for run in latest
+            for a in run.accounts
             if a.account_id is not None
             and (a.orphaned or (a.feed_txn_count == 0 and a.bank_balance is None))
         ],
-        last_run_at=latest.created_at,
+        last_run_at=max(run.created_at for run in latest),
     )
 
 

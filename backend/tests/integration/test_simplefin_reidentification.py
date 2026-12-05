@@ -89,7 +89,7 @@ async def _setup(db_session):
         db_session, budget, "Harborstone Checking", simplefin_account_id=OLD_ACCT
     )
     account.simplefin_account_name = BANK_NAME
-    conn = await create_simplefin_connection(db_session, user)
+    conn = await create_simplefin_connection(db_session, user, budget)
     await db_session.flush()
     return services, budget, account, conn
 
@@ -149,7 +149,7 @@ async def test_relinked_account_adopts_its_history_instead_of_duplicating_it(db_
     start = date.today() - timedelta(days=30)
 
     with PATCH_DECRYPT:
-        first = await _service(services, _feed(OLD_ACCT, "old", start)).sync(conn.id, budget.id)
+        first = await _service(services, _feed(OLD_ACCT, "old", start)).sync(conn.id)
     assert first.get("error") is None, first
     assert first["imported"] == len(HISTORY)
 
@@ -169,9 +169,7 @@ async def test_relinked_account_adopts_its_history_instead_of_duplicating_it(db_
     await _synced_at(db_session, account, datetime.now(UTC))
     recent = _feed(NEW_ACCT, "new", start)[-3:]
     with PATCH_DECRYPT:
-        partial = await _service(services, recent, names={NEW_ACCT: BANK_NAME}).sync(
-            conn.id, budget.id
-        )
+        partial = await _service(services, recent, names={NEW_ACCT: BANK_NAME}).sync(conn.id)
     assert partial["adopted"] == 0, "outside the window asked for: not evidence, not adopted"
     assert partial["imported"] == 3, "and so, honestly, imported"
     for row in await _live_rows(db_session, account.id):
@@ -189,9 +187,7 @@ async def test_relinked_account_adopts_its_history_instead_of_duplicating_it(db_
         bank_txn("new-late", "-31.00", date.today(), account=NEW_ACCT, payee="CORNER MARKET")
     ]
     with PATCH_DECRYPT:
-        second = await _service(services, feed, names={NEW_ACCT: BANK_NAME}).sync(
-            conn.id, budget.id
-        )
+        second = await _service(services, feed, names={NEW_ACCT: BANK_NAME}).sync(conn.id)
 
     assert second.get("error") is None, second
     assert second["adopted"] == len(HISTORY) - 3, second
@@ -217,13 +213,13 @@ async def test_adoption_is_stable_on_a_second_sync(db_session):
     start = date.today() - timedelta(days=30)
 
     with PATCH_DECRYPT:
-        await _service(services, _feed(OLD_ACCT, "old", start)).sync(conn.id, budget.id)
+        await _service(services, _feed(OLD_ACCT, "old", start)).sync(conn.id)
     await _relink(db_session, account, NEW_ACCT)
 
     with PATCH_DECRYPT:
         svc = _service(services, _feed(NEW_ACCT, "new", start), names={NEW_ACCT: BANK_NAME})
-        await svc.sync(conn.id, budget.id)
-        third = await svc.sync(conn.id, budget.id)
+        await svc.sync(conn.id)
+        third = await svc.sync(conn.id)
 
     assert third["adopted"] == 0
     assert third["imported"] == 0
@@ -238,13 +234,13 @@ async def test_ordinary_sync_never_adopts(db_session):
     start = date.today() - timedelta(days=30)
 
     with PATCH_DECRYPT:
-        await _service(services, _feed(OLD_ACCT, "old", start)).sync(conn.id, budget.id)
+        await _service(services, _feed(OLD_ACCT, "old", start)).sync(conn.id)
 
     payload = _feed(OLD_ACCT, "old", start) + [
         bank_txn("old-new-row", "-77.10", date.today(), account=OLD_ACCT, payee="CORNER MARKET")
     ]
     with PATCH_DECRYPT:
-        second = await _service(services, payload).sync(conn.id, budget.id)
+        second = await _service(services, payload).sync(conn.id)
 
     assert second["adopted"] == 0
     assert second["imported"] == 1
@@ -264,7 +260,7 @@ async def test_a_row_outside_the_window_asked_for_is_never_offered(db_session):
     services, budget, account, conn = await _setup(db_session)
     start = date.today() - timedelta(days=8)
     with PATCH_DECRYPT:
-        await _service(services, _feed(OLD_ACCT, "old", start)).sync(conn.id, budget.id)
+        await _service(services, _feed(OLD_ACCT, "old", start)).sync(conn.id)
     rows_before = len(await _live_rows(db_session, account.id))
 
     # The bank re-reports that same first purchase, same day, under a new id.
@@ -275,7 +271,7 @@ async def test_a_row_outside_the_window_asked_for_is_never_offered(db_session):
     # imports rather than claiming it.
     await _synced_at(db_session, account, datetime.now(UTC) - timedelta(days=2))
     with PATCH_DECRYPT:
-        narrow = await _service(services, [reissued]).sync(conn.id, budget.id)
+        narrow = await _service(services, [reissued]).sync(conn.id)
     assert narrow["adopted"] == 0, "the bank was never asked about that day"
     assert narrow["imported"] == 1
     for row in await _live_rows(db_session, account.id):
@@ -287,7 +283,7 @@ async def test_a_row_outside_the_window_asked_for_is_never_offered(db_session):
     # asked and did not report it, so the row adopts the new id in place.
     await _synced_at(db_session, account, datetime.now(UTC) - timedelta(days=30))
     with PATCH_DECRYPT:
-        wide = await _service(services, [reissued]).sync(conn.id, budget.id)
+        wide = await _service(services, [reissued]).sync(conn.id)
     assert wide["adopted"] == 1, wide
     assert wide["imported"] == 0
     assert len(await _live_rows(db_session, account.id)) == rows_before
@@ -303,7 +299,7 @@ async def test_an_orphaned_account_does_not_advance_its_window(db_session):
     services, budget, account, conn = await _setup(db_session)
     start = date.today() - timedelta(days=30)
     with PATCH_DECRYPT:
-        await _service(services, _feed(OLD_ACCT, "old", start)).sync(conn.id, budget.id)
+        await _service(services, _feed(OLD_ACCT, "old", start)).sync(conn.id)
     await db_session.refresh(account)
     served_at = account.last_simplefin_sync_at
     assert served_at is not None
@@ -312,8 +308,8 @@ async def test_an_orphaned_account_does_not_advance_its_window(db_session):
     # Two hourly runs go by.
     with PATCH_DECRYPT:
         svc = _service(services, _feed(NEW_ACCT, "new", start), names={NEW_ACCT: BANK_NAME_SIMILAR})
-        await svc.sync(conn.id, budget.id)
-        await svc.sync(conn.id, budget.id)
+        await svc.sync(conn.id)
+        await svc.sync(conn.id)
 
     await db_session.refresh(account)
     assert account.last_simplefin_sync_at == served_at
@@ -328,7 +324,7 @@ async def test_an_automatic_relink_asks_for_the_full_window(db_session):
     services, budget, account, conn = await _setup(db_session)
     start = date.today() - timedelta(days=30)
     with PATCH_DECRYPT:
-        await _service(services, _feed(OLD_ACCT, "old", start)).sync(conn.id, budget.id)
+        await _service(services, _feed(OLD_ACCT, "old", start)).sync(conn.id)
     rows_before = len(await _live_rows(db_session, account.id))
 
     # The account was served an hour ago (as far as its stamp knows), and a
@@ -350,7 +346,7 @@ async def test_an_automatic_relink_asks_for_the_full_window(db_session):
     await db_session.refresh(conn)
     quota_before = conn.global_requests_today
     with PATCH_DECRYPT:
-        result = await svc.sync(conn.id, budget.id)
+        result = await svc.sync(conn.id)
 
     assert len(svc.client.requests) == 2, "fetched once narrow, then again from the floor"
     floor = datetime.now(UTC) - timedelta(days=SIMPLEFIN_MAX_WINDOW_DAYS)
@@ -377,7 +373,7 @@ async def test_a_reconciled_account_off_from_the_bank_is_a_fault(db_session):
     with PATCH_DECRYPT:
         first = await _service(
             services, _feed(OLD_ACCT, "old", start), balances={OLD_ACCT: ledger}
-        ).sync(conn.id, budget.id)
+        ).sync(conn.id)
     assert first["balance_drift"] == [], "the ledger agrees with the bank"
 
     with PATCH_DECRYPT:
@@ -385,7 +381,7 @@ async def test_a_reconciled_account_off_from_the_bank_is_a_fault(db_session):
             services,
             _feed(OLD_ACCT, "old", start),
             balances={OLD_ACCT: ledger - Decimal("1240.17")},
-        ).sync(conn.id, budget.id)
+        ).sync(conn.id)
 
     [drift] = result["balance_drift"]
     assert drift["account_name"] == "Harborstone Checking"
@@ -410,11 +406,11 @@ async def test_an_unreconciled_account_off_from_the_bank_is_not_a_fault(db_sessi
     services, budget, account, conn = await _setup(db_session)
     start = date.today() - timedelta(days=30)
     with PATCH_DECRYPT:
-        await _service(services, _feed(OLD_ACCT, "old", start)).sync(conn.id, budget.id)
+        await _service(services, _feed(OLD_ACCT, "old", start)).sync(conn.id)
     with PATCH_DECRYPT:
         result = await _service(
             services, _feed(OLD_ACCT, "old", start), balances={OLD_ACCT: Decimal("999.99")}
-        ).sync(conn.id, budget.id)
+        ).sync(conn.id)
     assert result["balance_drift"] == []
     await db_session.refresh(conn)
     assert conn.last_sync_error is None
@@ -435,7 +431,7 @@ async def test_a_first_sync_anchors_before_it_judges_drift(db_session):
     with PATCH_DECRYPT:
         result = await _service(
             services, _feed(OLD_ACCT, "old", start), balances={OLD_ACCT: Decimal("5000")}
-        ).sync(conn.id, budget.id)
+        ).sync(conn.id)
     assert result["anchored"] == 1
     assert result["balance_drift"] == []
 
@@ -450,7 +446,7 @@ async def test_orphaned_link_is_reported_and_recorded(db_session):
     with PATCH_DECRYPT:
         result = await _service(
             services, _feed(NEW_ACCT, "new", start), names={NEW_ACCT: BANK_NAME_SIMILAR}
-        ).sync(conn.id, budget.id)
+        ).sync(conn.id)
 
     assert result["imported"] == 0
     assert result["skip_reasons"] == {"foreign_account": len(HISTORY)}
@@ -483,7 +479,7 @@ async def test_bridge_auth_errors_reach_the_connection(db_session):
 
     with PATCH_DECRYPT:
         result = await _service(services, _feed(OLD_ACCT, "old", start), errors=errors).sync(
-            conn.id, budget.id
+            conn.id
         )
 
     assert [e["code"] for e in result["bank_errors"]] == ["gen.api", "con.auth"]
@@ -498,7 +494,7 @@ async def test_clean_sync_leaves_no_error_behind(db_session):
     services, budget, account, conn = await _setup(db_session)
     start = date.today() - timedelta(days=30)
     with PATCH_DECRYPT:
-        await _service(services, _feed(OLD_ACCT, "old", start)).sync(conn.id, budget.id)
+        await _service(services, _feed(OLD_ACCT, "old", start)).sync(conn.id)
     await db_session.refresh(conn)
     assert conn.last_sync_error is None
     assert conn.last_sync_error_at is None
@@ -510,8 +506,8 @@ async def test_skip_reasons_always_sum_to_skipped(db_session):
     payload = _feed(OLD_ACCT, "old", start) + _feed("ACT-someone-else", "other", start)
     with PATCH_DECRYPT:
         svc = _service(services, payload)
-        first = await svc.sync(conn.id, budget.id)
-        second = await svc.sync(conn.id, budget.id)
+        first = await svc.sync(conn.id)
+        second = await svc.sync(conn.id)
     for result in (first, second):
         assert sum(result["skip_reasons"].values()) == result["skipped"], result
 
@@ -526,7 +522,7 @@ async def test_every_run_leaves_a_record(db_session):
     start = date.today() - timedelta(days=30)
 
     with PATCH_DECRYPT:
-        await _service(services, _feed(OLD_ACCT, "old", start)).sync(conn.id, budget.id)
+        await _service(services, _feed(OLD_ACCT, "old", start)).sync(conn.id)
 
     runs, total = await SyncRunRepository(db_session).list_runs(budget_id=budget.id)
     assert total == 1
@@ -555,7 +551,7 @@ async def test_an_orphaned_account_is_recorded_as_degraded_with_no_feed_rows(db_
     with PATCH_DECRYPT:
         await _service(
             services, _feed(NEW_ACCT, "new", start), names={NEW_ACCT: BANK_NAME_SIMILAR}
-        ).sync(conn.id, budget.id)
+        ).sync(conn.id)
 
     repo = SyncRunRepository(db_session)
     runs, _ = await repo.list_runs(budget_id=budget.id)
@@ -577,11 +573,11 @@ async def test_a_reidentified_account_is_recorded_as_such(db_session):
     services, budget, account, conn = await _setup(db_session)
     start = date.today() - timedelta(days=30)
     with PATCH_DECRYPT:
-        await _service(services, _feed(OLD_ACCT, "old", start)).sync(conn.id, budget.id)
+        await _service(services, _feed(OLD_ACCT, "old", start)).sync(conn.id)
     await _relink(db_session, account, NEW_ACCT)
     with PATCH_DECRYPT:
         await _service(services, _feed(NEW_ACCT, "new", start), names={NEW_ACCT: BANK_NAME}).sync(
-            conn.id, budget.id
+            conn.id
         )
 
     repo = SyncRunRepository(db_session)
@@ -601,7 +597,7 @@ async def test_sync_all_carries_the_fault_to_the_toast(db_session):
 
     svc = _service(services, _feed(NEW_ACCT, "new", start), names={NEW_ACCT: BANK_NAME_SIMILAR})
     with PATCH_DECRYPT:
-        result = await svc.sync_all(conn.user_id, budget.id)
+        result = await svc.sync_all(budget.id)
 
     assert result["imported"] == 0
     assert result["skip_reasons"] == {"foreign_account": len(HISTORY)}
@@ -615,12 +611,12 @@ async def test_sync_all_totals_adoptions(db_session):
     services, budget, account, conn = await _setup(db_session)
     start = date.today() - timedelta(days=30)
     with PATCH_DECRYPT:
-        await _service(services, _feed(OLD_ACCT, "old", start)).sync(conn.id, budget.id)
+        await _service(services, _feed(OLD_ACCT, "old", start)).sync(conn.id)
     await _relink(db_session, account, NEW_ACCT)
 
     svc = _service(services, _feed(NEW_ACCT, "new", start), names={NEW_ACCT: BANK_NAME})
     with PATCH_DECRYPT:
-        result = await svc.sync_all(conn.user_id, budget.id)
+        result = await svc.sync_all(budget.id)
 
     assert result["adopted"] == len(HISTORY)
     assert result["connections"][0]["adopted"] == len(HISTORY)
@@ -634,7 +630,7 @@ async def test_an_exact_name_match_relinks_and_catches_up_in_one_sync(db_session
     start = date.today() - timedelta(days=30)
 
     with PATCH_DECRYPT:
-        await _service(services, _feed(OLD_ACCT, "old", start)).sync(conn.id, budget.id)
+        await _service(services, _feed(OLD_ACCT, "old", start)).sync(conn.id)
     rows_before = len(await _live_rows(db_session, account.id))
 
     # The bridge reissues the account id AND every transaction id, and adds a
@@ -644,9 +640,7 @@ async def test_an_exact_name_match_relinks_and_catches_up_in_one_sync(db_session
         bank_txn("new-late", "-31.00", date.today(), account=NEW_ACCT, payee="CORNER MARKET")
     ]
     with PATCH_DECRYPT:
-        result = await _service(services, feed, names={NEW_ACCT: BANK_NAME}).sync(
-            conn.id, budget.id
-        )
+        result = await _service(services, feed, names={NEW_ACCT: BANK_NAME}).sync(conn.id)
 
     await db_session.refresh(account)
     assert account.simplefin_account_id == NEW_ACCT, "the account repointed itself"
@@ -669,7 +663,7 @@ async def test_a_similar_name_is_never_relinked_automatically(db_session):
             services,
             _feed(NEW_ACCT, "new", start),
             names={NEW_ACCT: "Cascade Point Brokerage - Non-retirement"},
-        ).sync(conn.id, budget.id)
+        ).sync(conn.id)
 
     await db_session.refresh(account)
     assert account.simplefin_account_id == OLD_ACCT, "left alone for a person to decide"
@@ -685,7 +679,7 @@ async def test_two_candidates_sharing_a_name_relink_neither(db_session):
     feed = _feed(NEW_ACCT, "new", start) + _feed("ACT-twin", "twin", start)
     with PATCH_DECRYPT:
         await _service(services, feed, names={NEW_ACCT: BANK_NAME, "ACT-twin": BANK_NAME}).sync(
-            conn.id, budget.id
+            conn.id
         )
 
     await db_session.refresh(account)
@@ -704,7 +698,7 @@ async def test_auto_relink_can_be_switched_off(db_session):
     with PATCH_DECRYPT:
         result = await _service(
             services, _feed(NEW_ACCT, "new", start), names={NEW_ACCT: BANK_NAME}
-        ).sync(conn.id, budget.id)
+        ).sync(conn.id)
 
     await db_session.refresh(account)
     assert account.simplefin_account_id == OLD_ACCT
@@ -722,7 +716,7 @@ async def test_an_automatic_relink_is_undoable(db_session):
     start = date.today() - timedelta(days=30)
     with PATCH_DECRYPT:
         await _service(services, _feed(NEW_ACCT, "new", start), names={NEW_ACCT: BANK_NAME}).sync(
-            conn.id, budget.id
+            conn.id
         )
 
     rows = (
@@ -746,15 +740,21 @@ async def test_the_link_endpoint_forgets_when_the_account_last_synced(db_session
     budget = await create_budget(db_session, api_client.test_user)
     account = await create_account(db_session, budget, simplefin_account_id=OLD_ACCT)
     account.last_simplefin_sync_at = datetime.now(UTC)
+    conn = await create_simplefin_connection(db_session, api_client.test_user, budget)
     await db_session.commit()
 
     r = await api_client.post(
         f"/api/v1/accounts/{account.id}/link-simplefin",
-        json={"simplefin_account_id": NEW_ACCT, "simplefin_account_name": BANK_NAME},
+        json={
+            "connection_id": str(conn.id),
+            "simplefin_account_id": NEW_ACCT,
+            "simplefin_account_name": BANK_NAME,
+        },
     )
     assert r.status_code == 204, r.text
     await db_session.refresh(account)
     assert account.simplefin_account_id == NEW_ACCT
+    assert account.simplefin_connection_id == conn.id
     assert account.last_simplefin_sync_at is None
 
 
@@ -768,7 +768,7 @@ async def test_refetch_asks_for_the_full_window_and_duplicates_nothing(db_sessio
     account = await create_account(
         db_session, budget, "Harborstone Checking", simplefin_account_id=OLD_ACCT
     )
-    conn = await create_simplefin_connection(db_session, api_client.test_user)
+    conn = await create_simplefin_connection(db_session, api_client.test_user, budget)
     await db_session.commit()
     services = make_services(db_session)
     start = date.today() - timedelta(days=30)
@@ -785,17 +785,14 @@ async def test_refetch_asks_for_the_full_window_and_duplicates_nothing(db_sessio
         # The account's stamp says it was served an hour ago; the row twenty
         # days back is what a broken link missed.
         with PATCH_DECRYPT:
-            await svc.sync(conn.id, budget.id)
+            await svc.sync(conn.id)
         await db_session.commit()
         await db_session.refresh(account)
         assert account.last_simplefin_sync_at is not None
         rows_before = len(await _live_rows(db_session, account.id))
 
         with PATCH_DECRYPT:
-            r = await api_client.post(
-                f"/api/v1/accounts/{account.id}/simplefin-refetch",
-                json={"connection_id": str(conn.id)},
-            )
+            r = await api_client.post(f"/api/v1/accounts/{account.id}/simplefin-refetch")
         assert r.status_code == 200, r.text
         body = r.json()
         assert body["imported"] == 0, "nothing was missing after a full first sync"
@@ -830,7 +827,7 @@ async def test_a_recurring_charge_never_adopts_a_neighbouring_weeks_row(db_sessi
 
     # Every week but the most recent is already in the register, reconciled.
     with PATCH_DECRYPT:
-        await _service(services, coffee[:-1]).sync(conn.id, budget.id)
+        await _service(services, coffee[:-1]).sync(conn.id)
     for row in await _live_rows(db_session, account.id):
         row.cleared = "reconciled"
     await db_session.flush()
@@ -844,7 +841,7 @@ async def test_a_recurring_charge_never_adopts_a_neighbouring_weeks_row(db_sessi
         for i, when in enumerate(weeks)
     ]
     with PATCH_DECRYPT:
-        result = await _service(services, fresh).sync(conn.id, budget.id)
+        result = await _service(services, fresh).sync(conn.id)
 
     assert result["adopted"] == len(weeks) - 1, "each week took its own new id"
     assert result["imported"] == 1, "only the missing week is new"
@@ -876,7 +873,7 @@ async def test_a_row_the_user_dated_earlier_adopts_on_the_banks_posted_date(db_s
                     "old-bill", "-125.00", posted_on, account=OLD_ACCT, payee="NORTHWIND UTILITIES"
                 )
             ],
-        ).sync(conn.id, budget.id)
+        ).sync(conn.id)
     [row] = await _live_rows(db_session, account.id)
     # What a merge leaves behind: the person's date, the bank's posting date.
     row.date = entered_on
@@ -892,7 +889,7 @@ async def test_a_row_the_user_dated_earlier_adopts_on_the_banks_posted_date(db_s
                     "new-bill", "-125.00", posted_on, account=OLD_ACCT, payee="NORTHWIND UTILITIES"
                 )
             ],
-        ).sync(conn.id, budget.id)
+        ).sync(conn.id)
 
     assert result["adopted"] == 1, result
     assert result["imported"] == 0, "the bill must not be written twice"
@@ -923,7 +920,7 @@ async def test_an_orphaned_accounts_pending_rows_survive_the_broken_link(db_sess
     services, budget, account, conn = await _setup(db_session)
     hold = pending_txn("old-hold", "-40.00", date.today(), account=OLD_ACCT, payee="CASCADE COFFEE")
     with PATCH_DECRYPT:
-        await _service(services, [hold]).sync(conn.id, budget.id)
+        await _service(services, [hold]).sync(conn.id)
     [row] = await _live_rows(db_session, account.id)
     assert row.cleared == "pending"
 
@@ -932,7 +929,7 @@ async def test_an_orphaned_accounts_pending_rows_survive_the_broken_link(db_sess
     with PATCH_DECRYPT:
         result = await _service(
             services, _feed(NEW_ACCT, "new", start), names={NEW_ACCT: BANK_NAME_SIMILAR}
-        ).sync(conn.id, budget.id)
+        ).sync(conn.id)
 
     assert result["removed_pending"] == 0
     assert [r.cleared for r in await _live_rows(db_session, account.id)] == ["pending"]
@@ -950,7 +947,7 @@ async def test_a_rate_limited_run_is_recorded(db_session):
     await db_session.flush()
 
     with PATCH_DECRYPT:
-        result = await _service(services, []).sync(conn.id, budget.id)
+        result = await _service(services, []).sync(conn.id)
 
     assert "limit" in result["error"]
     runs, _ = await SyncRunRepository(db_session).list_runs(budget_id=budget.id)
@@ -972,7 +969,7 @@ async def test_a_failed_fetch_is_recorded(db_session):
 
     svc.client = Refusing()
     with PATCH_DECRYPT:
-        result = await svc.sync(conn.id, budget.id)
+        result = await svc.sync(conn.id)
     assert result["error"] == "bridge unreachable"
     runs, _ = await SyncRunRepository(db_session).list_runs(budget_id=budget.id)
     assert runs[0].status == "error"
@@ -985,14 +982,14 @@ async def test_a_row_the_person_deleted_stays_deleted(db_session):
     services, budget, account, conn = await _setup(db_session)
     start = date.today() - timedelta(days=30)
     with PATCH_DECRYPT:
-        await _service(services, _feed(OLD_ACCT, "old", start)).sync(conn.id, budget.id)
+        await _service(services, _feed(OLD_ACCT, "old", start)).sync(conn.id)
     rows = await _live_rows(db_session, account.id)
     victim = next(r for r in rows if r.sync_id == "old-0")
     await services.transactions.delete(budget.id, victim.id)
     await db_session.flush()
 
     with PATCH_DECRYPT:
-        again = await _service(services, _feed(OLD_ACCT, "old", start)).sync(conn.id, budget.id)
+        again = await _service(services, _feed(OLD_ACCT, "old", start)).sync(conn.id)
 
     assert again["imported"] == 0
     assert again["skip_reasons"]["deleted_by_user"] == 1
@@ -1005,12 +1002,12 @@ async def test_a_hold_the_sync_itself_removed_may_come_back(db_session):
     services, budget, account, conn = await _setup(db_session)
     hold = pending_txn("old-hold", "-40.00", date.today(), account=OLD_ACCT, payee="CASCADE COFFEE")
     with PATCH_DECRYPT:
-        await _service(services, [hold]).sync(conn.id, budget.id)
+        await _service(services, [hold]).sync(conn.id)
         # The bank drops it: a feed that still serves the account but omits
         # the hold. Then it reports the hold again.
         other = bank_txn("old-x", "-5.00", date.today(), account=OLD_ACCT, payee="CORNER MARKET")
-        swept = await _service(services, [other]).sync(conn.id, budget.id)
-        back = await _service(services, [other, hold]).sync(conn.id, budget.id)
+        swept = await _service(services, [other]).sync(conn.id)
+        back = await _service(services, [other, hold]).sync(conn.id)
 
     assert swept["removed_pending"] == 1
     assert back["imported"] == 1
@@ -1044,7 +1041,7 @@ async def test_hand_typed_recurring_rows_match_their_own_day(db_session):
         bank_txn("c-today", "-8.68", today, account=OLD_ACCT, payee="CASCADE COFFEE"),
     ]
     with PATCH_DECRYPT:
-        result = await _service(services, feed).sync(conn.id, budget.id)
+        result = await _service(services, feed).sync(conn.id)
 
     assert result["matched"] == 1, "today's record took today's typed row"
     assert result["imported"] == 1, "last week's imported clean"
@@ -1066,7 +1063,7 @@ async def test_a_run_can_be_undone_as_a_unit(db_session, api_client):
     account = await create_account(
         db_session, budget, "Harborstone Checking", simplefin_account_id=OLD_ACCT
     )
-    conn = await create_simplefin_connection(db_session, api_client.test_user)
+    conn = await create_simplefin_connection(db_session, api_client.test_user, budget)
     await db_session.commit()
     services = make_services(db_session)
     start = date.today() - timedelta(days=30)
@@ -1074,7 +1071,7 @@ async def test_a_run_can_be_undone_as_a_unit(db_session, api_client):
     app.dependency_overrides[get_simplefin_service] = lambda: svc
     try:
         with PATCH_DECRYPT:
-            first = await svc.sync(conn.id, budget.id)
+            first = await svc.sync(conn.id)
         await db_session.commit()
         assert first["imported"] == len(HISTORY)
         runs, _ = await SyncRunRepository(db_session).list_runs(budget_id=budget.id)
@@ -1117,14 +1114,14 @@ async def test_the_health_badge_clears_when_the_ledger_is_fixed(db_session, api_
         db_session, budget, "Harborstone Checking", simplefin_account_id=OLD_ACCT
     )
     account.last_reconciled_at = datetime.now(UTC)
-    conn = await create_simplefin_connection(db_session, api_client.test_user)
+    conn = await create_simplefin_connection(db_session, api_client.test_user, budget)
     await db_session.commit()
     services = make_services(db_session)
     start = date.today() - timedelta(days=30)
     ledger = sum(Decimal(amount) for amount, _payee in HISTORY)
     with PATCH_DECRYPT:
         await _service(services, _feed(OLD_ACCT, "old", start), balances={OLD_ACCT: ledger}).sync(
-            conn.id, budget.id
+            conn.id
         )
     # A duplicate the person typed by hand, so the ledger is off by it.
     extra = await services.transactions.create(
@@ -1142,7 +1139,7 @@ async def test_the_health_badge_clears_when_the_ledger_is_fixed(db_session, api_
     )
     with PATCH_DECRYPT:
         await _service(services, _feed(OLD_ACCT, "old", start), balances={OLD_ACCT: ledger}).sync(
-            conn.id, budget.id
+            conn.id
         )
     await db_session.commit()
 

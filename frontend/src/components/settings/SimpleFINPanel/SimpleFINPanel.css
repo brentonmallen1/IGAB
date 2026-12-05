@@ -4,6 +4,12 @@
   gap: var(--spacing-md);
 }
 
+.sf-connection__label {
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
 .sf-usage {
   padding: var(--spacing-sm) var(--spacing-md);
   background: var(--bg-secondary);

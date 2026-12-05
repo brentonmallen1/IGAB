@@ -3,6 +3,7 @@ import { apiClient } from './client'
 import { invalidateAfterImport } from './invalidateAfterImport'
 import { invalidateAfterTransactionChange } from './invalidateAfterTransactionChange'
 import type {
+  Account,
   MergeKeep,
   SimpleFINConfig,
   SimpleFINConnection,
@@ -29,33 +30,46 @@ export function useSimpleFINConfig() {
   })
 }
 
-export function useSimpleFINConnections() {
+/** The budget's bank connections — the same list for every member. */
+export function useSimpleFINConnections(budgetId: string | null) {
   return useQuery({
-    queryKey: [ROOT.simplefinConnections],
+    queryKey: [ROOT.simplefinConnections, budgetId],
     queryFn: async () => {
-      const { data } = await apiClient.get<SimpleFINConnection[]>('/simplefin/connections')
+      const { data } = await apiClient.get<SimpleFINConnection[]>('/simplefin/connections', {
+        params: { budget_id: budgetId },
+      })
       return data
     },
+    enabled: !!budgetId,
     staleTime: 30_000,
   })
 }
 
 /**
- * The connection a one-account action (sync this account, refetch its
- * window, the rate-limit readout) goes through: the first one. One home for
- * that choice — six call sites each spelled `connections[0]` their own way.
- * Null while loading or when no bank is linked.
+ * How a connection is named where several are listed. A connection carries no
+ * name of its own (the bridge gives none), so it is its place in the budget's
+ * list, oldest first — the order the server serves it in.
  */
-export function primaryConnection(
-  connections: SimpleFINConnection[] | undefined
-): SimpleFINConnection | null {
-  return connections?.[0] ?? null
+export function connectionLabel(index: number): string {
+  return `Bank connection ${index + 1}`
 }
 
-/** `primaryConnection` over the shared connections query. */
-export function usePrimaryConnection(): SimpleFINConnection | null {
-  const { data } = useSimpleFINConnections()
-  return primaryConnection(data)
+/**
+ * The connection that serves this account: the one it names. Null when it
+ * names none (a budget with two banks, before the first run whose feed
+ * offers it — the server settles that, never this) or the list has not
+ * loaded.
+ *
+ * It used to be `connections[0]` for every account, which with two banks
+ * sent one bank's account to the other bank's feed.
+ */
+export function connectionFor(
+  account: Pick<Account, 'simplefin_connection_id'> | null | undefined,
+  connections: SimpleFINConnection[] | undefined
+): SimpleFINConnection | null {
+  const id = account?.simplefin_connection_id
+  if (!id) return null
+  return connections?.find((c) => c.id === id) ?? null
 }
 
 export function useSimpleFINRateLimitStatus(connectionId: string | null) {
@@ -74,13 +88,22 @@ export function useSimpleFINRateLimitStatus(connectionId: string | null) {
   })
 }
 
-export function useSetupSimpleFIN() {
+/** Connect a bank to this budget. Any member may. */
+export function useSetupSimpleFIN(budgetId: string | null) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (setup_token: string) =>
-      apiClient.post<SimpleFINConnection>('/simplefin/setup', { setup_token }).then((r) => r.data),
+      apiClient
+        .post<SimpleFINConnection>(
+          '/simplefin/setup',
+          { setup_token },
+          { params: { budget_id: budgetId } }
+        )
+        .then((r) => r.data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: [ROOT.simplefinConnections] })
+      // The budget's only connection takes the accounts that named none.
+      qc.invalidateQueries({ queryKey: [ROOT.accounts] })
     },
   })
 }
@@ -112,32 +135,22 @@ export function useDeleteSimpleFINConnection() {
     mutationFn: (id: string) => apiClient.delete(`/simplefin/connections/${id}`),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: [ROOT.simplefinConnections] })
+      // Its accounts name no connection now, or the one that is left.
+      qc.invalidateQueries({ queryKey: [ROOT.accounts] })
     },
   })
 }
 
-export function useSyncSimpleFIN(budgetId: string | null) {
+/**
+ * Sync one account now, through the connection that serves it — which the
+ * server resolves (and refuses with its reason when it cannot yet say).
+ * Every page used to send the budget's first connection instead.
+ */
+export function useSyncSimpleFINAccount(budgetId: string | null) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({
-      connectionId,
-      accountSimplefinId,
-    }: {
-      connectionId: string
-      accountSimplefinId?: string
-    }) =>
-      apiClient
-        .post<SyncResult>(
-          `/simplefin/connections/${connectionId}/sync`,
-          {},
-          {
-            params: {
-              budget_id: budgetId,
-              ...(accountSimplefinId ? { account_simplefin_id: accountSimplefinId } : {}),
-            },
-          }
-        )
-        .then((r) => r.data),
+    mutationFn: (accountId: string) =>
+      apiClient.post<SyncResult>(`/accounts/${accountId}/simplefin-sync`).then((r) => r.data),
     onSuccess: () => {
       // A sync is an import: rows, payees it created, balances, budget math,
       // hygiene — the shared sweep covers what per-key lists kept missing
@@ -146,6 +159,7 @@ export function useSyncSimpleFIN(budgetId: string | null) {
       qc.invalidateQueries({ queryKey: [ROOT.simplefinConnections] })
       qc.invalidateQueries({ queryKey: [ROOT.simplefinRateLimit] })
       qc.invalidateQueries({ queryKey: [ROOT.simplefinMatches] })
+      qc.invalidateQueries({ queryKey: [ROOT.syncHealth] })
     },
   })
 }
@@ -160,6 +174,9 @@ export interface OrphanedLink {
   /** The bridge reported an institution needing re-authentication and
    *  offered no replacement: the account is unreachable, not gone. */
   may_need_auth?: boolean
+  /** The connection whose feed it was judged against — the one the suggested
+   *  replacement belongs to. Set where it is served on its own (sync health). */
+  connection_id?: string | null
 }
 
 /** What an orphaned link asks of the person, in one clause. */
@@ -431,13 +448,24 @@ function describeSkips(result: SyncAllResult): string {
 export function useLinkSimpleFINAccount(accountId: string) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, name }: { id: string; name: string | null }) =>
+    mutationFn: ({
+      id,
+      name,
+      connectionId,
+    }: {
+      id: string
+      name: string | null
+      /** The connection whose feed offered `id`; it serves the account from now on. */
+      connectionId: string
+    }) =>
       apiClient.post(`/accounts/${accountId}/link-simplefin`, {
         simplefin_account_id: id,
         simplefin_account_name: name,
+        connection_id: connectionId,
       }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: [ROOT.accounts] })
+      qc.invalidateQueries({ queryKey: [ROOT.syncHealth] })
     },
   })
 }
@@ -450,14 +478,14 @@ export function useLinkSimpleFINAccount(accountId: string) {
 export function useRefetchSimpleFINAccount(accountId: string | null, budgetId: string | null) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (connectionId: string) => {
+    mutationFn: () => {
       // The hook is called before the page knows its account; it is never
       // run until it does (useRefetchAccountWindow's `available`).
       if (!accountId) throw new Error('No account to refetch')
+      // No connection named: the server asks the account's own. The page
+      // used to name one — the first it had listed.
       return apiClient
-        .post<SyncResult>(`/accounts/${accountId}/simplefin-refetch`, {
-          connection_id: connectionId,
-        })
+        .post<SyncResult>(`/accounts/${accountId}/simplefin-refetch`)
         .then((r) => r.data)
     },
     onSuccess: () => {
