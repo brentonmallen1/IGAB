@@ -74,6 +74,7 @@ import { useTags } from '../../api/tags'
 import { useApiKeys } from '../../api/apiKeys'
 import { useBudgetSnapshots } from '../../api/budgetSnapshots'
 import { ageLabel } from '../../utils/age'
+import { Button } from '../../components/ui'
 
 const NUMBER_FORMATS: { value: NumberFormat; label: string; example: string }[] = [
   { value: 'comma_dot', label: 'US/UK', example: '1,234.56' },
@@ -603,24 +604,13 @@ export function SettingsPage() {
                         >
                           {formatMoney(acc.balance)}
                         </span>
-                        <button
-                          className="settings-btn settings-btn--secondary"
-                          onClick={() => openModal('account', acc.id)}
-                        >
-                          Edit
-                        </button>
-                        <button
-                          className="settings-btn settings-btn--secondary"
-                          onClick={() => handleToggleClose(acc.id, acc.is_closed ?? false)}
-                        >
+                        <Button onClick={() => openModal('account', acc.id)}>Edit</Button>
+                        <Button onClick={() => handleToggleClose(acc.id, acc.is_closed ?? false)}>
                           {acc.is_closed ? 'Reopen' : 'Close'}
-                        </button>
-                        <button
-                          className="settings-btn settings-btn--danger"
-                          onClick={() => handleDeleteAccount(acc.id)}
-                        >
+                        </Button>
+                        <Button variant="danger" onClick={() => handleDeleteAccount(acc.id)}>
                           Delete
-                        </button>
+                        </Button>
                       </div>
                     </div>
                   ))}
@@ -646,23 +636,17 @@ export function SettingsPage() {
                         </option>
                       ))}
                     </select>
-                    <button
-                      type="button"
-                      className="settings-btn"
+                    <Button
                       onClick={() => setShowTypeInfo(true)}
                       aria-label="What do account types mean?"
                       title="What do account types mean?"
                     >
                       <HelpCircle size={14} />
-                    </button>
+                    </Button>
                   </div>
-                  <button
-                    type="submit"
-                    className="settings-btn settings-btn--primary"
-                    style={{ alignSelf: 'flex-start' }}
-                  >
+                  <Button type="submit" variant="primary" style={{ alignSelf: 'flex-start' }}>
                     Add Account
-                  </button>
+                  </Button>
                 </form>
               </>
             ),
@@ -712,9 +696,7 @@ export function SettingsPage() {
           <ChangePasswordRow />
           <div className="settings-row">
             <div className="settings-row__label">Sign out</div>
-            <button className="settings-btn settings-btn--secondary" onClick={handleLogout}>
-              Sign out
-            </button>
+            <Button onClick={handleLogout}>Sign out</Button>
           </div>
         </>
       ),
@@ -841,13 +823,13 @@ function ChangePasswordRow() {
         />
         <div className="settings-password-actions">
           {error && <span className="settings-password-error">{error}</span>}
-          <button
+          <Button
             type="submit"
-            className="settings-btn settings-btn--primary"
+            variant="primary"
             disabled={saving || !current || next.length < 8 || confirm.length < 8}
           >
             {saving ? 'Saving…' : 'Change password'}
-          </button>
+          </Button>
         </div>
       </form>
     </div>

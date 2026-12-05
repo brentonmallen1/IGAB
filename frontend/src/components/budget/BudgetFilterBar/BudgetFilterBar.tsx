@@ -5,7 +5,7 @@ import { useBudgetFilters } from '../../../api/budgetFilters'
 import { useBudgetViews } from '../../../api/budgetViews'
 import { useUIStore, BUDGET_ROW_MODES } from '../../../stores/uiStore'
 import { ContextMenu } from '../../common/ContextMenu/ContextMenu'
-import { SelectChip } from '../../common/SelectChip/SelectChip'
+import { SelectChip, ToggleChip } from '../../ui'
 import type { CategoryBalance } from '../../../types'
 import { reorderBlock } from '../reorderAvailability'
 import './BudgetFilterBar.css'
@@ -241,23 +241,22 @@ export function BudgetFilterBar({
           row. The rest are in the menu beside it. */}
       <div className="budget-filter-bar__statuses" role="group" aria-label="Filter by status">
         {split.bar.map((status) => (
-          <button
+          <ToggleChip
             key={status.filter}
-            type="button"
-            className={`budget-filter-bar__btn budget-filter-bar__btn--${status.variant} ${status.active ? 'active' : ''}`}
+            tone={status.variant}
+            pressed={status.active}
             disabled={status.disabled}
-            aria-pressed={status.active}
             onClick={() => setActiveQuickFilter(status.active ? null : status.filter)}
             title={`${status.count} ${status.count === 1 ? 'category' : 'categories'}`}
           >
-            <span className="budget-filter-bar__btn-label">{status.label}</span>
+            <span>{status.label}</span>
             <span className="budget-filter-bar__btn-count tabular" aria-hidden="true">
               {status.countLabel}
             </span>
             <span className="sr-only">
               , {status.count} {status.count === 1 ? 'category' : 'categories'}
             </span>
-          </button>
+          </ToggleChip>
         ))}
       </div>
 

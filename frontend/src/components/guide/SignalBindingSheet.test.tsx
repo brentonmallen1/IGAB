@@ -116,7 +116,7 @@ describe('SignalBindingSheet', () => {
     renderSheet(signal({ external_declared: false, external_value: null, source: 'auto' }))
     const save = screen.getByRole('button', { name: 'Save' })
     expect(save).toBeEnabled()
-    expect(save).toHaveClass('dialog-btn', 'dialog-btn--primary')
+    expect(save).toHaveAttribute('data-variant', 'primary')
     await userEvent.click(save)
     expect(screen.getByRole('alert')).toHaveTextContent('Say you hold it elsewhere')
     expect(mutateAsync).not.toHaveBeenCalled()

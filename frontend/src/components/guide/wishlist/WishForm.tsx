@@ -21,6 +21,7 @@ import { GuideDialog } from '../GuideDialog'
 import { coolingUntilFromDays, daysAfterAdded, parseCoolingDays } from './wishlistCooling'
 import { ownerChoices, sharedBudget } from './wishOwner'
 import { readingSaid } from './priceSeenCopy'
+import { Button } from '../../ui'
 
 interface Props {
   budgetId: string
@@ -266,17 +267,10 @@ export function WishForm({
             </span>
           )}
           <div className="dialog-actions__end">
-            <button type="button" className="dialog-btn dialog-btn--secondary" onClick={onClose}>
-              Cancel
-            </button>
-            <button
-              type="submit"
-              form={FORM_ID}
-              className="dialog-btn dialog-btn--primary"
-              disabled={pending}
-            >
+            <Button onClick={onClose}>Cancel</Button>
+            <Button type="submit" form={FORM_ID} variant="primary" disabled={pending}>
               {editing ? 'Save' : 'Add to the list'}
-            </button>
+            </Button>
           </div>
         </div>
       }

@@ -3,6 +3,7 @@ import { useCloneBudget } from '../../api/budgetSnapshots'
 import { Dialog } from '../common/Dialog/Dialog'
 import { today } from '../../utils/dates'
 import './CloneBudgetModal.css'
+import { Button } from '../ui'
 
 interface Props {
   budgetId: string
@@ -57,17 +58,15 @@ export function CloneBudgetModal({ budgetId, budgetName, onClose, onCloned }: Pr
         <div className="dialog-actions">
           {error && <span className="dialog-form__error">{error}</span>}
           <div className="dialog-actions__end">
-            <button type="button" className="dialog-btn dialog-btn--secondary" onClick={onClose}>
-              Cancel
-            </button>
-            <button
+            <Button onClick={onClose}>Cancel</Button>
+            <Button
               type="submit"
               form="clone-budget-form"
-              className="dialog-btn dialog-btn--primary"
+              variant="primary"
               disabled={clone.isPending}
             >
               {clone.isPending ? 'Copying…' : 'Copy budget'}
-            </button>
+            </Button>
           </div>
         </div>
       }

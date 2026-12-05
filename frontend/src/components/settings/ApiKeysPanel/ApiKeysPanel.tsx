@@ -21,6 +21,7 @@ import {
   type McpClientKind,
 } from './mcpConnect'
 import './ApiKeysPanel.css'
+import { Button } from '../../ui'
 
 /**
  * Read-only keys for connecting an assistant.
@@ -58,13 +59,9 @@ export function ApiKeysPanel() {
               and can be revoked on its own without signing you out anywhere.
             </div>
           </div>
-          <button
-            className="settings-btn settings-btn--primary"
-            onClick={() => setCreating(true)}
-            disabled={!budgets?.length}
-          >
+          <Button variant="primary" onClick={() => setCreating(true)} disabled={!budgets?.length}>
             <KeyRound size={14} aria-hidden="true" /> New key
-          </button>
+          </Button>
         </div>
 
         <div className="bkp-files">
@@ -100,8 +97,8 @@ export function ApiKeysPanel() {
                     <td>{key.last_used_at ? formatDateTime(key.last_used_at) : 'Never'}</td>
                     <td className="bkp-table__action">
                       {!key.revoked_at && (
-                        <button
-                          className="settings-btn settings-btn--danger"
+                        <Button
+                          variant="danger"
                           onClick={() =>
                             revoke
                               .mutateAsync(key.id)
@@ -113,7 +110,7 @@ export function ApiKeysPanel() {
                           aria-label={`Revoke ${key.name}`}
                         >
                           <Trash2 size={13} aria-hidden="true" /> Revoke
-                        </button>
+                        </Button>
                       )}
                     </td>
                   </tr>
@@ -224,10 +221,10 @@ function CopyButton({ text, label }: { text: string; label: string }) {
   }
 
   return (
-    <button className="settings-btn settings-btn--secondary" onClick={copy} aria-label={label}>
+    <Button onClick={copy} aria-label={label}>
       {copied ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}{' '}
       {label}
-    </button>
+    </Button>
   )
 }
 
@@ -266,16 +263,14 @@ function NewKeyDialog({
               through — the dialog standard: a disabled button that will not
               say why is the thing this repo stopped shipping. */}
           {error && <span className="dialog-form__error">{error}</span>}
-          <button className="dialog-btn dialog-btn--secondary" onClick={onClose}>
-            Cancel
-          </button>
-          <button
-            className="dialog-btn dialog-btn--primary"
+          <Button onClick={onClose}>Cancel</Button>
+          <Button
+            variant="primary"
             onClick={() => (ready ? submit() : setError('Give the key a name and pick a budget.'))}
             disabled={create.isPending}
           >
             {create.isPending ? 'Creating…' : 'Create key'}
-          </button>
+          </Button>
         </div>
       }
     >
@@ -333,9 +328,9 @@ function IssuedKeyDialog({ issued, onClose }: { issued: ApiKeyCreated; onClose: 
       onClose={onClose}
       footer={
         <div className="dialog-buttons">
-          <button className="dialog-btn dialog-btn--primary" onClick={onClose}>
+          <Button variant="primary" onClick={onClose}>
             Done
-          </button>
+          </Button>
         </div>
       }
     >

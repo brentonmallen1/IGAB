@@ -8,6 +8,7 @@ import {
 } from '../../api/guide'
 import { parseAmountInput } from '../../utils/money'
 import { GuideDialog } from './GuideDialog'
+import { Button } from '../ui'
 
 /**
  * Correcting what the app decided about one concept.
@@ -129,13 +130,7 @@ export function SignalBindingSheet({
           <div className="dialog-actions binding__actions">
             {/* Not a danger action: switching a concept off is an ordinary
                 preference, fully reversible, and red would imply otherwise. */}
-            <button
-              type="button"
-              className="dialog-btn dialog-btn--secondary"
-              onClick={() => save('dismissed')}
-            >
-              Don&rsquo;t track this
-            </button>
+            <Button onClick={() => save('dismissed')}>Don&rsquo;t track this</Button>
             {error && (
               <span className="dialog-form__error" role="alert">
                 {error}
@@ -143,22 +138,15 @@ export function SignalBindingSheet({
             )}
             <div className="dialog-actions__end">
               {signal?.source !== 'auto' && (
-                <button
-                  type="button"
-                  className="dialog-btn dialog-btn--secondary"
-                  onClick={() => save('auto')}
-                >
-                  Reset to automatic
-                </button>
+                <Button onClick={() => save('auto')}>Reset to automatic</Button>
               )}
-              <button
-                type="button"
-                className="dialog-btn dialog-btn--primary"
+              <Button
+                variant="primary"
                 disabled={setBinding.isPending}
                 onClick={() => save('manual')}
               >
                 Save
-              </button>
+              </Button>
             </div>
           </div>
         )

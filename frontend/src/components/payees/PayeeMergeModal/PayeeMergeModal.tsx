@@ -16,7 +16,7 @@ import { PatternCandidates, PatternMatchPreview } from '../PatternSuggest/Patter
 import { patternCandidates } from '../PatternSuggest/patternCandidates'
 import { usePatternSuggestion } from '../PatternSuggest/usePatternSuggestion'
 import { Dialog } from '../../common/Dialog/Dialog'
-import { Banner } from '../../ui'
+import { Banner, Button } from '../../ui'
 import './PayeeMergeModal.css'
 import { choosablePayees } from '../../../utils/payees'
 
@@ -256,22 +256,12 @@ export function PayeeMergeModal({ payees, allPayees, onConfirm, onCancel, isPend
             </span>
           )}
           <div className="dialog-actions__end">
-            <button
-              type="button"
-              className="dialog-btn dialog-btn--secondary"
-              onClick={onCancel}
-              disabled={isPending}
-            >
+            <Button onClick={onCancel} disabled={isPending}>
               Cancel
-            </button>
-            <button
-              type="button"
-              className="dialog-btn dialog-btn--primary"
-              onClick={() => void handleConfirm()}
-              disabled={isPending}
-            >
+            </Button>
+            <Button variant="primary" onClick={() => void handleConfirm()} disabled={isPending}>
               {isPending ? 'Merging…' : `Merge ${payees.length} payees`}
-            </button>
+            </Button>
           </div>
         </div>
       }

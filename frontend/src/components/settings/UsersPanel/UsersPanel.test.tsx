@@ -378,9 +378,9 @@ describe('UsersPanel reset-password dialog', () => {
     const input = screen.getByLabelText('New password')
     expect(input.closest('form')).toHaveClass('dialog-form')
     expect(input.closest('label')).toHaveClass('dialog-form__field')
-    expect(screen.getByRole('button', { name: 'Set password' })).toHaveClass(
-      'dialog-btn',
-      'dialog-btn--primary'
+    expect(screen.getByRole('button', { name: 'Set password' })).toHaveAttribute(
+      'data-variant',
+      'primary'
     )
   })
 

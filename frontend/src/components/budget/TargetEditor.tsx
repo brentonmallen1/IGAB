@@ -6,6 +6,7 @@ import { TargetSuggestionChips } from './TargetSuggestionChips'
 import { Dialog } from '../common/Dialog/Dialog'
 import './TargetEditor.css'
 import { MAX_FUNDING_DAY } from '../../utils/targets'
+import { Button } from '../ui'
 
 /** The form scrolls; its submit button is in the pinned footer, joined by id. */
 const FORM_ID = 'target-editor-form'
@@ -71,14 +72,9 @@ export function TargetEditor({ categoryId, categoryName, existing, onClose }: Pr
       footer={
         <div className="dialog-actions">
           {existing && (
-            <button
-              type="button"
-              className="dialog-btn dialog-btn--danger"
-              onClick={handleDelete}
-              disabled={isPending}
-            >
+            <Button variant="danger" onClick={handleDelete} disabled={isPending}>
               Remove
-            </button>
+            </Button>
           )}
           {error && (
             <span className="dialog-form__error" role="alert">
@@ -86,22 +82,12 @@ export function TargetEditor({ categoryId, categoryName, existing, onClose }: Pr
             </span>
           )}
           <div className="dialog-actions__end">
-            <button
-              type="button"
-              className="dialog-btn dialog-btn--secondary"
-              onClick={onClose}
-              disabled={isPending}
-            >
+            <Button onClick={onClose} disabled={isPending}>
               Cancel
-            </button>
-            <button
-              type="submit"
-              form={FORM_ID}
-              className="dialog-btn dialog-btn--primary"
-              disabled={isPending}
-            >
+            </Button>
+            <Button type="submit" form={FORM_ID} variant="primary" disabled={isPending}>
               {upsert.isPending ? 'Saving…' : 'Save'}
-            </button>
+            </Button>
           </div>
         </div>
       }

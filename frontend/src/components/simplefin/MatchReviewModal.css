@@ -51,13 +51,6 @@
   color: var(--color-text-muted);
 }
 
-/* Previous and Next are the shared secondary button with only an icon in it. */
-.match-modal__nav-btn {
-  display: inline-flex;
-  align-items: center;
-  padding-inline: var(--spacing-sm);
-}
-
 /* Where the checks sit in the card, and their list; the box is the Banner. */
 .match-modal__checks {
   margin: var(--spacing-sm) 0;

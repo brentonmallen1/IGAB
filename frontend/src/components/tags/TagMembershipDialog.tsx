@@ -5,6 +5,7 @@ import { Dialog } from '../common/Dialog/Dialog'
 import { CategoryMembershipList } from './CategoryMembershipList'
 import { initialDraft, isEmptyChange, membershipDiff, type MembershipDraft } from './membershipList'
 import './TagMembershipDialog.css'
+import { Button } from '../ui'
 
 interface Props {
   budgetId: string
@@ -62,17 +63,10 @@ export function TagMembershipDialog({ budgetId, tagId, tagName, onClose }: Props
             </span>
           )}
           <div className="dialog-actions__end">
-            <button type="button" className="dialog-btn dialog-btn--secondary" onClick={onClose}>
-              Cancel
-            </button>
-            <button
-              type="submit"
-              form={formId}
-              className="dialog-btn dialog-btn--primary"
-              disabled={save.isPending}
-            >
+            <Button onClick={onClose}>Cancel</Button>
+            <Button type="submit" form={formId} variant="primary" disabled={save.isPending}>
               Save
-            </button>
+            </Button>
           </div>
         </div>
       }

@@ -12,6 +12,7 @@ import { SimpleFINConfigNotice, SimpleFINSetup } from '../../simplefin/SimpleFIN
 import { SyncSchedule } from '../SyncSchedule/SyncSchedule'
 import './SimpleFINPanel.css'
 import { SettingsToggle } from '../SettingsToggle/SettingsToggle'
+import { Button } from '../../ui'
 
 /**
  * The SimpleFIN connection: setup when there is none, and the sync switch,
@@ -118,8 +119,8 @@ export function SimpleFINPanel() {
           />
 
           <div style={{ paddingTop: 4 }}>
-            <button
-              className="settings-btn settings-btn--danger"
+            <Button
+              variant="danger"
               onClick={async () => {
                 const ok = await confirmAsync({
                   title: 'Remove this SimpleFIN connection?',
@@ -130,7 +131,7 @@ export function SimpleFINPanel() {
               }}
             >
               Remove connection
-            </button>
+            </Button>
           </div>
         </div>
       ))}

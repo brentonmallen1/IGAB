@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { parseAmountInput } from '../../../utils/money'
 import { Dialog } from '../Dialog/Dialog'
+import { Button } from '../../ui'
 
 /** The form lives in the scroll region; its submit button lives in the pinned
  *  footer, and `form=` is what joins them. */
@@ -61,17 +62,10 @@ export function DatedAmountForm({
             </span>
           )}
           <div className="dialog-actions__end">
-            <button type="button" className="dialog-btn dialog-btn--secondary" onClick={onClose}>
-              Cancel
-            </button>
-            <button
-              type="submit"
-              form={FORM_ID}
-              className="dialog-btn dialog-btn--primary"
-              disabled={pending}
-            >
+            <Button onClick={onClose}>Cancel</Button>
+            <Button type="submit" form={FORM_ID} variant="primary" disabled={pending}>
               {pending ? 'Saving…' : 'Save'}
-            </button>
+            </Button>
           </div>
         </div>
       }

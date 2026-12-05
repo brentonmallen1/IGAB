@@ -118,7 +118,7 @@ describe('CoverOverspentModal', () => {
     }
     open()
     const cover = screen.getByRole('button', { name: /^Cover/ })
-    expect(cover).toHaveClass('dialog-btn', 'dialog-btn--primary')
+    expect(cover).toHaveAttribute('data-variant', 'primary')
     expect(cover).toBeEnabled()
     fireEvent.click(cover)
     expect(screen.getByRole('alert')).toHaveTextContent(/Ready to Assign is empty/)

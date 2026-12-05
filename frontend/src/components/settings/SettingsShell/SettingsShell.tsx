@@ -40,7 +40,7 @@ export interface SectionPanel {
  * back — the account page's own list → register pattern.
  *
  * Settings and System both render inside this. The shared settings
- * vocabulary (`settings-row`, `settings-btn`, …) is loaded here too, because
+ * vocabulary (`settings-row`, `settings-section`, …) is loaded here too, because
  * every panel that uses it renders inside this shell on one page or the
  * other.
  */

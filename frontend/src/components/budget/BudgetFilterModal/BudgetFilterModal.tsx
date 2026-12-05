@@ -14,6 +14,7 @@ import {
 import { useUIStore } from '../../../stores/uiStore'
 import { Dialog } from '../../common/Dialog/Dialog'
 import './BudgetFilterModal.css'
+import { Button } from '../../ui'
 
 /** The form scrolls; its submit button is in the pinned footer, joined by id. */
 const FORM_ID = 'filter-modal-form'
@@ -147,14 +148,9 @@ export function BudgetFilterModal({ budgetId, filterId, onClose }: Props) {
       footer={
         <div className="dialog-actions">
           {isEdit && (
-            <button
-              type="button"
-              className="dialog-btn dialog-btn--danger"
-              onClick={handleDelete}
-              disabled={isPending}
-            >
+            <Button variant="danger" onClick={handleDelete} disabled={isPending}>
               Delete
-            </button>
+            </Button>
           )}
           {error && (
             <span className="dialog-form__error" role="alert">
@@ -162,23 +158,13 @@ export function BudgetFilterModal({ budgetId, filterId, onClose }: Props) {
             </span>
           )}
           <div className="dialog-actions__end">
-            <button
-              type="button"
-              className="dialog-btn dialog-btn--secondary"
-              onClick={onClose}
-              disabled={isPending}
-            >
+            <Button onClick={onClose} disabled={isPending}>
               Cancel
-            </button>
+            </Button>
             {/* The footer is pinned outside the form; `form=` joins them. */}
-            <button
-              type="submit"
-              form={FORM_ID}
-              className="dialog-btn dialog-btn--primary"
-              disabled={isPending}
-            >
+            <Button type="submit" form={FORM_ID} variant="primary" disabled={isPending}>
               {isPending ? 'Saving…' : 'Save'}
-            </button>
+            </Button>
           </div>
         </div>
       }

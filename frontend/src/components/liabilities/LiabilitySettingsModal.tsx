@@ -21,6 +21,7 @@ import { useFormatters } from '../../hooks/useFormatters'
 import './LiabilitySettingsModal.css'
 import { confirmAsync } from '../../stores/confirmStore'
 import { Dialog } from '../common/Dialog/Dialog'
+import { Button } from '../ui'
 
 const LIABILITY_TYPES: { value: LiabilityType; label: string }[] = [
   { value: 'mortgage', label: 'Mortgage' },
@@ -350,35 +351,20 @@ export function LiabilitySettingsModal({ budgetId, liability, onClose, onDeleted
       footer={
         <div className="dialog-actions">
           {liability && (
-            <button
-              type="button"
-              className="dialog-btn dialog-btn--danger"
-              onClick={handleDelete}
-              disabled={isPending}
-            >
+            <Button variant="danger" onClick={handleDelete} disabled={isPending}>
               Delete
-            </button>
+            </Button>
           )}
           {error && <span className="dialog-form__error">{error}</span>}
           <div className="dialog-actions__end">
-            <button
-              type="button"
-              className="dialog-btn dialog-btn--secondary"
-              onClick={onClose}
-              disabled={isPending}
-            >
+            <Button onClick={onClose} disabled={isPending}>
               Cancel
-            </button>
+            </Button>
             {/* The footer is pinned outside the form, so the submit button
                 reaches it by id rather than by containment. */}
-            <button
-              type="submit"
-              form={FORM_ID}
-              className="dialog-btn dialog-btn--primary"
-              disabled={isPending}
-            >
+            <Button type="submit" form={FORM_ID} variant="primary" disabled={isPending}>
               {isPending ? 'Saving…' : liability ? 'Save' : 'Start tracking'}
-            </button>
+            </Button>
           </div>
         </div>
       }

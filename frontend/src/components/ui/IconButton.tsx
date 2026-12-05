@@ -48,6 +48,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
         'px-0 phone:min-w-tap',
         className
       )}
+      data-variant={variant ?? 'ghost'}
       aria-busy={busy || undefined}
       onClick={busy ? (e) => e.preventDefault() : onClick}
       {...props}

@@ -15,6 +15,7 @@ import { Dialog } from '../../common/Dialog/Dialog'
 import { useDragReorder } from '../../../hooks/useDragReorder'
 import { moveItem } from '../../../utils/listOrder'
 import './BudgetViewModal.css'
+import { Button } from '../../ui'
 
 /** The form scrolls; its submit button is in the pinned footer, joined by id. */
 const FORM_ID = 'view-editor-form'
@@ -252,14 +253,13 @@ function ViewEditor({
       footer={
         <div className="dialog-actions">
           {isEdit && (
-            <button
-              type="button"
-              className="dialog-btn dialog-btn--danger"
+            <Button
+              variant="danger"
               onClick={handleDelete}
               disabled={isPending || deleteView.isPending}
             >
               Delete
-            </button>
+            </Button>
           )}
           {error && (
             <span className="dialog-form__error" role="alert">
@@ -267,23 +267,13 @@ function ViewEditor({
             </span>
           )}
           <div className="dialog-actions__end">
-            <button
-              type="button"
-              className="dialog-btn dialog-btn--secondary"
-              onClick={onClose}
-              disabled={isPending}
-            >
+            <Button onClick={onClose} disabled={isPending}>
               Cancel
-            </button>
+            </Button>
             {/* The footer is pinned outside the form; `form=` joins them. */}
-            <button
-              type="submit"
-              form={FORM_ID}
-              className="dialog-btn dialog-btn--primary"
-              disabled={isPending}
-            >
+            <Button type="submit" form={FORM_ID} variant="primary" disabled={isPending}>
               {isPending ? 'Saving…' : isEdit ? 'Save' : 'Create'}
-            </button>
+            </Button>
           </div>
         </div>
       }

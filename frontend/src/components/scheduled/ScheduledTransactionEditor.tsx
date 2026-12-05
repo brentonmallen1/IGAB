@@ -18,6 +18,7 @@ import { Dialog } from '../common/Dialog/Dialog'
 import { GroupedCategoryOptions } from '../common/GroupedCategoryOptions/GroupedCategoryOptions'
 import { confirmAsync } from '../../stores/confirmStore'
 import { apiErrorMessage } from '../../api/client'
+import { Button } from '../ui'
 
 /** The form lives in the scroll region; its submit button lives in the pinned
  *  footer, and `form=` is what joins them. */
@@ -172,9 +173,9 @@ export function ScheduledTransactionEditor({ budgetId, existing, initial, onClos
       footer={
         <div className="dialog-actions">
           {existing && (
-            <button type="button" className="dialog-btn dialog-btn--danger" onClick={handleDelete}>
+            <Button variant="danger" onClick={handleDelete}>
               Delete
-            </button>
+            </Button>
           )}
           {error && (
             <span className="dialog-form__error" role="alert">
@@ -182,19 +183,12 @@ export function ScheduledTransactionEditor({ budgetId, existing, initial, onClos
             </span>
           )}
           <div className="dialog-actions__end">
-            <button type="button" className="dialog-btn dialog-btn--secondary" onClick={onClose}>
-              Cancel
-            </button>
+            <Button onClick={onClose}>Cancel</Button>
             {/* The footer is pinned outside the form, so the submit button
                 reaches it by id rather than by containment. */}
-            <button
-              type="submit"
-              form={FORM_ID}
-              className="dialog-btn dialog-btn--primary"
-              disabled={isPending}
-            >
+            <Button type="submit" form={FORM_ID} variant="primary" disabled={isPending}>
               {isPending ? 'Saving…' : existing ? 'Save' : 'Create'}
-            </button>
+            </Button>
           </div>
         </div>
       }

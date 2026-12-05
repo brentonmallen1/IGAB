@@ -13,6 +13,7 @@ import { apiErrorMessage } from '../../api/client'
 import { confirmAsync } from '../../stores/confirmStore'
 import { Dialog } from '../common/Dialog/Dialog'
 import './SharingModal.css'
+import { Button } from '../ui'
 
 /**
  * Budget membership management, opened from the budget card's menu.
@@ -100,15 +101,14 @@ export function SharingModal({
                     </span>
                   </div>
                   {canRemove && (
-                    <button
-                      type="button"
-                      className="dialog-btn dialog-btn--danger sharing-modal__icon-btn"
+                    <Button
+                      variant="danger"
                       onClick={() => void handleRemove(m.user_id, label)}
                       title={m.user_id === me?.id ? 'Leave this budget' : `Remove ${label}`}
                     >
                       <UserMinus size={13} aria-hidden="true" />
                       {m.user_id === me?.id ? 'Leave' : 'Remove'}
-                    </button>
+                    </Button>
                   )}
                 </div>
               )
@@ -140,14 +140,10 @@ export function SharingModal({
                     </option>
                   ))}
                 </select>
-                <button
-                  type="submit"
-                  className="dialog-btn dialog-btn--primary sharing-modal__icon-btn"
-                  disabled={addMember.isPending}
-                >
+                <Button type="submit" variant="primary" disabled={addMember.isPending}>
                   <UserPlus size={13} aria-hidden="true" />
                   {addMember.isPending ? 'Sharing…' : 'Share'}
-                </button>
+                </Button>
               </div>
               {addError && <p className="dialog-form__error">{addError}</p>}
             </form>

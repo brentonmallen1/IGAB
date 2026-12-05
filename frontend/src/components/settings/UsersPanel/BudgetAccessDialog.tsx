@@ -11,6 +11,7 @@ import type { Budget } from '../../../types'
 import { userLabel } from '../../../utils/userLabel'
 import { Dialog } from '../../common/Dialog/Dialog'
 import { accessChanges, accessRows, partialSaveMessage } from './budgetAccess'
+import { Button } from '../../ui'
 
 /**
  * Which of your budgets one person can use. Save sends only what changed,
@@ -75,17 +76,10 @@ export function BudgetAccessDialog({
       footer={
         <div className="dialog-actions">
           <div className="dialog-actions__end">
-            <button type="button" className="dialog-btn dialog-btn--secondary" onClick={onClose}>
-              Cancel
-            </button>
-            <button
-              type="button"
-              className="dialog-btn dialog-btn--primary"
-              onClick={() => void save()}
-              disabled={change.isPending}
-            >
+            <Button onClick={onClose}>Cancel</Button>
+            <Button variant="primary" onClick={() => void save()} disabled={change.isPending}>
               {change.isPending ? 'Saving…' : 'Save'}
-            </button>
+            </Button>
           </div>
         </div>
       }

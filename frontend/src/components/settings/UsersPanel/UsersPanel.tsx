@@ -19,6 +19,7 @@ import {
   type BudgetsLine,
 } from './budgetAccess'
 import './UsersPanel.css'
+import { Button } from '../../ui'
 
 /**
  * Admin-only household user administration: create accounts, rename (every
@@ -273,14 +274,15 @@ export function UsersPanel() {
             ))}
           </fieldset>
         )}
-        <button
+        <Button
           type="submit"
-          className="settings-btn settings-btn--primary users-panel__add-btn"
+          variant="primary"
+          className="users-panel__add-btn"
           disabled={createUser.isPending || !newEmail.trim() || newPassword.length < 8}
         >
           <UserPlus size={14} />
           {createUser.isPending ? 'Adding…' : 'Add user'}
-        </button>
+        </Button>
       </form>
 
       {renameTarget && (
@@ -376,17 +378,10 @@ function RenameDialog({
       footer={
         <div className="dialog-actions">
           <div className="dialog-actions__end">
-            <button type="button" className="dialog-btn dialog-btn--secondary" onClick={onClose}>
-              Cancel
-            </button>
-            <button
-              type="submit"
-              form="rename-user-form"
-              className="dialog-btn dialog-btn--primary"
-              disabled={pending}
-            >
+            <Button onClick={onClose}>Cancel</Button>
+            <Button type="submit" form="rename-user-form" variant="primary" disabled={pending}>
               {pending ? 'Saving…' : 'Save'}
-            </button>
+            </Button>
           </div>
         </div>
       }
@@ -442,17 +437,10 @@ function ResetPasswordDialog({
         <div className="dialog-actions">
           {error && <span className="dialog-form__error">{error}</span>}
           <div className="dialog-actions__end">
-            <button type="button" className="dialog-btn dialog-btn--secondary" onClick={onClose}>
-              Cancel
-            </button>
-            <button
-              type="submit"
-              form="reset-password-form"
-              className="dialog-btn dialog-btn--primary"
-              disabled={pending}
-            >
+            <Button onClick={onClose}>Cancel</Button>
+            <Button type="submit" form="reset-password-form" variant="primary" disabled={pending}>
               {pending ? 'Saving…' : 'Set password'}
-            </button>
+            </Button>
           </div>
         </div>
       }

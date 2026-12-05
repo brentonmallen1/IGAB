@@ -22,7 +22,7 @@ import { TargetEditor } from '../../budget/TargetEditor'
 import { BudgetFilterModal } from '../../budget/BudgetFilterModal/BudgetFilterModal'
 import { BudgetViewModal } from '../../budget/BudgetViewModal/BudgetViewModal'
 import { useAppStore } from '../../../stores/appStore'
-import { rulesWithContext, stripComments, topLevelRules } from '../../../test-utils/cssRules'
+import { stripComments, topLevelRules } from '../../../test-utils/cssRules'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ScheduledTransactionEditor } from '../../scheduled/ScheduledTransactionEditor'
 import { DatedAmountForm } from '../DatedAmountForm/DatedAmountForm'
@@ -137,9 +137,9 @@ describe.each(Object.entries(FORMS))('%s', (_, form) => {
   it('keeps its actions in the footer, in the shared buttons', () => {
     render(form())
     const cancel = screen.getByRole('button', { name: 'Cancel' })
-    expect(cancel).toHaveClass('dialog-btn', 'dialog-btn--secondary')
+    expect(cancel).toHaveAttribute('data-variant', 'secondary')
     const submit = document.querySelector('button[type="submit"]')!
-    expect(submit).toHaveClass('dialog-btn', 'dialog-btn--primary')
+    expect(submit).toHaveAttribute('data-variant', 'primary')
     // Outside the form, joined to it by id: the footer is pinned, the form scrolls.
     expect(submit.closest('form')).toBeNull()
     expect(submit.getAttribute('form')).toBe(document.querySelector('form.dialog-form')!.id)
@@ -149,7 +149,7 @@ describe.each(Object.entries(FORMS))('%s', (_, form) => {
 /**
  * The dialogs converted after the add-asset three. They have no one field in
  * common to look up by name, so the contract is structural: every text control
- * is inside a dialog-form, every footer button is a dialog-btn, and a primary
+ * is inside a dialog-form, every footer button is the shared Button, and a primary
  * submit is enabled while nothing is pending — it answers an empty form with a
  * sentence, not a greyed-out button.
  */
@@ -177,9 +177,9 @@ describe.each(Object.entries(CONVERTED))('%s, structurally', (_, form) => {
     render(form())
     const buttons = document.querySelectorAll('.dialog-actions button')
     expect(buttons.length).toBeGreaterThan(0)
-    for (const b of buttons) expect(b).toHaveClass('dialog-btn')
+    for (const b of buttons) expect(b).toHaveAttribute('data-variant')
     const submit = document.querySelector('.dialog-actions button[type="submit"]')
-    expect(submit).toHaveClass('dialog-btn--primary')
+    expect(submit).toHaveAttribute('data-variant', 'primary')
     expect(submit).toBeEnabled()
   })
 
@@ -224,11 +224,14 @@ describe.each(Object.entries(SWEEP_C_FORMS))('%s', (_, form) => {
   it('submits from the footer with an enabled shared primary', () => {
     render(form.render())
     const submit = screen.getByRole('button', { name: form.submit })
-    expect(submit).toHaveClass('dialog-btn', 'dialog-btn--primary')
+    expect(submit).toHaveAttribute('data-variant', 'primary')
     expect(submit).toBeEnabled()
     expect(submit.closest('form')).toBeNull()
     expect(submit.getAttribute('form')).toBe(document.querySelector('form.dialog-form')!.id)
-    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveClass('dialog-btn--secondary')
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveAttribute(
+      'data-variant',
+      'secondary'
+    )
   })
 })
 
@@ -296,8 +299,8 @@ describe.each(Object.entries(SWEEP_C_FOOTERS))('%s', (_, dialog) => {
     render(dialog.render())
     const cancel = screen.getByRole('button', { name: 'Cancel' })
     const primary = screen.getByRole('button', { name: dialog.primary })
-    expect(cancel).toHaveClass('dialog-btn', 'dialog-btn--secondary')
-    expect(primary).toHaveClass('dialog-btn', 'dialog-btn--primary')
+    expect(cancel).toHaveAttribute('data-variant', 'secondary')
+    expect(primary).toHaveAttribute('data-variant', 'primary')
     expect(primary).toBeEnabled()
     const end = primary.closest('.dialog-actions__end')
     expect(end).not.toBeNull()
@@ -309,15 +312,6 @@ describe.each(Object.entries(SWEEP_C_FOOTERS))('%s', (_, dialog) => {
 describe('DialogForm.css', () => {
   const css = stripComments(readFileSync(resolve(__dirname, 'DialogForm.css'), 'utf8'))
 
-  // The installed iOS app is the primary phone target; a converted dialog's
-  // buttons lost their own 44px floor when they moved onto the shared button.
-  it('gives a dialog button the touch-target floor on a phone', () => {
-    const phone = rulesWithContext(css).find(
-      (r) =>
-        r.selector.trim() === '.dialog-btn' && r.atRules.some((a) => a.includes('max-width: 768px'))
-    )
-    expect(phone?.body).toMatch(/min-height:\s*var\(--tap-min\)/)
-  })
   // Selectors with whitespace collapsed: prettier breaks a long :where() over lines.
   const rules = topLevelRules(css).map(([sel, body]) => [sel.replace(/\s+/g, ' ').trim(), body])
 
@@ -405,12 +399,12 @@ describe.each(Object.entries(BUDGET_FORMS))('%s', (_, form) => {
 
   it('keeps its actions in the footer, in the shared buttons', () => {
     render(form.render())
-    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveClass(
-      'dialog-btn',
-      'dialog-btn--secondary'
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveAttribute(
+      'data-variant',
+      'secondary'
     )
     const submit = document.querySelector('button[type="submit"]')!
-    expect(submit).toHaveClass('dialog-btn', 'dialog-btn--primary')
+    expect(submit).toHaveAttribute('data-variant', 'primary')
     expect(submit.closest('form')).toBeNull()
     expect(submit.getAttribute('form')).toBe(document.querySelector('form.dialog-form')!.id)
   })

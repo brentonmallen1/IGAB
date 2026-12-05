@@ -34,7 +34,7 @@ that stops a second one from growing back.
 |---|---|---|
 | Tokens | `src/themes/base.css`, one file per palette | Every colour, size and radius is a CSS custom property. Themes set them; nothing else invents one. |
 | Tailwind | `src/themes/tailwind.css` | Utilities bound to those tokens and nothing else: `bg-raised`, `text-fg-muted`, `p-md`, `rounded-sm`. The default palette is gone; `bg-red-500` does not exist. No preflight reset. |
-| Primitives | `src/components/ui` | Button, IconButton, Field, Input, Textarea, Select, Checkbox, Switch, SegmentedControl, Banner, Badge, PageHeader. Radix underneath for keyboard and ARIA; the look is ours. |
+| Primitives | `src/components/ui` | Button, IconButton, Field, Input, Textarea, Select, Checkbox, Switch, SegmentedControl, ToggleChip, SelectChip, Banner, Badge, PageHeader. Radix underneath for keyboard and ARIA; the look is ours. |
 | House components | `src/components/common` | Dialog, BottomSheet, SideDrawer, Tooltip, Combobox, ContextMenu, Surface. Kept as they are (see [Overlays](#overlays)). |
 | Legacy CSS | `*.css` beside each component | Stays until its area migrates, then is deleted in that PR. |
 
@@ -152,6 +152,13 @@ A component that must fit the space it is **given** rather than the window
 - Corners: `rounded-control` (6px), shared with fields and segmented
   options, so a search box and the button beside it match.
 - A link that looks like a button: `<Button asChild><Link …/></Button>`.
+- **Disabled looks disabled.** `settings-btn` had no disabled style, so a
+  button that did nothing (Add user on an empty form) looked ready to press.
+- A file picker is a Button that calls the hidden input's `click()`, never a
+  `<label>` dressed as one: a label takes no focus, so the keyboard could not
+  reach it.
+- Tests ask for the role, not the classes: every Button and IconButton
+  carries `data-variant`.
 
 **IconButton** is a button that is only an icon. `label` is required: it is
 the accessible name and the hover tooltip. If a reader would hesitate over
@@ -184,6 +191,17 @@ use the house `Combobox`.
 | `Checkbox` | Picking several from a list, or one option in a form that is saved with a button |
 | `Switch` | A setting that takes effect **immediately**. If nothing happens until Save, it is a Checkbox. |
 | `SegmentedControl` | One of 2 to 5 views or modes, all visible: chart period, list or board. Never empty. |
+
+**Filter chips** narrow what a list shows, in a filter bar:
+
+| | When |
+|---|---|
+| `ToggleChip` | One filter, on or off: "Overspent 8". `tone` says what it is about; on, it fills with that tone's wash. |
+| `SelectChip` | One of a list behind a native select: "More filters", the views picker. `fill` for full width in a sheet. |
+
+Both are bordered, `h-control-sm`, with the button's corners, so a row of
+them reads as controls. The budget's statuses and More filters were coloured
+words with no edge, which read as figures and a label.
 
 Tabs that change the page's content and URL (Reports, Guide) stay
 navigation links; they become a `Tabs` primitive when their pages migrate.
@@ -228,7 +246,7 @@ grey falls under AA on the warmer washes in some palettes.
 A short, non-pressable label on a thing: its status ("Reconciled",
 "Bank-pending") or its kind ("Essential", "Loan"). The tone colour on a 12%
 wash of itself. A count in a corner stays `count-badge` (base.css). A chip
-you can press is a Button or a SegmentedControl option.
+you can press is a ToggleChip, a Button or a SegmentedControl option.
 
 ## Page anatomy
 
@@ -325,8 +343,12 @@ A page joins that list in the PR that migrates it, so an old class such as
    ten pages on it move it out of their padding; the account register
    adopts it; the Ready to Assign card and the app bar's search stop
    overflowing a half-width window. **Done.**
-3. Buttons and filters: `dialog-btn` (250 uses) and `settings-btn` (83),
-   then More filters, Sign out and the long tail.
+3. Buttons and filters: `dialog-btn` and `settings-btn` (about 170
+   buttons in 56 files) onto Button; the budget's status filters and More
+   filters onto ToggleChip and SelectChip; Sign out on the budgets page.
+   **Done.** The rest of the raw buttons (about 630, in some 130 smaller
+   styles) move with their areas below. Buttons that disable themselves
+   with a "Saving…" label while they work still need moving to `busy`.
 4. Settings: SettingsToggle onto `Switch`, settings inputs onto `Field`.
 5. Wishlist: one field list shared by card, table and drawer; forms on
    `Field`.

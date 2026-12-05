@@ -13,7 +13,7 @@ export interface BadgeProps {
 /**
  * A short label on a thing: its status ("Reconciled", "Bank-pending") or a
  * category of it ("Essential", "Loan"). Not pressable — a chip you can press
- * is a Button or a SegmentedControl option.
+ * is a ToggleChip, a Button or a SegmentedControl option.
  *
  * The tone's own colour on a wash of it, at the strength contrast.test.ts
  * holds to AA in every theme. A count in a corner (the attention dot, the

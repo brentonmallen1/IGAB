@@ -12,6 +12,7 @@ import { WaitingReceiptsNote } from './WaitingReceiptsNote'
 import { useFormatters } from '../../hooks/useFormatters'
 import { HELD_FOR_REVIEW, useFinishReconcile } from './useFinishReconcile'
 import './ReconcileModal.css'
+import { Button } from '../ui'
 
 interface Props {
   accountId: string
@@ -167,36 +168,28 @@ export function ReconcileModal({ accountId, accountName, onReviewDuplicates }: P
           )}
 
           <div className="reconcile-modal__actions">
-            <button
-              type="button"
-              className="dialog-btn dialog-btn--secondary reconcile-modal__btn"
-              onClick={cancelReconciliation}
-            >
+            <Button className="reconcile-modal__btn" onClick={cancelReconciliation}>
               Cancel
-            </button>
+            </Button>
             {showInput ? (
-              <button type="submit" className="dialog-btn dialog-btn--primary reconcile-modal__btn">
+              <Button type="submit" variant="primary" className="reconcile-modal__btn">
                 Continue
-              </button>
+              </Button>
             ) : (
               <>
-                <button
-                  type="button"
-                  className="dialog-btn dialog-btn--secondary reconcile-modal__btn"
-                  onClick={() => setShowInput(true)}
-                >
+                <Button className="reconcile-modal__btn" onClick={() => setShowInput(true)}>
                   No
-                </button>
-                <button
-                  type="button"
-                  className="dialog-btn dialog-btn--primary reconcile-modal__btn"
+                </Button>
+                <Button
+                  variant="primary"
+                  className="reconcile-modal__btn"
                   onClick={handleYes}
                   // Until the balance has loaded there is nothing to agree to:
                   // the figure above reads 0 and Yes would reconcile to it.
                   disabled={finishing || !status}
                 >
                   {finishing ? 'Finishing…' : 'Yes'}
-                </button>
+                </Button>
               </>
             )}
           </div>

@@ -5,6 +5,7 @@ import { useCreateProject, useUpdateProject, type WishlistProject } from '../../
 import { groupedCategorySections } from '../../../utils/categoryPickers'
 import { CategoryCombobox } from '../../common/CategoryCombobox/CategoryCombobox'
 import { GuideDialog } from '../GuideDialog'
+import { Button } from '../../ui'
 
 /** The form lives in the scroll region; its submit button lives in the pinned
  *  footer, and `form=` is what joins them. */
@@ -67,17 +68,15 @@ export function ProjectForm({ budgetId, project, onClose }: Props) {
             </span>
           )}
           <div className="dialog-actions__end">
-            <button type="button" className="dialog-btn dialog-btn--secondary" onClick={onClose}>
-              Cancel
-            </button>
-            <button
+            <Button onClick={onClose}>Cancel</Button>
+            <Button
               type="submit"
               form={FORM_ID}
-              className="dialog-btn dialog-btn--primary"
+              variant="primary"
               disabled={create.isPending || update.isPending}
             >
               {editing ? 'Save' : 'Add project'}
-            </button>
+            </Button>
           </div>
         </div>
       }

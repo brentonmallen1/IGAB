@@ -4,6 +4,7 @@ import { useSettings, useUpdateSetting } from '../../api/settings'
 import { useCurrentUser } from '../../api/auth'
 import { voiceWording } from './assistantVoices'
 import './AISettings.css'
+import { Button } from '../ui'
 
 /**
  * How the chat panel runs: how long an answer may take. The context window
@@ -83,13 +84,12 @@ export function AIAssistantSettings() {
             onChange={(e) => setTimeoutDraft(e.target.value)}
           />
           <span className="ai-panel__retention-unit">seconds</span>
-          <button
-            className="settings-btn settings-btn--secondary"
+          <Button
             onClick={() => void save('ai_chat_timeout_s', editTimeout)}
             disabled={!/^[1-9]\d*$/.test(editTimeout) || updateSetting.isPending}
           >
             Save
-          </button>
+          </Button>
         </div>
       </div>
     </div>

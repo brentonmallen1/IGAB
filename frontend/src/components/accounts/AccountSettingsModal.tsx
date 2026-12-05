@@ -29,6 +29,7 @@ import { CardEndingsSection } from './CardEndingsSection'
 import { confirmAsync } from '../../stores/confirmStore'
 import { closeAccountMessage } from './closeAccountMessage'
 import { BUDGET_START_NOTE } from './budgetStartNote'
+import { Button } from '../ui'
 
 interface Props {
   accountId: string
@@ -192,29 +193,26 @@ export function AccountSettingsModal({ accountId, onClose }: Props) {
         historyKey="account-settings"
         footer={
           <div className="dialog-actions">
-            <button
-              type="button"
-              className="dialog-btn dialog-btn--danger"
+            <Button
+              variant="danger"
               onClick={handleToggleClosed}
               disabled={updateAccount.isPending}
             >
               {account.is_closed ? 'Reopen Account' : 'Close Account'}
-            </button>
+            </Button>
             {(saveError || closeError) && (
               <span className="dialog-form__error">{saveError ?? closeError}</span>
             )}
             <div className="dialog-actions__end">
-              <button type="button" className="dialog-btn dialog-btn--secondary" onClick={onClose}>
-                Cancel
-              </button>
-              <button
+              <Button onClick={onClose}>Cancel</Button>
+              <Button
                 type="submit"
                 form="acct-settings-form"
-                className="dialog-btn dialog-btn--primary"
+                variant="primary"
                 disabled={updateAccount.isPending}
               >
                 {updateAccount.isPending ? 'Saving…' : 'Save'}
-              </button>
+              </Button>
             </div>
           </div>
         }
@@ -310,16 +308,14 @@ export function AccountSettingsModal({ accountId, onClose }: Props) {
                         {orphan.suggested_feed_id && (
                           <>
                             {' '}
-                            <button
-                              type="button"
-                              className="dialog-btn dialog-btn--secondary"
+                            <Button
                               disabled={link.isPending}
                               onClick={() => handleLink(orphan.suggested_feed_id as string)}
                             >
                               {link.isPending
                                 ? 'Relinking…'
                                 : `Relink to ${orphan.suggested_feed_name ?? orphan.suggested_feed_id}`}
-                            </button>
+                            </Button>
                           </>
                         )}
                       </div>
@@ -346,38 +342,33 @@ export function AccountSettingsModal({ accountId, onClose }: Props) {
                       the bank's, the missing days are behind that. Safe any
                       time: rows already here re-stamp or skip, and only
                       what is missing imports. */}
-                  <button
-                    type="button"
-                    className="dialog-btn dialog-btn--secondary acct-modal__start"
+                  <Button
+                    className="acct-modal__start"
                     onClick={refetch.run}
                     disabled={refetch.isPending}
                   >
                     {refetchLabel(refetch.isPending)}
-                  </button>
+                  </Button>
                   <p className="dialog-form__hint">
                     For after your bank re-linked this account, or when the balance here is off from
                     what the bank reports. Nothing already here is duplicated.
                   </p>
-                  <button
-                    type="button"
-                    className="dialog-btn dialog-btn--danger acct-modal__start"
+                  <Button
+                    variant="danger"
+                    className="acct-modal__start"
                     onClick={handleUnlink}
                     disabled={unlink.isPending}
                   >
                     Disconnect
-                  </button>
+                  </Button>
                 </div>
               ) : (
                 <div className="acct-modal__sf-unlinked">
                   <span className="acct-modal__sf-none">Not linked to SimpleFIN</span>
                   {!showLinkPicker ? (
-                    <button
-                      type="button"
-                      className="dialog-btn dialog-btn--secondary acct-modal__start"
-                      onClick={() => setShowLinkPicker(true)}
-                    >
+                    <Button className="acct-modal__start" onClick={() => setShowLinkPicker(true)}>
                       Link account…
-                    </button>
+                    </Button>
                   ) : (
                     <div className="acct-modal__sf-picker">
                       <select
@@ -398,16 +389,14 @@ export function AccountSettingsModal({ accountId, onClose }: Props) {
                           </option>
                         ))}
                       </select>
-                      <button
-                        type="button"
-                        className="dialog-btn dialog-btn--secondary"
+                      <Button
                         onClick={() => {
                           setShowLinkPicker(false)
                           setLinkError(null)
                         }}
                       >
                         Cancel
-                      </button>
+                      </Button>
                       {(linkError || remoteError) && (
                         <span className="dialog-form__error acct-modal__sf-error">
                           {linkError ??

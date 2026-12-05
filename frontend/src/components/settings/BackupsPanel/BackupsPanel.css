@@ -118,11 +118,6 @@
   align-items: center;
 }
 
-.bkp-restore-btn {
-  padding: 2px var(--spacing-sm);
-  font-size: var(--font-size-xs);
-}
-
 .bkp-table__cli-hint {
   font-size: var(--font-size-2xs);
   color: var(--text-muted);

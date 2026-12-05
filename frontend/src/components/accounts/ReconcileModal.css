@@ -106,7 +106,7 @@
   gap: var(--spacing-sm);
 }
 
+/* Placement only: the buttons share the row. Button brings the tap floor. */
 .reconcile-modal__btn {
   flex: 1;
-  min-height: var(--tap-min);
 }

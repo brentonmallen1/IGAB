@@ -2,7 +2,7 @@ import { ChevronRight, Funnel, Layers } from 'lucide-react'
 import { useFormatters } from '../../../hooks/useFormatters'
 import { BUDGET_ROW_MODES, type QuickFilter } from '../../../stores/uiStore'
 import { BottomSheet } from '../../common/BottomSheet/BottomSheet'
-import { SelectChip, type SelectChipGroup } from '../../common/SelectChip/SelectChip'
+import { SelectChip, type SelectChipGroup } from '../../ui'
 import type { StatusButton } from '../budgetFilterMenu'
 import './BudgetToolsSheet.css'
 
@@ -111,7 +111,7 @@ export function BudgetToolsSheet({
             <div className="budget-tools__select">
               <span>Views</span>
               <SelectChip
-                className="budget-tools__picker"
+                fill
                 value={viewId ?? ''}
                 onChange={(v) => onView(v || null)}
                 groups={[
@@ -127,7 +127,7 @@ export function BudgetToolsSheet({
             <div className="budget-tools__select">
               <span>Filters</span>
               <SelectChip
-                className="budget-tools__picker"
+                fill
                 value={filterValue}
                 onChange={onFilter}
                 groups={filterGroups}

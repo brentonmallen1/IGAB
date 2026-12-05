@@ -421,21 +421,14 @@ export function PayeesPage() {
             footer={
               <div className="dialog-actions">
                 <div className="dialog-actions__end">
-                  <button
-                    type="button"
-                    className="dialog-btn dialog-btn--secondary"
-                    onClick={() => setShowCleanupModal(false)}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    className="dialog-btn dialog-btn--primary"
+                  <Button onClick={() => setShowCleanupModal(false)}>Cancel</Button>
+                  <Button
+                    variant="primary"
                     onClick={runCleanup}
                     disabled={fetchDuplicates.isPending}
                   >
                     {fetchDuplicates.isPending ? 'Scanning…' : 'Find duplicates'}
-                  </button>
+                  </Button>
                 </div>
               </div>
             }
@@ -491,35 +484,23 @@ export function PayeesPage() {
             className="payees-wizard"
             footer={
               <div className="dialog-actions">
-                <button
-                  type="button"
-                  className="dialog-btn dialog-btn--secondary"
-                  onClick={prevWizard}
-                  disabled={wizardIdx === 0}
-                >
+                <Button onClick={prevWizard} disabled={wizardIdx === 0}>
                   Back
-                </button>
+                </Button>
                 {wizardError && (
                   <span className="dialog-form__error" role="alert">
                     {wizardError}
                   </span>
                 )}
                 <div className="dialog-actions__end">
-                  <button
-                    type="button"
-                    className="dialog-btn dialog-btn--secondary"
-                    onClick={nextWizard}
-                  >
-                    Skip
-                  </button>
-                  <button
-                    type="button"
-                    className="dialog-btn dialog-btn--primary"
+                  <Button onClick={nextWizard}>Skip</Button>
+                  <Button
+                    variant="primary"
                     onClick={startWizardMerge}
                     disabled={mergePayee.isPending || updatePayee.isPending}
                   >
                     Merge {checkedPayees.length}…
-                  </button>
+                  </Button>
                 </div>
               </div>
             }

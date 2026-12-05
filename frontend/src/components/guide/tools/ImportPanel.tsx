@@ -12,6 +12,7 @@ import {
 import { centsToInputString } from '../../../utils/amountExpression'
 import { randomUUID } from '../../../utils/uuid'
 import { seedCentsFromTarget, type DraftItem } from './plannerMath'
+import { Button } from '../../ui'
 
 /**
  * "Pull in budget categories" — picking rows for the plan out of the budget.
@@ -110,9 +111,7 @@ export function ImportPanel(props: {
     loading || empty ? (
       <div className="dialog-actions">
         <div className="dialog-actions__end">
-          <button type="button" className="dialog-btn dialog-btn--secondary" onClick={close}>
-            Close
-          </button>
+          <Button onClick={close}>Close</Button>
         </div>
       </div>
     ) : (
@@ -137,13 +136,11 @@ export function ImportPanel(props: {
           </span>
         )}
         <div className="dialog-actions__end">
-          <button type="button" className="dialog-btn dialog-btn--secondary" onClick={close}>
-            Cancel
-          </button>
-          <button type="button" className="dialog-btn dialog-btn--primary" onClick={importPicked}>
+          <Button onClick={close}>Cancel</Button>
+          <Button variant="primary" onClick={importPicked}>
             <Plus size={12} aria-hidden /> Add {picked.length || ''}{' '}
             {picked.length === 1 ? 'category' : 'categories'}
-          </button>
+          </Button>
         </div>
       </div>
     )

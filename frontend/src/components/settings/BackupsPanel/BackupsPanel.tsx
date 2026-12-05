@@ -33,6 +33,7 @@ import {
   type RestoreProgress,
 } from './restoreProgress'
 import './BackupsPanel.css'
+import { Button, IconButton } from '../../ui'
 
 const KIND_LABEL: Record<BackupFile['kind'], string> = {
   db: 'Database',
@@ -116,17 +117,10 @@ function RestoreModal({ file, onConfirm, onCancel, isPending, error }: RestoreMo
         <div className="dialog-actions">
           {error && <span className="dialog-form__error">{error}</span>}
           <div className="dialog-actions__end">
-            <button type="button" className="dialog-btn dialog-btn--secondary" onClick={onCancel}>
-              Cancel
-            </button>
-            <button
-              type="button"
-              className="dialog-btn dialog-btn--danger"
-              onClick={() => onConfirm(preBackup)}
-              disabled={isPending}
-            >
+            <Button onClick={onCancel}>Cancel</Button>
+            <Button variant="danger" onClick={() => onConfirm(preBackup)} disabled={isPending}>
               {isPending ? 'Starting…' : 'Restore'}
-            </button>
+            </Button>
           </div>
         </div>
       }
@@ -187,9 +181,9 @@ function RestoringOverlay() {
   }, [progress.phase])
 
   const reload = (
-    <button className="settings-btn settings-btn--primary" onClick={() => window.location.reload()}>
+    <Button variant="primary" onClick={() => window.location.reload()}>
       Reload app
-    </button>
+    </Button>
   )
 
   return (
@@ -317,8 +311,8 @@ export function BackupsPanel() {
               : 'The backup service is not running — check the container logs. Multi-container: it starts with the production compose profile (docker compose up -d db-backup). AIO: it runs inside the main container; make sure you are on the latest image.'}
           </div>
         </div>
-        <button
-          className="settings-btn settings-btn--primary"
+        <Button
+          variant="primary"
           onClick={() => runBackup.mutate()}
           disabled={!agentOnline || busy}
         >
@@ -328,7 +322,7 @@ export function BackupsPanel() {
             : queued
               ? 'Queued…'
               : 'Back up now'}
-        </button>
+        </Button>
       </div>
 
       {/* While queued/running, the previous job's result reads as if THIS
@@ -415,19 +409,18 @@ export function BackupsPanel() {
                       <td>{formatBytes(f.size_bytes)}</td>
                       <td>{formatDateTime(f.modified_at)}</td>
                       <td className="bkp-table__action">
-                        <button
-                          className="settings-btn settings-btn--secondary bkp-download-btn"
+                        <IconButton
+                          variant="secondary"
+                          size="sm"
+                          label={`Download ${f.name}`}
+                          icon={<Download />}
                           onClick={() =>
                             downloadBackupFile(f.name).catch(() => toast.error('Download failed.'))
                           }
-                          aria-label={`Download ${f.name}`}
-                          title="Download"
-                        >
-                          <Download size={13} aria-hidden="true" />
-                        </button>
+                        />
                         {restorable ? (
-                          <button
-                            className="settings-btn settings-btn--secondary bkp-restore-btn"
+                          <Button
+                            size="sm"
                             onClick={() => {
                               setRestoreError(null)
                               setRestoreTarget(f)
@@ -435,7 +428,7 @@ export function BackupsPanel() {
                             disabled={!agentOnline || jobRunning}
                           >
                             Restore
-                          </button>
+                          </Button>
                         ) : (
                           <span className="bkp-table__cli-hint" title={hint}>
                             CLI

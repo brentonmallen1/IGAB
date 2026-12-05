@@ -392,35 +392,6 @@
   border-color: var(--input-focus-ring);
 }
 
-.settings-btn {
-  padding: 6px var(--spacing-md);
-  border-radius: var(--border-radius-sm);
-  font-size: var(--font-size-sm);
-  font-weight: 500;
-  transition: opacity var(--transition-fast);
-}
-
-.settings-btn--primary {
-  background-color: var(--color-accent);
-  color: var(--text-inverse);
-}
-
-.settings-btn--secondary {
-  /* Primary text on a strong edge: secondary text inside a faint border was
-     a button that read as a label. */
-  border: 1px solid var(--edge-strong);
-  color: var(--text-primary);
-}
-
-.settings-btn--danger {
-  border: 1px solid var(--color-negative);
-  color: var(--color-negative);
-}
-
-.settings-btn:hover {
-  opacity: 0.8;
-}
-
 /* An on/off row (SettingsToggle): the whole row is the tap target, and the
    control is a switch rather than a bare 13px checkbox. */
 .settings-toggle {

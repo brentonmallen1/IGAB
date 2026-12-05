@@ -4,6 +4,7 @@ import { apiErrorMessage } from '../../api/client'
 import { SettingsToggle } from './SettingsToggle/SettingsToggle'
 import { useServedSettings } from './useServedSettings'
 import './AISettings.css'
+import { Button } from '../ui'
 
 const KEY = 'ai_web_enabled'
 const BROWSER_KEY = 'ai_web_browser_enabled'
@@ -66,13 +67,12 @@ function LoaderTest({
   const result = check.data
   return (
     <div className="ai-web-loaders__test">
-      <button
-        className="settings-btn settings-btn--secondary"
+      <Button
         onClick={() => void before().then((saved) => saved && check.mutate(via))}
         disabled={check.isPending}
       >
         {check.isPending ? 'Testing…' : 'Test'}
-      </button>
+      </Button>
       <span role="status">
         {check.isError && (
           <span className="ai-web-loaders__fail">
@@ -173,21 +173,16 @@ export function AIWebSettings() {
                       onChange={drafts.edit(BROWSER_TOKEN_KEY)}
                     />
                     <div className="ai-settings__inline">
-                      <button
-                        className="settings-btn settings-btn--secondary"
+                      <Button
                         onClick={() => void drafts.saveAll(browserKeys)}
                         disabled={!drafts.dirty(browserKeys) || busy}
                       >
                         Save
-                      </button>
+                      </Button>
                       {isSet(BROWSER_TOKEN_KEY) && (
-                        <button
-                          className="settings-btn settings-btn--secondary"
-                          onClick={() => void save(BROWSER_TOKEN_KEY, '')}
-                          disabled={busy}
-                        >
+                        <Button onClick={() => void save(BROWSER_TOKEN_KEY, '')} disabled={busy}>
                           Forget token
-                        </button>
+                        </Button>
                       )}
                       <LoaderTest via="browser" before={() => drafts.saveAll(browserKeys)} />
                     </div>
@@ -246,13 +241,12 @@ export function AIWebSettings() {
                       />
                     </div>
                     <div className="ai-settings__inline">
-                      <button
-                        className="settings-btn settings-btn--secondary"
+                      <Button
                         onClick={() => void drafts.saveAll(proxyKeys)}
                         disabled={!drafts.dirty(proxyKeys) || busy}
                       >
                         Save
-                      </button>
+                      </Button>
                       <LoaderTest via="flaresolverr" before={() => drafts.saveAll(proxyKeys)} />
                     </div>
                   </div>

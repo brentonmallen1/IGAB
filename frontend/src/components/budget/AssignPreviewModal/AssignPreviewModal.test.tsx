@@ -114,7 +114,7 @@ describe('AssignPreviewModal', () => {
     }
     open()
     const apply = screen.getByRole('button', { name: /^Apply/ })
-    expect(apply).toHaveClass('dialog-btn', 'dialog-btn--primary')
+    expect(apply).toHaveAttribute('data-variant', 'primary')
     expect(apply).toBeEnabled()
     fireEvent.click(apply)
     expect(screen.getByRole('alert')).toHaveTextContent(/nothing to apply/)
@@ -124,7 +124,10 @@ describe('AssignPreviewModal', () => {
 
   it('shares the footer row and buttons with every dialog', () => {
     open()
-    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveClass('dialog-btn--secondary')
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveAttribute(
+      'data-variant',
+      'secondary'
+    )
     expect(screen.getByRole('button', { name: 'Cancel' }).closest('.dialog-actions')).toHaveClass(
       'preview-dialog__actions'
     )

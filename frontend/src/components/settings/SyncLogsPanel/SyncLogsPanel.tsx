@@ -23,6 +23,7 @@ import {
   windowDays,
 } from './syncRunSummary'
 import './SyncLogsPanel.css'
+import { Button } from '../../ui'
 
 /**
  * What every bank sync actually did.
@@ -217,14 +218,9 @@ function RunDetail({ runId, budgetId }: { runId: string; budgetId: string }) {
 
       {canUndo && (
         <div className="sync-run__actions">
-          <button
-            type="button"
-            className="dialog-btn dialog-btn--secondary"
-            onClick={() => void handleUndo()}
-            disabled={undo.isPending}
-          >
+          <Button onClick={() => void handleUndo()} disabled={undo.isPending}>
             {undo.isPending ? 'Undoing…' : 'Undo this run'}
-          </button>
+          </Button>
           <span className="sync-run__hint">
             Takes back every row this run imported, re-linked or removed. Rows you edited since
             stay.

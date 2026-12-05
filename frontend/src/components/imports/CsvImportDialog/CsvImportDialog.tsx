@@ -22,6 +22,7 @@ import {
   rowTag,
 } from '../../../utils/csvImportOutcome'
 import './CsvImportDialog.css'
+import { Button } from '../../ui'
 
 /** The fields a column can be mapped to, in the order they are asked about. */
 const FIELDS: { key: CsvField; label: string; hint?: string }[] = [
@@ -146,17 +147,10 @@ export function CsvImportDialog({ budgetId, accountId, accountName, onClose }: P
             </span>
           )}
           <div className="dialog-actions__end">
-            <button type="button" className="dialog-btn dialog-btn--secondary" onClick={onClose}>
-              Cancel
-            </button>
-            <button
-              type="button"
-              className="dialog-btn dialog-btn--primary"
-              disabled={busy}
-              onClick={commit}
-            >
+            <Button onClick={onClose}>Cancel</Button>
+            <Button variant="primary" disabled={busy} onClick={commit}>
               {busy ? 'Working…' : primaryLabel(preview)}
-            </button>
+            </Button>
           </div>
         </div>
       }

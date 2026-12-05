@@ -7,6 +7,14 @@ export { Banner, type BannerProps } from './Banner'
 export { Button, type ButtonProps } from './Button'
 export { buttonVariants } from './buttonVariants'
 export {
+  SelectChip,
+  ToggleChip,
+  type SelectChipGroup,
+  type SelectChipOption,
+  type SelectChipProps,
+  type ToggleChipProps,
+} from './Chip'
+export {
   Checkbox,
   SegmentedControl,
   Switch,

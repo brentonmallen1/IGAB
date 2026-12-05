@@ -53,6 +53,7 @@ import { closedAccounts } from '../../../utils/accountLists'
 import { buildCategoryLabels } from '../../../utils/categoryLabels'
 import { parseLocalDate } from '../../../utils/dates'
 import { useBudgetHistory } from '../../../api/budgets'
+import { Button } from '../../ui'
 
 /**
  * What the import decided, and a chance to change it.
@@ -170,14 +171,9 @@ export function ImportReviewDialog({
       width="lg"
       footer={
         <div className="dialog-actions">
-          <button
-            type="button"
-            className="dialog-btn dialog-btn--secondary"
-            onClick={() => setStepIndex((i) => i - 1)}
-            disabled={stepIndex === 0 || saving}
-          >
+          <Button onClick={() => setStepIndex((i) => i - 1)} disabled={stepIndex === 0 || saving}>
             Back
-          </button>
+          </Button>
           {updates.length > 0 && (
             <span className="import-review__pending">
               {`${updates.length} categor${updates.length === 1 ? 'y' : 'ies'} to update`}
@@ -185,23 +181,17 @@ export function ImportReviewDialog({
           )}
           <div className="dialog-actions__end">
             {last ? (
-              <button
-                type="button"
-                className="dialog-btn dialog-btn--primary"
-                onClick={finish}
-                disabled={saving}
-              >
+              <Button variant="primary" onClick={finish} disabled={saving}>
                 {saving ? 'Saving…' : updates.length > 0 ? 'Save and close' : 'Done'}
-              </button>
+              </Button>
             ) : (
-              <button
-                type="button"
-                className="dialog-btn dialog-btn--primary"
+              <Button
+                variant="primary"
                 onClick={() => setStepIndex((i) => i + 1)}
                 disabled={saving}
               >
                 Next
-              </button>
+              </Button>
             )}
           </div>
         </div>
@@ -1019,15 +1009,13 @@ function AccountsStep({
           </p>
           <div className="import-review__reopen">
             {closed.map((a) => (
-              <button
+              <Button
                 key={a.id}
-                type="button"
-                className="dialog-btn dialog-btn--secondary"
                 disabled={update.isPending}
                 onClick={() => update.mutate({ id: a.id, is_closed: false })}
               >
                 Reopen {a.name}
-              </button>
+              </Button>
             ))}
           </div>
         </Surface>

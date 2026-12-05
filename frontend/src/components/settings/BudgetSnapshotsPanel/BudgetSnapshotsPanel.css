@@ -25,10 +25,6 @@
   justify-content: flex-end;
 }
 
-.snap-file-btn {
-  cursor: pointer;
-}
-
 .snap-upload {
   align-items: flex-start;
 }

@@ -3,6 +3,7 @@ import { ChevronDown, ChevronUp, RotateCcw } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useResetSetting, useSettings, useUpdateSetting } from '../../api/settings'
 import './AISettings.css'
+import { Button } from '../ui'
 
 // Labels and where each prompt runs — copy about the UI, so it lives with the
 // UI. Which placeholders a prompt takes is served with the setting, from the
@@ -132,8 +133,7 @@ function PromptCard({ taskKey, label, usage }: { taskKey: string; label: string;
             spellCheck={false}
           />
           <div className="ai-settings__json-actions">
-            <button
-              className="settings-btn settings-btn--secondary"
+            <Button
               onClick={() => void handleRevert()}
               disabled={(!isOverridden && !dirty) || resetSetting.isPending}
               title={
@@ -144,14 +144,14 @@ function PromptCard({ taskKey, label, usage }: { taskKey: string; label: string;
             >
               <RotateCcw size={12} />
               {isOverridden ? 'Revert to default' : 'Discard changes'}
-            </button>
-            <button
-              className="settings-btn settings-btn--primary"
+            </Button>
+            <Button
+              variant="primary"
               onClick={() => void handleSave()}
               disabled={!dirty || updateSetting.isPending}
             >
               Save
-            </button>
+            </Button>
           </div>
         </div>
       )}

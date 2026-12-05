@@ -6,6 +6,7 @@ import { MergePair } from '../MergePair/MergePair'
 import { pairLabels } from '../MergePair/mergePicks'
 import { useMergeResult } from '../MergePair/useMergeResult'
 import './MergePreviewModal.css'
+import { Button } from '../../ui'
 
 interface Props {
   budgetId: string
@@ -65,24 +66,18 @@ export function MergePreviewModal({
         <div className="dialog-actions">
           {error && <span className="dialog-form__error">{error}</span>}
           <div className="dialog-actions__end">
-            <button
-              type="button"
-              className="dialog-btn dialog-btn--secondary"
-              onClick={onCancel}
-              disabled={isPending}
-            >
+            <Button onClick={onCancel} disabled={isPending}>
               Cancel
-            </button>
-            <button
-              type="button"
-              className="dialog-btn dialog-btn--primary"
+            </Button>
+            <Button
+              variant="primary"
               onClick={() => onConfirm(keep)}
               // Nothing to merge into until the server has said what the
               // result is, and nothing at all when it has said no.
               disabled={isPending || !result.ready}
             >
               {isPending ? 'Merging…' : 'Merge'}
-            </button>
+            </Button>
           </div>
         </div>
       }

@@ -18,6 +18,7 @@ import { parseApiDecimal } from '../../../utils/money'
 // and button styles are imported by hand rather than arriving with Dialog.tsx.
 import '../../common/Dialog/DialogForm.css'
 import './DeleteCategoryModal.css'
+import { Button } from '../../ui'
 
 interface Props {
   budgetId: string
@@ -339,9 +340,7 @@ export function DeleteCategoryModal({ budgetId, target, month, onClose, onDelete
               preview's `blocked_by`: the two refuse on different grounds, and
               reading the delete's answer here offered the button on an
               envelope the archive would then refuse over its balance. */}
-          <button
-            type="button"
-            className="dialog-btn dialog-btn--secondary"
+          <Button
             onClick={handleArchive}
             // `may_archive` alone. This used to wave `groupAllArchived`
             // through the gate, because the server refused a group whose
@@ -366,27 +365,24 @@ export function DeleteCategoryModal({ budgetId, target, month, onClose, onDelete
               : groupAllArchived
                 ? 'Archive group instead'
                 : 'Archive instead'}
-          </button>
+          </Button>
           {formError && (
             <span className="dialog-form__error" role="alert">
               {formError}
             </span>
           )}
           <div className="dialog-actions__end">
-            <button type="button" className="dialog-btn dialog-btn--secondary" onClick={onClose}>
-              Cancel
-            </button>
+            <Button onClick={onClose}>Cancel</Button>
             {/* Disabled only when there is nothing to stand behind — no
                 preview, or a server refusal already stated above. A missing
                 destination is asked for on click, like any form's primary. */}
-            <button
-              type="button"
-              className="dialog-btn dialog-btn--danger"
+            <Button
+              variant="danger"
               onClick={handleDelete}
               disabled={!preview || blocked || deleteCategories.isPending}
             >
               {deleteCategories.isPending ? 'Deleting…' : 'Delete'}
-            </button>
+            </Button>
           </div>
         </div>
       </div>

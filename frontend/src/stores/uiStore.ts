@@ -21,6 +21,7 @@ import {
 } from '../components/ai/chat/chatTabs'
 import { randomUUID } from '../utils/uuid'
 import type { AssignStrategy } from '../types'
+import type { Tone } from '../components/ui/tones'
 import { DEFAULT_TRANSACTION_SORT } from '../components/transactions/TransactionTable/registerOrder'
 
 /** `state` is the register's default: the state ladder (pending → unfiled →
@@ -103,7 +104,7 @@ export const QUICK_FILTER_LABELS: Record<QuickFilter, string> = {
   'spent-past-target': 'Spent Past Target',
 }
 
-export const QUICK_FILTER_VARIANTS: Record<QuickFilter, string> = {
+export const QUICK_FILTER_VARIANTS: Record<QuickFilter, Tone> = {
   overspent: 'negative',
   underfunded: 'warning',
   // Neutral on purpose: pending is underfunded before its funding day, and

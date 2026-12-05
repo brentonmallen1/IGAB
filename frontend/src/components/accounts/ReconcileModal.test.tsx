@@ -72,7 +72,7 @@ describe('ReconcileModal', () => {
     // zero, whose only button then asked "Finish reconciling".
     renderModal()
     const yes = screen.getByRole('button', { name: 'Yes' })
-    expect(yes).toHaveClass('dialog-btn', 'dialog-btn--primary')
+    expect(yes).toHaveAttribute('data-variant', 'primary')
     await userEvent.click(yes)
     expect(finishReconciliation).toHaveBeenCalledWith({
       statement_balance: 1250,

@@ -32,7 +32,7 @@ Self-hosted YNAB-like envelope budgeting app. Single-user, zero-based budgeting.
 ## Frontend Conventions
 - **UI follows [docs/design-system.md](docs/design-system.md).** Controls come
   from `src/components/ui` (Button, IconButton, Field, Input, Select, Checkbox,
-  Switch, SegmentedControl, Banner, Badge, PageHeader), styled with Tailwind utilities that
+  Switch, SegmentedControl, ToggleChip, SelectChip, Banner, Badge, PageHeader), styled with Tailwind utilities that
   are bound to the theme tokens. A raw `<button>`/`<input>`/`<select>`/
   `<textarea>` outside `components/ui` is ratcheted by `rawControls.test.ts`.
   `npm run storybook` shows every primitive in every theme.

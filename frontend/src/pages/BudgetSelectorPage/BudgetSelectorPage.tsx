@@ -1,6 +1,7 @@
 import { userLabel } from '../../utils/userLabel'
 import { useRef, useState } from 'react'
 import { Surface } from '../../components/common/Surface'
+import { Button } from '../../components/ui'
 import { Link, useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import {
@@ -329,14 +330,18 @@ export function BudgetSelectorPage() {
           {/* System is where server backups, restore, updates and users live —
               reachable from here because this is the page you land on when
               there is no budget left to open. */}
-          <Link to={SETTINGS_PAGES.system.path} className="budget-selector__link">
-            <Server size={15} />
-            <span>{SETTINGS_PAGES.system.label}</span>
-          </Link>
-          <button className="budget-selector__link" onClick={logout} title="Sign out">
-            <LogOut size={15} />
-            <span>Sign out</span>
-          </button>
+          <Button asChild>
+            <Link to={SETTINGS_PAGES.system.path}>
+              <Server aria-hidden />
+              {SETTINGS_PAGES.system.label}
+            </Link>
+          </Button>
+          {/* A button that looked like a caption: borderless muted text, the
+              only Sign out in the app drawn that way. */}
+          <Button onClick={logout}>
+            <LogOut aria-hidden />
+            Sign out
+          </Button>
         </div>
       </div>
 

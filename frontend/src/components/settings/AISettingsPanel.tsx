@@ -14,6 +14,7 @@ import { AICoachSettings } from './AICoachSettings'
 import { AI_SETTINGS_TABS, resolveAITab, type AISettingsTab } from './aiSettingsTabs'
 import './AISettingsPanel.css'
 import { SettingsToggle } from './SettingsToggle/SettingsToggle'
+import { Button } from '../ui'
 
 /**
  * The AI section's body, in the order a person sets it up: switch it on, point it
@@ -151,8 +152,7 @@ export function AISettingsPanel() {
               </div>
               {!editing ? (
                 <div className="ai-panel__actions">
-                  <button
-                    className="settings-btn settings-btn--secondary"
+                  <Button
                     onClick={() => {
                       // Seeded when editing starts, not synced by an effect.
                       setEditHost(ollamaHost)
@@ -160,29 +160,24 @@ export function AISettingsPanel() {
                     }}
                   >
                     Edit
-                  </button>
-                  <button
-                    className="settings-btn settings-btn--secondary"
-                    onClick={handleTestConnection}
-                    disabled={testConnection.isPending}
-                  >
+                  </Button>
+                  <Button onClick={handleTestConnection} disabled={testConnection.isPending}>
                     {testConnection.isPending ? 'Testing…' : 'Test connection'}
-                  </button>
+                  </Button>
                 </div>
               ) : (
                 <div className="ai-panel__actions">
-                  <button className="settings-btn settings-btn--primary" onClick={saveHost}>
+                  <Button variant="primary" onClick={saveHost}>
                     Save
-                  </button>
-                  <button
-                    className="settings-btn settings-btn--secondary"
+                  </Button>
+                  <Button
                     onClick={() => {
                       setEditing(false)
                       setEditHost(ollamaHost)
                     }}
                   >
                     Cancel
-                  </button>
+                  </Button>
                 </div>
               )}
             </div>
@@ -232,13 +227,12 @@ export function AISettingsPanel() {
                     onChange={(e) => setRetentionDraft(e.target.value)}
                   />
                   <span className="ai-panel__retention-unit">days</span>
-                  <button
-                    className="settings-btn settings-btn--secondary"
+                  <Button
                     onClick={() => void saveRetention()}
                     disabled={!retentionValid || updateSetting.isPending}
                   >
                     Save
-                  </button>
+                  </Button>
                 </div>
               </div>
             </div>

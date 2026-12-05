@@ -10,6 +10,7 @@ import {
 } from '../../api/cardEndings'
 import { apiErrorMessage } from '../../api/client'
 import './CardEndingsSection.css'
+import { Button } from '../ui'
 
 const FOUR_DIGITS = /^\d{4}$/
 
@@ -86,14 +87,10 @@ export function CardEndingsSection({
       {editing === 'new' ? (
         <EndingEditor budgetId={budgetId} accountId={accountId} onDone={() => setEditing(null)} />
       ) : (
-        <button
-          type="button"
-          className="dialog-btn dialog-btn--secondary card-endings__add"
-          onClick={() => setEditing('new')}
-        >
+        <Button className="card-endings__add" onClick={() => setEditing('new')}>
           <Plus size={13} aria-hidden />
           Add a card ending
-        </button>
+        </Button>
       )}
       <p className="dialog-form__hint">
         The last four digits of each card that pays from this account. A scanned receipt that shows
@@ -177,17 +174,10 @@ function EndingEditor({
       </div>
       {error && <p className="dialog-form__error">{error}</p>}
       <div className="card-endings__actions">
-        <button
-          type="button"
-          className="dialog-btn dialog-btn--secondary"
-          disabled={busy}
-          onClick={save}
-        >
+        <Button disabled={busy} onClick={save}>
           {busy ? 'Saving…' : ending ? 'Save' : 'Add'}
-        </button>
-        <button type="button" className="dialog-btn dialog-btn--secondary" onClick={onDone}>
-          Cancel
-        </button>
+        </Button>
+        <Button onClick={onDone}>Cancel</Button>
       </div>
     </div>
   )

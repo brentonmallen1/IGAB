@@ -14,6 +14,7 @@ import { AmountInput } from '../common/AmountInput/AmountInput'
 import { Dialog } from '../common/Dialog/Dialog'
 import './CardPaymentModal.css'
 import { cardCoverage } from '../../utils/cardCoverage'
+import { Button } from '../ui'
 
 interface Props {
   budgetId: string
@@ -167,17 +168,15 @@ export function CardPaymentModal({ budgetId, accountId, onClose }: Props) {
         <div className="dialog-actions">
           {error && <span className="dialog-form__error">{error}</span>}
           <div className="dialog-actions__end">
-            <button type="button" className="dialog-btn dialog-btn--secondary" onClick={onClose}>
-              Cancel
-            </button>
-            <button
+            <Button onClick={onClose}>Cancel</Button>
+            <Button
               type="submit"
               form="card-payment-form"
-              className="dialog-btn dialog-btn--primary"
+              variant="primary"
               disabled={createTxn.isPending}
             >
               {createTxn.isPending ? 'Recording…' : 'Record payment'}
-            </button>
+            </Button>
           </div>
         </div>
       }

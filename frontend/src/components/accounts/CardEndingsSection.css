@@ -60,9 +60,6 @@
 }
 
 .card-endings__add {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
   align-self: flex-start;
 }
 

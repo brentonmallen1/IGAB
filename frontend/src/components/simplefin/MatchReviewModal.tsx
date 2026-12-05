@@ -9,7 +9,7 @@ import { useCategoryLabels } from '../../hooks/useCategoryLabels'
 import type { MergeKeep, Transaction, TransactionMatch } from '../../types'
 import { useTransaction } from '../../api/transactions'
 import { Dialog } from '../common/Dialog/Dialog'
-import { Banner } from '../ui'
+import { Banner, Button, IconButton } from '../ui'
 import { MergePair } from '../transactions/MergePair/MergePair'
 import { pairLabels } from '../transactions/MergePair/mergePicks'
 import { useMergeResult } from '../transactions/MergePair/useMergeResult'
@@ -202,64 +202,52 @@ export function MatchReviewModal({
           {error && <span className="dialog-form__error">{error}</span>}
           {pending.length > 1 && (
             <>
-              <button
-                type="button"
-                className="dialog-btn dialog-btn--secondary match-modal__nav-btn"
+              <IconButton
+                variant="secondary"
+                label="Previous match"
+                icon={<ChevronLeft />}
                 onClick={() => {
                   setError(null)
                   setIdx((i) => Math.max(0, i - 1))
                 }}
                 disabled={idx === 0}
-                aria-label="Previous match"
-              >
-                <ChevronLeft size={13} aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                className="dialog-btn dialog-btn--secondary match-modal__nav-btn"
+              />
+              <IconButton
+                variant="secondary"
+                label="Next match"
+                icon={<ChevronRight />}
                 onClick={() => {
                   setError(null)
                   setIdx((i) => Math.min(pending.length - 1, i + 1))
                 }}
                 disabled={idx === pending.length - 1}
-                aria-label="Next match"
-              >
-                <ChevronRight size={13} aria-hidden="true" />
-              </button>
+              />
             </>
           )}
           <div className="dialog-actions__end">
             {/* A queue of false alarms had no way out but this dialog, one
                 pair at a time. */}
             {onKeepAllSeparate && pending.length > 1 && (
-              <button
-                type="button"
-                className="dialog-btn dialog-btn--secondary"
+              <Button
                 onClick={onKeepAllSeparate}
                 disabled={deciding}
                 title="None of these are duplicates — keep every pair as two transactions"
               >
                 Keep all {pending.length} separate
-              </button>
+              </Button>
             )}
-            <button
-              type="button"
-              className="dialog-btn dialog-btn--secondary"
-              onClick={() => void decide(false)}
-              disabled={deciding}
-            >
+            <Button onClick={() => void decide(false)} disabled={deciding}>
               Keep separate
-            </button>
-            <button
-              type="button"
-              className="dialog-btn dialog-btn--primary"
+            </Button>
+            <Button
+              variant="primary"
               onClick={() => void decide(true)}
               // Until the server has said what accepting leaves — or when it
               // has said these cannot be merged — there is nothing to accept.
               disabled={deciding || !ready}
             >
               Accept link
-            </button>
+            </Button>
           </div>
         </div>
       }

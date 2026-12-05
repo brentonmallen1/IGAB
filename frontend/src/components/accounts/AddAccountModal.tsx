@@ -10,6 +10,7 @@ import { CountsTowardEmergencyFundField } from './CountsTowardEmergencyFundField
 import { savingsFlagsPayload, useSavingsFlags } from './useSavingsFlags'
 import { useAppStore } from '../../stores/appStore'
 import { Dialog } from '../common/Dialog/Dialog'
+import { Button } from '../ui'
 
 interface Props {
   onClose: () => void
@@ -101,17 +102,15 @@ export function AddAccountModal({ onClose, initialTypeKey }: Props) {
           <div className="dialog-actions">
             {error && <span className="dialog-form__error">{error}</span>}
             <div className="dialog-actions__end">
-              <button type="button" className="dialog-btn dialog-btn--secondary" onClick={onClose}>
-                Cancel
-              </button>
-              <button
+              <Button onClick={onClose}>Cancel</Button>
+              <Button
                 type="submit"
                 form="add-account-form"
-                className="dialog-btn dialog-btn--primary"
+                variant="primary"
                 disabled={createAccount.isPending}
               >
                 {createAccount.isPending ? 'Creating…' : 'Create Account'}
-              </button>
+              </Button>
             </div>
           </div>
         }

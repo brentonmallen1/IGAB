@@ -19,9 +19,12 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   ref
 ) {
   const classes = cn(buttonVariants({ variant, size }), className)
+  // Which role the button plays, readable without decoding utility classes:
+  // tests assert "Save is the primary" with it.
+  const role = variant ?? 'secondary'
   if (asChild) {
     return (
-      <Slot.Root ref={ref} className={classes} {...props}>
+      <Slot.Root ref={ref} className={classes} data-variant={role} {...props}>
         {children}
       </Slot.Root>
     )
@@ -33,6 +36,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       // default has posted half-filled forms from a "Cancel".
       type={type ?? 'button'}
       className={classes}
+      data-variant={role}
       aria-busy={busy || undefined}
       // Not `disabled`: a busy primary stays focusable and keeps its label
       // readable; it just does nothing until the work is done.

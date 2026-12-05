@@ -90,6 +90,23 @@ describe('Button', () => {
     const link = screen.getByRole('link', { name: 'All accounts' })
     expect(link.querySelector('button')).toBeNull()
   })
+
+  it('says its variant, and reaches the tap floor on a phone in every one', () => {
+    // dialog-btn and settings-btn each carried their own 44px phone floor,
+    // and only where someone had remembered to write it.
+    for (const variant of ['primary', 'secondary', 'danger', 'ghost'] as const) {
+      const { unmount } = render(<Button variant={variant}>Go</Button>)
+      const button = screen.getByRole('button', { name: 'Go' })
+      expect(button).toHaveAttribute('data-variant', variant)
+      expect(button).toHaveClass('phone:min-h-tap')
+      unmount()
+    }
+    render(<Button>Cancel</Button>)
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveAttribute(
+      'data-variant',
+      'secondary'
+    )
+  })
 })
 
 describe('IconButton', () => {

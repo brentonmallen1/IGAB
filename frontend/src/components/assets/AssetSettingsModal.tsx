@@ -4,6 +4,7 @@ import { useCreateAsset, useDeleteAsset, useUpdateAsset, type Asset } from '../.
 import { confirmAsync } from '../../stores/confirmStore'
 import { parseAmountInput } from '../../utils/money'
 import { Dialog } from '../common/Dialog/Dialog'
+import { Button } from '../ui'
 
 const TYPES = [
   { value: 'property', label: 'Property' },
@@ -88,30 +89,18 @@ export function AssetSettingsModal({ budgetId, asset, onClose, onDeleted }: Prop
       footer={
         <div className="dialog-actions">
           {asset && (
-            <button
-              type="button"
-              className="dialog-btn dialog-btn--danger"
-              onClick={handleDelete}
-              disabled={deleteAsset.isPending}
-            >
+            <Button variant="danger" onClick={handleDelete} disabled={deleteAsset.isPending}>
               Stop tracking
-            </button>
+            </Button>
           )}
           {error && <span className="dialog-form__error">{error}</span>}
           <div className="dialog-actions__end">
-            <button type="button" className="dialog-btn dialog-btn--secondary" onClick={onClose}>
-              Cancel
-            </button>
+            <Button onClick={onClose}>Cancel</Button>
             {/* The footer is pinned outside the form, so the submit button
                 reaches it by id rather than by containment. */}
-            <button
-              type="submit"
-              form={FORM_ID}
-              className="dialog-btn dialog-btn--primary"
-              disabled={pending}
-            >
+            <Button type="submit" form={FORM_ID} variant="primary" disabled={pending}>
               {pending ? 'Saving…' : 'Save'}
-            </button>
+            </Button>
           </div>
         </div>
       }

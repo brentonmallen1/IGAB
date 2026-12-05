@@ -5,6 +5,7 @@ import { useSimpleFINConfig } from '../../api/simplefin'
 import { fetchAccountSecrets, type AccountSecrets } from '../../api/accounts'
 import { apiErrorMessage } from '../../api/client'
 import type { Account } from '../../types'
+import { Button } from '../ui'
 
 interface Props {
   account: Account | undefined
@@ -119,21 +120,10 @@ export function AccountNumbersSection({ account, onSave }: Props) {
             autoComplete="off"
           />
           <div className="acct-modal__numbers-actions">
-            <button
-              type="button"
-              className="dialog-btn dialog-btn--secondary"
-              disabled={busy}
-              onClick={save}
-            >
+            <Button disabled={busy} onClick={save}>
               {busy ? 'Saving…' : 'Save numbers'}
-            </button>
-            <button
-              type="button"
-              className="dialog-btn dialog-btn--secondary"
-              onClick={() => setEditing(false)}
-            >
-              Cancel
-            </button>
+            </Button>
+            <Button onClick={() => setEditing(false)}>Cancel</Button>
           </div>
           <p className="dialog-form__hint">
             Stored encrypted; leave both blank and save to remove them. They never appear in the
@@ -188,23 +178,13 @@ export function AccountNumbersSection({ account, onSave }: Props) {
             >
               {revealed ? <EyeOff size={14} /> : <Eye size={14} />}
             </button>
-            <button
-              type="button"
-              className="dialog-btn dialog-btn--secondary"
-              onClick={() => setEditing(true)}
-            >
-              Change
-            </button>
+            <Button onClick={() => setEditing(true)}>Change</Button>
           </div>
         </div>
       ) : (
-        <button
-          type="button"
-          className="dialog-btn dialog-btn--secondary acct-modal__start"
-          onClick={() => setEditing(true)}
-        >
+        <Button className="acct-modal__start" onClick={() => setEditing(true)}>
           Add routing / account number…
-        </button>
+        </Button>
       )}
     </div>
   )

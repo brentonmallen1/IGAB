@@ -1,5 +1,5 @@
 /* Settings-page-only rules. The layout and the shared settings vocabulary
-   (settings-row, settings-btn, …) live in SettingsShell.css. */
+   (settings-row, …) live in SettingsShell.css. */
 
 .settings-account-list {
   display: flex;
@@ -61,10 +61,6 @@
     flex: 1 1 100%;
     justify-content: flex-end;
     flex-wrap: wrap;
-  }
-
-  .settings-account-item__actions .settings-btn {
-    min-height: var(--tap-min);
   }
 
   /* The page scrolls on a phone; a 360px scroll box inside it was a list

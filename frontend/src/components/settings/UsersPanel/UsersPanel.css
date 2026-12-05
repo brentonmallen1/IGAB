@@ -119,9 +119,6 @@
 }
 
 .users-panel__add-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
   align-self: flex-start;
 }
 

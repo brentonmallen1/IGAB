@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Dialog } from '../common/Dialog/Dialog'
 import { LOOKBACK_CHOICES, type DuplicateScanScope } from './duplicateScan'
+import { Button } from '../ui'
 
 interface Props {
   accountName: string
@@ -27,22 +28,17 @@ export function FindDuplicatesDialog({ accountName, initial, onScan, onClose, is
       footer={
         <div className="dialog-actions">
           <div className="dialog-actions__end">
-            <button
-              type="button"
-              className="dialog-btn dialog-btn--secondary"
-              onClick={onClose}
-              disabled={isPending}
-            >
+            <Button onClick={onClose} disabled={isPending}>
               Cancel
-            </button>
-            <button
+            </Button>
+            <Button
               type="submit"
               form="find-duplicates-form"
-              className="dialog-btn dialog-btn--primary"
+              variant="primary"
               disabled={isPending}
             >
               {isPending ? 'Looking…' : 'Find'}
-            </button>
+            </Button>
           </div>
         </div>
       }

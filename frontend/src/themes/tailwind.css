@@ -115,6 +115,9 @@
   --shadow-overlay: var(--elevation-overlay);
   /* Transparent in every theme but the neon ones, which light primaries. */
   --shadow-glow-accent: var(--glow-accent);
+  /* base.css's one focus ring, for a control whose focus lands on something
+     invisible inside it (SelectChip's native select): the face draws it. */
+  --shadow-focus: var(--focus-ring);
 
   /* base.css owns the `spin` keyframes (one rotation for every spinner) and
      the reduced-motion switch-off; Tailwind only names it. */

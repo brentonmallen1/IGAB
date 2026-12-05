@@ -252,7 +252,7 @@
 /* ── buttons ────────────────────────────────────────────────────────────── */
 
 /* The button that opens the review, on the page (ImportReviewButton). The
-   dialog's own buttons are DialogForm.css's `.dialog-btn`. */
+   dialog's own buttons are the shared Button. */
 .import-review__btn {
   display: inline-flex;
   align-items: center;

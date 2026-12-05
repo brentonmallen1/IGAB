@@ -32,6 +32,7 @@ import { hostOf } from '../../../utils/hostOf'
 import { priceText, readingDay, readingSaid, seenDay } from './priceSeenCopy'
 import { canRemove, checkHandPrice, pricePoints, readingFrom, type PricePoint } from './wishDetails'
 import { wishRows } from './wishlistTable'
+import { Button } from '../../ui'
 
 /** Where the sheet opens: at the top, at the price history, or at the form
  *  for adding a price. */
@@ -123,9 +124,7 @@ function WishDetails({ wish, projects, owner, at = 'top', maxNote, onEdit }: Pro
     <div className="wish-details">
       <div className="wish-details__head">
         <p className="wish-details__meta">{meta.join(' · ')}</p>
-        <button type="button" className="dialog-btn dialog-btn--secondary" onClick={onEdit}>
-          Edit
-        </button>
+        <Button onClick={onEdit}>Edit</Button>
       </div>
 
       <dl className="wish-details__figures">
@@ -149,14 +148,9 @@ function WishDetails({ wish, projects, owner, at = 'top', maxNote, onEdit }: Pro
         <div className="wish-details__section-head">
           <h3>Price history</h3>
           {wish.url && (
-            <button
-              type="button"
-              className="dialog-btn dialog-btn--secondary"
-              onClick={() => void checkNow()}
-              disabled={check.isPending}
-            >
+            <Button onClick={() => void checkNow()} disabled={check.isPending}>
               {check.isPending ? 'Checking…' : 'Check the page now'}
-            </button>
+            </Button>
           )}
         </div>
         {isLoading ? (
@@ -383,9 +377,9 @@ function AddPrice({
         </p>
       )}
       <div>
-        <button type="submit" className="dialog-btn dialog-btn--primary" disabled={add.isPending}>
+        <Button type="submit" variant="primary" disabled={add.isPending}>
           {add.isPending ? 'Adding…' : 'Add'}
-        </button>
+        </Button>
       </div>
     </form>
   )

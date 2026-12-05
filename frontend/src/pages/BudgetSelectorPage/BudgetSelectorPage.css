@@ -39,30 +39,6 @@
   margin-top: var(--spacing-md);
 }
 
-/* One look for the header's quiet links, whether a <button> or a <Link>. */
-.budget-selector__link {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--spacing-xs);
-  min-height: var(--tap-min);
-  background: none;
-  border: none;
-  cursor: pointer;
-  font-size: var(--font-size-sm);
-  color: var(--text-muted);
-  text-decoration: none;
-  padding: var(--spacing-xs) var(--spacing-sm);
-  border-radius: var(--border-radius-sm);
-  transition:
-    color var(--transition-fast),
-    background-color var(--transition-fast);
-}
-
-.budget-selector__link:hover {
-  color: var(--text-primary);
-  background-color: var(--bg-hover);
-}
-
 .budget-selector__body {
   /* Single column: budgets first, then the action sections collapsed below.
      The old 1.2fr/1fr grid crammed Create/Import/Sample into ~370px, which

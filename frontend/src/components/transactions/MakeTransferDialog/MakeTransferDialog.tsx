@@ -11,6 +11,7 @@ import {
   transferTargets,
 } from '../transferConversion'
 import './MakeTransferDialog.css'
+import { Button } from '../../ui'
 
 /**
  * Turn one register row into a transfer, without opening the editor.
@@ -97,16 +98,10 @@ export function MakeTransferDialog({
               is what sent the user to the editor in the first place. */}
           {error && <span className="dialog-form__error">{error}</span>}
           <div className="dialog-actions__end">
-            <button className="dialog-btn dialog-btn--secondary" onClick={onClose}>
-              Cancel
-            </button>
-            <button
-              className="dialog-btn dialog-btn--primary"
-              onClick={attempt}
-              disabled={updateTxn.isPending}
-            >
+            <Button onClick={onClose}>Cancel</Button>
+            <Button variant="primary" onClick={attempt} disabled={updateTxn.isPending}>
               {updateTxn.isPending ? 'Linking…' : 'Make transfer'}
-            </button>
+            </Button>
           </div>
         </div>
       }

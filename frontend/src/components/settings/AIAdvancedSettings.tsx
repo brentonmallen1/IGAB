@@ -3,6 +3,7 @@ import { ChevronDown, ChevronRight } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useSettings, useUpdateSetting } from '../../api/settings'
 import './AISettings.css'
+import { Button } from '../ui'
 
 function isJsonObject(value: string): boolean {
   try {
@@ -112,13 +113,12 @@ export function AIAdvancedSettings() {
                 onChange={(e) => setDraft('ai_vision_timeout_s', e.target.value)}
               />
               <span className="ai-panel__retention-unit">seconds</span>
-              <button
-                className="settings-btn settings-btn--secondary"
+              <Button
                 onClick={() => void save('ai_vision_timeout_s', editTimeout)}
                 disabled={!/^[1-9]\d*$/.test(editTimeout)}
               >
                 Save
-              </button>
+              </Button>
             </div>
           </div>
 
@@ -143,13 +143,12 @@ export function AIAdvancedSettings() {
             />
             <div className="ai-settings__json-actions">
               {!optionsValid && <span className="ai-settings__json-error">Not a JSON object</span>}
-              <button
-                className="settings-btn settings-btn--secondary"
+              <Button
                 onClick={() => void save('ollama_options', editOptions.trim() || '{}')}
                 disabled={!optionsValid || updateSetting.isPending}
               >
                 Save
-              </button>
+              </Button>
             </div>
           </div>
 
@@ -174,13 +173,12 @@ export function AIAdvancedSettings() {
               {!visionOptionsValid && (
                 <span className="ai-settings__json-error">Not a JSON object</span>
               )}
-              <button
-                className="settings-btn settings-btn--secondary"
+              <Button
                 onClick={() => void save('ollama_vision_options', editVisionOptions.trim() || '{}')}
                 disabled={!visionOptionsValid || updateSetting.isPending}
               >
                 Save
-              </button>
+              </Button>
             </div>
           </div>
         </div>
