@@ -247,6 +247,41 @@ class TransactionMatchingService:
             source=source,
         )
 
+    async def match_bank_row(
+        self,
+        bank_row: Transaction,
+        *,
+        exclude_ids: Collection[uuid.UUID] = (),
+        source: str = "system",
+    ) -> BankMatchOutcome | None:
+        """A bank row already in the register now sits somewhere new — a hold
+        that posted at a different amount under its own id — so ask the
+        ladder for it again.
+
+        `match_entered` from the other end: there the entry is new and the
+        bank rows around it are asked; here one bank row is asked and the
+        entry it picks is the entered side. What may then happen to that
+        entry is the same rule by its origin (`reverse_match_mode`), through
+        the same `_settle_pair`. None when it picks nothing, or picks a row
+        that is never the entered side.
+        """
+        if reverse_match_mode(bank_row.created_via, is_transfer=False) is not None:
+            return None  # not the bank's own row: it is asked about, never asks
+        decision, candidates = await self.decide_for_bank_row(bank_row, exclude_ids=exclude_ids)
+        entered = candidates.get(decision.candidate_id) if decision.candidate_id else None
+        if entered is None:
+            return None
+        mode = reverse_match_mode(entered.created_via, is_transfer=entered.transfer_id is not None)
+        if mode is None:
+            return None
+        return await self._settle_pair(
+            bank_row,
+            entered,
+            decision,
+            merge=decision.action == "auto" and mode == "merge",
+            source=source,
+        )
+
     async def _settle_pair(
         self,
         bank_row: Transaction,
