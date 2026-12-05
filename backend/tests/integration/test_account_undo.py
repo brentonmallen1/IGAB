@@ -16,7 +16,12 @@ from datetime import date
 
 from igab.db.models import Account
 
-from .factories import create_account, create_budget, create_transaction
+from .factories import (
+    create_account,
+    create_budget,
+    create_simplefin_connection,
+    create_transaction,
+)
 
 
 async def _budget(db_session, api_client):
@@ -260,10 +265,15 @@ class TestSimpleFINLinkUndo:
     async def test_linking_an_account_undoes_back(self, db_session, api_client):
         budget = await _budget(db_session, api_client)
         account = await create_account(db_session, budget)
+        conn = await create_simplefin_connection(db_session, api_client.test_user, budget)
         await db_session.commit()
         r = await api_client.post(
             f"/api/v1/accounts/{account.id}/link-simplefin",
-            json={"simplefin_account_id": "ACT-123", "simplefin_account_name": "CHK ...4821"},
+            json={
+                "connection_id": str(conn.id),
+                "simplefin_account_id": "ACT-123",
+                "simplefin_account_name": "CHK ...4821",
+            },
         )
         assert r.status_code == 204, r.text
 

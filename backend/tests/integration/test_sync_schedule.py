@@ -17,6 +17,7 @@ import pytest
 from pydantic import ValidationError
 
 from igab.api.v1.schemas.simplefin import SimpleFINUpdateRequest
+from igab.db.models import User
 from igab.integrations.simplefin.limits import GLOBAL_DAILY_LIMIT
 from igab.services.simplefin_service import SimpleFINService
 from igab.tasks.scheduler import process_auto_simplefin_sync
@@ -49,12 +50,15 @@ def _service(services) -> SimpleFINService:
 PATCH_DECRYPT = patch("igab.services.simplefin_service.decrypt", return_value="https://u:p@x.test")
 
 
-async def _run_scheduler_at(db_session, hour: int) -> list[tuple]:
-    """Run the real hourly job with the clock at `hour`, collecting syncs."""
-    synced: list[tuple] = []
+async def _run_scheduler_at(db_session, hour: int, *, failing=frozenset()) -> list:
+    """Run the real hourly job with the clock at `hour`, collecting the
+    connections it synced. One named in `failing` raises instead."""
+    synced: list = []
 
-    async def fake_sync(self, connection_id, budget_id, **kwargs):
-        synced.append((connection_id, budget_id))
+    async def fake_sync(self, connection_id, **kwargs):
+        if connection_id in failing:
+            raise RuntimeError("the bridge fell over")
+        synced.append(connection_id)
         return {"imported": 0, "skipped": 0}
 
     with (
@@ -71,7 +75,7 @@ async def _scheduled(db_session, hours: list[int]):
     user = await create_user(db_session)
     budget = await create_budget(db_session, user)
     await create_account(db_session, budget, "Checking", simplefin_account_id=SF_ACCT)
-    conn = await create_simplefin_connection(db_session, user)
+    conn = await create_simplefin_connection(db_session, user, budget)
     conn.sync_hours = hours
     await db_session.flush()
     return conn, budget
@@ -95,11 +99,39 @@ class TestTheSchedule:
         ],
     )
     async def test_which_hours_fire(self, db_session, hours: list[int], hour_now: int, fires: bool):
-        conn, budget = await _scheduled(db_session, hours)
+        conn, _ = await _scheduled(db_session, hours)
 
         synced = await _run_scheduler_at(db_session, hour_now)
 
-        assert synced == ([(conn.id, budget.id)] if fires else [])
+        assert synced == ([conn.id] if fires else [])
+
+    async def test_a_connection_runs_once_however_many_budgets_its_maker_is_in(self, db_session):
+        """It used to run once for EVERY budget its owner belonged to — each
+        run a request against the one daily quota, into a budget that held
+        none of its accounts."""
+        conn, budget = await _scheduled(db_session, [9])
+        maker = await db_session.get(User, budget.user_id)
+        await create_budget(db_session, maker, "Elsewhere")
+        await db_session.flush()
+
+        assert await _run_scheduler_at(db_session, 9) == [conn.id]
+
+    async def test_one_connection_raising_does_not_stop_the_next(self, db_session):
+        """The rollback after a failure expires every row the job loaded. The
+        next connection's schedule was then read off an expired row, which
+        this session cannot reload — so one bad bank ended the hour for all
+        of them."""
+        broken, _ = await _scheduled(db_session, [9])
+        working, _ = await _scheduled(db_session, [9])
+        # The job takes them oldest first; the failure has to come first to
+        # be in the next one's way.
+        broken.created_at = datetime(2026, 8, 1, tzinfo=UTC)
+        broken_id, working_id = broken.id, working.id
+        await db_session.commit()
+
+        synced = await _run_scheduler_at(db_session, 9, failing={broken_id})
+
+        assert synced == [working_id]
 
     async def test_a_disabled_connection_never_fires(self, db_session):
         conn, _ = await _scheduled(db_session, [9])
@@ -143,13 +175,16 @@ class TestSyncAll:
         user = await create_user(db_session)
         budget = await create_budget(db_session, user)
         await create_account(db_session, budget, "Checking", simplefin_account_id=SF_ACCT)
-        first = await create_simplefin_connection(db_session, user)
-        second = await create_simplefin_connection(db_session, user)
+        first = await create_simplefin_connection(db_session, user, budget)
+        second = await create_simplefin_connection(db_session, user, budget)
+        # Made in one transaction they share a timestamp; oldest first is the
+        # order under test.
+        first.created_at = datetime(2026, 8, 1, tzinfo=UTC)
         await db_session.flush()
 
         svc = _service(services)
         with PATCH_DECRYPT:
-            result = await svc.sync_all(user.id, budget.id)
+            result = await svc.sync_all(budget.id)
 
         assert [c["connection_id"] for c in result["connections"]] == [first.id, second.id]
 
@@ -157,33 +192,38 @@ class TestSyncAll:
         services = make_services(db_session)
         user = await create_user(db_session)
         budget = await create_budget(db_session, user)
-        await create_account(db_session, budget, "Checking", simplefin_account_id=SF_ACCT)
-        broken = await create_simplefin_connection(db_session, user)
-        working = await create_simplefin_connection(db_session, user)
+        checking = await create_account(
+            db_session, budget, "Checking", simplefin_account_id=SF_ACCT
+        )
+        broken = await create_simplefin_connection(db_session, user, budget)
+        working = await create_simplefin_connection(db_session, user, budget)
         broken.sync_enabled = False  # reports an error rather than raising
+        checking.simplefin_connection_id = working.id
         await db_session.flush()
 
         svc = _service(services)
         with PATCH_DECRYPT:
-            result = await svc.sync_all(user.id, budget.id)
+            result = await svc.sync_all(budget.id)
 
         outcomes = {c["connection_id"]: c for c in result["connections"]}
         assert outcomes[broken.id]["error"] is not None
         assert outcomes[working.id]["error"] is None, "the second bank still ran"
 
-    async def test_another_users_connections_are_not_touched(self, db_session):
+    async def test_another_budgets_connections_are_not_touched(self, db_session):
+        """Even one the same person made: a connection serves the budget it
+        was made in."""
         services = make_services(db_session)
         user = await create_user(db_session)
-        stranger = await create_user(db_session)
         budget = await create_budget(db_session, user)
+        elsewhere = await create_budget(db_session, user, "Elsewhere")
         await create_account(db_session, budget, "Checking", simplefin_account_id=SF_ACCT)
-        mine = await create_simplefin_connection(db_session, user)
-        await create_simplefin_connection(db_session, stranger)
+        mine = await create_simplefin_connection(db_session, user, budget)
+        await create_simplefin_connection(db_session, user, elsewhere)
         await db_session.flush()
 
         svc = _service(services)
         with PATCH_DECRYPT:
-            result = await svc.sync_all(user.id, budget.id)
+            result = await svc.sync_all(budget.id)
 
         assert [c["connection_id"] for c in result["connections"]] == [mine.id]
 

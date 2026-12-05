@@ -9,7 +9,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from igab.db.models import SyncRun, SyncRunAccount
+from igab.db.models import SimpleFINConnection, SyncRun, SyncRunAccount
 from igab.domain.bank_absence import LOOKBACK_DAYS, Absence
 
 
@@ -52,21 +52,35 @@ class SyncRunRepository:
         )
         return result.scalar_one_or_none()
 
-    async def latest_with_orphans(self, budget_id: uuid.UUID) -> SyncRun | None:
-        """The most recent run, whatever it said.
+    async def latest_per_connection(self, budget_id: uuid.UUID) -> list[SyncRun]:
+        """Each connection's most recent run in this budget, whatever it
+        said, with its per-account rows.
 
-        Deliberately the latest run rather than the latest run *with* orphans:
-        the question the UI asks is "is anything broken right now", and a
-        stale finding from three runs ago would answer it wrongly in both
+        The latest run rather than the latest run *with* a finding: the
+        question the UI asks is "is anything broken right now", and a stale
+        finding from three runs ago would answer it wrongly in both
         directions.
+
+        Per connection, because a run is about one connection's accounts.
+        The budget's single latest run answered for one bank and was read as
+        answering for all of them: with two connected, whichever synced
+        second decided whether the other's broken link was still badged.
+
+        Only the budget's own connections. A connection used to be run
+        against every budget its owner belonged to, so the log holds runs by
+        connections that serve somewhere else — each one reporting this
+        budget's accounts as broken links, and none of them ever to be
+        followed by a run that says otherwise.
         """
         result = await self.session.execute(
             select(SyncRun)
-            .where(SyncRun.budget_id == budget_id)
-            .order_by(SyncRun.seq.desc())
-            .limit(1)
+            .join(SimpleFINConnection, SimpleFINConnection.id == SyncRun.connection_id)
+            .where(SyncRun.budget_id == budget_id, SimpleFINConnection.budget_id == budget_id)
+            .distinct(SyncRun.connection_id)
+            .order_by(SyncRun.connection_id, SyncRun.seq.desc())
+            .options(selectinload(SyncRun.accounts))
         )
-        return result.scalar_one_or_none()
+        return sorted(result.scalars().all(), key=lambda run: run.seq)
 
     async def recent_absences(self, budget_id: uuid.UUID) -> list[Absence]:
         """Every row a recent run found missing from the feed, oldest first.

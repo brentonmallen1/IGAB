@@ -3,10 +3,11 @@ import { useAccounts, useUpdateAccount } from '../../api/accounts'
 import { apiErrorMessage } from '../../api/client'
 import { refetchLabel, useRefetchAccountWindow } from '../../hooks/useRefetchAccountWindow'
 import {
+  connectionLabel,
   useLinkSimpleFINAccount,
   useUnlinkSimpleFINAccount,
   useUpdateAccountSimpleFINSettings,
-  usePrimaryConnection,
+  useSimpleFINConnections,
   useSimpleFINRemoteAccounts,
 } from '../../api/simplefin'
 import { formatSyncAge } from '../simplefin/SyncStatusIcon'
@@ -45,7 +46,13 @@ export function AccountSettingsModal({ accountId, onClose }: Props) {
   const { formatMoney } = useFormatters()
 
   const updateAccount = useUpdateAccount(budgetId ?? '')
-  const firstConnection = usePrimaryConnection()
+  const { data: connections = [] } = useSimpleFINConnections(budgetId)
+  // Listing a bank's accounts shows every one it offers, including ones never
+  // brought into this budget, so the picker draws only from connections the
+  // viewer connected or owns the budget of (served as `can_manage`).
+  const manageable = connections.filter((c) => c.can_manage)
+  const [pickedConnectionId, setPickedConnectionId] = useState<string | null>(null)
+  const linkConnectionId = pickedConnectionId ?? manageable[0]?.id ?? null
 
   const [showLinkPicker, setShowLinkPicker] = useState(false)
   // Fetched from the moment the modal opens, not when the picker does: the
@@ -56,9 +63,7 @@ export function AccountSettingsModal({ accountId, onClose }: Props) {
     data: remoteAccounts = [],
     isFetching: remoteLoading,
     error: remoteError,
-  } = useSimpleFINRemoteAccounts(
-    account?.simplefin_account_id ? null : (firstConnection?.id ?? null)
-  )
+  } = useSimpleFINRemoteAccounts(account?.simplefin_account_id ? null : linkConnectionId)
   const link = useLinkSimpleFINAccount(accountId)
   const unlink = useUnlinkSimpleFINAccount(accountId)
   const refetch = useRefetchAccountWindow(accountId, budgetId)
@@ -158,11 +163,11 @@ export function AccountSettingsModal({ accountId, onClose }: Props) {
     }
   }
 
-  async function handleLink(remoteId: string) {
+  async function handleLink(remoteId: string, connectionId: string) {
     const selected = remoteAccounts.find((ra) => ra.id === remoteId)
     setLinkError(null)
     try {
-      await link.mutateAsync({ id: remoteId, name: selected?.name ?? null })
+      await link.mutateAsync({ id: remoteId, name: selected?.name ?? null, connectionId })
       setShowLinkPicker(false)
     } catch {
       setLinkError('Failed to link — please try again')
@@ -183,6 +188,8 @@ export function AccountSettingsModal({ accountId, onClose }: Props) {
   if (!account) return null
 
   const isLinked = !!account.simplefin_account_id
+  // The suggestion is an account of the feed the orphan was judged against.
+  const orphanConnectionId = orphan?.connection_id ?? account.simplefin_connection_id
 
   return (
     <>
@@ -292,7 +299,7 @@ export function AccountSettingsModal({ accountId, onClose }: Props) {
           </div>
 
           {/* SimpleFIN section */}
-          {firstConnection && (
+          {connections.length > 0 && (
             <div className="acct-modal__section acct-modal__section--simplefin">
               <div className="acct-modal__section-title">SimpleFIN sync</div>
               {isLinked ? (
@@ -307,14 +314,16 @@ export function AccountSettingsModal({ accountId, onClose }: Props) {
                       <div>
                         <strong>This link no longer resolves.</strong> The bank stopped offering{' '}
                         <code>{account.simplefin_account_id}</code>, so nothing has imported since.
-                        {orphan.suggested_feed_id && (
+                        {orphan.suggested_feed_id && orphanConnectionId && (
                           <>
                             {' '}
                             <button
                               type="button"
                               className="dialog-btn dialog-btn--secondary"
                               disabled={link.isPending}
-                              onClick={() => handleLink(orphan.suggested_feed_id as string)}
+                              onClick={() =>
+                                handleLink(orphan.suggested_feed_id as string, orphanConnectionId)
+                              }
                             >
                               {link.isPending
                                 ? 'Relinking…'
@@ -370,7 +379,12 @@ export function AccountSettingsModal({ accountId, onClose }: Props) {
               ) : (
                 <div className="acct-modal__sf-unlinked">
                   <span className="acct-modal__sf-none">Not linked to SimpleFIN</span>
-                  {!showLinkPicker ? (
+                  {manageable.length === 0 ? (
+                    <p className="dialog-form__hint">
+                      Only the person who connected the bank, or an owner of this budget, can link
+                      an account to it.
+                    </p>
+                  ) : !showLinkPicker ? (
                     <button
                       type="button"
                       className="dialog-btn dialog-btn--secondary acct-modal__start"
@@ -380,10 +394,30 @@ export function AccountSettingsModal({ accountId, onClose }: Props) {
                     </button>
                   ) : (
                     <div className="acct-modal__sf-picker">
+                      {manageable.length > 1 && (
+                        <select
+                          aria-label="Bank connection"
+                          value={linkConnectionId ?? ''}
+                          disabled={link.isPending}
+                          onChange={(e) => setPickedConnectionId(e.target.value)}
+                        >
+                          {manageable.map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {connectionLabel(connections.indexOf(c))}
+                            </option>
+                          ))}
+                        </select>
+                      )}
                       <select
+                        key={linkConnectionId ?? ''}
+                        aria-label="Bank account"
                         defaultValue=""
                         disabled={link.isPending || remoteLoading}
-                        onChange={(e) => e.target.value && handleLink(e.target.value)}
+                        onChange={(e) =>
+                          e.target.value &&
+                          linkConnectionId &&
+                          handleLink(e.target.value, linkConnectionId)
+                        }
                       >
                         <option value="">
                           {link.isPending

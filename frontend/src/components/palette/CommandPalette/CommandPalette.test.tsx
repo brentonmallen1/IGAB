@@ -270,10 +270,10 @@ describe('CommandPalette derived destinations', () => {
   it('reaches a settings section by its own label', async () => {
     renderPalette()
     await type('simplefin')
-    // SimpleFIN is an installation-wide section, so its row is labelled and
-    // addressed by the System page — the registry decides that, not the palette.
-    await userEvent.click(await screen.findByText('System: SimpleFIN'))
-    expect(navigate).toHaveBeenCalledWith('/system/simplefin')
+    // A bank connection belongs to the budget, so its row is labelled and
+    // addressed by the Settings page — the registry decides that, not the palette.
+    await userEvent.click(await screen.findByText('Settings: SimpleFIN'))
+    expect(navigate).toHaveBeenCalledWith('/settings/simplefin')
   })
 
   it('keeps the words the hand-written rows carried', async () => {

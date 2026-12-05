@@ -7,7 +7,7 @@ describe('parentRoute', () => {
     ['/liabilities/abc-123', '/liabilities'],
     ['/assets/abc-123', '/assets'],
     ['/settings/budget', '/settings'],
-    ['/system/simplefin', '/system'],
+    ['/system/users', '/system'],
     ['/system', '/settings'],
     ['/settings', '/budget'],
     ['/accounts', '/budget'],
