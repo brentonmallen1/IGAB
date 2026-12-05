@@ -5,6 +5,7 @@ import { useFormatters } from '../../../hooks/useFormatters'
 import { useUndoToast } from '../../../utils/toastUndo'
 import { actionWording, awaitsDecision } from './actionWording'
 import './ActionCard.css'
+import { Button } from '../../ui'
 
 /**
  * A change the assistant proposed, with the two buttons that decide it.
@@ -55,24 +56,29 @@ export function ActionCard({ budgetId, action }: { budgetId: string; action: Cha
 
       {open ? (
         <div className="chat-action__buttons">
-          <button
-            type="button"
-            className="chat-action__confirm"
+          <Button
+            variant="primary"
+            size="sm"
+            className="chat-action__button"
             onClick={() => send('confirm')}
-            disabled={decide.isPending}
+            busy={decide.isPending && decide.variables?.verdict === 'confirm'}
+            disabled={decide.isPending && decide.variables?.verdict !== 'confirm'}
           >
-            <Check size={13} aria-hidden />
-            {decide.isPending && decide.variables?.verdict === 'confirm' ? 'Applying…' : 'Confirm'}
-          </button>
-          <button
-            type="button"
-            className="chat-action__cancel"
+            {!(decide.isPending && decide.variables?.verdict === 'confirm') && (
+              <Check aria-hidden />
+            )}
+            Confirm
+          </Button>
+          <Button
+            size="sm"
+            className="chat-action__button"
             onClick={() => send('cancel')}
-            disabled={decide.isPending}
+            busy={decide.isPending && decide.variables?.verdict === 'cancel'}
+            disabled={decide.isPending && decide.variables?.verdict !== 'cancel'}
           >
-            <X size={13} aria-hidden />
+            {!(decide.isPending && decide.variables?.verdict === 'cancel') && <X aria-hidden />}
             Cancel
-          </button>
+          </Button>
         </div>
       ) : (
         <p className="chat-action__outcome">

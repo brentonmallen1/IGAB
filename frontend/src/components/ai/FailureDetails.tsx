@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { AI_SETTINGS_HREF } from '../../pages/SettingsPage/settingsSections'
 import type { ScanFailure } from '../transactions/TransactionEditor/scanFailure'
 import './FailureDetails.css'
+import { Button } from '../ui'
 
 interface Props {
   failure: ScanFailure
@@ -39,15 +40,16 @@ export function FailureDetails({ failure, variant }: Props) {
       <strong className="failure-details__headline">{failure.headline}</strong>
       {nextStepInView && nextStep}
       {hidden && (
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="sm"
           className="failure-details__toggle"
           aria-expanded={open}
           onClick={() => setOpen((value) => !value)}
         >
-          {open ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+          {open ? <ChevronUp aria-hidden /> : <ChevronDown aria-hidden />}
           Details
-        </button>
+        </Button>
       )}
       {open && !nextStepInView && nextStep}
       {open && failure.technical && (

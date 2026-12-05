@@ -631,27 +631,20 @@ textarea:focus-visible {
    never fight over one box-shadow property; .more-sheet__theme-swatch--* sits
    inside the nested data-theme palette preview and would light every swatch;
    .gms__check is a tick mark; toggle knobs are too small to
-   read as anything but smeared; .nl-form__mic--listening has its own pulse.
+   read as anything but smeared; the listening mic (.nl-form__mic--listening)
+   has its own pulse.
 
-   ALSO excluded, as a category: the accent-FILLED active state of every
-   segmented control and tab row — .reports-nav__tab--active,
-   .guide-nav__tab--active, .report-toggle-btn--active, .report-btn--active,
-   .drp__preset--active, .mm-sheet__count-btn--active,
-   .rfb__groupby-btn--active, .rfb__view-select--active. A glow needs air around it, and these
-   have none. Their rows fail in one of two ways, neither of which any radius
-   fixes: the scrollers (.reports-nav__tabs, .guide-nav__tabs) and the
-   segmented groups (.report-toggle-group) clip
-   overflow, so the bloom gets a hard straight cut at the container edge; and
-   the rows with opaque siblings (.report-btn, .drp__preset,
-   .mm-sheet__count-btn — 2-4px gaps over --bg-secondary) let later siblings
-   paint their background over the glow, so it is severed on one side only and
-   reads as a rendering bug. These states are already accent-filled, which is
-   a strong enough selected signal without the bloom. */
+   ALSO excluded, as a category: the accent-FILLED active state of a tab row
+   or count picker (.guide-nav__tab--active, .mm-sheet__count-btn--active).
+   A glow needs air around it, and these have none: the scroller
+   (.guide-nav__tabs) clips overflow, so the bloom gets a hard straight cut,
+   and the count buttons sit 2-4px apart over --bg-secondary, so a later
+   sibling paints over the glow on one side. The shared SegmentedControl and
+   Tabs carry no glow at all. */
 [class*='btn--primary'],
 .integrity-panel__run-btn,
 .confirm-sheet__confirm,
 .sf-setup__btn,
-.nl-form__parse,
 .update-toast__button,
 .move-money-popover__submit,
 .assign-dropdown__submit,

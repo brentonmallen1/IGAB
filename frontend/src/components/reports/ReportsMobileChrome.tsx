@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ChevronDown, SlidersHorizontal, Star } from 'lucide-react'
+import { ChevronDown, SlidersHorizontal } from 'lucide-react'
 import { BottomSheet } from '../common/BottomSheet/BottomSheet'
 import { SelectionSheet, type SelectionSheetOption } from '../common/SelectionSheet/SelectionSheet'
 import { REPORT_TABS, TAB_GROUPS, useReportStore, type ReportTab } from '../../stores/reportStore'
@@ -7,6 +7,8 @@ import { FAVORITES_LABEL } from '../../pages/ReportsPage/reportNav'
 import { countActiveFilters, hasAnyFilterSupport } from './ReportFilters/activeFilters'
 import { ReportFiltersContent } from './ReportFilters/ReportFiltersBar'
 import { ReportsOverviewButton } from './ReportsOverviewDialog'
+import { Button } from '../ui'
+import { ReportStarButton } from './ReportStarButton'
 import './ReportsMobileChrome.css'
 
 interface Props {
@@ -49,40 +51,30 @@ export function ReportsMobileChrome({ budgetId, starred, onToggleStar, starPendi
 
   return (
     <div className="reports-chrome">
-      <button
-        type="button"
+      <Button
         className="reports-chrome__picker"
         onClick={() => setPickerOpen(true)}
         aria-haspopup="dialog"
       >
         <span className="reports-chrome__picker-label">{active?.label ?? 'Reports'}</span>
-        <ChevronDown size={16} aria-hidden />
-      </button>
+        <ChevronDown aria-hidden />
+      </Button>
 
-      <button
-        type="button"
-        className={`reports-chrome__star ${isStarred ? 'reports-chrome__star--on' : ''}`}
-        onClick={onToggleStar}
-        disabled={starPending}
-        aria-pressed={isStarred}
-        aria-label={isStarred ? 'Remove from favorites' : 'Add to favorites'}
-      >
-        <Star size={18} fill={isStarred ? 'currentColor' : 'none'} />
-      </button>
+      <ReportStarButton
+        variant="secondary"
+        starred={isStarred}
+        pending={starPending}
+        onToggle={onToggleStar}
+      />
 
-      <ReportsOverviewButton className="reports-chrome__star" iconSize={18} />
+      <ReportsOverviewButton variant="secondary" />
 
       {hasFilters && (
-        <button
-          type="button"
-          className={`reports-chrome__filters ${filterCount > 0 ? 'reports-chrome__filters--active' : ''}`}
-          onClick={() => setFiltersOpen(true)}
-          aria-haspopup="dialog"
-        >
-          <SlidersHorizontal size={16} aria-hidden />
-          <span>Filters</span>
+        <Button onClick={() => setFiltersOpen(true)} aria-haspopup="dialog">
+          <SlidersHorizontal aria-hidden />
+          Filters
           {filterCount > 0 && <span className="reports-chrome__count">{filterCount}</span>}
-        </button>
+        </Button>
       )}
 
       <SelectionSheet
@@ -110,17 +102,17 @@ export function ReportsMobileChrome({ budgetId, starred, onToggleStar, starPendi
           height="full"
           historyKey="report-filters"
           footer={
-            <button
-              type="button"
+            <Button
+              variant="primary"
               className="reports-chrome__done"
               onClick={() => setFiltersOpen(false)}
             >
               Done
-            </button>
+            </Button>
           }
         >
           <div className="reports-chrome__filters-body">
-            <ReportFiltersContent budgetId={budgetId} />
+            <ReportFiltersContent budgetId={budgetId} stacked />
           </div>
         </BottomSheet>
       )}

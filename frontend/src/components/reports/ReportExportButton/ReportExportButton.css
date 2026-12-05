@@ -2,12 +2,6 @@
   position: relative;
 }
 
-.report-export-btn__trigger {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--spacing-xs);
-}
-
 .report-export-btn__menu {
   position: absolute;
   right: 0;

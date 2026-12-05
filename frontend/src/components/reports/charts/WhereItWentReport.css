@@ -6,16 +6,6 @@
   flex-wrap: wrap;
 }
 
-.wiw__views {
-  display: flex;
-  gap: var(--spacing-xs);
-}
-
-.wiw__views .report-btn:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
-}
-
 .wiw__reading {
   margin: 0;
   font-size: var(--font-size-sm);

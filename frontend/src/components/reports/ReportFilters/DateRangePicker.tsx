@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Calendar } from 'lucide-react'
 import { useAppStore } from '../../../stores/appStore'
 import { useReportRange } from '../../../api/reports'
+import { Input, SegmentedControl } from '../../ui'
 import './DateRangePicker.css'
 import { today } from '../../../utils/dates'
 import { lastMonthsWindow, lastMonthWindow, thisMonthWindow } from '../../../utils/dateWindow'
@@ -61,6 +62,9 @@ function allTimePreset(earliestMonth: string): Preset {
   }
 }
 
+/** The Custom segment's value: never a preset's label. */
+const CUSTOM = '__custom__'
+
 export function DateRangePicker({ startDate, endDate, onChange }: Props) {
   const [showCustom, setShowCustom] = useState(false)
   const budgetId = useAppStore((s) => s.currentBudgetId)
@@ -88,33 +92,35 @@ export function DateRangePicker({ startDate, endDate, onChange }: Props) {
 
   return (
     <div className="drp">
-      <div className="drp__presets">
-        {presets.map((p) => (
-          <button
-            key={p.label}
-            className={`drp__preset ${active === p.label ? 'drp__preset--active' : ''}`}
-            onClick={() => applyPreset(p)}
-            type="button"
-          >
-            {p.label}
-          </button>
-        ))}
-        <button
-          className={`drp__preset drp__preset--custom ${showCustom || !active ? 'drp__preset--active' : ''}`}
-          onClick={() => setShowCustom((v) => !v)}
-          type="button"
-        >
-          <Calendar size={12} />
-          Custom
-        </button>
-      </div>
+      <SegmentedControl
+        label="Date range"
+        size="sm"
+        className="drp__presets"
+        value={showCustom || !active ? CUSTOM : active}
+        onValueChange={(v) => {
+          if (v === CUSTOM) setShowCustom(true)
+          else applyPreset(presets.find((p) => p.label === v)!)
+        }}
+        options={[
+          ...presets.map((p) => ({ value: p.label, label: p.label })),
+          {
+            value: CUSTOM,
+            label: (
+              <>
+                <Calendar aria-hidden />
+                Custom
+              </>
+            ),
+          },
+        ]}
+      />
       {(showCustom || (!active && (startDate || endDate))) && (
         <div className="drp__custom">
           <label className="drp__label">
             From
-            <input
+            <Input
               type="date"
-              className="drp__input"
+              size="sm"
               value={startDate}
               onChange={(e) => onChange(e.target.value, endDate)}
             />
@@ -122,9 +128,9 @@ export function DateRangePicker({ startDate, endDate, onChange }: Props) {
           <span className="drp__sep">–</span>
           <label className="drp__label">
             To
-            <input
+            <Input
               type="date"
-              className="drp__input"
+              size="sm"
               value={endDate}
               onChange={(e) => onChange(startDate, e.target.value)}
             />

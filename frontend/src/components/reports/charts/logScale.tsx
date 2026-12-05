@@ -1,3 +1,4 @@
+import { Button } from '../../ui'
 // Shared log-scale toggle for report charts whose values are strictly
 // positive. Real budgets span orders of magnitude — a $250k mortgage
 // flattens an $855 payment plan on a linear axis; log scale lets both
@@ -21,14 +22,13 @@ export function logAxisProps(enabled: boolean): LogAxisProps {
 
 export function LogScaleToggle({ enabled, onToggle }: { enabled: boolean; onToggle: () => void }) {
   return (
-    <button
-      type="button"
-      className={`report-btn ${enabled ? 'report-btn--active' : ''}`}
+    <Button
+      size="sm"
       onClick={onToggle}
       title="Logarithmic scale — compares values across orders of magnitude"
       aria-pressed={enabled}
     >
       Log
-    </button>
+    </Button>
   )
 }

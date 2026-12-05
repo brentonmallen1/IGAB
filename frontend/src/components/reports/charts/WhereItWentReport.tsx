@@ -31,6 +31,7 @@ import {
 } from './whereItWent'
 import './WhereItWentReport.css'
 import { ReportHeader } from '../ReportHeader'
+import { Button, SegmentedControl } from '../../ui'
 
 interface Props {
   budgetId: string
@@ -204,26 +205,26 @@ export function WhereItWentReport({ budgetId }: Props) {
           <ReportScopeNote report="where-it-went" />
           <SpendingClassNote />
         </ReportInfoButton>
-        <div className="wiw__views" role="group" aria-label="Show as">
-          {VIEWS.map((v) => {
+        <SegmentedControl
+          label="Show as"
+          size="sm"
+          className="wiw__views"
+          value={view}
+          onValueChange={setWhereItWentView}
+          options={VIEWS.map((v) => {
             // Payee mode has only the ranked 25, which would fill the area
             // and read as all of the spending (`resolveWhereItWentView`).
             const unavailable = v.value === 'treemap' && groupBy === 'payee'
-            return (
-              <button
-                key={v.value}
-                type="button"
-                className={`report-btn ${view === v.value ? 'report-btn--active' : ''}`}
-                aria-pressed={view === v.value}
-                disabled={unavailable}
-                title={unavailable ? 'Payee mode lists the 25 largest payees, not all of them' : ''}
-                onClick={() => setWhereItWentView(v.value)}
-              >
-                {v.label}
-              </button>
-            )
+            return {
+              value: v.value,
+              label: v.label,
+              disabled: unavailable,
+              title: unavailable
+                ? 'Payee mode lists the 25 largest payees, not all of them'
+                : undefined,
+            }
           })}
-        </div>
+        />
         {groupBy !== 'payee' && (
           <IncludeSavingsToggle checked={includeSavings} onChange={setIncludeSavings} />
         )}
@@ -249,13 +250,9 @@ export function WhereItWentReport({ budgetId }: Props) {
           </button>
           <ChevronRight size={14} className="wiw__crumb-sep" aria-hidden />
           <span className="wiw__crumb wiw__crumb--here">{opened.name}</span>
-          <button
-            type="button"
-            className="report-btn wiw__crumb-list"
-            onClick={openGroupTransactions}
-          >
+          <Button size="sm" className="wiw__crumb-list" onClick={openGroupTransactions}>
             List its transactions
-          </button>
+          </Button>
         </nav>
       )}
 

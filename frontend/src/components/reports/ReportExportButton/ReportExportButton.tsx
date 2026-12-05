@@ -3,6 +3,7 @@ import { Download } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { exportCsv, exportFilename, exportJson, exportPng } from '../../../utils/exportFile'
 import './ReportExportButton.css'
+import { Button } from '../../ui'
 
 interface Props {
   reportId: string
@@ -48,16 +49,15 @@ export function ReportExportButton({ reportId, getRows, captureRef, window }: Pr
 
   return (
     <div className="report-export-btn" ref={rootRef}>
-      <button
-        className="report-btn report-export-btn__trigger"
+      <Button
+        size="sm"
         onClick={() => setOpen((o) => !o)}
         aria-haspopup="menu"
         aria-expanded={open}
-        type="button"
       >
-        <Download size={14} />
+        <Download aria-hidden />
         Export
-      </button>
+      </Button>
       {open && (
         <div className="report-export-btn__menu" role="menu">
           <button role="menuitem" onClick={() => handle('csv')} type="button">

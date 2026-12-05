@@ -34,6 +34,7 @@ import { monthWindow } from '../../../utils/dateWindow'
 import type { PlanVsSpentCategory } from '../../../types'
 import './PlanVsSpentReport.css'
 import { ReportHeader } from '../ReportHeader'
+import { Button, Checkbox } from '../../ui'
 
 interface Props {
   budgetId: string
@@ -153,23 +154,14 @@ export function PlanVsSpentReport({ budgetId }: Props) {
           <ReportRangeSelect />
           <Tooltip content="Show only envelopes that went negative in 3 of the last 6 months">
             <label className="report-toggle">
-              <input
-                type="checkbox"
-                checked={chronicOnly}
-                onChange={(e) => setChronicOnly(e.target.checked)}
-              />
+              <Checkbox checked={chronicOnly} onCheckedChange={(c) => setChronicOnly(c === true)} />
               Chronic only
             </label>
           </Tooltip>
           <Tooltip content="Put the envelopes Ready to Assign covered the most for first">
-            <button
-              className={`report-btn ${overFirst ? 'report-btn--active' : ''}`}
-              onClick={() => setOverFirst((v) => !v)}
-              type="button"
-              aria-pressed={overFirst}
-            >
+            <Button size="sm" onClick={() => setOverFirst((v) => !v)} aria-pressed={overFirst}>
               Sort by overspent
-            </button>
+            </Button>
           </Tooltip>
           <ReportExportButton
             reportId="plan-vs-spent"

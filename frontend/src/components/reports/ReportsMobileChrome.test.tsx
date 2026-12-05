@@ -79,7 +79,9 @@ describe('ReportsMobileChrome', () => {
         starPending={false}
       />
     )
-    const star = screen.getByRole('button', { name: 'Remove from favorites' })
+    // The name stays put; whether it is on is aria-pressed.
+    const star = screen.getByRole('button', { name: 'Favorite this report' })
+    expect(star).toHaveAttribute('aria-pressed', 'true')
     fireEvent.click(star)
     expect(onToggleStar).toHaveBeenCalledOnce()
   })

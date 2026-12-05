@@ -48,6 +48,7 @@ import { arrivalLines } from './arrivalLines'
 import { TrackingStartNote } from './TrackingStartNote'
 import './LiabilitiesReport.css'
 import { ReportHeader } from '../ReportHeader'
+import { ToggleChip } from '../../ui'
 
 interface Props {
   budgetId: string
@@ -162,24 +163,22 @@ export function LiabilitiesReport({ budgetId }: Props) {
         <div className="flex-row ms-auto" style={{ flexWrap: 'wrap' }}>
           {presentTypes.length > 1 &&
             presentTypes.map((t) => (
-              <button
+              <ToggleChip
                 key={t}
-                type="button"
-                className={`report-btn ${typeFilter === t ? 'report-btn--active' : ''}`}
+                pressed={typeFilter === t}
                 onClick={() => setTypeFilter(typeFilter === t ? null : t)}
               >
                 {liabilityTypeLabel(t, accountTypes)}
-              </button>
+              </ToggleChip>
             ))}
           {(['managed', 'unmanaged'] as const).map((m) => (
-            <button
+            <ToggleChip
               key={m}
-              type="button"
-              className={`report-btn ${modeFilter === m ? 'report-btn--active' : ''}`}
+              pressed={modeFilter === m}
               onClick={() => setModeFilter(modeFilter === m ? null : m)}
             >
               {m === 'managed' ? 'From accounts' : 'Manual'}
-            </button>
+            </ToggleChip>
           ))}
           <ReportRangeSelect />
           <LogScaleToggle enabled={logScale} onToggle={() => setLogScale((v) => !v)} />

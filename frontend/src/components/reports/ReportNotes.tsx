@@ -2,6 +2,7 @@ import { EyeOff, Info } from 'lucide-react'
 import type { SavedFilterScope, SpendingClassExcluded } from '../../types'
 import { useFormatters } from '../../hooks/useFormatters'
 import './ReportNotes.css'
+import { Checkbox } from '../ui'
 
 /** How each class reads mid-sentence. A bare `label + 's'` produced
  *  "savingss", and "Interest & fees" was never pluralisable at all. */
@@ -115,7 +116,7 @@ export function IncludeSavingsToggle({
 }) {
   return (
     <label className="report-toggle">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <Checkbox checked={checked} onCheckedChange={(c) => onChange(c === true)} />
       <span title="Money moved into savings or used to pay down a tracked debt isn't spending, so it's left out by default. Tick to add it back.">
         Include savings &amp; debt payments
       </span>

@@ -22,6 +22,7 @@ import { answersBefore, answersButLast } from './chatFold'
 import { askedBefore, isRecallKey, recall, type RecallAt } from './composerRecall'
 import { useCurrentUser } from '../../../api/auth'
 import type { ChatTab } from './chatTabs'
+import { Button, IconButton } from '../../ui'
 
 const EXAMPLES = [
   'Why is Groceries overspent this month?',
@@ -228,39 +229,38 @@ export function ChatThread({
     summarise.error,
     'This chat could not be summarised. Nothing was changed.'
   )
-  // Drawn in the notice on a desktop and in the options sheet on a phone.
+  // Drawn in the notice on a desktop and in the options sheet on a phone,
+  // where a sheet's buttons are full size.
   const summariseNow = (
-    <button
-      type="button"
+    <Button
+      size={isMobile ? 'md' : 'sm'}
       onClick={() => tab.conversationId && summarise.mutate(tab.conversationId)}
-      disabled={!canSummarise}
+      busy={summarise.isPending}
+      disabled={!canSummarise && !summarise.isPending}
     >
-      {summarise.isPending ? 'Summarising…' : 'Summarise now'}
-    </button>
+      Summarise now
+    </Button>
   )
   const summariseFailed = summarise.isError && <p className="chat-full__error">{summariseError}</p>
 
   function sendButton() {
     return turn.streaming ? (
-      <button
-        type="button"
-        className="chat-composer__send"
+      <IconButton
+        variant="secondary"
+        size="sm"
+        label="Stop generating"
+        icon={<Square />}
         onClick={cancel}
-        title="Stop"
-        aria-label="Stop generating"
-      >
-        <Square size={14} />
-      </button>
+      />
     ) : (
-      <button
+      <IconButton
         type="submit"
-        className="chat-composer__send"
+        variant="primary"
+        size="sm"
+        label="Send question"
+        icon={<Send />}
         disabled={!draft.trim()}
-        title="Send (Enter)"
-        aria-label="Send question"
-      >
-        <Send size={14} />
-      </button>
+      />
     )
   }
 
@@ -344,13 +344,13 @@ export function ChatThread({
                   {turn.error && (
                     <div className="chat-msg__error">
                       <span>{turn.error}</span>
-                      <button
-                        type="button"
+                      <Button
+                        size="sm"
                         className="chat-msg__retry"
                         onClick={() => void ask(turn.question)}
                       >
                         Try again
-                      </button>
+                      </Button>
                     </div>
                   )}
                 </AnswerCard>
@@ -363,10 +363,10 @@ export function ChatThread({
           </div>
         </div>
         {awayFromLatest && (
-          <button type="button" className="chat-thread__latest" onClick={toLatest}>
-            <ArrowDown size={12} aria-hidden />
+          <Button size="sm" className="chat-thread__latest" onClick={toLatest}>
+            <ArrowDown aria-hidden />
             Latest
-          </button>
+          </Button>
         )}
       </div>
 
@@ -377,9 +377,9 @@ export function ChatThread({
           <p>This chat is nearly full. {AUTO_SUMMARY_NOTE} Detail from early on may be lost.</p>
           <div className="chat-full__actions">
             {summariseNow}
-            <button type="button" onClick={newTab}>
+            <Button size="sm" onClick={newTab}>
               Start a new chat
-            </button>
+            </Button>
           </div>
           {summariseFailed}
         </div>
@@ -389,19 +389,23 @@ export function ChatThread({
         {/* A phone has one row to spare above the keyboard, so everything
             that is not typing or sending waits behind this button. */}
         {isMobile && (
-          <button
-            type="button"
+          <IconButton
+            size="sm"
+            noTooltip
             className="chat-composer__options"
             onClick={() => setOptionsOpen(true)}
-            aria-label={
+            label={
               fill?.tone === 'warn'
                 ? 'Chat options. This chat is nearly full.'
                 : 'Chat options: the model, and what the assistant may do'
             }
-          >
-            <SlidersHorizontal size={18} />
-            {fill?.tone === 'warn' && <span className="chat-composer__flag" aria-hidden />}
-          </button>
+            icon={
+              <>
+                <SlidersHorizontal />
+                {fill?.tone === 'warn' && <span className="chat-composer__flag" aria-hidden />}
+              </>
+            }
+          />
         )}
         <div className="chat-composer__box">
           <textarea

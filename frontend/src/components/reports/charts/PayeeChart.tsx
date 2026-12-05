@@ -25,6 +25,7 @@ import { truncateLabel } from '../../../utils/truncateLabel'
 import { PAYEE_RANKED } from './reportControls'
 import { payeeSubName, recurringRule } from './payeeView'
 import { ReportHeader } from '../ReportHeader'
+import { SegmentedControl } from '../../ui'
 
 interface Props {
   budgetId: string
@@ -134,22 +135,21 @@ export function PayeeReport({ budgetId }: Props) {
         </ReportInfoButton>
         <p className="report-section__subtitle">Top payees by spending. {rule}.</p>
         <div className="flex-row ms-auto">
-          <button
-            className={`report-btn ${view === 'top' ? 'report-btn--active' : ''}`}
-            onClick={() => setView('top')}
-            type="button"
-          >
-            Top 20
-          </button>
-          <button
-            className={`report-btn ${view === 'recurring' ? 'report-btn--active' : ''}`}
-            onClick={() => setView('recurring')}
-            type="button"
-            disabled={data?.recurring_min_months === null}
-            title={data?.recurring_min_months === null ? rule : undefined}
-          >
-            Recurring ({recurring.length})
-          </button>
+          <SegmentedControl
+            label="Payees"
+            size="sm"
+            value={view}
+            onValueChange={setView}
+            options={[
+              { value: 'top', label: 'Top 20' },
+              {
+                value: 'recurring',
+                label: `Recurring (${recurring.length})`,
+                disabled: data?.recurring_min_months === null,
+                title: data?.recurring_min_months === null ? rule : undefined,
+              },
+            ]}
+          />
           <LogScaleToggle enabled={logScale} onToggle={() => setLogScale((v) => !v)} />
           <ReportExportButton
             reportId="payees"

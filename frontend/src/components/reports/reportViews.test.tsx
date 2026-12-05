@@ -509,12 +509,12 @@ describe('Where it went', () => {
     useReportStore.setState({ whereItWentView: 'treemap' })
     setQuery({ data })
     renderReport(<WhereItWentReport budgetId="b1" />)
-    expect(screen.getByRole('button', { name: 'Treemap' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('radio', { name: 'Treemap' })).toBeChecked()
     expect(screen.queryByRole('table')).toBeNull()
     // Category mode shades by group and names the groups.
     expect(screen.getByText('Home')).toBeInTheDocument()
     expect(screen.getByText('2 of 4 categories make 80% of spending.')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Table' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Table' }))
     expect(useReportStore.getState().whereItWentView).toBe('table')
   })
 
@@ -534,7 +534,7 @@ describe('Where it went', () => {
     })
     renderReport(<WhereItWentReport budgetId="b1" />)
     expect(screen.getByRole('table')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Treemap' })).toBeDisabled()
+    expect(screen.getByRole('radio', { name: 'Treemap' })).toBeDisabled()
     expect(useReportStore.getState().whereItWentView).toBe('treemap')
   })
 
@@ -863,23 +863,17 @@ describe('CashProjectionReport', () => {
         value: '10.0 months',
         sub: 'to Jan 1, 2027Essentials, checking + emergency fund, cards paid',
       })
-      const spending = screen.getByRole('group', { name: 'Spending' })
-      expect(within(spending).getByRole('button', { name: 'Essentials' })).toHaveAttribute(
-        'aria-pressed',
-        'true'
-      )
-      const money = screen.getByRole('group', { name: 'Money' })
-      expect(within(money).getByRole('button', { name: '+ Emergency fund' })).toHaveAttribute(
-        'aria-pressed',
-        'true'
-      )
+      const spending = screen.getByRole('radiogroup', { name: 'Spending' })
+      expect(within(spending).getByRole('radio', { name: 'Essentials' })).toBeChecked()
+      const money = screen.getByRole('radiogroup', { name: 'Money' })
+      expect(within(money).getByRole('radio', { name: '+ Emergency fund' })).toBeChecked()
     })
 
     it('remembers a pick, and draws it', () => {
       setQuery({ data: besideLine() })
       renderReport(<CashProjectionReport budgetId="b1" />)
-      fireEvent.click(screen.getByRole('button', { name: 'All' }))
-      fireEvent.click(screen.getByRole('button', { name: '+ Savings accounts' }))
+      fireEvent.click(screen.getByRole('radio', { name: 'All' }))
+      fireEvent.click(screen.getByRole('radio', { name: '+ Savings accounts' }))
       expect(useReportStore.getState()).toMatchObject({
         runwaySpending: 'all',
         runwayMoney: 'with_savings',
@@ -896,7 +890,7 @@ describe('CashProjectionReport', () => {
         data: { ...besideLine(), if_income_stopped: ifIncomeStopped({ noFund: true }) },
       })
       renderReport(<CashProjectionReport budgetId="b1" />)
-      expect(screen.getByRole('button', { name: '+ Emergency fund' })).toBeDisabled()
+      expect(screen.getByRole('radio', { name: '+ Emergency fund' })).toBeDisabled()
       expect(card('If income stopped').sub).toBe('to Jan 1, 2027Essentials, checking, cards paid')
     })
 
@@ -2639,7 +2633,7 @@ describe('Largest transactions', () => {
     expect(screen.getByRole('heading', { name: 'Largest transactions' })).toBeInTheDocument()
     expect(screen.queryByText('Shown')).toBeNull()
     // Money out is the default view.
-    expect(screen.getByRole('button', { name: 'Money out' })).toHaveClass('report-btn--active')
+    expect(screen.getByRole('radio', { name: 'Money out' })).toBeChecked()
     // A formatted date, not the ISO string.
     expect(screen.queryByText('2026-09-03')).toBeNull()
   })

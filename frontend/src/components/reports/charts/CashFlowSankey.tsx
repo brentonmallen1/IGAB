@@ -30,6 +30,7 @@ import './CashFlowSankey.css'
 import { truncateLabel } from '../../../utils/truncateLabel'
 import { DEBT_PAYMENTS } from '../../../utils/flowLabels'
 import { ReportHeader } from '../ReportHeader'
+import { Button, SegmentedControl } from '../../ui'
 
 interface Props {
   budgetId: string
@@ -406,28 +407,24 @@ export function CashFlowSankeyReport({ budgetId }: Props) {
           </p>
           <ReportScopeNote report="cash-flow" />
         </ReportInfoButton>
-        <div className="report-toggle-group">
-          <button
-            className={`report-toggle-btn${viewMode === 'spent' ? ' report-toggle-btn--active' : ''}`}
-            onClick={() => handleModeChange('spent')}
-          >
-            Spent
-          </button>
-          <button
-            className={`report-toggle-btn${viewMode === 'budgeted' ? ' report-toggle-btn--active' : ''}`}
-            onClick={() => handleModeChange('budgeted')}
-          >
-            Budgeted
-          </button>
-        </div>
-        <button
-          className={`report-btn${compare ? ' report-btn--active' : ''}`}
+        <SegmentedControl
+          label="Show"
+          size="sm"
+          value={viewMode}
+          onValueChange={handleModeChange}
+          options={[
+            { value: 'spent', label: 'Spent' },
+            { value: 'budgeted', label: 'Budgeted' },
+          ]}
+        />
+        <Button
+          size="sm"
+          aria-pressed={compare}
           onClick={() => setCompare((c) => !c)}
           title={`Compare with ${prevWindow.start} – ${prevWindow.end}`}
-          type="button"
         >
           Compare
-        </button>
+        </Button>
         <ReportExportButton
           reportId="cash-flow"
           getRows={() => (data ? sankeyExportRows(data) : [])}

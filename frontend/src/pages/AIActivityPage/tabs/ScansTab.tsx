@@ -36,6 +36,7 @@ import { fetchAttachmentBlob, useAttachmentUrl } from '../../../api/attachments'
 import { AttachmentLightbox } from '../../../components/attachments/Lightbox'
 import { useFormatters } from '../../../hooks/useFormatters'
 import '../AIActivityPage.css'
+import { Button, IconButton, Select } from '../../../components/ui'
 import { confirmAsync } from '../../../stores/confirmStore'
 import { jobFailure } from '../../../components/transactions/TransactionEditor/scanFailure'
 import { unresolvedCategoryNote } from '../../../components/ai/draftNotes'
@@ -81,14 +82,16 @@ function CopyButton({ text, title }: { text: string; title: string }) {
   }
 
   return (
-    <button
+    <Button
+      variant="ghost"
+      size="sm"
       className={`ai-activity__copy ${copied ? 'ai-activity__copy--copied' : ''}`}
       onClick={handleCopy}
       title={title}
     >
-      {copied ? <Check size={12} /> : <Copy size={12} />}
+      {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
       {copied ? 'Copied' : 'Copy'}
-    </button>
+    </Button>
   )
 }
 
@@ -287,13 +290,15 @@ function JobRow({
         {failure && <FailureDetails failure={failure} variant="row" />}
         {job.result?.extraction && (
           <div className="ai-activity__response">
-            <button
-              className="ai-activity__response-toggle"
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-expanded={responseOpen}
               onClick={() => setResponseOpen((v) => !v)}
             >
-              {responseOpen ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+              {responseOpen ? <ChevronUp aria-hidden /> : <ChevronDown aria-hidden />}
               LLM response
-            </button>
+            </Button>
             <CopyButton
               text={JSON.stringify(job.result.extraction, null, 2)}
               title="Copy LLM response as JSON"
@@ -309,10 +314,15 @@ function JobRow({
             point: "is this a structured-output issue or something else". */}
         {typeof job.result?.raw_response === 'string' && job.result.raw_response !== '' && (
           <div className="ai-activity__response">
-            <button className="ai-activity__response-toggle" onClick={() => setRawOpen((v) => !v)}>
-              {rawOpen ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-expanded={rawOpen}
+              onClick={() => setRawOpen((v) => !v)}
+            >
+              {rawOpen ? <ChevronUp aria-hidden /> : <ChevronDown aria-hidden />}
               Raw response
-            </button>
+            </Button>
             <CopyButton text={job.result.raw_response} title="Copy the model's raw output" />
             {rawOpen && (
               <pre className="ai-activity__response-text">
@@ -329,13 +339,15 @@ function JobRow({
         )}
         {job.result?.request?.prompt && (
           <div className="ai-activity__response">
-            <button
-              className="ai-activity__response-toggle"
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-expanded={promptOpen}
               onClick={() => setPromptOpen((v) => !v)}
             >
-              {promptOpen ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+              {promptOpen ? <ChevronUp aria-hidden /> : <ChevronDown aria-hidden />}
               Prompt
-            </button>
+            </Button>
             <CopyButton text={job.result.request.prompt} title="Copy the exact prompt sent" />
             {promptOpen && (
               <pre className="ai-activity__response-text">
@@ -355,46 +367,46 @@ function JobRow({
 
       <div className="ai-activity__actions">
         {job.needs_review && job.transaction_id && (
-          <button
-            className="ai-activity__action ai-activity__action--approve"
+          <Button
+            size="sm"
             onClick={handleApprove}
-            disabled={approve.isPending}
+            busy={approve.isPending}
             title="Approve this transaction"
           >
-            <Check size={14} />
-            <span>Approve</span>
-          </button>
+            <Check aria-hidden />
+            Approve
+          </Button>
         )}
         {job.transaction_id && !job.transaction_removed && (
-          <button
-            className="ai-activity__action"
+          <Button
+            size="sm"
             onClick={() => navigate(`/transactions?highlight=${job.transaction_id}`)}
             title={job.needs_review ? 'Open in the register to edit' : 'View transaction'}
           >
-            <ExternalLink size={14} />
-            <span>{job.needs_review ? 'Edit' : 'View'}</span>
-          </button>
+            <ExternalLink aria-hidden />
+            {job.needs_review ? 'Edit' : 'View'}
+          </Button>
         )}
         {(job.status === 'done' || job.status === 'error' || job.status === 'unplaced') && (
-          <button
-            className="ai-activity__action"
+          <Button
+            size="sm"
             onClick={handleReprocess}
-            disabled={reprocess.isPending}
+            busy={reprocess.isPending}
             title="Reprocess with current model"
           >
-            <RotateCcw size={14} />
-            <span>Reprocess</span>
-          </button>
+            {!reprocess.isPending && <RotateCcw aria-hidden />}
+            Reprocess
+          </Button>
         )}
         {job.status !== 'processing' && job.status !== 'queued' && (
-          <button
-            className="ai-activity__action ai-activity__action--danger"
+          <IconButton
+            variant="secondary"
+            size="sm"
+            label="Remove from log"
+            icon={<Trash2 />}
             onClick={handleDelete}
-            disabled={remove.isPending}
-            title="Remove from log"
-          >
-            <Trash2 size={14} />
-          </button>
+            busy={remove.isPending}
+          />
         )}
       </div>
 
@@ -496,21 +508,22 @@ export function ScansTab({ budgetId }: { budgetId: string }) {
       {/* Collapsed by default: what has already been dealt with is a record to
           consult, not a list to read past on the way to the work. */}
       <section className="ai-activity__section">
-        <button
-          type="button"
+        <Button
+          variant="ghost"
           className="ai-activity__history-toggle"
           onClick={() => setHistoryOpen((open) => !open)}
           aria-expanded={historyOpen}
         >
-          {historyOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-          <span>History</span>
+          {historyOpen ? <ChevronUp aria-hidden /> : <ChevronDown aria-hidden />}
+          History
           <span className="ai-activity__history-count">{total}</span>
-        </button>
+        </Button>
 
         {historyOpen && (
           <>
             <div className="ai-activity__history-bar">
-              <select
+              <Select
+                size="sm"
                 className="ai-activity__filter"
                 value={statusFilter}
                 onChange={(e) => {
@@ -524,7 +537,7 @@ export function ScansTab({ budgetId }: { budgetId: string }) {
                 <option value="processing">Processing</option>
                 <option value="done">Done</option>
                 <option value="error">Failed</option>
-              </select>
+              </Select>
             </div>
 
             {isLoading ? (
@@ -550,21 +563,23 @@ export function ScansTab({ budgetId }: { budgetId: string }) {
 
             {total > PAGE_SIZE && (
               <div className="ai-activity__pager">
-                <button
+                <Button
+                  size="sm"
                   disabled={offset === 0}
                   onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
                 >
                   Newer
-                </button>
+                </Button>
                 <span>
                   {offset + 1}–{Math.min(offset + PAGE_SIZE, total)} of {total}
                 </span>
-                <button
+                <Button
+                  size="sm"
                   disabled={offset + PAGE_SIZE >= total}
                   onClick={() => setOffset(offset + PAGE_SIZE)}
                 >
                   Older
-                </button>
+                </Button>
               </div>
             )}
           </>

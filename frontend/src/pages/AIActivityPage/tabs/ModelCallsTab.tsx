@@ -3,6 +3,7 @@ import { AlertTriangle, ChevronDown, ChevronRight, Trash2 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useAICall, useAICalls, usePurgeCallPayloads, type AICall } from '../../../api/aiChat'
 import { confirmAsync } from '../../../stores/confirmStore'
+import { Button } from '../../../components/ui'
 
 /**
  * Every request this app made to a model.
@@ -46,10 +47,10 @@ export function ModelCallsTab({ budgetId }: { budgetId: string }) {
         <span className="ai-calls__count">
           {data?.total_count} call{data?.total_count === 1 ? '' : 's'}
         </span>
-        <button type="button" className="ai-calls__purge" onClick={handlePurge}>
-          <Trash2 size={12} />
+        <Button variant="danger" size="sm" className="ai-calls__purge" onClick={handlePurge}>
+          <Trash2 aria-hidden />
           Delete stored prompts
-        </button>
+        </Button>
       </div>
       <div className="ai-activity__list scroll-fill">
         {calls.map((call) => (

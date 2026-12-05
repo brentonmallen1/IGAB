@@ -7,6 +7,7 @@ import { askerLabel } from './chatPeople'
 import { MessageActions } from './MessageActions'
 import { askAgainOf, isMine } from './chatAskAgain'
 import './ChatTranscript.css'
+import { Button } from '../../ui'
 
 /** What was asked. Plain text on the right, so the answers are the only
  *  boxes. `who` is the asker's name when it was not you. */
@@ -40,9 +41,9 @@ export function ChatLoadError({ error, onRetry }: { error: unknown; onRetry: () 
       <span>
         {apiErrorMessage(error, 'This chat could not be loaded.')} Its messages are still saved.
       </span>
-      <button type="button" className="chat-msg__retry" onClick={onRetry}>
+      <Button size="sm" className="chat-msg__retry" onClick={onRetry}>
         Try again
-      </button>
+      </Button>
     </div>
   )
 }
@@ -115,15 +116,15 @@ function SummaryDivider({ summary }: { summary: string | null }) {
       <div className="chat-divider" role="separator">
         <span>The assistant works from a summary of everything above</span>
         {summary && (
-          <button
-            type="button"
+          <Button
+            variant="link"
             className="chat-divider__show"
             onClick={() => setShown((s) => !s)}
             aria-expanded={shown}
             aria-controls={id}
           >
             {shown ? 'Hide' : 'Show'}
-          </button>
+          </Button>
         )}
       </div>
       {summary && shown && (

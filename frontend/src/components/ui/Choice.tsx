@@ -240,6 +240,10 @@ export interface SegmentedOption<T extends string> {
   label: ReactNode
   /** Accessible name when `label` is only an icon. */
   ariaLabel?: string
+  /** Can't be chosen right now; say why in `title`. */
+  disabled?: boolean
+  /** A tooltip: what the option means, or why it is disabled. */
+  title?: string
 }
 
 export interface SegmentedControlProps<T extends string> {
@@ -288,9 +292,12 @@ export function SegmentedControl<T extends string>({
           key={o.value}
           value={o.value}
           aria-label={o.ariaLabel}
+          disabled={o.disabled}
+          title={o.title}
           className={cn(
             'inline-flex cursor-pointer items-center justify-center gap-xs whitespace-nowrap rounded-control',
-            'font-medium text-fg-secondary transition-colors duration-150 hover:text-fg',
+            'font-medium text-fg-secondary transition-colors duration-150 hover:not-disabled:text-fg',
+            'disabled:cursor-not-allowed disabled:opacity-50',
             'data-[state=on]:bg-raised data-[state=on]:font-semibold data-[state=on]:text-fg',
             'data-[state=on]:shadow-raised',
             '[&_svg]:size-icon',

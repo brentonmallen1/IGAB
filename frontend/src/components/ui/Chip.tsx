@@ -67,6 +67,8 @@ export interface SelectChipProps {
    *  default the label box is a fixed width, so the chip does not change
    *  size with the name chosen. */
   fill?: boolean
+  /** Can't apply here; say why in `title`. */
+  disabled?: boolean
   /** Drawn inside the chip after the label. The select covers the whole face,
    *  so this is for markers, never controls. */
   children?: ReactNode
@@ -91,6 +93,7 @@ export function SelectChip({
   title,
   ariaLabel,
   fill = false,
+  disabled = false,
   children,
   className,
 }: SelectChipProps) {
@@ -113,6 +116,7 @@ export function SelectChip({
         // the one ring instead.
         'has-[select:focus-visible]:shadow-focus',
         fill && 'flex w-full',
+        disabled && 'opacity-50 [&_select]:cursor-not-allowed',
         className
       )}
     >
@@ -147,6 +151,7 @@ export function SelectChip({
         }}
         title={title}
         aria-label={ariaLabel}
+        disabled={disabled}
       >
         <option value="">{emptyLabel ?? placeholder}</option>
         {groups.map((group, i) =>

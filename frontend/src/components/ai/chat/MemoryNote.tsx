@@ -5,6 +5,7 @@ import { useFormatters } from '../../../hooks/useFormatters'
 import { someoneElse } from './chatPeople'
 import { memoryLine } from './memoryWording'
 import './MemoryNote.css'
+import { Button } from '../../ui'
 
 /**
  * Something the assistant just kept, said on the answer that kept it.
@@ -29,14 +30,14 @@ export function MemoryNote({ budgetId, memory }: { budgetId: string; memory: Cha
         {memoryLine(memory, formatMoney)}
         {memory.note && <span className="chat-memory__why"> — “{memory.note}”</span>}
       </span>
-      <button
-        type="button"
+      <Button
+        variant="link"
         className="chat-memory__forget"
         onClick={() => forget.mutate(memory.id)}
-        disabled={forget.isPending}
+        busy={forget.isPending}
       >
-        {forget.isPending ? 'Forgetting…' : 'Forget'}
-      </button>
+        Forget
+      </Button>
     </p>
   )
 }

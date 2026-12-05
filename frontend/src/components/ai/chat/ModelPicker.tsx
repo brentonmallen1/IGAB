@@ -1,5 +1,6 @@
 import { useOllamaModels } from '../../../api/ai'
 import { modelOptions } from './chatModel'
+import { Select } from '../../ui'
 
 /**
  * The model one chat runs on.
@@ -21,8 +22,9 @@ export function ModelPicker({
   const options = modelOptions(models, value)
   if (options.length === 0) return null
   return (
-    <select
+    <Select
       id={id}
+      size="sm"
       className="chat-model"
       value={value ?? ''}
       onChange={(e) => onChange(e.target.value)}
@@ -34,6 +36,6 @@ export function ModelPicker({
           {o.label}
         </option>
       ))}
-    </select>
+    </Select>
   )
 }

@@ -7,6 +7,7 @@ import { useCurrentUser } from '../../../api/auth'
 import { ChatLoadError, ChatTranscript } from '../../../components/ai/chat/ChatTranscript'
 import { useDeleteChat } from '../../../components/ai/chat/useDeleteChat'
 import { someoneElse } from '../../../components/ai/chat/chatPeople'
+import { IconButton } from '../../../components/ui'
 
 /**
  * Past conversations.
@@ -61,15 +62,13 @@ export function ChatsTab({ budgetId }: { budgetId: string }) {
                 </span>
               </button>
               <ContinueButton conversationId={conversation.id} title={title} />
-              <button
-                type="button"
-                className="ai-chat-row__delete"
-                aria-label={`Delete ${title}`}
-                title="Delete"
+              <IconButton
+                size="sm"
+                className="ai-chat-row__action"
+                label={`Delete ${title}`}
+                icon={<Trash2 />}
                 onClick={() => void deleteChat(conversation.id, title)}
-              >
-                <Trash2 size={13} />
-              </button>
+              />
             </div>
             {open && <ConversationDetail budgetId={budgetId} conversationId={conversation.id} />}
           </div>
@@ -84,18 +83,16 @@ function ContinueButton({ conversationId, title }: { conversationId: string; tit
   const openConversation = useUIStore((s) => s.openChatConversation)
   const setPanelOpen = useUIStore((s) => s.setChatPanelOpen)
   return (
-    <button
-      type="button"
-      className="ai-chat-row__continue"
-      aria-label={`Continue ${title} in the assistant`}
-      title="Continue in the assistant"
+    <IconButton
+      size="sm"
+      className="ai-chat-row__action"
+      label={`Continue ${title} in the assistant`}
+      icon={<PanelRightOpen />}
       onClick={() => {
         openConversation(conversationId)
         setPanelOpen(true)
       }}
-    >
-      <PanelRightOpen size={13} />
-    </button>
+    />
   )
 }
 

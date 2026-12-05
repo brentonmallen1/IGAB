@@ -27,6 +27,7 @@ import { drillScope } from '../drillScope'
 import { PAYDAY_WINDOW_OPTIONS } from './reportControls'
 import { busiestAndQuietest, paydayBars, paydayPeak, shortDay } from './dayPatternsView'
 import { ReportHeader } from '../ReportHeader'
+import { SegmentedControl } from '../../ui'
 
 interface Props {
   budgetId: string
@@ -271,16 +272,13 @@ export function DayPatternsReport({ budgetId }: Props) {
             className="report-section__controls"
             style={{ gap: 4, marginLeft: 'var(--spacing-md)' }}
           >
-            {PAYDAY_WINDOW_OPTIONS.map((w) => (
-              <button
-                key={w}
-                className={`report-btn ${paydayWindow === w ? 'report-btn--active' : ''}`}
-                onClick={() => setPaydayWindow(w)}
-                type="button"
-              >
-                {w} days
-              </button>
-            ))}
+            <SegmentedControl
+              label="Days after payday"
+              size="sm"
+              value={String(paydayWindow)}
+              onValueChange={(v) => setPaydayWindow(Number(v) as typeof paydayWindow)}
+              options={PAYDAY_WINDOW_OPTIONS.map((w) => ({ value: String(w), label: `${w} days` }))}
+            />
           </div>
         </div>
         <p className="report-section__subtitle">

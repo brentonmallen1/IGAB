@@ -28,6 +28,7 @@ import { ReportHeader } from '../ReportHeader'
 import { ReportInfoButton, ReportScopeNote } from '../ReportInfoButton'
 import { periodHeading } from '../overviewMetrics'
 import './IncomeSplitReport.css'
+import { Button } from '../../ui'
 
 interface Props {
   budgetId: string
@@ -150,13 +151,13 @@ export function IncomeSplitReport({ budgetId }: Props) {
                   move it.
                 </p>
               </div>
-              <button
-                type="button"
-                className="income-split__btn"
+              <Button
+                variant="ghost"
+                size="sm"
                 onClick={() => setOpen(allOpen ? new Set() : new Set(GROUPS))}
               >
                 {allOpen ? 'Collapse all' : 'Expand all'}
-              </button>
+              </Button>
             </div>
             {GROUPS.map((key) => (
               <BreakdownGroup

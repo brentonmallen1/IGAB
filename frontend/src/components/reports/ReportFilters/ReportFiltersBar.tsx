@@ -15,6 +15,7 @@ import {
 import { DateRangePicker } from './DateRangePicker'
 import { MultiSelectCombobox } from './MultiSelectCombobox'
 import type { MultiSelectOption } from './MultiSelectCombobox'
+import { Button, SegmentedControl, SelectChip } from '../../ui'
 import './ReportFiltersBar.css'
 import { Surface } from '../../common/Surface'
 import { openAccounts } from '../../../utils/accountLists'
@@ -25,6 +26,11 @@ import { choosablePayees } from '../../../utils/payees'
 
 interface Props {
   budgetId: string
+}
+
+interface ContentProps extends Props {
+  /** The phone sheet stacks every control at full width; the chips fill too. */
+  stacked?: boolean
 }
 
 const GROUP_BY_OPTIONS: { value: GroupBy; label: string }[] = [
@@ -49,7 +55,7 @@ export function ReportFiltersBar({ budgetId }: Props) {
  * chrome band, the phone puts them in a sheet behind a Filters chip. One
  * implementation of the pickers either way.
  */
-export function ReportFiltersContent({ budgetId }: Props) {
+export function ReportFiltersContent({ budgetId, stacked = false }: ContentProps) {
   const { filters, setFilters, resetFilters, activeTab } = useReportStore()
   // Which filters the tab has at all (drawn), and which apply in the mode it
   // is drawing (lit). A filter the tab takes in another mode is drawn dimmed
@@ -112,39 +118,35 @@ export function ReportFiltersContent({ budgetId }: Props) {
           />
         )}
         {offered.views && (views.data?.length ?? 0) > 0 && (
-          <label className="rfb__view">
-            <span className="rfb__view-label">View</span>
-            <select
-              className={`rfb__view-select ${filters.viewId ? 'rfb__view-select--active' : ''}`}
-              value={filters.viewId ?? ''}
-              onChange={(e) => setFilters({ viewId: e.target.value || null })}
-              disabled={!support.views}
-              title={support.views ? "Roll up by a saved view's groups instead of your own" : inert}
-            >
-              <option value="">Default groups</option>
-              {views.data!.map((v) => (
-                <option key={v.id} value={v.id}>
-                  {v.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <SelectChip
+            value={filters.viewId ?? ''}
+            onChange={(v) => setFilters({ viewId: v || null })}
+            groups={[
+              { label: '', options: views.data!.map((v) => ({ value: v.id, label: v.name })) },
+            ]}
+            placeholder="View: default groups"
+            emptyLabel="Default groups"
+            active={!!filters.viewId}
+            disabled={!support.views}
+            title={support.views ? "Roll up by a saved view's groups instead of your own" : inert}
+            ariaLabel="View"
+            fill={stacked}
+          />
         )}
         {support.groupBy && (
           <div className="rfb__groupby">
-            <span className="rfb__groupby-label">Group by</span>
-            {GROUP_BY_OPTIONS.filter(
-              (opt) => !support.groupByModes || support.groupByModes.includes(opt.value)
-            ).map((opt) => (
-              <button
-                key={opt.value}
-                className={`rfb__groupby-btn ${resolveGroupBy(activeTab, filters.groupBy) === opt.value ? 'rfb__groupby-btn--active' : ''}`}
-                onClick={() => setFilters({ groupBy: opt.value })}
-                type="button"
-              >
-                {opt.label}
-              </button>
-            ))}
+            <span className="rfb__groupby-label" aria-hidden>
+              Group by
+            </span>
+            <SegmentedControl
+              label="Group by"
+              size="sm"
+              value={resolveGroupBy(activeTab, filters.groupBy)}
+              onValueChange={(groupBy) => setFilters({ groupBy })}
+              options={GROUP_BY_OPTIONS.filter(
+                (opt) => !support.groupByModes || support.groupByModes.includes(opt.value)
+              ).map((opt) => ({ value: opt.value, label: opt.label }))}
+            />
           </div>
         )}
       </div>
@@ -178,25 +180,23 @@ export function ReportFiltersContent({ budgetId }: Props) {
             />
           )}
           {offered.categories && (savedFilters.data?.length ?? 0) > 0 && (
-            <label className="rfb__view">
-              <span className="rfb__view-label">Saved filter</span>
-              <select
-                className={`rfb__view-select ${filters.filterId ? 'rfb__view-select--active' : ''}`}
-                value={filters.filterId ?? ''}
-                onChange={(e) => setFilters({ filterId: e.target.value || null })}
-                disabled={!support.categories}
-                title={
-                  support.categories ? 'Scope by a filter you saved on the budget page' : inert
-                }
-              >
-                <option value="">Any saved filter</option>
-                {savedFilters.data!.map((f) => (
-                  <option key={f.id} value={f.id}>
-                    {f.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <SelectChip
+              value={filters.filterId ?? ''}
+              onChange={(v) => setFilters({ filterId: v || null })}
+              groups={[
+                {
+                  label: '',
+                  options: savedFilters.data!.map((f) => ({ value: f.id, label: f.name })),
+                },
+              ]}
+              placeholder="Saved filter"
+              emptyLabel="Any saved filter"
+              active={!!filters.filterId}
+              disabled={!support.categories}
+              title={support.categories ? 'Scope by a filter you saved on the budget page' : inert}
+              ariaLabel="Saved filter"
+              fill={stacked}
+            />
           )}
           {offered.payees && (
             <MultiSelectCombobox
@@ -219,15 +219,16 @@ export function ReportFiltersContent({ budgetId }: Props) {
             />
           )}
           {hasFilters && (
-            <button
+            <Button
+              variant="ghost"
+              size="sm"
               className="rfb__reset"
               onClick={resetFilters}
-              type="button"
               title="Reset filters"
             >
-              <RotateCcw size={13} />
+              <RotateCcw aria-hidden />
               Reset
-            </button>
+            </Button>
           )}
         </div>
       )}

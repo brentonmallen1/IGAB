@@ -223,14 +223,14 @@ use the house `Combobox`.
 | `Checkbox` | A bare box inside a row that has its own layout: picking several from a list with a balance or a count beside each name. Its row's `<label>` names it. |
 | `RadioGroup` | One of a few where each option needs a sentence: "Everything" or "Structure only". A visible question as its label; `detail` shows what the chosen option needs next (a picker). |
 | `Switch` | A setting that takes effect **immediately**. If nothing happens until Save, it is a Checkbox. |
-| `SegmentedControl` | One of 2 to 5 views or modes, all visible: chart period, list or board. Never empty. `fill` for two sentence-long modes across a dialog. |
+| `SegmentedControl` | One of 2 to 5 views or modes, all visible: chart period, list or board. Never empty. `fill` for two sentence-long modes across a dialog. An option that can't be chosen right now is `disabled` with a `title` saying why. A long row (the reports' date presets) scrolls sideways; it never breaks onto a second line inside its track. |
 
 **Filter chips** narrow what a list shows, in a filter bar:
 
 | | When |
 |---|---|
 | `ToggleChip` | One filter, on or off: "Overspent 8". `tone` says what it is about; on, it fills with that tone's wash. |
-| `SelectChip` | One of a list behind a native select: "More filters", the views picker. `fill` for full width in a sheet. |
+| `SelectChip` | One of a list behind a native select: "More filters", the views picker. `fill` for full width in a sheet. `disabled` dims a filter the current mode ignores, with a `title` saying so; it stays drawn so a choice made in another mode doesn't look cleared. |
 
 Both are bordered, `h-control-sm`, with the button's corners, so a row of
 them reads as controls. The budget's statuses and More filters were coloured
@@ -242,8 +242,8 @@ only the selected tab is in the Tab order. `inactive` shows a tab that can't
 be used right now; pressing it still calls `onValueChange` so its owner can
 say why (the editor's Describe and From receipt, once an entry is started).
 The editor's entry methods are the first; AI Activity and the Assign menu
-drew the same underline by hand, and Reports drew filled pills. Tabs that
-change the page's URL (Reports, Guide) take it when their pages migrate.
+drew the same underline by hand, and Reports drew filled pills. Reports and
+AI Activity use it now; the Guide's tabs move with the Guide.
 
 ### Banners
 
@@ -424,7 +424,21 @@ A page joins that list in the PR that migrates it, so an old class such as
    the category list; hidden file pickers. The quick-add rows, the split
    sheet's rows and the account sheets are one phone pattern (label,
    value, chevron) that could become one shared list row.
-7. Reports, Guide, AI activity.
+7. Reports, Guide, AI activity. Reports and AI Activity first. **Done:**
+   the report tabs and AI Activity's views are `Tabs`; every one-of-a-few
+   switch (date presets, Bars / Lines, Table / Treemap, horizons, Group by,
+   the runway's modes) a `SegmentedControl`; the View and Saved filter
+   pickers `SelectChip`s and Liabilities' filters `ToggleChip`s; on/off
+   report options pressed Buttons or Checkboxes; the star one
+   `ReportStarButton` for desktop and phone (they had drifted to two
+   colours); AI Activity's row actions IconButtons, its working buttons
+   `busy`, its searches `SearchInput`, removing for good the danger
+   variant. Left raw on purpose: chart legends, bars and table rows that
+   drill in; the multi-select pickers (a searchable list, not one
+   control); rows and tiles that open something (a scan's thumbnail, a
+   chat row, a model call's heading, the switcher's chats); the chat
+   composer's auto-growing box; an empty chat's example questions. Then
+   the Guide.
 
 The wishlist is not migrated control by control. It is being redesigned as a
 whole (what it does as well as how it looks), and moves onto the primitives

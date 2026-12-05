@@ -1,33 +1,3 @@
-.report-toggle-group {
-  display: flex;
-  border: 1px solid var(--border-color);
-  border-radius: var(--border-radius);
-  overflow: hidden;
-}
-
-.report-toggle-btn {
-  background: none;
-  border: none;
-  padding: 4px 12px;
-  font-size: var(--font-size-sm);
-  color: var(--text-secondary);
-  cursor: pointer;
-}
-
-.report-toggle-btn:hover {
-  background: var(--bg-secondary);
-  color: var(--text-primary);
-}
-
-.report-toggle-btn--active {
-  background: var(--accent-color);
-  color: var(--text-inverse);
-}
-
-.report-toggle-btn--active:hover {
-  background: var(--accent-color);
-}
-
 .sankey-breadcrumb {
   display: flex;
   align-items: center;

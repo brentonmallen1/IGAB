@@ -10,6 +10,7 @@ import { standingNote } from './standingNote'
 import { useChatPanelResize } from './useChatPanelResize'
 import { useFloatingPanel } from './useFloatingPanel'
 import './ChatPanel.css'
+import { IconButton } from '../../ui'
 
 /**
  * The assistant: floating over the page by default, or docked beside it.
@@ -47,37 +48,27 @@ export function ChatPanel() {
           close button is not repeated there. */}
       <header className="chat-panel__header">
         <ChatSwitcher budgetId={budgetId} />
-        <button
-          type="button"
-          className="chat-panel__icon"
+        <IconButton
+          size="sm"
+          label="Start a new chat"
+          icon={<MessageSquarePlus />}
           onClick={newTab}
-          title="New chat"
-          aria-label="Start a new chat"
-        >
-          <MessageSquarePlus size={15} />
-        </button>
+        />
         {!isMobile && (
-          <button
-            type="button"
-            className="chat-panel__icon"
+          <IconButton
+            size="sm"
+            label={docked ? 'Float over the page' : 'Dock beside the page'}
+            icon={docked ? <PanelRightDashed /> : <PanelRight />}
             onClick={() => setDocked(!docked)}
-            title={docked ? 'Float over the page' : 'Dock beside the page'}
-            aria-label={docked ? 'Float over the page' : 'Dock beside the page'}
-            aria-pressed={docked}
-          >
-            {docked ? <PanelRightDashed size={15} /> : <PanelRight size={15} />}
-          </button>
+          />
         )}
         {!isMobile && (
-          <button
-            type="button"
-            className="chat-panel__icon"
+          <IconButton
+            size="sm"
+            label="Close the assistant"
+            icon={<X />}
             onClick={() => setOpen(false)}
-            title="Close"
-            aria-label="Close the assistant"
-          >
-            <X size={15} />
-          </button>
+          />
         )}
       </header>
 

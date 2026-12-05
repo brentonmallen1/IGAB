@@ -35,42 +35,15 @@
   background: var(--bg-secondary);
 }
 
+/* Over the receipt's corner. */
 .receipt-pane__expand {
   position: absolute;
   top: var(--spacing-xs);
   right: var(--spacing-xs);
   z-index: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: var(--border-radius-sm);
   background: var(--bg-elevated);
-  border: 1px solid var(--border-subtle);
-  color: var(--text-secondary);
-  opacity: 0.85;
-}
-
-.receipt-pane__expand:hover {
-  opacity: 1;
-  color: var(--text-primary);
 }
 
 .receipt-pane__compact {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--spacing-xs);
   align-self: flex-start;
-  min-height: var(--tap-min);
-  padding: 0 var(--spacing-md);
-  border: 1px solid var(--edge);
-  border-radius: var(--border-radius-md);
-  background: var(--surface-sunken);
-  color: var(--text-secondary);
-  font-size: var(--font-size-sm);
-}
-
-.receipt-pane__compact:disabled {
-  opacity: 0.6;
 }

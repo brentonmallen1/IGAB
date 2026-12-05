@@ -25,34 +25,6 @@
   flex-shrink: 0;
 }
 
-.reports-nav__dropdown-trigger {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-sm);
-  padding: var(--spacing-sm) var(--spacing-md);
-  border: 2px solid var(--accent-color);
-  border-radius: var(--border-radius);
-  background: transparent;
-  color: var(--accent-color);
-  font-size: var(--font-size-base);
-  font-weight: 600;
-  cursor: pointer;
-  transition:
-    background 0.12s,
-    border-color 0.12s,
-    transform 0.1s;
-  min-width: 160px;
-}
-
-.reports-nav__dropdown-trigger:hover {
-  background: color-mix(in srgb, var(--accent-color) 10%, transparent);
-  border-color: var(--accent-hover, var(--accent-color));
-}
-
-.reports-nav__dropdown-trigger:active {
-  transform: scale(0.98);
-}
-
 .reports-nav__dropdown-icon {
   margin-left: auto;
   transition: transform 0.15s;
@@ -117,51 +89,6 @@
   padding-bottom: var(--spacing-sm);
 }
 
-/* ─── Star: favourites the report on screen ──────────────────────────────── */
-
-/* Outside the scrolling tab row so it holds its place however many tabs the
-   row carries — the row is `overflow-x: auto` and a star inside it would
-   scroll away exactly when someone reached for it. */
-.reports-nav__star {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 28px;
-  height: 28px;
-  color: var(--text-muted);
-  background: none;
-  border: 0;
-  border-radius: var(--border-radius-sm);
-  cursor: pointer;
-  transition:
-    color 0.1s,
-    background 0.1s;
-}
-
-.reports-nav__star:hover:not(:disabled) {
-  color: var(--text-primary);
-  background: var(--bg-secondary);
-}
-
-/* Accent, not gold: a star is a state this app records, and every theme owns
-   its own accent. */
-.reports-nav__star--on {
-  color: var(--accent-color);
-}
-
-.reports-nav__star:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-@media (max-width: 768px) {
-  .reports-nav__star {
-    width: var(--tap-min);
-    height: var(--tap-min);
-  }
-}
-
 /* ─── Separator between dropdown and tabs ────────────────────────────────── */
 
 .reports-nav__separator {
@@ -174,8 +101,6 @@
 /* ─── Horizontal tabs ────────────────────────────────────────────────────── */
 
 .reports-nav__tabs {
-  display: flex;
-  gap: 2px;
   overflow-x: auto;
   flex: 1;
 }
@@ -187,42 +112,6 @@
 .reports-nav__tabs::-webkit-scrollbar-thumb {
   background: var(--border-color);
   border-radius: 2px;
-}
-
-.reports-nav__tab {
-  padding: var(--spacing-xs) var(--spacing-sm);
-  border: 1px solid transparent;
-  border-radius: var(--border-radius);
-  background: none;
-  color: var(--text-secondary);
-  font-size: var(--font-size-sm);
-  cursor: pointer;
-  white-space: nowrap;
-  transition:
-    background 0.12s,
-    color 0.12s;
-}
-
-@media (max-width: 768px) {
-  .reports-nav__tab {
-    min-height: var(--tap-min);
-  }
-}
-
-.reports-nav__tab:hover {
-  background: var(--bg-secondary);
-  color: var(--text-primary);
-}
-
-.reports-nav__tab--active {
-  background: var(--accent-color);
-  color: var(--bg-primary);
-  border-color: var(--accent-color);
-  font-weight: 600;
-  /* No var(--glow-accent) here: .reports-nav__tabs is overflow-x:auto, so a
-     wide bloom is cut off square at the scroller edge. This tight 6px shadow
-     stays inside it. See the tab-row exclusion note in base.css. */
-  box-shadow: 0 1px 6px color-mix(in srgb, var(--color-accent) 35%, transparent);
 }
 
 /* ─── Content area ────────────────────────────────────────────────────────── */
@@ -400,37 +289,6 @@
   gap: var(--spacing-sm);
 }
 
-.report-error__retry {
-  padding: var(--spacing-xs) var(--spacing-md);
-  background: transparent;
-  border: 1px solid var(--border-color);
-  border-radius: var(--border-radius);
-  color: var(--text-primary);
-  font-size: var(--font-size-sm);
-  cursor: pointer;
-  transition:
-    background 0.12s,
-    border-color 0.12s;
-}
-
-.report-error__retry:hover {
-  background: var(--bg-secondary);
-  border-color: var(--color-accent);
-}
-
-/* The action that can actually change the outcome leads. */
-.report-error__retry--primary {
-  background: var(--color-accent);
-  border-color: var(--color-accent);
-  color: var(--bg-primary);
-}
-
-.report-error__retry--primary:hover {
-  background: var(--color-accent);
-  border-color: var(--color-accent);
-  filter: brightness(1.08);
-}
-
 /* ─── Custom chart key (for charts recharts' Legend can't describe) ──────── */
 
 .chart-key {
@@ -469,66 +327,10 @@
   margin-left: auto;
 }
 
-.report-btn {
-  padding: var(--spacing-xs) var(--spacing-md);
-  border: 1px solid var(--border-color);
-  border-radius: var(--border-radius);
-  background: var(--bg-secondary);
-  color: var(--text-primary);
-  font-size: var(--font-size-sm);
-  text-decoration: none;
-  cursor: pointer;
-  transition: background 0.12s;
-}
-
-.report-btn:hover {
-  background: var(--bg-hover);
-}
-
-.report-btn--active {
-  background: var(--accent-color);
-  color: var(--bg-primary);
-  border-color: var(--accent-color);
-}
-
-.report-btn--active:hover {
-  background: var(--accent-color);
-}
-
-/* The range picker. Reads as one of the toolbar's buttons — same padding,
-   border and radius as .report-btn — because that is what it replaced. */
+/* The toolbar's selects (range, category) size to their words beside the
+   buttons, not to the row. */
 .report-select {
-  padding: var(--spacing-xs) var(--spacing-md);
-  border: 1px solid var(--border-color);
-  border-radius: var(--border-radius);
-  background: var(--bg-secondary);
-  color: var(--text-primary);
-  font-size: var(--font-size-sm);
-  cursor: pointer;
-  transition: background 0.12s;
-}
-
-.report-select:hover {
-  background: var(--bg-hover);
-}
-
-/* ─── Toggle (checkbox-style button group) ───────────────────────────────── */
-
-.report-toggle {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-xs);
-  font-size: var(--font-size-sm);
-  color: var(--text-secondary);
-  cursor: pointer;
-  user-select: none;
-}
-
-.report-toggle input[type="checkbox"] {
-  accent-color: var(--accent-color);
-  width: 14px;
-  height: 14px;
-  cursor: pointer;
+  width: auto;
 }
 
 /* ─── Sankey legend ──────────────────────────────────────────────────────── */
@@ -936,12 +738,16 @@
   color: var(--text-muted);
 }
 
+/* A report's view option with a box: the shared Checkbox and its words, the
+   whole label pressable. One rule (there were two, and the later one won). */
 .report-toggle {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--spacing-xs);
   font-size: var(--font-size-xs);
   color: var(--text-secondary);
+  cursor: pointer;
+  user-select: none;
 }
 
 /* An aside a report makes about its own figures — "nothing is tagged yet",

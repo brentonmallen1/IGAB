@@ -1,5 +1,3 @@
-/* .report-btn--active lives in pages/ReportsPage/ReportsPage.css with .report-btn. */
-
 /* Five or six money columns do not fit a phone: the table scrolls inside its
    own box rather than widening the page. */
 .income-expense__table {

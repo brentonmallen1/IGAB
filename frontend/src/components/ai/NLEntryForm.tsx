@@ -9,6 +9,7 @@ import { useSpeechRecognition } from '../../hooks/useSpeechRecognition'
 import { queuedMessage, WAITS_FOR_AN_ACCOUNT } from './queuedMessage'
 import './NLEntryForm.css'
 import { AI_SETTINGS_HREF } from '../../pages/SettingsPage/settingsSections'
+import { Button, Textarea } from '../ui'
 
 /** Dictation failures are usually the browser's speech *service*, not the
  * microphone — Chrome happily starts capturing and then errors when the
@@ -113,9 +114,9 @@ export function NLEntryForm({
     <div className="nl-form">
       {/* A box that wraps: a dictated sentence is long, and a one-line
           input scrolled it out of sight while it was being checked. */}
-      <textarea
+      <Textarea
         ref={inputRef}
-        className={`nl-form__input ${speech.interim ? 'nl-form__input--interim' : ''}`}
+        className={speech.interim ? 'nl-form__input--interim' : undefined}
         rows={3}
         enterKeyHint="send"
         aria-label="Describe the transaction"
@@ -134,24 +135,27 @@ export function NLEntryForm({
       />
       <div className="nl-form__row">
         {speech.supported && !micHidden && (
-          <button
-            type="button"
+          // Listening, it is filled in the accent and pulses: the one state
+          // here that is live, and it has to read as live from across a room.
+          <Button
+            variant={speech.listening ? 'primary' : 'secondary'}
             className={`nl-form__mic ${speech.listening ? 'nl-form__mic--listening' : ''}`}
             onClick={() => (speech.listening ? speech.stop() : speech.start())}
             title={speech.listening ? 'Listening — tap to stop' : 'Dictate'}
           >
-            <Mic size={16} aria-hidden />
+            <Mic aria-hidden />
             {speech.listening ? 'Stop' : 'Dictate'}
-          </button>
+          </Button>
         )}
-        <button
-          type="button"
+        <Button
+          variant="primary"
           className="nl-form__parse"
           onClick={() => void handleSend()}
-          disabled={!text.trim() || submit.isPending}
+          busy={submit.isPending}
+          disabled={!text.trim() && !submit.isPending}
         >
-          {submit.isPending ? 'Sending…' : 'Send'}
-        </button>
+          Send
+        </Button>
       </div>
       <p className="nl-form__hint">
         {speech.listening

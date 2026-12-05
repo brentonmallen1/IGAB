@@ -133,14 +133,6 @@
   font-weight: 600;
 }
 
-.income-split__btn {
-  padding: 4px 10px;
-  border: 1px solid var(--border-color);
-  border-radius: var(--border-radius-sm);
-  background: transparent;
-  color: var(--text-primary);
-}
-
 .income-split__group {
   border-top: 1px solid var(--edge);
 }
@@ -296,8 +288,7 @@
     padding-left: 0;
   }
 
-  .income-split__group-head,
-  .income-split__btn {
+  .income-split__group-head {
     min-height: var(--tap-min);
   }
 }

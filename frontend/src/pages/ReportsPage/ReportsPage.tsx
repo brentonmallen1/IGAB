@@ -11,6 +11,8 @@ import { ReportFiltersBar } from '../../components/reports/ReportFilters/ReportF
 import { ReportsMobileChrome } from '../../components/reports/ReportsMobileChrome'
 import { ReportsOverviewButton } from '../../components/reports/ReportsOverviewDialog'
 import { PageHeader } from '../../components/ui/PageHeader'
+import { Button, Tabs } from '../../components/ui'
+import { ReportStarButton } from '../../components/reports/ReportStarButton'
 import { useIsMobile } from '../../hooks/useMediaQuery'
 import { DrillDownPanel } from '../../components/reports/DrillDownPanel/DrillDownPanel'
 import { OverviewReport } from '../../components/reports/OverviewReport'
@@ -208,19 +210,18 @@ export function ReportsPage() {
         <div className="reports-nav__row">
           {/* Group dropdown */}
           <div className="reports-nav__dropdown" ref={dropdownRef}>
-            <button
+            <Button
               className="reports-nav__dropdown-trigger"
               onClick={() => setDropdownOpen(!dropdownOpen)}
               aria-expanded={dropdownOpen}
               aria-haspopup="listbox"
-              type="button"
             >
-              <span>{nav.label}</span>
+              {nav.label}
               <ChevronDown
-                size={16}
+                aria-hidden
                 className={`reports-nav__dropdown-icon ${dropdownOpen ? 'reports-nav__dropdown-icon--open' : ''}`}
               />
-            </button>
+            </Button>
             {dropdownOpen && (
               <ul className="reports-nav__dropdown-menu" role="listbox">
                 {/* Only once something is starred — an empty row would be a
@@ -254,33 +255,22 @@ export function ReportsPage() {
           <div className="reports-nav__separator" />
 
           {/* Horizontal tabs for the current group */}
-          <div className="reports-nav__tabs">
-            {nav.tabs.map((tab) => (
-              <button
-                key={tab.id}
-                className={`reports-nav__tab ${tab.id === activeTab ? 'reports-nav__tab--active' : ''}`}
-                onClick={() => setActiveTab(tab.id)}
-                type="button"
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
+          <Tabs
+            label={nav.label}
+            className="reports-nav__tabs"
+            value={activeTab}
+            onValueChange={setActiveTab}
+            options={nav.tabs.map((tab) => ({ value: tab.id, label: tab.label }))}
+          />
 
           {/* Stars the report you are reading, which is when you know you
               want it back. Outside the scrolling tab row so it stays put. */}
-          <button
-            type="button"
-            className={`reports-nav__star ${isStarred ? 'reports-nav__star--on' : ''}`}
-            onClick={handleToggleStar}
-            disabled={setFavorites.isPending}
-            aria-pressed={isStarred}
-            title={isStarred ? 'Remove from favorites' : 'Add to favorites'}
-            aria-label={isStarred ? 'Remove from favorites' : 'Add to favorites'}
-          >
-            <Star size={15} fill={isStarred ? 'currentColor' : 'none'} />
-          </button>
-          <ReportsOverviewButton className="reports-nav__star" iconSize={15} />
+          <ReportStarButton
+            starred={isStarred}
+            pending={setFavorites.isPending}
+            onToggle={handleToggleStar}
+          />
+          <ReportsOverviewButton />
         </div>
       </Surface>
 

@@ -13,6 +13,7 @@ import {
   SearchInput,
   SegmentedControl,
   Select,
+  SelectChip,
   Switch,
   Tabs,
 } from '.'
@@ -174,6 +175,31 @@ describe('SegmentedControl', () => {
     expect(onValueChange).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('radio', { name: '3 months' }))
     expect(onValueChange).toHaveBeenCalledWith('3m')
+  })
+
+  it('an option can be disabled, and its title says why', () => {
+    const onValueChange = vi.fn()
+    render(
+      <SegmentedControl
+        label="Money"
+        value="cash"
+        onValueChange={onValueChange}
+        options={[
+          { value: 'cash', label: 'Cash' },
+          {
+            value: 'ef',
+            label: 'Emergency fund',
+            disabled: true,
+            title: 'No emergency fund chosen',
+          },
+        ]}
+      />
+    )
+    const ef = screen.getByRole('radio', { name: 'Emergency fund' })
+    expect(ef).toBeDisabled()
+    expect(ef).toHaveAttribute('title', 'No emergency fund chosen')
+    fireEvent.click(ef)
+    expect(onValueChange).not.toHaveBeenCalled()
   })
 })
 
@@ -414,5 +440,25 @@ describe('Button on an accent bar', () => {
     expect(screen.getByRole('button', { name: 'Show split lines' })).toHaveClass(
       'aria-pressed:text-accent'
     )
+  })
+})
+
+describe('SelectChip', () => {
+  it('disabled, the select ignores input and the title says why', () => {
+    render(
+      <SelectChip
+        value=""
+        onChange={() => {}}
+        groups={[{ label: '', options: [{ value: 'v1', label: 'Household' }] }]}
+        placeholder="View"
+        emptyLabel="Default groups"
+        title="This report doesn't roll up by groups"
+        ariaLabel="View"
+        disabled
+      />
+    )
+    const select = screen.getByRole('combobox', { name: 'View' })
+    expect(select).toBeDisabled()
+    expect(select).toHaveAttribute('title', "This report doesn't roll up by groups")
   })
 })
