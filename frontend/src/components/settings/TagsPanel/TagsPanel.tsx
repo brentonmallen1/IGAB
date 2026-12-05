@@ -11,6 +11,7 @@ import {
 } from '../../../api/tags'
 import { TagChip, type TagColorSlot } from '../../common/TagChip'
 import { Tooltip } from '../../common/Tooltip/Tooltip'
+import { Banner, Button } from '../../ui'
 import { noticeOpensPicker, noticeText } from './tagNotices'
 import { TagMembershipDialog } from '../../tags/TagMembershipDialog'
 import { EmergencyFundPicker } from '../../emergencyFund/EmergencyFundPicker'
@@ -102,25 +103,21 @@ export function TagsPanel({ budgetId }: TagsPanelProps) {
   return (
     <div className="tags-panel">
       {notices.map((n) => (
-        <div key={n.key} className="tags-panel__notice" role="status">
-          <span>{noticeText(n.key, n.payload)}</span>
-          {noticeOpensPicker(n.key) && (
-            <button
-              type="button"
-              className="tags-panel__notice-action"
-              onClick={() => setPickingFund(true)}
-            >
-              Choose what counts
-            </button>
-          )}
-          <button
-            type="button"
-            className="tags-panel__notice-dismiss"
-            onClick={() => dismissNotice.mutate(n.key)}
-          >
-            Got it
-          </button>
-        </div>
+        <Banner
+          key={n.key}
+          tone="info"
+          className="tags-panel__notice"
+          onDismiss={() => dismissNotice.mutate(n.key)}
+          actions={
+            noticeOpensPicker(n.key) && (
+              <Button size="sm" onClick={() => setPickingFund(true)}>
+                Choose what counts
+              </Button>
+            )
+          }
+        >
+          {noticeText(n.key, n.payload)}
+        </Banner>
       ))}
       {tags && tags.length > 0 ? (
         <div className="tags-panel__list">

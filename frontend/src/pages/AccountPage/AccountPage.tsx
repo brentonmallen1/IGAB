@@ -49,6 +49,7 @@ import { accountNotices, duplicatesPhrase } from './accountNotices'
 import { bankDriftNotice } from './bankDriftNotice'
 import './AccountPage.css'
 import { Surface } from '../../components/common/Surface'
+import { Banner, Button } from '../../components/ui'
 import { PageHeader } from '../../components/common/PageHeader/PageHeader'
 import { useIsMobile } from '../../hooks/useMediaQuery'
 import { useRefetchAccountWindow } from '../../hooks/useRefetchAccountWindow'
@@ -467,42 +468,42 @@ export function AccountPage() {
       {!isMobile && (
         <div className="account-page__notices">
           {terms}
+          <div className="account-page__banners">
+            {!isReconcilingHere && (
+              <PendingReviewBanner
+                budgetId={budgetId}
+                accountId={accountId}
+                onView={setTransactionSearch}
+              />
+            )}
 
-          {!isReconcilingHere && (
-            <PendingReviewBanner
-              budgetId={budgetId}
-              accountId={accountId}
-              onView={setTransactionSearch}
-            />
-          )}
-
-          {pendingMatches.length > 0 && (
-            <div className="account-page__match-banner">
-              <span>
+            {pendingMatches.length > 0 && (
+              <Banner
+                tone="info"
+                actions={
+                  <>
+                    {/* Not a way to hide the banner: an open pair holds the
+                      reconciliation back, so the only honest dismissal is an
+                      answer. This gives all of them the same one. */}
+                    <Button
+                      size="sm"
+                      onClick={() => void handleKeepAllSeparate()}
+                      busy={rejectAllMatches.isPending}
+                      title="None of these are duplicates — keep every pair as two transactions"
+                    >
+                      {pendingMatches.length === 1 ? 'Not a duplicate' : 'None are duplicates'}
+                    </Button>
+                    <Button size="sm" onClick={() => setShowMatchModal(true)}>
+                      Review
+                    </Button>
+                  </>
+                }
+              >
                 {duplicatesPhrase(pendingMatches.length)} found — may match a manually entered
-                transaction
-              </span>
-              <span className="account-page__match-actions">
-                {/* Not a way to hide the banner: an open pair holds the
-                    reconciliation back, so the only honest dismissal is an
-                    answer. This gives all of them the same one. */}
-                <button
-                  className="account-page__match-btn account-page__match-btn--reject"
-                  onClick={() => void handleKeepAllSeparate()}
-                  disabled={rejectAllMatches.isPending}
-                  title="None of these are duplicates — keep every pair as two transactions"
-                >
-                  {pendingMatches.length === 1 ? 'Not a duplicate' : 'None are duplicates'}
-                </button>
-                <button
-                  className="account-page__match-btn account-page__match-btn--review"
-                  onClick={() => setShowMatchModal(true)}
-                >
-                  Review
-                </button>
-              </span>
-            </div>
-          )}
+                transaction.
+              </Banner>
+            )}
+          </div>
         </div>
       )}
 

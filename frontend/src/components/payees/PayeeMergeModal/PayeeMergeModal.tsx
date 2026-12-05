@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useMemo } from 'react'
-import { AlertTriangle, Regex, Sparkles } from 'lucide-react'
+import { Regex, Sparkles } from 'lucide-react'
 import type { PayeeWithCount } from '../../../api/payees'
 import { useAIStatus } from '../../../api/ai'
 import { apiErrorMessage } from '../../../api/client'
@@ -16,6 +16,7 @@ import { PatternCandidates, PatternMatchPreview } from '../PatternSuggest/Patter
 import { patternCandidates } from '../PatternSuggest/patternCandidates'
 import { usePatternSuggestion } from '../PatternSuggest/usePatternSuggestion'
 import { Dialog } from '../../common/Dialog/Dialog'
+import { Banner } from '../../ui'
 import './PayeeMergeModal.css'
 import { choosablePayees } from '../../../utils/payees'
 
@@ -511,14 +512,17 @@ export function PayeeMergeModal({ payees, allPayees, onConfirm, onCancel, isPend
         )}
 
         {conflictWarnings.length > 0 && (
-          <ul className="pmerge-warnings">
-            {conflictWarnings.map((w) => (
-              <li key={w} className="pmerge-warning">
-                <AlertTriangle size={13} aria-hidden />
-                <span>{w}</span>
-              </li>
-            ))}
-          </ul>
+          <Banner tone="warning">
+            {conflictWarnings.length === 1 ? (
+              conflictWarnings[0]
+            ) : (
+              <ul className="pmerge-warnings">
+                {conflictWarnings.map((w) => (
+                  <li key={w}>{w}</li>
+                ))}
+              </ul>
+            )}
+          </Banner>
         )}
 
         <div className="pmerge-summary">

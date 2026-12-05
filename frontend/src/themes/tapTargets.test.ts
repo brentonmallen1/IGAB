@@ -32,7 +32,6 @@ const CASES: Array<[file: string, selector: string, prop: string]> = [
   ],
   ['pages/AccountPage/AccountSheets.css', '.account-sheet .liability-terms__btn', 'min-height'],
   ['pages/AccountPage/AccountSheets.css', '.account-sheet .liability-terms__link', 'min-height'],
-  ['components/accounts/PendingReviewBanner.css', '.pending-review-banner__btn', 'min-height'],
   // Every section fold — on a phone the register's Upcoming starts folded.
   ['components/common/Collapsible/Collapsible.css', '.collapsible__header', 'min-height'],
   ['pages/GuidePage/GuidePage.css', '.guide-nav__tab', 'min-height'],
@@ -81,22 +80,6 @@ describe('phone tap targets', () => {
     )
     expect(hit, `${selector} in a touch context`).toBeDefined()
   })
-})
-
-describe('banners wrap on phones instead of pushing their buttons off the edge', () => {
-  // The account page's duplicates banner is not drawn on a phone any more —
-  // its notice lives behind the header's pill (AccountNoticesSheet).
-  it.each([['components/accounts/PendingReviewBanner.css', '.pending-review-banner']])(
-    '%s %s',
-    (file, selector) => {
-      const rules = rulesWithContext(stripComments(readFileSync(join(SRC, file), 'utf8')))
-      const hit = rules.find(
-        (r) =>
-          r.selector.trim() === selector && isTouch(r.atRules) && /flex-wrap:\s*wrap/.test(r.body)
-      )
-      expect(hit).toBeDefined()
-    }
-  )
 })
 
 describe('the YNAB mapping row restacks on phones', () => {

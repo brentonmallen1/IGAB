@@ -139,6 +139,16 @@ describe('Banner', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Synced')
   })
 
+  it('on a phone its actions wrap under the words and reach the tap floor', () => {
+    // What PendingReviewBanner.css used to promise on its own (tapTargets
+    // read it): a View button pushed off the edge, or 24px tall on a phone.
+    render(<Banner actions={<Button size="sm">View</Button>}>4 transactions to review.</Banner>)
+    const button = screen.getByRole('button', { name: 'View' })
+    expect(button.parentElement).toHaveClass('flex-wrap')
+    expect(button.parentElement?.parentElement).toHaveClass('flex-wrap')
+    expect(button).toHaveClass('phone:min-h-tap')
+  })
+
   it('offers a dismiss only when it can be dismissed', () => {
     const onDismiss = vi.fn()
     const { rerender } = render(<Banner>Note</Banner>)

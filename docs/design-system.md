@@ -211,8 +211,15 @@ grey falls under AA on the warmer washes in some palettes.
   problem that still exists.
 - `live` when it appears because of something the person just did, so a
   screen reader announces it. Not for a banner present on load.
+- **Actions** sit at the end of the line while the words have room and wrap
+  under them when they don't; they are `size="sm"` secondary Buttons.
+- **Several things to check** are one Banner with a title and a list, not a
+  stack of boxes (the duplicate review's checks).
 - **Not a Banner:** an error in a form field (Field's `error`), a result that
   goes away by itself (a toast), or a figure's state (colour on the figure).
+- **Still legacy:** the app-wide strips (offline, card due), the AI review
+  banner in the transaction editor, and the explanation panels (credit-card
+  callout, hygiene findings) move with their areas.
 
 ### Badges
 

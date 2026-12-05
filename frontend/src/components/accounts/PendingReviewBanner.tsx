@@ -1,8 +1,7 @@
-import { Info } from 'lucide-react'
 import { usePendingReviewCount, usePendingReviewCountForAccount } from '../../api/transactions'
 import { Tooltip } from '../common/Tooltip/Tooltip'
+import { Banner, Button } from '../ui'
 import { REVIEW_SEARCH, reviewPhrase } from './pendingReview'
-import './PendingReviewBanner.css'
 
 interface Props {
   budgetId: string
@@ -33,23 +32,18 @@ export function PendingReviewBanner({ budgetId, accountId, onView }: Props) {
       </>
     ) : null
 
-  const message = `${reviewPhrase(counts.total)}.`
-
-  function handleView() {
-    onView(REVIEW_SEARCH)
-  }
-
   return (
-    <div className="pending-review-banner">
+    <Banner
+      tone="info"
+      actions={
+        <Button size="sm" onClick={() => onView(REVIEW_SEARCH)}>
+          View
+        </Button>
+      }
+    >
       <Tooltip content={tooltipContent}>
-        <span className="pending-review-banner__message">
-          <Info size={14} className="pending-review-banner__icon" />
-          {message}
-        </span>
+        <span>{reviewPhrase(counts.total)}.</span>
       </Tooltip>
-      <button className="pending-review-banner__btn" onClick={handleView}>
-        View
-      </button>
-    </div>
+    </Banner>
   )
 }

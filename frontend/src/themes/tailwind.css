@@ -112,6 +112,8 @@
 
   --shadow-raised: var(--elevation-raised);
   --shadow-overlay: var(--elevation-overlay);
+  /* Transparent in every theme but the neon ones, which light primaries. */
+  --shadow-glow-accent: var(--glow-accent);
 
   /* base.css owns the `spin` keyframes (one rotation for every spinner) and
      the reduced-motion switch-off; Tailwind only names it. */

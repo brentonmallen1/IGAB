@@ -39,7 +39,7 @@ const twMerge = extendTailwindMerge({
       spacing: ['px', '2xs', 'xs', 'sm', 'md', 'lg', 'xl', 'control-sm', 'control', 'tap', 'icon'],
       radius: ['sm', 'md', 'lg', 'full'],
       text: ['2xs', 'xs', 'sm', 'base', 'md', 'lg', 'xl', 'display'],
-      shadow: ['raised', 'overlay'],
+      shadow: ['raised', 'overlay', 'glow-accent'],
     },
   },
 })

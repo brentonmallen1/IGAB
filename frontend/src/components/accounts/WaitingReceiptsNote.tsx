@@ -4,6 +4,7 @@ import { useAIJobs, usePlaceReceipt, type AIJob } from '../../api/aiJobs'
 import { apiErrorMessage } from '../../api/client'
 import { useFormatters } from '../../hooks/useFormatters'
 import { parseApiDecimal } from '../../utils/money'
+import { Banner, Button } from '../ui'
 import './WaitingReceiptsNote.css'
 
 /** How many waiting receipts the reconcile question lists by name. */
@@ -47,13 +48,23 @@ export function WaitingReceiptsNote({
   }
 
   return (
-    <div className="waiting-receipts" role="note">
-      <p className="waiting-receipts__lede">
-        {jobs.length === 1
-          ? '1 scanned receipt isn’t in any account yet.'
-          : `${jobs.length} scanned receipts aren’t in any account yet.`}{' '}
-        If one was paid from {accountName}, this balance doesn’t include it.
-      </p>
+    <Banner
+      tone="warning"
+      className="waiting-receipts"
+      title={
+        jobs.length === 1
+          ? '1 scanned receipt isn’t in any account yet'
+          : `${jobs.length} scanned receipts aren’t in any account yet`
+      }
+      actions={
+        jobs.length > SHOWN && (
+          <Button asChild variant="link" size="sm">
+            <Link to="/ai-activity">{jobs.length - SHOWN} more in AI Activity</Link>
+          </Button>
+        )
+      }
+    >
+      <p>If one was paid from {accountName}, this balance doesn’t include it.</p>
       <ul className="waiting-receipts__list">
         {jobs.slice(0, SHOWN).map((job) => {
           // The bank's own row for it is already in this account: the
@@ -62,10 +73,11 @@ export function WaitingReceiptsNote({
           return (
             <li key={job.id} className="waiting-receipts__row">
               <span className="waiting-receipts__what">{label(job)}</span>
-              <button
-                type="button"
-                className="waiting-receipts__place"
-                disabled={place.isPending}
+              <Button
+                size="sm"
+                // The pressed one spins; the others wait for it.
+                busy={place.isPending && place.variables?.jobId === job.id}
+                disabled={place.isPending && place.variables?.jobId !== job.id}
                 onClick={() =>
                   place.mutate(
                     row
@@ -80,16 +92,11 @@ export function WaitingReceiptsNote({
                 }
               >
                 {row ? `It’s the ${formatDayMonth(row.date)} charge` : 'It’s from here'}
-              </button>
+              </Button>
             </li>
           )
         })}
       </ul>
-      {jobs.length > SHOWN && (
-        <Link to="/ai-activity" className="waiting-receipts__more">
-          {jobs.length - SHOWN} more in AI Activity
-        </Link>
-      )}
-    </div>
+    </Banner>
   )
 }

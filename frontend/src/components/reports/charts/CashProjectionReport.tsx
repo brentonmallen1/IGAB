@@ -10,7 +10,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-import { AlertTriangle, Calendar } from 'lucide-react'
+import { Calendar } from 'lucide-react'
 import { useCashProjectionReport } from '../../../api/reports'
 import { useChartHeight } from '../../../hooks/useChartHeight'
 import { useFormatters } from '../../../hooks/useFormatters'
@@ -45,6 +45,7 @@ import {
 import { monthRange } from '../../../utils/reportMonths'
 import './CashProjectionReport.css'
 import { ReportHeader } from '../ReportHeader'
+import { Banner } from '../../ui'
 
 interface Props {
   budgetId: string
@@ -137,15 +138,14 @@ export function CashProjectionReport({ budgetId }: Props) {
         </div>
       </ReportHeader>
 
+      {/* A 1 in 10 chance is worth saying, not worth alarm: info, not warning. */}
       {warning && (
-        <div
-          className={`projection-warning${warning.kind === 'possible' ? ' projection-warning--possible' : ''}`}
+        <Banner
+          tone={warning.kind === 'possible' ? 'info' : 'warning'}
+          className="projection-warning"
         >
-          <AlertTriangle size={16} />
-          <span>
-            {warning.lead} {formatMoney(0)} by <strong>{formatDate(warning.date)}</strong>
-          </span>
-        </div>
+          {warning.lead} {formatMoney(0)} by <strong>{formatDate(warning.date)}</strong>
+        </Banner>
       )}
 
       <MetricRow>

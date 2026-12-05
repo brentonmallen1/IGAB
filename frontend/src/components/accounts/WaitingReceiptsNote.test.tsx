@@ -50,10 +50,9 @@ describe('WaitingReceiptsNote', () => {
   it('warns, and puts a receipt in this account with one tap', () => {
     h.jobs = [waiting('j1', 'Hardware Store')]
     renderNote()
+    expect(screen.getByText('1 scanned receipt isn’t in any account yet')).toBeTruthy()
     expect(
-      screen.getByText(
-        /1 scanned receipt isn’t in any account yet\. If one was paid from Sapphire Visa, this balance doesn’t include it\./
-      )
+      screen.getByText('If one was paid from Sapphire Visa, this balance doesn’t include it.')
     ).toBeTruthy()
     expect(screen.getByText('Hardware Store · -$24.00 · 09-20')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'It’s from here' }))

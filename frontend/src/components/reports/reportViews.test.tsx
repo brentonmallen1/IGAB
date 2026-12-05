@@ -818,7 +818,7 @@ describe('CashProjectionReport', () => {
     setQuery({ data: projection(null, '2026-10-20') })
     renderReport(<CashProjectionReport budgetId="b1" />)
     const warning = document.querySelector('.projection-warning')
-    expect(warning).toHaveClass('projection-warning--possible')
+    expect(warning).toHaveAttribute('data-tone', 'info')
     expect(warning?.textContent).toMatch(/^About a 1 in 10 chance of dipping below \$0\.00 by /)
   })
 
@@ -826,7 +826,7 @@ describe('CashProjectionReport', () => {
     setQuery({ data: projection('2026-10-24', '2026-10-20') })
     renderReport(<CashProjectionReport budgetId="b1" />)
     const warning = document.querySelector('.projection-warning')
-    expect(warning).not.toHaveClass('projection-warning--possible')
+    expect(warning).toHaveAttribute('data-tone', 'warning')
     expect(warning?.textContent).toMatch(/^More likely than not to be below \$0\.00 by /)
   })
 

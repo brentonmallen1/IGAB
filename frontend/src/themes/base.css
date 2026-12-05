@@ -659,7 +659,6 @@ textarea:focus-visible {
 .assign-dropdown__submit,
 .guide-checkup__run,
 .account-page__reconcile-btn,
-.account-page__match-btn--review,
 .login-card__submit,
 .import-btn,
 .budget-page__create-btn,
@@ -677,8 +676,7 @@ textarea:focus-visible {
 }
 
 .category-row__target-led--funded,
-.timeline__dot--income,
-.account-page__match-btn--accept {
+.timeline__dot--income {
   box-shadow: var(--glow-positive);
 }
 

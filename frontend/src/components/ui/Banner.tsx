@@ -52,22 +52,33 @@ export function Banner({
   return (
     <div
       role={live ? (tone === 'negative' ? 'alert' : 'status') : undefined}
+      data-tone={tone}
       className={cn(
         'flex items-start gap-sm rounded-md border px-md py-sm text-sm text-fg',
         TONE_WASH[tone],
         className
       )}
     >
-      <span aria-hidden className={cn('mt-2xs flex shrink-0 [&_svg]:size-md', TONE_TEXT[tone])}>
-        {ICONS[tone]}
-      </span>
-      <div className="flex min-w-0 flex-1 flex-col gap-xs">
-        <div className="min-w-0">
-          {title && <p className="font-semibold">{title}</p>}
-          {/* Body text, never secondary: grey on the warm washes falls under AA
-              in some palettes (contrast.test.ts). The title is set apart by
-              weight alone. */}
-          {children && <div>{children}</div>}
+      {/* The actions sit at the end of the line while the words have room
+          (a one-line "4 transactions to review" stays one line), and wrap
+          under them when they don't: the words keep at least 16rem. */}
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-md gap-y-xs">
+        <div className="flex min-w-0 flex-[1_1_16rem] gap-sm">
+          {/* One line tall (1lh), so the icon centres on the first line of
+              the words however many lines follow. */}
+          <span
+            aria-hidden
+            className={cn('flex h-[1lh] shrink-0 items-center [&_svg]:size-md', TONE_TEXT[tone])}
+          >
+            {ICONS[tone]}
+          </span>
+          <div className="min-w-0">
+            {title && <p className="font-semibold">{title}</p>}
+            {/* Body text, never secondary: grey on the warm washes falls under
+                AA in some palettes (contrast.test.ts). The title is set apart
+                by weight alone. */}
+            {children && <div>{children}</div>}
+          </div>
         </div>
         {actions && <div className="flex flex-wrap items-center gap-sm">{actions}</div>}
       </div>

@@ -34,7 +34,7 @@ export const buttonVariants = cva(
     variants: {
       variant: {
         primary:
-          'bg-accent text-fg-inverse hover:not-disabled:bg-accent-hover border-accent hover:not-disabled:border-accent-hover',
+          'bg-accent text-fg-inverse hover:not-disabled:bg-accent-hover border-accent hover:not-disabled:border-accent-hover shadow-glow-accent',
         secondary: 'border-edge-strong bg-transparent text-fg hover:not-disabled:bg-hover',
         danger: 'border-negative bg-transparent text-negative hover:not-disabled:bg-negative/10',
         ghost:
