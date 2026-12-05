@@ -185,6 +185,9 @@ export interface ChatAction {
    *  description written from the conversation for its notes. */
   url?: string | null
   description?: string | null
+  /** A new wish, once applied: the wish it became, for the card's link. It
+   *  may since have been bought, dropped or undone. */
+  wish_id?: string | null
   error: string | null
   /** The change-log batch to undo, once applied. */
   batch_id: string | null

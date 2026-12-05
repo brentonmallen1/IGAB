@@ -1,7 +1,7 @@
 import uuid
 from datetime import date
 from decimal import Decimal
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
@@ -9,6 +9,7 @@ from sqlalchemy import select
 from igab.api.route import CommitRoute
 from igab.api.v1.params import parse_csv, parse_uuid_list
 from igab.api.v1.schemas.transaction import (
+    BankMatchResponse,
     BudgetTransactionListResponse,
     BulkActionResult,
     BulkApprove,
@@ -40,6 +41,7 @@ from igab.api.v1.schemas.transaction import (
     TransactionResponse,
     TransactionUpdate,
     TransactionUpdateResponse,
+    TransactionWriteResponse,
 )
 from igab.db.models import Category, Payee, Transaction
 from igab.dependencies import (
@@ -54,6 +56,7 @@ from igab.dependencies import (
     get_change_recorder,
     get_payee_repo,
     get_tag_repo,
+    get_transaction_matching_service,
     get_transaction_repo,
     get_transaction_service,
 )
@@ -78,6 +81,10 @@ from igab.repositories.txn_filters import ListingOrder
 from igab.services.change_log import ChangeRecorder, snapshot, snapshots_match
 from igab.services.ownership import ids_in_budget, require_in_budget
 from igab.services.report_scope import resolve_category_scope
+from igab.services.transaction_matching_service import (
+    BankMatchOutcome,
+    TransactionMatchingService,
+)
 from igab.services.transaction_service import (
     SplitSpec,
     TransactionService,
@@ -345,9 +352,43 @@ async def find_similar_transactions(
     return [SimilarTransactionResponse.model_validate(t) for t in txns]
 
 
+def _written(txn: Transaction, outcome: BankMatchOutcome | None, **extra: bool) -> dict[str, Any]:
+    """A written row's response fields, with what matching did about the
+    bank's copy of it — the one spelling for create and PATCH."""
+    bank_match = None
+    if outcome is not None:
+        bank_match = BankMatchResponse(
+            action=outcome.action,
+            match_id=outcome.match_id,
+            bank_transaction_id=outcome.bank_row_id,
+            batch_id=outcome.batch_id,
+        )
+    return {
+        **TransactionResponse.model_validate(txn).model_dump(),
+        "bank_match": bank_match,
+        **extra,
+    }
+
+
+async def _match_entered(
+    matching: TransactionMatchingService, txn: Transaction
+) -> tuple[Transaction, BankMatchOutcome | None]:
+    """Ask whether the bank's copy of a row just written is already here, and
+    hand back the row as it then stands (a merge wrote onto it).
+
+    Called inside the batch the write was made in: ⌘Z after adding a row
+    takes the row back, whatever was folded into it on the way in, and the
+    bank's copy returns as it was.
+    """
+    outcome = await matching.match_entered(txn)
+    if outcome is not None and outcome.action == "merged":
+        txn = await matching.txn_repo.get_or_raise(txn.id)
+    return txn, outcome
+
+
 @router.post(
     "/{budget_id}/transactions",
-    response_model=TransactionResponse,
+    response_model=TransactionWriteResponse,
     status_code=status.HTTP_201_CREATED,
 )
 async def create_transaction(
@@ -355,54 +396,57 @@ async def create_transaction(
     body: TransactionCreate,
     current_user: CurrentUser,
     txn_service: Annotated[TransactionService, Depends(get_transaction_service)],
-) -> TransactionResponse:
-    try:
-        if body.splits:
-            header = SvcTxnCreate(
-                account_id=body.account_id,
-                date=body.date,
-                amount=body.amount,
-                payee_id=body.payee_id,
-                payee_name=body.payee_name,
-                memo=body.memo,
-                cleared=body.cleared,
-                approved=body.approved,
-                latitude=body.latitude,
-                longitude=body.longitude,
-            )
-            splits = [
-                SvcTxnCreate(
+    matching: Annotated[TransactionMatchingService, Depends(get_transaction_matching_service)],
+) -> TransactionWriteResponse:
+    with txn_service.changes.batch():
+        try:
+            if body.splits:
+                header = SvcTxnCreate(
                     account_id=body.account_id,
                     date=body.date,
-                    amount=s.amount,
-                    payee_id=s.payee_id,
-                    payee_name=s.payee_name,
-                    category_id=s.category_id,
-                    memo=s.memo,
+                    amount=body.amount,
+                    payee_id=body.payee_id,
+                    payee_name=body.payee_name,
+                    memo=body.memo,
+                    cleared=body.cleared,
+                    approved=body.approved,
+                    latitude=body.latitude,
+                    longitude=body.longitude,
                 )
-                for s in body.splits
-            ]
-            txn = await txn_service.create_split(budget_id, header, splits)
-        else:
-            svc_data = SvcTxnCreate(
-                account_id=body.account_id,
-                date=body.date,
-                amount=body.amount,
-                payee_id=body.payee_id,
-                payee_name=body.payee_name,
-                category_id=body.category_id,
-                memo=body.memo,
-                cleared=body.cleared,
-                approved=body.approved,
-                transfer_account_id=body.transfer_account_id,
-                latitude=body.latitude,
-                longitude=body.longitude,
-            )
-            txn = await txn_service.create(budget_id, svc_data)
-    except InvariantViolation as e:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
+                splits = [
+                    SvcTxnCreate(
+                        account_id=body.account_id,
+                        date=body.date,
+                        amount=s.amount,
+                        payee_id=s.payee_id,
+                        payee_name=s.payee_name,
+                        category_id=s.category_id,
+                        memo=s.memo,
+                    )
+                    for s in body.splits
+                ]
+                txn = await txn_service.create_split(budget_id, header, splits)
+            else:
+                svc_data = SvcTxnCreate(
+                    account_id=body.account_id,
+                    date=body.date,
+                    amount=body.amount,
+                    payee_id=body.payee_id,
+                    payee_name=body.payee_name,
+                    category_id=body.category_id,
+                    memo=body.memo,
+                    cleared=body.cleared,
+                    approved=body.approved,
+                    transfer_account_id=body.transfer_account_id,
+                    latitude=body.latitude,
+                    longitude=body.longitude,
+                )
+                txn = await txn_service.create(budget_id, svc_data)
+        except InvariantViolation as e:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
 
-    return TransactionResponse.model_validate(txn)
+        txn, outcome = await _match_entered(matching, txn)
+    return TransactionWriteResponse(**_written(txn, outcome))
 
 
 @router.get("/transactions/{transaction_id}", response_model=TransactionResponse)
@@ -504,6 +548,7 @@ async def update_transaction(
     body: TransactionUpdate,
     current_user: CurrentUser,
     txn_service: Annotated[TransactionService, Depends(get_transaction_service)],
+    matching: Annotated[TransactionMatchingService, Depends(get_transaction_matching_service)],
     budget_id: BudgetAccess,
 ) -> TransactionUpdateResponse:
     recorded_before = txn_service.changes.recorded
@@ -511,11 +556,26 @@ async def update_transaction(
         # Only fields the client actually sent: omitted fields stay untouched,
         # explicit nulls clear nullable fields (category/payee/memo).
         svc_data = SvcTxnUpdate(**body.model_dump(exclude_unset=True))
-        txn = await txn_service.update(budget_id, transaction_id, svc_data)
+        prior = await txn_service.transaction_repo.get(transaction_id)
+        placed_before = _placement(prior) if prior is not None else None
+        with txn_service.changes.batch():
+            txn = await txn_service.update(budget_id, transaction_id, svc_data)
+            outcome = None
+            # Only an edit that moved the row to where a bank row might be
+            # waiting: the editor sends every field on every save, and
+            # re-filing a category is not the moment two rows become one.
+            if placed_before is not None and _placement(txn) != placed_before:
+                txn, outcome = await _match_entered(matching, txn)
     except (NotFoundError, InvariantViolation) as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
-    row = TransactionResponse.model_validate(txn).model_dump()
-    return TransactionUpdateResponse(**row, changed=txn_service.changes.recorded > recorded_before)
+    return TransactionUpdateResponse(
+        **_written(txn, outcome, changed=txn_service.changes.recorded > recorded_before)
+    )
+
+
+def _placement(txn: Transaction) -> tuple[uuid.UUID, date, Decimal]:
+    """Where a row sits for matching: the three facts a bank row is found by."""
+    return (txn.account_id, txn.date, txn.amount)
 
 
 @router.post("/transactions/{transaction_id}/split", response_model=TransactionResponse)

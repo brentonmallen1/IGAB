@@ -140,9 +140,19 @@ class AccountResponse(ApiModel):
     #: to file, to approve, and still pending at the bank. The sidebar draws
     #: these as one dot coloured by the most urgent; the numbers are its
     #: accessible name. Same predicates as the review banner's counts.
-    uncategorized_count: int = 0
-    unapproved_count: int = 0
-    pending_count: int = 0
+    #:
+    #: Required, like the drift fields, and served with them by
+    #: `api/v1/accounts._served`: a path that forgets them raises rather than
+    #: report an account with rows waiting as having none.
+    uncategorized_count: int
+    unapproved_count: int
+    pending_count: int
+    #: Posted rows not yet reconciled and not dated in the future
+    #: (txn_filters.awaiting_reconcile) — what a reconcile started now would
+    #: have to work with. The header disables Reconcile when a reconciled
+    #: account has none (utils/reconcileAvailability.ts); the client cannot
+    #: count them itself from a paged register.
+    unreconciled_count: int
 
     model_config = {"from_attributes": True}
 

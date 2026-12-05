@@ -52,6 +52,7 @@ import { Surface } from '../../components/common/Surface'
 import { PageHeader } from '../../components/common/PageHeader/PageHeader'
 import { useIsMobile } from '../../hooks/useMediaQuery'
 import { useRefetchAccountWindow } from '../../hooks/useRefetchAccountWindow'
+import { reconcileAvailability } from '../../utils/reconcileAvailability'
 
 export function AccountPage() {
   const { formatMoney, formatDate, formatDateTime } = useFormatters()
@@ -212,6 +213,8 @@ export function AccountPage() {
   const isConnected = Boolean(account.simplefin_account_id && account.simplefin_sync_enabled)
   const payAction = registerPayAction(accounts ?? [], accountId)
   const showUnreconciled = () => setTransactionSearch('is: unreconciled')
+  // One answer for the header button, the phone button and the Tools row.
+  const reconcile = reconcileAvailability(account)
 
   // The bank's own figure, written every sync. Said only when it disagrees
   // with the cleared balance — agreement is the normal state and needs no
@@ -295,7 +298,7 @@ export function AccountPage() {
                 : {
                     label: 'Reconcile',
                     onClick: () => startReconciliation(accountId),
-                    disabled: isReconcilingHere,
+                    disabled: isReconcilingHere || !reconcile.available,
                   }
             }
             onOpenTools={() => setToolsOpen(true)}
@@ -319,7 +322,9 @@ export function AccountPage() {
             scanning={scanDuplicates.isPending}
             onEdit={() => openModal('account', accountId)}
             onReconcile={
-              payAction && !isReconcilingHere ? () => startReconciliation(accountId) : null
+              payAction && !isReconcilingHere && reconcile.available
+                ? () => startReconciliation(accountId)
+                : null
             }
             toggles={registerToggles(registerToggleState, false)}
           />
@@ -421,7 +426,8 @@ export function AccountPage() {
             <button
               className="account-page__reconcile-btn"
               onClick={() => startReconciliation(accountId)}
-              disabled={isReconcilingHere}
+              disabled={isReconcilingHere || !reconcile.available}
+              title={reconcile.available ? undefined : reconcile.reason}
             >
               Reconcile
             </button>

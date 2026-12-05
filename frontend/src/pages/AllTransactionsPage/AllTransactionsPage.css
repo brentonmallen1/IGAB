@@ -5,6 +5,16 @@
   overflow: hidden;
 }
 
+/* The band the title sits in. The register below runs edge to edge, so this
+   page has no gutter of its own to lend the header: without the band the
+   title sat flush against the sidebar with its first letters under it. The
+   chrome surface draws the ground and the rule; this adds the room, the same
+   as the account page's header over the same table. */
+.all-txns-page__header {
+  flex-shrink: 0;
+  padding: var(--spacing-sm) var(--spacing-lg);
+}
+
 .all-txns-page__hint {
   font-size: var(--font-size-xs);
   color: var(--text-muted);
@@ -32,7 +42,10 @@
   color: var(--text-muted);
 }
 
+/* On a phone the title is in the app header and the hint is not shown, so
+   there is nothing left for a band to hold. */
 @media (max-width: 768px) {
+  .all-txns-page__header,
   .all-txns-page__hint {
     display: none;
   }

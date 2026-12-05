@@ -18,6 +18,7 @@ import { confirmAsync } from '../../stores/confirmStore'
 import { parseApiDecimal } from '../../utils/money'
 import { useUndoToast } from '../../utils/toastUndo'
 import './HygieneFindings.css'
+import { transactionHref } from '../../utils/transactionHref'
 
 /** Past this many, a finding's list folds behind "Show N more" — the panel
  *  is read top to bottom, and nine rows of one finding push the next out. */
@@ -277,10 +278,9 @@ export function HygieneFindings({
  *  its account until it is restored. */
 export function itemTarget(item: FindingItem): string | null {
   if (!item.account_id) return null
-  const base = `/accounts/${item.account_id}`
   return item.transaction_id && item.action !== 'restore'
-    ? `${base}?highlight=${item.transaction_id}`
-    : base
+    ? transactionHref({ id: item.transaction_id, account_id: item.account_id })
+    : `/accounts/${item.account_id}`
 }
 
 const ACTION_LABELS: Record<'restore' | 'delete', string> = {

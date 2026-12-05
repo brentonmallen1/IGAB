@@ -20,7 +20,7 @@ from unittest.mock import patch
 import pytest
 from sqlalchemy import select
 
-from igab.db.models import ChangeLog, Transaction
+from igab.db.models import ChangeLog, SyncRun, Transaction
 from igab.domain.exceptions import InvariantViolation
 from igab.services.simplefin_service import SimpleFINService
 from igab.services.transaction_service import SplitSpec, TransactionUpdate
@@ -161,6 +161,80 @@ async def test_pending_to_posted_updates_amount_date_cleared(db_session):
     assert txn.bank_posted_date == post_day
     assert result["cleared"] == 1
     assert await services.account_repo.get_balance(account.id) == Decimal("-23.50")
+
+
+async def _hold_then_entry_with_the_tip(db_session, *, approve_hold: bool = False):
+    """A restaurant hold of 40.00 comes in; the person types the 48.00 they
+    signed for. The two are never compared: the ladder only pairs one amount."""
+    services, user, budget, account, conn = await _sync_setup(db_session)
+    day = date.today() - timedelta(days=2)
+    svc = _service(services, [bank_txn("t-tip", "-40.00", day, posted=False, payee="HARBOR GRILL")])
+    with PATCH_DECRYPT:
+        await svc.sync(conn.id, budget.id)
+    [hold] = await _live_rows(db_session, account.id)
+    if approve_hold:
+        await services.transactions.approve(hold.id, budget.id)
+    payee = await services.payee_repo.find_or_create(budget.id, "Harbor Grill")
+    group = await create_category_group(db_session, budget, "Everyday")
+    dining = await create_category(db_session, budget, group, "Dining out")
+    entry = await create_transaction(
+        db_session,
+        budget,
+        account,
+        "-48.00",
+        day,
+        payee=payee,
+        category=dining,
+        cleared="uncleared",
+        created_via="manual",
+    )
+    svc.client = FakeBridge(
+        [bank_txn("t-tip", "-48.00", day + timedelta(days=1), posted=True, payee="HARBOR GRILL")]
+    )
+    with PATCH_DECRYPT:
+        result = await svc.sync(conn.id, budget.id)
+    return services, budget, account, hold, entry, dining, result
+
+
+async def test_a_hold_that_posts_at_the_entrys_amount_is_folded_into_it(db_session):
+    """The identity path updated the hold in place and asked nobody, so the
+    posted row and the entry sat side by side at 48.00 for good. The ladder
+    is asked again once the amount moves."""
+    services, budget, account, hold, entry, dining, result = await _hold_then_entry_with_the_tip(
+        db_session
+    )
+
+    assert [r.id for r in await _live_rows(db_session, account.id)] == [entry.id]
+    await db_session.refresh(entry)
+    assert (entry.sync_id, entry.cleared, entry.amount) == ("t-tip", "cleared", Decimal("-48.00"))
+    assert entry.category_id == dining.id
+    assert (result["matched"], result["review_queued"]) == (1, 0)
+    assert await services.account_repo.get_balance(account.id) == Decimal("-48.00")
+    # Inside the run's own batch, as the app's: one "undo this sync" takes
+    # the merge back with the posting, and a bare ⌘Z cannot land on it.
+    sources = (
+        await db_session.execute(
+            select(ChangeLog.source, ChangeLog.batch_id).where(ChangeLog.entity_id == entry.id)
+        )
+    ).all()
+    assert sources[-1].source == "system"
+    run = (
+        await db_session.execute(select(SyncRun).order_by(SyncRun.seq.desc()).limit(1))
+    ).scalar_one()
+    assert sources[-1].batch_id == run.change_batch_id
+
+
+async def test_a_hold_someone_already_kept_is_asked_about_when_it_reprices(db_session):
+    """Approved while it was a hold: it is a transaction a person has looked
+    at and filed. The pair is proposed, never merged."""
+    services, budget, account, hold, entry, _, result = await _hold_then_entry_with_the_tip(
+        db_session, approve_hold=True
+    )
+
+    assert {r.id for r in await _live_rows(db_session, account.id)} == {hold.id, entry.id}
+    [match] = await services.match_repo.get_pending_for_account(account.id)
+    assert (match.synced_transaction_id, match.manual_transaction_id) == (hold.id, entry.id)
+    assert (result["matched"], result["review_queued"]) == (0, 1)
 
 
 async def test_fuzzy_automatch_keeps_user_date_and_stamps_bank_posted_date(db_session):
@@ -563,22 +637,6 @@ async def test_candidate_query_excludes_consumed_ids(db_session):
     assert ids == {b.id}
 
 
-async def test_match_candidates_exclude_bank_sourced_rows(db_session):
-    """find_match_candidates feeds try_match's 'manual transaction' search —
-    an id-less sync-created row is bank-sourced and must never qualify."""
-    services, user, budget, account, conn = await _sync_setup(db_session)
-    day = date.today()
-    manual = await create_transaction(db_session, budget, account, "-6.50", day)
-    idless_synced = await create_transaction(
-        db_session, budget, account, "-6.50", day, sync_source="simplefin"
-    )
-
-    found = await services.transaction_repo.find_match_candidates(account.id, Decimal("-6.50"), day)
-    ids = {t.id for t in found}
-    assert manual.id in ids
-    assert idless_synced.id not in ids
-
-
 # ─── Split parents and the widened search window ──────────────────────────────
 
 
@@ -734,6 +792,102 @@ async def test_identical_payee_week_apart_reviews_not_auto(db_session):
     assert result["review_queued"] == 1
     await db_session.refresh(manual)
     assert manual.sync_id is None
+
+
+async def test_settlement_lag_inside_five_days_attaches_to_the_lone_entry(db_session):
+    """Typed on the day of the purchase, posted three days later under a
+    descriptor that only loosely resembles the payee. The score alone asks
+    (0.71 against 0.80), and a month of one household's sync asked fourteen
+    times and was told yes fourteen times. The lone entry is now attached."""
+    services, user, budget, account, conn = await _sync_setup(db_session)
+    typed_on = date.today() - timedelta(days=5)
+    posted_on = date.today() - timedelta(days=2)
+    payee = await create_payee(db_session, budget, "Corner Bakery")
+    category_group = await create_category_group(db_session, budget, "Everyday")
+    dining = await create_category(db_session, budget, category_group, "Dining out")
+    manual = await create_transaction(
+        db_session,
+        budget,
+        account,
+        "-23.40",
+        typed_on,
+        payee=payee,
+        category=dining,
+        cleared="uncleared",
+    )
+
+    svc = _service(
+        services, [bank_txn("t-bakery", "-23.40", posted_on, payee="SQ *CORNER BKRY 0412")]
+    )
+    with PATCH_DECRYPT:
+        result = await svc.sync(conn.id, budget.id)
+
+    assert (result["matched"], result["review_queued"], result["imported"]) == (1, 0, 0)
+    assert [r.id for r in await _live_rows(db_session, account.id)] == [manual.id]
+    await db_session.refresh(manual)
+    assert (manual.sync_id, manual.cleared) == ("t-bakery", "cleared")
+    assert manual.date == typed_on, "the day the person recorded stays"
+    assert manual.bank_posted_date == posted_on
+    assert manual.category_id == dining.id, "their category, not the feed's guess"
+
+
+async def test_an_entry_typed_after_the_posting_date_is_asked_about(db_session):
+    """The rung reaches one way. A row dated after the bank's date is a
+    second purchase more often than a mis-dated one."""
+    services, user, budget, account, conn = await _sync_setup(db_session)
+    posted_on = date.today() - timedelta(days=5)
+    typed_on = date.today() - timedelta(days=2)
+    payee = await create_payee(db_session, budget, "Corner Bakery")
+    manual = await create_transaction(
+        db_session, budget, account, "-23.40", typed_on, payee=payee, cleared="uncleared"
+    )
+
+    svc = _service(
+        services, [bank_txn("t-bakery", "-23.40", posted_on, payee="SQ *CORNER BKRY 0412")]
+    )
+    with PATCH_DECRYPT:
+        result = await svc.sync(conn.id, budget.id)
+
+    assert (result["matched"], result["review_queued"]) == (0, 1)
+    await db_session.refresh(manual)
+    assert manual.sync_id is None
+
+
+async def test_a_record_with_no_twin_does_not_take_another_records_next_day_twin(db_session):
+    """Why there are three passes. Two charges of one amount, and the person
+    typed only the first. Its own posting arrives a day after the typed date;
+    the second charge's posting arrives four days after it, with no typed row
+    of its own. The feed lists the later record first. With the settlement-lag
+    rung and only two passes, that record reached back four days, took the
+    typed row, and left the row's real posting to import beside it."""
+    services, user, budget, account, conn = await _sync_setup(db_session)
+    typed_on = date.today() - timedelta(days=6)
+    payee = await create_payee(db_session, budget, "Corner Bakery")
+    manual = await create_transaction(
+        db_session, budget, account, "-23.40", typed_on, payee=payee, cleared="uncleared"
+    )
+
+    svc = _service(
+        services,
+        [
+            # Four days after the typed row, with no twin of its own.
+            bank_txn(
+                "t-later", "-23.40", typed_on + timedelta(days=4), payee="SQ *CORNER BKRY 0412"
+            ),
+            # The typed row's own posting, a day after it.
+            bank_txn(
+                "t-twin", "-23.40", typed_on + timedelta(days=1), payee="SQ *CORNER BKRY 0412"
+            ),
+        ],
+    )
+    with PATCH_DECRYPT:
+        result = await svc.sync(conn.id, budget.id)
+
+    await db_session.refresh(manual)
+    assert manual.sync_id == "t-twin", "the record a day away claims its own row first"
+    assert (result["matched"], result["imported"]) == (1, 1)
+    rows = await _live_rows(db_session, account.id)
+    assert {r.sync_id for r in rows} == {"t-twin", "t-later"}
 
 
 async def test_candidate_query_production_window_boundaries(db_session):

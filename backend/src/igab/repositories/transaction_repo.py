@@ -59,6 +59,7 @@ from igab.repositories.txn_filters import (
     AWAITING_APPROVAL,
     AWAITING_CATEGORY,
     BALANCE_ROW,
+    BANK_AMOUNT,
     BANK_DATE,
     BANK_UNLINKED,
     BUDGET_MONTH,
@@ -90,9 +91,10 @@ from igab.repositories.txn_filters import (
     PREDATES_IMPORT,
     PROVISIONALLY_LINKED,
     SPENDING_ROW,
+    UNCLAIMED_BANK_ROW,
     UNCLAIMED_CARD_ROW,
     UNPAIRED_TRANSFER_LEG,
-    USER_ENTERED,
+    USER_ROW_ON_HOLD,
     ListingOrder,
     join_split_parent,
     linked_to_a_hold,
@@ -177,6 +179,7 @@ class TransactionRepository(BaseRepository[Transaction]):
             with_expression(Transaction.payee_of_record_id, PAYEE_OF_RECORD_ID),
             with_expression(Transaction.awaiting_approval, NEEDS_APPROVAL),
             with_expression(Transaction.awaiting_category, NEEDS_FILING),
+            with_expression(Transaction.bank_pending, USER_ROW_ON_HOLD),
         )
 
     async def get(self, id: uuid.UUID) -> Transaction | None:
@@ -1785,31 +1788,6 @@ class TransactionRepository(BaseRepository[Transaction]):
         result = await self.session.execute(q.limit(5))
         return list(result.scalars().all())
 
-    async def find_match_candidates(
-        self,
-        account_id: uuid.UUID,
-        amount: Decimal,
-        txn_date: date,
-        date_window_days: int = 3,
-        exclude_id: uuid.UUID | None = None,
-    ) -> list[Transaction]:
-        """Find manual transactions that could match a synced transaction."""
-        from datetime import timedelta
-
-        date_low = txn_date - timedelta(days=date_window_days)
-        date_high = txn_date + timedelta(days=date_window_days)
-        q = select(Transaction).where(
-            Transaction.account_id == account_id,
-            Transaction.amount == amount,
-            Transaction.date.between(date_low, date_high),
-            USER_ENTERED,
-            MATCHABLE_ROW,
-        )
-        if exclude_id is not None:
-            q = q.where(Transaction.id != exclude_id)
-        result = await self.session.execute(q)
-        return list(result.scalars().all())
-
     # One bind parameter per id — stay far from asyncpg's 32767 ceiling, which
     # a decade-long multi-account YNAB export can genuinely reach.
     _IMPORT_ID_CHUNK = 10_000
@@ -1922,6 +1900,41 @@ class TransactionRepository(BaseRepository[Transaction]):
             query = query.where(Transaction.id.notin_(list(exclude_ids)))
         result = await self.session.execute(query)
         return [(row[0], row[1]) for row in result.all()]
+
+    async def find_unclaimed_bank_rows(
+        self,
+        account_id: uuid.UUID,
+        amount: Decimal,
+        on: date,
+        *,
+        date_window_days: int,
+        limit: int = 5,
+    ) -> list[Transaction]:
+        """The bank's own rows on the account that a row of this amount, dated
+        `on`, might be the same transaction as — nearest first.
+
+        The other direction of `find_existing_match_candidates`: that one is
+        asked by a bank record looking for the person's row, this one by the
+        person's row looking for bank records that would have looked for it.
+        It only finds who to ask. Whether a pair is one transaction is still
+        the ladder's, asked from the bank row's side
+        (`TransactionMatchingService.decide_for_bank_row`).
+        """
+        from datetime import timedelta
+
+        window = timedelta(days=date_window_days)
+        result = await self.session.execute(
+            self.with_computed(select(Transaction))
+            .where(
+                Transaction.account_id == account_id,
+                BANK_AMOUNT == amount,
+                BANK_DATE.between(on - window, on + window),
+                UNCLAIMED_BANK_ROW,
+            )
+            .order_by(func.abs(BANK_DATE - on), Transaction.date.desc(), Transaction.id)
+            .limit(limit)
+        )
+        return list(result.scalars().all())
 
     async def find_duplicate_candidate_pairs(
         self,

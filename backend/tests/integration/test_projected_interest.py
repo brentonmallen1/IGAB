@@ -293,7 +293,6 @@ async def test_a_lender_row_of_equal_cents_is_never_matched_onto_the_projection(
         )
         == []
     )
-    assert await repo.find_match_candidates(m.loan.id, Decimal("-120.00"), THIS) == []
     assert await repo.find_similar_transactions(m.loan.id, Decimal("-120.00"), THIS) == []
     await _lender_row(m, THIS, "-120.00")
     assert await repo.find_duplicate_candidate_pairs(m.loan.id) == []
