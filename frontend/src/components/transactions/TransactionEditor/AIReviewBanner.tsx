@@ -7,6 +7,7 @@ import { CardEndingNotice } from '../../ai/CardEndingNotice'
 import { ReadNotes } from '../../ai/ReadNotes'
 import { jobFailure } from './scanFailure'
 import { FailureDetails } from '../../ai/FailureDetails'
+import { transactionHref } from '../../../utils/transactionHref'
 
 interface Props {
   job: AIJob
@@ -78,7 +79,9 @@ export function AIReviewBanner({ job, budgetId, splitOffer, onApplySplit, onNavi
                 className="txn-editor__ai-banner-link"
                 onClick={() => {
                   onNavigate()
-                  navigate(`/accounts/${twin.account_id}?highlight=${twin.transaction_id}`)
+                  navigate(
+                    transactionHref({ id: twin.transaction_id, account_id: twin.account_id })
+                  )
                 }}
               >
                 Show the other one

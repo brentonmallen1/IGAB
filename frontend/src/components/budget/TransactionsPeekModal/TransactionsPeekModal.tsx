@@ -20,6 +20,7 @@ import { CardReserveSummary } from './CardReserveSummary'
 import { addMonths } from '../../../utils/dates'
 import { sumAmounts } from '../../../utils/money'
 import { monthFloor, useAppStore } from '../../../stores/appStore'
+import { transactionHref } from '../../../utils/transactionHref'
 
 const RECENT_LIMIT = 10
 const ALL_LIMIT = 1000
@@ -153,7 +154,7 @@ export function TransactionsPeekModal({ budgetId, scope, onClose, onAddTransacti
   function openInRegister(t: Transaction) {
     onClose()
     // The register lists parents only: a split leg is found by its parent row.
-    navigate(`/accounts/${t.account_id}?highlight=${t.parent_transaction_id ?? t.id}`)
+    navigate(transactionHref(t))
   }
 
   function openInTransactions() {

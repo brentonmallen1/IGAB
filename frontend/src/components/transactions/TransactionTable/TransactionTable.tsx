@@ -77,6 +77,7 @@ import {
   sectionOpen,
   shouldDropSearch,
   shouldPageForHighlight,
+  shouldScrollToHighlight,
   shouldSelectOnArrival,
   upcomingOpen,
 } from './highlightReveal'
@@ -993,22 +994,46 @@ export function TransactionTable({ accountId, budgetId, highlightId, onInteracti
   // Scroll to the highlighted transaction when it loads. Rows in the
   // virtualized main list may not be in the DOM yet, so those scroll by
   // index; rows in the small sections scroll via the DOM node.
+  //
+  // Once per arrival — see shouldScrollToHighlight. This effect re-runs every
+  // time the list is rebuilt, and without the ref it re-centred the row each
+  // time: scroll away, the next page loads, and the register snaps back.
+  const scrolledFor = useRef<string | null>(null)
   useEffect(() => {
-    if (!highlightId) return
+    if (!highlightId) {
+      // The arrival is over; the same row may be linked to again.
+      scrolledFor.current = null
+      return
+    }
     const idx = regularItems.findIndex((it) =>
       it.kind === 'duplicate'
         ? it.txn.id === highlightId || it.partner.id === highlightId
         : it.txn.id === highlightId
     )
-    if (idx >= 0) {
-      virtualizer.scrollToIndex(idx, { align: 'center' })
+    const el = idx >= 0 ? null : document.querySelector(`[data-txn-id="${highlightId}"]`)
+    if (
+      !shouldScrollToHighlight({
+        highlightId,
+        isLocated: idx >= 0 || el != null,
+        alreadyScrolledFor: scrolledFor.current,
+      })
+    ) {
       return
     }
-    const el = document.querySelector(`[data-txn-id="${highlightId}"]`)
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    scrolledFor.current = highlightId
+    if (idx >= 0) {
+      virtualizer.scrollToIndex(idx, { align: 'center' })
+    } else {
+      el?.scrollIntoView({ behavior: 'smooth', block: 'center' })
     }
   }, [highlightId, regularItems, virtualizer])
+  // StrictMode unmounts once on purpose and the scroll position goes with
+  // it: forget the arrival too, as the selection above does.
+  useEffect(() => {
+    return () => {
+      scrolledFor.current = null
+    }
+  }, [])
 
   // Load the next page as the user approaches the bottom of the loaded list
   useEffect(() => {
