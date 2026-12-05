@@ -92,7 +92,6 @@ from igab.repositories.txn_filters import (
     SPENDING_ROW,
     UNCLAIMED_CARD_ROW,
     UNPAIRED_TRANSFER_LEG,
-    USER_ENTERED,
     ListingOrder,
     join_split_parent,
     linked_to_a_hold,
@@ -1783,31 +1782,6 @@ class TransactionRepository(BaseRepository[Transaction]):
             Transaction.id,
         )
         result = await self.session.execute(q.limit(5))
-        return list(result.scalars().all())
-
-    async def find_match_candidates(
-        self,
-        account_id: uuid.UUID,
-        amount: Decimal,
-        txn_date: date,
-        date_window_days: int = 3,
-        exclude_id: uuid.UUID | None = None,
-    ) -> list[Transaction]:
-        """Find manual transactions that could match a synced transaction."""
-        from datetime import timedelta
-
-        date_low = txn_date - timedelta(days=date_window_days)
-        date_high = txn_date + timedelta(days=date_window_days)
-        q = select(Transaction).where(
-            Transaction.account_id == account_id,
-            Transaction.amount == amount,
-            Transaction.date.between(date_low, date_high),
-            USER_ENTERED,
-            MATCHABLE_ROW,
-        )
-        if exclude_id is not None:
-            q = q.where(Transaction.id != exclude_id)
-        result = await self.session.execute(q)
         return list(result.scalars().all())
 
     # One bind parameter per id — stay far from asyncpg's 32767 ceiling, which

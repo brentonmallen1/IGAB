@@ -47,12 +47,13 @@ from igab.domain.matching import (
     DATE_WINDOW_DAYS,
     DEDUP_DATE_WINDOW_DAYS,
     DEDUP_TIGHT_DATE_DAYS,
+    MATCH_PASS_REACH,
     MatchCandidate,
     MatchDecision,
     decide_match,
     dedup_payee_score,
     dedup_score,
-    settles_in_strict_pass,
+    settles_within,
 )
 from igab.domain.payee_names import STARTING_BALANCE_PAYEE
 from igab.domain.sync_window import (
@@ -79,10 +80,7 @@ from igab.repositories.transaction_repo import TransactionRepository
 from igab.services.change_log import snapshot, snapshots_match
 from igab.services.liability_service import LIABILITY_CLASSIFICATION
 from igab.services.simplefin_frame import normalise_feed
-from igab.services.transaction_matching_service import (
-    TransactionMatchingService,
-    calculate_confidence,
-)
+from igab.services.transaction_matching_service import TransactionMatchingService
 from igab.services.transaction_service import TransactionCreate, TransactionService
 from igab.utils.clock import today_utc
 
@@ -756,25 +754,24 @@ class SimpleFINService:
         #   3. New id, different amount — the stale-link pass after the loop,
         #      the only step that needs payee similarity.
         #
-        # In two passes, because feed order is not evidence. A record whose
-        # own twin is a day away must not lose it to a record processed
-        # earlier that had no twin and reached out for the nearest one — and
-        # having consumed it, sent the next record reaching further still.
-        # So every record that can claim a row on its own day claims first;
-        # only then may the rest look wider.
+        # In passes of widening reach, because feed order is not evidence. A
+        # record whose own twin is a day away must not lose it to a record
+        # processed earlier that had no twin and reached out for the nearest
+        # one — and having consumed it, sent the next record reaching further
+        # still. So every record that can claim a row on its own day claims
+        # first, then a day away, and only then may the rest look wider
+        # (`settles_within`).
         since_date = since.date()
-        deferred: list[tuple[Account, FeedRecord]] = []
-        for account, feed in prepared:
-            feed_ids = feed_ids_by_account.get(account.simplefin_account_id or "", set())
-            if not await self._post_feed_row(
-                budget_id, account, feed, feed_ids, since_date, tally, strict=True
-            ):
-                deferred.append((account, feed))
-        for account, feed in deferred:
-            feed_ids = feed_ids_by_account.get(account.simplefin_account_id or "", set())
-            await self._post_feed_row(
-                budget_id, account, feed, feed_ids, since_date, tally, strict=False
-            )
+        waiting: list[tuple[Account, FeedRecord]] = prepared
+        for reach in MATCH_PASS_REACH:
+            deferred: list[tuple[Account, FeedRecord]] = []
+            for account, feed in waiting:
+                feed_ids = feed_ids_by_account.get(account.simplefin_account_id or "", set())
+                if not await self._post_feed_row(
+                    budget_id, account, feed, feed_ids, since_date, tally, reach=reach
+                ):
+                    deferred.append((account, feed))
+            waiting = deferred
 
         imported = tally.imported
         skips = tally.skips
@@ -1007,11 +1004,11 @@ class SimpleFINService:
         since_date: date,
         tally: _Tally,
         *,
-        strict: bool,
+        reach: int | None,
     ) -> bool:
-        """Post one feed record. Returns False when `strict` and the record
-        could not be settled on its own day — the caller brings it back in
-        the second pass, where the wider window is allowed.
+        """Post one feed record. Returns False when the record could not be
+        settled within `reach` days — the caller brings it back in the next
+        pass, which reaches wider (`MATCH_PASS_REACH`; None settles all).
 
         Nothing is written or consumed for a deferred record.
         """
@@ -1073,7 +1070,7 @@ class SimpleFINService:
             feed.posted,
             [MatchCandidate.from_row(txn, payee_name) for txn, payee_name in candidates],
         )
-        if strict and not settles_in_strict_pass(decision):
+        if not settles_within(decision, reach):
             return False
         candidate = rows.get(decision.candidate_id) if decision.candidate_id else None
 
@@ -1128,8 +1125,6 @@ class SimpleFINService:
                 # import clean.
                 tally.consumed_ids.add(decision.candidate_id)
                 tally.review_queued += 1
-        elif self.matching_service is not None:
-            await self.matching_service.try_match(new_txn)
         tally.imported += 1
         tally.imported_by_account[account.id] += 1
         return True
@@ -1535,15 +1530,18 @@ class SimpleFINService:
         return new_txn
 
     async def _review_confidence(self, feed: FeedRecord, row: Transaction) -> float:
-        """The review queue's own score for a queued pair, so the modal's
+        """The ladder's own score for a pair queued outside it, so the modal's
         confidence bar means the same thing whichever path queued it."""
-        payee_name = ""
+        payee_name = None
         if self.matching_service is not None and row.payee_id:
             payee = await self.matching_service.payee_repo.get(row.payee_id)
             if payee is not None:
                 payee_name = payee.name
-        return calculate_confidence(
-            feed.amount, feed.date, feed.payee or "", row.amount, row.date, payee_name
+        candidate = MatchCandidate.from_row(row, payee_name)
+        return dedup_score(
+            dedup_payee_score(candidate.payee_strings, feed.payee),
+            feed.date,
+            candidate.comparable_date,
         )
 
     async def _judge_absences(

@@ -1,22 +1,24 @@
 """Scoring two transactions as "the same transaction".
 
-Two services ask this — SimpleFIN dedup against already-synced rows, and
-matching a synced row against a manual entry — and each carried its own
-`_payee_similarity` and date-decay function.
+One ladder decides it — `decide_match` — for every path that asks whether a
+bank record and an existing row are one transaction: the SimpleFIN sync, the
+CSV import, and a row a person types after the bank's copy is already in
+(`TransactionMatchingService.match_entered`, which asks this same question
+from the bank row's side).
 
-The date functions were the same function written twice: one short-circuits
-`delta == 0` to 1.0, which is what `1.0 - 0/(window+1)` already gives. Both
-used a five-day window, so they agreed only because two constants happened to
-match.
+There used to be a second scorer beside it (`try_match`: amount 40%, date
+30%, payee 30%, auto at 0.90, a three-day window). It ran only when the
+ladder had found nothing, over a pool that was a subset of the ladder's own —
+so the only rows it could ever reach were ones the run had already queued for
+review, which it would then claim a second time. Its score also filled the
+same `confidence_score` column the ladder's does, so one bar on the review
+screen had two meanings. It is gone; `dedup_score` is the one score.
 
-The payee functions gave **opposite** answers for an unknown payee — 0.5 in
-one, 0.0 in the other — and neither said why. That difference is real and both
-callers still make it, but they now make it out loud, at the call site, from
-one implementation. It is safe in both today only because of arithmetic
-nobody had checked: under either weighting a payee-less pair cannot reach its
-auto-accept threshold on date evidence alone. `test_matching_scores.py` pins
-that, so a future weight change cannot quietly make an unknown payee enough
-to merge two transactions.
+The duplicate *scan* (`scan_for_duplicates`) keeps a formula of its own, on
+purpose: it compares two rows already in the register, neither of which is
+"incoming", it only ever proposes, and a missing payee there is no evidence
+at all (0.0) where here it is neutral (0.5). That difference is made out
+loud, at the call site, through `name_similarity`'s required `unknown`.
 """
 
 import uuid
@@ -123,10 +125,15 @@ DEDUP_STRUCTURAL_MIN_PAYEE = 0.5
 #: record often arrives before its payee is resolved, and scoring it zero
 #: would stop it deduplicating against a row it genuinely matches. Safe
 #: because 0.2 (max date) + 0.8 x 0.5 = 0.6, below the 0.80 auto threshold —
-#: a payee-less pair can never auto-merge on date evidence alone. Pinned in
-#: test_matching_scores.py. Transaction matching asks a different question
-#: and answers it with 0.0, deliberately — see transaction_matching_service.
+#: a payee-less pair can never auto-merge on the SCORE alone. Pinned in
+#: test_matching_scores.py. The duplicate scan asks a different question and
+#: answers it with 0.0, deliberately — see transaction_matching_service.
 DEDUP_UNKNOWN_PAYEE_SCORE = 0.5
+
+#: How far each matching pass may reach, in days between the incoming record
+#: and the row it would claim; None is unbounded. Both callers of the ladder
+#: post in these passes — see `settles_within`.
+MATCH_PASS_REACH: tuple[int | None, ...] = (0, DEDUP_TIGHT_DATE_DAYS, None)
 
 
 def dedup_payee_score(names: Iterable[str | None], incoming: str | None) -> float:
@@ -188,6 +195,10 @@ class _Scored:
     candidate: MatchCandidate
     similarity: float
     days: int
+    #: Signed: how many days AFTER the candidate's date the incoming record
+    #: is dated. Positive is the ordinary shape of settlement — typed on the
+    #: day of the purchase, posted by the bank later.
+    lag: int
     score: float
 
     def decide(self, action: Literal["auto", "review"]) -> MatchDecision:
@@ -204,10 +215,32 @@ def decide_match(
 
     Candidates already share the exact amount within the date window. The
     ladder: payee-driven auto-match on combined score, then structural
-    auto-match (≤1 day, posted records only — pending amounts are
-    provisional), then review. A candidate is never silently ignored: an
-    unmatched exact-amount neighbor left behind is how duplicate rows are
-    born.
+    auto-match (≤1 day), then settlement lag (a lone entry dated up to
+    DEDUP_AUTO_DATE_MAX_DAYS before the posting), then review. Both
+    structural rungs are for posted records only — a pending amount is
+    provisional. A candidate is never silently ignored: an unmatched
+    exact-amount neighbor left behind is how duplicate rows are born.
+
+    The lag rung exists because the score alone cannot reach it. A person
+    dates a purchase the day they make it and the bank posts it two to five
+    days later, under a descriptor that only loosely resembles the payee they
+    chose: at three days the score needs a payee similarity of 0.875 to merge
+    unasked. A month of one household's sync queued fourteen such pairs for
+    review and every one was accepted. It is deliberately narrower than the
+    one-day rung in three ways, each a way the wider window is weaker
+    evidence:
+
+    - **one direction** — the entry is dated BEFORE the posting. A row typed
+      for a purchase made after the bank's date is a different purchase more
+      often than a mis-dated one, and stays a question;
+    - **alone** — exactly one candidate within the window on either side.
+      Two is a recurring charge until someone says otherwise; no payee margin
+      settles it out here;
+    - **names that agree, on any row** — the one-day rung excuses a typed
+      payee ("Rent" against "CHECK 1234") and a missing one, because a day
+      apart is near-certain on its own. Days apart it is not: a name that
+      plainly differs sends the pair to review whoever wrote it, and so does
+      a pair with no name on one side — neutral is not agreement.
     """
     if not candidates:
         return MatchDecision("create")
@@ -216,11 +249,13 @@ def decide_match(
     for candidate in candidates:
         similarity = dedup_payee_score(candidate.payee_strings, incoming_payee)
         against = candidate.comparable_date
+        lag = (incoming_date - against).days
         scored.append(
             _Scored(
                 candidate,
                 similarity,
-                abs((incoming_date - against).days),
+                abs(lag),
+                lag,
                 dedup_score(similarity, incoming_date, against),
             )
         )
@@ -253,17 +288,37 @@ def decide_match(
                 return near[0].decide("auto")
             return near[0].decide("review")
 
+        # Nothing within a day. Settlement lag — see the docstring.
+        in_reach = [s for s in scored if s.days <= DEDUP_AUTO_DATE_MAX_DAYS]
+        if len(in_reach) == 1:
+            only = in_reach[0]
+            named = bool(incoming_payee) and any(
+                isinstance(n, str) and n for n in only.candidate.payee_strings
+            )
+            if only.lag > 0 and named and only.similarity >= DEDUP_STRUCTURAL_MIN_PAYEE:
+                return only.decide("auto")
+            return only.decide("review")
+
     return best.decide("review")
 
 
-def settles_in_strict_pass(decision: MatchDecision) -> bool:
-    """Whether a decision may be acted on in the first, exact-day pass.
+def settles_within(decision: MatchDecision, reach_days: int | None) -> bool:
+    """Whether a decision may be acted on in the pass that reaches
+    `reach_days`; None is the last pass, where everything is.
 
-    Both callers post in two passes, because the order records arrive in is
-    not evidence. A record whose own twin is a day away must not lose it to a
-    record processed earlier that had no twin and reached out for the nearest
-    one — and having consumed it, sent the next record reaching further
-    still. So every record that can claim a row on its own day claims first;
-    only then may the rest look wider.
+    Both callers post in passes of widening reach (`MATCH_PASS_REACH`),
+    because the order records arrive in is not evidence. A record whose own
+    twin is a day away must not lose it to a record processed earlier that
+    had no twin and reached out for the nearest one — and having consumed it,
+    sent the next record reaching further still. So every record that can
+    claim a row on its own day claims first, then every record that can
+    claim one a day away, and only then may the rest look wider.
+
+    The middle pass arrived with the settlement-lag rung: before it, nothing
+    acted unasked beyond a day except on a strong payee match, so two passes
+    were enough. With a rung that reaches five days on structure alone, a
+    record with no twin could take the row the next record sits a day from.
     """
-    return decision.action == "auto" and decision.days == 0
+    if reach_days is None:
+        return True
+    return decision.action == "auto" and decision.days <= reach_days

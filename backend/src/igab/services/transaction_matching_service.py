@@ -1,22 +1,20 @@
 """Transaction matching service.
 
-Finds manually entered transactions that likely correspond to newly synced
-transactions and creates a link between them.  When confidence is high
-enough the link is auto-accepted; otherwise it is stored as "pending" for
-human review. Accepting is a merge — TransactionService.merge, the one
-merge — so the review queue and the user's explicit merge cannot drift.
+The review queue for pairs that may be one transaction: accepting, rejecting,
+and the on-demand duplicate scan. Which pairs the sync queues is the ladder's
+(`domain.matching.decide_match`). Accepting is a merge —
+TransactionService.merge, the one merge — so the review queue and the user's
+explicit merge cannot drift.
 """
 
 import uuid
 from datetime import date
-from decimal import Decimal
 from typing import TYPE_CHECKING
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from igab.db.models import Transaction
-from igab.domain.exceptions import InvariantViolation
-from igab.domain.matching import DATE_WINDOW_DAYS, date_proximity, payee_similarity
+from igab.domain.matching import payee_similarity
 from igab.domain.merging import MergeKeep
 from igab.repositories.payee_repo import PayeeRepository
 from igab.repositories.transaction_match_repo import TransactionMatchRepository
@@ -26,60 +24,23 @@ from igab.services.change_log import ChangeRecorder, snapshot, snapshots_match
 if TYPE_CHECKING:
     from igab.services.transaction_service import TransactionService
 
-AUTO_ACCEPT_THRESHOLD = 0.90
-
-#: `DATE_WINDOW_DAYS` is imported, not re-declared. "How far apart two postings
-#: may be and still look like one transaction" is one rule, it lives in
-#: `domain/matching.py`, and `date_proximity` — which this module already calls
-#: — decays against exactly that constant. The local copy meant widening the
-#: window moved the sync path and silently left this one behind.
+#: "How far apart two postings may be and still look like one transaction"
+#: for the SCAN — its own window, not the sync ladder's: the scan asks a
+#: different question (how far to look for a pair worth showing someone) and
+#: pairs with its own threshold. Named rather than shared.
 SCAN_REVIEW_THRESHOLD = 0.55
-#: Deliberately its OWN window, not the one above: the scan asks a different
-#: question (how far to look for a candidate worth showing someone) and pairs
-#: with its own threshold. Same value today, different rule — so it is named
-#: rather than shared.
 SCAN_DATE_WINDOW_DAYS = 5
 
 
-#: What a missing payee counts for here. Zero rather than neutral: this scores
-#: a synced row against something the user typed, and a manual entry with no
-#: payee is not evidence of anything. Safe because 0.4 (amount) + 0.3 (date)
-#: = 0.7, below the 0.90 auto threshold. Pinned in test_matching_scores.py.
+#: What a missing payee counts for in the scan. Zero rather than neutral: it
+#: compares two rows already in the register, and a row with no payee is not
+#: evidence of anything. The sync ladder answers the same question with 0.5
+#: (domain.matching.DEDUP_UNKNOWN_PAYEE_SCORE) for a different reason.
 _UNKNOWN_PAYEE_SCORE = 0.0
 
 
 def _payee_similarity(a: str, b: str) -> float:
     return payee_similarity(a, b, unknown=_UNKNOWN_PAYEE_SCORE)
-
-
-def _date_score(synced: date, manual: date) -> float:
-    """1.0 for same day, decays linearly to 0 at DATE_WINDOW_DAYS+1."""
-    return date_proximity(synced, manual, window_days=DATE_WINDOW_DAYS)
-
-
-def _amount_score(synced: Decimal, manual: Decimal) -> float:
-    if manual == 0:
-        return 1.0 if synced == 0 else 0.0
-    diff_pct = abs((synced - manual) / manual)
-    if diff_pct == 0:
-        return 1.0
-    if diff_pct > Decimal("0.01"):
-        return 0.0
-    return float(1 - diff_pct * 100)
-
-
-def calculate_confidence(
-    synced_amount: Decimal,
-    synced_date: date,
-    synced_payee: str,
-    manual_amount: Decimal,
-    manual_date: date,
-    manual_payee: str,
-) -> float:
-    amount = _amount_score(synced_amount, manual_amount) * 0.4
-    dt = _date_score(synced_date, manual_date) * 0.3
-    payee = _payee_similarity(synced_payee, manual_payee) * 0.3
-    return round(amount + dt + payee, 4)
 
 
 class TransactionMatchingService:
@@ -101,67 +62,6 @@ class TransactionMatchingService:
         # reject permanently dismisses a duplicate pair. Both are a person
         # deciding. Scan-created match rows stay unrecorded: proposals.
         self.changes = ChangeRecorder(session)
-
-    async def try_match(self, synced_txn: Transaction) -> None:
-        """Attempt to find and link a manually entered transaction to a synced one."""
-        candidates = await self.txn_repo.find_match_candidates(
-            synced_txn.account_id,
-            synced_txn.amount,
-            synced_txn.date,
-            exclude_id=synced_txn.id,
-        )
-        if not candidates:
-            return
-
-        synced_payee_name = ""
-        if synced_txn.payee_id:
-            p = await self.payee_repo.get(synced_txn.payee_id)
-            if p:
-                synced_payee_name = p.name
-
-        best_candidate: Transaction | None = None
-        best_score = 0.0
-
-        for candidate in candidates:
-            manual_payee_name = ""
-            if candidate.payee_id:
-                p = await self.payee_repo.get(candidate.payee_id)
-                if p:
-                    manual_payee_name = p.name
-
-            score = calculate_confidence(
-                synced_txn.amount,
-                synced_txn.date,
-                synced_payee_name,
-                candidate.amount,
-                candidate.date,
-                manual_payee_name,
-            )
-            if score > best_score:
-                best_score = score
-                best_candidate = candidate
-
-        if best_candidate is None or best_score < 0.5:
-            return
-
-        # The match row is written AFTER the outcome is known: an accepted row
-        # with no merge behind it (the merge refused) is a lie the review
-        # queue would never show. Candidates share the exact amount, so the
-        # merge's amount rule cannot be what refuses.
-        status = "pending"
-        if best_score >= AUTO_ACCEPT_THRESHOLD:
-            try:
-                await self._accept_link(synced_txn, best_candidate, best_score)
-                status = "accepted"
-            except InvariantViolation:
-                status = "pending"
-
-        await self.match_repo.create(
-            synced_transaction_id=synced_txn.id,
-            manual_transaction_id=best_candidate.id,
-            confidence_score=best_score,
-            status=status,
-        )
 
     async def _accept_link(
         self,

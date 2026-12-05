@@ -1,14 +1,17 @@
 """What a missing payee is allowed to buy.
 
-The two dedup scorers give opposite answers for an unknown payee — 0.5 in
-SimpleFIN, 0.0 in matching — and that difference is deliberate. What was not
-deliberate is that both were only *safe* by arithmetic nobody had checked: in
-each case the weights happen to leave a payee-less pair short of its
-auto-accept threshold.
+The ladder scores an unknown payee as neutral (0.5), and that is only *safe*
+by arithmetic nobody had checked: the weights happen to leave a payee-less
+pair short of the auto-accept threshold.
 
 These tests pin that property rather than the constants, so a future weight
 change cannot quietly make "we don't know who this was" enough to merge two
-transactions without review.
+transactions on the score. (The structural rungs are pinned where they live,
+in test_domain_matching.py: a day apart merges a payee-less pair on purpose,
+days apart never does.)
+
+There used to be a second pin here for a second scorer (`try_match`, 0.0 for
+an unknown payee, auto at 0.90). The scorer is gone — see domain/matching.py.
 """
 
 from datetime import date, timedelta
@@ -22,10 +25,6 @@ from igab.domain.matching import (
     dedup_score,
     payee_similarity,
 )
-from igab.services.transaction_matching_service import (
-    AUTO_ACCEPT_THRESHOLD,
-    calculate_confidence,
-)
 
 DAY = date(2026, 8, 1)
 
@@ -36,14 +35,6 @@ class TestAnUnknownPayeeCannotReachAutoAccept:
         score = dedup_score(dedup_payee_score([None], None), DAY, DAY)
         assert score < DEDUP_AUTO_MATCH_THRESHOLD, (
             "a payee-less pair reached the auto-merge threshold on date alone"
-        )
-
-    def test_matching_cannot_auto_match_without_a_payee(self):
-        from decimal import Decimal
-
-        score = calculate_confidence(Decimal("10.00"), DAY, "", Decimal("10.00"), DAY, "")
-        assert score < AUTO_ACCEPT_THRESHOLD, (
-            "a payee-less pair reached the auto-match threshold on date and amount alone"
         )
 
     @pytest.mark.parametrize("days", [0, 1, 2, 3, 4, 5, 6, 30])
