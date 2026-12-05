@@ -549,6 +549,21 @@ export function usePendingMatches(budgetId: string | null) {
   })
 }
 
+/**
+ * The open duplicate pairs a register has to draw: one account's when it is
+ * one account's register, the whole budget's on All transactions.
+ *
+ * The all-accounts register used to pass a null account to
+ * `usePendingMatchesForAccount`, which disables that query — so it drew no
+ * pair at all, on the one page where a typed row and the bank's copy are
+ * most likely to be seen side by side.
+ */
+export function usePendingMatchesForRegister(budgetId: string | null, accountId: string | null) {
+  const forAccount = usePendingMatchesForAccount(accountId)
+  const forBudget = usePendingMatches(accountId ? null : budgetId)
+  return accountId ? forAccount : forBudget
+}
+
 export function useAcceptMatch(budgetId: string | null) {
   const qc = useQueryClient()
   return useMutation({
