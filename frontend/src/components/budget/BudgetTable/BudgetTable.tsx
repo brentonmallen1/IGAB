@@ -26,7 +26,7 @@ import { parseBudgetSearch, isBudgetSearchActive, matchesBudgetSearch } from '..
 import { CreditCardsSection } from '../CreditCardsSection/CreditCardsSection'
 import { useDragReorder } from '../../../hooks/useDragReorder'
 import { useIsMobile } from '../../../hooks/useMediaQuery'
-import { useMeasuredHeight } from '../../../hooks/useMeasuredHeight'
+import { useMeasuredSize } from '../../../hooks/useMeasuredSize'
 import { moveItem } from '../../../utils/listOrder'
 import { CategoryGroupRow } from '../CategoryGroupRow/CategoryGroupRow'
 import { CategoryDragProvider } from '../CategoryDrag/CategoryDragContext'
@@ -63,7 +63,7 @@ export function BudgetTable() {
   // The filter bar and the column header are both sticky at the top of the
   // grid's scroll container, so the header has to start where the bar ends —
   // and the bar wraps, so that offset is measured, never assumed.
-  const [filterBarRef, filterBarHeight] = useMeasuredHeight<HTMLDivElement>()
+  const [filterBarRef, { height: filterBarHeight }] = useMeasuredSize<HTMLDivElement>()
 
   const [isAddingGroup, setIsAddingGroup] = useState(false)
   const [newGroupName, setNewGroupName] = useState('')

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import { useAnchoredPosition } from '../../../hooks/useAnchoredPosition'
 import { createPortal } from 'react-dom'
-import { Zap } from 'lucide-react'
+import { CalendarRange, Zap } from 'lucide-react'
+import { Button } from '../../ui'
 import { useAssignStrategyTotals } from '../../../api/assign'
 import { useAppStore } from '../../../stores/appStore'
 import type { AssignStrategy } from '../../../types'
@@ -19,6 +20,9 @@ interface ContentProps {
   onPickStrategy: (strategy: AssignStrategy) => void
   onCoverOverspent: () => void
   onClose: () => void
+  /** Offered where the Months button has no room of its own (a half-width
+   *  window): the multi-month view, as the menu's last row. */
+  onShowMonths?: () => void
 }
 
 /**
@@ -33,6 +37,7 @@ export function AssignDropdownContent({
   onPickStrategy,
   onCoverOverspent,
   onClose,
+  onShowMonths,
 }: ContentProps) {
   const [tab, setTab] = useState<Tab>('auto')
   const rootRef = useRef<HTMLDivElement>(null)
@@ -100,6 +105,14 @@ export function AssignDropdownContent({
         />
       ) : (
         <AssignManualTab budgetId={budgetId} month={month} tba={tba} onDone={onClose} />
+      )}
+      {onShowMonths && (
+        <div className="assign-dropdown__footer">
+          <Button variant="ghost" size="sm" onClick={onShowMonths}>
+            <CalendarRange aria-hidden />
+            Months side by side
+          </Button>
+        </div>
       )}
     </div>
   )

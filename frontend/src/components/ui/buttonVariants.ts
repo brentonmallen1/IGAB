@@ -20,7 +20,7 @@ import { cva } from 'class-variance-authority'
 export const buttonVariants = cva(
   [
     'inline-flex shrink-0 cursor-pointer items-center justify-center gap-xs',
-    'whitespace-nowrap rounded-sm border border-transparent font-medium',
+    'whitespace-nowrap rounded-control border border-transparent font-medium',
     'transition-colors duration-150',
     'disabled:cursor-not-allowed disabled:opacity-50',
     'aria-busy:cursor-progress',

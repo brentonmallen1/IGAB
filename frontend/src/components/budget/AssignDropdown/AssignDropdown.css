@@ -202,3 +202,11 @@
   color: var(--text-muted);
   line-height: 1.4;
 }
+
+/* The Months view, folded in here when Ready to Assign has no room for its
+   own button (TbaHero's compact layout). */
+.assign-dropdown__footer {
+  display: flex;
+  padding: var(--spacing-xs) var(--spacing-sm);
+  border-top: 1px solid var(--edge);
+}

@@ -16,6 +16,9 @@ import { describe, expect, it, vi, beforeEach } from 'vitest'
 import type { BudgetMonth } from '../../../types'
 
 const month = vi.hoisted(() => ({ current: {} as Partial<BudgetMonth> }))
+// The card's own width. 0 is "not measured yet", which draws the full layout.
+const heroWidth = vi.hoisted(() => ({ current: 0 }))
+const assignProps = vi.hoisted(() => ({ current: null as null | { onShowMonths?: () => void } }))
 
 vi.mock('../../../api/budgets', () => ({
   useBudgetMonth: () => ({ data: month.current }),
@@ -30,12 +33,18 @@ vi.mock('../../../api/categories', () => ({
   }),
 }))
 vi.mock('../../../hooks/useMediaQuery', () => ({ useIsMobile: () => false }))
+vi.mock('../../../hooks/useMeasuredSize', () => ({
+  useMeasuredSize: () => [() => {}, { width: heroWidth.current, height: 0 }],
+}))
 // The Tools button's "a filter is on" dot resolves the stored selections
 // against these; nothing is saved here.
 vi.mock('../../../api/budgetFilters', () => ({ useBudgetFilters: () => ({ data: [] }) }))
 vi.mock('../../../api/budgetViews', () => ({ useBudgetViews: () => ({ data: [] }) }))
 vi.mock('../AssignDropdown/AssignDropdown', () => ({
-  AssignDropdown: () => null,
+  AssignDropdown: (props: { onShowMonths?: () => void }) => {
+    assignProps.current = props
+    return null
+  },
   AssignDropdownContent: () => null,
 }))
 vi.mock('../AssignPreviewModal/AssignPreviewModal', () => ({
@@ -47,6 +56,8 @@ vi.mock('./TbaDrawer', () => ({ TbaDrawer: () => null }))
 import { TbaHero } from './TbaHero'
 
 beforeEach(() => {
+  heroWidth.current = 0
+  assignProps.current = null
   // 120 red in all, 45 of it swiped on a card. The chip is the whole red —
   // it counted only the cash part until 2026-09-05, so covering made it
   // vanish while the grid still drew red envelopes.
@@ -151,5 +162,38 @@ describe('what the 1st took out of Ready to Assign', () => {
     } as unknown as BudgetMonth
     render(<TbaHero budgetId="b1" month="2026-08-01" />)
     expect(screen.queryByText(/last month/)).toBeNull()
+  })
+})
+
+describe('in a half-width window (the card has under 720px)', () => {
+  // At half width the full row wrapped to two lines and, before that, ran off
+  // the left edge. Compact keeps one line until nearly phone width: Months
+  // joins the Assign menu and the chips shorten their words.
+  beforeEach(() => {
+    month.current = {
+      to_be_assigned: 0,
+      total_overspent: 120.0,
+      overspent_count: 1,
+      overspent_last_month: [{ category_id: 'dining', amount: 50 }],
+    } as unknown as BudgetMonth
+  })
+
+  it.each([
+    [1100, false],
+    [600, true],
+  ])('at %ipx, compact is %s', (width, compact) => {
+    heroWidth.current = width
+    render(<TbaHero budgetId="b1" month="2026-08-01" />)
+    expect(screen.queryByRole('button', { name: /Months/ }) === null).toBe(compact)
+    expect(screen.getByText(compact ? 'over' : 'overspent')).toHaveClass('tba-hero__chip-word')
+    fireEvent.click(screen.getByRole('button', { name: /Assign/ }))
+    expect(typeof assignProps.current?.onShowMonths).toBe(compact ? 'function' : 'undefined')
+  })
+
+  it('the last-month pill drops its words but is still named by them', () => {
+    heroWidth.current = 600
+    render(<TbaHero budgetId="b1" month="2026-08-01" />)
+    const pill = screen.getByRole('button', { name: '-$50.00 overspent last month' })
+    expect(pill.textContent).toBe('-$50.00')
   })
 })

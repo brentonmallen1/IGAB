@@ -1,8 +1,17 @@
 import { useRef } from 'react'
-import { CalendarRange, ChevronDown, History, SlidersHorizontal, Wand2, X } from 'lucide-react'
+import {
+  CalendarMinus,
+  CalendarRange,
+  ChevronDown,
+  History,
+  SlidersHorizontal,
+  Wand2,
+  X,
+} from 'lucide-react'
 import { useBudgetMonth } from '../../../api/budgets'
 import { useCategories } from '../../../api/categories'
 import { useIsMobile } from '../../../hooks/useMediaQuery'
+import { useMeasuredSize } from '../../../hooks/useMeasuredSize'
 import { useUIStore } from '../../../stores/uiStore'
 import { useFormatters } from '../../../hooks/useFormatters'
 import { BottomSheet } from '../../common/BottomSheet/BottomSheet'
@@ -23,6 +32,11 @@ interface Props {
   month: string
 }
 
+/** Below this much room (a half-width window beside the sidebar), the full
+ *  row — figure, Assign, Months, both chips with their words, history — would
+ *  wrap to two lines. Compact keeps it to one until nearly phone width. */
+const TBA_COMPACT_BELOW = 720
+
 /**
  * The centerpiece of the budget page: Ready to Assign, up and center, with the
  * money-movement actions attached — the Assign dropdown (auto strategies,
@@ -33,6 +47,10 @@ interface Props {
 export function TbaHero({ budgetId, month }: Props) {
   const { data: budgetMonth } = useBudgetMonth(budgetId, month)
   const isMobile = useIsMobile()
+  const [heroRef, { width: heroWidth }] = useMeasuredSize<HTMLDivElement>()
+  // The room this card is given, not the window: in a half-width window the
+  // sidebar takes the other half. Unmeasured (0) is the full layout.
+  const compact = !isMobile && heroWidth > 0 && heroWidth < TBA_COMPACT_BELOW
   const { formatMoney } = useFormatters()
   // Archived included: an envelope archived since can still have been red.
   const { data: categories = [] } = useCategories(budgetId, true)
@@ -98,7 +116,7 @@ export function TbaHero({ budgetId, month }: Props) {
   })
 
   return (
-    <div className="tba-hero">
+    <div className="tba-hero" ref={heroRef}>
       <div className="tba-hero__pill">
         <div className="tba-hero__info">
           <span className="tba-hero__label">Ready to Assign</span>
@@ -125,7 +143,8 @@ export function TbaHero({ budgetId, month }: Props) {
             </button>
           </div>
 
-          {!isMobile && (
+          {/* Compact, Months is the Assign menu's last row instead. */}
+          {!isMobile && !compact && (
             <button
               className="tba-hero__months-btn"
               onClick={() => setMultiMonthOpen(true)}
@@ -143,9 +162,11 @@ export function TbaHero({ budgetId, month }: Props) {
               title="Cover overspending"
             >
               {formatMoney(-overspent)}
-              {/* "over" on a phone, where the row holds four things: still a
-                  word, so the red amount never reads as a second balance. */}
-              <span className="tba-hero__chip-word">{isMobile ? 'over' : 'overspent'}</span>
+              {/* "over" on a phone or a half-width window: still a word, so
+                  the red amount never reads as a second balance. */}
+              <span className="tba-hero__chip-word">
+                {isMobile || compact ? 'over' : 'overspent'}
+              </span>
             </button>
           )}
 
@@ -160,9 +181,14 @@ export function TbaHero({ budgetId, month }: Props) {
               className="tba-hero__last-month"
               onClick={() => setShowLastMonth(true)}
               aria-haspopup="dialog"
+              aria-label={`${formatMoney(-lastMonth.total)} overspent last month`}
+              title={`${formatMoney(-lastMonth.total)} overspent last month`}
             >
+              {/* Compact, a calendar stands in for the words; the name and
+                  tooltip still say them, and the list is one click away. */}
+              {compact && <CalendarMinus size={13} aria-hidden />}
               {formatMoney(-lastMonth.total)}
-              <span className="tba-hero__chip-word">overspent last month</span>
+              {!compact && <span className="tba-hero__chip-word">overspent last month</span>}
             </button>
           )}
 
@@ -242,6 +268,14 @@ export function TbaHero({ budgetId, month }: Props) {
           onPickStrategy={handlePickStrategy}
           onCoverOverspent={handleCoverFromDropdown}
           onClose={() => setAssignOpen(false)}
+          onShowMonths={
+            compact
+              ? () => {
+                  setAssignOpen(false)
+                  setMultiMonthOpen(true)
+                }
+              : undefined
+          }
         />
       )}
       {isMobile && (

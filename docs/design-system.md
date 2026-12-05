@@ -149,6 +149,8 @@ A component that must fit the space it is **given** rather than the window
   presses, but the button keeps its label and its focus. Disable a button only
   when it can't apply here, and say why in its tooltip or beside it.
 - Sizes: `md` by default, `sm` in toolbars and dense rows.
+- Corners: `rounded-control` (6px), shared with fields and segmented
+  options, so a search box and the button beside it match.
 - A link that looks like a button: `<Button asChild><Link …/></Button>`.
 
 **IconButton** is a button that is only an icon. `label` is required: it is

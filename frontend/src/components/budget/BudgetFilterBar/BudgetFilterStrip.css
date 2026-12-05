@@ -5,7 +5,7 @@
   padding: var(--spacing-xs) var(--spacing-md);
   /* Same place in the sticky stack as the desktop filter bar it stands in
      for: one step above the column header, which is offset by this strip's
-     measured height (useMeasuredHeight in BudgetTable). */
+     measured height (useMeasuredSize in BudgetTable). */
   position: sticky;
   top: 0;
   z-index: calc(var(--z-sticky) + 1);

@@ -48,6 +48,10 @@
   --border-radius-sm: 4px;
   --border-radius-md: 8px;
   --border-radius-lg: 12px;
+  /* Buttons and fields (components/ui), between sm and md: 4px read as
+     square on a 32px control, 8px as a pill. A segmented control's options
+     take it too, inside the md group it sits in. */
+  --border-radius-control: 6px;
 
   /* Shorthand alias — prefer --border-radius-sm/md/lg for new code */
   --border-radius: var(--border-radius-md);

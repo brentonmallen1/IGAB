@@ -29,7 +29,7 @@ interface Props {
   month: string
   categoryBalances: CategoryBalance[]
   /** The grid measures this bar to offset the column header below it — the
-   *  two are stacked sticky rows and this one wraps. See useMeasuredHeight. */
+   *  two are stacked sticky rows and this one wraps. See useMeasuredSize. */
   barRef?: (node: HTMLDivElement | null) => void
   /** The phone's search field is open in the column header row. It shows the
    *  query itself, so the strip leaves it out — a chip appearing at the first

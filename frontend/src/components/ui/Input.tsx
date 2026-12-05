@@ -23,7 +23,7 @@ import { useField } from './fieldContext'
  * settings' border-plus-ring, three outline variants).
  */
 const fieldBase = [
-  'w-full min-w-0 rounded-sm border border-input-border bg-input px-sm text-fg',
+  'w-full min-w-0 rounded-control border border-input-border bg-input px-sm text-fg',
   'placeholder:text-fg-muted',
   'disabled:cursor-not-allowed disabled:opacity-50',
   'aria-invalid:border-negative',

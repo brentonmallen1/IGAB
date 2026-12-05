@@ -90,6 +90,7 @@
 
   --radius-sm: var(--border-radius-sm);
   --radius-md: var(--border-radius-md);
+  --radius-control: var(--border-radius-control);
   --radius-lg: var(--border-radius-lg);
   --radius-full: 9999px;
 

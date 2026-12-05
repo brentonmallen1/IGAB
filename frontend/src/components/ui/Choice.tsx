@@ -133,7 +133,7 @@ export function SegmentedControl<T extends string>({
           value={o.value}
           aria-label={o.ariaLabel}
           className={cn(
-            'inline-flex cursor-pointer items-center justify-center gap-xs whitespace-nowrap rounded-sm',
+            'inline-flex cursor-pointer items-center justify-center gap-xs whitespace-nowrap rounded-control',
             'font-medium text-fg-secondary transition-colors duration-150 hover:text-fg',
             'data-[state=on]:bg-raised data-[state=on]:font-semibold data-[state=on]:text-fg',
             'data-[state=on]:shadow-raised',
