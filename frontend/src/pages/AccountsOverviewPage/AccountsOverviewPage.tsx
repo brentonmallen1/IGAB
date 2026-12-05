@@ -13,7 +13,7 @@ import {
   ArchiveRestore,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
-import { PageHeader } from '../../components/common/PageHeader/PageHeader'
+import { Badge, Button, PageHeader } from '../../components/ui'
 import { useUndoToast } from '../../utils/toastUndo'
 import { useAccounts, useDeleteAccount, useUpdateAccount } from '../../api/accounts'
 import { useLiabilities } from '../../api/liabilities'
@@ -279,101 +279,96 @@ export function AccountsOverviewPage() {
   const hasClosedAccounts = allAccounts?.some((a) => a.is_closed) ?? false
 
   const hasSyncConnection = syncAllAccounts.available
-  const canSyncAll = hasSyncConnection && !syncAllAccounts.isPending
 
   return (
-    <div className="accounts-overview">
+    <>
       <PageHeader
         title="Accounts"
         actions={
-          <div className="accounts-overview__header-actions">
+          <>
             {syncAllAccounts.lastSummary && (
               <span className="accounts-overview__sync-msg">{syncAllAccounts.lastSummary}</span>
             )}
             {(hasClosedAccounts || showClosed) && (
-              <button
-                className="accounts-overview__toggle-closed-btn"
+              <Button
+                variant="ghost"
                 onClick={() => setShowClosed((v) => !v)}
                 title={showClosed ? 'Hide closed accounts' : 'Show closed accounts'}
               >
-                {showClosed ? <EyeOff size={14} /> : <Eye size={14} />}
-                <span>{showClosed ? 'Hide closed' : 'Show closed'}</span>
-              </button>
+                {showClosed ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
+                {showClosed ? 'Hide closed' : 'Show closed'}
+              </Button>
             )}
             {hasSyncConnection && (
-              <button
-                className={`accounts-overview__sync-all-btn ${syncAllAccounts.isPending ? 'accounts-overview__sync-all-btn--spinning' : ''}`}
+              <Button
                 onClick={syncAllAccounts.syncAll}
-                disabled={!canSyncAll}
+                busy={syncAllAccounts.isPending}
                 title={
                   rateLimitStatus
                     ? `Sync all accounts · ${rateLimitStatus.global_remaining}/${rateLimitStatus.global_limit} remaining`
                     : 'Sync all accounts'
                 }
               >
-                <RefreshCw size={14} />
-                <span>Sync All</span>
-                {rateLimitStatus && (
-                  <span className="accounts-overview__sync-badge">
-                    {rateLimitStatus.global_remaining}
-                  </span>
-                )}
-              </button>
+                {!syncAllAccounts.isPending && <RefreshCw aria-hidden />}
+                Sync all
+                {rateLimitStatus && <Badge>{rateLimitStatus.global_remaining}</Badge>}
+              </Button>
             )}
-            <button className="accounts-overview__add-btn" onClick={() => setIsAddOpen(true)}>
-              <Plus size={14} />
-              <span>Add Account</span>
-            </button>
-          </div>
+            <Button variant="primary" onClick={() => setIsAddOpen(true)}>
+              <Plus aria-hidden />
+              Add account
+            </Button>
+          </>
         }
       />
+      <div className="accounts-overview">
+        <AccountHygienePanel budgetId={budgetId} />
 
-      <AccountHygienePanel budgetId={budgetId} />
-
-      <div className="accounts-overview__groups">
-        {groups.map(({ key, label, accounts: typeAccounts }) => {
-          if (typeAccounts.length === 0) return null
-          return (
-            <div key={key} className="accounts-overview__group">
-              <div className="accounts-overview__group-label">{label}</div>
-              <div className="accounts-overview__group-rows surface">
-                {typeAccounts.map((acc) => (
-                  <AccountRow
-                    key={acc.id}
-                    account={acc}
-                    isSyncing={
-                      syncMutation.isPending && syncingAccountId === acc.simplefin_account_id
-                    }
-                    onSyncClick={(e) => handleAccountSync(acc, e)}
-                    onEdit={(e) => handleEdit(acc, e)}
-                    onDelete={(e) => handleDelete(acc, e)}
-                    onReopen={(e) => handleReopen(acc, e)}
-                  />
-                ))}
+        <div className="accounts-overview__groups">
+          {groups.map(({ key, label, accounts: typeAccounts }) => {
+            if (typeAccounts.length === 0) return null
+            return (
+              <div key={key} className="accounts-overview__group">
+                <div className="accounts-overview__group-label">{label}</div>
+                <div className="accounts-overview__group-rows surface">
+                  {typeAccounts.map((acc) => (
+                    <AccountRow
+                      key={acc.id}
+                      account={acc}
+                      isSyncing={
+                        syncMutation.isPending && syncingAccountId === acc.simplefin_account_id
+                      }
+                      onSyncClick={(e) => handleAccountSync(acc, e)}
+                      onEdit={(e) => handleEdit(acc, e)}
+                      onDelete={(e) => handleDelete(acc, e)}
+                      onReopen={(e) => handleReopen(acc, e)}
+                    />
+                  ))}
+                </div>
               </div>
+            )
+          })}
+          {accounts?.length === 0 && (
+            <div className="accounts-overview__empty-state">
+              <p>No accounts yet.</p>
+              <button className="accounts-overview__add-btn" onClick={() => setIsAddOpen(true)}>
+                <Plus size={14} />
+                <span>Add your first account</span>
+              </button>
             </div>
-          )
-        })}
-        {accounts?.length === 0 && (
-          <div className="accounts-overview__empty-state">
-            <p>No accounts yet.</p>
-            <button className="accounts-overview__add-btn" onClick={() => setIsAddOpen(true)}>
-              <Plus size={14} />
-              <span>Add your first account</span>
-            </button>
-          </div>
+          )}
+        </div>
+
+        <AccountTypesPanel budgetId={budgetId} />
+
+        {isAddOpen && <AddAccountModal onClose={() => setIsAddOpen(false)} />}
+        {editingAccountId && (
+          <AccountSettingsModal
+            accountId={editingAccountId}
+            onClose={() => setEditingAccountId(null)}
+          />
         )}
       </div>
-
-      <AccountTypesPanel budgetId={budgetId} />
-
-      {isAddOpen && <AddAccountModal onClose={() => setIsAddOpen(false)} />}
-      {editingAccountId && (
-        <AccountSettingsModal
-          accountId={editingAccountId}
-          onClose={() => setEditingAccountId(null)}
-        />
-      )}
-    </div>
+    </>
   )
 }

@@ -72,13 +72,17 @@
   display: flex;
   justify-content: center;
   min-width: 0;
+  padding: 0 var(--spacing-md);
 }
 
+/* Shrinks with the window: a 260px floor ran it over undo and redo in a
+   half-width window. The label ellipsises first. */
 .header__palette-btn {
   display: inline-flex;
   align-items: center;
   gap: var(--spacing-sm);
-  min-width: 260px;
+  width: 100%;
+  min-width: 0;
   max-width: 380px;
   padding: 5px 10px;
   background-color: var(--bg-tertiary);
@@ -204,6 +208,7 @@
   .header__palette-wrap {
     flex: 0 0 auto;
     margin-left: auto;
+    padding: 0;
   }
 
   .header__month-nav,

@@ -1,4 +1,4 @@
-import { PageHeader } from '../../components/common/PageHeader/PageHeader'
+import { PageHeader } from '../../components/ui/PageHeader'
 import { useCallback, useEffect } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { TransactionTable } from '../../components/transactions/TransactionTable/TransactionTable'
@@ -51,7 +51,7 @@ export function AllTransactionsPage() {
   }
 
   return (
-    <div className="all-txns-page">
+    <>
       <PageHeader
         title="All Transactions"
         subtitle={
@@ -61,14 +61,16 @@ export function AllTransactionsPage() {
           </span>
         }
       />
-      <div className="all-txns-page__body">
-        <TransactionTable
-          accountId={null}
-          budgetId={budgetId}
-          highlightId={highlightId}
-          onInteraction={clearHighlight}
-        />
+      <div className="all-txns-page">
+        <div className="all-txns-page__body">
+          <TransactionTable
+            accountId={null}
+            budgetId={budgetId}
+            highlightId={highlightId}
+            onInteraction={clearHighlight}
+          />
+        </div>
       </div>
-    </div>
+    </>
   )
 }

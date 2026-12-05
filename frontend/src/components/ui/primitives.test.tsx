@@ -97,6 +97,17 @@ describe('IconButton', () => {
     render(<IconButton label="Delete" icon={<svg />} noTooltip />)
     expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument()
   })
+
+  it('while busy: named, focusable, and a press does nothing (busy never reaches the DOM)', () => {
+    const onClick = vi.fn()
+    render(<IconButton label="Find duplicates" icon={<svg />} busy onClick={onClick} noTooltip />)
+    const button = screen.getByRole('button', { name: 'Find duplicates' })
+    expect(button).not.toBeDisabled()
+    expect(button).toHaveAttribute('aria-busy', 'true')
+    expect(button).not.toHaveAttribute('busy')
+    fireEvent.click(button)
+    expect(onClick).not.toHaveBeenCalled()
+  })
 })
 
 describe('SegmentedControl', () => {

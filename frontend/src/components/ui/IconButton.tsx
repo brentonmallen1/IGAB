@@ -1,3 +1,4 @@
+import { Loader2 } from 'lucide-react'
 import { forwardRef, type ReactNode } from 'react'
 import { Tooltip } from '../common/Tooltip/Tooltip'
 import type { ButtonProps } from './Button'
@@ -17,9 +18,23 @@ export interface IconButtonProps extends Omit<ButtonProps, 'children' | 'asChild
  * A button that is only an icon. Square, ghost unless told otherwise, and on
  * a phone the full tap floor in both directions — a 24px icon button is the
  * most-missed target in the app.
+ *
+ * `busy` works as it does on Button: a spinner in place of the icon, presses
+ * ignored, the label and the focus kept.
  */
 export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton(
-  { label, icon, noTooltip = false, variant = 'ghost', size = 'md', className, type, ...props },
+  {
+    label,
+    icon,
+    noTooltip = false,
+    busy = false,
+    variant = 'ghost',
+    size = 'md',
+    className,
+    type,
+    onClick,
+    ...props
+  },
   ref
 ) {
   const button = (
@@ -33,9 +48,11 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
         'px-0 phone:min-w-tap',
         className
       )}
+      aria-busy={busy || undefined}
+      onClick={busy ? (e) => e.preventDefault() : onClick}
       {...props}
     >
-      {icon}
+      {busy ? <Loader2 aria-hidden className="animate-spin" /> : icon}
     </button>
   )
   return noTooltip ? button : <Tooltip content={label}>{button}</Tooltip>

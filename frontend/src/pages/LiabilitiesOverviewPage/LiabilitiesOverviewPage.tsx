@@ -1,4 +1,4 @@
-import { PageHeader } from '../../components/common/PageHeader/PageHeader'
+import { Button, PageHeader } from '../../components/ui'
 import { useNavigate } from 'react-router-dom'
 import { AlertTriangle, Link2, PenLine, Plus } from 'lucide-react'
 import { useLiabilities } from '../../api/liabilities'
@@ -40,7 +40,7 @@ export function LiabilitiesOverviewPage() {
   }
 
   return (
-    <div className="liabilities-page">
+    <>
       <PageHeader
         title="Liabilities"
         subtitle={
@@ -52,111 +52,113 @@ export function LiabilitiesOverviewPage() {
           ) : undefined
         }
         actions={
-          <button className="liabilities-page__add" onClick={() => openModal('liability')}>
-            <Plus size={14} />
+          <Button variant="primary" onClick={() => openModal('liability')}>
+            <Plus aria-hidden />
             Track a liability
-          </button>
+          </Button>
         }
       />
-
-      {isLoading ? (
-        <div className="liabilities-page__empty">Loading…</div>
-      ) : liabilities.length === 0 ? (
-        <div className="liabilities-page__empty">
-          <p>No liabilities tracked yet.</p>
-          <p className="liabilities-page__empty-sub">
-            Track a loan account you already have here, or a liability that lives entirely outside
-            this budget — either way you get a payoff date, schedule, and paydown chart.
-          </p>
-        </div>
-      ) : (
-        <div className="liabilities-page__grid">
-          {liabilities.map((liability) => {
-            // The server's one verdict (`amortization.payoff_verdict`).
-            const payoffDate = liability.payoff_date
-            const neverPays = liability.payoff_never
-            const linkedAccount = liability.linked_account_id
-              ? accounts?.find((a) => a.id === liability.linked_account_id)
-              : undefined
-            return (
-              <button
-                key={liability.id}
-                className="liability-card surface"
-                onClick={() => navigate(`/liabilities/${liability.id}`)}
-              >
-                <div className="liability-card__top">
-                  <span className="liability-card__name">{liability.name}</span>
-                  <span className="liability-card__type">
-                    {liabilityTypeLabel(liability.liability_type, accountTypes)}
-                  </span>
-                </div>
-                <div className="liability-card__balance tabular">
-                  {formatMoney(liability.current_balance)}
-                </div>
-                <div className="liability-card__meta">
-                  <span>
-                    {liability.interest_rate === null
-                      ? 'APR not set'
-                      : `${formatRate(liability.interest_rate)} APR`}
-                  </span>
-                  <span
-                    className="liability-card__mode"
-                    title={
-                      liability.mode === 'managed' ? 'Tracked from account' : 'Manually tracked'
-                    }
-                  >
-                    {liability.mode === 'managed' ? <Link2 size={12} /> : <PenLine size={12} />}
-                    {liability.mode === 'managed' ? 'Linked' : 'Manual'}
-                  </span>
-                  {/* Beside "Linked", not instead of it: that word means this
+      <div className="liabilities-page">
+        {isLoading ? (
+          <div className="liabilities-page__empty">Loading…</div>
+        ) : liabilities.length === 0 ? (
+          <div className="liabilities-page__empty">
+            <p>No liabilities tracked yet.</p>
+            <p className="liabilities-page__empty-sub">
+              Track a loan account you already have here, or a liability that lives entirely outside
+              this budget — either way you get a payoff date, schedule, and paydown chart.
+            </p>
+          </div>
+        ) : (
+          <div className="liabilities-page__grid">
+            {liabilities.map((liability) => {
+              // The server's one verdict (`amortization.payoff_verdict`).
+              const payoffDate = liability.payoff_date
+              const neverPays = liability.payoff_never
+              const linkedAccount = liability.linked_account_id
+                ? accounts?.find((a) => a.id === liability.linked_account_id)
+                : undefined
+              return (
+                <button
+                  key={liability.id}
+                  className="liability-card surface"
+                  onClick={() => navigate(`/liabilities/${liability.id}`)}
+                >
+                  <div className="liability-card__top">
+                    <span className="liability-card__name">{liability.name}</span>
+                    <span className="liability-card__type">
+                      {liabilityTypeLabel(liability.liability_type, accountTypes)}
+                    </span>
+                  </div>
+                  <div className="liability-card__balance tabular">
+                    {formatMoney(liability.current_balance)}
+                  </div>
+                  <div className="liability-card__meta">
+                    <span>
+                      {liability.interest_rate === null
+                        ? 'APR not set'
+                        : `${formatRate(liability.interest_rate)} APR`}
+                    </span>
+                    <span
+                      className="liability-card__mode"
+                      title={
+                        liability.mode === 'managed' ? 'Tracked from account' : 'Manually tracked'
+                      }
+                    >
+                      {liability.mode === 'managed' ? <Link2 size={12} /> : <PenLine size={12} />}
+                      {liability.mode === 'managed' ? 'Linked' : 'Manual'}
+                    </span>
+                    {/* Beside "Linked", not instead of it: that word means this
                       liability tracks an internal account, which is a different
                       question from whether the account talks to a bank. The two
                       read alike, so the one that is about a bank shows the same
                       cloud the accounts list uses. */}
-                  {linkedAccount?.simplefin_account_id && (
-                    <SyncStatusIcon account={linkedAccount} />
-                  )}
-                </div>
-                <div
-                  className={`liability-card__payoff ${neverPays ? 'liability-card__payoff--warning' : ''}`}
-                >
-                  {liability.current_balance === 0 ? (
-                    'Paid off'
-                  ) : neverPays ? (
-                    <>
-                      <AlertTriangle size={12} />{' '}
-                      {liability.payoff_basis === 'observed'
-                        ? "Recent payments won't pay this off"
-                        : "Minimum payment won't pay this off"}
-                    </>
-                  ) : !liability.terms_complete ? (
-                    'Needs APR and minimum payment'
-                  ) : payoffDate ? (
-                    `Paid off ${formatMonth(payoffDate)}`
-                  ) : (
-                    'Payoff date unknown'
-                  )}
-                </div>
-                {liability.promo_projection &&
-                  !liability.promo_projection.clears_before_promo &&
-                  liability.promo_end_date && (
-                    <div className="liability-card__payoff liability-card__payoff--warning">
-                      <AlertTriangle size={12} /> Promo ends {formatMonth(liability.promo_end_date)}
-                    </div>
-                  )}
-              </button>
-            )
-          })}
-        </div>
-      )}
+                    {linkedAccount?.simplefin_account_id && (
+                      <SyncStatusIcon account={linkedAccount} />
+                    )}
+                  </div>
+                  <div
+                    className={`liability-card__payoff ${neverPays ? 'liability-card__payoff--warning' : ''}`}
+                  >
+                    {liability.current_balance === 0 ? (
+                      'Paid off'
+                    ) : neverPays ? (
+                      <>
+                        <AlertTriangle size={12} />{' '}
+                        {liability.payoff_basis === 'observed'
+                          ? "Recent payments won't pay this off"
+                          : "Minimum payment won't pay this off"}
+                      </>
+                    ) : !liability.terms_complete ? (
+                      'Needs APR and minimum payment'
+                    ) : payoffDate ? (
+                      `Paid off ${formatMonth(payoffDate)}`
+                    ) : (
+                      'Payoff date unknown'
+                    )}
+                  </div>
+                  {liability.promo_projection &&
+                    !liability.promo_projection.clears_before_promo &&
+                    liability.promo_end_date && (
+                      <div className="liability-card__payoff liability-card__payoff--warning">
+                        <AlertTriangle size={12} /> Promo ends{' '}
+                        {formatMonth(liability.promo_end_date)}
+                      </div>
+                    )}
+                </button>
+              )
+            })}
+          </div>
+        )}
 
-      {activeModal?.kind === 'liability' && (
-        <LiabilitySettingsModal
-          budgetId={budgetId}
-          liability={editingLiability}
-          onClose={handleClose}
-        />
-      )}
-    </div>
+        {activeModal?.kind === 'liability' && (
+          <LiabilitySettingsModal
+            budgetId={budgetId}
+            liability={editingLiability}
+            onClose={handleClose}
+          />
+        )}
+      </div>
+    </>
   )
 }

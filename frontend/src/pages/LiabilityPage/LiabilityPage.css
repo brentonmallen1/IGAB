@@ -52,19 +52,6 @@
   outline-offset: 1px;
 }
 
-.liability-page__settings {
-  display: flex;
-  align-items: center;
-  padding: 4px;
-  border-radius: var(--border-radius-sm);
-  color: var(--text-muted);
-  transition: color var(--transition-fast);
-}
-
-.liability-page__settings:hover {
-  color: var(--text-primary);
-}
-
 .liability-page__link {
   font-size: var(--font-size-sm);
   color: var(--color-accent);

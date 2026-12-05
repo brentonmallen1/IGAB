@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { PAGE_HEADER_SLOT_ID, PageHeader } from './PageHeader'
 
 const isMobile = vi.hoisted(() => ({ value: false }))
-vi.mock('../../../hooks/useMediaQuery', () => ({
+vi.mock('../../hooks/useMediaQuery', () => ({
   useIsMobile: () => isMobile.value,
   useIsTouch: () => isMobile.value,
 }))
@@ -60,7 +60,7 @@ describe('PageHeader on a phone', () => {
     await waitFor(() => expect(slot.querySelector('h1')?.textContent).toBe('Checking'))
     expect(slot.querySelector('a')).toHaveAttribute('href', '/accounts')
     // Nothing else to say, so the page spends no band at all.
-    expect(screen.getByTestId('page').querySelector('.page-header')).toBeNull()
+    expect(screen.getByTestId('page').querySelector('[data-slot="page-header"]')).toBeNull()
   })
 
   it('keeps only the actions in the page band', async () => {
@@ -68,7 +68,7 @@ describe('PageHeader on a phone', () => {
     await waitFor(() =>
       expect(screen.getByTestId('slot').querySelector('h1')?.textContent).toBe('Accounts')
     )
-    const band = screen.getByTestId('page').querySelector('.page-header')
+    const band = screen.getByTestId('page').querySelector('[data-slot="page-header"]')
     expect(band).not.toBeNull()
     expect(band!.querySelector('h1')).toBeNull()
     expect(screen.getByRole('button', { name: 'Add' })).toBeInTheDocument()

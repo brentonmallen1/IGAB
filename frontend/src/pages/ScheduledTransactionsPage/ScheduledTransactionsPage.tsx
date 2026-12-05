@@ -1,4 +1,5 @@
-import { PageHeader } from '../../components/common/PageHeader/PageHeader'
+import { Plus } from 'lucide-react'
+import { Button, PageHeader } from '../../components/ui'
 import { useState } from 'react'
 import { useAppStore } from '../../stores/appStore'
 import {
@@ -46,46 +47,48 @@ export function ScheduledTransactionsPage() {
   }
 
   return (
-    <div className="sched-page page-fill">
+    <>
       <PageHeader
         title="Scheduled Transactions"
         actions={
-          <button className="sched-btn sched-btn--primary" onClick={() => setEditing('new')}>
-            + New
-          </button>
+          <Button variant="primary" onClick={() => setEditing('new')}>
+            <Plus aria-hidden />
+            New
+          </Button>
         }
       />
+      <div className="sched-page page-fill">
+        {editing && (
+          <ScheduledTransactionEditor
+            budgetId={budgetId}
+            existing={editing === 'new' ? null : editing}
+            onClose={() => setEditing(null)}
+          />
+        )}
 
-      {editing && (
-        <ScheduledTransactionEditor
-          budgetId={budgetId}
-          existing={editing === 'new' ? null : editing}
-          onClose={() => setEditing(null)}
-        />
-      )}
-
-      {scheduled.length === 0 ? (
-        <div className="sched-empty">
-          No scheduled transactions. Create one to auto-post recurring bills.
-        </div>
-      ) : (
-        <div className="sched-table surface scroll-fill">
-          <ScheduledTableHead />
-          {scheduled.map((s) => (
-            <ScheduledRow
-              key={s.id}
-              scheduled={s}
-              layout="table"
-              todayISO={todayISO}
-              names={{ payee: payeeName(s), account: accountName(s.account_id) }}
-              onEdit={() => setEditing(s)}
-              onEnter={() => enter.mutate(s.id)}
-              onSkip={() => skip.mutate(s.id)}
-              busy={enter.isPending || skip.isPending}
-            />
-          ))}
-        </div>
-      )}
-    </div>
+        {scheduled.length === 0 ? (
+          <div className="sched-empty">
+            No scheduled transactions. Create one to auto-post recurring bills.
+          </div>
+        ) : (
+          <div className="sched-table surface scroll-fill">
+            <ScheduledTableHead />
+            {scheduled.map((s) => (
+              <ScheduledRow
+                key={s.id}
+                scheduled={s}
+                layout="table"
+                todayISO={todayISO}
+                names={{ payee: payeeName(s), account: accountName(s.account_id) }}
+                onEdit={() => setEditing(s)}
+                onEnter={() => enter.mutate(s.id)}
+                onSkip={() => skip.mutate(s.id)}
+                busy={enter.isPending || skip.isPending}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+    </>
   )
 }

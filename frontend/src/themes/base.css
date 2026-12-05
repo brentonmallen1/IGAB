@@ -658,20 +658,16 @@ textarea:focus-visible {
 .move-money-popover__submit,
 .assign-dropdown__submit,
 .guide-checkup__run,
-.account-page__reconcile-btn,
 .login-card__submit,
 .import-btn,
 .budget-page__create-btn,
-.liabilities-page__add,
-.accounts-overview__add-btn,
 .budget-card__save-btn,
 .selector-btn,
 .tba-hero__assign-main,
 .toast-undo-button,
 /* solid accent dots and badges */
 .sidebar__update-badge,
-.more-sheet__update-badge,
-.accounts-overview__sync-badge {
+.more-sheet__update-badge {
   box-shadow: var(--glow-accent);
 }
 

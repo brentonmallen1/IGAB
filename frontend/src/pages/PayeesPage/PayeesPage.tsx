@@ -1,4 +1,4 @@
-import { PageHeader } from '../../components/common/PageHeader/PageHeader'
+import { Button, Input, PageHeader } from '../../components/ui'
 import { useRef, useState, useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ChevronDown, ChevronUp, GitMerge, Regex, Sparkles, Trash2 } from 'lucide-react'
@@ -369,481 +369,484 @@ export function PayeesPage() {
   const hiddenSelected = selectedCount - selectedInFiltered.length
 
   return (
-    <div className={`payees-page ${selectedCount > 0 ? 'payees-page--with-bar' : ''}`}>
-      <div className="payees-header surface surface--chrome">
-        <PageHeader
-          title="Payees"
-          className="payees-title-wrap"
-          meta={
-            !isLoading ? (
-              <span className="payees-count">
-                {totalPayees} payee{totalPayees !== 1 ? 's' : ''}
-                {search.trim() ? ` · ${filtered.length} shown` : ''}
-              </span>
-            ) : undefined
-          }
-        />
-        <div className="payees-actions">
-          <input
-            type="search"
-            enterKeyHint="search"
-            className="payees-search"
-            placeholder="Search…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          {unusedIds.length > 0 && (
-            <button
-              className="payees-btn"
-              onClick={() => selectAllPayees(unusedIds)}
-              title="Select the payees with no transactions, schedules, match pattern or samples"
+    <>
+      <PageHeader
+        title="Payees"
+        className="payees-header"
+        meta={
+          !isLoading ? (
+            <span className="payees-count">
+              {totalPayees} payee{totalPayees !== 1 ? 's' : ''}
+              {search.trim() ? ` · ${filtered.length} shown` : ''}
+            </span>
+          ) : undefined
+        }
+        actions={
+          <>
+            <Input
+              type="search"
+              enterKeyHint="search"
+              className="payees-search"
+              aria-label="Search payees"
+              placeholder="Search…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            {unusedIds.length > 0 && (
+              <Button
+                onClick={() => selectAllPayees(unusedIds)}
+                title="Select the payees with no transactions, schedules, match pattern or samples"
+              >
+                Select unused ({unusedIds.length})
+              </Button>
+            )}
+            <Button
+              variant="primary"
+              onClick={() => setShowCleanupModal(true)}
+              busy={fetchDuplicates.isPending}
+              title="Find similar payees that may be duplicates"
             >
-              Select unused ({unusedIds.length})
-            </button>
-          )}
-          <button
-            className="payees-btn payees-btn--primary"
-            onClick={() => setShowCleanupModal(true)}
-            disabled={fetchDuplicates.isPending}
-            title="Find similar payees that may be duplicates"
-          >
-            {fetchDuplicates.isPending ? 'Scanning…' : 'Cleanup'}
-          </button>
-        </div>
-      </div>
-
-      {showCleanupModal && (
-        <Dialog
-          title="Payee cleanup"
-          onClose={() => setShowCleanupModal(false)}
-          historyKey="payee-cleanup"
-          className="payees-wizard"
-          footer={
-            <div className="dialog-actions">
-              <div className="dialog-actions__end">
-                <button
-                  type="button"
-                  className="dialog-btn dialog-btn--secondary"
-                  onClick={() => setShowCleanupModal(false)}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  className="dialog-btn dialog-btn--primary"
-                  onClick={runCleanup}
-                  disabled={fetchDuplicates.isPending}
-                >
-                  {fetchDuplicates.isPending ? 'Scanning…' : 'Find duplicates'}
-                </button>
-              </div>
-            </div>
-          }
-        >
-          <div className="payees-wizard__body">
-            <p className="payees-wizard__label">Find similar payees to merge</p>
-            <p className="dialog-form__hint">
-              Names are compared with the bank's store numbers, reference codes and dates set aside,
-              so postings that differ only there read as one payee.
-            </p>
-            <p id="payees-sensitivity" className="payees-wizard__group-label">
-              Sensitivity
-            </p>
-            <div
-              className="payees-wizard__options"
-              role="group"
-              aria-labelledby="payees-sensitivity"
-            >
-              <button
-                type="button"
-                className={`payees-wizard__option ${sensitivity === 'strict' ? 'payees-wizard__option--selected' : ''}`}
-                aria-pressed={sensitivity === 'strict'}
-                onClick={() => setSensitivity('strict')}
-              >
-                <strong>Strict</strong> — Only very similar names
-              </button>
-              <button
-                type="button"
-                className={`payees-wizard__option ${sensitivity === 'balanced' ? 'payees-wizard__option--selected' : ''}`}
-                aria-pressed={sensitivity === 'balanced'}
-                onClick={() => setSensitivity('balanced')}
-              >
-                <strong>Balanced</strong> — Recommended
-              </button>
-              <button
-                type="button"
-                className={`payees-wizard__option ${sensitivity === 'loose' ? 'payees-wizard__option--selected' : ''}`}
-                aria-pressed={sensitivity === 'loose'}
-                onClick={() => setSensitivity('loose')}
-              >
-                <strong>Loose</strong> — More suggestions, some may be wrong
-              </button>
-            </div>
-          </div>
-        </Dialog>
-      )}
-
-      {showWizard && currentGroup && (
-        <Dialog
-          title={`Cleanup wizard — ${wizardIdx + 1} of ${wizardGroups.length}`}
-          onClose={() => setShowWizard(false)}
-          historyKey="payee-wizard"
-          className="payees-wizard"
-          footer={
-            <div className="dialog-actions">
-              <button
-                type="button"
-                className="dialog-btn dialog-btn--secondary"
-                onClick={prevWizard}
-                disabled={wizardIdx === 0}
-              >
-                Back
-              </button>
-              {wizardError && (
-                <span className="dialog-form__error" role="alert">
-                  {wizardError}
-                </span>
-              )}
-              <div className="dialog-actions__end">
-                <button
-                  type="button"
-                  className="dialog-btn dialog-btn--secondary"
-                  onClick={nextWizard}
-                >
-                  Skip
-                </button>
-                <button
-                  type="button"
-                  className="dialog-btn dialog-btn--primary"
-                  onClick={startWizardMerge}
-                  disabled={mergePayee.isPending || updatePayee.isPending}
-                >
-                  Merge {checkedPayees.length}…
-                </button>
-              </div>
-            </div>
-          }
-        >
-          <div className="payees-wizard__body">
-            <p className="payees-wizard__label">
-              These payees look similar: <strong>{currentGroup.label}</strong>
-            </p>
-            <p className="dialog-form__hint">
-              Uncheck any that don't belong, then merge the rest — you'll choose the surviving name
-              next.
-            </p>
-            <div className="payees-wizard__options scroll-list">
-              {currentGroup.payees.map((p) => {
-                const isChecked = wizardChecked.has(p.id)
-                const isPeeking = wizardPeekId === p.id
-                return (
-                  <div key={p.id} className="payees-wizard__candidate">
-                    <label
-                      className={`payees-wizard__option payees-wizard__option--check ${isChecked ? 'payees-wizard__option--selected' : ''}`}
-                    >
-                      <input
-                        type="checkbox"
-                        className="payees-checkbox"
-                        checked={isChecked}
-                        onChange={() => {
-                          setWizardError(null)
-                          setWizardChecked((prev) => {
-                            const next = new Set(prev)
-                            if (next.has(p.id)) next.delete(p.id)
-                            else next.add(p.id)
-                            return next
-                          })
-                        }}
-                      />
-                      <span>
-                        <strong>"{p.name}"</strong>
-                        {p.transaction_count !== undefined && (
-                          <span className="payees-wizard__option-count">
-                            ({p.transaction_count} txns)
-                          </span>
-                        )}
-                      </span>
-                      <button
-                        type="button"
-                        className={`payees-wizard__peek-btn ${isPeeking ? 'payees-wizard__peek-btn--open' : ''}`}
-                        onClick={(e) => {
-                          // Inside a <label>: without preventDefault the click
-                          // would also toggle the checkbox.
-                          e.preventDefault()
-                          setWizardPeekId(isPeeking ? null : p.id)
-                        }}
-                        title={isPeeking ? 'Hide transactions' : 'Show recent transactions'}
-                        aria-expanded={isPeeking}
-                      >
-                        {isPeeking ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-                      </button>
-                    </label>
-                    {isPeeking && budgetId && (
-                      <PayeeTransactionPeek budgetId={budgetId} payeeId={p.id} />
-                    )}
-                  </div>
-                )
-              })}
-            </div>
-          </div>
-        </Dialog>
-      )}
-
-      {showMergeModal && (
-        <PayeeMergeModal
-          payees={selectedPayees}
-          allPayees={payees}
-          onConfirm={executeMerge}
-          onCancel={() => setShowMergeModal(false)}
-          isPending={mergePayee.isPending || updatePayee.isPending}
-        />
-      )}
-
-      {wizardMergePayees && (
-        <PayeeMergeModal
-          payees={wizardMergePayees}
-          allPayees={payees}
-          onConfirm={executeWizardMerge}
-          onCancel={() => setWizardMergePayees(null)}
-          isPending={mergePayee.isPending || updatePayee.isPending}
-        />
-      )}
-
-      {isLoading ? (
-        <div className="payees-empty">Loading…</div>
-      ) : filtered.length === 0 ? (
-        <div className="payees-empty">No payees found.</div>
-      ) : (
-        <div className="payees-table surface">
-          <div className="payees-table__head">
-            <div className="payees-table__checkbox-cell">
-              <input
-                ref={headerCheckboxRef}
-                type="checkbox"
-                className="payees-checkbox"
-                checked={allFilteredSelected}
-                onChange={handleSelectAllFiltered}
-                aria-label="Select all visible payees"
-              />
-            </div>
-            {sortHeader('name', 'Name')}
-            {sortHeader('transactions', 'Transactions', true)}
-            {sortHeader('lastUsed', 'Last used', true)}
-            <span></span>
-          </div>
-          {filtered.map((p) => {
-            const isSelected = selectedPayeeIds.has(p.id)
-            const editing = editingId === p.id
-            // What a pattern here is meant to claim — the name as typed plus
-            // the recorded bank-name samples — and the payees it must not.
-            const editNames = editing
-              ? [editName.trim() || p.name, ...samplesFromLines(editMappings)]
-              : []
-            const editOthers = editing ? choosablePayees(payees).filter((x) => x.id !== p.id) : []
-            const editCandidates = editing
-              ? patternCandidates(patternSuggestion.candidates, suggestPayeeRegex(editNames))
-              : []
-            return (
-              <div
-                key={p.id}
-                className={`payees-table__row ${editingId === p.id ? 'payees-table__row--editing' : ''} ${isSelected ? 'payees-table__row--selected' : ''}`}
-              >
-                <div className="payees-table__checkbox-cell">
-                  <input
-                    type="checkbox"
-                    className="payees-checkbox"
-                    checked={isSelected}
-                    onChange={(e) =>
-                      togglePayeeSelection(
-                        p.id,
-                        (e.nativeEvent as MouseEvent).shiftKey,
-                        allOrderedIds
-                      )
-                    }
-                    aria-label={`Select ${p.name}`}
-                  />
+              Cleanup
+            </Button>
+          </>
+        }
+      />
+      <div className={`payees-page ${selectedCount > 0 ? 'payees-page--with-bar' : ''}`}>
+        {showCleanupModal && (
+          <Dialog
+            title="Payee cleanup"
+            onClose={() => setShowCleanupModal(false)}
+            historyKey="payee-cleanup"
+            className="payees-wizard"
+            footer={
+              <div className="dialog-actions">
+                <div className="dialog-actions__end">
+                  <button
+                    type="button"
+                    className="dialog-btn dialog-btn--secondary"
+                    onClick={() => setShowCleanupModal(false)}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    className="dialog-btn dialog-btn--primary"
+                    onClick={runCleanup}
+                    disabled={fetchDuplicates.isPending}
+                  >
+                    {fetchDuplicates.isPending ? 'Scanning…' : 'Find duplicates'}
+                  </button>
                 </div>
-                <span className="payees-table__name">
-                  {editingId === p.id ? (
-                    <div className="payees-edit-fields">
-                      <input
-                        className="payees-edit-input"
-                        value={editName}
-                        autoFocus
-                        onChange={(e) => {
-                          setEditName(e.target.value)
-                          setEditError(null)
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') void saveEdit(p.id)
-                          if (e.key === 'Escape') setEditingId(null)
-                        }}
-                        placeholder="Payee name"
-                      />
-                      <textarea
-                        className="payees-edit-input payees-edit-input--mappings"
-                        value={editMappings}
-                        rows={2}
-                        onChange={(e) => setEditMappings(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Escape') setEditingId(null)
-                        }}
-                        placeholder={
-                          'Match samples (optional), one per line:\nNORTHWIND PAYSERV PAYROLL 250915 …'
-                        }
-                        aria-label="Match samples, one per line"
-                      />
-                      <span className="payees-edit-hint">
-                        Bank names that should match this payee, one per line
-                      </span>
-                      <div className="payees-edit-pattern-row">
+              </div>
+            }
+          >
+            <div className="payees-wizard__body">
+              <p className="payees-wizard__label">Find similar payees to merge</p>
+              <p className="dialog-form__hint">
+                Names are compared with the bank's store numbers, reference codes and dates set
+                aside, so postings that differ only there read as one payee.
+              </p>
+              <p id="payees-sensitivity" className="payees-wizard__group-label">
+                Sensitivity
+              </p>
+              <div
+                className="payees-wizard__options"
+                role="group"
+                aria-labelledby="payees-sensitivity"
+              >
+                <button
+                  type="button"
+                  className={`payees-wizard__option ${sensitivity === 'strict' ? 'payees-wizard__option--selected' : ''}`}
+                  aria-pressed={sensitivity === 'strict'}
+                  onClick={() => setSensitivity('strict')}
+                >
+                  <strong>Strict</strong> — Only very similar names
+                </button>
+                <button
+                  type="button"
+                  className={`payees-wizard__option ${sensitivity === 'balanced' ? 'payees-wizard__option--selected' : ''}`}
+                  aria-pressed={sensitivity === 'balanced'}
+                  onClick={() => setSensitivity('balanced')}
+                >
+                  <strong>Balanced</strong> — Recommended
+                </button>
+                <button
+                  type="button"
+                  className={`payees-wizard__option ${sensitivity === 'loose' ? 'payees-wizard__option--selected' : ''}`}
+                  aria-pressed={sensitivity === 'loose'}
+                  onClick={() => setSensitivity('loose')}
+                >
+                  <strong>Loose</strong> — More suggestions, some may be wrong
+                </button>
+              </div>
+            </div>
+          </Dialog>
+        )}
+
+        {showWizard && currentGroup && (
+          <Dialog
+            title={`Cleanup wizard — ${wizardIdx + 1} of ${wizardGroups.length}`}
+            onClose={() => setShowWizard(false)}
+            historyKey="payee-wizard"
+            className="payees-wizard"
+            footer={
+              <div className="dialog-actions">
+                <button
+                  type="button"
+                  className="dialog-btn dialog-btn--secondary"
+                  onClick={prevWizard}
+                  disabled={wizardIdx === 0}
+                >
+                  Back
+                </button>
+                {wizardError && (
+                  <span className="dialog-form__error" role="alert">
+                    {wizardError}
+                  </span>
+                )}
+                <div className="dialog-actions__end">
+                  <button
+                    type="button"
+                    className="dialog-btn dialog-btn--secondary"
+                    onClick={nextWizard}
+                  >
+                    Skip
+                  </button>
+                  <button
+                    type="button"
+                    className="dialog-btn dialog-btn--primary"
+                    onClick={startWizardMerge}
+                    disabled={mergePayee.isPending || updatePayee.isPending}
+                  >
+                    Merge {checkedPayees.length}…
+                  </button>
+                </div>
+              </div>
+            }
+          >
+            <div className="payees-wizard__body">
+              <p className="payees-wizard__label">
+                These payees look similar: <strong>{currentGroup.label}</strong>
+              </p>
+              <p className="dialog-form__hint">
+                Uncheck any that don't belong, then merge the rest — you'll choose the surviving
+                name next.
+              </p>
+              <div className="payees-wizard__options scroll-list">
+                {currentGroup.payees.map((p) => {
+                  const isChecked = wizardChecked.has(p.id)
+                  const isPeeking = wizardPeekId === p.id
+                  return (
+                    <div key={p.id} className="payees-wizard__candidate">
+                      <label
+                        className={`payees-wizard__option payees-wizard__option--check ${isChecked ? 'payees-wizard__option--selected' : ''}`}
+                      >
                         <input
-                          className="payees-edit-input payees-edit-input--pattern"
-                          value={editPattern}
+                          type="checkbox"
+                          className="payees-checkbox"
+                          checked={isChecked}
+                          onChange={() => {
+                            setWizardError(null)
+                            setWizardChecked((prev) => {
+                              const next = new Set(prev)
+                              if (next.has(p.id)) next.delete(p.id)
+                              else next.add(p.id)
+                              return next
+                            })
+                          }}
+                        />
+                        <span>
+                          <strong>"{p.name}"</strong>
+                          {p.transaction_count !== undefined && (
+                            <span className="payees-wizard__option-count">
+                              ({p.transaction_count} txns)
+                            </span>
+                          )}
+                        </span>
+                        <button
+                          type="button"
+                          className={`payees-wizard__peek-btn ${isPeeking ? 'payees-wizard__peek-btn--open' : ''}`}
+                          onClick={(e) => {
+                            // Inside a <label>: without preventDefault the click
+                            // would also toggle the checkbox.
+                            e.preventDefault()
+                            setWizardPeekId(isPeeking ? null : p.id)
+                          }}
+                          title={isPeeking ? 'Hide transactions' : 'Show recent transactions'}
+                          aria-expanded={isPeeking}
+                        >
+                          {isPeeking ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                        </button>
+                      </label>
+                      {isPeeking && budgetId && (
+                        <PayeeTransactionPeek budgetId={budgetId} payeeId={p.id} />
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          </Dialog>
+        )}
+
+        {showMergeModal && (
+          <PayeeMergeModal
+            payees={selectedPayees}
+            allPayees={payees}
+            onConfirm={executeMerge}
+            onCancel={() => setShowMergeModal(false)}
+            isPending={mergePayee.isPending || updatePayee.isPending}
+          />
+        )}
+
+        {wizardMergePayees && (
+          <PayeeMergeModal
+            payees={wizardMergePayees}
+            allPayees={payees}
+            onConfirm={executeWizardMerge}
+            onCancel={() => setWizardMergePayees(null)}
+            isPending={mergePayee.isPending || updatePayee.isPending}
+          />
+        )}
+
+        {isLoading ? (
+          <div className="payees-empty">Loading…</div>
+        ) : filtered.length === 0 ? (
+          <div className="payees-empty">No payees found.</div>
+        ) : (
+          <div className="payees-table surface">
+            <div className="payees-table__head">
+              <div className="payees-table__checkbox-cell">
+                <input
+                  ref={headerCheckboxRef}
+                  type="checkbox"
+                  className="payees-checkbox"
+                  checked={allFilteredSelected}
+                  onChange={handleSelectAllFiltered}
+                  aria-label="Select all visible payees"
+                />
+              </div>
+              {sortHeader('name', 'Name')}
+              {sortHeader('transactions', 'Transactions', true)}
+              {sortHeader('lastUsed', 'Last used', true)}
+              <span></span>
+            </div>
+            {filtered.map((p) => {
+              const isSelected = selectedPayeeIds.has(p.id)
+              const editing = editingId === p.id
+              // What a pattern here is meant to claim — the name as typed plus
+              // the recorded bank-name samples — and the payees it must not.
+              const editNames = editing
+                ? [editName.trim() || p.name, ...samplesFromLines(editMappings)]
+                : []
+              const editOthers = editing ? choosablePayees(payees).filter((x) => x.id !== p.id) : []
+              const editCandidates = editing
+                ? patternCandidates(patternSuggestion.candidates, suggestPayeeRegex(editNames))
+                : []
+              return (
+                <div
+                  key={p.id}
+                  className={`payees-table__row ${editingId === p.id ? 'payees-table__row--editing' : ''} ${isSelected ? 'payees-table__row--selected' : ''}`}
+                >
+                  <div className="payees-table__checkbox-cell">
+                    <input
+                      type="checkbox"
+                      className="payees-checkbox"
+                      checked={isSelected}
+                      onChange={(e) =>
+                        togglePayeeSelection(
+                          p.id,
+                          (e.nativeEvent as MouseEvent).shiftKey,
+                          allOrderedIds
+                        )
+                      }
+                      aria-label={`Select ${p.name}`}
+                    />
+                  </div>
+                  <span className="payees-table__name">
+                    {editingId === p.id ? (
+                      <div className="payees-edit-fields">
+                        <input
+                          className="payees-edit-input"
+                          value={editName}
+                          autoFocus
                           onChange={(e) => {
-                            setEditPattern(e.target.value)
+                            setEditName(e.target.value)
                             setEditError(null)
                           }}
                           onKeyDown={(e) => {
                             if (e.key === 'Enter') void saveEdit(p.id)
                             if (e.key === 'Escape') setEditingId(null)
                           }}
-                          placeholder="Match pattern (optional regex): ^ACH DEPOSIT PAYROLL"
-                          spellCheck={false}
+                          placeholder="Payee name"
                         />
-                        {aiStatus.data?.available === true && (
+                        <textarea
+                          className="payees-edit-input payees-edit-input--mappings"
+                          value={editMappings}
+                          rows={2}
+                          onChange={(e) => setEditMappings(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Escape') setEditingId(null)
+                          }}
+                          placeholder={
+                            'Match samples (optional), one per line:\nNORTHWIND PAYSERV PAYROLL 250915 …'
+                          }
+                          aria-label="Match samples, one per line"
+                        />
+                        <span className="payees-edit-hint">
+                          Bank names that should match this payee, one per line
+                        </span>
+                        <div className="payees-edit-pattern-row">
+                          <input
+                            className="payees-edit-input payees-edit-input--pattern"
+                            value={editPattern}
+                            onChange={(e) => {
+                              setEditPattern(e.target.value)
+                              setEditError(null)
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') void saveEdit(p.id)
+                              if (e.key === 'Escape') setEditingId(null)
+                            }}
+                            placeholder="Match pattern (optional regex): ^ACH DEPOSIT PAYROLL"
+                            spellCheck={false}
+                          />
+                          {aiStatus.data?.available === true && (
+                            <button
+                              type="button"
+                              className="payees-btn payees-btn--sm payees-edit-ai-suggest"
+                              onClick={() => void patternSuggestion.suggest(editNames)}
+                              disabled={patternSuggestion.isPending}
+                              title="Ask the AI for patterns generalizing this payee's names"
+                            >
+                              <Sparkles size={12} aria-hidden />
+                              {patternSuggestion.isPending ? 'Asking…' : 'AI'}
+                            </button>
+                          )}
+                        </div>
+                        <span className="payees-edit-hint">
+                          Incoming names matching this regex map here, case-insensitive
+                        </span>
+                        <PatternCandidates
+                          candidates={editCandidates}
+                          value={editPattern.trim()}
+                          names={editNames}
+                          others={editOthers}
+                          onPick={setEditPattern}
+                        />
+                        <PatternMatchPreview pattern={editPattern.trim()} names={editNames} />
+                        {editError && (
+                          <span className="payees-edit-error" role="alert">
+                            {editError}
+                          </span>
+                        )}
+                        <div className="payees-edit-btns">
                           <button
-                            type="button"
-                            className="payees-btn payees-btn--sm payees-edit-ai-suggest"
-                            onClick={() => void patternSuggestion.suggest(editNames)}
-                            disabled={patternSuggestion.isPending}
-                            title="Ask the AI for patterns generalizing this payee's names"
+                            className="payees-btn payees-btn--sm payees-btn--primary"
+                            onClick={() => void saveEdit(p.id)}
+                            disabled={updatePayee.isPending}
                           >
-                            <Sparkles size={12} aria-hidden />
-                            {patternSuggestion.isPending ? 'Asking…' : 'AI'}
+                            {updatePayee.isPending ? 'Saving…' : 'Save'}
                           </button>
+                          <button
+                            className="payees-btn payees-btn--sm"
+                            onClick={() => setEditingId(null)}
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="payees-table__name-cell">
+                        <span
+                          className="payees-table__name-text"
+                          onDoubleClick={() =>
+                            startEdit(p.id, p.name, p.mapping_samples, p.match_pattern)
+                          }
+                          title="Double-click to rename"
+                        >
+                          {p.name}
+                        </span>
+                        {p.mapping_samples.length > 0 && (
+                          <span
+                            className="payees-table__mappings"
+                            title={`Match samples: ${p.mapping_samples.join(' · ')}`}
+                          >
+                            {p.mapping_samples.join(' · ')}
+                          </span>
+                        )}
+                        {p.match_pattern && (
+                          <span
+                            className="payees-table__pattern"
+                            title={`Match pattern: ${p.match_pattern}`}
+                          >
+                            <Regex size={11} aria-hidden />
+                            {p.match_pattern}
+                          </span>
                         )}
                       </div>
-                      <span className="payees-edit-hint">
-                        Incoming names matching this regex map here, case-insensitive
-                      </span>
-                      <PatternCandidates
-                        candidates={editCandidates}
-                        value={editPattern.trim()}
-                        names={editNames}
-                        others={editOthers}
-                        onPick={setEditPattern}
-                      />
-                      <PatternMatchPreview pattern={editPattern.trim()} names={editNames} />
-                      {editError && (
-                        <span className="payees-edit-error" role="alert">
-                          {editError}
-                        </span>
-                      )}
-                      <div className="payees-edit-btns">
-                        <button
-                          className="payees-btn payees-btn--sm payees-btn--primary"
-                          onClick={() => void saveEdit(p.id)}
-                          disabled={updatePayee.isPending}
-                        >
-                          {updatePayee.isPending ? 'Saving…' : 'Save'}
-                        </button>
+                    )}
+                  </span>
+                  <span className="payees-table__count">{p.transaction_count}</span>
+                  <span className="payees-table__count payees-table__last-used">
+                    {p.last_used ? formatDate(p.last_used) : 'Never'}
+                  </span>
+                  <span className="payees-table__actions">
+                    {editingId === p.id ? null : (
+                      <>
                         <button
                           className="payees-btn payees-btn--sm"
-                          onClick={() => setEditingId(null)}
+                          onClick={() =>
+                            startEdit(p.id, p.name, p.mapping_samples, p.match_pattern)
+                          }
                         >
-                          Cancel
+                          Edit
                         </button>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="payees-table__name-cell">
-                      <span
-                        className="payees-table__name-text"
-                        onDoubleClick={() =>
-                          startEdit(p.id, p.name, p.mapping_samples, p.match_pattern)
-                        }
-                        title="Double-click to rename"
-                      >
-                        {p.name}
-                      </span>
-                      {p.mapping_samples.length > 0 && (
-                        <span
-                          className="payees-table__mappings"
-                          title={`Match samples: ${p.mapping_samples.join(' · ')}`}
+                        <button
+                          className="payees-btn payees-btn--sm payees-btn--danger"
+                          onClick={() => void deletePayees([p])}
+                          disabled={bulkDeletePayees.isPending}
                         >
-                          {p.mapping_samples.join(' · ')}
-                        </span>
-                      )}
-                      {p.match_pattern && (
-                        <span
-                          className="payees-table__pattern"
-                          title={`Match pattern: ${p.match_pattern}`}
-                        >
-                          <Regex size={11} aria-hidden />
-                          {p.match_pattern}
-                        </span>
-                      )}
-                    </div>
-                  )}
-                </span>
-                <span className="payees-table__count">{p.transaction_count}</span>
-                <span className="payees-table__count payees-table__last-used">
-                  {p.last_used ? formatDate(p.last_used) : 'Never'}
-                </span>
-                <span className="payees-table__actions">
-                  {editingId === p.id ? null : (
-                    <>
-                      <button
-                        className="payees-btn payees-btn--sm"
-                        onClick={() => startEdit(p.id, p.name, p.mapping_samples, p.match_pattern)}
-                      >
-                        Edit
-                      </button>
-                      <button
-                        className="payees-btn payees-btn--sm payees-btn--danger"
-                        onClick={() => void deletePayees([p])}
-                        disabled={bulkDeletePayees.isPending}
-                      >
-                        Delete
-                      </button>
-                    </>
-                  )}
-                </span>
-              </div>
-            )
-          })}
-        </div>
-      )}
+                          Delete
+                        </button>
+                      </>
+                    )}
+                  </span>
+                </div>
+              )
+            })}
+          </div>
+        )}
 
-      {selectedCount > 0 && (
-        <FloatingSelectionBar
-          label={`${selectedCount} payee${selectedCount !== 1 ? 's' : ''} selected`}
-          sublabel={hiddenSelected > 0 ? `(${hiddenSelected} hidden by search)` : undefined}
-          onClose={clearPayeeSelection}
-        >
-          <FloatingSelectionBar.Button
-            onClick={() => setShowMergeModal(true)}
-            disabled={selectedCount < 2}
-            title={
-              selectedCount < 2
-                ? 'Select at least 2 payees to merge'
-                : `Merge ${selectedCount} payees`
-            }
+        {selectedCount > 0 && (
+          <FloatingSelectionBar
+            label={`${selectedCount} payee${selectedCount !== 1 ? 's' : ''} selected`}
+            sublabel={hiddenSelected > 0 ? `(${hiddenSelected} hidden by search)` : undefined}
+            onClose={clearPayeeSelection}
           >
-            <GitMerge size={14} />
-            Merge
-          </FloatingSelectionBar.Button>
-          <FloatingSelectionBar.Button
-            onClick={() => void deletePayees(selectedPayees)}
-            disabled={bulkDeletePayees.isPending}
-            title={`Delete ${selectedCount} payee${selectedCount !== 1 ? 's' : ''}`}
-          >
-            <Trash2 size={14} />
-            Delete
-          </FloatingSelectionBar.Button>
-        </FloatingSelectionBar>
-      )}
-    </div>
+            <FloatingSelectionBar.Button
+              onClick={() => setShowMergeModal(true)}
+              disabled={selectedCount < 2}
+              title={
+                selectedCount < 2
+                  ? 'Select at least 2 payees to merge'
+                  : `Merge ${selectedCount} payees`
+              }
+            >
+              <GitMerge size={14} />
+              Merge
+            </FloatingSelectionBar.Button>
+            <FloatingSelectionBar.Button
+              onClick={() => void deletePayees(selectedPayees)}
+              disabled={bulkDeletePayees.isPending}
+              title={`Delete ${selectedCount} payee${selectedCount !== 1 ? 's' : ''}`}
+            >
+              <Trash2 size={14} />
+              Delete
+            </FloatingSelectionBar.Button>
+          </FloatingSelectionBar>
+        )}
+      </div>
+    </>
   )
 }

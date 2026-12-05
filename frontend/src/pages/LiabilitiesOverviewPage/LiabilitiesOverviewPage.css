@@ -11,24 +11,6 @@
   color: var(--text-muted);
 }
 
-.liabilities-page__add {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--spacing-xs);
-  padding: 6px var(--spacing-md);
-  background: var(--color-accent);
-  border-radius: var(--border-radius-sm);
-  color: var(--text-inverse);
-  font-size: var(--font-size-sm);
-  font-weight: 500;
-  cursor: pointer;
-  transition: opacity var(--transition-fast);
-}
-
-.liabilities-page__add:hover {
-  opacity: 0.9;
-}
-
 .liabilities-page__empty {
   display: flex;
   flex-direction: column;

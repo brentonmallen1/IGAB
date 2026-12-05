@@ -27,7 +27,7 @@ import { useIsMobile } from '../../../hooks/useMediaQuery'
 import { UndoRedoButtons } from './UndoRedoButtons'
 import { IS_MAC } from '../../../keyboard/shortcuts'
 import { addMonths, currentMonthStart } from '../../../utils/dates'
-import { PAGE_HEADER_SLOT_ID } from '../../common/PageHeader/PageHeader'
+import { PAGE_HEADER_SLOT_ID } from '../../ui/PageHeader'
 import './Header.css'
 
 export function Header() {

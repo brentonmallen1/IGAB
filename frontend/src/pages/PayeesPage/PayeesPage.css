@@ -12,19 +12,11 @@
   padding-bottom: calc(var(--spacing-lg) * 2 + 72px);
 }
 
+/* Stays pinned while the table scrolls. */
 .payees-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--spacing-md);
-  flex-wrap: wrap;
-  /* Stays pinned while the table scrolls; negative margins stretch it over the
-     page padding so rows can't peek through above or beside it */
   position: sticky;
   top: 0;
   z-index: var(--z-sticky);
-  margin: calc(-1 * var(--payees-pad)) calc(-1 * var(--payees-pad)) 0;
-  padding: var(--payees-pad) var(--payees-pad) var(--spacing-md);
 }
 
 .payees-count {
@@ -33,19 +25,7 @@
   white-space: nowrap;
 }
 
-.payees-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-sm);
-}
-
 .payees-search {
-  padding: 6px 10px;
-  border: 1px solid var(--border-color);
-  border-radius: var(--border-radius-sm);
-  background: var(--input-bg);
-  color: var(--text-primary);
-  font-size: var(--font-size-sm);
   width: 200px;
 }
 
@@ -498,28 +478,11 @@
     min-height: 44px;
   }
 
-  /* The sticky header's own controls were desktop density (a 30px search,
-     28px buttons) while the rows under them had been raised to 44. */
-  .payees-search {
-    flex: 1;
-    min-width: 0;
-    width: auto;
-    min-height: var(--tap-min);
-  }
-
   /* Search on its own line, the buttons under it: three controls at tap
-     size do not fit across a phone, and the last one was cut off. */
-  .payees-actions {
+     size do not fit across a phone. */
+  .payees-search {
     flex: 1 1 100%;
-    flex-wrap: wrap;
-  }
-
-  .payees-actions .payees-search {
-    flex: 1 1 100%;
-  }
-
-  .payees-actions .payees-btn {
-    flex: 1 1 0;
+    width: auto;
   }
 
   .payees-btn {

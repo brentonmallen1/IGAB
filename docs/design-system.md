@@ -34,8 +34,8 @@ that stops a second one from growing back.
 |---|---|---|
 | Tokens | `src/themes/base.css`, one file per palette | Every colour, size and radius is a CSS custom property. Themes set them; nothing else invents one. |
 | Tailwind | `src/themes/tailwind.css` | Utilities bound to those tokens and nothing else: `bg-raised`, `text-fg-muted`, `p-md`, `rounded-sm`. The default palette is gone; `bg-red-500` does not exist. No preflight reset. |
-| Primitives | `src/components/ui` | Button, IconButton, Field, Input, Textarea, Select, Checkbox, Switch, SegmentedControl, Banner, Badge. Radix underneath for keyboard and ARIA; the look is ours. |
-| House components | `src/components/common` | Dialog, BottomSheet, SideDrawer, Tooltip, Combobox, ContextMenu, Surface, PageHeader. Kept as they are (see [Overlays](#overlays)). |
+| Primitives | `src/components/ui` | Button, IconButton, Field, Input, Textarea, Select, Checkbox, Switch, SegmentedControl, Banner, Badge, PageHeader. Radix underneath for keyboard and ARIA; the look is ours. |
+| House components | `src/components/common` | Dialog, BottomSheet, SideDrawer, Tooltip, Combobox, ContextMenu, Surface. Kept as they are (see [Overlays](#overlays)). |
 | Legacy CSS | `*.css` beside each component | Stays until its area migrates, then is deleted in that PR. |
 
 **Rules:**
@@ -231,30 +231,62 @@ you can press is a Button or a SegmentedControl option.
 ## Page anatomy
 
 ```
-┌─ page header (bg-chrome band) ─────────────────────────────────┐
-│ ‹ Accounts                                                     │
-│ Title (text-xl, semibold)   meta badges        [actions →]     │
+┌─ PageHeader (bg-chrome band, hairline under it) ───────────────┐
+│ ← Back                                                         │
+│ Title (text-xl, semibold)   meta              [actions →]      │
 │ subtitle (text-sm, fg-muted)                                   │
+│ body: the page at a glance (an account's balance equation)     │
 └────────────────────────────────────────────────────────────────┘
   Banner(s)                                          gap-md
   Section (Surface raised)                            gap-lg
   Section …
 ```
 
-- **Every page uses `PageHeader`.** Seven pages draw their own today
-  (Budget, Guide, Settings, Wishlist, Import, System, Budget selector); each
-  moves to it as it migrates.
-- **The title stands out:** `text-xl` semibold in a `bg-chrome` band with a
-  hairline under it, so the page's name is the first thing read. The one
-  headline figure (Ready to Assign, an account's balance) is `text-display`
-  and belongs to the page body, not the header.
-- **It fits the space it is given.** The header is a container. Below `@md`
-  (640px of its own width, which is what a half-width window leaves beside
-  the sidebar), the actions move to their own row and the title truncates
-  with its full text in a tooltip. The account header broke at half width
-  because its balance row could neither wrap nor shrink. Container queries
-  fix that where media queries could not.
-- On a phone the title moves into the app header (unchanged).
+- **PageHeader owns the band**, edge to edge. A page returns its
+  `<PageHeader>` first and its padded body after it, never the header inside
+  the body's padding:
+
+  ```tsx
+  return (
+    <>
+      <PageHeader title="Payees" actions={…} />
+      <div className="payees-page">…</div>
+    </>
+  )
+  ```
+
+  Pages used to paint the band themselves, or not: Payees had one, Accounts
+  didn't, and All transactions sat against the app bar with its title cut
+  off. `className` on PageHeader is placement only (Payees pins it with
+  `position: sticky`).
+- **The title stands out:** `text-xl` semibold in the band, so the page's
+  name is the first thing read. The one headline figure of a page is
+  `text-display` (Ready to Assign) or `text-xl` bold (an account's working
+  balance), never smaller than the title.
+- **`meta`** follows the title on its row: a count, status badges, a fold
+  control. **`body`** (children) is under the title row inside the band:
+  what the page is about at a glance. Notices are not body: they are Banners
+  under the header.
+- **Actions** are Buttons, `md`, at most one `primary` (the page's main
+  action). An icon-only tool is an `IconButton variant="secondary"` beside
+  them, so it reads as a button and not as decoration.
+- **It fits the space it is given.** The band is a container. At 640px of
+  its own width or more, the actions end the title row. Below that (a
+  half-width window beside the sidebar) they take the last row, after the
+  body, so the figures stay with the name; the title truncates with the full
+  name on hover. The account header broke at half width because its balance
+  row could neither wrap nor shrink; a window media query cannot see that the
+  sidebar took half the room.
+- On a phone the title and back chevron move into the app bar; the band
+  keeps only meta, subtitle, actions and body, and is not drawn when there
+  are none.
+- **Not on PageHeader, deliberately:**
+  - **Budget.** Its name is the month, in the app bar, and Ready to Assign
+    is the page's headline figure, not a header. The Ready to Assign card
+    wraps instead of overflowing.
+  - **Reports, Guide, Settings, Wishlist, Import, System, Budget selector**
+    draw their own headers today (Reports and Guide a tab bar). Each moves
+    to PageHeader when its area migrates.
 
 ## Overlays
 
@@ -288,7 +320,9 @@ A page joins that list in the PR that migrates it, so an old class such as
 
 1. Banners: every notice family moves to `Banner`.
 2. Page headers: `PageHeader` gets the band and the container query; the
-   Account and Budget headers adopt it.
+   ten pages on it move it out of their padding; the account register
+   adopts it; the Ready to Assign card and the app bar's search stop
+   overflowing a half-width window. **Done.**
 3. Buttons and filters: `dialog-btn` (250 uses) and `settings-btn` (83),
    then More filters, Sign out and the long tail.
 4. Settings: SettingsToggle onto `Switch`, settings inputs onto `Field`.

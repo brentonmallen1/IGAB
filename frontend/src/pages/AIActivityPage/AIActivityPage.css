@@ -1,7 +1,6 @@
 .ai-activity {
   width: 100%;
   max-width: 860px;
-  margin: 0 auto;
   padding: var(--spacing-lg);
   display: flex;
   flex-direction: column;

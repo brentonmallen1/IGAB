@@ -6,28 +6,6 @@
   max-width: 960px;
 }
 
-.asset-page__settings {
-  display: flex;
-  align-items: center;
-  color: var(--text-muted);
-  padding: 4px;
-  border-radius: var(--border-radius-sm);
-}
-
-.asset-page__settings:hover {
-  color: var(--text-primary);
-  background: var(--bg-hover);
-}
-
-.asset-page__action {
-  padding: 6px var(--spacing-md);
-  border-radius: var(--border-radius-sm);
-  background: var(--color-accent);
-  color: var(--bg-primary);
-  font-weight: 600;
-  font-size: var(--font-size-sm);
-}
-
 .asset-page__asof--stale {
   color: var(--color-warning);
 }

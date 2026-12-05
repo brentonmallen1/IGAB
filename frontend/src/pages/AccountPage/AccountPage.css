@@ -5,58 +5,7 @@
   overflow: hidden;
 }
 
-/* ---------- Header ---------- */
-.account-page__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--spacing-lg);
-  /* Tightened deliberately: every row this band occupies is a row of the
-     register it sits above, and the header is read once per visit while the
-     register is read continuously. Vertical padding is the smaller of the
-     two — the side gutter still matches the page. */
-  padding: var(--spacing-sm) var(--spacing-lg);
-  flex-shrink: 0;
-}
-
-/* Identity and balance on ONE line, wrapping only when the balance opens.
-   The column this used to be is what made folding worth so little: the name,
-   the fold control and the equation each took a row of their own, so folding
-   away the equation left two rows standing. */
-.account-page__header-left {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--spacing-xs) var(--spacing-lg);
-  flex: 1;
-  min-width: 0;
-}
-
-.account-page__identity {
-  min-width: 0;
-}
-
-/* The account name keeps its display size on a desktop; on a phone it is in
-   the app header, and this band holds only the pills. */
-.account-page__name-header .page-header__title {
-  font-size: var(--font-size-display);
-  font-weight: 700;
-  line-height: 1.1;
-}
-
-/* The back link is `flex: 1 1 100%` in PageHeader, so on a desktop it takes a
-   whole ~44px row above the title — folded or not, on every visit. Scoped to
-   this page's own class so the other twelve PageHeader callers are untouched,
-   and desktop-only because on a phone the chevron is portalled into the app
-   header and owes the tap floor. */
-@media (min-width: 769px) {
-  .account-page__name-header .page-header__back {
-    flex: 0 0 auto;
-    order: -1;
-    min-height: 0;
-    padding-block: 0;
-  }
-}
+/* ---------- Header (AccountHeader, in the shared PageHeader) ---------- */
 
 /* Folded, the working balance sits inline beside the name — the one figure you
    navigate by, kept when everything else folds away. */
@@ -65,39 +14,6 @@
   align-items: baseline;
   gap: var(--spacing-sm);
   min-width: 0;
-}
-
-/* The fold control. It does not move: last thing on the header's top row in
-   both states — after the balance when folded, after the pills when open.
-   It used to lead the figures, which put it on row one folded and row two
-   open, and a control that changes rows when you press it reads as a glitch
-   however correct it is. Nothing pins it there: the equation below is
-   `flex: 1 1 100%`, so it takes a line of its own and leaves whatever precedes
-   it up top. An `auto` margin here did the same job on a desktop and cost the
-   phone its single row, by absorbing the free space and wrapping the actions.
-   A real button, so the fold is reachable by keyboard. */
-.account-page__header-toggle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 2px;
-  border: none;
-  border-radius: var(--border-radius-sm);
-  background: none;
-  color: var(--color-accent);
-  cursor: pointer;
-  flex-shrink: 0;
-}
-
-.account-page__header-toggle:hover {
-  color: var(--text-primary);
-  background-color: var(--bg-hover);
-}
-
-.account-page__header-toggle:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
-  border-radius: 4px;
 }
 
 .account-page__balance-headline .account-page__balance-value {
@@ -142,13 +58,13 @@
   gap: var(--spacing-sm);
 }
 
-/* Balance equation row. Open it takes a full line of its own, which is what
-   leaves the fold control up on the top row beside the pills. */
+/* The balance equation, under the header's title row. It wraps rather than
+   pushing the header wider than a half-width window. */
 .account-page__balances {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--spacing-md);
-  flex: 1 1 100%;
+  gap: var(--spacing-xs) var(--spacing-md);
 }
 
 /* Folded is a state at every width, not a phone special case.
@@ -250,61 +166,6 @@
   font-weight: 300;
   color: var(--text-muted);
   padding: 0 var(--spacing-xs);
-}
-
-/* Right: Actions (vertically centered via parent align-items) */
-.account-page__actions {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-sm);
-}
-
-.account-page__action-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 6px;
-  border: 1px solid var(--border-color);
-  border-radius: var(--border-radius-sm);
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-}
-
-.account-page__action-btn:hover {
-  color: var(--text-primary);
-  border-color: var(--text-secondary);
-}
-
-.account-page__action-btn--sync {
-  padding: 6px 12px;
-  font-size: var(--font-size-sm);
-  gap: var(--spacing-xs);
-}
-
-.account-page__action-btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.account-page__reconcile-btn {
-  padding: 6px 16px;
-  border: 1px solid var(--color-accent);
-  border-radius: var(--border-radius-sm);
-  background: var(--color-accent);
-  color: var(--bg-primary);
-  font-size: var(--font-size-sm);
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.account-page__reconcile-btn:hover {
-  opacity: 0.9;
-}
-
-.account-page__reconcile-btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
 }
 
 .account-page__body {

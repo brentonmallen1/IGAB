@@ -1,5 +1,5 @@
 import { today } from '../../utils/dates'
-import { PageHeader } from '../../components/common/PageHeader/PageHeader'
+import { Button, IconButton, PageHeader } from '../../components/ui'
 import { parseAmountInput } from '../../utils/money'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
@@ -231,154 +231,150 @@ export function LiabilityPage() {
       : null
 
   return (
-    <div className="liability-page">
+    <>
       <PageHeader
         title={liability.name}
         back
-        className="liability-page__header"
         meta={
           <>
             <Pill caps>{liabilityTypeLabel(liability.liability_type, accountTypes)}</Pill>
             <Pill caps tone="outline">
               {liability.mode === 'managed' ? 'Managed' : 'Unmanaged'}
             </Pill>
-            <button
-              className="liability-page__settings"
+            <IconButton
+              label="Liability settings"
+              icon={<Settings />}
+              size="sm"
               onClick={() => openModal('liability', liability.id)}
-              aria-label="Liability settings"
-              title="Liability settings"
-            >
-              <Settings size={14} />
-            </button>
+            />
           </>
         }
         actions={
           <>
             {liability.mode === 'managed' && liability.linked_account_id && (
-              <Link
-                className="liability-page__action"
-                to={`/accounts/${liability.linked_account_id}`}
-              >
-                <List size={14} aria-hidden />
-                View account register
-              </Link>
+              <Button asChild>
+                <Link to={`/accounts/${liability.linked_account_id}`}>
+                  <List aria-hidden />
+                  View account register
+                </Link>
+              </Button>
             )}
             {liability.mode === 'unmanaged' && (
-              <button className="liability-page__action" onClick={() => setShowBalanceForm(true)}>
-                Update balance
-              </button>
+              <Button onClick={() => setShowBalanceForm(true)}>Update balance</Button>
             )}
           </>
         }
       />
-
-      <div className="liability-page__pill-row">
-        <PayoffPill liability={liability} />
-      </div>
-
-      {liability.balance_source === 'empty' && (
-        <div className="liability-page__hint liability-page__hint--warning">
-          <span>
-            This account has no transactions yet, so there is nothing to read a balance from — the
-            zero above is "not answered", not "paid off". Enter what you owe and it becomes the
-            account's opening balance.
-          </span>
-          <button
-            className="liability-page__action"
-            onClick={() => setShowOpeningForm(true)}
-            disabled={createTransaction.isPending}
-          >
-            Enter the current balance
-          </button>
+      <div className="liability-page">
+        <div className="liability-page__pill-row">
+          <PayoffPill liability={liability} />
         </div>
-      )}
 
-      {liability.balance_source === 'manual_fallback' && (
-        <div className="liability-page__hint liability-page__hint--warning">
-          <span>
-            The linked account's register is empty, so the balance shown is your last manual entry.
-            Add an opening balance so payments and payoff dates track from real transactions.
-          </span>
-          <button
-            className="liability-page__action"
-            onClick={handleSeedOpeningBalance}
-            disabled={createTransaction.isPending}
-          >
-            {createTransaction.isPending
-              ? 'Adding…'
-              : `Add ${formatMoney(-liability.current_balance)} opening balance`}
-          </button>
-        </div>
-      )}
-
-      {liability.balance_source === 'inverted' && (
-        <div className="liability-page__hint liability-page__hint--warning">
-          <span>
-            This account's register says it <strong>holds</strong>{' '}
-            {formatMoney(liability.current_balance)}, but its bank says it owes money. Both cannot
-            be true, so no balance is claimed above. This usually means the rows arrived with their
-            signs reversed — a bank that reports debts as positive numbers. Sync the account again
-            to pick up the corrected signs, then reconcile it.
-          </span>
-        </div>
-      )}
-
-      {liability.promo_projection &&
-        liability.promo_end_date &&
-        (liability.promo_projection.clears_before_promo ? (
-          <div className="liability-page__hint liability-page__hint--success">
+        {liability.balance_source === 'empty' && (
+          <div className="liability-page__hint liability-page__hint--warning">
             <span>
-              On pace to clear this before the promo ends ({formatMonth(liability.promo_end_date)})
-              {liability.promo_deferred_interest ? ' — no deferred interest' : ''}.
+              This account has no transactions yet, so there is nothing to read a balance from — the
+              zero above is "not answered", not "paid off". Enter what you owe and it becomes the
+              account's opening balance.
+            </span>
+            <button
+              className="liability-page__action"
+              onClick={() => setShowOpeningForm(true)}
+              disabled={createTransaction.isPending}
+            >
+              Enter the current balance
+            </button>
+          </div>
+        )}
+
+        {liability.balance_source === 'manual_fallback' && (
+          <div className="liability-page__hint liability-page__hint--warning">
+            <span>
+              The linked account's register is empty, so the balance shown is your last manual
+              entry. Add an opening balance so payments and payoff dates track from real
+              transactions.
+            </span>
+            <button
+              className="liability-page__action"
+              onClick={handleSeedOpeningBalance}
+              disabled={createTransaction.isPending}
+            >
+              {createTransaction.isPending
+                ? 'Adding…'
+                : `Add ${formatMoney(-liability.current_balance)} opening balance`}
+            </button>
+          </div>
+        )}
+
+        {liability.balance_source === 'inverted' && (
+          <div className="liability-page__hint liability-page__hint--warning">
+            <span>
+              This account's register says it <strong>holds</strong>{' '}
+              {formatMoney(liability.current_balance)}, but its bank says it owes money. Both cannot
+              be true, so no balance is claimed above. This usually means the rows arrived with
+              their signs reversed — a bank that reports debts as positive numbers. Sync the account
+              again to pick up the corrected signs, then reconcile it.
+            </span>
+          </div>
+        )}
+
+        {liability.promo_projection &&
+          liability.promo_end_date &&
+          (liability.promo_projection.clears_before_promo ? (
+            <div className="liability-page__hint liability-page__hint--success">
+              <span>
+                On pace to clear this before the promo ends ({formatMonth(liability.promo_end_date)}
+                ){liability.promo_deferred_interest ? ' — no deferred interest' : ''}.
+              </span>
+            </div>
+          ) : (
+            <div className="liability-page__hint liability-page__hint--warning">
+              <span>
+                Promo ends {formatMonth(liability.promo_end_date)}. At your current pace, about{' '}
+                {formatMoney(
+                  Number(
+                    liability.promo_projection.balance_at_promo_end_live ??
+                      liability.promo_projection.balance_at_promo_end_minimum
+                  )
+                )}{' '}
+                would remain
+                {liability.promo_projection.deferred_interest_estimate !== null
+                  ? ` and ~${formatMoney(liability.promo_projection.deferred_interest_estimate)} of deferred interest could be charged retroactively`
+                  : ` and the ${formatRate(Number(liability.interest_rate))} rate starts`}
+                .
+              </span>
+            </div>
+          ))}
+
+        {liability.implied_never_pays_off === true ? (
+          <div className="liability-page__hint liability-page__hint--warning">
+            <span>
+              The {formatMoney(Number(liability.minimum_payment))} minimum payment couldn't have
+              amortized the original {formatMoney(Number(liability.original_principal ?? 0))} loan
+              at {formatRate(Number(liability.interest_rate))} — if your real payment includes
+              escrow or insurance, enter just the principal + interest portion for accurate
+              projections.
             </span>
           </div>
         ) : (
-          <div className="liability-page__hint liability-page__hint--warning">
-            <span>
-              Promo ends {formatMonth(liability.promo_end_date)}. At your current pace, about{' '}
-              {formatMoney(
-                Number(
-                  liability.promo_projection.balance_at_promo_end_live ??
-                    liability.promo_projection.balance_at_promo_end_minimum
-                )
-              )}{' '}
-              would remain
-              {liability.promo_projection.deferred_interest_estimate !== null
-                ? ` and ~${formatMoney(liability.promo_projection.deferred_interest_estimate)} of deferred interest could be charged retroactively`
-                : ` and the ${formatRate(Number(liability.interest_rate))} rate starts`}
-              .
-            </span>
-          </div>
-        ))}
+          liability.terms_disagree &&
+          liability.level_payment !== null && (
+            // The same check the Liabilities report flags a row with
+            // (`amortization.terms_check`), said with its figures.
+            <div className="liability-page__hint liability-page__hint--warning">
+              <span>
+                Terms disagree: {formatMoney(Number(liability.original_principal ?? 0))} at{' '}
+                {formatRate(Number(liability.interest_rate))} over {liability.term_months} months
+                comes to {formatMoney(liability.level_payment)} a month, but the minimum payment is{' '}
+                {formatMoney(Number(liability.minimum_payment))}. If that includes escrow or
+                insurance, enter just the principal + interest portion for accurate projections.
+              </span>
+            </div>
+          )
+        )}
 
-      {liability.implied_never_pays_off === true ? (
-        <div className="liability-page__hint liability-page__hint--warning">
-          <span>
-            The {formatMoney(Number(liability.minimum_payment))} minimum payment couldn't have
-            amortized the original {formatMoney(Number(liability.original_principal ?? 0))} loan at{' '}
-            {formatRate(Number(liability.interest_rate))} — if your real payment includes escrow or
-            insurance, enter just the principal + interest portion for accurate projections.
-          </span>
-        </div>
-      ) : (
-        liability.terms_disagree &&
-        liability.level_payment !== null && (
-          // The same check the Liabilities report flags a row with
-          // (`amortization.terms_check`), said with its figures.
-          <div className="liability-page__hint liability-page__hint--warning">
-            <span>
-              Terms disagree: {formatMoney(Number(liability.original_principal ?? 0))} at{' '}
-              {formatRate(Number(liability.interest_rate))} over {liability.term_months} months
-              comes to {formatMoney(liability.level_payment)} a month, but the minimum payment is{' '}
-              {formatMoney(Number(liability.minimum_payment))}. If that includes escrow or
-              insurance, enter just the principal + interest portion for accurate projections.
-            </span>
-          </div>
-        )
-      )}
-
-      <MetricRow>
-        {/* The estimate rides as a SUB-line, never folded into the value.
+        <MetricRow>
+          {/* The estimate rides as a SUB-line, never folded into the value.
             A loan imported from YNAB reads one month of interest low,
             because the source derives the current month's charge from the
             terms and only writes a register row at reconcile time. Adding
@@ -391,392 +387,399 @@ export function LiabilityPage() {
             balance already, and the line says which part is the app's
             projection rather than the lender's own row. The server never
             serves both at once — a projection suppresses the estimate. */}
-        <MetricCard
-          variant="raised"
-          label="Current Balance"
-          value={formatMoney(liability.current_balance)}
-          sub={
-            liability.projected_interest_this_month !== null
-              ? `includes ${formatMoney(liability.projected_interest_this_month)} projected interest this month — replaced when the lender posts its own`
-              : liability.estimated_interest_this_month !== null
-                ? `+${formatMoney(liability.estimated_interest_this_month)} interest this month (estimated, not yet posted)`
-                : undefined
-          }
-          accent
-        />
-        {/* 0% is a real rate here — promo cards have one — so an unset rate
-            has to read differently from zero, not as Number(null). */}
-        <MetricCard
-          variant="raised"
-          label="Interest Rate"
-          value={liability.interest_rate === null ? 'Not set' : formatRate(liability.interest_rate)}
-          sub={liability.interest_rate === null ? 'Add it for a payoff date' : undefined}
-        />
-        <MetricCard
-          variant="raised"
-          label="Interest Remaining"
-          value={!amortization ? '…' : formatMoneyOrDash(outlook.interest)}
-          sub={outlook.interestNote}
-        />
-        <MetricCard
-          variant="raised"
-          label="Time to pay off"
-          value={outlook.months === null ? '—' : formatMonthSpan(outlook.months)}
-          sub={outlook.monthsNote}
-        />
-        {/* Its own card, beside the payoff span rather than inside it: the two
-            were easy to read as one thing — "how long is left" answered by a
-            promo date that ends the RATE, not the debt. */}
-        {liability.promo_end_date && liability.promo_projection && (
           <MetricCard
             variant="raised"
-            label={liability.promo_deferred_interest ? 'Promo ends (deferred)' : 'Promo ends'}
-            value={formatMonth(liability.promo_end_date)}
+            label="Current Balance"
+            value={formatMoney(liability.current_balance)}
             sub={
-              liability.promo_projection.months_until_promo_end === null
-                ? 'The promotional rate has ended'
-                : `in ${formatMonthSpan(liability.promo_projection.months_until_promo_end)} — the rate changes, the debt does not end`
+              liability.projected_interest_this_month !== null
+                ? `includes ${formatMoney(liability.projected_interest_this_month)} projected interest this month — replaced when the lender posts its own`
+                : liability.estimated_interest_this_month !== null
+                  ? `+${formatMoney(liability.estimated_interest_this_month)} interest this month (estimated, not yet posted)`
+                  : undefined
             }
-            warning={
-              !liability.promo_projection.clears_before_promo &&
-              (liability.promo_projection.months_until_promo_end ?? 0) > 0
-            }
+            accent
           />
-        )}
-      </MetricRow>
+          {/* 0% is a real rate here — promo cards have one — so an unset rate
+            has to read differently from zero, not as Number(null). */}
+          <MetricCard
+            variant="raised"
+            label="Interest Rate"
+            value={
+              liability.interest_rate === null ? 'Not set' : formatRate(liability.interest_rate)
+            }
+            sub={liability.interest_rate === null ? 'Add it for a payoff date' : undefined}
+          />
+          <MetricCard
+            variant="raised"
+            label="Interest Remaining"
+            value={!amortization ? '…' : formatMoneyOrDash(outlook.interest)}
+            sub={outlook.interestNote}
+          />
+          <MetricCard
+            variant="raised"
+            label="Time to pay off"
+            value={outlook.months === null ? '—' : formatMonthSpan(outlook.months)}
+            sub={outlook.monthsNote}
+          />
+          {/* Its own card, beside the payoff span rather than inside it: the two
+            were easy to read as one thing — "how long is left" answered by a
+            promo date that ends the RATE, not the debt. */}
+          {liability.promo_end_date && liability.promo_projection && (
+            <MetricCard
+              variant="raised"
+              label={liability.promo_deferred_interest ? 'Promo ends (deferred)' : 'Promo ends'}
+              value={formatMonth(liability.promo_end_date)}
+              sub={
+                liability.promo_projection.months_until_promo_end === null
+                  ? 'The promotional rate has ended'
+                  : `in ${formatMonthSpan(liability.promo_projection.months_until_promo_end)} — the rate changes, the debt does not end`
+              }
+              warning={
+                !liability.promo_projection.clears_before_promo &&
+                (liability.promo_projection.months_until_promo_end ?? 0) > 0
+              }
+            />
+          )}
+        </MetricRow>
 
-      {liability.origination_date !== null &&
-        liability.original_principal !== null &&
-        liability.original_principal > 0 && (
-          <div className="liability-page__progress">
-            <div className="liability-page__progress-labels">
-              <span>
-                Originated {formatMonth(liability.origination_date)}
-                {(liability.term_months ?? liability.implied_term_months) !== null
-                  ? ` · ~${Math.round(
-                      (liability.term_months ?? liability.implied_term_months)! / 12
-                    )}-year loan`
-                  : ''}
-              </span>
-              <span>
-                {formatMoney(Math.max(0, liability.original_principal - liability.current_balance))}{' '}
-                of {formatMoney(liability.original_principal)} paid down
-              </span>
+        {liability.origination_date !== null &&
+          liability.original_principal !== null &&
+          liability.original_principal > 0 && (
+            <div className="liability-page__progress">
+              <div className="liability-page__progress-labels">
+                <span>
+                  Originated {formatMonth(liability.origination_date)}
+                  {(liability.term_months ?? liability.implied_term_months) !== null
+                    ? ` · ~${Math.round(
+                        (liability.term_months ?? liability.implied_term_months)! / 12
+                      )}-year loan`
+                    : ''}
+                </span>
+                <span>
+                  {formatMoney(
+                    Math.max(0, liability.original_principal - liability.current_balance)
+                  )}{' '}
+                  of {formatMoney(liability.original_principal)} paid down
+                </span>
+              </div>
+              <div className="liability-page__progress-track">
+                <div
+                  className="liability-page__progress-fill"
+                  style={{
+                    width: `${Math.min(
+                      100,
+                      Math.max(
+                        0,
+                        (1 - liability.current_balance / liability.original_principal) * 100
+                      )
+                    )}%`,
+                  }}
+                />
+              </div>
             </div>
-            <div className="liability-page__progress-track">
-              <div
-                className="liability-page__progress-fill"
-                style={{
-                  width: `${Math.min(
-                    100,
-                    Math.max(
-                      0,
-                      (1 - liability.current_balance / liability.original_principal) * 100
-                    )
-                  )}%`,
-                }}
-              />
-            </div>
+          )}
+
+        {liability.mode === 'unmanaged' && !linkedCategory && (
+          <div className="liability-page__hint">
+            {showLinkPicker ? (
+              <div className="liability-page__link-picker">
+                <span>Track payments from:</span>
+                <Combobox
+                  value={null}
+                  options={linkableCategories.map((c) => ({ id: c.id, label: c.name }))}
+                  onChange={handleLinkCategory}
+                  placeholder="Choose a category…"
+                  autoFocus
+                  aria-label="Category to track payments from"
+                />
+                <button
+                  className="liability-page__hint-dismiss"
+                  onClick={() => setShowLinkPicker(false)}
+                >
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <>
+                <span>
+                  Link a budget category to track real payments — its spending becomes this
+                  liability's payment history.
+                </span>
+                <button className="liability-page__action" onClick={() => setShowLinkPicker(true)}>
+                  Link a category
+                </button>
+              </>
+            )}
+          </div>
+        )}
+        {linkedCategory && (
+          <div className="liability-page__hint liability-page__hint--linked">
+            <span>
+              Payments tracked from <strong>{linkedCategory.name}</strong>
+            </span>
+            <button className="liability-page__hint-dismiss" onClick={handleUnlinkCategory}>
+              Unlink
+            </button>
           </div>
         )}
 
-      {liability.mode === 'unmanaged' && !linkedCategory && (
-        <div className="liability-page__hint">
-          {showLinkPicker ? (
-            <div className="liability-page__link-picker">
-              <span>Track payments from:</span>
-              <Combobox
-                value={null}
-                options={linkableCategories.map((c) => ({ id: c.id, label: c.name }))}
-                onChange={handleLinkCategory}
-                placeholder="Choose a category…"
-                autoFocus
-                aria-label="Category to track payments from"
-              />
-              <button
-                className="liability-page__hint-dismiss"
-                onClick={() => setShowLinkPicker(false)}
-              >
-                Cancel
-              </button>
-            </div>
-          ) : (
-            <>
-              <span>
-                Link a budget category to track real payments — its spending becomes this
-                liability's payment history.
-              </span>
-              <button className="liability-page__action" onClick={() => setShowLinkPicker(true)}>
-                Link a category
-              </button>
-            </>
-          )}
-        </div>
-      )}
-      {linkedCategory && (
-        <div className="liability-page__hint liability-page__hint--linked">
-          <span>
-            Payments tracked from <strong>{linkedCategory.name}</strong>
-          </span>
-          <button className="liability-page__hint-dismiss" onClick={handleUnlinkCategory}>
-            Unlink
-          </button>
-        </div>
-      )}
-
-      {/* What this debt is secured against. With a link, equity in one line
+        {/* What this debt is secured against. With a link, equity in one line
           and a way through to the asset; without one, the affordance that
           creates it — the value lives on the asset, stated and dated, never
           typed straight into a liability field. */}
-      {securedAsset ? (
-        <div className="liability-page__hint liability-page__hint--linked">
-          <span>
-            Secured by{' '}
-            <Link to={`/assets/${securedAsset.id}`} className="liability-page__link">
-              {securedAsset.name}
-            </Link>
-            {securedAsset.current_value !== null && (
-              <>
-                {' '}
-                — worth {formatMoney(securedAsset.current_value)}
-                {assetEquity !== null && <>, {formatMoney(assetEquity)} equity across its debts</>}
-              </>
-            )}
-          </span>
-          <button
-            className="liability-page__hint-dismiss"
-            onClick={() => linkAsset.mutate({ liabilityId: liability!.id, assetId: null })}
-          >
-            Unlink
-          </button>
-        </div>
-      ) : (
-        <div className="liability-page__hint">
-          {showAssetPicker ? (
-            <div className="liability-page__link-picker">
-              <span>What is this securing?</span>
-              <Combobox
-                value={null}
-                options={assets.map((a) => ({ id: a.id, label: a.name }))}
-                onChange={handleLinkAsset}
-                placeholder={assets.length ? 'Choose an asset…' : 'No assets tracked yet'}
-                autoFocus
-                aria-label="Asset this debt is secured against"
-              />
-              <Link to="/assets" className="liability-page__link">
-                Track a new one
+        {securedAsset ? (
+          <div className="liability-page__hint liability-page__hint--linked">
+            <span>
+              Secured by{' '}
+              <Link to={`/assets/${securedAsset.id}`} className="liability-page__link">
+                {securedAsset.name}
               </Link>
-              <button
-                className="liability-page__hint-dismiss"
-                onClick={() => setShowAssetPicker(false)}
-              >
-                Cancel
-              </button>
-            </div>
-          ) : (
-            <>
-              <span>
-                Securing an asset — a home, a vehicle? Link it and this page shows the equity
-                between its value and what is owed.
-              </span>
-              <button className="liability-page__action" onClick={() => setShowAssetPicker(true)}>
-                What is this securing?
-              </button>
-            </>
-          )}
-        </div>
-      )}
-
-      {/* What the bill is actually made of. Renders nothing without a
-          composition on file or a disagreement to report, so a car loan
-          never sees it. */}
-      <PaymentBreakdown
-        liability={liability}
-        assetValue={securedAsset?.current_value ?? null}
-        equity={assetEquity}
-        formatMoney={formatMoney}
-      />
-
-      <Surface
-        as="section"
-        className="liability-page__section"
-        header={
-          <div className="liability-page__section-header">
-            <h2>Paydown</h2>
-            <div className="liability-page__chart-controls">
-              <div className="liability-page__toggle">
+              {securedAsset.current_value !== null && (
+                <>
+                  {' '}
+                  — worth {formatMoney(securedAsset.current_value)}
+                  {assetEquity !== null && (
+                    <>, {formatMoney(assetEquity)} equity across its debts</>
+                  )}
+                </>
+              )}
+            </span>
+            <button
+              className="liability-page__hint-dismiss"
+              onClick={() => linkAsset.mutate({ liabilityId: liability!.id, assetId: null })}
+            >
+              Unlink
+            </button>
+          </div>
+        ) : (
+          <div className="liability-page__hint">
+            {showAssetPicker ? (
+              <div className="liability-page__link-picker">
+                <span>What is this securing?</span>
+                <Combobox
+                  value={null}
+                  options={assets.map((a) => ({ id: a.id, label: a.name }))}
+                  onChange={handleLinkAsset}
+                  placeholder={assets.length ? 'Choose an asset…' : 'No assets tracked yet'}
+                  autoFocus
+                  aria-label="Asset this debt is secured against"
+                />
+                <Link to="/assets" className="liability-page__link">
+                  Track a new one
+                </Link>
                 <button
-                  className={chartMode === 'now' ? 'active' : ''}
-                  onClick={() => setChartMode('now')}
+                  className="liability-page__hint-dismiss"
+                  onClick={() => setShowAssetPicker(false)}
                 >
-                  Now
-                </button>
-                <button
-                  className={chartMode === 'beginning' ? 'active' : ''}
-                  onClick={() => setChartMode('beginning')}
-                >
-                  Beginning
+                  Cancel
                 </button>
               </div>
-            </div>
+            ) : (
+              <>
+                <span>
+                  Securing an asset — a home, a vehicle? Link it and this page shows the equity
+                  between its value and what is owed.
+                </span>
+                <button className="liability-page__action" onClick={() => setShowAssetPicker(true)}>
+                  What is this securing?
+                </button>
+              </>
+            )}
           </div>
-        }
-      >
-        <div className="liability-page__section-body">
-          {/* Its own block, above the chart it drives. These two figures used
+        )}
+
+        {/* What the bill is actually made of. Renders nothing without a
+          composition on file or a disagreement to report, so a car loan
+          never sees it. */}
+        <PaymentBreakdown
+          liability={liability}
+          assetValue={securedAsset?.current_value ?? null}
+          equity={assetEquity}
+          formatMoney={formatMoney}
+        />
+
+        <Surface
+          as="section"
+          className="liability-page__section"
+          header={
+            <div className="liability-page__section-header">
+              <h2>Paydown</h2>
+              <div className="liability-page__chart-controls">
+                <div className="liability-page__toggle">
+                  <button
+                    className={chartMode === 'now' ? 'active' : ''}
+                    onClick={() => setChartMode('now')}
+                  >
+                    Now
+                  </button>
+                  <button
+                    className={chartMode === 'beginning' ? 'active' : ''}
+                    onClick={() => setChartMode('beginning')}
+                  >
+                    Beginning
+                  </button>
+                </div>
+              </div>
+            </div>
+          }
+        >
+          <div className="liability-page__section-body">
+            {/* Its own block, above the chart it drives. These two figures used
               to be bare number boxes in the header above, which is how the
               person who shipped curtailment came to report that there was
               nowhere to enter one. */}
-          <PaydownWhatIf
-            extra={effectiveExtra}
-            onExtraChange={setExtraInput}
-            curtailment={curtailInput}
-            onCurtailmentChange={setCurtailInput}
-            extraPayment={extraPayment}
-            curtailmentAmount={curtailment}
-            storedPlan={storedPlan}
-            savings={whatIfSavings}
-            onSavePlan={handleSavePlan}
-            onClearPlan={handleClearPlan}
-            saving={updateLiability.isPending}
-            formatMoney={formatMoney}
-            disabled={!!amortization && !amortization.terms_complete}
-          />
-          {amortization ? (
-            liability.current_balance === 0 ? (
-              <div className="liability-page__empty">Nothing left to pay down.</div>
-            ) : !amortization.terms_complete ? (
-              // The curve past today IS the projection. Without terms there is
-              // nothing to draw but the balance you already know, so say what is
-              // missing rather than render an almost-empty chart.
-              <div className="liability-page__empty">
-                <p>
-                  A paydown curve needs the APR and minimum payment — they decide how much of each
-                  payment is interest, and therefore when this is gone.
-                </p>
-                <button
-                  type="button"
-                  className="liability-page__empty-action"
-                  onClick={() => openModal('liability', liability.id)}
-                >
-                  <Settings size={13} />
-                  Add the terms
-                </button>
-              </div>
+            <PaydownWhatIf
+              extra={effectiveExtra}
+              onExtraChange={setExtraInput}
+              curtailment={curtailInput}
+              onCurtailmentChange={setCurtailInput}
+              extraPayment={extraPayment}
+              curtailmentAmount={curtailment}
+              storedPlan={storedPlan}
+              savings={whatIfSavings}
+              onSavePlan={handleSavePlan}
+              onClearPlan={handleClearPlan}
+              saving={updateLiability.isPending}
+              formatMoney={formatMoney}
+              disabled={!!amortization && !amortization.terms_complete}
+            />
+            {amortization ? (
+              liability.current_balance === 0 ? (
+                <div className="liability-page__empty">Nothing left to pay down.</div>
+              ) : !amortization.terms_complete ? (
+                // The curve past today IS the projection. Without terms there is
+                // nothing to draw but the balance you already know, so say what is
+                // missing rather than render an almost-empty chart.
+                <div className="liability-page__empty">
+                  <p>
+                    A paydown curve needs the APR and minimum payment — they decide how much of each
+                    payment is interest, and therefore when this is gone.
+                  </p>
+                  <button
+                    type="button"
+                    className="liability-page__empty-action"
+                    onClick={() => openModal('liability', liability.id)}
+                  >
+                    <Settings size={13} />
+                    Add the terms
+                  </button>
+                </div>
+              ) : (
+                <PaydownChart
+                  amortization={amortization}
+                  mode={chartMode}
+                  isMobile={isMobile}
+                  promoEndDate={liability.promo_end_date}
+                />
+              )
             ) : (
-              <PaydownChart
-                amortization={amortization}
-                mode={chartMode}
-                isMobile={isMobile}
-                promoEndDate={liability.promo_end_date}
-              />
-            )
-          ) : (
-            <div className="liability-page__empty">Loading chart…</div>
-          )}
-        </div>
-      </Surface>
-
-      <Surface
-        as="section"
-        className="liability-page__section"
-        header={
-          <div className="liability-page__section-header">
-            <h2>Amortization schedule</h2>
-            {amortization?.extra_schedule ? (
-              <div className="liability-page__toggle" role="group" aria-label="Which schedule">
-                <button
-                  type="button"
-                  className={scheduleView === 'extra' ? 'active' : ''}
-                  aria-pressed={scheduleView === 'extra'}
-                  onClick={() => setScheduleView('extra')}
-                >
-                  {extraPayment > 0 && extraPayment === storedPlan && curtailment === 0
-                    ? 'My plan'
-                    : 'With extra'}
-                </button>
-                <button
-                  type="button"
-                  className={scheduleView === 'minimum' ? 'active' : ''}
-                  aria-pressed={scheduleView === 'minimum'}
-                  onClick={() => setScheduleView('minimum')}
-                >
-                  Minimum
-                </button>
-              </div>
-            ) : (
-              <span className="liability-page__section-sub">At the minimum payment</span>
+              <div className="liability-page__empty">Loading chart…</div>
             )}
           </div>
-        }
-      >
-        <div className="liability-page__section-body">
-          {amortization ? (
-            !amortization.terms_complete ? (
-              <div className="liability-page__empty">
-                <p>Add this liability&apos;s APR and minimum payment to see its schedule.</p>
-                <button
-                  type="button"
-                  className="liability-page__empty-action"
-                  onClick={() => openModal('liability', liability.id)}
-                >
-                  <Settings size={13} />
-                  Add the terms
-                </button>
-              </div>
-            ) : amortization.baseline_never_pays_off &&
-              amortization.baseline_schedule.length === 0 ? (
-              <div className="liability-page__empty">
-                The minimum payment doesn't cover interest — there is no schedule to show.
-              </div>
+        </Surface>
+
+        <Surface
+          as="section"
+          className="liability-page__section"
+          header={
+            <div className="liability-page__section-header">
+              <h2>Amortization schedule</h2>
+              {amortization?.extra_schedule ? (
+                <div className="liability-page__toggle" role="group" aria-label="Which schedule">
+                  <button
+                    type="button"
+                    className={scheduleView === 'extra' ? 'active' : ''}
+                    aria-pressed={scheduleView === 'extra'}
+                    onClick={() => setScheduleView('extra')}
+                  >
+                    {extraPayment > 0 && extraPayment === storedPlan && curtailment === 0
+                      ? 'My plan'
+                      : 'With extra'}
+                  </button>
+                  <button
+                    type="button"
+                    className={scheduleView === 'minimum' ? 'active' : ''}
+                    aria-pressed={scheduleView === 'minimum'}
+                    onClick={() => setScheduleView('minimum')}
+                  >
+                    Minimum
+                  </button>
+                </div>
+              ) : (
+                <span className="liability-page__section-sub">At the minimum payment</span>
+              )}
+            </div>
+          }
+        >
+          <div className="liability-page__section-body">
+            {amortization ? (
+              !amortization.terms_complete ? (
+                <div className="liability-page__empty">
+                  <p>Add this liability&apos;s APR and minimum payment to see its schedule.</p>
+                  <button
+                    type="button"
+                    className="liability-page__empty-action"
+                    onClick={() => openModal('liability', liability.id)}
+                  >
+                    <Settings size={13} />
+                    Add the terms
+                  </button>
+                </div>
+              ) : amortization.baseline_never_pays_off &&
+                amortization.baseline_schedule.length === 0 ? (
+                <div className="liability-page__empty">
+                  The minimum payment doesn't cover interest — there is no schedule to show.
+                </div>
+              ) : (
+                <Surface variant="sunken" className="liability-page__well">
+                  <AmortizationTable
+                    schedule={
+                      scheduleView === 'extra' && amortization.extra_schedule
+                        ? amortization.extra_schedule
+                        : amortization.baseline_schedule
+                    }
+                  />
+                </Surface>
+              )
             ) : (
-              <Surface variant="sunken" className="liability-page__well">
-                <AmortizationTable
-                  schedule={
-                    scheduleView === 'extra' && amortization.extra_schedule
-                      ? amortization.extra_schedule
-                      : amortization.baseline_schedule
-                  }
-                />
-              </Surface>
-            )
-          ) : (
-            <div className="liability-page__empty">Loading schedule…</div>
-          )}
-        </div>
-      </Surface>
+              <div className="liability-page__empty">Loading schedule…</div>
+            )}
+          </div>
+        </Surface>
 
-      {showOpeningForm && (
-        <DatedAmountForm
-          title="Opening balance"
-          amountLabel="Balance owed"
-          placeholder="24000.00"
-          pending={createTransaction.isPending}
-          // Blank date means today, as everywhere else this form is used.
-          onSubmit={(amount, on) => seedOpeningBalance(amount, on ?? today())}
-          onClose={() => setShowOpeningForm(false)}
-        />
-      )}
+        {showOpeningForm && (
+          <DatedAmountForm
+            title="Opening balance"
+            amountLabel="Balance owed"
+            placeholder="24000.00"
+            pending={createTransaction.isPending}
+            // Blank date means today, as everywhere else this form is used.
+            onSubmit={(amount, on) => seedOpeningBalance(amount, on ?? today())}
+            onClose={() => setShowOpeningForm(false)}
+          />
+        )}
 
-      {showBalanceForm && (
-        <DatedAmountForm
-          title="Update balance"
-          amountLabel="Balance owed"
-          placeholder={String(liability.current_balance)}
-          pending={createSnapshot.isPending}
-          onSubmit={handleSaveBalance}
-          onClose={() => setShowBalanceForm(false)}
-        />
-      )}
+        {showBalanceForm && (
+          <DatedAmountForm
+            title="Update balance"
+            amountLabel="Balance owed"
+            placeholder={String(liability.current_balance)}
+            pending={createSnapshot.isPending}
+            onSubmit={handleSaveBalance}
+            onClose={() => setShowBalanceForm(false)}
+          />
+        )}
 
-      {activeModal?.kind === 'liability' && activeModal.editingId === liability.id && (
-        <LiabilitySettingsModal
-          budgetId={budgetId}
-          liability={liability}
-          onClose={closeModal}
-          onDeleted={() => navigate('/liabilities')}
-        />
-      )}
-    </div>
+        {activeModal?.kind === 'liability' && activeModal.editingId === liability.id && (
+          <LiabilitySettingsModal
+            budgetId={budgetId}
+            liability={liability}
+            onClose={closeModal}
+            onDeleted={() => navigate('/liabilities')}
+          />
+        )}
+      </div>
+    </>
   )
 }

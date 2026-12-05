@@ -1,94 +1,66 @@
 import { ChevronDown, ChevronRight, CheckCircle, CircleDot } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { IconButton } from '../../components/ui'
 import { amountTone } from '../../utils/figureTone'
 
 /**
- * The account header's balance region: the fold control and the figures.
+ * The account header's figures, in the pieces AccountHeader places.
  *
  * Presentational and prop-driven on purpose — `formatMoney` arrives as a
- * prop rather than from `useFormatters`, so this renders without a format
- * context, a store or a router. The page around it is a dozen hooks deep and
+ * prop rather than from `useFormatters`, so these render without a format
+ * context, a store or a router. The page around them is a dozen hooks deep and
  * had no test of any kind, which is how the working balance came to be
  * rendered twice, at the same size, three lines apart, for a month.
- *
- * Two rules it exists to hold:
- *
- *  1. The working balance is stated ONCE. Which spelling you get is the fold —
- *     folded it is the headline beside the account name, open it is the `=`
- *     term of the equation. Branches of one conditional, not two rules that
- *     have to be kept in step. The cleared balance follows the same rule:
- *     folded it rides beside the headline, smaller, because it is the figure
- *     you check against the bank; open it is the equation's first term.
- *
- *  2. The control does not move. It is the last thing on the header's top row
- *     in BOTH states: after the balance when folded, after the pills when
- *     open. It used to lead the figures, which put it on row one folded and
- *     row two open — a control that changes rows when you use it reads as a
- *     glitch, however correct it is.
- *
- * Returns a fragment, so the three parts are direct children of the header's
- * flex row and the equation can take a full line of its own while the control
- * stays up top.
  */
 export interface AccountBalancesProps {
   balance: number
   clearedBalance: number
   unclearedBalance: number
-  collapsed: boolean
-  onToggle: () => void
   formatMoney: (amount: number) => string
 }
 
 /** The id `aria-controls` points at. Exported so the test names it once. */
 export const DETAIL_ID = 'account-header-detail'
 
-export function AccountBalances({
+/**
+ * Folded, the working balance beside the name — the one figure you navigate
+ * by, kept when everything else folds away — with Cleared beside it, smaller,
+ * because it is the figure you check against the bank.
+ */
+export function BalanceHeadline({
   balance,
   clearedBalance,
-  unclearedBalance,
-  collapsed,
-  onToggle,
   formatMoney,
-}: AccountBalancesProps) {
+}: Omit<AccountBalancesProps, 'unclearedBalance'>) {
   return (
-    <>
-      {collapsed && (
-        <div className="account-page__balance-headline">
-          <span className={`account-page__balance-value ${amountTone(balance)}`}>
-            {formatMoney(balance)}
-          </span>
-          <span className="account-page__balance-label">Working balance</span>
-          <span
-            className={`account-page__balance-value account-page__balance-value--secondary ${amountTone(clearedBalance)}`}
-          >
-            {formatMoney(clearedBalance)}
-          </span>
-          <span className="account-page__balance-label">Cleared</span>
-        </div>
-      )}
-      <button
-        type="button"
-        className="account-page__header-toggle"
-        onClick={onToggle}
-        aria-expanded={!collapsed}
-        aria-controls={DETAIL_ID}
-        aria-label={collapsed ? 'Show account details' : 'Hide account details'}
-        title={collapsed ? 'Show account details' : 'Hide account details'}
+    <div className="account-page__balance-headline">
+      <span className={`account-page__balance-value ${amountTone(balance)}`}>
+        {formatMoney(balance)}
+      </span>
+      <span className="account-page__balance-label">Working balance</span>
+      <span
+        className={`account-page__balance-value account-page__balance-value--secondary ${amountTone(clearedBalance)}`}
       >
-        {collapsed ? <ChevronRight size={16} /> : <ChevronDown size={16} />}
-      </button>
-      {/* Mounted in both states so `aria-controls` always resolves — hidden by
-          class, never unmounted. Open, it takes a full line of its own, which
-          is what keeps the control above it on the top row. */}
-      <BalanceEquation
-        id={DETAIL_ID}
-        hidden={collapsed}
-        balance={balance}
-        clearedBalance={clearedBalance}
-        unclearedBalance={unclearedBalance}
-        formatMoney={formatMoney}
-      />
-    </>
+        {formatMoney(clearedBalance)}
+      </span>
+      <span className="account-page__balance-label">Cleared</span>
+    </div>
+  )
+}
+
+/** Shows or hides the equation. Only the chevron, so it is the same shape in
+ *  both states and does not read as jumping. */
+export function FoldToggle({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
+  const label = collapsed ? 'Show account details' : 'Hide account details'
+  return (
+    <IconButton
+      label={label}
+      icon={collapsed ? <ChevronRight /> : <ChevronDown />}
+      size="sm"
+      onClick={onToggle}
+      aria-expanded={!collapsed}
+      aria-controls={DETAIL_ID}
+    />
   )
 }
 
@@ -106,7 +78,7 @@ export function BalanceEquation({
   formatMoney,
   id,
   hidden = false,
-}: Pick<AccountBalancesProps, 'balance' | 'clearedBalance' | 'unclearedBalance' | 'formatMoney'> & {
+}: AccountBalancesProps & {
   id?: string
   /** Kept mounted but not drawn — the desktop fold's `aria-controls` target. */
   hidden?: boolean

@@ -10,10 +10,16 @@
   flex-shrink: 0;
 }
 
+/* Wraps rather than overflowing: centred and unable to wrap, a half-width
+   window pushed the figure off the left edge ("95.54" for "-$95.54"). The
+   actions drop under the figure first, then wrap among themselves. */
 .tba-hero__pill {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   align-items: center;
-  gap: var(--spacing-lg);
+  max-width: 100%;
+  gap: var(--spacing-sm) var(--spacing-lg);
   padding: var(--spacing-sm) var(--spacing-lg);
   background-color: var(--bg-elevated);
   border: 1px solid var(--border-color);
@@ -81,6 +87,8 @@
 
 .tba-hero__actions {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   align-items: center;
   gap: var(--spacing-sm);
 }

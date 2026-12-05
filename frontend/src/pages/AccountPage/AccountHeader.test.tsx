@@ -7,31 +7,47 @@
  * kind: a dozen hooks deep, nothing mounted it, and nothing could see that
  * two render sites had converged on one number.
  *
- * So the figure region is its own prop-driven component now, and these hold
+ * So the header is its own prop-driven component now, and these hold
  * the rule that replaced the duplication: the working balance appears exactly
  * ONCE, and which spelling you get is the fold.
  */
 import { fireEvent, render, screen, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 
-import { AccountBalances, DETAIL_ID } from './AccountBalances'
+import { DETAIL_ID } from './AccountBalances'
+import { AccountHeader } from './AccountHeader'
+
+vi.mock('../../hooks/useMediaQuery', () => ({
+  useIsMobile: () => false,
+  useIsTouch: () => false,
+}))
 
 const money = (n: number) =>
   `${n < 0 ? '-' : ''}$${Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2 })}`
 
-function draw(collapsed: boolean, onToggle = vi.fn()) {
+function draw(
+  collapsed: boolean,
+  onToggle = vi.fn(),
+  figures = { balance: 8243.24, clearedBalance: 8253.9, unclearedBalance: -10.66 }
+) {
   const { container } = render(
-    <AccountBalances
-      balance={8243.24}
-      clearedBalance={8253.9}
-      unclearedBalance={-10.66}
-      collapsed={collapsed}
-      onToggle={onToggle}
-      formatMoney={money}
-    />
+    <MemoryRouter initialEntries={['/accounts/acc-1']}>
+      <AccountHeader
+        name="Checking"
+        {...figures}
+        collapsed={collapsed}
+        onToggle={onToggle}
+        formatMoney={money}
+        pills={<span>On budget</span>}
+        actions={<button type="button">Reconcile</button>}
+      />
+    </MemoryRouter>
   )
   return container
 }
+
+const toggleIn = (c: HTMLElement) => within(c).getByRole('button', { name: /account details/ })
 
 /** Every rendering of the working balance that a person can actually see. */
 const visibleWorking = (container: HTMLElement) => {
@@ -71,19 +87,19 @@ describe('the working balance is stated once', () => {
 })
 
 describe('the fold control does not move', () => {
-  it.each([true, false])('is the last thing before the equation (collapsed=%s)', (collapsed) => {
+  it.each([true, false])('is the last thing on the title row (collapsed=%s)', (collapsed) => {
     // The control used to lead the figures, which put it on the header's top
     // row when folded and its second row when open — it changed rows when you
-    // pressed it, which reads as a glitch however correct it is. It is now
-    // always the last element before the equation, and the equation is the
-    // thing that takes a full line, so the control stays up top in both
-    // states. Geometry is measured in Chrome; what a test can hold is order.
+    // pressed it, which reads as a glitch however correct it is. It now ends
+    // the title row in both states, and the equation is in the body under
+    // it. Geometry is measured in Chrome; what a test can hold is placement.
     const c = draw(collapsed)
-    const kids = [...c.firstElementChild!.parentElement!.children]
-    const toggle = c.querySelector('.account-page__header-toggle')!
-    const equation = c.querySelector(`#${DETAIL_ID}`)!
-    expect(kids.indexOf(toggle)).toBeLessThan(kids.indexOf(equation))
-    expect(equation.previousElementSibling).toBe(toggle)
+    const toggle = toggleIn(c)
+    const titleRow = toggle.closest('[data-slot="title-row"]')!
+    expect(titleRow).toBeTruthy()
+    const meta = titleRow.lastElementChild!
+    expect(meta.lastElementChild!.contains(toggle)).toBe(true)
+    expect(c.querySelector(`#${DETAIL_ID}`)!.closest('[data-slot="body"]')).toBeTruthy()
   })
 
   it('carries only the chevron, so its width does not change with the state', () => {
@@ -91,7 +107,7 @@ describe('the fold control does not move', () => {
     // in each state — the other half of why it read as jumping.
     for (const collapsed of [true, false]) {
       const c = draw(collapsed)
-      const toggle = c.querySelector('.account-page__header-toggle')!
+      const toggle = toggleIn(c)
       expect(toggle.textContent).toBe('')
     }
   })
@@ -102,7 +118,7 @@ describe('the fold control does not move', () => {
       // aria-controls pointing at an unmounted node is a broken relationship,
       // which is why the detail block is hidden by class rather than removed.
       const c = draw(collapsed)
-      const btn = within(c).getByRole('button')
+      const btn = toggleIn(c)
       expect(btn).toHaveAttribute('aria-expanded', String(!collapsed))
       expect(btn).toHaveAttribute('aria-controls', DETAIL_ID)
       expect(c.querySelector(`#${DETAIL_ID}`)).toBeTruthy()
@@ -117,7 +133,7 @@ describe('the fold control does not move', () => {
   it('toggles', () => {
     const onToggle = vi.fn()
     draw(true, onToggle)
-    fireEvent.click(screen.getByRole('button'))
+    fireEvent.click(screen.getByRole('button', { name: 'Show account details' }))
     expect(onToggle).toHaveBeenCalledOnce()
   })
 })
@@ -152,16 +168,11 @@ describe('folded, the cleared balance rides beside the working balance', () => {
   })
 
   it('takes the same sign colour as the equation', () => {
-    const { container } = render(
-      <AccountBalances
-        balance={-120}
-        clearedBalance={-80}
-        unclearedBalance={-40}
-        collapsed
-        onToggle={vi.fn()}
-        formatMoney={money}
-      />
-    )
+    const container = draw(true, vi.fn(), {
+      balance: -120,
+      clearedBalance: -80,
+      unclearedBalance: -40,
+    })
     const headline = container.querySelector('.account-page__balance-headline') as HTMLElement
     expect(within(headline).getByText('-$80.00')).toHaveClass('negative')
     expect(within(headline).getByText('-$120.00')).toHaveClass('negative')

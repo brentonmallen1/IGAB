@@ -6,53 +6,9 @@
   gap: var(--spacing-xl);
 }
 
-.accounts-overview__header-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-md);
-}
-
 .accounts-overview__sync-msg {
   font-size: var(--font-size-xs);
   color: var(--text-muted);
-}
-
-.accounts-overview__add-btn {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border-radius: var(--border-radius-sm);
-  font-size: var(--font-size-sm);
-  font-weight: 500;
-  color: var(--bg-primary);
-  border: 1px solid var(--color-accent);
-  background: var(--color-accent);
-  cursor: pointer;
-  transition: opacity var(--transition-fast);
-}
-
-.accounts-overview__add-btn:hover {
-  opacity: 0.85;
-}
-
-.accounts-overview__toggle-closed-btn {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border-radius: var(--border-radius-sm);
-  font-size: var(--font-size-sm);
-  font-weight: 500;
-  color: var(--text-muted);
-  border: 1px solid var(--border-color);
-  background: transparent;
-  cursor: pointer;
-  transition: color var(--transition-fast);
-}
-
-.accounts-overview__toggle-closed-btn:hover {
-  color: var(--text-primary);
 }
 
 .accounts-overview__empty-state {
@@ -63,48 +19,6 @@
   padding: var(--spacing-xl) 0;
   color: var(--text-muted);
   font-size: var(--font-size-sm);
-}
-
-.accounts-overview__sync-all-btn {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border-radius: var(--border-radius-sm);
-  font-size: var(--font-size-sm);
-  font-weight: 500;
-  color: var(--text-secondary);
-  border: 1px solid var(--border-color);
-  background: var(--bg-primary);
-  cursor: pointer;
-  transition: opacity var(--transition-fast);
-}
-
-.accounts-overview__sync-all-btn:hover:not(:disabled) {
-  opacity: 0.8;
-}
-
-.accounts-overview__sync-all-btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-.accounts-overview__sync-all-btn--spinning svg {
-  animation: spin 1s linear infinite;
-}
-
-.accounts-overview__sync-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 4px;
-  border-radius: 9px;
-  background: var(--color-accent);
-  color: var(--text-inverse);
-  font-size: var(--font-size-2xs);
-  font-weight: 600;
 }
 
 .accounts-overview__groups {
@@ -320,15 +234,6 @@
 @media (max-width: 768px) {
   .accounts-overview {
     padding: var(--spacing-md);
-  }
-
-  .accounts-overview__header-actions {
-    flex: 1 1 100%;
-    flex-wrap: wrap;
-  }
-
-  .accounts-overview__header-actions > * {
-    min-height: var(--tap-min);
   }
 }
 
