@@ -1,4 +1,4 @@
-"""Creating and revoking the read-only keys an assistant connects with."""
+"""Creating and revoking the keys an assistant connects with (`mcp/server.py`)."""
 
 import uuid
 from datetime import datetime

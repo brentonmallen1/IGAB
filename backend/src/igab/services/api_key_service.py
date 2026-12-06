@@ -1,4 +1,4 @@
-"""Issuing and checking read-only API keys.
+"""Issuing and checking the API keys an assistant connects with.
 
 The app's own credentials do not fit an assistant. An access token lasts 30
 minutes, which is no use to a client configured once and left alone; a refresh
@@ -6,9 +6,11 @@ token lasts 90 days and can mint access tokens with full WRITE access to
 everything its owner has. Handing either to an MCP client would be handing it
 the whole budget.
 
-A key is the narrow thing: read-only, scoped to named budgets, revocable by
-itself, and a plain bearer token so anything that can set a header can use it
-— no per-vendor OAuth flow.
+A key is the narrow thing: it reads, and its one write — adding to the
+wishlist, which moves no money — is refused unless the household allows it
+(`mcp/writes.py`); scoped to named budgets, revocable by itself, and a plain
+bearer token so anything that can set a header can use it — no per-vendor
+OAuth flow.
 
 Only the hash is stored, so a key is shown once and never again.
 """

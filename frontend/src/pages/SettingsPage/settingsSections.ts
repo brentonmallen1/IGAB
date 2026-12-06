@@ -203,7 +203,7 @@ export const SETTINGS_SECTIONS: SettingsSectionDef[] = [
     page: 'settings',
     group: 'data',
     description:
-      'A read-only endpoint so an assistant can answer questions about a budget. Keys read only the budgets you name.',
+      'An endpoint so an assistant can answer questions about a budget, and add to the wishlist if you allow it. Keys reach only the budgets you name.',
     keywords: 'mcp api key token claude assistant ai read-only integration connect endpoint',
   },
   // ── System · Installation ──
