@@ -57,6 +57,7 @@ export const PictureSlots: Story = {
         <MediaSlot size="card" />
       </div>
       <div className="flex items-center gap-md">
+        <MediaSlot size="picture" />
         <MediaSlot size="row" />
         <MediaSlot size="thumb" />
       </div>

@@ -624,4 +624,12 @@ describe('Input look', () => {
     expect(bare).not.toHaveClass('border-input-border', 'bg-input', 'h-control')
     expect(screen.getByRole('textbox', { name: 'Payee' })).toHaveClass('border-input-border')
   })
+
+  it('the headline size is taller and sized through --control-font-size, not text-*', () => {
+    render(<Input aria-label="Item" size="lg" />)
+    const item = screen.getByRole('textbox', { name: 'Item' })
+    expect(item).toHaveClass('h-tap', 'font-semibold', '[--control-font-size:var(--font-size-md)]')
+    expect(item).not.toHaveClass('h-control')
+    expect(item.className).not.toMatch(/\btext-(sm|base|md|lg)\b/)
+  })
 })

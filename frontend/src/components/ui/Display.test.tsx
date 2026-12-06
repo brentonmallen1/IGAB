@@ -30,9 +30,15 @@ describe('MediaSlot', () => {
     expect(container.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
   })
 
-  it('with a picture shows it, named', () => {
+  it('with a picture shows it, named, and sends no referrer to wherever it is from', () => {
     render(<MediaSlot size="thumb" src="data:image/png;base64,AA==" alt="Ultralight tent" />)
-    expect(screen.getByRole('img', { name: 'Ultralight tent' })).toBeInTheDocument()
+    const img = screen.getByRole('img', { name: 'Ultralight tent' })
+    expect(img).toHaveAttribute('referrerpolicy', 'no-referrer')
+  })
+
+  it('the dialog picture is a square of its own size', () => {
+    const { container } = render(<MediaSlot size="picture" />)
+    expect(container.firstElementChild).toHaveClass('size-[128px]', 'rounded-md')
   })
 })
 

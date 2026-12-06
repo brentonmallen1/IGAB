@@ -17,8 +17,24 @@ export const fieldBase = [
  * (AmountInput evaluates arithmetic as you type) but must match Input when
  * it sits in a Field. One copy: Input itself is built from it.
  */
-export function inputLook(size: 'sm' | 'md' = 'md', className?: string) {
-  return cn(fieldBase, size === 'sm' ? 'h-control-sm' : 'h-control', 'phone:min-h-tap', className)
+export function inputLook(size: InputSize = 'md', className?: string) {
+  return cn(fieldBase, HEIGHT[size], 'phone:min-h-tap', className)
+}
+
+/**
+ * sm  toolbars and dense rows
+ * md  forms
+ * lg  the one field a form is about — a wishlist item's name — larger and
+ *     semibold, so it reads as the title of what is being written. Its size
+ *     is `--control-font-size` (base.css), never `text-*`, so the phone's
+ *     16px floor still applies.
+ */
+export type InputSize = 'sm' | 'md' | 'lg'
+
+const HEIGHT: Record<InputSize, string> = {
+  sm: 'h-control-sm',
+  md: 'h-control',
+  lg: 'h-tap font-semibold [--control-font-size:var(--font-size-md)]',
 }
 
 /** Takes id / aria-describedby / aria-invalid from an enclosing <Field>. */

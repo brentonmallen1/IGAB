@@ -8,7 +8,7 @@ import {
 } from 'react'
 import { cn } from './cn'
 import { useField } from './fieldContext'
-import { fieldAria, fieldBase, inputLook } from './inputLook'
+import { fieldAria, fieldBase, inputLook, type InputSize } from './inputLook'
 
 /**
  * Text fields: one look for Input, Textarea and Select, so a row that mixes
@@ -24,7 +24,8 @@ import { fieldAria, fieldBase, inputLook } from './inputLook'
  * settings' border-plus-ring, three outline variants).
  */
 export interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'size'> {
-  size?: 'sm' | 'md'
+  /** sm in toolbars, md in forms, lg for the one field a form is about. */
+  size?: InputSize
   /**
    * `bare`: no box of its own, for an input inside something that already
    * draws the field — a phone sheet's labelled row ("Memo  Optional note…"),
