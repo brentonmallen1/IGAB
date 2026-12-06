@@ -536,7 +536,7 @@ export function TransactionEditor({
       return
     }
     // A transfer goes somewhere. The destination picker used to be a
-    // `required` <select>; the save refuses here instead, and says why.
+    // `required` native select; the save refuses here instead, and says why.
     let transferFields: ReturnType<typeof transferLinkFields> | null = null
     if (isTransfer) {
       if (!transferAccountId) {

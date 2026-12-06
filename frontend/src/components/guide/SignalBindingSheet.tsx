@@ -157,11 +157,21 @@ export function SignalBindingSheet({
 
       {answered ? (
         <div className="binding__answers">
-          <button type="button" className="guide-branch" onClick={() => save('answer', true)}>
+          <button
+            data-raw-control="option"
+            type="button"
+            className="guide-branch"
+            onClick={() => save('answer', true)}
+          >
             <span className="guide-branch__answer">Yes</span>
             <span className="guide-branch__label">This applies to me</span>
           </button>
-          <button type="button" className="guide-branch" onClick={() => save('answer', false)}>
+          <button
+            data-raw-control="option"
+            type="button"
+            className="guide-branch"
+            onClick={() => save('answer', false)}
+          >
             <span className="guide-branch__answer">No</span>
             <span className="guide-branch__label">It does not</span>
           </button>

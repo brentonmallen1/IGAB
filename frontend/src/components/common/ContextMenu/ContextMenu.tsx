@@ -1,8 +1,8 @@
 import { useRef, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Search } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useAnchoredPosition, type AnchorSource } from '../../../hooks/useAnchoredPosition'
+import { SearchInput } from '../../ui'
 import './ContextMenu.css'
 
 /** Matches `.context-menu`'s min-width. The menu sizes to its longest label
@@ -121,8 +121,9 @@ export function ContextMenu({
     >
       {showSearch && (
         <div className="context-menu__search">
-          <Search size={12} aria-hidden />
-          <input
+          <SearchInput
+            size="sm"
+            type="text"
             autoFocus
             value={query}
             placeholder={searchPlaceholder}
@@ -151,6 +152,7 @@ export function ContextMenu({
           return (
             <button
               key={item.id}
+              data-raw-control="option"
               className={`context-menu__item ${item.danger ? 'context-menu__item--danger' : ''} ${item.disabled ? 'context-menu__item--disabled' : ''}`}
               onClick={() => {
                 if (!item.disabled) {

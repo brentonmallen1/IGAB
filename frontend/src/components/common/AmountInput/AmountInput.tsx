@@ -42,6 +42,7 @@ export const AmountInput = forwardRef<HTMLInputElement, Props>(function AmountIn
 
   return (
     <input
+      data-raw-control="field-look"
       ref={ref}
       type="text"
       inputMode="decimal"

@@ -225,6 +225,7 @@ export function RoadmapMap() {
 
           {flow.collapsed.map((c) => (
             <button
+              data-raw-control="chart"
               key={c.stage.id}
               type="button"
               className={`flow-stage ${c.stage.id === position.currentStage ? 'flow-stage--current' : ''}`}
@@ -265,6 +266,7 @@ export function RoadmapMap() {
                 }}
               >
                 <button
+                  data-raw-control="chart"
                   type="button"
                   className="flow-node__button"
                   onClick={() => setSelected(n.node.id)}
@@ -280,6 +282,7 @@ export function RoadmapMap() {
                 </button>
                 {first && (
                   <button
+                    data-raw-control="chart"
                     type="button"
                     className="flow-node__fold"
                     onClick={() => toggleStage(n.stage.id)}

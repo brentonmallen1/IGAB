@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
+import { IconButton } from '../../ui'
 import { useFocusTrap } from '../../../hooks/useFocusTrap'
 import { useHistoryDismissable } from '../../../hooks/useHistoryDismissable'
 import { isTopOverlay, popOverlay, pushOverlay } from '../../../utils/overlayStack'
@@ -70,14 +71,7 @@ export function SideDrawer({
     >
       <div className="side-drawer__header">
         <span className="side-drawer__title">{title}</span>
-        <button
-          type="button"
-          className="side-drawer__close"
-          onClick={requestClose}
-          aria-label="Close"
-        >
-          <X size={16} />
-        </button>
+        <IconButton label="Close" icon={<X />} noTooltip onClick={requestClose} />
       </div>
       <div className="side-drawer__body">{children}</div>
     </div>,

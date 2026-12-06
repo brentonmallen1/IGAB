@@ -1,5 +1,6 @@
 import { useId, useState, type KeyboardEvent } from 'react'
 import { Check } from 'lucide-react'
+import { Button, SearchInput } from '../../ui'
 import './GroupedMultiSelect.css'
 
 export interface MultiSelectOption {
@@ -92,7 +93,9 @@ export function GroupedMultiSelect({
   return (
     <div className={['gms', className].filter(Boolean).join(' ')}>
       <div className="gms__search-wrap">
-        <input
+        <SearchInput
+          size="sm"
+          type="text"
           className="gms__search"
           value={query}
           onChange={(e) => {
@@ -109,28 +112,28 @@ export function GroupedMultiSelect({
         <div className="gms__actions">
           {showCount && count > 0 && <span className="gms__count">{count} selected</span>}
           {options.length > 0 && count < options.length && (
-            <button
-              className="gms__action-btn"
+            <Button
+              variant="ghost"
+              size="sm"
               onMouseDown={(e) => {
                 e.preventDefault()
                 onChange(options.map((o) => o.id))
               }}
-              type="button"
             >
               Select all
-            </button>
+            </Button>
           )}
           {count > 0 && (
-            <button
-              className="gms__action-btn"
+            <Button
+              variant="ghost"
+              size="sm"
               onMouseDown={(e) => {
                 e.preventDefault()
                 onChange([])
               }}
-              type="button"
             >
               Clear all
-            </button>
+            </Button>
           )}
         </div>
       </div>
@@ -155,6 +158,7 @@ export function GroupedMultiSelect({
               {group && (
                 <button
                   type="button"
+                  data-raw-control="option"
                   className={`gms__group-header ${allGroupSelected ? 'gms__group-header--selected' : ''} ${someGroupSelected ? 'gms__group-header--partial' : ''}`}
                   onMouseDown={toggleGroup}
                   aria-pressed={allGroupSelected}

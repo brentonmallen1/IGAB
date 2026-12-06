@@ -23,11 +23,6 @@ const CASES: Array<[file: string, selector: string, prop: string]> = [
   ['pages/AccountPage/AccountPhoneHeader.css', '.account-phone-header__notice', 'min-height'],
   ['pages/AccountPage/AccountPhoneHeader.css', '.account-phone-header__notice', 'min-width'],
   ['pages/AccountPage/AccountSheets.css', '.account-sheet__action', 'min-height'],
-  [
-    'pages/AccountPage/AccountSheets.css',
-    '.account-sheet .account-page__pill-button',
-    'min-height',
-  ],
   ['pages/AccountPage/AccountSheets.css', '.account-sheet .liability-terms__btn', 'min-height'],
   ['pages/AccountPage/AccountSheets.css', '.account-sheet .liability-terms__link', 'min-height'],
   // Every section fold — on a phone the register's Upcoming starts folded.

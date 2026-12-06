@@ -114,6 +114,7 @@ export function AnomaliesReport({ budgetId }: Props) {
               </h3>
               {items.map((a) => (
                 <button
+                  data-raw-control="row"
                   key={`${a.category_id}-${a.month}`}
                   className="anomaly-card"
                   onClick={() => handleClick(a)}

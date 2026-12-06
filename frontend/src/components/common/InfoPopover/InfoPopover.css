@@ -3,29 +3,6 @@
   display: inline-flex;
 }
 
-.info-pop__btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: none;
-  border: 1px solid var(--border-color);
-  border-radius: 50%;
-  width: 22px;
-  height: 22px;
-  color: var(--text-muted);
-  cursor: pointer;
-  padding: 0;
-  transition:
-    color 0.12s,
-    border-color 0.12s;
-  flex-shrink: 0;
-}
-
-.info-pop__btn:hover {
-  color: var(--accent-color);
-  border-color: var(--accent-color);
-}
-
 /* Fixed, and portalled to <body>: absolutely positioned it was clipped by the
    app shell's overflow long before z-index mattered. Position, width and
    max-height all arrive inline from measurePanel() — the only place that knows
@@ -48,7 +25,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: var(--spacing-sm) var(--spacing-md);
+  /* The close is a 28px IconButton: a thinner top and bottom keeps the bar
+     the height it had, and its own box is the right-hand inset. */
+  padding: var(--spacing-xs) var(--spacing-xs) var(--spacing-xs) var(--spacing-md);
   border-bottom: 1px solid var(--border-color);
   flex-shrink: 0;
 }
@@ -56,20 +35,6 @@
 .info-pop__title {
   font-size: var(--font-size-sm);
   font-weight: 600;
-  color: var(--text-primary);
-}
-
-.info-pop__close {
-  background: none;
-  border: none;
-  color: var(--text-muted);
-  cursor: pointer;
-  padding: 2px;
-  display: flex;
-  align-items: center;
-}
-
-.info-pop__close:hover {
   color: var(--text-primary);
 }
 

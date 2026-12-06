@@ -279,6 +279,7 @@ export function PlanVsSpentReport({ budgetId }: Props) {
                     <tr key={cat.category_id}>
                       <th scope="row" className="plan-spent__name">
                         <button
+                          data-raw-control="row"
                           className="plan-spent__name-btn"
                           type="button"
                           title={`${cat.category_name} — ${windowLabel}`}

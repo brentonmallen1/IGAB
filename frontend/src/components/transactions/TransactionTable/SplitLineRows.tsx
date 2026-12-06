@@ -75,6 +75,7 @@ export const SplitLineRows = memo(function SplitLineRows({
         )
         return open ? (
           <button
+            data-raw-control="row"
             key={line.id}
             type="button"
             className="split-line split-line--interactive"

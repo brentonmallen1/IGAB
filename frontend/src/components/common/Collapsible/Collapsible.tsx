@@ -32,6 +32,7 @@ export function Collapsible({
   return (
     <div className={`collapsible ${className}`}>
       <button
+        data-raw-control="row"
         className={`collapsible__header${hiding ? ' collapsible__header--hiding' : ''}`}
         onClick={onToggle}
         aria-expanded={isOpen}

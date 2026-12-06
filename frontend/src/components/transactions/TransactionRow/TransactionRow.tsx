@@ -481,6 +481,7 @@ export const TransactionRow = memo(function TransactionRow({
 
   const categorySplitFooter = !isReconciled ? (
     <button
+      data-raw-control="option"
       className="combobox__footer-action"
       type="button"
       onMouseDown={(e) => {
@@ -537,6 +538,7 @@ export const TransactionRow = memo(function TransactionRow({
         {txn.awaiting_approval && (
           <Tooltip content="Unapproved — click to approve or delete">
             <button
+              data-raw-control="mark"
               ref={eyeRef}
               className="txn-status-icon txn-status-icon--unapproved"
               onClick={handleEyeClick}
@@ -840,6 +842,7 @@ export const TransactionRow = memo(function TransactionRow({
         {isReconciled ? (
           <Tooltip content="Reconciled — locked. Click to unlock (unreconcile).">
             <button
+              data-raw-control="mark"
               className="txn-cleared-btn txn-cleared-btn--locked"
               onClick={(e) => {
                 e.stopPropagation()
@@ -869,6 +872,7 @@ export const TransactionRow = memo(function TransactionRow({
             }
           >
             <button
+              data-raw-control="mark"
               className={`txn-cleared-btn ${txn.cleared !== 'uncleared' ? 'cleared' : ''}`}
               onClick={(e) => {
                 e.stopPropagation()
@@ -886,6 +890,7 @@ export const TransactionRow = memo(function TransactionRow({
         )}
         <Tooltip content="More actions">
           <button
+            data-raw-control="mark"
             ref={moreRef}
             className="txn-more-btn"
             onClick={handleMoreClick}

@@ -23,7 +23,7 @@ interface Props {
 }
 
 /**
- * Searchable, theme-aware category picker replacing native <select> +
+ * Searchable, theme-aware category picker replacing a native select +
  * GroupedCategoryOptions — a `PickerField` (Combobox on desktop,
  * SelectionSheet on a phone) over the categories, grouped by their group.
  */

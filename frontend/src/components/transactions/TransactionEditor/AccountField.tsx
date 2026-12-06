@@ -44,7 +44,7 @@ const NO_RECENT: Account[] = []
  *
  * The picker is the shared PickerField (Combobox on desktop, SelectionSheet
  * on a phone), so its groups — Recent, Budget accounts, Tracking — draw the
- * house group headers a native <select> could not.
+ * house group headers a native select could not.
  */
 export function AccountField({
   label = 'Account',

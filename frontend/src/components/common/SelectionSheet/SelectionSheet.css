@@ -9,26 +9,8 @@
   position: sticky;
   top: 0;
   z-index: 1;
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-sm);
   margin: 0 var(--spacing-md) var(--spacing-sm);
-  padding: 0 var(--spacing-sm);
-  border: 1px solid var(--border-color);
-  border-radius: var(--border-radius-md);
-  background: var(--bg-primary);
-  color: var(--text-muted);
   flex-shrink: 0;
-}
-
-.selection-sheet__search input {
-  flex: 1;
-  min-height: 44px;
-  border: none;
-  outline: none;
-  background: transparent;
-  color: var(--text-primary);
-  font-size: 16px; /* prevents iOS focus-zoom */
 }
 
 .selection-sheet__list {

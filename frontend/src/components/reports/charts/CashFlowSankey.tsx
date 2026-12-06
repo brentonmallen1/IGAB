@@ -432,21 +432,21 @@ export function CashFlowSankeyReport({ budgetId }: Props) {
           window={{ start: filters.startDate, end: filters.endDate }}
         />
         <div className="sankey-breadcrumb">
-          <button className="sankey-crumb" onClick={resetToGroups}>
+          <Button variant="link" onClick={resetToGroups}>
             All Groups
-          </button>
+          </Button>
           {selectedGroupName && (
             <>
               <ChevronRight size={14} className="sankey-crumb-sep" />
-              <button className="sankey-crumb" onClick={resetToCategories}>
+              <Button variant="link" onClick={resetToCategories}>
                 {selectedGroupName}
-              </button>
+              </Button>
             </>
           )}
           {selectedCategoryName && (
             <>
               <ChevronRight size={14} className="sankey-crumb-sep" />
-              <span className="sankey-crumb sankey-crumb--active">{selectedCategoryName}</span>
+              <span className="sankey-crumb--active">{selectedCategoryName}</span>
             </>
           )}
         </div>

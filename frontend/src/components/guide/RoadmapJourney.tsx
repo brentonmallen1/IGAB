@@ -131,6 +131,7 @@ function StageRow({
 
       <div className="guide-stage__main">
         <button
+          data-raw-control="row"
           type="button"
           className="guide-stage__header"
           aria-expanded={open}

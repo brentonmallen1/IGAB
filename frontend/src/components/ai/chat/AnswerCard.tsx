@@ -84,6 +84,7 @@ export function AnswerCard({
     <article className={`answer ${collapsed ? 'answer--collapsed' : ''}`}>
       <button
         type="button"
+        data-raw-control="row"
         className="answer__head"
         onClick={() => toggle(id)}
         aria-expanded={!collapsed}
@@ -159,6 +160,7 @@ function Fold({ label, children }: { label: string; children: ReactNode }) {
     <div className="answer__fold">
       <button
         type="button"
+        data-raw-control="row"
         className="answer__fold-toggle"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}

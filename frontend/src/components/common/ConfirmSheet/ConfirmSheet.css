@@ -21,30 +21,3 @@
   flex-direction: column;
   gap: var(--spacing-sm);
 }
-
-.confirm-sheet__confirm,
-.confirm-sheet__cancel {
-  min-height: 48px;
-  border-radius: var(--border-radius-md);
-  font-size: var(--font-size-md);
-  font-weight: 600;
-}
-
-.confirm-sheet__confirm {
-  background: var(--color-accent);
-  color: var(--bg-primary);
-}
-
-.confirm-sheet__confirm--destructive {
-  background: var(--color-danger);
-  /* --overlay-text is fixed white, for scrims that are black in every theme.
-     This fill is themed, so it needs the theme's own on-fill colour. */
-  color: var(--text-inverse);
-}
-
-.confirm-sheet__cancel {
-  border: 1px solid var(--border-color);
-  background: transparent;
-  color: var(--text-secondary);
-  font-weight: 500;
-}

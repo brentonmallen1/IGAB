@@ -83,6 +83,7 @@ function Value({
   const kept = isKept(choice, row.id)
   return (
     <button
+      data-raw-control="option"
       type="button"
       // A memo is each-or-both; the rest are one-or-the-other.
       role={field === 'memo' ? 'checkbox' : 'radio'}

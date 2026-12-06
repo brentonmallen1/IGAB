@@ -35,24 +35,6 @@
   color: var(--text-primary);
 }
 
-.side-drawer__close {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border: none;
-  border-radius: var(--border-radius-sm);
-  background: none;
-  color: var(--text-muted);
-  cursor: pointer;
-}
-
-.side-drawer__close:hover {
-  color: var(--text-primary);
-  background: var(--bg-hover);
-}
-
 .side-drawer__body {
   flex: 1;
   min-height: 0;

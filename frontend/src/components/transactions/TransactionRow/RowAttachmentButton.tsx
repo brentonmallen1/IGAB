@@ -74,6 +74,7 @@ export function RowAttachmentButton({ transactionId, hasAttachment }: Props) {
   return (
     <>
       <button
+        data-raw-control="mark"
         type="button"
         className={`txn-status-icon txn-attach-btn ${hasAttachment ? 'txn-attach-btn--has' : ''}`}
         onClick={(e) => {

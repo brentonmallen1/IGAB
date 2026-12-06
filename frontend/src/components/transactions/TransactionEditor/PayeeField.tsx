@@ -64,6 +64,7 @@ export function PayeeField({
           <div className="txn-editor__payee-dropdown">
             {choices.payees.map((p) => (
               <button
+                data-raw-control="option"
                 key={p.id}
                 type="button"
                 className="txn-editor__payee-option"
@@ -80,6 +81,7 @@ export function PayeeField({
                 <div className="txn-editor__payee-heading">Transfer to account</div>
                 {transfers.map((a) => (
                   <button
+                    data-raw-control="option"
                     key={a.id}
                     type="button"
                     className="txn-editor__payee-option"

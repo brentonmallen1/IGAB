@@ -235,8 +235,11 @@ describe('a control larger than the floor', () => {
     for (const c of ['combobox__input', 'category-row__input', 'inline-input']) {
       expect(classes, c).toContain(c)
     }
+    // Falls as controls move onto the primitives, which size nothing: the
+    // search boxes of the menu, the multi-select, the tag picker and the
+    // phone's selection sheet took four (57 after them).
     const sized = controlRules.filter((r) => /(?:^|[;\s])font-size\s*:/.test(r.body))
-    expect(sized.length).toBeGreaterThan(60)
+    expect(sized.length).toBeGreaterThan(50)
   })
 
   it('states its size in --control-font-size, which the floor reads', () => {

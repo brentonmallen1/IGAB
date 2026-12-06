@@ -46,6 +46,7 @@ export function ChatsTab({ budgetId }: { budgetId: string }) {
           <div key={conversation.id} className={`ai-chat ${open ? 'ai-chat--open' : ''}`}>
             <div className="ai-chat-row">
               <button
+                data-raw-control="row"
                 type="button"
                 className="ai-chat-row__open"
                 onClick={() => setOpenId(open ? null : conversation.id)}

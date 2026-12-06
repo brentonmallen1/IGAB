@@ -32,7 +32,7 @@ interface Props {
 }
 
 /**
- * A searchable, theme-aware picker in place of a native <select>: a Combobox
+ * A searchable, theme-aware picker in place of a native select: a Combobox
  * dropdown on desktop, a full-height SelectionSheet on a phone (native
  * pickers there are unsearchable and unthemed). Both draw the options'
  * groups under the house `.combobox__group-header` / sheet group label.
@@ -65,6 +65,7 @@ export function PickerField({
     return (
       <>
         <button
+          data-raw-control="field-look"
           type="button"
           className={
             field

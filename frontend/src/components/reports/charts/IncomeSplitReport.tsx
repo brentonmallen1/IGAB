@@ -293,6 +293,7 @@ function BreakdownGroup({
   return (
     <div className={`income-split__group income-split__group--${bucket}`}>
       <button
+        data-raw-control="row"
         type="button"
         className="income-split__group-head"
         aria-expanded={open}

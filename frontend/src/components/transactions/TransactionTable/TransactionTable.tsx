@@ -148,6 +148,7 @@ const SortableHeader = memo(function SortableHeader({
   const isActive = currentCol === col
   return (
     <button
+      data-raw-control="sort"
       className={`txn-col txn-col--${col} txn-sort-header ${isActive ? 'txn-sort-header--active' : ''}`}
       onClick={() => onSort(col)}
       title={isActive ? `Sort by ${label} — click again for the default order` : undefined}
@@ -1172,6 +1173,7 @@ export function TransactionTable({ accountId, budgetId, highlightId, onInteracti
             />
             {hasLinkedTransactions && (
               <button
+                data-raw-control="mark"
                 className="txn-select-linked-btn"
                 onClick={handleSelectLinked}
                 aria-label="Select linked transactions"
@@ -1198,6 +1200,7 @@ export function TransactionTable({ accountId, budgetId, highlightId, onInteracti
             />
           ))}
           <button
+            data-raw-control="sort"
             className={`txn-col txn-col--amount txn-col--header-center txn-sort-header ${view.column === 'amount' ? 'txn-sort-header--active' : ''}`}
             onClick={() => handleSort('amount')}
           >

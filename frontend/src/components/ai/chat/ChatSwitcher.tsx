@@ -8,7 +8,7 @@ import { useCurrentUser } from '../../../api/auth'
 import { buildChatList, tabTitle, type ChatListEntry } from './chatList'
 import { NEW_CHAT } from './standingNote'
 import { useDeleteChat } from './useDeleteChat'
-import { IconButton, SearchInput } from '../../ui'
+import { Button, IconButton, SearchInput } from '../../ui'
 
 /**
  * The current chat's name, and the way to another one.
@@ -76,8 +76,9 @@ export function ChatSwitcher({ budgetId }: { budgetId: string | null }) {
         }
       }}
     >
-      <button
-        type="button"
+      <Button
+        variant="ghost"
+        size="sm"
         className="chat-switcher__current"
         onClick={() => (open ? close() : setOpen(true))}
         aria-expanded={open}
@@ -88,8 +89,8 @@ export function ChatSwitcher({ budgetId }: { budgetId: string | null }) {
         {othersAnswering && (
           <span className="chat-switcher__dot" role="img" aria-label="Another chat is answering" />
         )}
-        {open ? <ChevronUp size={14} aria-hidden /> : <ChevronDown size={14} aria-hidden />}
-      </button>
+        {open ? <ChevronUp aria-hidden /> : <ChevronDown aria-hidden />}
+      </Button>
 
       {open && (
         <div className="chat-switcher__panel">
@@ -114,6 +115,7 @@ export function ChatSwitcher({ budgetId }: { budgetId: string | null }) {
               >
                 <button
                   type="button"
+                  data-raw-control="option"
                   className="chat-switcher__pick"
                   onClick={() => pick(entry)}
                   aria-current={entry.active ? 'true' : undefined}
@@ -143,7 +145,12 @@ export function ChatSwitcher({ budgetId }: { budgetId: string | null }) {
             {list.recent.length > 0 && <h3 className="chat-switcher__group">Earlier</h3>}
             {list.recent.map((entry) => (
               <div key={entry.id} className="chat-switcher__row">
-                <button type="button" className="chat-switcher__pick" onClick={() => pick(entry)}>
+                <button
+                  type="button"
+                  data-raw-control="option"
+                  className="chat-switcher__pick"
+                  onClick={() => pick(entry)}
+                >
                   <span className="chat-switcher__name">{entry.title}</span>
                   {entry.updatedAt && (
                     <span className="chat-switcher__meta">

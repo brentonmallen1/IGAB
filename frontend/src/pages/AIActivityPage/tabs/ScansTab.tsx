@@ -100,6 +100,7 @@ function JobThumbnail({ attachmentId, onOpen }: { attachmentId: string; onOpen: 
   if (!url) return <div className="ai-activity__thumb ai-activity__thumb--empty" />
   return (
     <button
+      data-raw-control="row"
       type="button"
       className="ai-activity__thumb-btn"
       onClick={onOpen}

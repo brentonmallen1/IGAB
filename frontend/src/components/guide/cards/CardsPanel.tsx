@@ -142,6 +142,7 @@ export function CardsPanel() {
             return (
               <li key={e.slug} className="cards-situation surface surface--raised">
                 <button
+                  data-raw-control="row"
                   type="button"
                   className="cards-situation__head"
                   aria-expanded={open}

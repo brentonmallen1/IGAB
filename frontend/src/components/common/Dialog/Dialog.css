@@ -63,18 +63,6 @@
   color: var(--text-primary);
 }
 
-.dialog__head button {
-  background: none;
-  border: none;
-  color: var(--text-muted);
-  cursor: pointer;
-  display: flex;
-}
-
-.dialog__head button:hover {
-  color: var(--text-primary);
-}
-
 .dialog__footer {
   display: flex;
   align-items: center;

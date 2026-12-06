@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
+import { Button } from '../../ui'
 import './ErrorBoundary.css'
 import { RECOVERABLE_PERSIST_KEYS } from '../../../stores/persistKeys'
 
@@ -67,16 +68,10 @@ export class ErrorBoundary extends Component<Props, State> {
           </p>
           <pre className="error-boundary__detail">{this.state.error.message}</pre>
           <div className="error-boundary__actions">
-            <button type="button" className="error-boundary__btn" onClick={this.reload}>
-              Reload
-            </button>
-            <button
-              type="button"
-              className="error-boundary__btn error-boundary__btn--primary"
-              onClick={this.resetAndReload}
-            >
+            <Button onClick={this.reload}>Reload</Button>
+            <Button variant="primary" onClick={this.resetAndReload}>
               Reset saved view &amp; reload
-            </button>
+            </Button>
           </div>
           <p className="error-boundary__hint">
             If reloading lands here again, the second button clears the remembered view, filter and

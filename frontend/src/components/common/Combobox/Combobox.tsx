@@ -262,6 +262,7 @@ export function Combobox({
             {onCreateNew && (
               <div className="combobox__dropdown-header">
                 <button
+                  data-raw-control="option"
                   className="combobox__create-btn"
                   onMouseDown={(e) => {
                     e.preventDefault()
@@ -326,6 +327,7 @@ export function Combobox({
       >
         <input
           ref={inputRef}
+          data-raw-control="field-look"
           className="combobox__input"
           value={query}
           onChange={(e) => handleInputChange(e.target.value)}

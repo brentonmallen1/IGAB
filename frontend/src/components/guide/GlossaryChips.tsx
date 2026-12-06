@@ -26,6 +26,7 @@ export function GlossaryChips({ terms }: { terms: string[] }) {
           const isOpen = open === id
           return (
             <button
+              data-raw-control="row"
               key={id}
               type="button"
               className={`guide-term ${isOpen ? 'guide-term--open' : ''}`}

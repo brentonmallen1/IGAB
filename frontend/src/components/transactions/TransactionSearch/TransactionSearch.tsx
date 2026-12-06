@@ -173,6 +173,7 @@ export function TransactionSearch({
           <div className="txn-search__suggestions-header">Search syntax</div>
           {activeSuggestions.map((s, i) => (
             <button
+              data-raw-control="option"
               key={s.syntax}
               ref={i === activeIndex ? (el) => el?.scrollIntoView({ block: 'nearest' }) : undefined}
               className={`txn-search__suggestion ${i === activeIndex ? 'txn-search__suggestion--active' : ''}`}

@@ -90,6 +90,7 @@ export function GlossaryPanel() {
             return (
               <li key={entry.id} className="guide-glossary__item">
                 <button
+                  data-raw-control="row"
                   type="button"
                   className="guide-glossary__term"
                   aria-expanded={isOpen}
@@ -123,6 +124,7 @@ export function GlossaryPanel() {
                           if (!rel) return null
                           return (
                             <button
+                              data-raw-control="row"
                               key={id}
                               type="button"
                               className="guide-term"

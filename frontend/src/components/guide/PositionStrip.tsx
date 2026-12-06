@@ -95,6 +95,7 @@ export function PositionStrip() {
           return (
             <li key={stage.id}>
               <button
+                data-raw-control="chart"
                 type="button"
                 className={`guide-position__dot guide-position__dot--${state}`}
                 style={{ ['--stage-color' as string]: stepColor(stage.step) }}

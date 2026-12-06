@@ -181,6 +181,7 @@ export function SplitSheet({
                 return (
                   <li key={leg.tempId}>
                     <button
+                      data-raw-control="row"
                       type="button"
                       className="split-sheet__row"
                       aria-expanded={false}
@@ -211,6 +212,7 @@ export function SplitSheet({
                 <li key={leg.tempId} className="split-sheet__leg">
                   {canCategorize && (
                     <button
+                      data-raw-control="row"
                       type="button"
                       className="split-sheet__cat"
                       aria-label={`Split ${n} category`}

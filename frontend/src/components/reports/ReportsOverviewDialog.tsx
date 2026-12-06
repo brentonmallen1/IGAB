@@ -94,6 +94,7 @@ export function ReportsOverviewDialog({ onClose }: { onClose: () => void }) {
                   >
                     <td data-label={COLUMNS.report}>
                       <button
+                        data-raw-control="row"
                         type="button"
                         className="reports-overview__report"
                         onClick={() => open(row.tab)}

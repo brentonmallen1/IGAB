@@ -186,6 +186,7 @@ export function AccountToolsSheet({
           <h3 className="account-sheet__heading">Actions</h3>
           {actions.map(({ id, label, icon: Icon, run, disabled }) => (
             <button
+              data-raw-control="option"
               key={id}
               type="button"
               className="account-sheet__action"

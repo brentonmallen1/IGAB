@@ -66,6 +66,7 @@ function CallRow({ call, budgetId }: { call: AICall; budgetId: string }) {
   return (
     <div className="ai-call">
       <button
+        data-raw-control="row"
         type="button"
         className="ai-call__head"
         onClick={() => setOpen((o) => !o)}

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { X } from 'lucide-react'
+import { IconButton } from '../../ui'
 import { useIsMobile } from '../../../hooks/useMediaQuery'
 import { Modal } from '../Modal/Modal'
 import { BottomSheet } from '../BottomSheet/BottomSheet'
@@ -63,9 +64,7 @@ export function Dialog({
       <div className={panel} role="dialog" aria-modal="true" aria-label={title}>
         <div className="dialog__head">
           <h3 className="dialog__title">{title}</h3>
-          <button type="button" onClick={onClose} aria-label="Close">
-            <X size={16} />
-          </button>
+          <IconButton label="Close" icon={<X />} noTooltip onClick={onClose} />
         </div>
         <div className="dialog__scroll">{children}</div>
         {footer && <div className="dialog__footer">{footer}</div>}

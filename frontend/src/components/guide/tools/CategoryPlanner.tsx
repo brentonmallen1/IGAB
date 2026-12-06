@@ -423,6 +423,7 @@ export function CategoryPlanner() {
               <header className="planner__column-head">
                 <h3 className="sr-only">{paycheck.label.trim() || `Paycheck ${pi + 1}`}</h3>
                 <input
+                  data-raw-control="in-place"
                   className="planner__label"
                   aria-label={`Name for paycheck ${pi + 1}`}
                   value={paycheck.label}

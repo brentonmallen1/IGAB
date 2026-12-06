@@ -13,7 +13,7 @@ import { Pill } from '../../components/common/Pill/Pill'
 import { ageLabel } from '../../utils/age'
 import type { DriftNotice } from './bankDriftNotice'
 import { refetchLabel, type RefetchHandle } from '../../hooks/useRefetchAccountWindow'
-import { Button } from '../../components/ui'
+import { ActionChip, Button } from '../../components/ui'
 
 /**
  * The account's standing facts — what it is, whether it is connected, when it
@@ -66,21 +66,16 @@ export function AccountStatusPills({
           Connected
         </Pill>
       )}
-      {/* The pill states a fact and now offers the question it raises: what
-          is still waiting to be reconciled. A button around it rather than on
-          it — Pill renders a span, and a click handler on a span is not
-          reachable by keyboard. */}
-      <button
-        type="button"
-        className="account-page__pill-button"
+      {/* The fact, and the question it raises: what is still waiting to be
+          reconciled. A figure that opens what it counts, so the chip face
+          says it can be pressed where the pills beside it cannot. */}
+      <ActionChip
         onClick={onShowUnreconciled}
         title="Show everything this account still has to reconcile"
       >
-        <Pill tone="outline">
-          <Lock size={12} />
-          {formatReconcileAge(account.last_reconciled_at)}
-        </Pill>
-      </button>
+        <Lock aria-hidden />
+        {formatReconcileAge(account.last_reconciled_at)}
+      </ActionChip>
       {/* Rows before this date are deliberately not flagged as needing a
           category, nor counted in reports, so the date has to be visible
           somewhere. An unexplained absence of nagging is as confusing as the

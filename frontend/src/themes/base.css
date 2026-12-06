@@ -647,7 +647,6 @@ textarea:focus-visible {
    carry no glow at all. */
 [class*='btn--primary'],
 .integrity-panel__run-btn,
-.confirm-sheet__confirm,
 .sf-setup__btn,
 .update-toast__button,
 .move-money-popover__submit,
@@ -670,7 +669,6 @@ textarea:focus-visible {
   box-shadow: var(--glow-positive);
 }
 
-.confirm-sheet__confirm--destructive,
 .delete-category-modal__confirm,
 .timeline__dot--expense,
 .guide-report__led--danger {

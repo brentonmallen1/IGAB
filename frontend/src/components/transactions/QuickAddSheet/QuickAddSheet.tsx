@@ -705,7 +705,11 @@ export function QuickAddSheet() {
           </div>
 
           <div className="quick-add__rows">
-            <button className="quick-add__row" onClick={() => setPayeeSheetOpen(true)}>
+            <button
+              data-raw-control="row"
+              className="quick-add__row"
+              onClick={() => setPayeeSheetOpen(true)}
+            >
               <span className="quick-add__row-label">Payee</span>
               <span
                 className={`quick-add__row-value ${payeeName ? '' : 'quick-add__row-value--empty'}`}
@@ -732,6 +736,7 @@ export function QuickAddSheet() {
               <div className="quick-add__row quick-add__row--category">
                 <span className="quick-add__row-label">Category</span>
                 <button
+                  data-raw-control="row"
                   className="quick-add__row-pick"
                   onClick={() => setCategorySheetOpen(true)}
                   aria-label="Category"
@@ -764,6 +769,7 @@ export function QuickAddSheet() {
             {/* The warning waits for the picker to close, so the pulse plays
                 where it can be seen rather than behind the sheet. */}
             <button
+              data-raw-control="row"
               className={`quick-add__row ${accountAskedFor && !accountSheetOpen ? 'quick-add__row--asked' : ''}`}
               onClick={() => setAccountSheetOpen(true)}
             >

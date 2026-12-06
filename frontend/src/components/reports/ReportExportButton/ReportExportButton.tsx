@@ -60,13 +60,28 @@ export function ReportExportButton({ reportId, getRows, captureRef, window }: Pr
       </Button>
       {open && (
         <div className="report-export-btn__menu" role="menu">
-          <button role="menuitem" onClick={() => handle('csv')} type="button">
+          <button
+            data-raw-control="option"
+            role="menuitem"
+            onClick={() => handle('csv')}
+            type="button"
+          >
             CSV
           </button>
-          <button role="menuitem" onClick={() => handle('json')} type="button">
+          <button
+            data-raw-control="option"
+            role="menuitem"
+            onClick={() => handle('json')}
+            type="button"
+          >
             JSON
           </button>
-          <button role="menuitem" onClick={() => handle('png')} type="button">
+          <button
+            data-raw-control="option"
+            role="menuitem"
+            onClick={() => handle('png')}
+            type="button"
+          >
             PNG
           </button>
         </div>

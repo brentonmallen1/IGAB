@@ -300,7 +300,11 @@ export function ChatThread({
                 <ul className="chat-panel__examples">
                   {EXAMPLES.map((example) => (
                     <li key={example}>
-                      <button type="button" onClick={() => setDraft(example)}>
+                      <button
+                        type="button"
+                        data-raw-control="option"
+                        onClick={() => setDraft(example)}
+                      >
                         {example}
                       </button>
                     </li>
@@ -410,6 +414,7 @@ export function ChatThread({
         <div className="chat-composer__box">
           <textarea
             ref={composer}
+            data-raw-control="in-place"
             className="chat-composer__input"
             value={draft}
             onChange={(e) => {
@@ -493,16 +498,16 @@ export function ChatThread({
                 <span className="chat-options__hint">{standingNote(status?.chat_trust)}</span>
               </span>
             </div>
-            <button
-              type="button"
-              className="chat-options__row chat-options__action"
-              onClick={() => {
-                collapseAnswers(answersBefore(history))
-                setOptionsOpen(false)
-              }}
-            >
-              Collapse all answers
-            </button>
+            <div className="chat-options__row">
+              <Button
+                onClick={() => {
+                  collapseAnswers(answersBefore(history))
+                  setOptionsOpen(false)
+                }}
+              >
+                Collapse all answers
+              </Button>
+            </div>
           </div>
         </BottomSheet>
       )}

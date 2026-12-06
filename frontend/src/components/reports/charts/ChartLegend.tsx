@@ -49,6 +49,7 @@ export function ChartLegend({
       {series.map((s) => (
         <li key={s.id}>
           <button
+            data-raw-control="chart"
             type="button"
             className={`chart-legend__item ${active && active !== s.id ? 'is-dimmed' : ''}`}
             onMouseEnter={() => onHover(s.id)}

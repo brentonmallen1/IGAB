@@ -123,14 +123,6 @@
   }
 }
 
-/* The Reconciled pill is a button (it shows what is left to reconcile); in a
-   phone sheet it owes the tap floor like every other control. */
-@media (max-width: 768px) {
-  .account-sheet .account-page__pill-button {
-    min-height: var(--tap-min);
-  }
-}
-
 /* A debt's terms, drawn in the sheet: the block's page band (its gutter,
    ground and rule) is the sheet's job here. */
 .account-sheet .liability-terms {

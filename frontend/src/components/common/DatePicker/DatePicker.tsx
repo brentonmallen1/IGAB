@@ -53,6 +53,7 @@ export function DatePicker({
   return (
     <input
       ref={inputRef}
+      data-raw-control="in-place"
       type="date"
       className={`date-picker ${className}`}
       value={value}

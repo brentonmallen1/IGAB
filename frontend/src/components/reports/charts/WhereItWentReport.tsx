@@ -245,11 +245,11 @@ export function WhereItWentReport({ budgetId }: Props) {
 
       {opened && (
         <nav className="wiw__crumbs" aria-label="Opened group">
-          <button type="button" className="wiw__crumb" onClick={() => setOpenGroup(null)}>
+          <Button variant="link" onClick={() => setOpenGroup(null)}>
             All groups
-          </button>
+          </Button>
           <ChevronRight size={14} className="wiw__crumb-sep" aria-hidden />
-          <span className="wiw__crumb wiw__crumb--here">{opened.name}</span>
+          <span className="wiw__crumb--here">{opened.name}</span>
           <Button size="sm" className="wiw__crumb-list" onClick={openGroupTransactions}>
             List its transactions
           </Button>
@@ -384,6 +384,7 @@ function WhereRow({
           {/* A button, not a clickable row, so every line opens from the
               keyboard too. */}
           <button
+            data-raw-control="row"
             type="button"
             className="report-table__drill"
             onClick={onOpen}

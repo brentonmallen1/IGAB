@@ -61,13 +61,3 @@
   color: var(--text-secondary);
   line-height: 1.35;
 }
-
-.choice-sheet__cancel {
-  min-height: 48px;
-  border: 1px solid var(--border-color);
-  border-radius: var(--border-radius-md);
-  background: transparent;
-  color: var(--text-secondary);
-  font-size: var(--font-size-md);
-  font-weight: 500;
-}

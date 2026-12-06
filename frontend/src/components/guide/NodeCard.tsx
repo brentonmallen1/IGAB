@@ -195,7 +195,7 @@ function BranchOption({
   // asked there, so a button would promise an interaction that does nothing.
   if (!interactive) return <div className="guide-branch guide-branch--static">{content}</div>
   return (
-    <button type="button" className="guide-branch" onClick={onSelect}>
+    <button data-raw-control="option" type="button" className="guide-branch" onClick={onSelect}>
       {content}
     </button>
   )
