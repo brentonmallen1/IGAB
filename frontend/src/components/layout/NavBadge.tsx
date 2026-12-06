@@ -1,8 +1,10 @@
 import { AIActivityNavBadge } from '../ai/AIActivityNavBadge'
+import { AttentionDot } from '../common/AttentionDot/AttentionDot'
 import { hasSyncFault, useSyncHealth } from '../../api/syncLogs'
 import { useUpdateStatus } from '../../api/system'
 import { useAppStore } from '../../stores/appStore'
 import type { NavId } from './navDestinations'
+import { WISHLIST_DOT_LABEL, useWishlistDot } from './wishlistDot'
 
 /**
  * What a destination wears beside its name, wherever the nav is listed.
@@ -16,8 +18,12 @@ export function NavBadge({ id }: { id: NavId }) {
   const budgetId = useAppStore((s) => s.currentBudgetId)
   const updateAvailable = useUpdateStatus().data?.update_available === true
   const syncFault = hasSyncFault(useSyncHealth(budgetId).data)
+  const wishlistDot = useWishlistDot()
 
   if (id === 'ai-activity') return <AIActivityNavBadge />
+  if (id === 'wishlist') {
+    return wishlistDot ? <AttentionDot tone="info" label={WISHLIST_DOT_LABEL} /> : null
+  }
   if (id !== 'system') return null
   // A fault outranks an update: one needs fixing, the other is an offer.
   if (syncFault) {

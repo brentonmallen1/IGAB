@@ -31,3 +31,20 @@ describe('AttentionDot', () => {
     expect(screen.getByRole('img', { name: '1 pending' })).toHaveClass('count-badge--muted')
   })
 })
+
+describe('AttentionDot, named by its caller', () => {
+  it('draws the tone it is given, named for what is waiting', () => {
+    render(<AttentionDot tone="info" label="A price you’re watching reached your mark" />)
+    const dot = screen.getByRole('img', { name: 'A price you’re watching reached your mark' })
+    expect(dot).toHaveClass('count-badge--dot', 'count-badge--info')
+    // A dot, never a count.
+    expect(dot).toBeEmptyDOMElement()
+  })
+
+  it('a warning when it needs a decision', () => {
+    render(<AttentionDot tone="warning" label="Needs a decision" />)
+    expect(screen.getByRole('img', { name: 'Needs a decision' })).toHaveClass(
+      'count-badge--warning'
+    )
+  })
+})

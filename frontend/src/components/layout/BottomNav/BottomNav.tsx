@@ -3,6 +3,7 @@ import { LayoutDashboard, Wallet, Plus, BarChart2, Menu } from 'lucide-react'
 import { useUIStore } from '../../../stores/uiStore'
 import { useUpdateStatus } from '../../../api/system'
 import { useAIBadgeState } from '../../ai/useAIBadgeState'
+import { useWishlistDot } from '../wishlistDot'
 import { Fab } from '../../ui'
 import './BottomNav.css'
 
@@ -20,7 +21,8 @@ export function BottomNav() {
   // had this problem already; it is the same rollup.)
   const aiBadge = useAIBadgeState()
   const updateAvailable = useUpdateStatus().data?.update_available === true
-  const somethingInside = aiBadge.kind !== 'none' || updateAvailable
+  const wishlistDot = useWishlistDot()
+  const somethingInside = aiBadge.kind !== 'none' || updateAvailable || wishlistDot
 
   return (
     <nav className="bottom-nav" aria-label="Primary">
