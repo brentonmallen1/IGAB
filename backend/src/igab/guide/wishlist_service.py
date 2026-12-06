@@ -22,6 +22,7 @@ from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import delete, func, insert, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from igab.ai import web
@@ -32,6 +33,7 @@ from igab.db.models import (
     WishlistItem,
     WishlistTag,
     wishlist_item_tags,
+    wishlist_mark_seen,
 )
 from igab.domain.dates import month_start
 from igab.domain.exceptions import InvariantViolation, NotFoundError
@@ -589,11 +591,23 @@ class WishlistService:
             ),
         }
 
-    async def noticed(self, budget_id: uuid.UUID, item_id: uuid.UUID) -> None:
-        """The item was opened: stamp it, which clears the menu dot for the
-        reading that reached its mark. Not recorded — see the module."""
+    async def noticed(self, budget_id: uuid.UUID, item_id: uuid.UUID, viewer: uuid.UUID) -> None:
+        """`viewer` opened the item: stamp their own `wishlist_mark_seen`,
+        which clears their menu dot for the reading that reached its mark.
+
+        Only for someone the item is for — its owner, or any member for a
+        household item. Sam opening Jane's item must not clear Jane's dot,
+        and Jane opening a household item leaves Sam's alone. Not recorded —
+        see the module."""
         item = await self.get_item(budget_id, item_id)
-        item.mark_noticed_at = datetime.now(UTC)
+        if item.owner_user_id is not None and item.owner_user_id != viewer:
+            return
+        now = datetime.now(UTC)
+        await self.session.execute(
+            pg_insert(wishlist_mark_seen)
+            .values(wish_id=item.id, user_id=viewer, seen_at=now)
+            .on_conflict_do_update(index_elements=["wish_id", "user_id"], set_={"seen_at": now})
+        )
         await self.session.flush()
 
     async def similar(
@@ -649,6 +663,16 @@ class WishlistService:
         seen = await PageSnapshotService(self.session).for_wishes(
             budget_id, [(i.id, i.url) for i in items]
         )
+        opened = dict(
+            (
+                await self.session.execute(
+                    select(wishlist_mark_seen.c.wish_id, wishlist_mark_seen.c.seen_at).where(
+                        wishlist_mark_seen.c.user_id == viewer,
+                        wishlist_mark_seen.c.wish_id.in_([i.id for i in items]),
+                    )
+                )
+            ).all()
+        )
         rows = []
         for item in items:
             trail = trail_of(seen.get(item.id, []))
@@ -665,7 +689,7 @@ class WishlistService:
                         available=envelope["available"] if envelope else None,
                     ),
                     reached_at=trail["seen_at"] if trail else None,
-                    mark_noticed_at=item.mark_noticed_at,
+                    seen_at=opened.get(item.id),
                 )
             )
         return dot_visible_to(viewer, rows)
@@ -936,7 +960,6 @@ def _fields(item: WishlistItem) -> dict[str, Any]:
         "mark_kind": item.mark_kind,
         "mark_value": item.mark_value,
         "mark_from": item.mark_from,
-        "mark_noticed_at": item.mark_noticed_at,
         "last_check_error": item.last_check_error,
         "created_at": item.created_at,
     }

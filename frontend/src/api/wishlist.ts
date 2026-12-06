@@ -148,7 +148,6 @@ export interface Wish {
   mark_kind: MarkKind
   mark_value: number | null
   mark_from: number | null
-  mark_noticed_at: string | null
   last_check_error: string | null
   created_at: string
   /** Null with none, or one since deleted ("No envelope"). */
