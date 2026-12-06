@@ -9,6 +9,7 @@ import { useAccounts } from '../../api/accounts'
 import { useCardDueDismissals } from '../../api/cardDueDismissals'
 import { describeDueRule, dueInPhrase, nextDueDate, reminderForCard } from '../../utils/paymentDue'
 import { useUIStore } from '../../stores/uiStore'
+import { Button } from '../ui'
 import './LiabilityTermsHeader.css'
 import { describeMinimumRule } from './minimumPaymentCopy'
 
@@ -205,19 +206,17 @@ export function LiabilityTermsHeader({ budgetId, accountId, isLoan }: Props) {
               : 'Add the APR and minimum payment to see what this card costs to carry.'}
           </span>
         )}
-        <button
-          type="button"
-          className="liability-terms__btn"
-          onClick={() => openModal('liability', liability.id)}
-        >
-          <Pencil size={12} />
+        <Button size="sm" onClick={() => openModal('liability', liability.id)}>
+          <Pencil aria-hidden />
           {termsSet ? 'Edit terms' : 'Add terms'}
-        </button>
+        </Button>
         {termsSet && (
-          <Link className="liability-terms__link" to={`/liabilities/${liability.id}`}>
-            Payoff detail
-            <ArrowUpRight size={12} />
-          </Link>
+          <Button asChild size="sm">
+            <Link to={`/liabilities/${liability.id}`}>
+              Payoff detail
+              <ArrowUpRight aria-hidden />
+            </Link>
+          </Button>
         )}
       </div>
     </div>

@@ -1,6 +1,7 @@
 import { useReportRange } from '../../../api/reports'
 import { useAppStore } from '../../../stores/appStore'
 import { useReportMonths, useReportStore } from '../../../stores/reportStore'
+import { Select } from '../../ui'
 
 /**
  * The month-range picker every report chart carries.
@@ -65,7 +66,8 @@ export function ReportRangeSelect() {
   const options = rangeOptions(range?.months_available ?? 0, months)
 
   return (
-    <select
+    <Select
+      size="sm"
       className="report-select"
       value={months}
       onChange={(e) => setMonths(Number(e.target.value))}
@@ -76,6 +78,6 @@ export function ReportRangeSelect() {
           {o.label}
         </option>
       ))}
-    </select>
+    </Select>
   )
 }

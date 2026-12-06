@@ -9,6 +9,7 @@ import { AIKeepAlive } from './AIKeepAlive'
 import { windowNote, type Capability } from './modelChoice'
 import './AISettings.css'
 import { SettingsToggle } from './SettingsToggle/SettingsToggle'
+import { Button } from '../ui'
 
 /**
  * Which model does which job.
@@ -62,14 +63,13 @@ export function AIModelSettings() {
             models={models}
             onChange={(name) => void save('ollama_model', name, 'Main model')}
           />
-          <button
-            className="settings-btn settings-btn--secondary"
+          <Button
+            busy={isFetching}
             onClick={() => void refetch()}
-            disabled={isFetching}
             title="Ask Ollama for its model list again"
           >
-            {isFetching ? 'Loading…' : 'Refresh'}
-          </button>
+            Refresh
+          </Button>
         </div>
       </div>
 

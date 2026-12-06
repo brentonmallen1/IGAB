@@ -8,6 +8,7 @@ import { useAccountMove } from '../../hooks/useAccountMove'
 import { accountNameMap } from '../../utils/accountLists'
 import { cardEndingNote } from './draftNotes'
 import './CardEndingNotice.css'
+import { Button } from '../ui'
 
 /**
  * The card that paid, beside a scan: "moved here from Checking" when the
@@ -46,13 +47,12 @@ export function CardEndingNotice({
           Moved here from {from}: paid with the card ending {note.last4}, which is on {here}.
         </span>
         {canMove && job.needs_review && job.transaction_id && (
-          <button
-            type="button"
-            className="card-ending-notice__action"
+          <Button
+            size="sm"
             onClick={() => move({ id: job.transaction_id!, account_id: note.hereId }, note.fromId)}
           >
             Move back to {from}
-          </button>
+          </Button>
         )}
       </div>
     )
@@ -67,13 +67,12 @@ export function CardEndingNotice({
           Paid with the card ending {note.last4}, which is on {owner}, not {here}.
         </span>
         {canMove && job.transaction_id && (
-          <button
-            type="button"
-            className="card-ending-notice__action"
+          <Button
+            size="sm"
             onClick={() => move({ id: job.transaction_id!, account_id: note.hereId }, note.ownerId)}
           >
             Move to {owner}
-          </button>
+          </Button>
         )}
       </div>
     )
@@ -83,10 +82,9 @@ export function CardEndingNotice({
     <div className="card-ending-notice" role="status">
       <CreditCard size={13} aria-hidden />
       <span>Paid with a card ending {note.last4}.</span>
-      <button
-        type="button"
-        className="card-ending-notice__action"
-        disabled={remember.isPending}
+      <Button
+        size="sm"
+        busy={remember.isPending}
         onClick={() =>
           remember.mutate(
             { account_id: note.hereId, last4: note.last4 },
@@ -98,7 +96,7 @@ export function CardEndingNotice({
         }
       >
         Remember it for {here}
-      </button>
+      </Button>
     </div>
   )
 }

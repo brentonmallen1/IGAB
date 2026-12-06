@@ -253,7 +253,9 @@ describe('BudgetFilterBar on a phone', () => {
     expect(screen.getByText('Views')).toBeInTheDocument()
     expect(screen.getByText('Filters')).toBeInTheDocument()
     // The face, not the option list: the face is what read blank.
-    const faces = [...document.querySelectorAll('.budget-tools__picker .select-chip__label')]
+    const faces = [
+      ...document.querySelectorAll('.budget-tools [data-slot="select-chip"] [data-slot="label"]'),
+    ]
     expect(faces.map((f) => f.textContent)).toEqual(['Default groups', 'None'])
   })
 

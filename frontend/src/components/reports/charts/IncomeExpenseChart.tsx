@@ -266,6 +266,7 @@ export function IncomeExpenseReport({ budgetId }: Props) {
                       <td>{label}</td>
                       <td style={{ textAlign: 'right' }}>
                         <button
+                          data-raw-control="row"
                           type="button"
                           className="report-table__drill"
                           aria-label={`Income, ${label}: ${formatMoney(m.income)}. Show the rows`}
@@ -281,6 +282,7 @@ export function IncomeExpenseReport({ budgetId }: Props) {
                             used to abs() this, so "we got $40 back" drew as
                             "we spent $40". */}
                         <button
+                          data-raw-control="row"
                           type="button"
                           className="report-table__drill"
                           aria-label={`Expenses, ${label}: ${formatMoney(m.expenses)}. Show the rows`}

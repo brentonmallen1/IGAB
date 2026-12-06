@@ -65,11 +65,7 @@ describe('MyAccountSettings', () => {
     render(<MyAccountSettings />)
     const group = screen.getByRole('radiogroup', { name: 'How direct' })
     const tones = within(group).getAllByRole('radio')
-    expect(tones.map((t) => t.closest('label')?.textContent)).toEqual([
-      'Gentle',
-      'Balanced',
-      'Blunt',
-    ])
+    expect(tones.map((t) => t.textContent)).toEqual(['Gentle', 'Balanced', 'Blunt'])
     expect(tones[0]).toBeChecked()
   })
 
@@ -124,7 +120,7 @@ describe('MyAccountSettings', () => {
     me.value = { ...me.value, assistant_voice: 'dry', coach_tone: 'blunt' }
     render(<MyAccountSettings />)
     expect(screen.getByText(/Groceries pays, or nobody does/)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Tempted' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Tempted' }))
     expect(screen.getByText(/Fun Money says no/)).toBeInTheDocument()
   })
 })

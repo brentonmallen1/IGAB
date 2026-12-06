@@ -224,13 +224,6 @@
   opacity: 1;
 }
 
-.category-row__checkbox input[type="checkbox"] {
-  width: 13px;
-  height: 13px;
-  cursor: pointer;
-  accent-color: var(--color-accent);
-}
-
 .category-row__name {
   font-size: var(--font-size-sm);
   color: var(--text-primary);
@@ -459,11 +452,6 @@
   .category-row--selected .category-row__checkbox {
     display: flex;
     opacity: 1;
-  }
-
-  .category-row__checkbox input[type="checkbox"] {
-    width: 18px;
-    height: 18px;
   }
 
   .category-row__name {

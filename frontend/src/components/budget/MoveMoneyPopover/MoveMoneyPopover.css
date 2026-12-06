@@ -29,47 +29,6 @@
   gap: var(--spacing-sm);
 }
 
-.move-money-popover__field {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  font-size: var(--font-size-xs);
-  color: var(--text-secondary);
-}
-
-/* Direct children only — the category combobox styles its own nested input */
-.move-money-popover__field > select,
-.move-money-popover__field > input {
-  background: var(--bg-primary);
-  color: var(--text-primary);
-  border: 1px solid var(--border-color, var(--bg-tertiary));
-  border-radius: var(--border-radius-sm);
-  padding: var(--spacing-xs) var(--spacing-sm);
-  font-size: var(--font-size-sm);
-}
-
-.move-money-popover__field > input:focus,
-.move-money-popover__field > select:focus {
-  outline: 2px solid var(--color-accent);
-  outline-offset: -1px;
-}
-
-.move-money-popover__submit {
-  background: var(--color-accent);
-  color: var(--bg-primary);
-  border: none;
-  border-radius: var(--border-radius-sm);
-  padding: var(--spacing-xs) var(--spacing-sm);
-  font-size: var(--font-size-sm);
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.move-money-popover__submit:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-
 .move-money-popover__error {
   color: var(--color-negative);
   font-size: var(--font-size-xs);

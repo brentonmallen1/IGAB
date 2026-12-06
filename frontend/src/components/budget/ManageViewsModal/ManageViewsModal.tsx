@@ -5,6 +5,7 @@ import { apiErrorMessage } from '../../../api/client'
 import { useUIStore } from '../../../stores/uiStore'
 import { confirmAsync } from '../../../stores/confirmStore'
 import { Dialog } from '../../common/Dialog/Dialog'
+import { Button, IconButton } from '../../ui'
 import '../manageList.css'
 import './ManageViewsModal.css'
 
@@ -65,10 +66,10 @@ export function ManageViewsModal({ budgetId, onClose }: Props) {
       <section className="manage-list__section">
         <div className="manage-list__section-header">
           <span>Saved Views</span>
-          <button type="button" className="manage-list__add-btn" onClick={handleNew}>
-            <Plus size={13} />
+          <Button variant="ghost" size="sm" onClick={handleNew}>
+            <Plus aria-hidden />
             New View
-          </button>
+          </Button>
         </div>
 
         {!views || views.length === 0 ? (
@@ -92,25 +93,20 @@ export function ManageViewsModal({ budgetId, onClose }: Props) {
                   {v.groups.length} {v.groups.length === 1 ? 'group' : 'groups'}
                 </span>
                 <div className="manage-list__row-actions">
-                  <button
-                    type="button"
-                    className="manage-list__icon-btn"
+                  <IconButton
+                    size="sm"
+                    label={`Edit view ${v.name}`}
+                    icon={<Pencil />}
                     onClick={() => handleEdit(v.id)}
-                    aria-label={`Edit view ${v.name}`}
-                    title="Edit view"
-                  >
-                    <Pencil size={13} />
-                  </button>
-                  <button
-                    type="button"
-                    className="manage-list__icon-btn manage-list__icon-btn--danger"
+                  />
+                  <IconButton
+                    size="sm"
+                    variant="remove"
+                    label={`Delete view ${v.name}`}
+                    icon={<Trash2 />}
                     onClick={() => handleDelete(v.id, v.name)}
                     disabled={deleteView.isPending}
-                    aria-label={`Delete view ${v.name}`}
-                    title="Delete view"
-                  >
-                    <Trash2 size={13} />
-                  </button>
+                  />
                 </div>
               </div>
             ))}

@@ -33,24 +33,6 @@
   }
 }
 
-.fsb__close {
-  background: none;
-  border: none;
-  cursor: pointer;
-  color: var(--bg-primary);
-  opacity: 0.7;
-  display: flex;
-  align-items: center;
-  padding: 2px;
-  border-radius: var(--border-radius-sm);
-  flex-shrink: 0;
-}
-
-.fsb__close:hover {
-  opacity: 1;
-  background: rgba(0, 0, 0, 0.15);
-}
-
 .fsb__label {
   font-weight: 600;
 }
@@ -72,30 +54,6 @@
   flex-shrink: 0;
 }
 
-.fsb__btn {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  background: rgba(0, 0, 0, 0.15);
-  border: none;
-  cursor: pointer;
-  color: var(--bg-primary);
-  font-size: var(--font-size-sm);
-  font-weight: 500;
-  padding: 4px 10px;
-  border-radius: var(--border-radius-sm);
-  white-space: nowrap;
-}
-
-.fsb__btn:hover:not(:disabled) {
-  background: rgba(0, 0, 0, 0.25);
-}
-
-.fsb__btn:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
 /* Nav clearance is in the base rule via --nav-h; this block only handles
    wrapping on narrow screens and comfortable touch targets. */
 @media (max-width: 768px) {
@@ -111,17 +69,6 @@
     max-width: calc(100vw - 16px);
     white-space: normal;
     flex-wrap: wrap;
-    justify-content: center;
-  }
-
-  .fsb__btn {
-    min-height: var(--tap-min);
-    padding: 4px var(--spacing-md);
-  }
-
-  .fsb__close {
-    min-width: var(--tap-min);
-    min-height: var(--tap-min);
     justify-content: center;
   }
 }

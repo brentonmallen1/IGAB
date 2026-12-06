@@ -19,6 +19,7 @@ import { TagsSection } from './TagsSection'
 import { HistorySection } from './HistorySection'
 import { ClassificationSection } from './ClassificationSection'
 import { MonthSummary } from './MonthSummary'
+import { Button, IconButton } from '../../ui'
 import './CategoryInspector.css'
 import { keepsSelection } from '../../../utils/keepsSelection'
 
@@ -109,8 +110,11 @@ export function CategoryInspector({ budgetId, forceOpen = false }: Props) {
       className={`category-inspector ${categoryInspectorOpen || forceOpen ? '' : 'category-inspector--collapsed'}`}
     >
       {!categoryInspectorOpen && !forceOpen ? (
+        // The folded panel itself, a 28px strip the height of the page: the
+        // whole of it opens the panel.
         <button
           className="category-inspector__expand-btn"
+          data-raw-control="row"
           onClick={() => setCategoryInspectorOpen(true)}
           title="Open inspector"
           aria-label="Open category inspector"
@@ -125,26 +129,23 @@ export function CategoryInspector({ budgetId, forceOpen = false }: Props) {
               without unwinding useHistoryDismissable). */}
           {!forceOpen && (
             <div className="category-inspector__header">
-              <button
+              <IconButton
+                size="sm"
                 className="category-inspector__collapse-btn"
                 onClick={() => setCategoryInspectorOpen(false)}
-                title="Collapse inspector"
-                aria-label="Collapse category inspector"
-              >
-                <ChevronRight size={14} />
-              </button>
+                label="Collapse category inspector"
+                icon={<ChevronRight />}
+              />
               <span className="category-inspector__title" title={headerTitle}>
                 {headerTitle}
               </span>
               {count > 0 && (
-                <button
-                  className="category-inspector__close-btn"
+                <IconButton
+                  size="sm"
                   onClick={clearCategorySelection}
-                  title="Clear selection"
-                  aria-label="Clear category selection"
-                >
-                  <X size={14} />
-                </button>
+                  label="Clear category selection"
+                  icon={<X />}
+                />
               )}
             </div>
           )}
@@ -203,20 +204,21 @@ export function CategoryInspector({ budgetId, forceOpen = false }: Props) {
                 )}
                 {!forceOpen && !hasProtected && (
                   <div className="category-inspector__manage">
-                    <button
-                      className="inspector-btn category-inspector__manage-btn"
+                    <Button
+                      className="category-inspector__manage-btn"
                       onClick={handleArchiveSelected}
                     >
-                      {allArchived ? <ArchiveRestore size={13} /> : <Archive size={13} />}
+                      {allArchived ? <ArchiveRestore aria-hidden /> : <Archive aria-hidden />}
                       {allArchived ? 'Restore' : 'Archive'}
-                    </button>
-                    <button
-                      className="inspector-btn inspector-btn--danger category-inspector__manage-btn"
+                    </Button>
+                    <Button
+                      variant="danger"
+                      className="category-inspector__manage-btn"
                       onClick={handleDeleteSelected}
                     >
-                      <Trash2 size={13} />
+                      <Trash2 aria-hidden />
                       Delete
-                    </button>
+                    </Button>
                   </div>
                 )}
               </>

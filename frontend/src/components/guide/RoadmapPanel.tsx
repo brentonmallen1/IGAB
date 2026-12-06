@@ -8,6 +8,7 @@ import { RoadmapJourney } from './RoadmapJourney'
 import { RoadmapBrowse } from './RoadmapBrowse'
 import { RoadmapMap } from './RoadmapMap'
 import { PositionStrip } from './PositionStrip'
+import { IconButton, SegmentedControl } from '../ui'
 
 const VIEWS: { id: RoadmapView; label: string; hint: string }[] = [
   { id: 'journey', label: 'Journey', hint: 'One step at a time' },
@@ -39,30 +40,19 @@ export function RoadmapPanel() {
         </div>
 
         <div className="guide-roadmap__controls">
-          <button
-            type="button"
-            className="guide-icon-button"
+          <IconButton
+            label="Where this comes from"
+            icon={<Info />}
             onClick={() => setDialog('source')}
-            aria-label="Where this comes from"
-            title="Where this comes from"
-          >
-            <Info size={14} />
-          </button>
+          />
 
-          <div className="guide-viewswitch" role="group" aria-label="Roadmap view">
-            {VIEWS.map((v) => (
-              <button
-                key={v.id}
-                type="button"
-                className={`guide-viewswitch__button ${view === v.id ? 'guide-viewswitch__button--active' : ''}`}
-                aria-pressed={view === v.id}
-                title={v.hint}
-                onClick={() => setView(v.id)}
-              >
-                {v.label}
-              </button>
-            ))}
-          </div>
+          <SegmentedControl
+            label="Roadmap view"
+            className="guide-roadmap__views"
+            value={view}
+            onValueChange={setView}
+            options={VIEWS.map((v) => ({ value: v.id, label: v.label, title: v.hint }))}
+          />
         </div>
       </header>
 

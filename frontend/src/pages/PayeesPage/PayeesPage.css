@@ -12,19 +12,11 @@
   padding-bottom: calc(var(--spacing-lg) * 2 + 72px);
 }
 
+/* Stays pinned while the table scrolls. */
 .payees-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--spacing-md);
-  flex-wrap: wrap;
-  /* Stays pinned while the table scrolls; negative margins stretch it over the
-     page padding so rows can't peek through above or beside it */
   position: sticky;
   top: 0;
   z-index: var(--z-sticky);
-  margin: calc(-1 * var(--payees-pad)) calc(-1 * var(--payees-pad)) 0;
-  padding: var(--payees-pad) var(--payees-pad) var(--spacing-md);
 }
 
 .payees-count {
@@ -33,52 +25,8 @@
   white-space: nowrap;
 }
 
-.payees-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-sm);
-}
-
 .payees-search {
-  padding: 6px 10px;
-  border: 1px solid var(--border-color);
-  border-radius: var(--border-radius-sm);
-  background: var(--input-bg);
-  color: var(--text-primary);
-  font-size: var(--font-size-sm);
   width: 200px;
-}
-
-.payees-btn {
-  padding: var(--spacing-xs) var(--spacing-md);
-  border: 1px solid var(--border-color);
-  border-radius: var(--border-radius-sm);
-  background: var(--bg-secondary);
-  color: var(--text-primary);
-  font-size: var(--font-size-sm);
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.payees-btn:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.payees-btn--primary {
-  background: var(--color-accent);
-  color: var(--bg-primary);
-  border-color: var(--color-accent);
-}
-
-.payees-btn--danger {
-  color: var(--color-negative);
-  border-color: var(--color-negative);
-}
-
-.payees-btn--sm {
-  padding: 2px 8px;
-  font-size: var(--font-size-xs);
 }
 
 .payees-empty {
@@ -182,13 +130,6 @@
   justify-content: center;
 }
 
-.payees-checkbox {
-  accent-color: var(--color-accent);
-  cursor: pointer;
-  width: 14px;
-  height: 14px;
-}
-
 .payees-table__name {
   min-width: 0;
 }
@@ -206,30 +147,6 @@
   flex-direction: column;
   gap: 4px;
   width: 100%;
-}
-
-.payees-edit-input {
-  width: 100%;
-  padding: 2px 6px;
-  border: 1px solid var(--input-focus-ring, var(--color-accent));
-  border-radius: var(--border-radius-sm);
-  background: var(--input-bg);
-  color: var(--text-primary);
-  font-size: var(--font-size-sm);
-  box-sizing: border-box;
-}
-
-.payees-edit-input--mappings {
-  font-size: var(--font-size-xs);
-  color: var(--text-muted);
-  font-family: inherit;
-  resize: vertical;
-  line-height: 1.4;
-}
-
-.payees-edit-hint {
-  font-size: var(--font-size-2xs);
-  color: var(--text-muted);
 }
 
 /* Why Save did not save — the request's own words where it has any. */
@@ -281,32 +198,20 @@
   flex-shrink: 0;
 }
 
+/* The pattern's monospace; the box is the shared Input. */
 .payees-edit-input--pattern {
   font-family: var(--font-mono);
 }
 
+/* The pattern and its AI button, the button level with the box. */
 .payees-edit-pattern-row {
   display: flex;
   gap: 4px;
-  align-items: stretch;
+  align-items: flex-start;
 }
 
-.payees-edit-pattern-row .payees-edit-input {
+.payees-edit-pattern {
   flex: 1;
-  min-width: 0;
-}
-
-.payees-edit-ai-suggest {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  flex-shrink: 0;
-  color: var(--color-accent);
-  border-color: var(--color-accent);
-}
-
-.payees-edit-ai-suggest:disabled {
-  opacity: 0.5;
 }
 
 .payees-table__count {
@@ -342,13 +247,6 @@
   font-size: var(--font-size-sm);
   color: var(--text-primary);
   margin: 0;
-}
-
-/* Names the row of sensitivity choices, in the shared field label's type. */
-.payees-wizard__group-label {
-  margin: var(--spacing-sm) 0 0;
-  font-size: var(--font-size-xs);
-  color: var(--text-secondary);
 }
 
 .payees-wizard__options {
@@ -393,24 +291,7 @@
 }
 
 .payees-wizard__peek-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
   margin-left: auto;
-  width: 24px;
-  height: 24px;
-  flex-shrink: 0;
-  border-radius: var(--border-radius-sm);
-  color: var(--text-muted);
-  transition:
-    background-color var(--transition-fast),
-    color var(--transition-fast);
-}
-
-.payees-wizard__peek-btn:hover,
-.payees-wizard__peek-btn--open {
-  background-color: var(--bg-hover, var(--bg-tertiary));
-  color: var(--text-primary);
 }
 
 .payees-peek {
@@ -461,13 +342,6 @@
   color: var(--text-muted);
 }
 
-/* Cleanup method toggle */
-
-.payees-wizard__option:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
 .payees-wizard__option-count {
   font-weight: 400;
   color: var(--text-muted);
@@ -498,31 +372,10 @@
     min-height: 44px;
   }
 
-  /* The sticky header's own controls were desktop density (a 30px search,
-     28px buttons) while the rows under them had been raised to 44. */
-  .payees-search {
-    flex: 1;
-    min-width: 0;
-    width: auto;
-    min-height: var(--tap-min);
-  }
-
   /* Search on its own line, the buttons under it: three controls at tap
-     size do not fit across a phone, and the last one was cut off. */
-  .payees-actions {
+     size do not fit across a phone. */
+  .payees-search {
     flex: 1 1 100%;
-    flex-wrap: wrap;
-  }
-
-  .payees-actions .payees-search {
-    flex: 1 1 100%;
-  }
-
-  .payees-actions .payees-btn {
-    flex: 1 1 0;
-  }
-
-  .payees-btn {
-    min-height: var(--tap-min);
+    width: auto;
   }
 }

@@ -14,6 +14,7 @@ import { TargetEditor } from '../TargetEditor'
 import type { Category, CategoryTarget } from '../../../types'
 import { autoAssignCategoryIds } from './autoAssignActions'
 import { useAutoAssignActions } from './useAutoAssignActions'
+import { Button } from '../../ui'
 
 interface Props {
   budgetId: string
@@ -44,16 +45,17 @@ function PastTargetRow({
         </span>
       </div>
       <div className="past-target-row__actions">
-        <button className="past-target-row__btn" onClick={onEdit} title="Edit target to reuse">
+        <Button size="sm" onClick={onEdit} title="Edit target to reuse">
           Edit
-        </button>
-        <button
-          className="past-target-row__btn past-target-row__btn--danger"
+        </Button>
+        <Button
+          variant="danger"
+          size="sm"
           onClick={() => deleteTarget.mutate()}
           title="Delete target"
         >
           Delete
-        </button>
+        </Button>
       </div>
     </div>
   )
@@ -111,7 +113,12 @@ export function MonthSummary({ budgetId, categories }: Props) {
     <div className="month-summary">
       {/* Monthly Summary */}
       <div className="month-summary__section">
-        <button className="month-summary__section-header" onClick={() => setSummaryOpen((v) => !v)}>
+        {/* Each section's heading folds it open: the heading is the row. */}
+        <button
+          className="month-summary__section-header"
+          data-raw-control="row"
+          onClick={() => setSummaryOpen((v) => !v)}
+        >
           <span>{monthLabel}'s Summary</span>
           <ChevronDown
             size={14}
@@ -138,6 +145,7 @@ export function MonthSummary({ budgetId, categories }: Props) {
       <div className="month-summary__section">
         <button
           className="month-summary__section-header"
+          data-raw-control="row"
           onClick={() => setAutoAssignOpen((v) => !v)}
         >
           <span className="month-summary__section-header-icon">
@@ -153,27 +161,29 @@ export function MonthSummary({ budgetId, categories }: Props) {
           <div className="month-summary__section-body">
             <div className="inspector-autoassign">
               {autoActions.map((row) => (
-                <button
+                <Button
                   key={row.label}
+                  variant="ghost"
+                  size="sm"
                   className="inspector-autoassign__btn"
                   onClick={() => press(row)}
                   disabled={isDisabled}
                 >
-                  <span className="inspector-autoassign__label">{row.label}</span>
-                  <span className="inspector-autoassign__value tabular">
-                    {formatMoney(row.value)}
-                  </span>
-                </button>
+                  <span>{row.label}</span>
+                  <span className="tabular">{formatMoney(row.value)}</span>
+                </Button>
               ))}
               <div className="inspector-autoassign__divider" />
-              <button
+              <Button
+                variant="ghost"
+                size="sm"
                 className="inspector-autoassign__btn"
                 onClick={() => press({ action: 'reset' })}
                 disabled={isDisabled}
               >
-                <span className="inspector-autoassign__label">Reset Assigned Amounts</span>
-                <span className="inspector-autoassign__value tabular">{formatMoney(0)}</span>
-              </button>
+                <span>Reset Assigned Amounts</span>
+                <span className="tabular">{formatMoney(0)}</span>
+              </Button>
             </div>
           </div>
         )}
@@ -181,7 +191,11 @@ export function MonthSummary({ budgetId, categories }: Props) {
 
       {/* Assigned in Future Months */}
       <div className="month-summary__section">
-        <button className="month-summary__section-header" onClick={() => setFutureOpen((v) => !v)}>
+        <button
+          className="month-summary__section-header"
+          data-raw-control="row"
+          onClick={() => setFutureOpen((v) => !v)}
+        >
           <span>Assigned in Future Months</span>
           <div className="month-summary__section-header-right">
             <span className="tabular month-summary__future-amount">{formatMoney(0)}</span>
@@ -198,6 +212,7 @@ export function MonthSummary({ budgetId, categories }: Props) {
         <div className="month-summary__section">
           <button
             className="month-summary__section-header"
+            data-raw-control="row"
             onClick={() => setPastTargetsOpen((v) => !v)}
           >
             <span className="month-summary__section-header-icon">

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { useFormatters } from '../../../hooks/useFormatters'
 import { Dialog } from '../../common/Dialog/Dialog'
 import './EnvelopeListDialog.css'
+import { Button } from '../../ui'
 
 export interface EnvelopeListRow {
   key: string
@@ -51,9 +52,7 @@ export function EnvelopeListDialog({
       footer={
         <div className="dialog-actions">
           <div className="dialog-actions__end">
-            <button type="button" className="dialog-btn dialog-btn--secondary" onClick={onClose}>
-              Close
-            </button>
+            <Button onClick={onClose}>Close</Button>
           </div>
         </div>
       }
@@ -64,7 +63,14 @@ export function EnvelopeListDialog({
           <div className="envelope-list__row" key={row.key}>
             <dt>
               {row.onOpen ? (
-                <button type="button" className="envelope-list__open" onClick={row.onOpen}>
+                // The envelope's name, opening its transactions: the row's
+                // content, and it wraps like a name.
+                <button
+                  type="button"
+                  className="envelope-list__open"
+                  data-raw-control="row"
+                  onClick={row.onOpen}
+                >
                   {row.name}
                 </button>
               ) : (

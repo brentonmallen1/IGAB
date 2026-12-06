@@ -4,6 +4,7 @@ import { useCurrentUser, useUpdateMe } from '../../api/auth'
 import { apiErrorMessage } from '../../api/client'
 import type { MeChange } from '../../api/auth'
 import { AssistantVoicePicker } from './AssistantVoicePicker'
+import { Button, Input } from '../ui'
 
 /**
  * What is one's own to change: the name one goes by, and how the
@@ -47,24 +48,22 @@ export function MyAccountSettings() {
             first name in the title as yours.
           </div>
         </div>
-        <div className="ai-settings__inline">
-          <input
+        <div className="settings-inline">
+          <Input
             id="my-display-name"
             type="text"
-            className="settings-input"
             value={name}
             maxLength={100}
             placeholder={me.email}
             autoComplete="name"
             onChange={(e) => setNameDraft(e.target.value)}
           />
-          <button
-            className="settings-btn settings-btn--secondary"
+          <Button
             onClick={() => void save({ display_name: name })}
             disabled={nameDraft === null || update.isPending}
           >
             Save
-          </button>
+          </Button>
         </div>
       </div>
 

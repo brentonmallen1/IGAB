@@ -14,6 +14,7 @@ import {
 import { useUIStore } from '../../../stores/uiStore'
 import { Dialog } from '../../common/Dialog/Dialog'
 import './BudgetFilterModal.css'
+import { Button, Checkbox, Field, Input } from '../../ui'
 
 /** The form scrolls; its submit button is in the pinned footer, joined by id. */
 const FORM_ID = 'filter-modal-form'
@@ -147,14 +148,9 @@ export function BudgetFilterModal({ budgetId, filterId, onClose }: Props) {
       footer={
         <div className="dialog-actions">
           {isEdit && (
-            <button
-              type="button"
-              className="dialog-btn dialog-btn--danger"
-              onClick={handleDelete}
-              disabled={isPending}
-            >
+            <Button variant="danger" onClick={handleDelete} disabled={isPending}>
               Delete
-            </button>
+            </Button>
           )}
           {error && (
             <span className="dialog-form__error" role="alert">
@@ -162,23 +158,13 @@ export function BudgetFilterModal({ budgetId, filterId, onClose }: Props) {
             </span>
           )}
           <div className="dialog-actions__end">
-            <button
-              type="button"
-              className="dialog-btn dialog-btn--secondary"
-              onClick={onClose}
-              disabled={isPending}
-            >
+            <Button onClick={onClose} disabled={isPending}>
               Cancel
-            </button>
+            </Button>
             {/* The footer is pinned outside the form; `form=` joins them. */}
-            <button
-              type="submit"
-              form={FORM_ID}
-              className="dialog-btn dialog-btn--primary"
-              disabled={isPending}
-            >
-              {isPending ? 'Saving…' : 'Save'}
-            </button>
+            <Button busy={isPending} type="submit" form={FORM_ID} variant="primary">
+              Save
+            </Button>
           </div>
         </div>
       }
@@ -188,15 +174,14 @@ export function BudgetFilterModal({ budgetId, filterId, onClose }: Props) {
           Choose a set of categories to include in this custom filter.
         </p>
 
-        <label className="dialog-form__field">
-          <span>Filter name</span>
-          <input
+        <Field label="Filter name">
+          <Input
             ref={nameRef}
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Keep 'em short & sweet!"
           />
-        </label>
+        </Field>
 
         <div className="dialog-form__field" role="group" aria-labelledby={tagsLabelId}>
           <span id={tagsLabelId}>Include every category tagged…</span>
@@ -240,19 +225,17 @@ export function BudgetFilterModal({ budgetId, filterId, onClose }: Props) {
               return (
                 <div key={group.id} className="filter-modal__group">
                   <label className="filter-modal__group-header">
-                    <IndeterminateCheckbox
-                      checked={state === 'all'}
-                      indeterminate={state === 'some'}
-                      onChange={() => toggleGroup(group.id)}
+                    <Checkbox
+                      checked={state === 'all' ? true : state === 'some' ? 'indeterminate' : false}
+                      onCheckedChange={() => toggleGroup(group.id)}
                     />
                     <span className="filter-modal__group-name">{group.name}</span>
                   </label>
                   {groupCats.map((cat) => (
                     <label key={cat.id} className="filter-modal__cat-row">
-                      <input
-                        type="checkbox"
+                      <Checkbox
                         checked={selectedIds.has(cat.id)}
-                        onChange={() => toggleCategory(cat.id)}
+                        onCheckedChange={() => toggleCategory(cat.id)}
                       />
                       <span>{cat.name}</span>
                     </label>
@@ -265,20 +248,4 @@ export function BudgetFilterModal({ budgetId, filterId, onClose }: Props) {
       </form>
     </Dialog>
   )
-}
-
-function IndeterminateCheckbox({
-  checked,
-  indeterminate,
-  onChange,
-}: {
-  checked: boolean
-  indeterminate: boolean
-  onChange: () => void
-}) {
-  const ref = useRef<HTMLInputElement>(null)
-  useEffect(() => {
-    if (ref.current) ref.current.indeterminate = indeterminate
-  }, [indeterminate])
-  return <input type="checkbox" ref={ref} checked={checked} onChange={onChange} />
 }

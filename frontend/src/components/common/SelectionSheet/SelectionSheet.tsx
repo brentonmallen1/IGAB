@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import { Check, Plus, Search } from 'lucide-react'
+import { Check, Plus } from 'lucide-react'
+import { SearchInput } from '../../ui'
 import { BottomSheet } from '../BottomSheet/BottomSheet'
 import type { ComboboxOption } from '../Combobox/Combobox'
 import './SelectionSheet.css'
@@ -96,7 +97,12 @@ export function SelectionSheet({
 
   function renderOption(o: SelectionSheetOption) {
     return (
-      <button key={o.id} className="selection-sheet__option" onClick={() => pick(o.id)}>
+      <button
+        key={o.id}
+        data-raw-control="option"
+        className="selection-sheet__option"
+        onClick={() => pick(o.id)}
+      >
         <span className="selection-sheet__option-label">{o.label}</span>
         {o.hint && <span className="selection-sheet__option-hint">{o.hint}</span>}
         {o.id === value && <Check size={16} className="selection-sheet__check" />}
@@ -114,8 +120,7 @@ export function SelectionSheet({
     >
       <div className="selection-sheet">
         <div className="selection-sheet__search">
-          <Search size={16} aria-hidden />
-          <input
+          <SearchInput
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -130,6 +135,7 @@ export function SelectionSheet({
         <div className="selection-sheet__list">
           {showCreate && (
             <button
+              data-raw-control="option"
               className="selection-sheet__option selection-sheet__option--create"
               onClick={handleCreate}
               disabled={creating}
@@ -140,7 +146,11 @@ export function SelectionSheet({
           )}
 
           {allowNone && !query && (
-            <button className="selection-sheet__option" onClick={() => pick(null)}>
+            <button
+              data-raw-control="option"
+              className="selection-sheet__option"
+              onClick={() => pick(null)}
+            >
               <span className="selection-sheet__option-label selection-sheet__option-label--muted">
                 {noneLabel}
               </span>

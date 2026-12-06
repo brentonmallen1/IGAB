@@ -1,3 +1,4 @@
+import { Button } from '../../ui'
 import { BottomSheet } from '../BottomSheet/BottomSheet'
 import type { ChoiceOption } from '../../../stores/confirmStore'
 import './ChoiceSheet.css'
@@ -39,6 +40,7 @@ export function ChoiceSheet({
             <button
               key={option.id}
               type="button"
+              data-raw-control="option"
               className={`choice-sheet__option press-scale ${
                 option.destructive ? 'choice-sheet__option--destructive' : ''
               }`}
@@ -50,9 +52,7 @@ export function ChoiceSheet({
               )}
             </button>
           ))}
-          <button type="button" className="choice-sheet__cancel press-scale" onClick={onCancel}>
-            {cancelLabel}
-          </button>
+          <Button onClick={onCancel}>{cancelLabel}</Button>
         </div>
       </div>
     </BottomSheet>

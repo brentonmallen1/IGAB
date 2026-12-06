@@ -15,6 +15,7 @@ import { StageMark } from './StageMark'
 import type { SignalKey } from '../../content/roadmap'
 import type { CheckupFinding } from '../../api/guide'
 import { stageElementId, type StageVerdict } from './roadmapPosition'
+import { Button } from '../ui'
 
 /**
  * The roadmap as a path you walk — one stage at a time, collapsed by default.
@@ -130,6 +131,7 @@ function StageRow({
 
       <div className="guide-stage__main">
         <button
+          data-raw-control="row"
           type="button"
           className="guide-stage__header"
           aria-expanded={open}
@@ -174,14 +176,15 @@ function StageRow({
             ))}
 
             {exitStage && (
-              <button
-                type="button"
+              <Button
+                variant="link"
+                size="sm"
                 className="guide-stage__exit"
                 onClick={() => onGoToStage(exitStage.id)}
               >
-                <ArrowDown size={13} aria-hidden />
+                <ArrowDown aria-hidden />
                 Your answer sends you to Step {exitStage.step} — {exitStage.title}
-              </button>
+              </Button>
             )}
           </div>
         )}

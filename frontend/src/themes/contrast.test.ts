@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest'
 // overrides are conditional, so folding them into the base token maps would
 // test a state the default render never reaches.
 import { stripComments, topLevelRules } from '../test-utils/cssRules'
+import { TONE_TINT } from '../components/ui/tones'
 
 /**
  * Every theme ships its own palette, and a palette that looks right can still
@@ -62,11 +63,10 @@ const CARDS_BODY_TINT = washPercent(
   'components/budget/CreditCardsSection/CreditCardsSection.css',
   '.credit-cards__body'
 )
-
-/** The AI review banner's ground: a wash of the accent over the editor. */
-const AI_BANNER_TINT = washPercent(
-  'components/transactions/TransactionEditor/TransactionEditor.css',
-  '.txn-editor__ai-banner'
+/** The sidebar's page-you-are-on chip: a wash of the sidebar accent. */
+const SIDEBAR_ACTIVE_TINT = washPercent(
+  'components/layout/Sidebar/Sidebar.css',
+  '.sidebar__nav-item.active'
 )
 
 type RGBA = [number, number, number, number]
@@ -297,6 +297,27 @@ function checksFor(theme: string): Check[] {
     }
   }
 
+  // components/ui's tinted primitives (Badge, Banner): the tone's own label
+  // and the banner's body text, on the one wash they share. TONE_TINT is
+  // imported, so changing the wash changes what is checked.
+  for (const tone of SEMANTIC) {
+    const colour = token(theme, tone)
+    for (const base of TINT_BASES) {
+      const surface = token(theme, base)
+      if (!colour || !surface) continue
+      const wash = tint(colour, surface, TONE_TINT)
+      add(`${tone} on its ui ${TONE_TINT}% wash over ${base}`, colour, wash, AA_TEXT)
+      // Primary only: secondary text on the warmer washes sits at 4.3:1 in
+      // some palettes, which is why a Banner's body is never secondary.
+      add(
+        `text-primary in a ${tone} ui banner over ${base}`,
+        token(theme, 'text-primary'),
+        wash,
+        AA_TEXT
+      )
+    }
+  }
+
   // a badge tinted from its own colour — the background moves toward the text
   for (const fg of [...SEMANTIC, 'text-muted']) {
     const colour = token(theme, fg)
@@ -408,6 +429,18 @@ function checksFor(theme: string): Check[] {
   add('warning dot on sidebar-bg', token(theme, 'sidebar-warning'), sidebarGround, AA_NON_TEXT)
   add('approve dot on sidebar-bg', token(theme, 'sidebar-info'), sidebarGround, AA_NON_TEXT)
   add('pending dot on sidebar-bg', token(theme, 'sidebar-text-muted'), sidebarGround, AA_NON_TEXT)
+  // The page you are on, and the logo: accent text on the sidebar. Never
+  // checked until the colour pass, and failing in 19 of 20 light themes
+  // (1.08:1 at worst) — a light page's accent on the dark sidebar. Those
+  // themes set --sidebar-accent to their dark variant's accent.
+  const sidebarAccent = token(theme, 'sidebar-accent')
+  add('sidebar-accent on sidebar-bg', sidebarAccent, sidebarGround, AA_TEXT)
+  add(
+    `sidebar-accent on its ${SIDEBAR_ACTIVE_TINT}% wash (the page you are on)`,
+    sidebarAccent,
+    sidebarAccent && sidebarGround ? tint(sidebarAccent, sidebarGround, SIDEBAR_ACTIVE_TINT) : null,
+    AA_TEXT
+  )
   // The same dot on the Accounts page (also the phone's Accounts tab), which
   // sits on the raised surface and reads the page's own tokens.
   const raised = token(theme, 'surface-raised') ?? token(theme, 'bg-secondary')
@@ -511,17 +544,11 @@ function checksFor(theme: string): Check[] {
     )
   }
 
-  // A receipt check: the review banner names the field in the warning colour
-  // at 11px on its accent wash over the editor (--bg-primary), and the date
-  // or amount box it points at is outlined in the same colour — the outline
-  // is the cue, so the non-text bar on the box's own ground.
-  const editorGround = token(theme, 'bg-primary')
-  add(
-    'receipt check note on the AI review banner',
-    token(theme, 'color-warning'),
-    editorGround && accent ? tint(accent, editorGround, AI_BANNER_TINT) : null,
-    AA_TEXT
-  )
+  // A receipt check outlines the date or amount box it points at in the
+  // warning colour — the outline is the cue, so the non-text bar on the
+  // box's own ground. (The note naming the field is a Banner's body text
+  // now, held by the Banner checks above: the tone colours the box, not the
+  // words.)
   add(
     'receipt check outline on input-bg',
     token(theme, 'color-warning'),

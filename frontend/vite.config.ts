@@ -1,6 +1,7 @@
 /// <reference types="vitest/config" />
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { execSync } from 'node:child_process'
 
@@ -27,6 +28,7 @@ export default defineConfig({
   define: { __BUILD_ID__: JSON.stringify(buildId()) },
   plugins: [
     react(),
+    tailwindcss(),
     VitePWA({
       // 'prompt': never silently reload a money app out from under the user;
       // UpdateToast surfaces the refresh instead.
@@ -85,6 +87,8 @@ export default defineConfig({
         'src/**/*.d.ts',
         'src/main.tsx',
         'src/test-utils/**',
+        // The style guide's pages: examples, not behaviour.
+        'src/**/*.stories.tsx',
         // Hand-written mirrors of server schemas — declarations, no behaviour.
         'src/types/**',
       ],

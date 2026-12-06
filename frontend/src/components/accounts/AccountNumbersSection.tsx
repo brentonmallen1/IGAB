@@ -5,6 +5,7 @@ import { useSimpleFINConfig } from '../../api/simplefin'
 import { fetchAccountSecrets, type AccountSecrets } from '../../api/accounts'
 import { apiErrorMessage } from '../../api/client'
 import type { Account } from '../../types'
+import { Button, IconButton, Input } from '../ui'
 
 interface Props {
   account: Account | undefined
@@ -104,14 +105,14 @@ export function AccountNumbersSection({ account, onSave }: Props) {
           aria-label="Edit account numbers"
           onKeyDown={onEditorKeyDown}
         >
-          <input
+          <Input
             value={routingNumber}
             onChange={(e) => setRoutingNumber(e.target.value)}
             placeholder="Routing number"
             aria-label="Routing number"
             autoComplete="off"
           />
-          <input
+          <Input
             value={accountNumber}
             onChange={(e) => setAccountNumber(e.target.value)}
             placeholder="Account number"
@@ -119,21 +120,10 @@ export function AccountNumbersSection({ account, onSave }: Props) {
             autoComplete="off"
           />
           <div className="acct-modal__numbers-actions">
-            <button
-              type="button"
-              className="dialog-btn dialog-btn--secondary"
-              disabled={busy}
-              onClick={save}
-            >
-              {busy ? 'Saving…' : 'Save numbers'}
-            </button>
-            <button
-              type="button"
-              className="dialog-btn dialog-btn--secondary"
-              onClick={() => setEditing(false)}
-            >
-              Cancel
-            </button>
+            <Button busy={busy} onClick={save}>
+              Save numbers
+            </Button>
+            <Button onClick={() => setEditing(false)}>Cancel</Button>
           </div>
           <p className="dialog-form__hint">
             Stored encrypted; leave both blank and save to remove them. They never appear in the
@@ -148,14 +138,13 @@ export function AccountNumbersSection({ account, onSave }: Props) {
               {masked(revealed?.routing_number, !!account.has_routing_number)}
             </code>
             {revealed?.routing_number && (
-              <button
-                type="button"
-                className="acct-modal__icon-btn"
+              <IconButton
+                variant="secondary"
+                size="sm"
                 onClick={() => copy(revealed.routing_number, 'Routing number')}
-                aria-label="Copy routing number"
-              >
-                <Copy size={14} />
-              </button>
+                label="Copy routing number"
+                icon={<Copy />}
+              />
             )}
           </div>
           <div className="acct-modal__numbers-row">
@@ -168,43 +157,30 @@ export function AccountNumbersSection({ account, onSave }: Props) {
               )}
             </code>
             {revealed?.account_number && (
-              <button
-                type="button"
-                className="acct-modal__icon-btn"
+              <IconButton
+                variant="secondary"
+                size="sm"
                 onClick={() => copy(revealed.account_number, 'Account number')}
-                aria-label="Copy account number"
-              >
-                <Copy size={14} />
-              </button>
+                label="Copy account number"
+                icon={<Copy />}
+              />
             )}
           </div>
           <div className="acct-modal__numbers-actions">
-            <button
-              type="button"
-              className="acct-modal__icon-btn"
+            <IconButton
+              variant="secondary"
+              size="sm"
               onClick={() => (revealed ? setRevealed(null) : reveal())}
-              aria-label={revealed ? 'Hide numbers' : 'Show numbers'}
-              title={revealed ? 'Hide' : 'Show'}
-            >
-              {revealed ? <EyeOff size={14} /> : <Eye size={14} />}
-            </button>
-            <button
-              type="button"
-              className="dialog-btn dialog-btn--secondary"
-              onClick={() => setEditing(true)}
-            >
-              Change
-            </button>
+              label={revealed ? 'Hide numbers' : 'Show numbers'}
+              icon={revealed ? <EyeOff /> : <Eye />}
+            />
+            <Button onClick={() => setEditing(true)}>Change</Button>
           </div>
         </div>
       ) : (
-        <button
-          type="button"
-          className="dialog-btn dialog-btn--secondary acct-modal__start"
-          onClick={() => setEditing(true)}
-        >
+        <Button className="acct-modal__start" onClick={() => setEditing(true)}>
           Add routing / account number…
-        </button>
+        </Button>
       )}
     </div>
   )

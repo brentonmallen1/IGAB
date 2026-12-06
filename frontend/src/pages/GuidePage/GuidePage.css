@@ -27,8 +27,6 @@
 }
 
 .guide-nav__tabs {
-  display: flex;
-  gap: 2px;
   overflow-x: auto;
 }
 
@@ -38,38 +36,6 @@
 .guide-nav__tabs::-webkit-scrollbar-thumb {
   background: var(--border-color);
   border-radius: 2px;
-}
-
-.guide-nav__tab {
-  padding: var(--spacing-xs) var(--spacing-sm);
-  border: 1px solid transparent;
-  border-radius: var(--border-radius);
-  background: none;
-  color: var(--text-secondary);
-  font-size: var(--font-size-sm);
-  cursor: pointer;
-  white-space: nowrap;
-  transition:
-    background var(--transition-fast),
-    color var(--transition-fast);
-}
-
-@media (max-width: 768px) {
-  .guide-nav__tab {
-    min-height: var(--tap-min);
-  }
-}
-
-.guide-nav__tab:hover {
-  background: var(--surface-raised);
-  color: var(--text-primary);
-}
-
-.guide-nav__tab--active {
-  background: var(--color-accent);
-  color: var(--text-inverse);
-  border-color: var(--color-accent);
-  font-weight: var(--font-weight-semibold);
 }
 
 .guide-content {
@@ -117,6 +83,7 @@
 
 /* An inset track with a raised thumb: the switch reads as one control whose
    selected half sits above the rest, in every theme's grey ladder. */
+/* The wishlist's switches; it moves onto SegmentedControl with its redesign. */
 .guide-viewswitch {
   display: flex;
   gap: 2px;
@@ -404,21 +371,10 @@
 }
 
 .guide-stage__exit {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-xs);
-  padding: var(--spacing-sm) var(--spacing-md);
-  background: color-mix(in srgb, var(--color-accent) 8%, transparent);
-  border: 1px dashed color-mix(in srgb, var(--color-accent) 40%, transparent);
-  border-radius: var(--border-radius);
-  color: var(--text-secondary);
-  font-size: var(--font-size-sm);
-  cursor: pointer;
+  /* A sentence, so it wraps; the link variant is otherwise one line. */
+  align-self: flex-start;
+  white-space: normal;
   text-align: left;
-}
-
-.guide-stage__exit:hover {
-  color: var(--text-primary);
 }
 
 /* ─── Nodes ──────────────────────────────────────────────────────────────── */
@@ -573,20 +529,7 @@
 /* ─── Disclosure: "Why this matters" ─────────────────────────────────────── */
 
 .guide-disclosure {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--spacing-xs);
   align-self: flex-start;
-  padding: var(--spacing-xs) 0;
-  background: none;
-  border: none;
-  color: var(--text-muted);
-  font-size: var(--font-size-xs);
-  cursor: pointer;
-}
-
-.guide-disclosure:hover {
-  color: var(--color-accent);
 }
 
 .guide-disclosure__chevron {
@@ -839,17 +782,12 @@
   font-weight: 400;
 }
 
-.tool input,
-.tool select,
-.tool textarea,
 .wish-form input:not([type="radio"]),
 .wish-form select,
 .wish-form textarea,
 .guide-wishlist__search,
 .guide-wishlist__sort select,
-.guide-wishlist__settings input,
-.guide-glossary__search,
-.binding__field input {
+.guide-wishlist__settings input {
   padding: var(--spacing-xs) var(--spacing-sm);
   background: var(--input-bg);
   border: 1px solid var(--input-border);
@@ -860,29 +798,22 @@
   min-height: var(--tap-min, 32px);
 }
 
-.tool input:focus,
-.tool select:focus,
-.tool textarea:focus,
 .wish-form input:focus,
 .wish-form select:focus,
 .wish-form textarea:focus,
 .guide-wishlist__search:focus,
 .guide-wishlist__sort select:focus,
-.guide-wishlist__settings input:focus,
-.guide-glossary__search:focus-within,
-.binding__field input:focus {
+.guide-wishlist__settings input:focus {
   outline: none;
   border-color: var(--input-focus-ring);
   box-shadow: var(--input-focus-shadow);
 }
 
-/* Fields fill their column; a table cell's input fills the cell. Calculator
-   inputs are numbers, so their digits line up. */
+/* The wishlist's forms still borrow the calculators' field class: a field
+   fills its column. The calculators themselves are on the primitives. */
 .tool__field input,
 .tool__field select,
-.tool__field textarea,
-.tool__table input,
-.tool__table select {
+.tool__field textarea {
   width: 100%;
 }
 
@@ -890,38 +821,12 @@
   width: 120px;
 }
 
-/* The rules above describe text fields. A checkbox or radio given their
-   padding, 32px min-height and 100%/120px width is drawn as a huge box — the
-   money explorer's toggles and the payoff planner's include column both were.
-   (0,2,1) so it outranks every width rule above. */
-.tool input:is([type="checkbox"], [type="radio"]) {
-  width: auto;
-  min-height: 0;
-  padding: 0;
-}
-
-.tool input,
-.tool select {
-  font-variant-numeric: tabular-nums;
-}
-
-.tool textarea,
 .wish-form textarea {
   resize: vertical;
 }
 
-.tool input.is-invalid,
-.tool tr.is-invalid input,
 .wish-form input.is-invalid {
   border-color: var(--color-negative);
-}
-
-.tool input[type="range"] {
-  min-height: 0;
-  padding: 0;
-  border: none;
-  background: transparent;
-  accent-color: var(--color-accent);
 }
 
 .tool__nudge,
@@ -942,27 +847,6 @@
 }
 
 /* ─── Glossary tab ───────────────────────────────────────────────────────── */
-
-/* The search is a field around an icon and a bare input: the wrapper takes
-   the field paint (above); the input inside is invisible. */
-.guide-glossary__search {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-sm);
-  padding: var(--spacing-sm) var(--spacing-md);
-  color: var(--text-muted);
-}
-
-.guide-glossary__search input {
-  flex: 1;
-  background: none;
-  border: none;
-  outline: none;
-  color: var(--text-primary);
-  font-size: var(--font-size-sm);
-  font-family: inherit;
-  min-width: 0;
-}
 
 .guide-glossary__list {
   list-style: none;
@@ -1080,10 +964,12 @@
   .guide-roadmap__header {
     gap: var(--spacing-md);
   }
-  .guide-viewswitch {
+  .guide-viewswitch,
+  .guide-roadmap__views {
     width: 100%;
   }
-  .guide-viewswitch__button {
+  .guide-viewswitch__button,
+  .guide-roadmap__views > * {
     flex: 1;
   }
 
@@ -1154,24 +1040,6 @@
   background: var(--bg-secondary);
   border: 1px solid var(--border-color);
   border-radius: var(--border-radius);
-}
-
-.flow__zoom button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  background: none;
-  border: none;
-  border-radius: calc(var(--border-radius) - 2px);
-  color: var(--text-secondary);
-  cursor: pointer;
-}
-
-.flow__zoom button:hover {
-  background: var(--bg-primary);
-  color: var(--text-primary);
 }
 
 .flow__zoom-level {
@@ -1604,20 +1472,7 @@
 }
 
 .signal__correct {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
   align-self: flex-start;
-  padding: 2px 0;
-  background: none;
-  border: none;
-  color: var(--text-muted);
-  font-size: var(--font-size-2xs);
-  cursor: pointer;
-}
-
-.signal__correct:hover {
-  color: var(--color-accent);
 }
 
 /* ─── Correcting a signal ────────────────────────────────────────────────── */
@@ -1693,14 +1548,6 @@
   flex-direction: column;
   gap: var(--spacing-sm);
   padding-left: var(--spacing-lg);
-}
-
-.binding__field {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: var(--font-size-2xs);
-  color: var(--text-muted);
 }
 
 .binding__caveat {
@@ -2202,20 +2049,4 @@
   flex-wrap: wrap;
   gap: var(--spacing-xs);
   margin-bottom: var(--spacing-md);
-}
-
-.guide-glossary__topic {
-  font-size: var(--font-size-xs);
-  padding: 4px 12px;
-  min-height: var(--tap-min, 34px);
-  border: 1px solid var(--edge);
-  border-radius: var(--radius-sm);
-  background: var(--surface-raised);
-  color: var(--text-secondary);
-  cursor: pointer;
-}
-
-.guide-glossary__topic.is-on {
-  border-color: var(--color-accent);
-  color: var(--color-accent);
 }

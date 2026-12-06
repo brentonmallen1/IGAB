@@ -15,7 +15,7 @@ vi.mock('../../../api/reports', () => ({
 
 import { SpreadSinkingFundsToggle } from './SpreadSinkingFundsToggle'
 
-const toggle = () => screen.getByRole('checkbox', { name: 'Spread yearly bills over 12 months' })
+const toggle = () => screen.getByRole('switch', { name: 'Spread yearly bills over 12 months' })
 
 beforeEach(() => {
   settings.data = { spread_sinking_funds: true }
@@ -64,7 +64,7 @@ describe('SpreadSinkingFundsToggle', () => {
     // No Essential category is a Long-term expense: as paid and spread are
     // the same figure, so a switch between them would move nothing.
     render(<SpreadSinkingFundsToggle budgetId="b1" longTermEssentials={0} />)
-    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument()
     expect(
       screen.getByText(/No Essential category is also a Long-term expense/)
     ).toBeInTheDocument()

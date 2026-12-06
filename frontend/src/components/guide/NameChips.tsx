@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Button } from '../ui'
 
 /**
  * A list of names that may be long, shown as wrapping chips with the tail
@@ -29,14 +30,9 @@ export function NameChips({
       ))}
       {(hidden > 0 || open) && (
         <li className="name-chips__more">
-          <button
-            type="button"
-            className="guide-link-button"
-            onClick={() => setOpen((o) => !o)}
-            aria-expanded={open}
-          >
+          <Button variant="link" size="sm" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
             {open ? 'show fewer' : `+${hidden} more`}
-          </button>
+          </Button>
         </li>
       )}
     </ul>

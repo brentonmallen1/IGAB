@@ -10,7 +10,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-import { AlertTriangle, Calendar } from 'lucide-react'
+import { Calendar } from 'lucide-react'
 import { useCashProjectionReport } from '../../../api/reports'
 import { useChartHeight } from '../../../hooks/useChartHeight'
 import { useFormatters } from '../../../hooks/useFormatters'
@@ -45,6 +45,8 @@ import {
 import { monthRange } from '../../../utils/reportMonths'
 import './CashProjectionReport.css'
 import { ReportHeader } from '../ReportHeader'
+import { Banner } from '../../ui'
+import { SegmentedControl } from '../../ui'
 
 interface Props {
   budgetId: string
@@ -123,29 +125,23 @@ export function CashProjectionReport({ budgetId }: Props) {
           </p>
           <ReportScopeNote report="projection" />
         </ReportInfoButton>
-        <div className="flex-row">
-          {HORIZON_OPTIONS.map((h) => (
-            <button
-              key={h}
-              className={`report-btn ${horizon === h ? 'report-btn--active' : ''}`}
-              onClick={() => setHorizon(h)}
-              type="button"
-            >
-              {h}d
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          label="Horizon"
+          size="sm"
+          value={String(horizon)}
+          onValueChange={(v) => setHorizon(Number(v) as typeof horizon)}
+          options={HORIZON_OPTIONS.map((h) => ({ value: String(h), label: `${h}d` }))}
+        />
       </ReportHeader>
 
+      {/* A 1 in 10 chance is worth saying, not worth alarm: info, not warning. */}
       {warning && (
-        <div
-          className={`projection-warning${warning.kind === 'possible' ? ' projection-warning--possible' : ''}`}
+        <Banner
+          tone={warning.kind === 'possible' ? 'info' : 'warning'}
+          className="projection-warning"
         >
-          <AlertTriangle size={16} />
-          <span>
-            {warning.lead} {formatMoney(0)} by <strong>{formatDate(warning.date)}</strong>
-          </span>
-        </div>
+          {warning.lead} {formatMoney(0)} by <strong>{formatDate(warning.date)}</strong>
+        </Banner>
       )}
 
       <MetricRow>
@@ -176,41 +172,43 @@ export function CashProjectionReport({ budgetId }: Props) {
       {stopped && (
         <div className="cash-projection__pickers">
           <span className="cash-projection__pickers-title">{STOPPED_LABEL}</span>
-          <div className="cash-projection__picker" role="group" aria-label="Spending">
+          <div className="cash-projection__picker">
             <span className="cash-projection__picker-label" aria-hidden>
               Spending
             </span>
-            {RUNWAY_SPENDING_OPTIONS.map((o) => (
-              <button
-                key={o.value}
-                type="button"
-                className={`report-btn ${option?.spending === o.value ? 'report-btn--active' : ''}`}
-                aria-pressed={option?.spending === o.value}
-                disabled={!spendingAvailable(stopped, o.value)}
-                title={spendingAvailable(stopped, o.value) ? undefined : 'Nothing tagged yet'}
-                onClick={() => setRunwaySpending(o.value)}
-              >
-                {o.label}
-              </button>
-            ))}
+            <SegmentedControl
+              label="Spending"
+              size="sm"
+              value={option?.spending ?? ''}
+              onValueChange={(v) =>
+                setRunwaySpending(v as (typeof RUNWAY_SPENDING_OPTIONS)[number]['value'])
+              }
+              options={RUNWAY_SPENDING_OPTIONS.map((o) => ({
+                value: o.value,
+                label: o.label,
+                disabled: !spendingAvailable(stopped, o.value),
+                title: spendingAvailable(stopped, o.value) ? undefined : 'Nothing tagged yet',
+              }))}
+            />
           </div>
-          <div className="cash-projection__picker" role="group" aria-label="Money">
+          <div className="cash-projection__picker">
             <span className="cash-projection__picker-label" aria-hidden>
               Money
             </span>
-            {RUNWAY_MONEY_OPTIONS.map((o) => (
-              <button
-                key={o.value}
-                type="button"
-                className={`report-btn ${option?.money === o.value ? 'report-btn--active' : ''}`}
-                aria-pressed={option?.money === o.value}
-                disabled={!moneyAvailable(stopped, o.value)}
-                title={moneyAvailable(stopped, o.value) ? undefined : 'No emergency fund chosen'}
-                onClick={() => setRunwayMoney(o.value)}
-              >
-                {o.label}
-              </button>
-            ))}
+            <SegmentedControl
+              label="Money"
+              size="sm"
+              value={option?.money ?? ''}
+              onValueChange={(v) =>
+                setRunwayMoney(v as (typeof RUNWAY_MONEY_OPTIONS)[number]['value'])
+              }
+              options={RUNWAY_MONEY_OPTIONS.map((o) => ({
+                value: o.value,
+                label: o.label,
+                disabled: !moneyAvailable(stopped, o.value),
+                title: moneyAvailable(stopped, o.value) ? undefined : 'No emergency fund chosen',
+              }))}
+            />
           </div>
         </div>
       )}

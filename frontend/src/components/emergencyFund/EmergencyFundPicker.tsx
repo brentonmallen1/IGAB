@@ -17,6 +17,7 @@ import {
 } from './pickerChoice'
 import { GuideTabLink } from '../guide/GuideTabLink'
 import './EmergencyFundPicker.css'
+import { Button } from '../ui'
 
 export const PICKER_TITLE = 'What your emergency fund counts'
 
@@ -104,14 +105,9 @@ export function EmergencyFundPicker({ budgetId, from, onClose }: Props) {
       footer={
         <div className="dialog-actions">
           {from === 'guide' && (
-            <button
-              type="button"
-              className="dialog-btn dialog-btn--secondary"
-              onClick={stopTracking}
-              disabled={dismiss.isPending}
-            >
+            <Button onClick={stopTracking} disabled={dismiss.isPending}>
               Don’t track this in the Guide
-            </button>
+            </Button>
           )}
           {error && (
             <span className="dialog-form__error" role="alert">
@@ -119,17 +115,10 @@ export function EmergencyFundPicker({ budgetId, from, onClose }: Props) {
             </span>
           )}
           <div className="dialog-actions__end">
-            <button type="button" className="dialog-btn dialog-btn--secondary" onClick={onClose}>
-              Cancel
-            </button>
-            <button
-              type="submit"
-              form={formId}
-              className="dialog-btn dialog-btn--primary"
-              disabled={save.isPending}
-            >
+            <Button onClick={onClose}>Cancel</Button>
+            <Button type="submit" form={formId} variant="primary" disabled={save.isPending}>
               Save
-            </button>
+            </Button>
           </div>
         </div>
       }

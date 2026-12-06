@@ -1,5 +1,6 @@
 import { COUNTS_AS_SAVINGS_HELP } from '../../constants/accountTypes'
 import { isTrackedAsset } from '../../utils/accountKinds'
+import { CheckboxField } from '../ui'
 
 interface Props {
   onBudget: boolean
@@ -14,15 +15,12 @@ export function CountsAsSavingsField({ onBudget, classification, checked, onChan
   if (!isTrackedAsset({ on_budget: onBudget, classification: classification ?? null })) {
     return null
   }
-  // The hint sits outside the label: inside, it would join the checkbox's
-  // accessible name and "Counts as savings" would stop matching it.
   return (
-    <div className="dialog-form__field">
-      <label className="dialog-form__field dialog-form__field--inline">
-        <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
-        <span>Counts as savings</span>
-      </label>
-      <p className="dialog-form__hint">{COUNTS_AS_SAVINGS_HELP}</p>
-    </div>
+    <CheckboxField
+      label="Counts as savings"
+      hint={COUNTS_AS_SAVINGS_HELP}
+      checked={checked}
+      onCheckedChange={onChange}
+    />
   )
 }

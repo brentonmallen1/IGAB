@@ -98,6 +98,7 @@
   --shadow-lg: 0 8px 24px rgba(76, 79, 105, 0.2);
 
   --sidebar-bg: #4c4f69;
+  --sidebar-accent: #ecdcfd;
   --header-bg: #ffffff;
 
   /* Sidebar text — sidebar is medium-dark (#4c4f69) in catppuccin-latte */

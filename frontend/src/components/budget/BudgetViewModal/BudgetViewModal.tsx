@@ -15,6 +15,7 @@ import { Dialog } from '../../common/Dialog/Dialog'
 import { useDragReorder } from '../../../hooks/useDragReorder'
 import { moveItem } from '../../../utils/listOrder'
 import './BudgetViewModal.css'
+import { Button, Checkbox, CheckboxField, Field, IconButton, Input, Select } from '../../ui'
 
 /** The form scrolls; its submit button is in the pinned footer, joined by id. */
 const FORM_ID = 'view-editor-form'
@@ -252,14 +253,13 @@ function ViewEditor({
       footer={
         <div className="dialog-actions">
           {isEdit && (
-            <button
-              type="button"
-              className="dialog-btn dialog-btn--danger"
+            <Button
+              variant="danger"
               onClick={handleDelete}
               disabled={isPending || deleteView.isPending}
             >
               Delete
-            </button>
+            </Button>
           )}
           {error && (
             <span className="dialog-form__error" role="alert">
@@ -267,23 +267,13 @@ function ViewEditor({
             </span>
           )}
           <div className="dialog-actions__end">
-            <button
-              type="button"
-              className="dialog-btn dialog-btn--secondary"
-              onClick={onClose}
-              disabled={isPending}
-            >
+            <Button onClick={onClose} disabled={isPending}>
               Cancel
-            </button>
+            </Button>
             {/* The footer is pinned outside the form; `form=` joins them. */}
-            <button
-              type="submit"
-              form={FORM_ID}
-              className="dialog-btn dialog-btn--primary"
-              disabled={isPending}
-            >
-              {isPending ? 'Saving…' : isEdit ? 'Save' : 'Create'}
-            </button>
+            <Button busy={isPending} type="submit" form={FORM_ID} variant="primary">
+              {isEdit ? 'Save' : 'Create'}
+            </Button>
           </div>
         </div>
       }
@@ -295,38 +285,33 @@ function ViewEditor({
           time. Anything you don’t place shows under <strong>Unassigned</strong>.
         </p>
 
-        <label className="dialog-form__field">
-          <span>View name</span>
-          <input
+        <Field label="View name">
+          <Input
             ref={nameRef}
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Need / Want / Save"
             maxLength={100}
           />
-        </label>
+        </Field>
 
-        <label className="view-editor__toggle">
-          {/* With no groups, everything is unassigned — hiding the unassigned
-              would render the budget page empty. The grid ignores the flag in
-              that case (viewGrouping.ts); disabling it here says so up front. */}
-          <input
-            type="checkbox"
-            checked={effectiveHideUnassigned}
-            disabled={groupNames.length === 0}
-            onChange={(e) => setHideUnassigned(e.target.checked)}
-          />
-          <span>
-            Hide unassigned categories
-            <span className="view-editor__toggle-hint">
-              {groupNames.length === 0
-                ? 'Add a group first — with no groups, every category is unassigned and hiding them would leave this view empty.'
-                : hideUnassigned
-                  ? 'Anything you don’t place is left out of this view — including categories you add later.'
-                  : 'Anything you don’t place shows under Unassigned, so new categories don’t go missing.'}
-            </span>
-          </span>
-        </label>
+        {/* With no groups, everything is unassigned — hiding the unassigned
+            would render the budget page empty. The grid ignores the flag in
+            that case (viewGrouping.ts); disabling it here says so up front. */}
+        <CheckboxField
+          className="view-editor__toggle"
+          label="Hide unassigned categories"
+          hint={
+            groupNames.length === 0
+              ? 'Add a group first — with no groups, every category is unassigned and hiding them would leave this view empty.'
+              : hideUnassigned
+                ? 'Anything you don’t place is left out of this view — including categories you add later.'
+                : 'Anything you don’t place shows under Unassigned, so new categories don’t go missing.'
+          }
+          checked={effectiveHideUnassigned}
+          disabled={groupNames.length === 0}
+          onCheckedChange={setHideUnassigned}
+        />
 
         <div className="dialog-form__field" role="group" aria-labelledby={groupsLabelId}>
           <span id={groupsLabelId}>
@@ -369,6 +354,7 @@ function ViewEditor({
                   the payload still said ["Need", "Want"]. Reset the field
                   explicitly whenever the rename does not take. */}
                 <input
+                  data-raw-control="in-place"
                   className="view-editor__chip-input"
                   defaultValue={g}
                   size={Math.max(g.length, 4)}
@@ -391,38 +377,36 @@ function ViewEditor({
                 {/* Native HTML5 drag never fires on a touch screen. The same
                   moveBy the drag uses, as buttons — the ManageFiltersModal
                   pattern — shown where there is no pointer. */}
-                <button
-                  type="button"
+                <IconButton
+                  size="sm"
                   className="view-editor__chip-move"
+                  label={`Move group ${g} earlier`}
+                  icon={<ChevronLeft />}
+                  noTooltip
                   onClick={() => drag.moveBy(index, -1)}
                   disabled={index === 0}
-                  aria-label={`Move group ${g} earlier`}
-                  title="Move earlier"
-                >
-                  <ChevronLeft size={11} />
-                </button>
-                <button
-                  type="button"
+                />
+                <IconButton
+                  size="sm"
                   className="view-editor__chip-move"
+                  label={`Move group ${g} later`}
+                  icon={<ChevronRight />}
+                  noTooltip
                   onClick={() => drag.moveBy(index, 1)}
                   disabled={index === groupNames.length - 1}
-                  aria-label={`Move group ${g} later`}
-                  title="Move later"
-                >
-                  <ChevronRight size={11} />
-                </button>
-                <button
-                  type="button"
+                />
+                <IconButton
+                  size="sm"
+                  variant="remove"
+                  label={`Remove group ${g}`}
+                  icon={<X />}
+                  noTooltip
                   onClick={() => removeGroup(g)}
-                  aria-label={`Remove group ${g}`}
-                  className="view-editor__chip-remove"
-                >
-                  <X size={11} />
-                </button>
+                />
               </span>
             ))}
             <span className="view-editor__add-group">
-              <input
+              <Input
                 className="view-editor__add-input"
                 aria-label="New group name"
                 value={newGroup}
@@ -436,14 +420,12 @@ function ViewEditor({
                 placeholder="Add a group…"
                 maxLength={100}
               />
-              <button
-                type="button"
-                className="view-editor__add-btn"
+              <IconButton
+                variant="secondary"
+                label="Add group"
+                icon={<Plus />}
                 onClick={addGroup}
-                aria-label="Add group"
-              >
-                <Plus size={12} />
-              </button>
+              />
             </span>
           </div>
         </div>
@@ -471,7 +453,8 @@ function ViewEditor({
                       {groupNameById.get(cat.category_group_id)}
                     </span>
                   </span>
-                  <select
+                  <Select
+                    size="sm"
                     className="view-editor__select"
                     value={a?.group ?? ''}
                     onChange={(e) => assign(cat.id, e.target.value || null)}
@@ -484,7 +467,7 @@ function ViewEditor({
                         {g}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                   <label
                     className="view-editor__hide"
                     title={
@@ -493,11 +476,10 @@ function ViewEditor({
                         : 'Leave this category out of this view'
                     }
                   >
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       checked={effectiveHidden}
                       disabled={hiddenByFlag}
-                      onChange={() => toggleHidden(cat.id)}
+                      onCheckedChange={() => toggleHidden(cat.id)}
                     />
                     Hide
                   </label>

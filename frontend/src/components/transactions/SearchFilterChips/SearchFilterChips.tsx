@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
-import { AlertTriangle, X } from 'lucide-react'
+import { AlertTriangle } from 'lucide-react'
 import { describeSearchChips, removeSearchChip } from '../../../utils/searchParser'
+import { ChipRemove } from '../../ui'
 import './SearchFilterChips.css'
 
 interface Props {
@@ -40,13 +41,10 @@ export function SearchFilterChips({ query, categoryMap, payeeMap, accountMap, on
         >
           {chip.unrecognized && <AlertTriangle size={11} aria-hidden />}
           {chip.label}
-          <button
-            className="search-chips__remove"
+          <ChipRemove
+            label={`Remove filter: ${chip.label}`}
             onClick={() => onChange(removeSearchChip(query, chip))}
-            aria-label={`Remove filter: ${chip.label}`}
-          >
-            <X size={11} />
-          </button>
+          />
         </span>
       ))}
     </div>

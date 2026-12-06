@@ -1,4 +1,4 @@
-import { PageHeader } from '../../components/common/PageHeader/PageHeader'
+import { Button, IconButton, PageHeader } from '../../components/ui'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowUpRight, Pencil, Settings2, Trash2 } from 'lucide-react'
@@ -158,238 +158,237 @@ export function AssetPage() {
   }
 
   return (
-    <div className="asset-page">
+    <>
       <PageHeader
         title={asset.name}
         back
-        className="asset-page__header"
         meta={
           <>
             <Pill>{TYPE_LABEL[asset.asset_type ?? 'other'] ?? 'Asset'}</Pill>
-            <button
-              className="asset-page__settings"
+            <IconButton
+              label="Asset settings"
+              icon={<Settings2 />}
+              size="sm"
               onClick={() => setShowSettings(true)}
-              title="Asset settings"
-              aria-label="Asset settings"
-            >
-              <Settings2 size={15} />
-            </button>
+            />
           </>
         }
         actions={
-          <button className="asset-page__action" onClick={() => setShowValueForm(true)}>
+          <Button variant="primary" onClick={() => setShowValueForm(true)}>
             Update value
-          </button>
+          </Button>
         }
       />
-
-      <MetricRow>
-        <MetricCard
-          label="Current value"
-          value={formatMoneyOrDash(asset.current_value)}
-          sub={
-            asset.value_as_of ? (
-              <span className={stale ? 'asset-page__asof asset-page__asof--stale' : ''}>
-                as of {formatDate(asset.value_as_of)}
-                {stale ? ' — over a year old' : ''}
-              </span>
-            ) : (
-              'No value recorded yet'
-            )
-          }
-          variant="raised"
-        />
-        {change !== null && values.length > 1 && (
+      <div className="asset-page">
+        <MetricRow>
           <MetricCard
-            label="Change since first recorded"
-            value={`${change >= 0 ? '+' : ''}${formatMoney(change)}`}
-            sub={`from ${formatDate(values[values.length - 1].date)}`}
+            label="Current value"
+            value={formatMoneyOrDash(asset.current_value)}
+            sub={
+              asset.value_as_of ? (
+                <span className={stale ? 'asset-page__asof asset-page__asof--stale' : ''}>
+                  as of {formatDate(asset.value_as_of)}
+                  {stale ? ' — over a year old' : ''}
+                </span>
+              ) : (
+                'No value recorded yet'
+              )
+            }
             variant="raised"
           />
-        )}
-        {secured.length > 0 && (
-          <MetricCard
-            label="Equity"
-            value={formatMoneyOrDash(equity)}
-            sub={`value − ${formatMoney(secured.reduce((s, l) => s + l.current_balance, 0))} owed`}
-            variant="raised"
-          />
-        )}
-      </MetricRow>
+          {change !== null && values.length > 1 && (
+            <MetricCard
+              label="Change since first recorded"
+              value={`${change >= 0 ? '+' : ''}${formatMoney(change)}`}
+              sub={`from ${formatDate(values[values.length - 1].date)}`}
+              variant="raised"
+            />
+          )}
+          {secured.length > 0 && (
+            <MetricCard
+              label="Equity"
+              value={formatMoneyOrDash(equity)}
+              sub={`value − ${formatMoney(secured.reduce((s, l) => s + l.current_balance, 0))} owed`}
+              variant="raised"
+            />
+          )}
+        </MetricRow>
 
-      {chartData.length > 1 && (
-        <Surface variant="raised" className="asset-page__section">
-          <div className="asset-page__section-header">
-            <h2>Value over time</h2>
-          </div>
-          {/* No forecast half, deliberately: the line stops at the last
+        {chartData.length > 1 && (
+          <Surface variant="raised" className="asset-page__section">
+            <div className="asset-page__section-header">
+              <h2>Value over time</h2>
+            </div>
+            {/* No forecast half, deliberately: the line stops at the last
               recorded point. The Owed line beneath makes the gap between
               the two READ as the equity. */}
-          <ResponsiveContainer width="100%" height={260}>
-            <ComposedChart data={chartData} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--border-color)" />
-              <XAxis dataKey="date" tick={{ fontSize: 11, fill: 'var(--text-muted)' }} />
-              {/* No width of its own: the spread's is the phone's 52 or the
+            <ResponsiveContainer width="100%" height={260}>
+              <ComposedChart data={chartData} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border-color)" />
+                <XAxis dataKey="date" tick={{ fontSize: 11, fill: 'var(--text-muted)' }} />
+                {/* No width of its own: the spread's is the phone's 52 or the
                   desktop's 90, and a width written after it overrode the phone's. */}
-              <YAxis {...moneyAxis} tick={{ fontSize: 11, fill: 'var(--text-muted)' }} />
-              <Tooltip
-                content={<ChartTooltip showTotal={false} formatter={formatMoney} />}
-                offset={16}
-                isAnimationActive={false}
-              />
-              <Legend />
-              <Line
-                type="stepAfter"
-                dataKey="Value"
-                stroke={CHART_COLORS[0]}
-                strokeWidth={2}
-                dot={{ r: 3 }}
-                connectNulls
-              />
-              {secured.length > 0 && (
-                <Line
-                  type="monotone"
-                  dataKey="Owed"
-                  stroke={COLOR_NEGATIVE}
-                  strokeWidth={2}
-                  strokeDasharray="6 3"
-                  dot={false}
+                <YAxis {...moneyAxis} tick={{ fontSize: 11, fill: 'var(--text-muted)' }} />
+                <Tooltip
+                  content={<ChartTooltip showTotal={false} formatter={formatMoney} />}
+                  offset={16}
+                  isAnimationActive={false}
                 />
-              )}
-            </ComposedChart>
-          </ResponsiveContainer>
-        </Surface>
-      )}
+                <Legend />
+                <Line
+                  type="stepAfter"
+                  dataKey="Value"
+                  stroke={CHART_COLORS[0]}
+                  strokeWidth={2}
+                  dot={{ r: 3 }}
+                  connectNulls
+                />
+                {secured.length > 0 && (
+                  <Line
+                    type="monotone"
+                    dataKey="Owed"
+                    stroke={COLOR_NEGATIVE}
+                    strokeWidth={2}
+                    strokeDasharray="6 3"
+                    dot={false}
+                  />
+                )}
+              </ComposedChart>
+            </ResponsiveContainer>
+          </Surface>
+        )}
 
-      <Surface variant="raised" className="asset-page__section">
-        <div className="asset-page__section-header">
-          <h2>Value register</h2>
-          <span className="asset-page__section-sub">
-            Every value this asset was ever given — reviewable, correctable.
-          </span>
-        </div>
-        {values.length === 0 ? (
-          <p className="asset-page__empty-note">
-            No values recorded. Until one is, this asset contributes nothing to net worth — there is
-            no honest number to show.
-          </p>
-        ) : (
-          <table className="asset-page__register">
-            <thead>
-              <tr>
-                <th scope="col">As of</th>
-                <th scope="col" className="asset-page__num">
-                  Value
-                </th>
-                <th scope="col" className="asset-page__num">
-                  Change
-                </th>
-                <th scope="col">
-                  <span className="sr-only">Actions</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {values.map((v, i) => {
-                const prev = values[i + 1]
-                const delta = prev ? v.value - prev.value : null
-                return (
-                  <tr key={v.id}>
-                    <td>{formatDate(v.date)}</td>
-                    <td className="asset-page__num tabular">
-                      {editingId === v.id ? (
-                        <input
-                          className="asset-page__edit-input"
-                          type="number"
-                          min="0"
-                          step="0.01"
-                          inputMode="decimal"
-                          value={editValue}
-                          autoFocus
-                          onChange={(e) => setEditValue(e.target.value)}
-                          onBlur={() => commitEdit(v.id)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') commitEdit(v.id)
-                            if (e.key === 'Escape') setEditingId(null)
+        <Surface variant="raised" className="asset-page__section">
+          <div className="asset-page__section-header">
+            <h2>Value register</h2>
+            <span className="asset-page__section-sub">
+              Every value this asset was ever given — reviewable, correctable.
+            </span>
+          </div>
+          {values.length === 0 ? (
+            <p className="asset-page__empty-note">
+              No values recorded. Until one is, this asset contributes nothing to net worth — there
+              is no honest number to show.
+            </p>
+          ) : (
+            <table className="asset-page__register">
+              <thead>
+                <tr>
+                  <th scope="col">As of</th>
+                  <th scope="col" className="asset-page__num">
+                    Value
+                  </th>
+                  <th scope="col" className="asset-page__num">
+                    Change
+                  </th>
+                  <th scope="col">
+                    <span className="sr-only">Actions</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {values.map((v, i) => {
+                  const prev = values[i + 1]
+                  const delta = prev ? v.value - prev.value : null
+                  return (
+                    <tr key={v.id}>
+                      <td>{formatDate(v.date)}</td>
+                      <td className="asset-page__num tabular">
+                        {editingId === v.id ? (
+                          <input
+                            className="asset-page__edit-input"
+                            data-raw-control="in-place"
+                            aria-label={`Value on ${formatDate(v.date)}`}
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            inputMode="decimal"
+                            value={editValue}
+                            autoFocus
+                            onChange={(e) => setEditValue(e.target.value)}
+                            onBlur={() => commitEdit(v.id)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') commitEdit(v.id)
+                              if (e.key === 'Escape') setEditingId(null)
+                            }}
+                          />
+                        ) : (
+                          formatMoney(v.value)
+                        )}
+                      </td>
+                      <td className="asset-page__num tabular asset-page__delta">
+                        {delta === null ? '—' : `${delta >= 0 ? '+' : ''}${formatMoney(delta)}`}
+                      </td>
+                      <td className="asset-page__row-actions">
+                        <IconButton
+                          size="sm"
+                          label={`Correct the ${v.date} value`}
+                          icon={<Pencil />}
+                          onClick={() => {
+                            setEditingId(v.id)
+                            setEditValue(String(v.value))
                           }}
                         />
-                      ) : (
-                        formatMoney(v.value)
-                      )}
-                    </td>
-                    <td className="asset-page__num tabular asset-page__delta">
-                      {delta === null ? '—' : `${delta >= 0 ? '+' : ''}${formatMoney(delta)}`}
-                    </td>
-                    <td className="asset-page__row-actions">
-                      <button
-                        title="Correct this value"
-                        aria-label={`Correct the ${v.date} value`}
-                        onClick={() => {
-                          setEditingId(v.id)
-                          setEditValue(String(v.value))
-                        }}
-                      >
-                        <Pencil size={13} />
-                      </button>
-                      <button
-                        title="Remove this point"
-                        aria-label={`Remove the ${v.date} value`}
-                        onClick={() => handleDeletePoint(v.id, formatDate(v.date))}
-                      >
-                        <Trash2 size={13} />
-                      </button>
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
+                        <IconButton
+                          size="sm"
+                          variant="remove"
+                          label={`Remove the ${v.date} value`}
+                          icon={<Trash2 />}
+                          onClick={() => handleDeletePoint(v.id, formatDate(v.date))}
+                        />
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          )}
+        </Surface>
+
+        <Surface variant="raised" className="asset-page__section">
+          <div className="asset-page__section-header">
+            <h2>Secured debts</h2>
+          </div>
+          {secured.length === 0 ? (
+            <p className="asset-page__empty-note">
+              No debt is linked to this asset. Link one from its liability page and the equity shows
+              up here.
+            </p>
+          ) : (
+            <ul className="asset-page__debts">
+              {secured.map((l) => (
+                <li key={l.id}>
+                  <Link to={`/liabilities/${l.id}`} className="asset-page__debt-link">
+                    {l.name}
+                    <span className="tabular">{formatMoney(l.current_balance)} owed</span>
+                    <ArrowUpRight size={12} />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Surface>
+
+        {showValueForm && (
+          <DatedAmountForm
+            title="Update value"
+            amountLabel="What is it worth?"
+            placeholder={asset.current_value !== null ? String(asset.current_value) : undefined}
+            pending={addValue.isPending}
+            onSubmit={handleAddValue}
+            onClose={() => setShowValueForm(false)}
+          />
         )}
-      </Surface>
 
-      <Surface variant="raised" className="asset-page__section">
-        <div className="asset-page__section-header">
-          <h2>Secured debts</h2>
-        </div>
-        {secured.length === 0 ? (
-          <p className="asset-page__empty-note">
-            No debt is linked to this asset. Link one from its liability page and the equity shows
-            up here.
-          </p>
-        ) : (
-          <ul className="asset-page__debts">
-            {secured.map((l) => (
-              <li key={l.id}>
-                <Link to={`/liabilities/${l.id}`} className="asset-page__debt-link">
-                  {l.name}
-                  <span className="tabular">{formatMoney(l.current_balance)} owed</span>
-                  <ArrowUpRight size={12} />
-                </Link>
-              </li>
-            ))}
-          </ul>
+        {showSettings && (
+          <AssetSettingsModal
+            budgetId={budgetId}
+            asset={asset}
+            onClose={() => setShowSettings(false)}
+            onDeleted={() => navigate('/assets')}
+          />
         )}
-      </Surface>
-
-      {showValueForm && (
-        <DatedAmountForm
-          title="Update value"
-          amountLabel="What is it worth?"
-          placeholder={asset.current_value !== null ? String(asset.current_value) : undefined}
-          pending={addValue.isPending}
-          onSubmit={handleAddValue}
-          onClose={() => setShowValueForm(false)}
-        />
-      )}
-
-      {showSettings && (
-        <AssetSettingsModal
-          budgetId={budgetId}
-          asset={asset}
-          onClose={() => setShowSettings(false)}
-          onDeleted={() => navigate('/assets')}
-        />
-      )}
-    </div>
+      </div>
+    </>
   )
 }

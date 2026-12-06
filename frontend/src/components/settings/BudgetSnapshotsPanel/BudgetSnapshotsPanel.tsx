@@ -47,6 +47,7 @@ import { formatBytes } from '../../../utils/formatBytes'
 import { Dialog } from '../../common/Dialog/Dialog'
 import '../BackupsPanel/BackupsPanel.css'
 import './BudgetSnapshotsPanel.css'
+import { Button, CheckboxField, Field, Input } from '../../ui'
 
 function totalRows(counts: Record<string, number>): number {
   return Object.values(counts).reduce((sum, n) => sum + n, 0)
@@ -98,17 +99,10 @@ function RestoreModal({
         <div className="dialog-actions">
           {shown && <span className="dialog-form__error">{shown}</span>}
           <div className="dialog-actions__end">
-            <button type="button" className="dialog-btn dialog-btn--secondary" onClick={onCancel}>
-              Cancel
-            </button>
-            <button
-              type="submit"
-              form="snapshot-restore-form"
-              className="dialog-btn dialog-btn--danger"
-              disabled={isPending}
-            >
-              {isPending ? 'Restoring…' : 'Replace this budget'}
-            </button>
+            <Button onClick={onCancel}>Cancel</Button>
+            <Button busy={isPending} type="submit" form="snapshot-restore-form" variant="danger">
+              Replace this budget
+            </Button>
           </div>
         </div>
       }
@@ -126,19 +120,20 @@ function RestoreModal({
             contains are kept; any attached to newer transactions are let go.
           </p>
         )}
-        <label className="dialog-form__field dialog-form__field--inline dialog-form__field--multiline bkp-modal__prebackup">
-          <input
-            type="checkbox"
-            checked={preSnapshot}
-            onChange={(e) => setPreSnapshot(e.target.checked)}
-          />
-          <span>Save a snapshot of the current state first</span>
-        </label>
-        <label className="dialog-form__field">
-          <span>
-            Type <strong>{budgetName}</strong> to confirm
-          </span>
-          <input
+        <CheckboxField
+          className="bkp-modal__prebackup"
+          label="Save a snapshot of the current state first"
+          checked={preSnapshot}
+          onCheckedChange={(checked) => setPreSnapshot(checked)}
+        />
+        <Field
+          label={
+            <>
+              Type <strong>{budgetName}</strong> to confirm
+            </>
+          }
+        >
+          <Input
             type="text"
             value={typed}
             onChange={(e) => {
@@ -149,7 +144,7 @@ function RestoreModal({
             aria-label="Budget name"
             aria-invalid={mismatch || undefined}
           />
-        </label>
+        </Field>
       </form>
     </Dialog>
   )
@@ -245,14 +240,13 @@ export function BudgetSnapshotsPanel({ budgetId, budgetName }: Props) {
             </div>
           </div>
           <div className="snap-actions">
-            <button
-              className="settings-btn settings-btn--secondary"
+            <Button
               onClick={() =>
                 downloadSnapshotNow(budgetId, budgetName).catch(() => toast.error('Export failed.'))
               }
             >
               <Download size={14} aria-hidden="true" /> IGAB export
-            </button>
+            </Button>
           </div>
         </div>
 
@@ -266,8 +260,7 @@ export function BudgetSnapshotsPanel({ budgetId, budgetName }: Props) {
             </div>
           </div>
           <div className="snap-actions">
-            <button
-              className="settings-btn settings-btn--secondary"
+            <Button
               onClick={() =>
                 downloadBudgetExport(budgetId, budgetName).catch(() =>
                   toast.error('Export failed.')
@@ -275,7 +268,7 @@ export function BudgetSnapshotsPanel({ budgetId, budgetName }: Props) {
               }
             >
               <FileSpreadsheet size={14} aria-hidden="true" /> YNAB export
-            </button>
+            </Button>
           </div>
         </div>
       </div>
@@ -291,14 +284,10 @@ export function BudgetSnapshotsPanel({ budgetId, budgetName }: Props) {
             </div>
           </div>
           <div className="snap-actions">
-            <button
-              className="settings-btn settings-btn--primary"
-              onClick={() => create.mutate()}
-              disabled={create.isPending}
-            >
+            <Button busy={create.isPending} variant="primary" onClick={() => create.mutate()}>
               <HardDriveDownload size={14} aria-hidden="true" />
-              {create.isPending ? 'Saving…' : 'Keep on server'}
-            </button>
+              Keep on server
+            </Button>
           </div>
         </div>
 
@@ -364,8 +353,7 @@ export function BudgetSnapshotsPanel({ budgetId, budgetName }: Props) {
                     <td>{formatBytes(f.size_bytes)}</td>
                     <td>{formatDateTime(f.modified_at)}</td>
                     <td className="bkp-table__action snap-row-actions">
-                      <button
-                        className="settings-btn settings-btn--secondary"
+                      <Button
                         onClick={() =>
                           downloadKeptSnapshot(budgetId, f.name).catch(() =>
                             toast.error('Download failed.')
@@ -374,14 +362,10 @@ export function BudgetSnapshotsPanel({ budgetId, budgetName }: Props) {
                         aria-label={`Download ${f.name}`}
                       >
                         <Download size={13} aria-hidden="true" />
-                      </button>
-                      <button
-                        className="settings-btn settings-btn--secondary"
-                        onClick={() => remove.mutate(f.name)}
-                        aria-label={`Delete ${f.name}`}
-                      >
+                      </Button>
+                      <Button onClick={() => remove.mutate(f.name)} aria-label={`Delete ${f.name}`}>
                         <Trash2 size={13} aria-hidden="true" />
-                      </button>
+                      </Button>
                     </td>
                   </tr>
                 ))}
@@ -404,17 +388,20 @@ export function BudgetSnapshotsPanel({ budgetId, budgetName }: Props) {
                 panel level, a floating red line with nothing to tie it to. */}
             {fileError && <div className="bkp-field-error">{fileError}</div>}
           </div>
-          <label className="settings-btn settings-btn--secondary snap-file-btn">
-            <Upload size={14} aria-hidden="true" />
+          {/* A button that opens the hidden input. It was a <label> styled as
+              a button, which the keyboard could not reach: a label takes no
+              focus. */}
+          <Button onClick={() => fileInput.current?.click()}>
+            <Upload aria-hidden="true" />
             {chosen ? 'Choose another' : 'Choose a file'}
-            <input
-              ref={fileInput}
-              type="file"
-              accept=".zip,.igab.zip,application/zip"
-              onChange={(e) => chooseFile(e.target.files?.[0])}
-              hidden
-            />
-          </label>
+          </Button>
+          <input
+            ref={fileInput}
+            type="file"
+            accept=".zip,.igab.zip,application/zip"
+            onChange={(e) => chooseFile(e.target.files?.[0])}
+            hidden
+          />
         </div>
 
         {inspecting && <div className="bkp-files__empty">Reading the file…</div>}
@@ -449,25 +436,26 @@ export function BudgetSnapshotsPanel({ budgetId, budgetName }: Props) {
             )}
             {inspection.ok && (
               <div className="snap-actions">
-                <button
-                  className="settings-btn settings-btn--primary"
-                  disabled={importSnapshot.isPending || !chosen}
+                <Button
+                  busy={importSnapshot.isPending}
+                  variant="primary"
+                  disabled={!chosen}
                   onClick={() => {
                     if (!chosen) return
                     importSnapshot.mutate({ file: chosen }, { onSuccess: clearFile })
                   }}
                 >
-                  {importSnapshot.isPending ? 'Importing…' : 'Import as a new budget'}
-                </button>
-                <button
-                  className="settings-btn settings-btn--danger"
+                  Import as a new budget
+                </Button>
+                <Button
+                  variant="danger"
                   onClick={() => {
                     setRestoreError(null)
                     setRestoreOpen(true)
                   }}
                 >
                   Replace “{budgetName}”
-                </button>
+                </Button>
               </div>
             )}
           </div>

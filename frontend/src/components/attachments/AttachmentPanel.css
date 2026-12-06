@@ -99,19 +99,13 @@
   position: absolute;
   top: 4px;
   right: 4px;
-  background: rgba(0, 0, 0, 0.6);
-  border: none;
-  border-radius: var(--border-radius-sm);
-  padding: 4px;
-  cursor: pointer;
-  color: var(--overlay-text);
   opacity: 0;
   transition: opacity 0.15s;
-  display: flex;
-  align-items: center;
 }
 
-.attachment-thumb:hover .attachment-thumb__delete {
+/* A pointer reveals it on hover, a keyboard on focus. */
+.attachment-thumb:hover .attachment-thumb__delete,
+.attachment-thumb__delete:focus-visible {
   opacity: 1;
 }
 
@@ -120,15 +114,7 @@
 @media (hover: none) {
   .attachment-thumb__delete {
     opacity: 1;
-    min-width: var(--tap-min);
-    min-height: var(--tap-min);
-    justify-content: center;
   }
-}
-
-.attachment-thumb__delete:hover {
-  background: var(--color-negative);
-  box-shadow: var(--glow-negative);
 }
 
 .attachment-thumb__name {
@@ -156,21 +142,8 @@
   border-top: 1px solid var(--border-color);
 }
 
+/* Full width under the drop zone: the one way in on a phone. */
 .attachment-panel__camera-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--spacing-xs);
   width: 100%;
-  min-height: 40px;
   margin-top: var(--spacing-sm);
-  border: 1px solid var(--border-color);
-  border-radius: var(--border-radius-md);
-  color: var(--text-secondary);
-  font-size: var(--font-size-sm);
-  background: var(--bg-primary);
-}
-
-.attachment-panel__camera-btn:active {
-  background: var(--bg-hover);
 }

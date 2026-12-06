@@ -3,6 +3,7 @@ import { useAffirmWish, type Wish } from '../../../api/wishlist'
 import { useFormatters } from '../../../hooks/useFormatters'
 import { GuideDialog } from '../GuideDialog'
 import { fundingLabel, reachLabel } from './wishlistCopy'
+import { Button } from '../../ui'
 
 interface Props {
   budgetId: string
@@ -52,38 +53,27 @@ export function ReviewDialog({ budgetId, due, reviewDays, onEnd, onClose }: Prop
         <div className="dialog-actions">
           {current ? (
             <>
-              <button
-                type="button"
-                className="dialog-btn dialog-btn--secondary"
-                disabled={pending}
-                onClick={() => void end(current, 'dropped')}
-              >
+              <Button disabled={pending} onClick={() => void end(current, 'dropped')}>
                 Drop it
-              </button>
+              </Button>
               <div className="dialog-actions__end">
-                <button
-                  type="button"
-                  className="dialog-btn dialog-btn--secondary"
-                  disabled={pending}
-                  onClick={() => void end(current, 'done')}
-                >
+                <Button disabled={pending} onClick={() => void end(current, 'done')}>
                   Done — got it
-                </button>
-                <button
-                  type="button"
-                  className="dialog-btn dialog-btn--primary"
+                </Button>
+                <Button
+                  variant="primary"
                   disabled={pending}
                   onClick={() => affirm.mutate(current.id, { onSuccess: next })}
                 >
                   Still want it
-                </button>
+                </Button>
               </div>
             </>
           ) : (
             <div className="dialog-actions__end">
-              <button type="button" className="dialog-btn dialog-btn--primary" onClick={onClose}>
+              <Button variant="primary" onClick={onClose}>
                 Close
-              </button>
+              </Button>
             </div>
           )}
         </div>

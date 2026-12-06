@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import type { CardExample } from '../../../api/guide'
 import { useFormatters } from '../../../hooks/useFormatters'
 import './CardWalkthrough.css'
+import { Button, Tabs } from '../../ui'
 
 interface Props {
   example: CardExample
@@ -29,20 +30,13 @@ export function CardWalkthrough({ example }: Props) {
 
   return (
     <div className="card-walk">
-      <div className="card-walk__months" role="tablist" aria-label={`Months of ${example.title}`}>
-        {example.months.map((m, i) => (
-          <button
-            key={m.month}
-            type="button"
-            role="tab"
-            aria-selected={i === at}
-            className={`card-walk__month-tab ${i === at ? 'is-on' : ''}`}
-            onClick={() => setAt(i)}
-          >
-            {m.label}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        label={`Months of ${example.title}`}
+        className="card-walk__months"
+        value={String(at)}
+        onValueChange={(v) => setAt(Number(v))}
+        options={example.months.map((m, i) => ({ value: String(i), label: m.label }))}
+      />
 
       <ol className="card-walk__steps">
         {month.steps.length === 0 && (
@@ -79,16 +73,16 @@ export function CardWalkthrough({ example }: Props) {
       </p>
 
       <div className="card-walk__nav">
-        <button type="button" onClick={() => setAt((i) => Math.max(0, i - 1))} disabled={at === 0}>
-          <ChevronLeft size={13} aria-hidden /> Earlier
-        </button>
-        <button
-          type="button"
+        <Button size="sm" onClick={() => setAt((i) => Math.max(0, i - 1))} disabled={at === 0}>
+          <ChevronLeft aria-hidden /> Earlier
+        </Button>
+        <Button
+          size="sm"
           onClick={() => setAt((i) => Math.min(last, i + 1))}
           disabled={at === last}
         >
-          Later <ChevronRight size={13} aria-hidden />
-        </button>
+          Later <ChevronRight aria-hidden />
+        </Button>
       </div>
     </div>
   )

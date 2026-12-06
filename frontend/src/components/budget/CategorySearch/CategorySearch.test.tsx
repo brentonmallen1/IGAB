@@ -19,7 +19,7 @@ describe('CategorySearch', () => {
   it('clears from its own button and keeps the focus in the field', () => {
     useUIStore.setState({ categorySearch: 'rent' })
     render(<CategorySearch />)
-    fireEvent.click(screen.getByRole('button', { name: 'Clear the filter' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }))
     expect(useUIStore.getState().categorySearch).toBe('')
     expect(input()).toHaveFocus()
   })

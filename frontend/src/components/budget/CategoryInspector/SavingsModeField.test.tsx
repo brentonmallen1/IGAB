@@ -3,7 +3,7 @@
  * categories only, checked from the served role, saved through the category
  * update so the change log can undo it.
  */
-import { render as rtlRender, screen } from '@testing-library/react'
+import { render as rtlRender, screen, within } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import userEvent from '@testing-library/user-event'
@@ -55,7 +55,7 @@ describe('SavingsModeField', () => {
 
   it('asks the question as a group, checked from the served role', () => {
     show({ savings_role: 'kept_here' })
-    expect(screen.getByRole('group', { name: 'Counts as saved:' })).toBeInTheDocument()
+    expect(screen.getByRole('radiogroup', { name: 'Counts as saved:' })).toBeInTheDocument()
     expect(keptHere()).toBeChecked()
     expect(sentOut()).not.toBeChecked()
   })
@@ -70,10 +70,29 @@ describe('SavingsModeField', () => {
     )
   })
 
-  it('keeps its ids stable per category', () => {
-    show()
-    expect(sentOut()).toHaveAttribute('id', 'savings-mode-cat-1-sent_out')
-    expect(keptHere()).toHaveAttribute('id', 'savings-mode-cat-1-kept_here')
+  // Native radios grouped by a name built from the category id, so two of
+  // these on one page could not share a choice. RadioGroup scopes each group
+  // itself: two categories' fields keep their own answers.
+  it('keeps two categories apart', () => {
+    render(
+      <>
+        <SavingsModeField
+          category={makeCategory({ id: 'cat-1', savings_role: 'sent_out' })}
+          budgetId="b1"
+          tagKeys={['savings']}
+        />
+        <SavingsModeField
+          category={makeCategory({ id: 'cat-2', savings_role: 'kept_here' })}
+          budgetId="b1"
+          tagKeys={['savings']}
+        />
+      </>
+    )
+    const [first, second] = screen.getAllByRole('radiogroup')
+    expect(within(first).getByRole('radio', { name: /when it leaves/ })).toBeChecked()
+    expect(within(second).getByRole('radio', { name: /while it’s in/ })).toBeChecked()
+    const ids = screen.getAllByRole('radio').map((r) => r.id)
+    expect(new Set(ids).size).toBe(ids.length)
   })
 
   it('marks the served role as the default when nothing is stored, with no reset', () => {
@@ -100,8 +119,13 @@ describe('SavingsModeField', () => {
   it('moves between the choices with the keyboard', async () => {
     show()
     sentOut().focus()
-    await userEvent.keyboard('{ArrowDown}')
-    expect(update.mutate).toHaveBeenCalledWith({ id: 'cat-1', savings_mode: 'kept_here' })
+    // Held down, as a real key press is: the group moves focus on the next
+    // tick and checks what it lands on only while the arrow is still down.
+    await userEvent.keyboard('{ArrowDown>}')
+    await vi.waitFor(() =>
+      expect(update.mutate).toHaveBeenCalledWith({ id: 'cat-1', savings_mode: 'kept_here' })
+    )
+    await userEvent.keyboard('{/ArrowDown}')
   })
 
   it.each([['savings'], ['emergency_fund']])(

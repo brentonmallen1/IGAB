@@ -10,6 +10,7 @@ import { CountsTowardEmergencyFundField } from './CountsTowardEmergencyFundField
 import { savingsFlagsPayload, useSavingsFlags } from './useSavingsFlags'
 import { useAppStore } from '../../stores/appStore'
 import { Dialog } from '../common/Dialog/Dialog'
+import { Button, CheckboxField, Field, Input } from '../ui'
 
 interface Props {
   onClose: () => void
@@ -101,45 +102,39 @@ export function AddAccountModal({ onClose, initialTypeKey }: Props) {
           <div className="dialog-actions">
             {error && <span className="dialog-form__error">{error}</span>}
             <div className="dialog-actions__end">
-              <button type="button" className="dialog-btn dialog-btn--secondary" onClick={onClose}>
-                Cancel
-              </button>
-              <button
+              <Button onClick={onClose}>Cancel</Button>
+              <Button
+                busy={createAccount.isPending}
                 type="submit"
                 form="add-account-form"
-                className="dialog-btn dialog-btn--primary"
-                disabled={createAccount.isPending}
+                variant="primary"
               >
-                {createAccount.isPending ? 'Creating…' : 'Create Account'}
-              </button>
+                Create Account
+              </Button>
             </div>
           </div>
         }
       >
         <form id="add-account-form" className="dialog-form" onSubmit={handleSubmit}>
-          <label className="dialog-form__field">
-            <span>Name</span>
-            <input
+          <Field label="Name">
+            <Input
               ref={nameRef}
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. Chase Checking"
             />
-          </label>
+          </Field>
           <AccountTypeField
             value={accountType}
             options={typeOptions}
             onChange={handleTypeChange}
             onHelp={() => setShowTypeInfo(true)}
           />
-          <label className="dialog-form__field dialog-form__field--inline">
-            <input
-              type="checkbox"
-              checked={onBudget}
-              onChange={(e) => setOnBudget(e.target.checked)}
-            />
-            <span>On budget</span>
-          </label>
+          <CheckboxField
+            label="On budget"
+            checked={onBudget}
+            onCheckedChange={(checked) => setOnBudget(checked)}
+          />
           <CountsAsSavingsField
             onBudget={onBudget}
             classification={classification}
@@ -153,14 +148,13 @@ export function AddAccountModal({ onClose, initialTypeKey }: Props) {
             checked={countsTowardEmergencyFund}
             onChange={setCountsTowardEmergencyFund}
           />
-          <label className="dialog-form__field">
-            <span>Note</span>
-            <input
+          <Field label="Note">
+            <Input
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder="Optional note…"
             />
-          </label>
+          </Field>
         </form>
       </Dialog>
       {showTypeInfo && (

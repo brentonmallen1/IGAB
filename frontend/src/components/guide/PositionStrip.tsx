@@ -5,6 +5,7 @@ import { prefersReducedMotion } from '../../utils/motion'
 import { stepColor } from './stepColor'
 import { useRoadmapPosition } from './useRoadmapPosition'
 import { stageElementId, stageStatusLabel, type StageVerdict } from './roadmapPosition'
+import { Button } from '../ui'
 
 /**
  * "Where you are": one row of stage dots above the roadmap, and a caption
@@ -94,6 +95,7 @@ export function PositionStrip() {
           return (
             <li key={stage.id}>
               <button
+                data-raw-control="chart"
                 type="button"
                 className={`guide-position__dot guide-position__dot--${state}`}
                 style={{ ['--stage-color' as string]: stepColor(stage.step) }}
@@ -112,13 +114,14 @@ export function PositionStrip() {
       <p className="guide-position__caption">
         {current ? (
           <>
-            <button
-              type="button"
-              className="guide-link-button guide-position__where"
+            <Button
+              variant="link"
+              size="sm"
+              className="guide-position__where"
               onClick={() => goTo(current.id)}
             >
               You’re on Step {current.step} — {current.title}
-            </button>
+            </Button>
             <span className="guide-position__why">
               {why && ` · ${why}`}
               {position.behind > 0 &&

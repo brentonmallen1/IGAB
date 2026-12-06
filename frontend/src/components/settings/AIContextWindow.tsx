@@ -3,6 +3,7 @@ import { useAIStatus } from '../../api/ai'
 import { useSettings, useUpdateSetting } from '../../api/settings'
 import { autoWindowLabel, formatTokens, sharedContextChoices } from './modelChoice'
 import './AISettings.css'
+import { Field, Select } from '../ui'
 
 /**
  * How much context every model call asks for: receipt scans, suggestions and
@@ -39,21 +40,21 @@ export function AIContextWindow() {
   }
 
   return (
-    <div className="settings-row">
-      <div>
-        <label className="settings-row__label" htmlFor="ai-context-window">
-          Context window
-        </label>
-        <div className="settings-row__desc">
+    <Field
+      inline="desktop"
+      className="settings-field"
+      label="Context window"
+      hint={
+        <>
           How much a model can hold at once — for a receipt, the categories, the image, its thinking
           and its answer. Every AI call asks for this, so the model is not reloaded between a scan
           and the assistant. Auto uses what each model supports, up to 32k. Larger windows use more
           memory on the Ollama host. Each model's line above says what it is given.
-        </div>
-      </div>
-      <select
-        id="ai-context-window"
-        className="settings-select"
+        </>
+      }
+    >
+      <Select
+        className="settings-control"
         value={savedSize ? String(savedSize) : 'auto'}
         onChange={(e) => void save(e.target.value)}
       >
@@ -65,7 +66,7 @@ export function AIContextWindow() {
             {formatTokens(n)} tokens
           </option>
         ))}
-      </select>
-    </div>
+      </Select>
+    </Field>
   )
 }

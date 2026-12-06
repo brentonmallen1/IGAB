@@ -28,13 +28,6 @@
   opacity: 1;
 }
 
-.category-group-row__checkbox input[type="checkbox"] {
-  width: 13px;
-  height: 13px;
-  cursor: pointer;
-  accent-color: var(--color-accent);
-}
-
 .category-group-row__header:hover .category-group-row__actions {
   opacity: 1;
 }
@@ -76,34 +69,11 @@
 }
 
 /* "2 archived" beside a group's name: the one thing the grid cannot show by
-   drawing rows. Muted, not a warning — an archived envelope is a tidy state,
-   not a problem; what is wrong is a header that reads as empty when it is not.
-   Sits at the name's size so it reads as part of the heading rather than as a
-   badge competing with the money columns. */
+   drawing rows. The grey ActionChip, not a warning — an archived envelope is
+   a tidy state, not a problem; what is wrong is a header that reads as empty
+   when it is not. */
 .category-group-row__archived {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  flex-shrink: 0;
   margin-left: var(--spacing-xs);
-  padding: 1px 6px;
-  border: 1px solid var(--border-color);
-  border-radius: 999px;
-  background: none;
-  color: var(--text-muted);
-  font-size: var(--font-size-2xs);
-  font-weight: 400;
-  line-height: 1.6;
-  cursor: pointer;
-}
-
-.category-group-row__archived:hover:not(:disabled) {
-  color: var(--text-primary);
-  border-color: var(--color-accent);
-}
-
-.category-group-row__archived:disabled {
-  cursor: default;
 }
 
 .category-group-row__rename-input {
@@ -154,15 +124,6 @@
   color: var(--color-negative);
 }
 
-.category-group-row__action-btn--confirm {
-  color: var(--color-positive);
-  font-size: var(--font-size-xs);
-}
-
-.category-group-row__action-btn--confirm:hover {
-  color: var(--color-positive);
-}
-
 .category-group-row__assigned,
 .category-group-row__activity,
 .category-group-row__available {
@@ -181,38 +142,17 @@
   border-bottom: 1px solid var(--border-subtle);
 }
 
-.category-group-row__add-cat-input {
-  font-size: var(--font-size-sm);
-  color: var(--text-primary);
-  background: var(--input-bg);
-  border: 1px solid var(--input-focus-ring);
-  border-radius: var(--border-radius-sm);
-  padding: 3px 8px;
-  outline: none;
-  box-shadow: var(--input-focus-shadow);
-  width: 100%;
-}
-
-.category-group-row__add-cat-btn {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 5px calc(var(--spacing-md) + 20px);
-  font-size: var(--font-size-xs);
-  color: var(--text-muted);
+/* Add Category under the group's rows, its words in the name column (the
+   button's own padding is taken back from the indent). Shown on hover. */
+.category-group-row__add-cat {
+  padding-left: calc(var(--spacing-md) + 20px - var(--spacing-sm));
   opacity: 0;
-  transition:
-    opacity 0.15s,
-    color 0.15s;
-  text-align: left;
+  transition: opacity 0.15s;
 }
 
-.category-group-row__categories:hover .category-group-row__add-cat-btn {
+.category-group-row__categories:hover .category-group-row__add-cat,
+.category-group-row__add-cat:focus-within {
   opacity: 1;
-}
-
-.category-group-row__add-cat-btn:hover {
-  color: var(--color-accent);
 }
 
 /* Mobile-only collapsed-group totals sub-line */
@@ -226,7 +166,7 @@
   .category-group-row__actions {
     opacity: 1;
   }
-  .category-group-row__add-cat-btn {
+  .category-group-row__add-cat {
     opacity: 1;
   }
   .category-group-row__checkbox {

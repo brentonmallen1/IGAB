@@ -35,7 +35,7 @@ import { useSyncAccount } from '../../hooks/useSyncAccount'
 import { useUIStore } from '../../stores/uiStore'
 import { useFormatters } from '../../hooks/useFormatters'
 import { resolveHeaderCollapsed } from './headerCollapse'
-import { AccountBalances } from './AccountBalances'
+import { AccountHeader } from './AccountHeader'
 import { AccountStatusPills, BankDriftLine, PendingLine } from './AccountFacts'
 import { AccountPhoneHeader } from './AccountPhoneHeader'
 import { AccountToolsSheet } from './AccountToolsSheet'
@@ -43,8 +43,7 @@ import { AccountNoticesSheet } from './AccountNoticesSheet'
 import { accountNotices, duplicatesPhrase } from './accountNotices'
 import { bankDriftNotice } from './bankDriftNotice'
 import './AccountPage.css'
-import { Surface } from '../../components/common/Surface'
-import { PageHeader } from '../../components/common/PageHeader/PageHeader'
+import { Banner, Button, IconButton, PageHeader } from '../../components/ui'
 import { useIsMobile } from '../../hooks/useMediaQuery'
 import { useRefetchAccountWindow } from '../../hooks/useRefetchAccountWindow'
 import { reconcileAvailability } from '../../utils/reconcileAvailability'
@@ -310,103 +309,78 @@ export function AccountPage() {
           />
         </>
       ) : (
-        <Surface variant="chrome" className="account-page__header">
-          {/* One row: identity, the balance, the actions. Folded, that is the
-              whole header — the balance sits inline and nothing else renders.
-              Open, the balance block takes a full line of its own so the
-              equation lands predictably rather than by wrap luck. */}
-          <div className="account-page__header-left">
-            <div className="account-page__identity">
-              <PageHeader
-                title={account.name}
-                back
-                className="account-page__name-header"
-                meta={
-                  headerCollapsed ? null : (
-                    <AccountStatusPills
-                      account={account}
-                      isConnected={isConnected}
-                      formatDate={formatDate}
-                      onShowUnreconciled={showUnreconciled}
-                    />
-                  )
-                }
-              />
-            </div>
-            {/* The working balance is stated ONCE, and which spelling you get
-                is the fold: folded it is the headline beside the name, open it
-                is the `=` term of the equation. Rendering both is what made the
-                old header repeat the same number twice, at the same size, three
-                lines apart. AccountBalances.test.tsx holds it to once. */}
-            <AccountBalances
-              balance={account.balance}
-              clearedBalance={account.cleared_balance}
-              unclearedBalance={account.uncleared_balance}
-              collapsed={headerCollapsed}
-              onToggle={() => setHeaderCollapsed(!headerCollapsed)}
-              formatMoney={formatMoney}
+        <AccountHeader
+          name={account.name}
+          balance={account.balance}
+          clearedBalance={account.cleared_balance}
+          unclearedBalance={account.uncleared_balance}
+          formatMoney={formatMoney}
+          collapsed={headerCollapsed}
+          onToggle={() => setHeaderCollapsed(!headerCollapsed)}
+          pills={
+            <AccountStatusPills
+              account={account}
+              isConnected={isConnected}
+              formatDate={formatDate}
+              onShowUnreconciled={showUnreconciled}
             />
-            {!headerCollapsed && (
-              <>
-                <PendingLine
-                  amount={account.pending_balance}
-                  formatted={formatMoney(account.pending_balance)}
-                />
-                <BankDriftLine notice={driftNotice} refetch={bankRefetch} />
-              </>
-            )}
-          </div>
-
-          {/* Right: Actions (vertically centered) */}
-          <div className="account-page__actions">
-            <button
-              className="account-page__action-btn"
-              onClick={() => openModal('account', accountId)}
-              aria-label="Edit account"
-              title="Edit account"
-            >
-              <Pencil size={16} />
-            </button>
-            {isConnected && (
-              <button
-                className="account-page__action-btn account-page__action-btn--sync"
-                onClick={handleSync}
-                disabled={sync.isPending}
+          }
+          details={
+            <>
+              <PendingLine
+                amount={account.pending_balance}
+                formatted={formatMoney(account.pending_balance)}
+              />
+              <BankDriftLine notice={driftNotice} refetch={bankRefetch} />
+            </>
+          }
+          actions={
+            <>
+              {syncMsg && <span className="account-page__sync-msg">{syncMsg}</span>}
+              <IconButton
+                variant="secondary"
+                label="Edit account"
+                icon={<Pencil />}
+                onClick={() => openModal('account', accountId)}
+              />
+              {/* The file a bank exports IS this account's transactions, so
+                  the import belongs here rather than on a page that has to
+                  ask which account you meant. */}
+              <IconButton
+                variant="secondary"
+                label="Import transactions from CSV"
+                icon={<Upload />}
+                onClick={() => setShowCsvImport(true)}
+              />
+              <IconButton
+                variant="secondary"
+                label="Find possible duplicates"
+                icon={<Copy />}
+                busy={scanDuplicates.isPending}
+                onClick={() => setShowScanDialog(true)}
+              />
+              {isConnected && (
+                <Button onClick={handleSync} busy={sync.isPending}>
+                  {sync.isPending ? 'Syncing…' : 'Sync'}
+                </Button>
+              )}
+              <Button
+                variant="primary"
+                onClick={() => startReconciliation(accountId)}
+                disabled={isReconcilingHere || !reconcile.available}
+                title={
+                  isReconcilingHere
+                    ? 'Reconciling now: finish or cancel below'
+                    : reconcile.available
+                      ? undefined
+                      : reconcile.reason
+                }
               >
-                {sync.isPending ? 'Syncing…' : 'Sync'}
-              </button>
-            )}
-            {/* The file a bank exports IS this account's transactions, so the
-                import belongs here rather than on a page that has to ask which
-                account you meant. */}
-            <button
-              className="account-page__action-btn"
-              onClick={() => setShowCsvImport(true)}
-              aria-label="Import transactions from CSV"
-              title="Import transactions from CSV"
-            >
-              <Upload size={16} />
-            </button>
-            <button
-              className="account-page__action-btn"
-              onClick={() => setShowScanDialog(true)}
-              disabled={scanDuplicates.isPending}
-              aria-label="Find possible duplicates"
-              title="Find possible duplicates"
-            >
-              <Copy size={16} />
-            </button>
-            <button
-              className="account-page__reconcile-btn"
-              onClick={() => startReconciliation(accountId)}
-              disabled={isReconcilingHere || !reconcile.available}
-              title={reconcile.available ? undefined : reconcile.reason}
-            >
-              Reconcile
-            </button>
-            {syncMsg && <span className="account-page__sync-msg">{syncMsg}</span>}
-          </div>
-        </Surface>
+                Reconcile
+              </Button>
+            </>
+          }
+        />
       )}
 
       {showReconcileModal && (
@@ -446,42 +420,42 @@ export function AccountPage() {
       {!isMobile && (
         <div className="account-page__notices">
           {terms}
+          <div className="account-page__banners">
+            {!isReconcilingHere && (
+              <PendingReviewBanner
+                budgetId={budgetId}
+                accountId={accountId}
+                onView={setTransactionSearch}
+              />
+            )}
 
-          {!isReconcilingHere && (
-            <PendingReviewBanner
-              budgetId={budgetId}
-              accountId={accountId}
-              onView={setTransactionSearch}
-            />
-          )}
-
-          {pendingMatches.length > 0 && (
-            <div className="account-page__match-banner">
-              <span>
+            {pendingMatches.length > 0 && (
+              <Banner
+                tone="info"
+                actions={
+                  <>
+                    {/* Not a way to hide the banner: an open pair holds the
+                      reconciliation back, so the only honest dismissal is an
+                      answer. This gives all of them the same one. */}
+                    <Button
+                      size="sm"
+                      onClick={() => void handleKeepAllSeparate()}
+                      busy={rejectAllMatches.isPending}
+                      title="None of these are duplicates — keep every pair as two transactions"
+                    >
+                      {pendingMatches.length === 1 ? 'Not a duplicate' : 'None are duplicates'}
+                    </Button>
+                    <Button size="sm" onClick={() => setShowMatchModal(true)}>
+                      Review
+                    </Button>
+                  </>
+                }
+              >
                 {duplicatesPhrase(pendingMatches.length)} found — may match a manually entered
-                transaction
-              </span>
-              <span className="account-page__match-actions">
-                {/* Not a way to hide the banner: an open pair holds the
-                    reconciliation back, so the only honest dismissal is an
-                    answer. This gives all of them the same one. */}
-                <button
-                  className="account-page__match-btn account-page__match-btn--reject"
-                  onClick={() => void handleKeepAllSeparate()}
-                  disabled={rejectAllMatches.isPending}
-                  title="None of these are duplicates — keep every pair as two transactions"
-                >
-                  {pendingMatches.length === 1 ? 'Not a duplicate' : 'None are duplicates'}
-                </button>
-                <button
-                  className="account-page__match-btn account-page__match-btn--review"
-                  onClick={() => setShowMatchModal(true)}
-                >
-                  Review
-                </button>
-              </span>
-            </div>
-          )}
+                transaction.
+              </Banner>
+            )}
+          </div>
         </div>
       )}
 

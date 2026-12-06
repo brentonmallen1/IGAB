@@ -5,37 +5,10 @@
   border-top: 1px solid var(--border-color);
 }
 
+/* The named actions share the row; the move arrows stay square, so a
+   full-width "Move up" pair would not crowd the three off it. */
 .cat-mobile-actions__btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--spacing-xs);
   flex: 1;
-  min-height: 44px;
-  border: 1px solid var(--border-color);
-  border-radius: var(--border-radius-md);
-  color: var(--text-secondary);
-  font-size: var(--font-size-sm);
-  background: var(--bg-primary);
-}
-
-.cat-mobile-actions__btn:active {
-  background: var(--bg-hover);
-}
-
-/* The move arrows are square: a full-width "Move up" pair would crowd the
-   three named actions off the row. */
-.cat-mobile-actions__btn--icon {
-  flex: 0 0 44px;
-}
-
-.cat-mobile-actions__btn:disabled {
-  opacity: 0.35;
-}
-
-.cat-mobile-actions__btn--danger {
-  color: var(--color-negative);
-  border-color: color-mix(in srgb, var(--color-negative) 12%, transparent);
 }
 
 .cat-mobile-actions--renaming {
@@ -48,20 +21,4 @@
   gap: var(--spacing-xs);
   flex: 1;
   min-width: 0;
-}
-
-.cat-mobile-actions__input {
-  flex: 1;
-  min-height: 44px;
-  padding: 0 var(--spacing-sm);
-  font-size: 16px;
-  color: var(--text-primary);
-  background: var(--input-bg, var(--bg-primary));
-  border: 1px solid var(--color-accent);
-  border-radius: var(--border-radius-md);
-  outline: none;
-}
-
-.cat-mobile-actions--renaming .cat-mobile-actions__btn {
-  flex: 0 0 44px;
 }

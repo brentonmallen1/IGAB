@@ -110,15 +110,15 @@ describe('restoring a budget from a file', () => {
 
   it('draws its footer in the shared dialog buttons, the confirm as danger', async () => {
     await openRestoreDialog()
-    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveClass(
-      'dialog-btn',
-      'dialog-btn--secondary'
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveAttribute(
+      'data-variant',
+      'secondary'
     )
-    expect(replaceBtn()).toHaveClass('dialog-btn', 'dialog-btn--danger')
-    expect(screen.getByRole('checkbox').closest('label')).toHaveClass(
-      'dialog-form__field',
-      'dialog-form__field--inline'
-    )
+    expect(replaceBtn()).toHaveAttribute('data-variant', 'danger')
+    // The shared CheckboxField: named by its sentence.
+    expect(
+      screen.getByRole('checkbox', { name: 'Save a snapshot of the current state first' })
+    ).toBeInTheDocument()
   })
 
   it('passes the typed name and the pre-snapshot choice through', async () => {
@@ -157,12 +157,11 @@ describe('the snapshots panel layout', () => {
     expect(titles).toEqual(['Download a copy', 'Snapshots on the server', 'Restore from a file'])
   })
 
-  it('gives every action a visible button — bare .settings-btn paints nothing', async () => {
+  it('draws every action as the shared Button — a bare .settings-btn once painted nothing', () => {
     render(<BudgetSnapshotsPanel budgetId="b1" budgetName="Household" />)
-    const bare = [...document.querySelectorAll('button.settings-btn')].filter(
-      (b) => !/settings-btn--/.test(b.className)
-    )
-    expect(bare).toEqual([])
+    const buttons = [...document.querySelectorAll('button')]
+    expect(buttons.length).toBeGreaterThan(0)
+    for (const b of buttons) expect(b).toHaveAttribute('data-variant')
   })
 
   it('reports a kept snapshot’s size through the one formatter', () => {

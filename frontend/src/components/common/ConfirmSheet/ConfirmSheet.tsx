@@ -1,3 +1,4 @@
+import { Button } from '../../ui'
 import { BottomSheet } from '../BottomSheet/BottomSheet'
 import './ConfirmSheet.css'
 
@@ -38,16 +39,10 @@ export function ConfirmSheet({
       <div className="confirm-sheet">
         {message && <p className="confirm-sheet__message">{message}</p>}
         <div className="confirm-sheet__actions">
-          <button
-            type="button"
-            className={`confirm-sheet__confirm press-scale ${destructive ? 'confirm-sheet__confirm--destructive' : ''}`}
-            onClick={onConfirm}
-          >
+          <Button variant={destructive ? 'danger' : 'primary'} onClick={onConfirm}>
             {confirmLabel}
-          </button>
-          <button type="button" className="confirm-sheet__cancel press-scale" onClick={onCancel}>
-            {cancelLabel}
-          </button>
+          </Button>
+          <Button onClick={onCancel}>{cancelLabel}</Button>
         </div>
       </div>
     </BottomSheet>

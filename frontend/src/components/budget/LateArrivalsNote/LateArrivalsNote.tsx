@@ -13,6 +13,7 @@ import {
 import type { LateArrival } from '../../../types'
 import { addMonths, formatMonth } from '../../../utils/dates'
 import { dismissedCount, rememberDismissed } from './lateArrivalsDismissal'
+import { IconButton } from '../../ui'
 import './LateArrivalsNote.css'
 
 interface Props {
@@ -60,17 +61,17 @@ export function LateArrivalsNote({ budgetId, month, arrivals }: Props) {
           after your import, so {count === 1 ? 'it counts' : 'they count'} here, in{' '}
           {formatMonth(month)}.
         </p>
-        <button
-          type="button"
+        <IconButton
+          size="sm"
           className="late-arrivals__dismiss"
-          aria-label="Dismiss"
+          label="Dismiss"
+          noTooltip
+          icon={<X />}
           onClick={() => {
             rememberDismissed(budgetId, count)
             setDismissed(count)
           }}
-        >
-          <X size={14} />
-        </button>
+        />
       </div>
       <details className="late-arrivals__details">
         <summary>Show {count === 1 ? 'it' : 'them'}</summary>

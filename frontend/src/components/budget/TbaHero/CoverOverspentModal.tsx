@@ -10,6 +10,7 @@ import '../previewDialog.css'
 import './CoverOverspentModal.css'
 import { figureClass, signTone } from '../../../utils/figureTone'
 import { useUndoToast } from '../../../utils/toastUndo'
+import { Button } from '../../ui'
 
 interface Props {
   budgetId: string
@@ -80,30 +81,18 @@ export function CoverOverspentModal({ budgetId, month, onClose }: Props) {
           </div>
         )}
         <div className="dialog-actions__end">
-          <button
-            type="button"
-            className="dialog-btn dialog-btn--secondary"
-            onClick={onClose}
-            disabled={apply.isPending}
-          >
+          <Button onClick={onClose} disabled={apply.isPending}>
             Cancel
-          </button>
-          <button
-            type="button"
-            className="dialog-btn dialog-btn--primary"
-            onClick={handleApply}
-            disabled={apply.isPending}
-          >
-            {apply.isPending ? 'Covering…' : `Cover — ${formatMoney(preview.total_addition)}`}
-          </button>
+          </Button>
+          <Button busy={apply.isPending} variant="primary" onClick={handleApply}>
+            {`Cover — ${formatMoney(preview.total_addition)}`}
+          </Button>
         </div>
       </div>
     ) : !isLoading ? (
       <div className="dialog-actions">
         <div className="dialog-actions__end">
-          <button type="button" className="dialog-btn dialog-btn--secondary" onClick={onClose}>
-            Close
-          </button>
+          <Button onClick={onClose}>Close</Button>
         </div>
       </div>
     ) : undefined

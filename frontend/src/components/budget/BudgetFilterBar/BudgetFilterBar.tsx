@@ -5,7 +5,7 @@ import { useBudgetFilters } from '../../../api/budgetFilters'
 import { useBudgetViews } from '../../../api/budgetViews'
 import { useUIStore, BUDGET_ROW_MODES } from '../../../stores/uiStore'
 import { ContextMenu } from '../../common/ContextMenu/ContextMenu'
-import { SelectChip } from '../../common/SelectChip/SelectChip'
+import { IconButton, SegmentedControl, SelectChip, ToggleChip } from '../../ui'
 import type { CategoryBalance } from '../../../types'
 import { reorderBlock } from '../reorderAvailability'
 import './BudgetFilterBar.css'
@@ -29,7 +29,7 @@ interface Props {
   month: string
   categoryBalances: CategoryBalance[]
   /** The grid measures this bar to offset the column header below it — the
-   *  two are stacked sticky rows and this one wraps. See useMeasuredHeight. */
+   *  two are stacked sticky rows and this one wraps. See useMeasuredSize. */
   barRef?: (node: HTMLDivElement | null) => void
   /** The phone's search field is open in the column header row. It shows the
    *  query itself, so the strip leaves it out — a chip appearing at the first
@@ -241,23 +241,22 @@ export function BudgetFilterBar({
           row. The rest are in the menu beside it. */}
       <div className="budget-filter-bar__statuses" role="group" aria-label="Filter by status">
         {split.bar.map((status) => (
-          <button
+          <ToggleChip
             key={status.filter}
-            type="button"
-            className={`budget-filter-bar__btn budget-filter-bar__btn--${status.variant} ${status.active ? 'active' : ''}`}
+            tone={status.variant}
+            pressed={status.active}
             disabled={status.disabled}
-            aria-pressed={status.active}
             onClick={() => setActiveQuickFilter(status.active ? null : status.filter)}
             title={`${status.count} ${status.count === 1 ? 'category' : 'categories'}`}
           >
-            <span className="budget-filter-bar__btn-label">{status.label}</span>
+            <span>{status.label}</span>
             <span className="budget-filter-bar__btn-count tabular" aria-hidden="true">
               {status.countLabel}
             </span>
             <span className="sr-only">
               , {status.count} {status.count === 1 ? 'category' : 'categories'}
             </span>
-          </button>
+          </ToggleChip>
         ))}
       </div>
 
@@ -288,45 +287,40 @@ export function BudgetFilterBar({
         <span className="budget-filter-bar__notice" role="status">
           Your saved <strong>views</strong> are now called <strong>filters</strong> — same saved
           category sets, clearer name. Nothing was lost.
-          <button
-            type="button"
+          <IconButton
+            size="sm"
             className="budget-filter-bar__notice-close"
+            label="Dismiss"
+            icon={<X />}
+            noTooltip
             onClick={dismissRenameNotice}
-            aria-label="Dismiss"
-          >
-            <X size={12} />
-          </button>
+          />
         </span>
       )}
 
       <CategorySearch className="budget-filter-bar__search" />
 
       <div className="budget-filter-bar__menu-wrap">
-        <div className="budget-filter-bar__density" role="group" aria-label="Row density">
-          {BUDGET_ROW_MODES.map((mode) => (
-            <button
-              key={mode.value}
-              type="button"
-              className={`budget-filter-bar__density-btn ${budgetRowMode === mode.value ? 'active' : ''}`}
-              onClick={() => setBudgetRowMode(mode.value)}
-              aria-pressed={budgetRowMode === mode.value}
-              title={mode.hint}
-            >
-              {mode.label}
-            </button>
-          ))}
-        </div>
-        <button
+        <SegmentedControl
+          label="Row density"
+          size="sm"
+          value={budgetRowMode}
+          onValueChange={setBudgetRowMode}
+          options={BUDGET_ROW_MODES.map((mode) => ({
+            value: mode.value,
+            label: mode.label,
+            title: mode.hint,
+          }))}
+        />
+        <IconButton
           ref={menuAnchorRef}
-          className="budget-filter-bar__menu-btn"
+          size="sm"
+          label="Filters and views"
+          icon={<ListFilter />}
           onClick={() => setMenuOpen((v) => !v)}
-          title="Filters and views"
-          aria-label="Filters and views"
           aria-haspopup="menu"
           aria-expanded={menuOpen}
-        >
-          <ListFilter size={14} />
-        </button>
+        />
         {menuOpen && (
           <ContextMenu
             items={[

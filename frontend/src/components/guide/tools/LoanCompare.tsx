@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Plus, X } from 'lucide-react'
+import { Button, IconButton, Input } from '../../ui'
 import { useAppStore } from '../../../stores/appStore'
 import { useLoanCompare, type LoanCompareRequest, type LoanIn } from '../../../api/guide'
 import { useFormatters } from '../../../hooks/useFormatters'
@@ -82,7 +83,7 @@ export function LoanCompare() {
   const touched = (r: LoanRow) => r.principal || r.rate || r.term || r.payment || r.fees
 
   return (
-    <div className="tool">
+    <div className="calc">
       <div className="tool__inputs">
         <table className="tool__table">
           <thead>
@@ -98,18 +99,23 @@ export function LoanCompare() {
           </thead>
           <tbody>
             {rows.map((r) => {
-              const bad = parsed.bad.has(r.key) && touched(r) ? 'is-invalid' : ''
+              // A row that does not parse marks every one of its figures.
+              const bad = (parsed.bad.has(r.key) && Boolean(touched(r))) || undefined
               return (
-                <tr key={r.key} className={bad}>
+                <tr key={r.key}>
                   <td>
-                    <input
+                    <Input
+                      size="sm"
+                      aria-invalid={bad}
                       aria-label="Loan name"
                       value={r.name}
                       onChange={(e) => update(r.key, 'name', e.target.value)}
                     />
                   </td>
                   <td>
-                    <input
+                    <Input
+                      size="sm"
+                      aria-invalid={bad}
                       aria-label="Amount"
                       inputMode="decimal"
                       value={r.principal}
@@ -117,7 +123,9 @@ export function LoanCompare() {
                     />
                   </td>
                   <td>
-                    <input
+                    <Input
+                      size="sm"
+                      aria-invalid={bad}
                       aria-label="APR"
                       inputMode="decimal"
                       value={r.rate}
@@ -125,7 +133,9 @@ export function LoanCompare() {
                     />
                   </td>
                   <td>
-                    <input
+                    <Input
+                      size="sm"
+                      aria-invalid={bad}
                       aria-label="Term in months"
                       inputMode="numeric"
                       value={r.term}
@@ -133,7 +143,9 @@ export function LoanCompare() {
                     />
                   </td>
                   <td>
-                    <input
+                    <Input
+                      size="sm"
+                      aria-invalid={bad}
                       aria-label="Payment per month"
                       inputMode="decimal"
                       value={r.payment}
@@ -141,7 +153,9 @@ export function LoanCompare() {
                     />
                   </td>
                   <td>
-                    <input
+                    <Input
+                      size="sm"
+                      aria-invalid={bad}
                       aria-label="Fees"
                       inputMode="decimal"
                       value={r.fees}
@@ -151,14 +165,13 @@ export function LoanCompare() {
                   </td>
                   <td>
                     {rows.length > 1 && (
-                      <button
-                        type="button"
-                        className="tool__icon-button"
+                      <IconButton
+                        variant="remove"
+                        size="sm"
+                        label={`Remove ${r.name}`}
+                        icon={<X />}
                         onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}
-                        aria-label={`Remove ${r.name}`}
-                      >
-                        <X size={13} />
-                      </button>
+                      />
                     )}
                   </td>
                 </tr>
@@ -167,15 +180,16 @@ export function LoanCompare() {
           </tbody>
         </table>
         {rows.length < 6 && (
-          <button
-            type="button"
-            className="guide-link-button tool__add"
+          <Button
+            variant="link"
+            size="sm"
+            className="tool__add"
             onClick={() =>
               setRows((rs) => [...rs, blank(`Loan ${String.fromCharCode(65 + rs.length)}`)])
             }
           >
-            <Plus size={12} aria-hidden /> Add a loan
-          </button>
+            <Plus aria-hidden /> Add a loan
+          </Button>
         )}
       </div>
 

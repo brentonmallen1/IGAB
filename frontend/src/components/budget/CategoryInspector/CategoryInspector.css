@@ -42,29 +42,8 @@
   min-width: 0;
 }
 
-.category-inspector__collapse-btn,
-.category-inspector__close-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  flex-shrink: 0;
-  border-radius: var(--border-radius-sm);
-  color: var(--text-muted);
-  transition:
-    color var(--transition-fast),
-    background-color var(--transition-fast);
-}
-
 .category-inspector__expand-btn svg {
   transform: rotate(180deg);
-}
-
-.category-inspector__collapse-btn:hover,
-.category-inspector__close-btn:hover {
-  color: var(--text-primary);
-  background-color: var(--bg-hover);
 }
 
 .category-inspector__title {
@@ -120,28 +99,6 @@
   align-items: center;
   gap: 2px;
   margin-left: auto;
-}
-
-.inspector-icon-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  border-radius: var(--border-radius-sm);
-  color: var(--text-muted);
-  transition:
-    color var(--transition-fast),
-    background-color var(--transition-fast);
-}
-
-.inspector-icon-btn:hover {
-  color: var(--text-primary);
-  background-color: var(--bg-hover);
-}
-
-.inspector-icon-btn--danger:hover {
-  color: var(--color-negative);
 }
 
 /* ─── Available Breakdown ───────────────────────────────────────────────── */
@@ -256,87 +213,16 @@
   gap: var(--spacing-sm);
 }
 
-.inspector-field {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  font-size: var(--font-size-xs);
-  color: var(--text-secondary);
-}
-
-.inspector-select,
-.inspector-input {
-  font-size: var(--font-size-sm);
-  color: var(--text-primary);
-  background-color: var(--input-bg);
-  border: 1px solid var(--input-border);
-  border-radius: var(--border-radius-sm);
-  padding: 4px 8px;
-  outline: none;
-  width: 100%;
-}
-
-.inspector-select:focus,
-.inspector-input:focus {
-  border-color: var(--input-focus-ring);
-  box-shadow: var(--input-focus-shadow);
-}
-
 .inspector-target-form__actions {
   display: flex;
   gap: var(--spacing-xs);
   flex-wrap: wrap;
 }
 
-.inspector-btn {
-  padding: 4px 10px;
-  font-size: var(--font-size-xs);
-  border-radius: var(--border-radius-sm);
-  border: 1px solid var(--border-color);
-  color: var(--text-secondary);
-  background-color: var(--bg-primary);
-  transition:
-    background-color var(--transition-fast),
-    color var(--transition-fast);
-  cursor: pointer;
-}
-
-.inspector-btn:hover {
-  background-color: var(--bg-hover);
-  color: var(--text-primary);
-}
-
-.inspector-btn--primary {
-  background-color: var(--color-accent);
-  border-color: var(--color-accent);
-  color: var(--text-inverse);
-}
-
-.inspector-btn--primary:hover {
-  background-color: var(--color-accent-hover);
-}
-
-.inspector-btn--danger {
-  border-color: var(--color-negative);
-  color: var(--color-negative);
-  background-color: var(--bg-primary);
-}
-
-.inspector-btn--danger:hover {
-  background-color: var(--color-negative);
-  box-shadow: var(--glow-negative);
-  color: var(--text-inverse);
-}
-
+/* Its words under the section title: the ghost button's padding is taken
+   back on the left. */
 .inspector-create-btn {
-  font-size: var(--font-size-xs);
-  color: var(--color-accent);
-  padding: 3px 0;
-  transition: color var(--transition-fast);
-}
-
-.inspector-create-btn:hover {
-  color: var(--color-accent-hover);
+  margin-left: calc(var(--spacing-sm) * -1);
 }
 
 /* ─── Auto-Assign Section ───────────────────────────────────────────────── */
@@ -347,35 +233,10 @@
   gap: 2px;
 }
 
+/* A row each: the action's name at the start, the amount it sets at the end. */
 .inspector-autoassign__btn {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 6px 8px;
-  border-radius: var(--border-radius-sm);
-  transition: background-color var(--transition-fast);
   width: 100%;
-  text-align: left;
-}
-
-.inspector-autoassign__btn:hover:not(:disabled) {
-  background-color: var(--bg-hover);
-}
-
-.inspector-autoassign__btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.inspector-autoassign__label {
-  font-size: var(--font-size-xs);
-  color: var(--color-accent);
-}
-
-.inspector-autoassign__value {
-  font-size: var(--font-size-xs);
-  color: var(--color-accent);
-  font-weight: 500;
+  justify-content: space-between;
 }
 
 .inspector-autoassign__divider {
@@ -387,52 +248,8 @@
 /* ─── Notes ─────────────────────────────────────────────────────────────── */
 
 .inspector-notes {
-  width: 100%;
-  font-size: var(--font-size-sm);
-  color: var(--text-primary);
-  background-color: var(--input-bg);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--border-radius-sm);
-  padding: var(--spacing-xs) var(--spacing-sm);
   resize: vertical;
-  outline: none;
-  font-family: inherit;
-  line-height: 1.5;
   min-height: 60px;
-}
-
-.inspector-notes:focus {
-  border-color: var(--input-focus-ring);
-  box-shadow: var(--input-focus-shadow);
-}
-
-.inspector-notes::placeholder {
-  color: var(--text-muted);
-}
-
-/* ─── Subtitle ──────────────────────────────────────────────────────────── */
-
-.inspector-subtitle-input {
-  width: 100%;
-  font-size: var(--font-size-sm);
-  font-style: italic;
-  color: var(--text-primary);
-  background-color: var(--input-bg);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--border-radius-sm);
-  padding: var(--spacing-xs) var(--spacing-sm);
-  outline: none;
-  font-family: inherit;
-}
-
-.inspector-subtitle-input:focus {
-  border-color: var(--input-focus-ring);
-  box-shadow: var(--input-focus-shadow);
-}
-
-.inspector-subtitle-input::placeholder {
-  color: var(--text-muted);
-  font-style: italic;
 }
 
 /* ─── Hide / delete footer ──────────────────────────────────────────────── */
@@ -457,11 +274,6 @@
 
 .category-inspector__manage-btn {
   flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--spacing-xs);
-  padding: 6px 10px;
 }
 
 /* ─── Multi-select notice ───────────────────────────────────────────────── */
@@ -579,27 +391,6 @@
   display: flex;
   gap: 4px;
   flex-shrink: 0;
-}
-
-.past-target-row__btn {
-  font-size: var(--font-size-xs);
-  color: var(--color-accent);
-  background: none;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--border-radius-sm);
-  padding: 2px 7px;
-  cursor: pointer;
-  transition:
-    background-color var(--transition-fast),
-    color var(--transition-fast);
-}
-
-.past-target-row__btn:hover {
-  background-color: var(--bg-hover);
-}
-
-.past-target-row__btn--danger {
-  color: var(--color-negative);
 }
 
 /* ─── Tags Section ──────────────────────────────────────────────────────── */

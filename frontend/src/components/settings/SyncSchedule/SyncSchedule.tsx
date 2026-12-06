@@ -10,6 +10,7 @@ import {
   utcHourToLocalHour,
 } from './hourSchedule'
 import './SyncSchedule.css'
+import { Button, Field, Select } from '../../ui'
 
 type Mode = 'off' | 'interval' | 'times'
 
@@ -73,23 +74,22 @@ export function SyncSchedule({ connection }: { connection: SimpleFINConnection }
 
   return (
     <div className="sync-schedule">
-      <div className="settings-row">
-        <div>
-          <div className="settings-row__label">Automatic sync</div>
-          <div className="settings-row__desc">
-            When this connection syncs on its own. Syncs run on the hour.
-          </div>
-        </div>
-        <select
-          className="settings-select"
+      <Field
+        inline="desktop"
+        className="settings-field"
+        label="Automatic sync"
+        hint="When this connection syncs on its own. Syncs run on the hour."
+      >
+        <Select
+          className="settings-control"
           value={mode}
           onChange={(e) => chooseMode(e.target.value as Mode)}
         >
           <option value="off">Never</option>
           <option value="interval">Every few hours</option>
           <option value="times">At set times</option>
-        </select>
-      </div>
+        </Select>
+      </Field>
 
       {mode === 'interval' && (
         <div className="settings-row">
@@ -98,8 +98,8 @@ export function SyncSchedule({ connection }: { connection: SimpleFINConnection }
             <div className="settings-row__desc">Starting from the first sync of the day</div>
           </div>
           <div className="sync-schedule__interval">
-            <select
-              className="settings-select"
+            <Select
+              className="settings-control"
               value={every}
               aria-label="Sync every"
               onChange={(e) => setInterval(Number(e.target.value), anchor)}
@@ -109,9 +109,9 @@ export function SyncSchedule({ connection }: { connection: SimpleFINConnection }
                   Every {n} hours
                 </option>
               ))}
-            </select>
-            <select
-              className="settings-select"
+            </Select>
+            <Select
+              className="settings-control"
               value={anchor}
               aria-label="First sync at"
               onChange={(e) => setInterval(every, Number(e.target.value))}
@@ -121,7 +121,7 @@ export function SyncSchedule({ connection }: { connection: SimpleFINConnection }
                   from {formatTime(h, 0)}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
         </div>
       )}
@@ -136,15 +136,14 @@ export function SyncSchedule({ connection }: { connection: SimpleFINConnection }
               const utc = localHourToUtcHour(localHour, offsetMinutes)
               const on = hours.includes(utc)
               return (
-                <button
+                <Button
                   key={localHour}
-                  type="button"
-                  className={`sync-schedule__hour ${on ? 'sync-schedule__hour--on' : ''}`}
+                  size="sm"
                   aria-pressed={on}
                   onClick={() => toggleHour(localHour)}
                 >
                   {formatTime(localHour, 0)}
-                </button>
+                </Button>
               )
             })}
           </div>

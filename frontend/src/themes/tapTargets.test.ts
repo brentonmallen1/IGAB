@@ -13,58 +13,24 @@ import { rulesWithContext, stripComments } from '../test-utils/cssRules'
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '..')
 
 const CASES: Array<[file: string, selector: string, prop: string]> = [
-  ['pages/PayeesPage/PayeesPage.css', '.payees-search', 'min-height'],
-  ['pages/PayeesPage/PayeesPage.css', '.payees-btn', 'min-height'],
   // The phone's account header: one row, and the two sheets behind it. The
   // desktop header (its fold control, its action buttons, the duplicates
-  // banner) is not drawn on a phone, so it owes the floor nowhere.
-  ['pages/AccountPage/AccountPhoneHeader.css', '.account-phone-header__notice', 'min-height'],
+  // banner) is not drawn on a phone, so it owes the floor nowhere. Its
+  // primary, its tools button, the sheets' notice buttons and the liability
+  // terms' Edit terms / Payoff detail are the shared Button and IconButton
+  // now, which carry the floor themselves (primitives.test.tsx).
   ['pages/AccountPage/AccountPhoneHeader.css', '.account-phone-header__notice', 'min-width'],
-  ['pages/AccountPage/AccountPhoneHeader.css', '.account-phone-header__primary', 'min-height'],
-  ['pages/AccountPage/AccountPhoneHeader.css', '.account-phone-header__tools', 'min-height'],
-  ['pages/AccountPage/AccountPhoneHeader.css', '.account-phone-header__tools', 'min-width'],
   ['pages/AccountPage/AccountSheets.css', '.account-sheet__action', 'min-height'],
-  ['pages/AccountPage/AccountSheets.css', '.account-sheet__notice-btn', 'min-height'],
-  [
-    'pages/AccountPage/AccountSheets.css',
-    '.account-sheet .account-page__pill-button',
-    'min-height',
-  ],
-  ['pages/AccountPage/AccountSheets.css', '.account-sheet .liability-terms__btn', 'min-height'],
-  ['pages/AccountPage/AccountSheets.css', '.account-sheet .liability-terms__link', 'min-height'],
-  ['components/accounts/PendingReviewBanner.css', '.pending-review-banner__btn', 'min-height'],
   // Every section fold — on a phone the register's Upcoming starts folded.
   ['components/common/Collapsible/Collapsible.css', '.collapsible__header', 'min-height'],
-  ['pages/GuidePage/GuidePage.css', '.guide-nav__tab', 'min-height'],
-  ['pages/ReportsPage/ReportsPage.css', '.reports-nav__tab', 'min-height'],
-  ['pages/BudgetSelectorPage/BudgetSelectorPage.css', '.ynab-mapping__disposition', 'min-height'],
-  ['pages/BudgetSelectorPage/BudgetSelectorPage.css', '.ynab-mapping__type', 'min-height'],
-  [
-    'components/budget/BudgetViewModal/BudgetViewModal.css',
-    '.view-editor__chip-move',
-    'min-height',
-  ],
   // The phone's budget header (M2): one row, and the Tools sheet behind it.
-  ['components/budget/TbaHero/TbaHero.css', '.tba-hero__tools-btn', 'min-height'],
-  ['components/budget/TbaHero/TbaHero.css', '.tba-hero__tools-btn', 'min-width'],
+  // Its Assign, chips and Tools button are the shared Button, ActionChip and
+  // IconButton, which carry the floor themselves; so do the Tools sheet's
+  // Manage buttons, the filter strip's chips and the view editor's arrows.
   ['components/budget/BudgetFilterBar/BudgetToolsSheet.css', '.budget-tools__row', 'min-height'],
   ['components/budget/BudgetFilterBar/BudgetToolsSheet.css', '.budget-tools__link', 'min-height'],
-  [
-    'components/budget/BudgetFilterBar/BudgetToolsSheet.css',
-    '.budget-tools__density button',
-    'min-height',
-  ],
-  [
-    'components/budget/BudgetFilterBar/BudgetFilterStrip.css',
-    '.budget-filter-strip__chip',
-    'min-height',
-  ],
-  // The category search, in the phone's column header row.
-  ['components/budget/BudgetTable/BudgetTable.css', '.budget-table__search-btn', 'min-height'],
-  ['components/budget/BudgetTable/BudgetTable.css', '.budget-table__search-btn', 'min-width'],
-  ['components/budget/BudgetTable/BudgetTable.css', '.budget-table__search-done', 'min-height'],
-  ['components/budget/CategorySearch/CategorySearch.css', '.category-search', 'min-height'],
-  ['components/budget/CategorySearch/CategorySearch.css', '.category-search__clear', 'min-height'],
+  // The category search in the phone's column header row is a SearchInput
+  // behind an IconButton, closed by a Button: the floor is theirs.
 ]
 
 const isTouch = (atRules: string[]) =>
@@ -81,22 +47,6 @@ describe('phone tap targets', () => {
     )
     expect(hit, `${selector} in a touch context`).toBeDefined()
   })
-})
-
-describe('banners wrap on phones instead of pushing their buttons off the edge', () => {
-  // The account page's duplicates banner is not drawn on a phone any more —
-  // its notice lives behind the header's pill (AccountNoticesSheet).
-  it.each([['components/accounts/PendingReviewBanner.css', '.pending-review-banner']])(
-    '%s %s',
-    (file, selector) => {
-      const rules = rulesWithContext(stripComments(readFileSync(join(SRC, file), 'utf8')))
-      const hit = rules.find(
-        (r) =>
-          r.selector.trim() === selector && isTouch(r.atRules) && /flex-wrap:\s*wrap/.test(r.body)
-      )
-      expect(hit).toBeDefined()
-    }
-  )
 })
 
 describe('the YNAB mapping row restacks on phones', () => {

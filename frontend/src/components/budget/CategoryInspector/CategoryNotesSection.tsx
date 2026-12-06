@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useUpdateCategory } from '../../../api/categories'
 import type { Category } from '../../../types'
+import { Field, Textarea } from '../../ui'
 
 interface Props {
   category: Category
@@ -25,14 +26,17 @@ export function CategoryNotesSection({ category, budgetId }: Props) {
   return (
     <div className="inspector-section">
       <div className="inspector-section__title">Notes</div>
-      <textarea
-        className="inspector-notes"
-        value={note}
-        onChange={(e) => setNote(e.target.value)}
-        onBlur={handleBlur}
-        placeholder="Enter a note…"
-        rows={3}
-      />
+      {/* The section's title already says what this is. */}
+      <Field label="Notes" hideLabel>
+        <Textarea
+          className="inspector-notes"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          onBlur={handleBlur}
+          placeholder="Enter a note…"
+          rows={3}
+        />
+      </Field>
     </div>
   )
 }

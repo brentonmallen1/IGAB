@@ -1,7 +1,6 @@
 .activity-page {
   width: 100%;
   max-width: 700px;
-  margin: 0 auto;
   padding: var(--spacing-lg);
 }
 
@@ -204,29 +203,6 @@
   letter-spacing: 0.03em;
 }
 
-.change-card__undo {
-  flex-shrink: 0;
-  padding: var(--spacing-xs);
-  border: none;
-  background: transparent;
-  color: var(--text-muted);
-  border-radius: var(--border-radius-sm);
-  cursor: pointer;
-  transition:
-    background var(--transition-fast),
-    color var(--transition-fast);
-}
-
-.change-card__undo:hover {
-  background: var(--bg-tertiary);
-  color: var(--color-accent);
-}
-
-.change-card__undo:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
 /* ─── Pagination ────────────────────────────────────────────────────────────── */
 
 .activity-page__pagination {
@@ -237,26 +213,6 @@
   margin-top: var(--spacing-lg);
   padding-top: var(--spacing-lg);
   border-top: 1px solid var(--border-color);
-}
-
-.activity-page__page-btn {
-  padding: var(--spacing-xs) var(--spacing-md);
-  background: var(--bg-secondary);
-  border: 1px solid var(--border-color);
-  border-radius: var(--border-radius-sm);
-  font-size: var(--font-size-sm);
-  color: var(--text-primary);
-  cursor: pointer;
-  transition: background var(--transition-fast);
-}
-
-.activity-page__page-btn:hover:not(:disabled) {
-  background: var(--bg-tertiary);
-}
-
-.activity-page__page-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
 }
 
 .activity-page__page-info {
@@ -344,17 +300,12 @@
 
 /* The control rests BETWEEN two entries rather than on one, which is what
    makes "does it include the one I clicked?" an unaskable question. It stays
-   nearly invisible until pointed at — the list is for reading first. */
+   nearly invisible until pointed at — the list is for reading first.
+   A Button in the `remove` look (it takes changes away), stretched across
+   the gap; this rule only places and reveals it. */
 .activity-revert-line {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-sm);
   width: 100%;
-  padding: 0;
   margin: calc(var(--spacing-sm) * -1) 0;
-  background: none;
-  border: none;
-  cursor: pointer;
   opacity: 0;
   transition: opacity var(--transition-fast);
 }
@@ -372,10 +323,6 @@
     min-height: var(--tap-min);
     margin: 0;
   }
-}
-
-.activity-revert-line:disabled {
-  cursor: wait;
 }
 
 .activity-revert-line__rule {

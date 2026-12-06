@@ -13,6 +13,7 @@ import { SENSITIVITY_OPTIONS } from './reportControls'
 import { groupByMonthNewestFirst, percentChange, testedLine } from './anomaliesView'
 import type { AnomalyItem } from '../../../types'
 import { ReportHeader } from '../ReportHeader'
+import { SegmentedControl } from '../../ui'
 
 interface Props {
   budgetId: string
@@ -79,19 +80,17 @@ export function AnomaliesReport({ budgetId }: Props) {
         <div className="flex-row">
           <ReportRangeSelect />
         </div>
-        <div className="flex-row">
-          {SENSITIVITY_OPTIONS.map((opt) => (
-            <button
-              key={opt.value}
-              className={`report-btn ${threshold === opt.value ? 'report-btn--active' : ''}`}
-              onClick={() => setThreshold(opt.value)}
-              type="button"
-              title={opt.description}
-            >
-              {opt.label}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          label="Sensitivity"
+          size="sm"
+          value={String(threshold)}
+          onValueChange={(v) => setThreshold(Number(v))}
+          options={SENSITIVITY_OPTIONS.map((opt) => ({
+            value: String(opt.value),
+            label: opt.label,
+            title: opt.description,
+          }))}
+        />
       </ReportHeader>
 
       {anomalies.length === 0 ? (
@@ -115,6 +114,7 @@ export function AnomaliesReport({ budgetId }: Props) {
               </h3>
               {items.map((a) => (
                 <button
+                  data-raw-control="row"
                   key={`${a.category_id}-${a.month}`}
                   className="anomaly-card"
                   onClick={() => handleClick(a)}

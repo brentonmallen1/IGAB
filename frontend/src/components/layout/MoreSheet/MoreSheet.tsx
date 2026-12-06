@@ -4,7 +4,6 @@ import { useNavigate } from 'react-router-dom'
 import { NavBadge } from '../NavBadge'
 import {
   UserCircle2,
-  ChevronDown,
   ChevronLeft,
   LogOut,
   Moon,
@@ -25,6 +24,7 @@ import { useCurrentUser, useLogout } from '../../../api/auth'
 import { useAppStore } from '../../../stores/appStore'
 import { useUIStore } from '../../../stores/uiStore'
 import { useUndoRedo } from '../../../hooks/useUndoRedo'
+import { SegmentedControl, Select } from '../../ui'
 import './MoreSheet.css'
 
 /** Everything that doesn't earn a bottom-nav tab: secondary pages, budget switch, theme, sign out. */
@@ -80,6 +80,7 @@ export function MoreSheet() {
 
   return (
     <BottomSheet open={open} onClose={closeMoreSheet} historyKey="more" title="More">
+      {/* The sheet is a menu: each row below is one of its items. */}
       <div className="more-sheet">
         {me && (
           <div className="more-sheet__whoami">
@@ -92,6 +93,7 @@ export function MoreSheet() {
             seen. Mutation toasts carry their own Undo button as well. */}
         <button
           className="more-sheet__item press-scale"
+          data-raw-control="option"
           onClick={() => {
             closeMoreSheet()
             void undo()
@@ -102,6 +104,7 @@ export function MoreSheet() {
         </button>
         <button
           className="more-sheet__item press-scale"
+          data-raw-control="option"
           onClick={() => {
             closeMoreSheet()
             void redo()
@@ -114,6 +117,7 @@ export function MoreSheet() {
           <button
             key={dest.id}
             className="more-sheet__item press-scale"
+            data-raw-control="option"
             onClick={() => go(dest.path)}
           >
             <dest.icon size={18} />
@@ -127,6 +131,7 @@ export function MoreSheet() {
         {aiStatus?.enabled === true && (
           <button
             className="more-sheet__item press-scale"
+            data-raw-control="option"
             onClick={() => {
               closeMoreSheet()
               setChatPanelOpen(true)
@@ -138,6 +143,7 @@ export function MoreSheet() {
         )}
         <button
           className="more-sheet__item press-scale"
+          data-raw-control="option"
           onClick={togglePrivacyMode}
           aria-pressed={privacyMode}
         >
@@ -146,6 +152,7 @@ export function MoreSheet() {
         </button>
         <button
           className="more-sheet__item press-scale"
+          data-raw-control="option"
           onClick={() => {
             closeMoreSheet()
             clearCurrentBudget()
@@ -155,7 +162,7 @@ export function MoreSheet() {
           <ChevronLeft size={18} />
           <span>Switch budget</span>
         </button>
-        <button className="more-sheet__item press-scale" onClick={logout}>
+        <button className="more-sheet__item press-scale" data-raw-control="option" onClick={logout}>
           <LogOut size={18} />
           <span>Sign out</span>
         </button>
@@ -168,34 +175,42 @@ export function MoreSheet() {
             the swatches preview the active theme's real colors, and a
             single-look style (both slots equal) disables the toggle. */}
         <div className="more-sheet__theme-controls">
-          <div className="more-sheet__mode" role="group" aria-label="Light or dark mode">
-            <button
-              className={`more-sheet__mode-btn ${mode === 'dark' && !singleLook ? 'more-sheet__mode-btn--active' : ''}`}
-              onClick={() => pickMode('dark')}
-              disabled={singleLook}
-              aria-pressed={mode === 'dark' && !singleLook}
-            >
-              <Moon size={14} />
-              <span>Dark</span>
-            </button>
-            <button
-              className={`more-sheet__mode-btn ${mode === 'light' && !singleLook ? 'more-sheet__mode-btn--active' : ''}`}
-              onClick={() => pickMode('light')}
-              disabled={singleLook}
-              aria-pressed={mode === 'light' && !singleLook}
-            >
-              <Sun size={14} />
-              <span>Light</span>
-            </button>
-          </div>
-          <label className="more-sheet__palette" data-theme={theme}>
+          <SegmentedControl
+            label="Light or dark mode"
+            value={mode}
+            onValueChange={pickMode}
+            options={[
+              {
+                value: 'dark',
+                label: (
+                  <>
+                    <Moon />
+                    <span>Dark</span>
+                  </>
+                ),
+                disabled: singleLook,
+                title: singleLook ? `${palette.label} has a single look` : undefined,
+              },
+              {
+                value: 'light',
+                label: (
+                  <>
+                    <Sun />
+                    <span>Light</span>
+                  </>
+                ),
+                disabled: singleLook,
+                title: singleLook ? `${palette.label} has a single look` : undefined,
+              },
+            ]}
+          />
+          <div className="more-sheet__palette" data-theme={theme}>
             <span className="more-sheet__theme-swatches" aria-hidden>
               <span className="more-sheet__theme-swatch more-sheet__theme-swatch--accent" />
               <span className="more-sheet__theme-swatch more-sheet__theme-swatch--positive" />
               <span className="more-sheet__theme-swatch more-sheet__theme-swatch--negative" />
             </span>
-            <select
-              className="more-sheet__palette-select"
+            <Select
               value={palette.id}
               onChange={(e) => pickPalette(e.target.value)}
               aria-label="Theme style"
@@ -205,9 +220,8 @@ export function MoreSheet() {
                   {p.label}
                 </option>
               ))}
-            </select>
-            <ChevronDown size={14} className="more-sheet__palette-chevron" aria-hidden />
-          </label>
+            </Select>
+          </div>
         </div>
       </div>
     </BottomSheet>

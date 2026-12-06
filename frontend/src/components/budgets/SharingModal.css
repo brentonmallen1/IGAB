@@ -60,14 +60,6 @@
   color: var(--text-muted);
 }
 
-/* A shared button with an icon before its word. */
-.sharing-modal__icon-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--spacing-xs);
-  flex-shrink: 0;
-}
-
 .sharing-modal__add {
   padding-top: var(--spacing-sm);
   border-top: 1px solid var(--edge);

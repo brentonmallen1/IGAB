@@ -32,6 +32,7 @@ import { hostOf } from '../../../utils/hostOf'
 import { priceText, readingDay, readingSaid, seenDay } from './priceSeenCopy'
 import { canRemove, checkHandPrice, pricePoints, readingFrom, type PricePoint } from './wishDetails'
 import { wishRows } from './wishlistTable'
+import { Button, Field, Input } from '../../ui'
 
 /** Where the sheet opens: at the top, at the price history, or at the form
  *  for adding a price. */
@@ -123,9 +124,7 @@ function WishDetails({ wish, projects, owner, at = 'top', maxNote, onEdit }: Pro
     <div className="wish-details">
       <div className="wish-details__head">
         <p className="wish-details__meta">{meta.join(' · ')}</p>
-        <button type="button" className="dialog-btn dialog-btn--secondary" onClick={onEdit}>
-          Edit
-        </button>
+        <Button onClick={onEdit}>Edit</Button>
       </div>
 
       <dl className="wish-details__figures">
@@ -149,14 +148,9 @@ function WishDetails({ wish, projects, owner, at = 'top', maxNote, onEdit }: Pro
         <div className="wish-details__section-head">
           <h3>Price history</h3>
           {wish.url && (
-            <button
-              type="button"
-              className="dialog-btn dialog-btn--secondary"
-              onClick={() => void checkNow()}
-              disabled={check.isPending}
-            >
+            <Button onClick={() => void checkNow()} disabled={check.isPending}>
               {check.isPending ? 'Checking…' : 'Check the page now'}
-            </button>
+            </Button>
           )}
         </div>
         {isLoading ? (
@@ -351,13 +345,11 @@ function AddPrice({
     <form className="dialog-form wish-details__add" onSubmit={(e) => void submit(e)} noValidate>
       <h3>Add a price</h3>
       <div className="wish-details__add-fields">
-        <label className="dialog-form__field">
-          <span>Date</span>
-          <input type="date" value={day} max={today()} onChange={(e) => setDay(e.target.value)} />
-        </label>
-        <label className="dialog-form__field">
-          <span>Price</span>
-          <input
+        <Field label="Date">
+          <Input type="date" value={day} max={today()} onChange={(e) => setDay(e.target.value)} />
+        </Field>
+        <Field label="Price">
+          <Input
             ref={priceRef}
             type="text"
             inputMode="decimal"
@@ -365,17 +357,16 @@ function AddPrice({
             onChange={(e) => setPrice(e.target.value)}
             placeholder="0.00"
           />
-        </label>
-        <label className="dialog-form__field wish-details__where">
-          <span>Where (optional)</span>
-          <input
+        </Field>
+        <Field label="Where (optional)" className="wish-details__where">
+          <Input
             type="text"
             value={note}
             maxLength={maxNote}
             onChange={(e) => setNote(e.target.value)}
             placeholder="In store, a flyer, another site"
           />
-        </label>
+        </Field>
       </div>
       {error && (
         <p className="dialog-form__error" role="alert">
@@ -383,9 +374,9 @@ function AddPrice({
         </p>
       )}
       <div>
-        <button type="submit" className="dialog-btn dialog-btn--primary" disabled={add.isPending}>
+        <Button type="submit" variant="primary" disabled={add.isPending}>
           {add.isPending ? 'Adding…' : 'Add'}
-        </button>
+        </Button>
       </div>
     </form>
   )

@@ -14,6 +14,7 @@ import { AICoachSettings } from './AICoachSettings'
 import { AI_SETTINGS_TABS, resolveAITab, type AISettingsTab } from './aiSettingsTabs'
 import './AISettingsPanel.css'
 import { SettingsToggle } from './SettingsToggle/SettingsToggle'
+import { Button, Input, Tabs } from '../ui'
 
 /**
  * The AI section's body, in the order a person sets it up: switch it on, point it
@@ -112,19 +113,13 @@ export function AISettingsPanel() {
 
       {aiEnabled && (
         <>
-          <nav className="ai-tabs" aria-label="AI settings">
-            {AI_SETTINGS_TABS.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                className={`ai-tabs__tab ${t.id === tab ? 'ai-tabs__tab--active' : ''}`}
-                aria-current={t.id === tab ? 'page' : undefined}
-                onClick={() => setTab(t.id)}
-              >
-                {t.label}
-              </button>
-            ))}
-          </nav>
+          <Tabs
+            label="AI settings"
+            className="ai-tabs"
+            value={tab}
+            onValueChange={setTab}
+            options={AI_SETTINGS_TABS.map((t) => ({ value: t.id, label: t.label }))}
+          />
           <p className="ai-tabs__blurb">{active.blurb}</p>
 
           {/* Every tab stays mounted, the inactive ones hidden: a prompt being
@@ -138,10 +133,9 @@ export function AISettingsPanel() {
                 {!editing ? (
                   <div className="settings-row__desc">{ollamaHost || 'http://localhost:11434'}</div>
                 ) : (
-                  <input
+                  <Input
                     id="ai-host"
                     type="text"
-                    className="settings-input"
                     value={editHost}
                     onChange={(e) => setEditHost(e.target.value)}
                     placeholder="http://localhost:11434"
@@ -151,8 +145,7 @@ export function AISettingsPanel() {
               </div>
               {!editing ? (
                 <div className="ai-panel__actions">
-                  <button
-                    className="settings-btn settings-btn--secondary"
+                  <Button
                     onClick={() => {
                       // Seeded when editing starts, not synced by an effect.
                       setEditHost(ollamaHost)
@@ -160,29 +153,24 @@ export function AISettingsPanel() {
                     }}
                   >
                     Edit
-                  </button>
-                  <button
-                    className="settings-btn settings-btn--secondary"
-                    onClick={handleTestConnection}
-                    disabled={testConnection.isPending}
-                  >
-                    {testConnection.isPending ? 'Testing…' : 'Test connection'}
-                  </button>
+                  </Button>
+                  <Button busy={testConnection.isPending} onClick={handleTestConnection}>
+                    Test connection
+                  </Button>
                 </div>
               ) : (
                 <div className="ai-panel__actions">
-                  <button className="settings-btn settings-btn--primary" onClick={saveHost}>
+                  <Button variant="primary" onClick={saveHost}>
                     Save
-                  </button>
-                  <button
-                    className="settings-btn settings-btn--secondary"
+                  </Button>
+                  <Button
                     onClick={() => {
                       setEditing(false)
                       setEditHost(ollamaHost)
                     }}
                   >
                     Cancel
-                  </button>
+                  </Button>
                 </div>
               )}
             </div>
@@ -222,23 +210,22 @@ export function AISettingsPanel() {
                   </div>
                 </div>
                 <div className="ai-panel__actions">
-                  <input
+                  <Input
                     id="ai-retention"
                     type="number"
                     inputMode="numeric"
                     min={0}
-                    className="settings-input ai-panel__retention-input"
+                    className="ai-panel__retention-input"
                     value={editRetention}
                     onChange={(e) => setRetentionDraft(e.target.value)}
                   />
                   <span className="ai-panel__retention-unit">days</span>
-                  <button
-                    className="settings-btn settings-btn--secondary"
+                  <Button
                     onClick={() => void saveRetention()}
                     disabled={!retentionValid || updateSetting.isPending}
                   >
                     Save
-                  </button>
+                  </Button>
                 </div>
               </div>
             </div>

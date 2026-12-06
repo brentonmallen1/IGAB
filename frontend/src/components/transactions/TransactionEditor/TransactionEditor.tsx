@@ -33,10 +33,6 @@ import {
   MessageSquareText,
   Paperclip,
   ReceiptText,
-  Lock,
-  Percent,
-  CalendarArrowUp,
-  History,
 } from 'lucide-react'
 import { AttachmentPanel } from '../../attachments/AttachmentPanel'
 import { NLEntryForm } from '../../ai/NLEntryForm'
@@ -91,7 +87,21 @@ import type { Transaction, Payee } from '../../../types'
 import type { SplitDraft } from '../../../stores/transactionEditStore'
 import { randomUUID } from '../../../utils/uuid'
 import { Tooltip } from '../../common/Tooltip/Tooltip'
+import '../../common/Dialog/DialogForm.css'
 import './TransactionEditor.css'
+import {
+  Banner,
+  Button,
+  CheckboxField,
+  Field,
+  IconButton,
+  Input,
+  LockedValue,
+  RadioGroup,
+  Select,
+  Tabs,
+  Textarea,
+} from '../../ui'
 import { openAccounts, recentAccounts } from '../../../utils/accountLists'
 import { categoryForLabel, checkedBoxes } from '../../ai/draftNotes'
 import { buildCategoryLabels } from '../../../utils/categoryLabels'
@@ -498,6 +508,9 @@ export function TransactionEditor({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
+    // Save shows busy rather than disabled while it works, so Enter in a
+    // field could otherwise send the same entry twice.
+    if (isPending) return
     try {
       await doSubmit()
     } catch (err) {
@@ -524,7 +537,7 @@ export function TransactionEditor({
       return
     }
     // A transfer goes somewhere. The destination picker used to be a
-    // `required` <select>; the save refuses here instead, and says why.
+    // `required` native select; the save refuses here instead, and says why.
     let transferFields: ReturnType<typeof transferLinkFields> | null = null
     if (isTransfer) {
       if (!transferAccountId) {
@@ -814,84 +827,39 @@ export function TransactionEditor({
           <span id="txn-editor-title" className="txn-editor__title">
             {isReview ? 'Review AI Transaction' : isEdit ? 'Edit Transaction' : 'Add Transaction'}
           </span>
-          <button type="button" className="txn-editor__close" onClick={onClose} aria-label="Close">
-            <X size={18} />
-          </button>
+          <IconButton label="Close" icon={<X />} noTooltip onClick={onClose} />
         </div>
 
-        {/* A projected interest row says what it is before anyone edits it:
-            which edits make it theirs, and that deleting it skips the month. */}
-        {isEdit && transaction?.projected_interest_month && (
-          <div className="txn-editor__note" role="note">
-            <Percent size={13} aria-hidden />
-            <span>{PROJECTED_INTEREST_NOTE}</span>
-          </div>
-        )}
-        {/* Around an import: a late arrival counts in the import month, and a
-            row from before it moves no envelope however it is edited. Both
-            served (`counts_in_month`, `predates_import`); said here so an edit
-            that does nothing to an envelope does not look as if it did. */}
-        {isEdit && transaction && countsInAnotherMonth(transaction) && (
-          <div className="txn-editor__note" role="note">
-            <CalendarArrowUp size={13} aria-hidden />
-            <span>{lateArrivalNote(transaction.counts_in_month)}</span>
-          </div>
-        )}
-        {isEdit && transaction?.predates_import && (
-          <div className="txn-editor__note" role="note">
-            <History size={13} aria-hidden />
-            <span>{PREDATES_IMPORT_NOTE}</span>
-          </div>
-        )}
-
-        {isReview && (
-          <AIReviewBanner
-            job={aiJob!}
-            budgetId={budgetId}
-            splitOffer={
-              suggestedSplit && suggestedSplit.length >= 2 && !isSplit
-                ? suggestedSplit.length
-                : null
-            }
-            onApplySplit={applySuggestedSplit}
-            onNavigate={onClose}
-          />
-        )}
-
         {showTabs && (
-          <div className="txn-editor__tabs" role="tablist" aria-label="Entry method">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'manual'}
-              className={`txn-editor__tab ${activeTab === 'manual' ? 'txn-editor__tab--active' : ''}`}
-              onClick={() => setActiveTab('manual')}
-            >
-              Manual entry
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'describe'}
-              aria-disabled={started}
-              className={`txn-editor__tab ${activeTab === 'describe' ? 'txn-editor__tab--active' : ''}`}
-              onClick={() => chooseAITab('describe')}
-            >
-              <MessageSquareText size={13} />
-              Describe it
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'receipt'}
-              aria-disabled={started}
-              className={`txn-editor__tab ${activeTab === 'receipt' ? 'txn-editor__tab--active' : ''}`}
-              onClick={() => chooseAITab('receipt')}
-            >
-              <ReceiptText size={13} />
-              From receipt
-            </button>
-          </div>
+          <Tabs
+            label="Entry method"
+            fill
+            value={activeTab}
+            onValueChange={(tab) => (tab === 'manual' ? setActiveTab(tab) : chooseAITab(tab))}
+            options={[
+              { value: 'manual', label: 'Manual entry' },
+              {
+                value: 'describe',
+                inactive: started,
+                label: (
+                  <>
+                    <MessageSquareText aria-hidden />
+                    Describe it
+                  </>
+                ),
+              },
+              {
+                value: 'receipt',
+                inactive: started,
+                label: (
+                  <>
+                    <ReceiptText aria-hidden />
+                    From receipt
+                  </>
+                ),
+              },
+            ]}
+          />
         )}
 
         {/* Describe tab content: the words are queued like a receipt and
@@ -960,48 +928,66 @@ export function TransactionEditor({
                     compact
                   />
                 )}
-                {accountField}
+                {isReview && (
+                  <AIReviewBanner
+                    job={aiJob!}
+                    budgetId={budgetId}
+                    splitOffer={
+                      suggestedSplit && suggestedSplit.length >= 2 && !isSplit
+                        ? suggestedSplit.length
+                        : null
+                    }
+                    onApplySplit={applySuggestedSplit}
+                    onNavigate={onClose}
+                  />
+                )}
+                {/* What this row is, before anyone edits it. A projected
+                    interest row says which edits make it theirs. Around an
+                    import, a late arrival counts in the import month and a
+                    row from before it moves no envelope however it is edited
+                    (both served: `counts_in_month`, `predates_import`), said
+                    here so an edit that does nothing to an envelope does not
+                    look as if it did. */}
+                {isEdit && transaction?.projected_interest_month && (
+                  <Banner tone="neutral">{PROJECTED_INTEREST_NOTE}</Banner>
+                )}
+                {isEdit && transaction && countsInAnotherMonth(transaction) && (
+                  <Banner tone="neutral">{lateArrivalNote(transaction.counts_in_month)}</Banner>
+                )}
+                {isEdit && transaction?.predates_import && (
+                  <Banner tone="neutral">{PREDATES_IMPORT_NOTE}</Banner>
+                )}
                 {isReconciled && (
-                  <div className="txn-editor__lock-note" role="note">
-                    <Lock size={12} aria-hidden />
+                  <Banner tone="neutral">
                     Reconciled — the amount, date and cleared state are locked. Everything else can
                     be changed here; unlock from the row menu to change those.
-                  </div>
+                  </Banner>
                 )}
+                {accountField}
                 <div className="txn-editor__row">
-                  <div className="txn-editor__field">
-                    <label className="txn-editor__label">Date</label>
-                    <input
+                  <Field label="Date">
+                    <Input
                       type="date"
-                      className={`txn-editor__input${checked.date ? CHECK_CLASS : ''}`}
-                      aria-label="Date"
+                      className={checked.date ? CHECK_CLASS : undefined}
                       value={date}
                       onChange={(e) => setDate(e.target.value)}
                       required
                       disabled={isReconciled}
                     />
-                  </div>
-                  <div className="txn-editor__field">
-                    <label className="txn-editor__label">Cleared</label>
+                  </Field>
+                  <Field label="Cleared">
                     {isReconciled ? (
-                      <div
-                        className="txn-editor__input txn-editor__locked"
-                        aria-label="Cleared: reconciled"
-                      >
-                        <Lock size={12} aria-hidden />
-                        Reconciled
-                      </div>
+                      <LockedValue>Reconciled</LockedValue>
                     ) : (
-                      <select
-                        className="txn-editor__select"
+                      <Select
                         value={cleared}
                         onChange={(e) => setCleared(e.target.value as 'uncleared' | 'cleared')}
                       >
                         <option value="uncleared">Uncleared</option>
                         <option value="cleared">Cleared</option>
-                      </select>
+                      </Select>
                     )}
-                  </div>
+                  </Field>
                 </div>
 
                 <PayeeField
@@ -1017,18 +1003,12 @@ export function TransactionEditor({
                   onPickTransfer={handleTransferPick}
                 />
 
-                <div className="txn-editor__toggle-row">
-                  <label className="txn-editor__toggle" aria-label="Transfer to account">
-                    <input
-                      type="checkbox"
-                      checked={isTransfer}
-                      onChange={(e) => handleTransferToggle(e.target.checked)}
-                      disabled={isReconciled}
-                    />
-                    <span className="txn-editor__toggle-slider" />
-                  </label>
-                  <span className="txn-editor__toggle-label">Transfer to account</span>
-                </div>
+                <CheckboxField
+                  label="Transfer to account"
+                  checked={isTransfer}
+                  onCheckedChange={handleTransferToggle}
+                  disabled={isReconciled}
+                />
 
                 {isTransfer ? (
                   <>
@@ -1043,63 +1023,47 @@ export function TransactionEditor({
                   half. Guessing would either link the wrong money or write a
                   duplicate, so the answer is the user's. */}
                     {partnerCandidates.length > 0 && (
-                      <div className="txn-editor__field">
-                        <label className="txn-editor__label">
-                          Which transaction in {transferTarget?.name} is the other side?
-                        </label>
-                        <div className="txn-editor__partner-options">
-                          {partnerCandidates.map((c) => (
-                            <label key={c.id} className="txn-editor__partner-option">
-                              <input
-                                type="radio"
-                                name="transfer-partner"
-                                checked={partnerChoice === c.id}
-                                onChange={() => setPartnerChoice(c.id)}
-                              />
-                              <span>
-                                {c.date} · {formatMoney(c.amount)}
-                                {c.memo ? ` · ${c.memo}` : ''}
-                                {c.cleared === 'reconciled' ? ' · reconciled' : ''}
-                              </span>
-                            </label>
-                          ))}
-                          <label className="txn-editor__partner-option">
-                            <input
-                              type="radio"
-                              name="transfer-partner"
-                              checked={partnerChoice === CREATE_NEW_PARTNER}
-                              onChange={() => setPartnerChoice(CREATE_NEW_PARTNER)}
-                            />
-                            <span>
-                              None of these — add the matching transaction to {transferTarget?.name}
-                            </span>
-                          </label>
-                        </div>
-                      </div>
+                      <RadioGroup
+                        label={`Which transaction in ${transferTarget?.name} is the other side?`}
+                        value={partnerChoice ?? ''}
+                        onValueChange={setPartnerChoice}
+                        options={[
+                          ...partnerCandidates.map((c) => ({
+                            value: c.id,
+                            label: [
+                              c.date,
+                              formatMoney(c.amount),
+                              c.memo,
+                              c.cleared === 'reconciled' ? 'reconciled' : null,
+                            ]
+                              .filter(Boolean)
+                              .join(' · '),
+                          })),
+                          {
+                            value: CREATE_NEW_PARTNER,
+                            label: `None of these — add the matching transaction to ${transferTarget?.name}`,
+                          },
+                        ]}
+                      />
                     )}
                     {transferIsOffBudget && (
-                      <div className="txn-editor__field">
-                        <label className="txn-editor__label">
-                          Category
-                          <span className="txn-editor__label-hint">
-                            {' '}
-                            — transfers to off-budget accounts count as spending
-                          </span>
-                        </label>
+                      <Field
+                        label="Category"
+                        hint="Transfers to off-budget accounts count as spending."
+                      >
                         <CategoryCombobox
                           value={categoryId || null}
                           onChange={(id) => setCategoryId(id ?? '')}
                           groups={groupedCategories}
                           allowNone
-                          aria-label="Category"
                         />
-                      </div>
+                      </Field>
                     )}
                   </>
                 ) : isSplit && isMobile ? (
                   // On a phone the lines get the whole screen (SplitSheet);
                   // the form keeps one row saying where the split stands.
-                  <div className="txn-editor__field">
+                  <div className="dialog-form__field">
                     <PhoneSplit
                       framed
                       open={splitSheetOpen}
@@ -1114,21 +1078,21 @@ export function TransactionEditor({
                     />
                   </div>
                 ) : isSplit ? (
-                  <div className="txn-editor__field">
-                    <label className="txn-editor__label">
-                      Split Transaction
+                  <div className="dialog-form__field">
+                    <span className="txn-editor__group-head">
+                      Split transaction
                       {!editingExistingSplit && (
-                        <button
-                          type="button"
-                          className="txn-editor__ai-btn"
+                        <Button
+                          variant="ghost"
+                          size="sm"
                           onClick={cancelSplit}
                           title="Switch to single category"
                         >
-                          <X size={12} />
+                          <X aria-hidden />
                           Cancel split
-                        </button>
+                        </Button>
                       )}
-                    </label>
+                    </span>
                     {splitLinesPending && (
                       <div className="txn-editor__split-loading" role="status">
                         Loading lines…
@@ -1138,39 +1102,39 @@ export function TransactionEditor({
                       {splits.map((s) => (
                         <div key={s.tempId} className="txn-editor__split-row">
                           {canCategorize && (
-                            <CategoryCombobox
-                              className="txn-editor__split-category"
-                              value={s.categoryId}
-                              onChange={(id) => updateSplit(s.tempId, { categoryId: id })}
-                              groups={groupedCategories}
-                              allowNone
-                              noneLabel="Category…"
-                              sheetTitle="Split category"
-                              aria-label="Split category"
-                            />
+                            <Field label="Split category" hideLabel>
+                              <CategoryCombobox
+                                value={s.categoryId}
+                                onChange={(id) => updateSplit(s.tempId, { categoryId: id })}
+                                groups={groupedCategories}
+                                allowNone
+                                noneLabel="Category…"
+                                sheetTitle="Split category"
+                              />
+                            </Field>
                           )}
-                          <AmountInput
-                            className="txn-editor__input txn-editor__split-amount"
-                            value={s.amount}
-                            onValueChange={(v) => updateSplit(s.tempId, { amount: v })}
-                            placeholder="0.00"
-                          />
-                          <button
-                            type="button"
-                            className="txn-editor__split-remove"
+                          <Field label="Split amount" hideLabel>
+                            <AmountInput
+                              className="txn-editor__split-amount"
+                              value={s.amount}
+                              onValueChange={(v) => updateSplit(s.tempId, { amount: v })}
+                              placeholder="0.00"
+                            />
+                          </Field>
+                          <IconButton
+                            variant="remove"
+                            label="Remove split"
+                            icon={<Trash2 />}
+                            noTooltip
                             onClick={() => removeSplit(s.tempId)}
                             disabled={!canRemoveSplitLine(splits.length)}
-                            aria-label="Remove split"
-                            title="Remove"
-                          >
-                            <Trash2 size={12} />
-                          </button>
+                          />
                         </div>
                       ))}
                       <div className="txn-editor__split-footer">
-                        <button type="button" className="txn-editor__split-add" onClick={addSplit}>
-                          <Plus size={12} /> Add split
-                        </button>
+                        <Button variant="ghost" size="sm" onClick={addSplit}>
+                          <Plus aria-hidden /> Add split
+                        </Button>
                         <span className="txn-editor__split-status">
                           <span
                             className={`txn-editor__split-remaining ${splitCheck.remainingCents === 0 ? 'txn-editor__split-remaining--done' : ''}`}
@@ -1180,85 +1144,83 @@ export function TransactionEditor({
                               : `Remaining: ${formatMoney(fromCents(splitCheck.remainingCents))}`}
                           </span>
                           {remainderTarget(splits, splitCheck.remainingCents) !== null && (
-                            <button
-                              type="button"
-                              className="txn-editor__split-fill"
+                            <Button
+                              size="sm"
                               onClick={() =>
                                 setSplits((prev) => fillRemainder(prev, splitCheck.remainingCents))
                               }
                             >
                               Fill
-                            </button>
+                            </Button>
                           )}
                         </span>
                       </div>
                     </div>
                   </div>
                 ) : canCategorize ? (
-                  <div className="txn-editor__field">
-                    <label className="txn-editor__label">
-                      Category
-                      <button
-                        type="button"
-                        className="txn-editor__ai-btn"
-                        title="Split this transaction"
-                        onClick={beginSplit}
-                      >
-                        <Split size={12} />
-                        Split
-                      </button>
-                      <AISuggestCategoryButton
-                        budgetId={budgetId}
-                        payeeName={payeeQuery}
-                        dollars={typed?.dollars ?? null}
-                        memo={memo}
-                        onSuggest={categoryGuess.choose}
-                      />
-                    </label>
+                  <Field
+                    label="Category"
+                    action={
+                      <>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          title="Split this transaction"
+                          onClick={beginSplit}
+                        >
+                          <Split aria-hidden />
+                          Split
+                        </Button>
+                        <AISuggestCategoryButton
+                          budgetId={budgetId}
+                          payeeName={payeeQuery}
+                          dollars={typed?.dollars ?? null}
+                          memo={memo}
+                          onSuggest={categoryGuess.choose}
+                        />
+                      </>
+                    }
+                  >
                     <CategoryCombobox
                       value={categoryId || null}
                       onChange={categoryGuess.choose}
                       groups={groupedCategories}
                       allowNone
-                      aria-label="Category"
                     />
-                  </div>
+                  </Field>
                 ) : null}
 
-                <div className="txn-editor__field">
-                  <label className="txn-editor__label">Memo</label>
-                  <textarea
-                    className="txn-editor__input txn-editor__memo"
+                <Field label="Memo">
+                  <Textarea
+                    className="txn-editor__memo"
                     rows={3}
                     value={memo}
                     onChange={(e) => setMemo(e.target.value)}
                     placeholder="Optional note..."
                   />
-                </div>
+                </Field>
 
                 <div className="txn-editor__row">
-                  <div className="txn-editor__field txn-editor__field--outflow">
-                    <label className="txn-editor__label">Outflow</label>
+                  <Field label="Outflow" className="txn-editor__field--outflow">
                     <AmountInput
-                      className={`txn-editor__input txn-outflow${checked.outflow ? CHECK_CLASS : ''}`}
+                      className={`txn-outflow${checked.outflow ? CHECK_CLASS : ''}`}
                       value={outflow}
                       onValueChange={handleOutflowChange}
                       placeholder="0.00"
                       disabled={isReconciled}
                       title={isReconciled ? 'Reconciled — the amount is locked' : undefined}
                     />
-                  </div>
-                  <div className="txn-editor__field txn-editor__field--inflow">
-                    <label className="txn-editor__label">Inflow</label>
+                  </Field>
+                  <Field label="Inflow" className="txn-editor__field--inflow">
                     <AmountInput
-                      className={`txn-editor__input txn-inflow${checked.inflow ? CHECK_CLASS : ''}`}
+                      className={`txn-inflow${checked.inflow ? CHECK_CLASS : ''}`}
                       value={inflow}
                       onValueChange={handleInflowChange}
                       placeholder="0.00"
                       disabled={isReconciled}
                       title={isReconciled ? 'Reconciled — the amount is locked' : undefined}
                     />
-                  </div>
+                  </Field>
                 </div>
                 {/* Save is disabled while this shows. Without it the button
                     went dead with no reason given — and before that, the
@@ -1330,16 +1292,18 @@ export function TransactionEditor({
 
             {similarTxns.length > 0 && (
               <div className="txn-editor__similar">
-                <button
-                  type="button"
-                  className="txn-editor__similar-toggle"
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="txn-editor__disclosure txn-editor__disclosure--warning"
+                  aria-expanded={showSimilar}
                   onClick={() => setShowSimilar((v) => !v)}
                 >
-                  <AlertTriangle size={13} />
+                  <AlertTriangle aria-hidden />
                   {similarTxns.length} similar transaction{similarTxns.length !== 1 ? 's' : ''}{' '}
                   found
-                  {showSimilar ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-                </button>
+                  {showSimilar ? <ChevronUp aria-hidden /> : <ChevronDown aria-hidden />}
+                </Button>
                 {showSimilar && (
                   <ul className="txn-editor__similar-list">
                     {similarTxns.map((t) => (
@@ -1362,16 +1326,17 @@ export function TransactionEditor({
 
             {isEdit && transaction && (
               <div className="txn-editor__attachments">
-                <button
-                  type="button"
-                  className="txn-editor__similar-toggle txn-editor__similar-toggle--quiet"
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="txn-editor__disclosure"
                   aria-expanded={showAttachments}
                   onClick={() => setShowAttachments((v) => !v)}
                 >
-                  <Paperclip size={13} />
+                  <Paperclip aria-hidden />
                   Receipts & attachments
-                  {showAttachments ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-                </button>
+                  {showAttachments ? <ChevronUp aria-hidden /> : <ChevronDown aria-hidden />}
+                </Button>
                 {showAttachments && <AttachmentPanel transactionId={transaction.id} />}
               </div>
             )}
@@ -1385,15 +1350,10 @@ export function TransactionEditor({
 
             <div className="txn-editor__footer">
               {isEdit ? (
-                <button
-                  type="button"
-                  className="txn-editor__btn txn-editor__btn--danger"
-                  onClick={handleDelete}
-                  disabled={isPending}
-                >
-                  <Trash2 size={14} />
+                <Button variant="danger" onClick={handleDelete} disabled={isPending}>
+                  <Trash2 aria-hidden />
                   Delete
-                </button>
+                </Button>
               ) : (
                 <span />
               )}
@@ -1403,23 +1363,17 @@ export function TransactionEditor({
                 </span>
               )}
               <div className="txn-editor__footer-actions">
-                <button
-                  type="button"
-                  className="txn-editor__btn txn-editor__btn--secondary"
-                  onClick={onClose}
-                  disabled={isPending}
-                >
+                <Button onClick={onClose} disabled={isPending}>
                   Cancel
-                </button>
-                <button
+                </Button>
+                <Button
                   type="submit"
-                  className="txn-editor__btn txn-editor__btn--primary"
-                  disabled={
-                    isPending || !splitIsValid || !accountId || needsPartnerChoice || typed === null
-                  }
+                  variant="primary"
+                  busy={isPending}
+                  disabled={!splitIsValid || !accountId || needsPartnerChoice || typed === null}
                 >
                   {isReview ? 'Approve' : isEdit ? 'Save' : 'Add'}
-                </button>
+                </Button>
               </div>
             </div>
           </>

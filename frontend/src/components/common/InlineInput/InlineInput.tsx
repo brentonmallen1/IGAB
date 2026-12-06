@@ -67,6 +67,7 @@ export function InlineInput({
 
   return (
     <input
+      data-raw-control="in-place"
       ref={inputRef}
       className={`inline-input ${className}`}
       value={draft}

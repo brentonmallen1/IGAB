@@ -7,6 +7,7 @@ import {
 } from '../../../hooks/useViewportDiagnostics'
 import './ViewportPanel.css'
 import { SettingsToggle } from '../SettingsToggle/SettingsToggle'
+import { Button } from '../../ui'
 
 /**
  * The raw viewport numbers and what they say, for reading off a phone.
@@ -109,9 +110,7 @@ export function ViewportPanel() {
             {sw === 'unsupported' && 'No service worker here (dev server, or not installed).'}
           </div>
         </div>
-        <button className="settings-btn settings-btn--secondary" onClick={checkForUpdate}>
-          Check
-        </button>
+        <Button onClick={checkForUpdate}>Check</Button>
       </div>
     </div>
   )

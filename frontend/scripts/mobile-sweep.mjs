@@ -71,8 +71,8 @@ const TRIGGERS = {
   '/budget': [
     { name: 'quick-add', open: 'button[aria-label="Add transaction"]' },
     { name: 'more', open: '.bottom-nav button:last-child' },
-    { name: 'assign', open: '.tba-hero__assign-main' },
-    { name: 'tools', open: '.tba-hero__tools-btn' },
+    { name: 'assign', open: 'button[aria-haspopup="menu"][title="Assign money"]' },
+    { name: 'tools', open: 'button[aria-label^="Budget tools"]' },
   ],
   '/accounts/:id': [
     { name: 'tools', open: '.account-phone-header__tools' },
@@ -82,7 +82,7 @@ const TRIGGERS = {
   '/transactions': [{ name: 'editor', open: '.transaction-row' }],
   '/reports': [{ name: 'report-picker', open: '.reports-nav__dropdown-trigger' }],
   '/scheduled': [{ name: 'editor', open: '.sched-btn--primary' }],
-  '/accounts': [{ name: 'account-settings', open: '.accounts-overview__action-btn' }],
+  '/accounts': [{ name: 'account-settings', open: 'button[aria-label="Edit account"]' }],
   '/liabilities/:id': [
     { name: 'balance', open: 'button[class*="balance"], button[class*="update"]' },
   ],

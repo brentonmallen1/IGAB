@@ -59,21 +59,9 @@
   color: var(--text-primary);
 }
 
+/* A link Button in the sentence: the sentence's size. */
 .reconcile-modal__review {
-  padding: 0;
-  border: none;
-  background: none;
-  color: var(--color-accent);
-  font: inherit;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  cursor: pointer;
-}
-
-.reconcile-modal__review:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
-  border-radius: var(--border-radius-sm);
+  font-size: inherit;
 }
 
 /* The field, its error and the buttons are DialogForm.css. What is ours: the
@@ -85,18 +73,16 @@
   gap: var(--spacing-lg);
 }
 
+/* The question and its answer centred over the big figure. */
 .reconcile-modal__field {
-  align-items: center;
-  font-size: var(--font-size-sm);
+  justify-items: center;
 }
 
 .reconcile-modal__input {
   width: 100%;
   /* Larger than the text around it, so said in --control-font-size, which
-     base.css's touch floor reads back. font-size reads it too, to take back
-     the size DialogForm.css gives every text control. */
+     the Input and base.css's touch floor both read. */
   --control-font-size: var(--font-size-lg);
-  font-size: var(--control-font-size);
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
@@ -106,7 +92,7 @@
   gap: var(--spacing-sm);
 }
 
+/* Placement only: the buttons share the row. Button brings the tap floor. */
 .reconcile-modal__btn {
   flex: 1;
-  min-height: var(--tap-min);
 }

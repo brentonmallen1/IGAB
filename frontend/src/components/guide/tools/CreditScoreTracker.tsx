@@ -17,6 +17,8 @@ import {
 import { useFormatters } from '../../../hooks/useFormatters'
 import { today } from '../../../utils/dates'
 import { apiErrorMessage } from '../../../api/client'
+import { X } from 'lucide-react'
+import { Button, Field, IconButton, Input, Select } from '../../ui'
 
 const BUREAUS = [
   { value: '', label: 'Any / not sure' },
@@ -50,6 +52,9 @@ export function CreditScoreTracker() {
 
   async function add(e: React.FormEvent) {
     e.preventDefault()
+    // The button is busy, not disabled, while a score saves; Enter in a
+    // field must not post it twice either.
+    if (create.isPending) return
     const n = Number(score)
     if (!Number.isInteger(n) || n < 300 || n > 900) {
       setError('Enter a score between 300 and 900.')
@@ -71,15 +76,13 @@ export function CreditScoreTracker() {
   }
 
   return (
-    <div className="tool">
+    <div className="calc">
       <form className="tool__inputs tool__grid" onSubmit={add}>
-        <label className="tool__field">
-          <span>Date</span>
-          <input type="date" value={recordedOn} onChange={(e) => setRecordedOn(e.target.value)} />
-        </label>
-        <label className="tool__field">
-          <span>Score</span>
-          <input
+        <Field label="Date">
+          <Input type="date" value={recordedOn} onChange={(e) => setRecordedOn(e.target.value)} />
+        </Field>
+        <Field label="Score">
+          <Input
             type="number"
             inputMode="numeric"
             min="300"
@@ -90,30 +93,28 @@ export function CreditScoreTracker() {
             placeholder="742"
             required
           />
-        </label>
-        <label className="tool__field">
-          <span>Bureau</span>
-          <select value={bureau} onChange={(e) => setBureau(e.target.value)}>
+        </Field>
+        <Field label="Bureau">
+          <Select value={bureau} onChange={(e) => setBureau(e.target.value)}>
             {BUREAUS.map((b) => (
               <option key={b.value} value={b.value}>
                 {b.label}
               </option>
             ))}
-          </select>
-        </label>
-        <label className="tool__field">
-          <span>Where you saw it</span>
-          <input
+          </Select>
+        </Field>
+        <Field label="Where you saw it">
+          <Input
             type="text"
             value={source}
             onChange={(e) => setSource(e.target.value)}
             placeholder="Card issuer dashboard, annual report…"
           />
-        </label>
-        <div className="tool__field tool__field--inline">
-          <button type="submit" className="tool__add" disabled={create.isPending}>
-            {create.isPending ? 'Saving…' : 'Add score'}
-          </button>
+        </Field>
+        <div className="calc__submit">
+          <Button type="submit" variant="primary" busy={create.isPending}>
+            Add score
+          </Button>
           {error && (
             <span className="tool__error" role="alert">
               {error}
@@ -180,15 +181,13 @@ export function CreditScoreTracker() {
                   <td>{s.bureau ?? '—'}</td>
                   <td>{s.source ?? '—'}</td>
                   <td className="tool__row-actions">
-                    <button
-                      type="button"
-                      className="tool__icon-button"
+                    <IconButton
+                      variant="remove"
+                      size="sm"
+                      label={`Remove the score from ${formatDate(s.recorded_on)}`}
+                      icon={<X />}
                       onClick={() => remove.mutate(s.id)}
-                      aria-label={`Remove the score from ${formatDate(s.recorded_on)}`}
-                      title="Remove"
-                    >
-                      ×
-                    </button>
+                    />
                   </td>
                 </tr>
               ))}

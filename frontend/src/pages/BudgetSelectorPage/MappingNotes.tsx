@@ -11,6 +11,7 @@
  */
 import { allTypesFromExport, rememberedCount } from './accountMapping'
 import type { YnabAccountPreview } from '../../api/budgets'
+import { Button } from '../../components/ui'
 
 interface Props {
   accounts: YnabAccountPreview[]
@@ -49,14 +50,9 @@ export function MappingNotes({
         <p className="ynab-mapping__note">
           {remembered} of these are set the way you left them last time — marked{' '}
           <strong>Remembered</strong> below.{' '}
-          <button
-            type="button"
-            className="ynab-mapping__note-action"
-            disabled={forgetPending}
-            onClick={onForgetRemembered}
-          >
+          <Button variant="link" size="sm" disabled={forgetPending} onClick={onForgetRemembered}>
             Forget them
-          </button>{' '}
+          </Button>{' '}
           to start from scratch. Anything still marked <strong>Check</strong> is a name we
           couldn&apos;t read then either.
         </p>
@@ -65,9 +61,9 @@ export function MappingNotes({
         <p className="ynab-mapping__note">
           {dormantCount} of these {dormantCount === 1 ? 'has' : 'have'} seen no activity in over a
           year.{' '}
-          <button type="button" className="ynab-mapping__note-action" onClick={onCloseDormant}>
+          <Button variant="link" size="sm" onClick={onCloseDormant}>
             Import &amp; close {dormantCount === 1 ? 'it' : 'them'}
-          </button>{' '}
+          </Button>{' '}
           to keep every transaction while leaving them out of your account pickers.
         </p>
       )}

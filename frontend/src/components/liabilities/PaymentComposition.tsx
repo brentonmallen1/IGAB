@@ -7,6 +7,7 @@ import {
   declaredTotal,
   invalidComponentIndexes,
 } from './compositionRows'
+import { Button, IconButton, Input, Select } from '../ui'
 import './PaymentComposition.css'
 
 /**
@@ -50,7 +51,8 @@ export function PaymentComposition({ rows, onChange, principalAndInterest, forma
         <ul className="payment-composition__rows">
           {rows.map((row, index) => (
             <li key={index} className="payment-composition__row">
-              <select
+              <Select
+                className="payment-composition__kind"
                 aria-label="What this is"
                 value={row.kind}
                 onChange={(e) => update(index, { kind: e.target.value as PaymentComponentKind })}
@@ -60,46 +62,45 @@ export function PaymentComposition({ rows, onChange, principalAndInterest, forma
                     {k.label}
                   </option>
                 ))}
-              </select>
-              <input
+              </Select>
+              <Input
                 type="text"
                 aria-label="Name"
                 placeholder={COMPONENT_KINDS.find((k) => k.value === row.kind)?.label}
                 value={row.label ?? ''}
                 onChange={(e) => update(index, { label: e.target.value })}
               />
-              <input
+              <Input
                 type="number"
                 inputMode="decimal"
                 min="0"
                 step="0.01"
                 aria-label="Amount per month"
                 placeholder="0.00"
-                className={invalid.has(index) ? 'is-invalid' : undefined}
+                aria-invalid={invalid.has(index) || undefined}
                 value={row.amount}
                 onChange={(e) => update(index, { amount: e.target.value })}
               />
-              <button
-                type="button"
-                aria-label="Remove this part of the payment"
+              <IconButton
+                variant="remove"
+                label="Remove this part of the payment"
+                icon={<X />}
                 onClick={() => onChange(rows.filter((_, i) => i !== index))}
-              >
-                <X size={13} />
-              </button>
+              />
             </li>
           ))}
         </ul>
       )}
 
       <div className="payment-composition__foot">
-        <button
-          type="button"
-          className="payment-composition__add"
+        <Button
+          variant="ghost"
+          size="sm"
           onClick={() => onChange([...rows, blankComponent()])}
           disabled={rows.length >= MAX_COMPONENTS}
         >
-          <Plus size={12} aria-hidden /> Add part of the payment
-        </button>
+          <Plus aria-hidden /> Add part of the payment
+        </Button>
         {total !== null && rows.length > 0 && (
           // The number to hold against a statement — the only way to check
           // that the split entered here is the right one.

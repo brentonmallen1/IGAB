@@ -94,63 +94,17 @@
   color: var(--text-secondary);
 }
 
-/* SelectChip, drawn as a field: full width, the label taking what is left. */
-.budget-tools .select-chip.budget-tools__picker {
-  display: flex;
-  width: 100%;
-  padding: 0 var(--spacing-sm);
-  border-color: var(--input-border);
-  border-radius: var(--border-radius-sm);
-  background-color: var(--input-bg);
-  color: var(--text-primary);
-}
-
-.budget-tools .select-chip.budget-tools__picker.active {
-  border-color: var(--color-accent);
-}
-
-.budget-tools__picker .select-chip__label {
-  flex: 1;
-  width: auto;
-}
-
 .budget-tools__density {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
-  grid-auto-flow: column;
   margin-top: var(--spacing-sm);
-  border: 1px solid var(--border-color);
-  border-radius: var(--border-radius-sm);
-  overflow: hidden;
 }
 
-.budget-tools__density button {
-  background: transparent;
-  color: var(--text-primary);
-  border-left: 1px solid var(--border-color);
-}
-
-.budget-tools__density button:first-child {
-  border-left: none;
-}
-
-.budget-tools__density button.active {
-  background-color: color-mix(in srgb, var(--color-accent) 14%, transparent);
-  color: var(--text-primary);
-  font-weight: 600;
-}
-
+/* Ghost Buttons, pulled out by their own padding so their words line up
+   with the section above. */
 .budget-tools__manage {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--spacing-xs) var(--spacing-md);
-  margin-top: var(--spacing-xs);
-}
-
-.budget-tools__manage button {
-  background: transparent;
-  color: var(--color-accent);
-  padding: 0;
+  gap: var(--spacing-xs);
+  margin: var(--spacing-xs) 0 0 calc(-1 * var(--spacing-sm));
 }
 
 .budget-tools__link {
@@ -176,8 +130,6 @@
 
 @media (max-width: 768px) {
   .budget-tools__row,
-  .budget-tools__density button,
-  .budget-tools__manage button,
   .budget-tools__link {
     min-height: var(--tap-min);
   }

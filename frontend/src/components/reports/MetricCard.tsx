@@ -80,6 +80,7 @@ export function MetricCard({
           // is invalid markup. Its ::after stretches over the tile, so the
           // click target is the whole of what a reader sees.
           <button
+            data-raw-control="row"
             type="button"
             className="metric-card__open"
             aria-haspopup="dialog"

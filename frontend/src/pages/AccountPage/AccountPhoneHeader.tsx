@@ -2,6 +2,7 @@ import { AlertTriangle, Info, SlidersHorizontal } from 'lucide-react'
 import { amountTone } from '../../utils/figureTone'
 import { type AccountNotice, noticesLabel, noticesTone } from './accountNotices'
 import './AccountPhoneHeader.css'
+import { ActionChip, Button, IconButton } from '../../components/ui'
 
 interface Props {
   balance: number
@@ -59,9 +60,9 @@ export function AccountPhoneHeader({
         </span>
       </div>
       {tone && (
-        <button
-          type="button"
-          className={`account-phone-header__notice account-phone-header__notice--${tone}`}
+        <ActionChip
+          tone={tone}
+          className="account-phone-header__notice"
           onClick={onOpenNotices}
           aria-haspopup="dialog"
           aria-label={noticesLabel(notices)}
@@ -71,26 +72,20 @@ export function AccountPhoneHeader({
           ) : (
             <Info size={14} aria-hidden="true" />
           )}
-          <span className="tabular">{notices.length}</span>
-        </button>
+          <span>{notices.length}</span>
+        </ActionChip>
       )}
-      <button
-        type="button"
-        className="account-phone-header__primary"
-        onClick={primary.onClick}
-        disabled={primary.disabled}
-      >
+      <Button variant="primary" onClick={primary.onClick} disabled={primary.disabled}>
         {primary.label}
-      </button>
-      <button
-        type="button"
-        className="account-phone-header__tools"
+      </Button>
+      <IconButton
+        variant="secondary"
+        label="Account tools"
+        noTooltip
+        icon={<SlidersHorizontal />}
         onClick={onOpenTools}
         aria-haspopup="dialog"
-        aria-label="Account tools"
-      >
-        <SlidersHorizontal size={18} aria-hidden="true" />
-      </button>
+      />
     </section>
   )
 }

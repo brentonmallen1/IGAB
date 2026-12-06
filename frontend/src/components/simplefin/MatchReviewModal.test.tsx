@@ -97,8 +97,8 @@ describe('MatchReviewModal', () => {
     render(<MatchReviewModal matches={[match('a')]} budgetId="b1" onClose={vi.fn()} />)
     const accept = screen.getByRole('button', { name: 'Accept link' })
     const keep = screen.getByRole('button', { name: 'Keep separate' })
-    expect(accept).toHaveClass('dialog-btn', 'dialog-btn--primary')
-    expect(keep).toHaveClass('dialog-btn', 'dialog-btn--secondary')
+    expect(accept).toHaveAttribute('data-variant', 'primary')
+    expect(keep).toHaveAttribute('data-variant', 'secondary')
     expect(accept.closest('.dialog-actions__end')).not.toBeNull()
     // Only one match: nothing to move between.
     expect(screen.queryByRole('button', { name: 'Next match' })).toBeNull()
@@ -107,7 +107,7 @@ describe('MatchReviewModal', () => {
   it('accepts the match on screen and moves to the next', async () => {
     const onClose = vi.fn()
     render(<MatchReviewModal matches={[match('a'), match('b')]} budgetId="b1" onClose={onClose} />)
-    expect(screen.getByRole('button', { name: 'Previous match' })).toHaveClass('dialog-btn')
+    expect(screen.getByRole('button', { name: 'Previous match' })).toHaveAttribute('data-variant')
     await userEvent.click(screen.getByRole('button', { name: 'Accept link' }))
     expect(api.accept).toHaveBeenCalledWith({ matchId: 'a', keep: {} })
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Next match' })).toBeNull())

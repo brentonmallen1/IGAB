@@ -3,6 +3,7 @@ import { useDeleteCategoryFlow } from '../../budget/DeleteCategoryModal/useDelet
 import { useFormatters } from '../../../hooks/useFormatters'
 import type { WishEnvelope } from '../../../api/wishlist'
 import { GuideDialog } from '../GuideDialog'
+import { Button } from '../../ui'
 
 interface Props {
   budgetId: string
@@ -39,9 +40,8 @@ export function DeleteWishDialog({ budgetId, wishName, envelope, onClose }: Prop
       historyKey="wishlist-delete-envelope"
       footer={
         <div className="dialog-actions">
-          <button
-            type="button"
-            className="dialog-btn dialog-btn--danger"
+          <Button
+            variant="danger"
             onClick={() => {
               setPhase('deleting')
               void requestDelete({
@@ -52,11 +52,11 @@ export function DeleteWishDialog({ budgetId, wishName, envelope, onClose }: Prop
             }}
           >
             Delete the envelope
-          </button>
+          </Button>
           <div className="dialog-actions__end">
-            <button type="button" className="dialog-btn dialog-btn--primary" onClick={onClose}>
+            <Button variant="primary" onClick={onClose}>
               Keep the envelope
-            </button>
+            </Button>
           </div>
         </div>
       }

@@ -9,6 +9,7 @@ import { EmergencyFundSizer } from './EmergencyFundSizer'
 import { CreditScoreTracker } from './CreditScoreTracker'
 import { BalanceTransfer } from './BalanceTransfer'
 import './Tools.css'
+import { Tabs } from '../../ui'
 
 /**
  * The Tools tab: one tool at a time, chosen here or by a roadmap node.
@@ -33,19 +34,13 @@ export function ToolsPanel() {
             Calculators for the questions the roadmap raises, on your own numbers.
           </p>
         </div>
-        <div className="guide-viewswitch" role="group" aria-label="Calculator">
-          {TOOL_LIST.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              className={`guide-viewswitch__button ${activeTool === t.id ? 'guide-viewswitch__button--active' : ''}`}
-              aria-pressed={activeTool === t.id}
-              onClick={() => setActiveTool(t.id)}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
+        <Tabs
+          label="Calculator"
+          value={activeTool}
+          onValueChange={setActiveTool}
+          options={TOOL_LIST.map((t) => ({ value: t.id, label: t.label }))}
+          className="guide-tools__tabs"
+        />
       </header>
 
       <Surface as="div" className="guide-tools__card">

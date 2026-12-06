@@ -12,18 +12,6 @@
   margin-top: 2px;
 }
 
-.assets-page__add {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 6px var(--spacing-md);
-  border-radius: var(--border-radius-sm);
-  background: var(--color-accent);
-  color: var(--bg-primary);
-  font-weight: 600;
-  font-size: var(--font-size-sm);
-}
-
 .assets-page__empty {
   color: var(--text-muted);
   display: flex;

@@ -1,5 +1,6 @@
 import { apiErrorMessage } from '../../api/client'
 import { filterSupport, useReportStore } from '../../stores/reportStore'
+import { Button } from '../ui'
 
 interface Props {
   onRetry: () => void
@@ -62,17 +63,13 @@ export function ReportErrorState({ onRetry, error }: Props) {
 
       <div className="report-error__actions">
         {viewInPlay && (
-          <button
-            type="button"
-            className="report-error__retry report-error__retry--primary"
-            onClick={() => setFilters({ viewId: null })}
-          >
+          <Button variant="primary" size="sm" onClick={() => setFilters({ viewId: null })}>
             Clear view
-          </button>
+          </Button>
         )}
-        <button type="button" className="report-error__retry" onClick={onRetry}>
+        <Button size="sm" onClick={onRetry}>
           Retry
-        </button>
+        </Button>
       </div>
     </div>
   )

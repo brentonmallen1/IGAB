@@ -19,6 +19,7 @@ import {
   type BudgetsLine,
 } from './budgetAccess'
 import './UsersPanel.css'
+import { Button, Checkbox, Field, Input } from '../../ui'
 
 /**
  * Admin-only household user administration: create accounts, rename (every
@@ -164,8 +165,8 @@ export function UsersPanel() {
             </div>
             <div className="users-panel__actions">
               {u.id !== me?.id && u.is_active && owned.length > 0 && (
-                <button
-                  className="users-panel__btn"
+                <Button
+                  size="sm"
                   onClick={() => setAccessTarget(u)}
                   disabled={!accessReady}
                   title={
@@ -176,21 +177,21 @@ export function UsersPanel() {
                         : 'Reading who is on each budget…'
                   }
                 >
-                  <Wallet size={13} />
+                  <Wallet aria-hidden />
                   Budget access
-                </button>
+                </Button>
               )}
               {/* Everyone, the bootstrap admin and yourself included: the name
                   is what the assistant calls a person and how it tells whose
                   envelopes are whose, and it is not part of any credential. */}
-              <button
-                className="users-panel__btn"
+              <Button
+                size="sm"
                 onClick={() => setRenameTarget(u)}
                 title={`Change what ${userLabel(u)} is called`}
               >
-                <Pencil size={13} />
+                <Pencil aria-hidden />
                 Rename
-              </button>
+              </Button>
               {u.is_env_admin ? (
                 <span
                   className="users-panel__env-note"
@@ -199,30 +200,31 @@ export function UsersPanel() {
                   managed by ADMIN_PASSWORD
                 </span>
               ) : (
-                <button
-                  className="users-panel__btn"
+                <Button
+                  size="sm"
                   onClick={() => setResetTarget(u)}
                   title={`Reset ${u.email}'s password`}
                 >
-                  <KeyRound size={13} />
+                  <KeyRound aria-hidden />
                   Reset password
-                </button>
+                </Button>
               )}
               {/* Offered exactly where the server will accept it. */}
               {u.can_change_admin && (
-                <button className="users-panel__btn" onClick={() => void handleToggleAdmin(u)}>
-                  {u.is_admin ? <ShieldOff size={13} /> : <ShieldCheck size={13} />}
+                <Button size="sm" onClick={() => void handleToggleAdmin(u)}>
+                  {u.is_admin ? <ShieldOff aria-hidden /> : <ShieldCheck aria-hidden />}
                   {u.is_admin ? 'Remove admin' : 'Make admin'}
-                </button>
+                </Button>
               )}
               {u.id !== me?.id && (
-                <button
-                  className={`users-panel__btn ${u.is_active ? 'users-panel__btn--danger' : ''}`}
+                <Button
+                  size="sm"
+                  variant={u.is_active ? 'danger' : 'secondary'}
                   onClick={() => void handleToggleActive(u)}
                 >
-                  <UserX size={13} />
+                  <UserX aria-hidden />
                   {u.is_active ? 'Deactivate' : 'Reactivate'}
-                </button>
+                </Button>
               )}
             </div>
           </div>
@@ -231,56 +233,56 @@ export function UsersPanel() {
 
       <form className="users-panel__add" onSubmit={handleAdd}>
         <div className="users-panel__add-fields">
-          <input
-            className="settings-input"
-            type="email"
-            placeholder="email@example.com"
-            value={newEmail}
-            onChange={(e) => setNewEmail(e.target.value)}
-            required
-            autoComplete="off"
-          />
-          <input
-            className="settings-input"
-            type="text"
-            placeholder="Display name (optional)"
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-          />
-          <input
-            className="settings-input"
-            type="password"
-            placeholder="Initial password (min 8)"
-            value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
-            minLength={8}
-            required
-            autoComplete="new-password"
-          />
+          {/* Labelled fields. The placeholders were the only labels, and a
+              placeholder is gone the moment you start typing. */}
+          <Field label="Email">
+            <Input
+              type="email"
+              placeholder="email@example.com"
+              value={newEmail}
+              onChange={(e) => setNewEmail(e.target.value)}
+              required
+              autoComplete="off"
+            />
+          </Field>
+          <Field label="Display name" hint="Optional">
+            <Input type="text" value={newName} onChange={(e) => setNewName(e.target.value)} />
+          </Field>
+          <Field label="Initial password" hint="At least 8 characters">
+            <Input
+              type="password"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              minLength={8}
+              required
+              autoComplete="new-password"
+            />
+          </Field>
         </div>
         {owned.length > 0 && (
           <fieldset className="users-panel__can-use">
             <legend className="users-panel__can-use-legend">Can use</legend>
             {owned.map((b) => (
               <label key={b.id} className="users-panel__check">
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={canUse.includes(b.id)}
-                  onChange={() => toggleNewBudget(b.id)}
+                  onCheckedChange={() => toggleNewBudget(b.id)}
                 />
                 {b.name}
               </label>
             ))}
           </fieldset>
         )}
-        <button
+        <Button
+          busy={createUser.isPending}
           type="submit"
-          className="settings-btn settings-btn--primary users-panel__add-btn"
-          disabled={createUser.isPending || !newEmail.trim() || newPassword.length < 8}
+          variant="primary"
+          className="users-panel__add-btn"
+          disabled={!newEmail.trim() || newPassword.length < 8}
         >
           <UserPlus size={14} />
-          {createUser.isPending ? 'Adding…' : 'Add user'}
-        </button>
+          Add user
+        </Button>
       </form>
 
       {renameTarget && (
@@ -376,17 +378,10 @@ function RenameDialog({
       footer={
         <div className="dialog-actions">
           <div className="dialog-actions__end">
-            <button type="button" className="dialog-btn dialog-btn--secondary" onClick={onClose}>
-              Cancel
-            </button>
-            <button
-              type="submit"
-              form="rename-user-form"
-              className="dialog-btn dialog-btn--primary"
-              disabled={pending}
-            >
-              {pending ? 'Saving…' : 'Save'}
-            </button>
+            <Button onClick={onClose}>Cancel</Button>
+            <Button busy={pending} type="submit" form="rename-user-form" variant="primary">
+              Save
+            </Button>
           </div>
         </div>
       }
@@ -403,9 +398,8 @@ function RenameDialog({
           What <strong>{user.email}</strong> is called. The assistant uses this name for them, and
           treats envelopes and groups with their first name in the title as theirs.
         </p>
-        <label className="dialog-form__field">
-          <span>Display name</span>
-          <input
+        <Field label="Display name">
+          <Input
             type="text"
             placeholder="Leave empty to go by the email"
             value={name}
@@ -414,7 +408,7 @@ function RenameDialog({
             autoFocus
             autoComplete="off"
           />
-        </label>
+        </Field>
       </form>
     </Dialog>
   )
@@ -442,17 +436,10 @@ function ResetPasswordDialog({
         <div className="dialog-actions">
           {error && <span className="dialog-form__error">{error}</span>}
           <div className="dialog-actions__end">
-            <button type="button" className="dialog-btn dialog-btn--secondary" onClick={onClose}>
-              Cancel
-            </button>
-            <button
-              type="submit"
-              form="reset-password-form"
-              className="dialog-btn dialog-btn--primary"
-              disabled={pending}
-            >
-              {pending ? 'Saving…' : 'Set password'}
-            </button>
+            <Button onClick={onClose}>Cancel</Button>
+            <Button busy={pending} type="submit" form="reset-password-form" variant="primary">
+              Set password
+            </Button>
           </div>
         </div>
       }
@@ -477,9 +464,8 @@ function ResetPasswordDialog({
           Set a new password for <strong>{userLabel(user)}</strong>. Tell them out-of-band; they can
           change it themselves afterwards in Settings → Account.
         </p>
-        <label className="dialog-form__field">
-          <span>New password</span>
-          <input
+        <Field label="New password">
+          <Input
             type="password"
             placeholder="At least 8 characters"
             value={password}
@@ -491,7 +477,7 @@ function ResetPasswordDialog({
             autoFocus
             autoComplete="new-password"
           />
-        </label>
+        </Field>
       </form>
     </Dialog>
   )

@@ -13,6 +13,7 @@ import { initialCoverIds, withPick } from '../../../utils/targetCover'
 import { TargetCoverAll } from '../TargetCoverChoice/TargetCoverAll'
 import { TargetCoverChoice } from '../TargetCoverChoice/TargetCoverChoice'
 import './AssignPreviewModal.css'
+import { Button } from '../../ui'
 
 interface Props {
   budgetId: string
@@ -118,36 +119,27 @@ export function AssignPreviewModal({ budgetId, month, strategy, onClose }: Props
           </div>
         )}
         <div className="dialog-actions__end">
-          <button
-            type="button"
-            className="dialog-btn dialog-btn--secondary"
-            onClick={onClose}
-            disabled={apply.isPending}
-          >
+          <Button onClick={onClose} disabled={apply.isPending}>
             Cancel
-          </button>
-          <button
-            type="button"
-            className="dialog-btn dialog-btn--primary"
+          </Button>
+          <Button
+            busy={apply.isPending}
+            variant="primary"
             onClick={handleApply}
-            disabled={apply.isPending || updating}
+            disabled={updating}
           >
-            {apply.isPending
-              ? 'Applying…'
-              : toAssign > 0 && toReturn > 0
-                ? `Apply — ${formatMoney(toAssign)} in, ${formatMoney(toReturn)} back`
-                : toReturn > 0
-                  ? `Apply — return ${formatMoney(toReturn)}`
-                  : `Apply — ${formatMoney(toAssign)}`}
-          </button>
+            {toAssign > 0 && toReturn > 0
+              ? `Apply — ${formatMoney(toAssign)} in, ${formatMoney(toReturn)} back`
+              : toReturn > 0
+                ? `Apply — return ${formatMoney(toReturn)}`
+                : `Apply — ${formatMoney(toAssign)}`}
+          </Button>
         </div>
       </div>
     ) : !isLoading ? (
       <div className="dialog-actions">
         <div className="dialog-actions__end">
-          <button type="button" className="dialog-btn dialog-btn--secondary" onClick={onClose}>
-            Close
-          </button>
+          <Button onClick={onClose}>Close</Button>
         </div>
       </div>
     ) : undefined

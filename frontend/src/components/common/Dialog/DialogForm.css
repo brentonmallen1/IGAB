@@ -1,4 +1,7 @@
-/* The form and the buttons inside a Dialog.
+/* The form inside a Dialog: its column, its side-by-side rows, and the
+   footer's row. Its buttons are the shared Button and its fields the shared
+   Field, Input, Select, CheckboxField and RadioGroup (components/ui);
+   `dialog-btn` and this file's own control styles were retired into them.
 
    Its own stylesheet beside Dialog.css rather than inside it: Dialog.css is
    the shell (overlay, panel, header, footer slot) and this is what goes in
@@ -11,10 +14,8 @@
    difference was the first thing anyone saw. Values are the liability
    dialog's, with the focus border on --input-focus-ring.
 
-   Specificity is one class throughout (the element half of a control rule
-   is wrapped in :where, so it stays one class yet still outranks base.css's
-   bare `input`), so a
-   component that needs a variation writes one class of its own and wins. */
+   Specificity is one class throughout, so a component that needs a variation
+   writes one class of its own and wins. */
 
 .dialog-form {
   display: flex;
@@ -33,24 +34,23 @@
   min-width: 0;
 }
 
-/* A <label> wrapping its text and its control, or — where the label carries
-   something that is not the name (a help button, a hint) — a <div> whose
-   <label htmlFor> names the control. */
+/* A group of controls under one caption (a mode switch and the field it
+   reveals; a list of picks). A single control is a Field instead. */
+/* Layout only: a font size here would be inherited by the Inputs inside
+   (they take their text size from their surroundings), and they drew 11px. */
 .dialog-form__field {
   display: flex;
   flex-direction: column;
   gap: var(--spacing-xs);
-  font-size: var(--font-size-xs);
-  color: var(--text-secondary);
 }
 
-/* A checkbox and its sentence on one line. */
-.dialog-form__field--inline {
-  flex-direction: row;
-  align-items: center;
-  gap: var(--spacing-sm);
+/* The group's caption reads as a Field's label (text-sm, medium, body
+   colour), so "Bill due" above a mode switch and "Name" above a box are
+   one kind of label, not two. */
+.dialog-form__field > :is(span, label):first-child {
   font-size: var(--font-size-sm);
-  cursor: pointer;
+  font-weight: 500;
+  color: var(--text-primary);
 }
 
 .dialog-form__hint {
@@ -63,86 +63,6 @@
 .dialog-form__error {
   margin: 0;
   font-size: var(--font-size-xs);
-  color: var(--color-negative);
-}
-
-/* Text controls only. A checkbox or radio handed a text field's padding and
-   border is drawn as a box, so they keep their native size. */
-.dialog-form
-  :where(
-    input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]),
-    select,
-    textarea
-  ) {
-  padding: var(--spacing-xs) var(--spacing-sm);
-  background: var(--input-bg);
-  border: 1px solid var(--input-border);
-  border-radius: var(--border-radius-sm);
-  color: var(--text-primary);
-  font-size: var(--font-size-sm);
-  line-height: 1.5;
-  /* One line, its padding and its border. Stated rather than left to the
-     content because a select and a date input each draw theirs 2px taller
-     than a text input at the same padding — measured 23/25/25 in Chrome —
-     and a column of mixed fields should read as one column. */
-  height: calc(1lh + 2 * var(--spacing-xs) + 2px);
-}
-
-.dialog-form :where(textarea) {
-  height: auto;
-}
-
-.dialog-form
-  :where(
-    input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]),
-    select,
-    textarea
-  ):focus {
-  outline: none;
-  border-color: var(--input-focus-ring);
-  box-shadow: var(--input-focus-shadow);
-}
-
-.dialog-form :where(input[type="checkbox"], input[type="radio"]) {
-  accent-color: var(--color-accent);
-}
-
-/* Buttons. */
-.dialog-btn {
-  padding: 6px var(--spacing-md);
-  border: 1px solid transparent;
-  border-radius: var(--border-radius-sm);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-medium);
-  white-space: nowrap;
-  cursor: pointer;
-  transition: opacity var(--transition-fast);
-}
-
-.dialog-btn:hover:not(:disabled) {
-  opacity: 0.8;
-}
-
-.dialog-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.dialog-btn--primary {
-  background-color: var(--color-accent);
-  border-color: var(--color-accent);
-  color: var(--text-inverse);
-}
-
-.dialog-btn--secondary {
-  background-color: transparent;
-  border-color: var(--border-color);
-  color: var(--text-secondary);
-}
-
-.dialog-btn--danger {
-  background-color: transparent;
-  border-color: var(--color-negative);
   color: var(--color-negative);
 }
 
@@ -167,26 +87,4 @@
   .dialog-form__row {
     flex-direction: column;
   }
-
-  /* A dialog's actions are the thumb's target on a phone. The forms converted
-     onto these buttons (the dated-figure form, the schedule editor) each had
-     their own 44px floor; one rule here keeps it for all of them. */
-  .dialog-btn {
-    min-height: var(--tap-min);
-  }
-}
-
-/* ─── added by sweep A ─── */
-
-/* A checkbox or radio beside more than one line: a choice with a hint under
-   its name (the copy-budget scope), or a sentence that wraps (back up before
-   restoring, in both restore dialogs). With __field--inline. Centred, the box
-   floated beside the middle of the paragraph; it belongs on the first line. */
-.dialog-form__field--multiline {
-  align-items: flex-start;
-}
-
-.dialog-form__field--multiline > :where(input[type="checkbox"], input[type="radio"]) {
-  flex-shrink: 0;
-  margin-top: 0.2em;
 }

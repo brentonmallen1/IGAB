@@ -39,9 +39,9 @@ interface Props {
  * right up against a number was two columns reading as one, and the chip is
  * where the tone lives when there is one to show.
  *
- * Rendered as `div role="button"` rather than `<button>` in every case,
- * including rows with no nested control: the liability rows contain a real
- * `<button>` for the register shortcut, and a button inside a button is invalid
+ * Rendered as `div role="button"` rather than a button element in every
+ * case, including rows with no nested control: the liability rows contain a
+ * real button for the register shortcut, and a button inside a button is invalid
  * HTML. One shape for all rows beats two that must be picked between.
  */
 export function SidebarAccountRow({

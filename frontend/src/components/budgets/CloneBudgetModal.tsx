@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useCloneBudget } from '../../api/budgetSnapshots'
 import { Dialog } from '../common/Dialog/Dialog'
 import { today } from '../../utils/dates'
-import './CloneBudgetModal.css'
+import { Button, Field, Input, RadioGroup } from '../ui'
 
 interface Props {
   budgetId: string
@@ -57,83 +57,47 @@ export function CloneBudgetModal({ budgetId, budgetName, onClose, onCloned }: Pr
         <div className="dialog-actions">
           {error && <span className="dialog-form__error">{error}</span>}
           <div className="dialog-actions__end">
-            <button type="button" className="dialog-btn dialog-btn--secondary" onClick={onClose}>
-              Cancel
-            </button>
-            <button
-              type="submit"
-              form="clone-budget-form"
-              className="dialog-btn dialog-btn--primary"
-              disabled={clone.isPending}
-            >
-              {clone.isPending ? 'Copying…' : 'Copy budget'}
-            </button>
+            <Button onClick={onClose}>Cancel</Button>
+            <Button busy={clone.isPending} type="submit" form="clone-budget-form" variant="primary">
+              Copy budget
+            </Button>
           </div>
         </div>
       }
     >
       <form id="clone-budget-form" className="dialog-form" onSubmit={submit}>
-        <div className="dialog-form__field">
-          <label htmlFor="clone-budget-name">Name</label>
-          <input
-            id="clone-budget-name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            autoFocus
-          />
-          <p className="dialog-form__hint">
-            A name already in use gets a number added rather than being refused.
-          </p>
-        </div>
+        <Field
+          label="Name"
+          hint="A name already in use gets a number added rather than being refused."
+        >
+          <Input value={name} onChange={(e) => setName(e.target.value)} autoFocus />
+        </Field>
 
-        <fieldset className="clone-modal__choice">
-          <legend className="dialog-form__field">What to copy</legend>
-          <label className="dialog-form__field dialog-form__field--inline dialog-form__field--multiline">
-            <input
-              type="radio"
-              name="clone-scope"
-              checked={!structureOnly}
-              onChange={() => setStructureOnly(false)}
-            />
-            <span className="clone-modal__option">
-              <strong>Everything</strong>
-              <span className="dialog-form__hint">
-                Transactions, assignments, schedules and history — a working duplicate to experiment
-                in. It is not connected to your bank.
-              </span>
-            </span>
-          </label>
-          <label className="dialog-form__field dialog-form__field--inline dialog-form__field--multiline">
-            <input
-              type="radio"
-              name="clone-scope"
-              checked={structureOnly}
-              onChange={() => setStructureOnly(true)}
-            />
-            <span className="clone-modal__option">
-              <strong>Structure only</strong>
-              <span className="dialog-form__hint">
-                Accounts, categories, targets, tags, payees, filters and views — the arrangement,
-                with the register emptied. Each account opens on one Starting Balance row, so the
-                copy starts from the balances you actually have.
-              </span>
-            </span>
-          </label>
-        </fieldset>
+        <RadioGroup
+          label="What to copy"
+          value={structureOnly ? 'structure' : 'everything'}
+          onValueChange={(v) => setStructureOnly(v === 'structure')}
+          options={[
+            {
+              value: 'everything',
+              label: 'Everything',
+              hint: 'Transactions, assignments, schedules and history — a working duplicate to experiment in. It is not connected to your bank.',
+            },
+            {
+              value: 'structure',
+              label: 'Structure only',
+              hint: 'Accounts, categories, targets, tags, payees, filters and views — the arrangement, with the register emptied. Each account opens on one Starting Balance row, so the copy starts from the balances you actually have.',
+            },
+          ]}
+        />
 
         {structureOnly && (
-          <div className="dialog-form__field">
-            <label htmlFor="clone-budget-as-of">Starting from</label>
-            <input
-              id="clone-budget-as-of"
-              type="date"
-              value={asOf}
-              onChange={(e) => setAsOf(e.target.value)}
-            />
-            <p className="dialog-form__hint">
-              Balances are taken as they stood on this day; anything after it is left behind.
-            </p>
-          </div>
+          <Field
+            label="Starting from"
+            hint="Balances are taken as they stood on this day; anything after it is left behind."
+          >
+            <Input type="date" value={asOf} onChange={(e) => setAsOf(e.target.value)} />
+          </Field>
         )}
       </form>
     </Dialog>

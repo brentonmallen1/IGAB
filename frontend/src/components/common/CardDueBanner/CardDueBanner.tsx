@@ -9,6 +9,7 @@ import { useAppStore } from '../../../stores/appStore'
 import { today } from '../../../utils/dates'
 import { reminderWords } from '../../../utils/paymentDue'
 import { Surface } from '../Surface'
+import { Button, IconButton } from '../../ui'
 import { bannerLines } from './bannerLines'
 import './CardDueBanner.css'
 
@@ -80,26 +81,24 @@ export function CardDueBanner() {
               </span>
               {/* Words, not an icon: this one changes what every surface says
                 about the bill, where the X beside it only quiets this bar. */}
-              <button
-                type="button"
-                className="card-due-banner__paid"
+              <Button
+                size="sm"
                 aria-label={`Mark ${name}'s bill due ${formatDayMonth(reminder.dueDate)} paid`}
                 disabled={markPaid.isPending}
                 onClick={() => markPaid.mark(accountId, name, reminder.dueDate)}
               >
                 Mark paid
-              </button>
-              <button
-                type="button"
-                className="card-due-banner__dismiss"
-                aria-label={`Dismiss the reminder for ${name}`}
+              </Button>
+              <IconButton
+                size="sm"
+                label={`Dismiss the reminder for ${name}`}
+                icon={<X />}
+                noTooltip
                 disabled={dismiss.isPending}
                 onClick={() =>
                   dismiss.mutate({ accountId, dueDate: reminder.dueDate, state: reminder.state })
                 }
-              >
-                <X size={14} aria-hidden />
-              </button>
+              />
             </li>
           )
         })}

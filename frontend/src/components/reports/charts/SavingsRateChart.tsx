@@ -39,6 +39,7 @@ import {
 import { DEBT_PAYMENTS, SAVED, SAVED_WITH_DEBT, savingsRateLabel } from '../../../utils/flowLabels'
 import { GuideTabLink } from '../../guide/GuideTabLink'
 import { ReportHeader } from '../ReportHeader'
+import { Button } from '../../ui'
 
 interface Props {
   budgetId: string
@@ -163,15 +164,14 @@ export function SavingsRateReport({ budgetId }: Props) {
         <p className="report-section__subtitle">Share of income kept</p>
         <div className="flex-row ms-auto">
           <ReportRangeSelect />
-          <button
-            className={`report-btn ${withDebt ? 'report-btn--active' : ''}`}
+          <Button
+            size="sm"
             aria-pressed={withDebt}
             onClick={() => setWithDebt((v) => !v)}
-            type="button"
             title="Count money paid into a tracked debt as kept"
           >
             Include debt payments
-          </button>
+          </Button>
           <ReportExportButton
             reportId="savings-rate"
             getRows={() =>

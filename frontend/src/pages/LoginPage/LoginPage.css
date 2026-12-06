@@ -49,58 +49,10 @@
   gap: var(--spacing-md);
 }
 
-.login-card__field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-xs);
-}
-
-.login-card__label {
-  font-size: var(--font-size-xs);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  color: var(--text-muted);
-}
-
-.login-card__input {
-  font-size: var(--font-size-sm);
-  color: var(--text-primary);
-  background-color: var(--input-bg);
-  border: 1px solid var(--input-border);
-  border-radius: var(--border-radius-sm);
-  padding: 8px 12px;
-  width: 100%;
-  outline: none;
-  transition:
-    border-color var(--transition-fast),
-    box-shadow var(--transition-fast);
-}
-
-.login-card__input:focus {
-  border-color: var(--input-focus-ring);
-  box-shadow: var(--input-focus-shadow);
-}
-
+/* Placement only: the primary Button spans the card, a little apart. */
 .login-card__submit {
   margin-top: var(--spacing-sm);
-  padding: 9px;
-  background-color: var(--color-accent);
-  color: var(--text-inverse);
-  border-radius: var(--border-radius-sm);
-  font-size: var(--font-size-sm);
-  font-weight: 600;
   width: 100%;
-  transition: opacity var(--transition-fast);
-}
-
-.login-card__submit:hover:not(:disabled) {
-  opacity: 0.85;
-}
-
-.login-card__submit:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
 }
 
 .login-card__error {

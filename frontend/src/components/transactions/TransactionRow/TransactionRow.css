@@ -149,11 +149,6 @@
     background-color var(--transition-fast);
 }
 
-.txn-status-icon:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 1px;
-}
-
 .txn-status-icon--unapproved {
   color: var(--color-warning);
   opacity: 0.85;
@@ -438,49 +433,11 @@
   opacity: 0.8;
 }
 
-/* Fully themed checkbox: the native control is UA-painted (white box, gray
-   border) and ignores the palette when unchecked — glaring in dark themes. */
+/* The row's box (the shared Checkbox) appears on hover and in selection
+   mode, so a column of empty boxes does not sit beside every row. */
 .txn-checkbox {
-  appearance: none;
-  -webkit-appearance: none;
-  width: 14px;
-  height: 14px;
-  margin: 0;
-  flex-shrink: 0;
-  display: inline-grid;
-  place-content: center;
-  border: 1.5px solid var(--text-muted);
-  border-radius: 4px;
-  background: var(--bg-primary);
-  cursor: pointer;
   opacity: 0;
   transition: opacity var(--transition-fast);
-}
-
-.txn-checkbox:checked,
-.txn-checkbox:indeterminate {
-  background: var(--color-accent);
-  border-color: var(--color-accent);
-}
-
-.txn-checkbox:checked::before {
-  content: "";
-  width: 62%;
-  height: 62%;
-  background: var(--bg-primary);
-  clip-path: polygon(14% 44%, 0 65%, 40% 100%, 100% 16%, 81% 0, 38% 63%);
-}
-
-.txn-checkbox:indeterminate::before {
-  content: "";
-  width: 62%;
-  height: 2px;
-  background: var(--bg-primary);
-}
-
-.txn-checkbox:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 1px;
 }
 
 /* Selection mode reveals EVERY row's checkbox, not just the selected ones —
@@ -583,11 +540,6 @@
   .transaction-row--any-selected .txn-col--checkbox,
   .transaction-row--selected .txn-col--checkbox {
     display: flex;
-  }
-
-  .txn-checkbox {
-    width: 18px;
-    height: 18px;
   }
 
   .txn-col--payee {

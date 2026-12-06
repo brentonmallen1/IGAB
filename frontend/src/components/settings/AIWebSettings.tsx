@@ -4,6 +4,7 @@ import { apiErrorMessage } from '../../api/client'
 import { SettingsToggle } from './SettingsToggle/SettingsToggle'
 import { useServedSettings } from './useServedSettings'
 import './AISettings.css'
+import { Button, Input } from '../ui'
 
 const KEY = 'ai_web_enabled'
 const BROWSER_KEY = 'ai_web_browser_enabled'
@@ -66,13 +67,12 @@ function LoaderTest({
   const result = check.data
   return (
     <div className="ai-web-loaders__test">
-      <button
-        className="settings-btn settings-btn--secondary"
+      <Button
+        busy={check.isPending}
         onClick={() => void before().then((saved) => saved && check.mutate(via))}
-        disabled={check.isPending}
       >
-        {check.isPending ? 'Testing…' : 'Test'}
-      </button>
+        Test
+      </Button>
       <span role="status">
         {check.isError && (
           <span className="ai-web-loaders__fail">
@@ -151,20 +151,18 @@ export function AIWebSettings() {
                     </div>
                   </div>
                   <div className="ai-web-loaders__fields">
-                    <input
+                    <Input
                       id="ai-web-browser-address"
                       type="text"
-                      className="settings-input"
                       value={drafts.field(BROWSER_ADDRESS_KEY)}
                       placeholder="ws://obscura.lan:9222"
                       autoComplete="off"
                       spellCheck={false}
                       onChange={drafts.edit(BROWSER_ADDRESS_KEY)}
                     />
-                    <input
+                    <Input
                       aria-label="Browser token"
                       type="password"
-                      className="settings-input"
                       value={drafts.field(BROWSER_TOKEN_KEY)}
                       placeholder={
                         isSet(BROWSER_TOKEN_KEY) ? 'Token saved — type to replace' : 'Token, if any'
@@ -172,22 +170,17 @@ export function AIWebSettings() {
                       autoComplete="new-password"
                       onChange={drafts.edit(BROWSER_TOKEN_KEY)}
                     />
-                    <div className="ai-settings__inline">
-                      <button
-                        className="settings-btn settings-btn--secondary"
+                    <div className="settings-inline">
+                      <Button
                         onClick={() => void drafts.saveAll(browserKeys)}
                         disabled={!drafts.dirty(browserKeys) || busy}
                       >
                         Save
-                      </button>
+                      </Button>
                       {isSet(BROWSER_TOKEN_KEY) && (
-                        <button
-                          className="settings-btn settings-btn--secondary"
-                          onClick={() => void save(BROWSER_TOKEN_KEY, '')}
-                          disabled={busy}
-                        >
+                        <Button onClick={() => void save(BROWSER_TOKEN_KEY, '')} disabled={busy}>
                           Forget token
-                        </button>
+                        </Button>
                       )}
                       <LoaderTest via="browser" before={() => drafts.saveAll(browserKeys)} />
                     </div>
@@ -226,33 +219,30 @@ export function AIWebSettings() {
                   </div>
                   <div className="ai-web-loaders__fields">
                     <div className="ai-web-loaders__address">
-                      <input
+                      <Input
                         id="ai-web-proxy-host"
                         type="text"
-                        className="settings-input"
                         value={drafts.field(PROXY_HOST_KEY)}
                         placeholder="flaresolverr.lan"
                         autoComplete="off"
                         spellCheck={false}
                         onChange={drafts.edit(PROXY_HOST_KEY)}
                       />
-                      <input
+                      <Input
                         aria-label="FlareSolverr port"
                         type="text"
                         inputMode="numeric"
-                        className="settings-input"
                         value={drafts.field(PROXY_PORT_KEY)}
                         onChange={drafts.edit(PROXY_PORT_KEY)}
                       />
                     </div>
-                    <div className="ai-settings__inline">
-                      <button
-                        className="settings-btn settings-btn--secondary"
+                    <div className="settings-inline">
+                      <Button
                         onClick={() => void drafts.saveAll(proxyKeys)}
                         disabled={!drafts.dirty(proxyKeys) || busy}
                       >
                         Save
-                      </button>
+                      </Button>
                       <LoaderTest via="flaresolverr" before={() => drafts.saveAll(proxyKeys)} />
                     </div>
                   </div>

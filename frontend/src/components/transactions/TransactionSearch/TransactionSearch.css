@@ -1,11 +1,9 @@
+/* The box is the shared SearchInput; this is its width in the toolbar and
+   the anchor for the syntax panel under it. */
 .txn-search {
   position: relative;
   display: flex;
   align-items: center;
-  background-color: var(--input-bg);
-  border: 1px solid var(--border-color);
-  border-radius: var(--border-radius-sm);
-  padding: 0 var(--spacing-xs);
 
   /* One number for how wide this search gets: the focused field and the
      suggestions panel below it both read it, so they stay the same width and
@@ -20,10 +18,7 @@
   flex: 1 1 auto;
   min-width: 0;
   max-width: min(22rem, 40vw);
-  transition:
-    border-color var(--transition-fast),
-    box-shadow var(--transition-fast),
-    max-width var(--transition-base);
+  transition: max-width var(--transition-base);
 }
 
 /* Room to read the whole query arrives when you are actually typing one, and
@@ -31,45 +26,10 @@
    box above it. */
 .txn-search--focused {
   max-width: min(var(--txn-search-wide), 62vw);
-  border-color: var(--color-accent);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 20%, transparent);
 }
 
-.txn-search__icon {
-  display: flex;
-  align-items: center;
-  color: var(--text-muted);
-  flex-shrink: 0;
-  margin-right: 4px;
-}
-
-.txn-search__input {
+.txn-search__box {
   flex: 1;
-  padding: 5px 0;
-  font-size: var(--font-size-sm);
-  color: var(--text-primary);
-  background: transparent;
-  border: none;
-  outline: none;
-  min-width: 0;
-}
-
-.txn-search__input::placeholder {
-  color: var(--text-muted);
-}
-
-.txn-search__clear {
-  display: flex;
-  align-items: center;
-  color: var(--text-muted);
-  padding: 2px;
-  border-radius: 50%;
-  transition: color var(--transition-fast);
-  flex-shrink: 0;
-}
-
-.txn-search__clear:hover {
-  color: var(--text-primary);
 }
 
 .txn-search__suggestions {
@@ -158,9 +118,7 @@
     flex: 1;
     min-width: 0;
     max-width: none;
-    transition:
-      border-color var(--transition-fast),
-      box-shadow var(--transition-fast);
+    transition: none;
   }
 
   .txn-search--focused {
@@ -182,15 +140,7 @@
     padding: var(--spacing-xs) var(--spacing-sm);
   }
 
-  .txn-search__input {
-    min-height: 44px;
-  }
-
   .txn-search__suggestion {
     min-height: 44px;
-  }
-
-  .txn-search__clear {
-    padding: var(--spacing-sm);
   }
 }

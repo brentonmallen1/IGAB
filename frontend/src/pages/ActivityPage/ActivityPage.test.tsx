@@ -110,7 +110,7 @@ describe('ActivityPage', () => {
     changes = [change('a', { batch_id: 'batch-1' }), change('b', { batch_id: 'batch-1' })]
     render(<ActivityPage />)
 
-    await userEvent.click(screen.getByTitle('Undo this whole batch'))
+    await userEvent.click(screen.getByRole('button', { name: 'Undo this whole batch' }))
     expect(undoBatch).toHaveBeenCalledWith({ batchId: 'batch-1' })
   })
 
@@ -142,8 +142,8 @@ describe('ActivityPage', () => {
       change('b', { seq: 9, undo_seq: 2, undone_at: at }),
     ]
     render(<ActivityPage />)
-    expect(screen.getAllByTitle('Redo this change')).toHaveLength(1)
-    await userEvent.click(screen.getByTitle('Redo this change'))
+    expect(screen.getAllByRole('button', { name: 'Redo this change' })).toHaveLength(1)
+    await userEvent.click(screen.getByRole('button', { name: 'Redo this change' }))
     expect(redo).toHaveBeenCalled()
   })
 
@@ -153,7 +153,7 @@ describe('ActivityPage', () => {
       change('c', { seq: 10, undo_seq: 1, undone_at: '2026-09-01T10:00:00+00:00' }),
     ]
     render(<ActivityPage />)
-    expect(screen.queryByTitle('Redo this change')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Redo this change' })).toBeNull()
   })
 
   it('names the payee on the summary line, and expands to a before → after diff', async () => {

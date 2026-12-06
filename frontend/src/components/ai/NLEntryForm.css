@@ -11,50 +11,14 @@
   gap: var(--spacing-sm);
 }
 
-.nl-form__input {
-  width: 100%;
-  resize: none;
-  line-height: 1.4;
-  font-family: inherit;
-  background: var(--input-bg);
-  border: 1px solid var(--input-border);
-  border-radius: var(--border-radius-sm);
-  color: var(--text-primary);
-  font-size: var(--font-size-base);
-  padding: 8px 10px;
-}
-
-.nl-form__input:focus {
-  outline: none;
-  border-color: var(--input-focus-ring);
-}
-
 /* Interim dictation shows greyed until finalized */
 .nl-form__input--interim {
   color: var(--text-muted);
 }
 
-.nl-form__mic {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  height: 36px;
-  padding: 0 12px;
-  font-size: var(--font-size-sm);
-  border-radius: var(--border-radius-sm);
-  border: 1px solid var(--border-color);
-  color: var(--text-secondary);
-  background: transparent;
-  flex-shrink: 0;
-}
-
-/* Recording state keeps the same mic glyph — accent + pulse says "live",
-   where the old crossed-out-mic swap read as "broken". */
+/* Recording: the primary fill (set on the Button) plus a pulse says "live";
+   the same mic glyph, where a crossed-out mic read as "broken". */
 .nl-form__mic--listening {
-  color: var(--bg-primary);
-  background: var(--color-accent);
-  border-color: var(--color-accent);
   animation: nl-mic-pulse 1.6s ease-in-out infinite;
 }
 
@@ -72,21 +36,6 @@
   .nl-form__mic--listening {
     animation: none;
   }
-}
-
-.nl-form__parse {
-  padding: 8px 14px;
-  border-radius: var(--border-radius-sm);
-  background: var(--color-accent);
-  color: var(--bg-primary);
-  font-size: var(--font-size-sm);
-  font-weight: 600;
-  border: none;
-  flex-shrink: 0;
-}
-
-.nl-form__parse:disabled {
-  opacity: 0.5;
 }
 
 .nl-form__hint {
@@ -122,14 +71,10 @@
 }
 
 @media (max-width: 768px) {
-  /* The 16px floor that stops iOS zooming into a focused field lives once in
-     base.css for every input on a phone; this only sets the height. */
   /* Two equal halves under the box: the thumb finds Dictate and Send
      without aiming. Send alone takes the whole row. */
   .nl-form__mic,
   .nl-form__parse {
     flex: 1;
-    min-height: var(--tap-min);
-    height: auto;
   }
 }

@@ -80,7 +80,7 @@
 }
 
 .sidebar-switcher--open {
-  border-color: var(--color-accent);
+  border-color: var(--sidebar-accent);
 }
 
 .sidebar-switcher__go,
@@ -122,21 +122,33 @@
   color: var(--sidebar-text-primary);
 }
 
-/* Collapsed: one icon, under the expand button. */
+/* Collapsed: one IconButton, under the expand button, with no box around
+   it — and nothing clipping its focus ring. */
 .sidebar-switcher--rail {
   flex: none;
+  border: 0;
+  overflow: visible;
 }
 
-.sidebar-switcher--rail .sidebar-switcher__menu {
-  width: 34px;
-  border-left: 0;
-  color: var(--sidebar-text-primary);
+/* The icon tools in the band (collapse, the page menu, a section's sync,
+   manage and add) are IconButtons, drawn in the accent. The page's accent
+   fails on the dark sidebar in the light themes, so in the two places those
+   tools sit, "accent" is the sidebar's own: contrast.test.ts holds
+   --sidebar-accent to AA on --sidebar-bg and on its 12% wash, which is the
+   ghost button's hover. Scoped to these rows, not the whole sidebar: a count
+   badge on an accent fill (AI Activity) reads its text against the page's
+   accent and must keep it. */
+.sidebar__logo,
+.sidebar__group-actions {
+  --color-accent: var(--sidebar-accent);
 }
 
 .sidebar__logo-text {
+  /* Pushes the collapse button to the row's end. */
+  margin-right: auto;
   font-size: var(--font-size-lg);
   font-weight: 700;
-  color: var(--color-accent);
+  color: var(--sidebar-accent);
   letter-spacing: 1px;
 }
 
@@ -191,8 +203,8 @@
 }
 
 .sidebar__nav-item.active {
-  background-color: color-mix(in srgb, var(--color-accent) 12%, transparent);
-  color: var(--color-accent);
+  background-color: color-mix(in srgb, var(--sidebar-accent) 12%, transparent);
+  color: var(--sidebar-accent);
 }
 
 .sidebar__nav-item--logout {
@@ -304,7 +316,9 @@ button.sidebar__group-label:hover {
 .sidebar__group-actions {
   display: flex;
   align-items: center;
-  gap: var(--spacing-xs);
+  /* The icon buttons' own square spaces them; a gap on top cost the label
+     its room in a 240px sidebar. */
+  gap: 0;
   margin-left: auto;
   padding-left: var(--spacing-sm);
   flex-shrink: 0;
@@ -325,23 +339,10 @@ button.sidebar__group-label:hover {
   color: var(--color-negative);
 }
 
+/* A section's icon buttons overhang the header's line rather than push it
+   taller (placement only; the look is IconButton's). */
 .sidebar__group-action {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  border-radius: var(--border-radius-sm);
-  color: var(--sidebar-text-muted);
-  flex-shrink: 0;
-  transition:
-    color var(--transition-fast),
-    background-color var(--transition-fast);
-}
-
-.sidebar__group-action:hover {
-  color: var(--sidebar-text-primary);
-  background-color: var(--sidebar-hover);
+  margin-block: -6px;
 }
 
 /* Mode icon: Link2 = managed (tracked from an account), PenLine = manual */
@@ -353,7 +354,7 @@ button.sidebar__group-label:hover {
 }
 
 .sidebar__liability-icon--managed {
-  color: var(--color-accent);
+  color: var(--sidebar-accent);
 }
 
 /* Rows are separated by a hairline, not by whitespace alone. Scoped to
@@ -425,12 +426,11 @@ button.sidebar__group-label:hover {
    plus the resting hover wash says "this one" without inventing a second
    vocabulary, and keeps the two meanings apart — the chip is the page you are
    on, this is the account that page is about.
-   Accent is used only as a 2px edge, never behind text, so no theme's
-   `--color-accent` has to clear AA against `--sidebar-bg`. */
+   The accent here is only a 2px edge, never behind text. */
 .sidebar__account--active {
   background-color: var(--sidebar-hover);
   color: var(--sidebar-text-primary);
-  box-shadow: inset 2px 0 0 var(--color-accent);
+  box-shadow: inset 2px 0 0 var(--sidebar-accent);
 }
 
 /* The register shortcut is normally revealed on hover. On the active row it
@@ -544,7 +544,7 @@ button.sidebar__group-label:hover {
 .sidebar__resizer:hover,
 .sidebar__resizer:focus-visible,
 .sidebar__resizer--active {
-  background-color: color-mix(in srgb, var(--color-accent) 45%, transparent);
+  background-color: color-mix(in srgb, var(--sidebar-accent) 45%, transparent);
   box-shadow: none;
 }
 
@@ -556,26 +556,6 @@ button.sidebar__group-label:hover {
   padding: var(--spacing-xl) var(--spacing-md);
   color: var(--sidebar-text-muted);
   font-size: var(--font-size-sm);
-}
-
-.sidebar__collapse-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: var(--border-radius-sm);
-  color: var(--sidebar-text-muted);
-  flex-shrink: 0;
-  margin-left: auto;
-  transition:
-    background-color var(--transition-fast),
-    color var(--transition-fast);
-}
-
-.sidebar__collapse-btn:hover {
-  background-color: var(--sidebar-hover);
-  color: var(--sidebar-text-primary);
 }
 
 .sidebar__accounts-mini {
@@ -624,7 +604,7 @@ button.sidebar__group-label:hover {
 .sidebar__account-mini--active {
   background-color: var(--sidebar-hover);
   color: var(--sidebar-text-primary);
-  border-color: var(--color-accent);
+  border-color: var(--sidebar-accent);
 }
 
 .sidebar__account-mini-letter {
@@ -695,10 +675,4 @@ button.sidebar__group-label:hover {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-/* In the collapsed rail the top row stacks, so the collapse button's
-   push-to-the-right margin would shove it off centre. */
-.sidebar--collapsed .sidebar__collapse-btn {
-  margin-left: 0;
 }

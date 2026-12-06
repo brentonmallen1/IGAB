@@ -12,24 +12,6 @@
   max-width: 60ch;
 }
 
-.integrity-panel__run-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--spacing-xs);
-  padding: var(--spacing-xs) var(--spacing-md);
-  background: var(--color-accent);
-  color: var(--bg-primary);
-  border: none;
-  border-radius: var(--border-radius-sm);
-  font-size: var(--font-size-sm);
-  cursor: pointer;
-}
-
-.integrity-panel__run-btn:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-
 .integrity-panel__error {
   color: var(--color-negative);
   font-size: var(--font-size-sm);
@@ -104,25 +86,6 @@
    back to Ready to Assign, so it is a deliberate button rather than something
    that runs as part of the check. */
 .integrity-panel__fix-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--spacing-xs);
+  align-self: flex-start;
   margin-top: var(--spacing-xs);
-  padding: 4px var(--spacing-sm);
-  background-color: var(--bg-secondary);
-  color: var(--text-primary);
-  border: 1px solid var(--border-color);
-  border-radius: var(--border-radius-sm);
-  font-size: var(--font-size-xs);
-  cursor: pointer;
-}
-
-.integrity-panel__fix-btn:hover:not(:disabled) {
-  background-color: var(--bg-hover);
-  border-color: var(--color-accent);
-}
-
-.integrity-panel__fix-btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
 }

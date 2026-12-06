@@ -1,6 +1,6 @@
 import { parseAmountInput } from '../../utils/money'
 import type { MinimumPaymentKind } from '../../api/liabilities'
-import { useId, useState } from 'react'
+import { useState } from 'react'
 import toast from 'react-hot-toast'
 import { useAccounts } from '../../api/accounts'
 import { useAccountTypes } from '../../api/accountTypes'
@@ -21,6 +21,7 @@ import { useFormatters } from '../../hooks/useFormatters'
 import './LiabilitySettingsModal.css'
 import { confirmAsync } from '../../stores/confirmStore'
 import { Dialog } from '../common/Dialog/Dialog'
+import { Button, CheckboxField, Field, Input, SegmentedControl, Select } from '../ui'
 
 const LIABILITY_TYPES: { value: LiabilityType; label: string }[] = [
   { value: 'mortgage', label: 'Mortgage' },
@@ -134,7 +135,6 @@ export function LiabilitySettingsModal({ budgetId, liability, onClose, onDeleted
     liability?.credit_limit != null ? String(liability.credit_limit) : ''
   )
   const [error, setError] = useState<string | null>(null)
-  const balanceId = useId()
 
   // A companion liability belongs to its account: the account is where it
   // lives, not a setting on it. Type is already read-only for that reason;
@@ -350,55 +350,38 @@ export function LiabilitySettingsModal({ budgetId, liability, onClose, onDeleted
       footer={
         <div className="dialog-actions">
           {liability && (
-            <button
-              type="button"
-              className="dialog-btn dialog-btn--danger"
-              onClick={handleDelete}
-              disabled={isPending}
-            >
+            <Button variant="danger" onClick={handleDelete} disabled={isPending}>
               Delete
-            </button>
+            </Button>
           )}
           {error && <span className="dialog-form__error">{error}</span>}
           <div className="dialog-actions__end">
-            <button
-              type="button"
-              className="dialog-btn dialog-btn--secondary"
-              onClick={onClose}
-              disabled={isPending}
-            >
+            <Button onClick={onClose} disabled={isPending}>
               Cancel
-            </button>
+            </Button>
             {/* The footer is pinned outside the form, so the submit button
                 reaches it by id rather than by containment. */}
-            <button
-              type="submit"
-              form={FORM_ID}
-              className="dialog-btn dialog-btn--primary"
-              disabled={isPending}
-            >
-              {isPending ? 'Saving…' : liability ? 'Save' : 'Start tracking'}
-            </button>
+            <Button busy={isPending} type="submit" form={FORM_ID} variant="primary">
+              {liability ? 'Save' : 'Start tracking'}
+            </Button>
           </div>
         </div>
       }
     >
       <form id={FORM_ID} className="dialog-form" onSubmit={handleSubmit}>
-        <label className="dialog-form__field">
-          <span>Name</span>
-          <input
+        <Field label="Name">
+          <Input
             value={name}
             onChange={(e) => setName(e.target.value)}
             autoFocus
             placeholder="Car loan"
           />
-        </label>
+        </Field>
 
         <div className="dialog-form__row">
           {mode === 'unmanaged' ? (
-            <label className="dialog-form__field">
-              <span>Type</span>
-              <select
+            <Field label="Type">
+              <Select
                 value={liabilityType}
                 onChange={(e) => setLiabilityType(e.target.value as LiabilityType)}
               >
@@ -407,22 +390,20 @@ export function LiabilitySettingsModal({ budgetId, liability, onClose, onDeleted
                     {t.label}
                   </option>
                 ))}
-              </select>
-            </label>
+              </Select>
+            </Field>
           ) : (
-            <label className="dialog-form__field">
-              <span>Type</span>
-              <input
+            <Field label="Type">
+              <Input
                 type="text"
                 value={liabilityTypeLabel(liability?.liability_type, accountTypes)}
                 readOnly
                 title="Set by the linked account's type — change it on the account"
               />
-            </label>
+            </Field>
           )}
-          <label className="dialog-form__field">
-            <span>Interest rate (% / yr)</span>
-            <input
+          <Field label="Interest rate (% / yr)">
+            <Input
               type="number"
               inputMode="decimal"
               min="0"
@@ -431,11 +412,10 @@ export function LiabilitySettingsModal({ budgetId, liability, onClose, onDeleted
               onChange={(e) => setRate(e.target.value)}
               placeholder="6.25"
             />
-          </label>
+          </Field>
           {isCard && (
-            <label className="dialog-form__field">
-              <span>Credit limit</span>
-              <input
+            <Field label="Credit limit">
+              <Input
                 type="number"
                 inputMode="decimal"
                 min="0"
@@ -445,7 +425,7 @@ export function LiabilitySettingsModal({ budgetId, liability, onClose, onDeleted
                 placeholder="6000"
                 title="Utilization (balance ÷ limit) is shown on the card page and watched by the Guide"
               />
-            </label>
+            </Field>
           )}
         </div>
 
@@ -461,28 +441,18 @@ export function LiabilitySettingsModal({ budgetId, liability, onClose, onDeleted
               Shown on the card page, and in the budget&rsquo;s credit-card strip when the bill is
               close and the card still owes something. A reminder — no projection reads it.
             </p>
-            <div className="liability-modal__segmented" role="radiogroup" aria-label="Bill due">
-              <button
-                type="button"
-                role="radio"
-                aria-checked={dueKind === 'day_of_month'}
-                className={dueKind === 'day_of_month' ? 'is-selected' : ''}
-                onClick={() => setDueKind('day_of_month')}
-              >
-                A day of the month
-              </button>
-              <button
-                type="button"
-                role="radio"
-                aria-checked={dueKind === 'cycle_days'}
-                className={dueKind === 'cycle_days' ? 'is-selected' : ''}
-                onClick={() => setDueKind('cycle_days')}
-              >
-                A number of days
-              </button>
-            </div>
+            <SegmentedControl
+              fill
+              label="Bill due"
+              value={dueKind}
+              onValueChange={setDueKind}
+              options={[
+                { value: 'day_of_month', label: 'A day of the month' },
+                { value: 'cycle_days', label: 'A number of days' },
+              ]}
+            />
             {dueKind === 'day_of_month' ? (
-              <input
+              <Input
                 type="number"
                 inputMode="numeric"
                 min="1"
@@ -494,11 +464,8 @@ export function LiabilitySettingsModal({ budgetId, liability, onClose, onDeleted
               />
             ) : (
               <div className="liability-modal__rule">
-                <label className="dialog-form__field">
-                  <span>Days in the cycle</span>
-                  {/* A placeholder, not a value: a guessed cycle that looks
-                      entered is worse than a blank one. */}
-                  <input
+                <Field label="Days in the cycle">
+                  <Input
                     type="number"
                     inputMode="numeric"
                     min="7"
@@ -507,18 +474,14 @@ export function LiabilitySettingsModal({ budgetId, liability, onClose, onDeleted
                     onChange={(e) => setDueCycleDays(e.target.value)}
                     placeholder="31"
                   />
-                </label>
-                <label className="dialog-form__field">
-                  <span>Last due date</span>
-                  {/* The one on the statement in front of you. Every later due
-                      date is counted from it, so it is the half of the rule
-                      that cannot be guessed. */}
-                  <input
+                </Field>
+                <Field label="Last due date">
+                  <Input
                     type="date"
                     value={dueAnchor}
                     onChange={(e) => setDueAnchor(e.target.value)}
                   />
-                </label>
+                </Field>
               </div>
             )}
           </div>
@@ -536,32 +499,18 @@ export function LiabilitySettingsModal({ budgetId, liability, onClose, onDeleted
               ? "What the issuer asks for each month. It's the minimum, not what you intend to pay — the paydown page is where you plan more."
               : 'Principal and interest only. If your servicer also collects tax, insurance or PMI, leave those out here and add them below — every payoff figure is computed from P&I.'}
           </p>
-          <div
-            className="liability-modal__segmented"
-            role="radiogroup"
-            aria-label="Minimum payment"
-          >
-            <button
-              type="button"
-              role="radio"
-              aria-checked={minimumKind === 'fixed'}
-              className={minimumKind === 'fixed' ? 'is-selected' : ''}
-              onClick={() => setMinimumKind('fixed')}
-            >
-              A fixed amount
-            </button>
-            <button
-              type="button"
-              role="radio"
-              aria-checked={minimumKind === 'percent_of_balance'}
-              className={minimumKind === 'percent_of_balance' ? 'is-selected' : ''}
-              onClick={() => setMinimumKind('percent_of_balance')}
-            >
-              A percentage of the balance
-            </button>
-          </div>
+          <SegmentedControl
+            fill
+            label="Minimum payment"
+            value={minimumKind}
+            onValueChange={setMinimumKind}
+            options={[
+              { value: 'fixed', label: 'A fixed amount' },
+              { value: 'percent_of_balance', label: 'A percentage of the balance' },
+            ]}
+          />
           {minimumKind === 'fixed' ? (
-            <input
+            <Input
               type="number"
               inputMode="decimal"
               min="0"
@@ -573,11 +522,8 @@ export function LiabilitySettingsModal({ budgetId, liability, onClose, onDeleted
             />
           ) : (
             <div className="liability-modal__rule">
-              <label className="dialog-form__field">
-                <span>Percent of balance</span>
-                {/* Placeholders, not values: a guessed number that looks
-                        entered is worse than a blank one. */}
-                <input
+              <Field label="Percent of balance">
+                <Input
                   type="number"
                   inputMode="decimal"
                   min="0"
@@ -586,10 +532,9 @@ export function LiabilitySettingsModal({ budgetId, liability, onClose, onDeleted
                   onChange={(e) => setMinimumPercent(e.target.value)}
                   placeholder="2"
                 />
-              </label>
-              <label className="dialog-form__field">
-                <span>But at least</span>
-                <input
+              </Field>
+              <Field label="But at least">
+                <Input
                   type="number"
                   inputMode="decimal"
                   min="0"
@@ -598,15 +543,13 @@ export function LiabilitySettingsModal({ budgetId, liability, onClose, onDeleted
                   onChange={(e) => setMinimumFloor(e.target.value)}
                   placeholder="35.00"
                 />
-              </label>
-              <label className="dialog-form__field dialog-form__field--inline liability-modal__rule-check">
-                <input
-                  type="checkbox"
-                  checked={minimumPlusInterest}
-                  onChange={(e) => setMinimumPlusInterest(e.target.checked)}
-                />
-                <span>plus this month&rsquo;s interest</span>
-              </label>
+              </Field>
+              <CheckboxField
+                className="liability-modal__rule-check"
+                label="plus this month’s interest"
+                checked={minimumPlusInterest}
+                onCheckedChange={(checked) => setMinimumPlusInterest(checked)}
+              />
             </div>
           )}
         </div>
@@ -628,7 +571,7 @@ export function LiabilitySettingsModal({ budgetId, liability, onClose, onDeleted
         {isCompanion ? (
           <div className="dialog-form__field">
             <span>Account</span>
-            <input
+            <Input
               type="text"
               aria-label="Account"
               value={ownAccount?.name ?? 'A closed or deleted account'}
@@ -637,24 +580,29 @@ export function LiabilitySettingsModal({ budgetId, liability, onClose, onDeleted
             />
             <small className="dialog-form__hint">
               The balance follows this account's register.{' '}
-              <button
-                type="button"
-                className="liability-modal__inline-action"
+              <Button
+                variant="link"
+                size="sm"
                 onClick={handleUnlink}
-                disabled={unlinking || isPending}
+                busy={unlinking}
+                disabled={isPending}
               >
-                {unlinking ? 'Unlinking…' : 'Manage it by hand instead'}
-              </button>
+                Manage it by hand instead
+              </Button>
             </small>
           </div>
         ) : (
-          <div className="dialog-form__field">
-            {/* The hint sits OUTSIDE the label: inside, its text joins the
-                field's accessible name and "Current balance owed" stops
-                matching. */}
-            <label htmlFor={balanceId}>Current balance owed</label>
-            <input
-              id={balanceId}
+          <Field
+            label="Current balance owed"
+            hint={
+              <>
+                A debt with no account in this budget — update the balance as you pay it down. A
+                loan or card you DO have an account for gets its liability with the account, and
+                reads its balance from that register.
+              </>
+            }
+          >
+            <Input
               type="number"
               inputMode="decimal"
               min="0"
@@ -663,28 +611,21 @@ export function LiabilitySettingsModal({ budgetId, liability, onClose, onDeleted
               onChange={(e) => setBalance(e.target.value)}
               placeholder="9480.00"
             />
-            <small className="dialog-form__hint">
-              A debt with no account in this budget — update the balance as you pay it down. A loan
-              or card you DO have an account for gets its liability with the account, and reads its
-              balance from that register.
-            </small>
-          </div>
+          </Field>
         )}
 
         <details className="liability-modal__optional">
           <summary>Loan details — enables progress &amp; term insights</summary>
           <div className="dialog-form__row">
-            <label className="dialog-form__field">
-              <span>Origination date</span>
-              <input
+            <Field label="Origination date">
+              <Input
                 type="date"
                 value={originationDate}
                 onChange={(e) => setOriginationDate(e.target.value)}
               />
-            </label>
-            <label className="dialog-form__field">
-              <span>Original principal</span>
-              <input
+            </Field>
+            <Field label="Original principal">
+              <Input
                 type="number"
                 inputMode="decimal"
                 min="0"
@@ -692,10 +633,9 @@ export function LiabilitySettingsModal({ budgetId, liability, onClose, onDeleted
                 value={originalPrincipal}
                 onChange={(e) => setOriginalPrincipal(e.target.value)}
               />
-            </label>
-            <label className="dialog-form__field">
-              <span>Term (months)</span>
-              <input
+            </Field>
+            <Field label="Term (months)">
+              <Input
                 type="number"
                 inputMode="numeric"
                 min="1"
@@ -704,41 +644,32 @@ export function LiabilitySettingsModal({ budgetId, liability, onClose, onDeleted
                 onChange={(e) => setTermMonths(e.target.value)}
                 placeholder="360"
               />
-            </label>
+            </Field>
           </div>
 
-          <label className="dialog-form__field dialog-form__field--inline liability-modal__promo-toggle">
-            <input
-              type="checkbox"
-              checked={promoEnabled}
-              onChange={(e) => setPromoEnabled(e.target.checked)}
-            />
-            <span>
-              <strong>Promotional financing</strong>
-              <small>0% interest until a deadline — the rate above applies after it</small>
-            </span>
-          </label>
+          <CheckboxField
+            className="liability-modal__promo-toggle"
+            label="Promotional financing"
+            hint="0% interest until a deadline — the rate above applies after it"
+            checked={promoEnabled}
+            onCheckedChange={(checked) => setPromoEnabled(checked)}
+          />
           {promoEnabled && (
             <div className="dialog-form__row">
-              <label className="dialog-form__field">
-                <span>Promo ends</span>
-                <input
+              <Field label="Promo ends">
+                <Input
                   type="date"
                   value={promoEndDate}
                   onChange={(e) => setPromoEndDate(e.target.value)}
                 />
-              </label>
-              <label className="dialog-form__field dialog-form__field--inline liability-modal__promo-toggle liability-modal__promo-toggle--sub">
-                <input
-                  type="checkbox"
-                  checked={promoDeferred}
-                  onChange={(e) => setPromoDeferred(e.target.checked)}
-                />
-                <span>
-                  <strong>Deferred interest</strong>
-                  <small>Missing the deadline charges interest retroactively</small>
-                </span>
-              </label>
+              </Field>
+              <CheckboxField
+                className="liability-modal__promo-toggle--sub"
+                label="Deferred interest"
+                hint="Missing the deadline charges interest retroactively"
+                checked={promoDeferred}
+                onCheckedChange={(checked) => setPromoDeferred(checked)}
+              />
             </div>
           )}
         </details>

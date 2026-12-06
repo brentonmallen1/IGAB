@@ -48,6 +48,10 @@
   --border-radius-sm: 4px;
   --border-radius-md: 8px;
   --border-radius-lg: 12px;
+  /* Buttons and fields (components/ui), between sm and md: 4px read as
+     square on a 32px control, 8px as a pill. A segmented control's options
+     take it too, inside the md group it sits in. */
+  --border-radius-control: 6px;
 
   /* Shorthand alias — prefer --border-radius-sm/md/lg for new code */
   --border-radius: var(--border-radius-md);
@@ -127,6 +131,12 @@
   --sidebar-warning: var(--color-warning);
   /* The same for an info mark — an account's rows to approve. */
   --sidebar-info: var(--color-info);
+  /* The accent on the sidebar: the page you are on, the logo, the open
+     switcher. A light theme's accent is dark enough for white paper and
+     fails on its dark sidebar (1.08:1 at worst, in 19 of 20), so those
+     themes set their dark variant's accent here; contrast.test.ts holds
+     every theme to AA on the sidebar and on the selected page's wash. */
+  --sidebar-accent: var(--color-accent);
 
   /* Tag color slots — fallbacks; each theme overrides with its own palette */
   --tag-red: #e57373;
@@ -328,10 +338,39 @@
   --color-info-text: var(--color-info);
 }
 
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
+/* The plain element resets sit in the `base` layer (declared in
+   tailwind.css), beneath every unlayered rule and beneath Tailwind's
+   utilities. Unlayered they would beat the utilities outright — `* { padding:
+   0 }` would erase every `p-md` on a primitive. Class rules already beat
+   element rules, so nothing unmigrated moves. The focus-ring rules below stay
+   unlayered on purpose: every control, old or new, shows the same ring. */
+@layer base {
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  button {
+    cursor: pointer;
+    border: none;
+    background: none;
+    font-family: inherit;
+    font-size: inherit;
+    color: inherit;
+  }
+
+  input,
+  select,
+  textarea {
+    font-family: inherit;
+    font-size: var(--control-font-size, 1em);
+  }
+
+  a {
+    color: var(--color-accent);
+    text-decoration: none;
+  }
 }
 
 html,
@@ -355,15 +394,6 @@ body {
   overscroll-behavior-y: none;
 }
 
-button {
-  cursor: pointer;
-  border: none;
-  background: none;
-  font-family: inherit;
-  font-size: inherit;
-  color: inherit;
-}
-
 button:focus-visible,
 a:focus-visible,
 [role="button"]:focus-visible,
@@ -383,23 +413,11 @@ a:focus-visible,
   inherits: false;
 }
 
-input,
-select,
-textarea {
-  font-family: inherit;
-  font-size: var(--control-font-size, 1em);
-}
-
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
-}
-
-a {
-  color: var(--color-accent);
-  text-decoration: none;
 }
 
 /* Scrollbar styling */
@@ -614,67 +632,32 @@ a {
    always wins regardless of source order. `button[class*='btn--primary']`
    would be (0,1,1), tie, and silently eat focus rings.
 
-   Excluded deliberately: .fsb, .reconcile-bar and .bottom-nav__add already
+   Excluded deliberately: .fsb, .reconcile-bar and the Fab already
    carry var(--shadow-*) and bloom via the ramp instead — the two families must
    never fight over one box-shadow property; .more-sheet__theme-swatch--* sits
    inside the nested data-theme palette preview and would light every swatch;
-   .txn-checkbox and .gms__check are tick marks; toggle knobs are too small to
-   read as anything but smeared; .nl-form__mic--listening has its own pulse.
+   .gms__check is a tick mark; toggle knobs are too small to
+   read as anything but smeared; the listening mic (.nl-form__mic--listening)
+   has its own pulse.
 
-   ALSO excluded, as a category: the accent-FILLED active state of every
-   segmented control and tab row — .reports-nav__tab--active,
-   .guide-nav__tab--active, .report-toggle-btn--active, .report-btn--active,
-   .drp__preset--active, .mm-sheet__count-btn--active,
-   .rfb__groupby-btn--active, .rfb__view-select--active,
-   .quick-add__direction-btn--active. A glow needs air around it, and these
-   have none. Their rows fail in one of two ways, neither of which any radius
-   fixes: the scrollers (.reports-nav__tabs, .guide-nav__tabs) and the
-   segmented groups (.report-toggle-group, .quick-add__direction) clip
-   overflow, so the bloom gets a hard straight cut at the container edge; and
-   the rows with opaque siblings (.report-btn, .drp__preset,
-   .mm-sheet__count-btn — 2-4px gaps over --bg-secondary) let later siblings
-   paint their background over the glow, so it is severed on one side only and
-   reads as a rendering bug. These states are already accent-filled, which is
-   a strong enough selected signal without the bloom. */
+   ALSO excluded, as a category: the accent-FILLED chosen option of a
+   one-of-few picker. A glow needs air around it, and those options sit
+   2-4px apart, so a later sibling paints over the glow on one side. The
+   shared SegmentedControl and Tabs carry no glow at all. */
 [class*='btn--primary'],
-.integrity-panel__run-btn,
-.quick-add__save,
-.quick-add__scan-retry,
-.receipt-scan__submit,
-.transaction-table__add-btn,
-.split-editor__save,
-.confirm-sheet__confirm,
-.sf-setup__btn,
-.nl-form__parse,
-.update-toast__button,
-.move-money-popover__submit,
-.assign-dropdown__submit,
 .guide-checkup__run,
-.account-page__reconcile-btn,
-.account-page__match-btn--review,
-.login-card__submit,
-.import-btn,
 .budget-page__create-btn,
-.liabilities-page__add,
-.accounts-overview__add-btn,
-.budget-card__save-btn,
-.selector-btn,
-.tba-hero__assign-main,
-.toast-undo-button,
 /* solid accent dots and badges */
 .sidebar__update-badge,
-.more-sheet__update-badge,
-.accounts-overview__sync-badge {
+.more-sheet__update-badge {
   box-shadow: var(--glow-accent);
 }
 
 .category-row__target-led--funded,
-.timeline__dot--income,
-.account-page__match-btn--accept {
+.timeline__dot--income {
   box-shadow: var(--glow-positive);
 }
 
-.confirm-sheet__confirm--destructive,
 .delete-category-modal__confirm,
 .timeline__dot--expense,
 .guide-report__led--danger {
@@ -685,8 +668,7 @@ a {
 .count-badge--warning,
 .settings-nav__warn,
 .guide-led,
-.guide-report__led,
-.txn-duplicate-group__btn--merge {
+.guide-report__led {
   box-shadow: var(--glow-warning);
 }
 
@@ -1178,26 +1160,11 @@ html[data-keyboard="open"] {
   font-size: 129%;
 }
 
-/* Toast with inline undo button (toastUndo.tsx) */
+/* Toast with its inline Undo Button (toastUndo.tsx) */
 .toast-undo-content {
   display: flex;
   align-items: center;
   gap: var(--spacing-md);
-}
-.toast-undo-button {
-  padding: var(--spacing-xs) var(--spacing-sm);
-  border-radius: var(--border-radius-sm);
-  background: var(--color-accent);
-  color: var(--bg-primary);
-  font-weight: var(--font-weight-semibold);
-  font-size: var(--font-size-xs);
-  cursor: pointer;
-  white-space: nowrap;
-  border: none;
-  transition: opacity var(--transition-fast);
-}
-.toast-undo-button:hover {
-  opacity: 0.85;
 }
 
 /* Count badges and status dots on nav items and rows.

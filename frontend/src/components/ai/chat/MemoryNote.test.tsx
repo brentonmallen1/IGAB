@@ -55,7 +55,12 @@ describe('MemoryNote', () => {
   it('cannot be pressed twice while it is forgetting', () => {
     forget.isPending = true
     render(<MemoryNote budgetId="b1" memory={memory} />)
-    expect(screen.getByRole('button', { name: 'Forgetting…' })).toBeDisabled()
+    // Busy rather than disabled: the spinner says it is working, and a
+    // second press sends nothing.
+    const button = screen.getByRole('button', { name: 'Forget' })
+    expect(button).toHaveAttribute('aria-busy', 'true')
+    fireEvent.click(button)
+    expect(forget.mutate).not.toHaveBeenCalled()
   })
 
   it('says so once it is gone, and offers nothing more', () => {

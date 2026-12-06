@@ -7,6 +7,7 @@ import { Tooltip } from '../../common/Tooltip/Tooltip'
 import { categoryCellHover, categoryCellLabel, categoryCellText } from '../categoryCell'
 import { hasChoices, isKept, pick, pickAll, suppliesAll } from './mergePicks'
 import './MergePair.css'
+import { Button } from '../../ui'
 
 interface Props {
   rows: [Transaction, Transaction]
@@ -82,6 +83,7 @@ function Value({
   const kept = isKept(choice, row.id)
   return (
     <button
+      data-raw-control="option"
       type="button"
       // A memo is each-or-both; the rest are one-or-the-other.
       role={field === 'memo' ? 'checkbox' : 'radio'}
@@ -120,14 +122,14 @@ function Card({
       <header className="merge-pair__card-head">
         <h3 className="merge-pair__card-title">{label}</h3>
         {preview && hasChoices(preview) && (
-          <button
-            type="button"
-            className="merge-pair__use-all"
+          <Button
+            variant="ghost"
+            size="sm"
             onClick={() => onKeepChange(pickAll(keep, preview, row.id))}
             disabled={suppliesAll(preview, row.id)}
           >
             Use all
-          </button>
+          </Button>
         )}
       </header>
 

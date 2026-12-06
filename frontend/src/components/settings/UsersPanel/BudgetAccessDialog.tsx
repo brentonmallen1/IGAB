@@ -11,6 +11,7 @@ import type { Budget } from '../../../types'
 import { userLabel } from '../../../utils/userLabel'
 import { Dialog } from '../../common/Dialog/Dialog'
 import { accessChanges, accessRows, partialSaveMessage } from './budgetAccess'
+import { Button, Checkbox } from '../../ui'
 
 /**
  * Which of your budgets one person can use. Save sends only what changed,
@@ -75,17 +76,10 @@ export function BudgetAccessDialog({
       footer={
         <div className="dialog-actions">
           <div className="dialog-actions__end">
-            <button type="button" className="dialog-btn dialog-btn--secondary" onClick={onClose}>
-              Cancel
-            </button>
-            <button
-              type="button"
-              className="dialog-btn dialog-btn--primary"
-              onClick={() => void save()}
-              disabled={change.isPending}
-            >
-              {change.isPending ? 'Saving…' : 'Save'}
-            </button>
+            <Button onClick={onClose}>Cancel</Button>
+            <Button busy={change.isPending} variant="primary" onClick={() => void save()}>
+              Save
+            </Button>
           </div>
         </div>
       }
@@ -94,11 +88,10 @@ export function BudgetAccessDialog({
         <div className="users-panel__access-list">
           {rows.map((r) => (
             <label key={r.id} className="users-panel__check">
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={r.isOwner || ticked.includes(r.id)}
                 disabled={r.isOwner}
-                onChange={() => toggle(r.id)}
+                onCheckedChange={() => toggle(r.id)}
               />
               {r.name}
               {r.isOwner && <span className="users-panel__access-owner">owner</span>}

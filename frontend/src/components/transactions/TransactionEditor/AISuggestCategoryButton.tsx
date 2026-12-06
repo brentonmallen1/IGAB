@@ -1,5 +1,6 @@
 import { Sparkles } from 'lucide-react'
 import { useSuggestCategory } from '../../../api/ai'
+import { Button } from '../../ui'
 
 interface Props {
   budgetId: string
@@ -15,11 +16,11 @@ interface Props {
 export function AISuggestCategoryButton({ budgetId, payeeName, dollars, memo, onSuggest }: Props) {
   const suggestCategory = useSuggestCategory(budgetId)
   return (
-    <button
-      type="button"
-      className="txn-editor__ai-btn"
+    <Button
+      variant="ghost"
+      size="sm"
       title="AI suggest category"
-      disabled={suggestCategory.isPending}
+      busy={suggestCategory.isPending}
       onClick={async () => {
         const result = await suggestCategory.mutateAsync({
           payee_name: payeeName || 'Unknown',
@@ -31,8 +32,8 @@ export function AISuggestCategoryButton({ budgetId, payeeName, dollars, memo, on
         if (result.category_id) onSuggest(result.category_id)
       }}
     >
-      <Sparkles size={12} />
-      {suggestCategory.isPending ? 'Thinking…' : 'AI Suggest'}
-    </button>
+      {!suggestCategory.isPending && <Sparkles aria-hidden />}
+      AI Suggest
+    </Button>
   )
 }

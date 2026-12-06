@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { ClipboardCheck } from 'lucide-react'
 import { useImportSummary } from '../../../api/imports'
+import { Button } from '../../ui'
 import { ImportReviewDialog } from './ImportReviewDialog'
-import './ImportReviewDialog.css'
 
 /**
  * Reopen the import review on demand.
@@ -21,10 +21,10 @@ export function ImportReviewButton({ budgetId }: { budgetId: string | null }) {
 
   return (
     <>
-      <button type="button" className="import-review__btn" onClick={() => setOpen(true)}>
-        <ClipboardCheck size={14} />
+      <Button onClick={() => setOpen(true)}>
+        <ClipboardCheck aria-hidden />
         Review tags
-      </button>
+      </Button>
       {open && (
         <ImportReviewDialog
           budgetId={budgetId}

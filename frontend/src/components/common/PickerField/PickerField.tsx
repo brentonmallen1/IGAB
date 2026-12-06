@@ -3,6 +3,7 @@ import { ChevronDown } from 'lucide-react'
 import { Combobox, type ComboboxOption } from '../Combobox/Combobox'
 import { SelectionSheet, type SelectionSheetSection } from '../SelectionSheet/SelectionSheet'
 import { useIsMobile } from '../../../hooks/useMediaQuery'
+import { fieldAria, inputLook, useField } from '../../ui'
 import './PickerField.css'
 
 const NONE = '__none__'
@@ -31,7 +32,7 @@ interface Props {
 }
 
 /**
- * A searchable, theme-aware picker in place of a native <select>: a Combobox
+ * A searchable, theme-aware picker in place of a native select: a Combobox
  * dropdown on desktop, a full-height SelectionSheet on a phone (native
  * pickers there are unsearchable and unthemed). Both draw the options'
  * groups under the house `.combobox__group-header` / sheet group label.
@@ -54,6 +55,9 @@ export function PickerField({
   'aria-label': ariaLabel,
 }: Props) {
   const isMobile = useIsMobile()
+  // Inside a <Field> the phone trigger is the field's box and its label names
+  // it; the desktop Combobox reads the same context itself.
+  const field = useField()
   const [sheetOpen, setSheetOpen] = useState(false)
 
   if (isMobile) {
@@ -61,12 +65,18 @@ export function PickerField({
     return (
       <>
         <button
+          data-raw-control="field-look"
           type="button"
-          className={`picker-field__trigger ${className}`}
+          className={
+            field
+              ? inputLook('md', `picker-field__trigger--field ${className}`)
+              : `picker-field__trigger ${className}`
+          }
           onClick={() => setSheetOpen(true)}
           disabled={disabled}
           aria-label={ariaLabel}
           aria-haspopup="dialog"
+          {...(field ? fieldAria(field, {}) : {})}
         >
           <span className={selected ? 'picker-field__value' : 'picker-field__placeholder'}>
             {selected?.label ?? noneLabel}

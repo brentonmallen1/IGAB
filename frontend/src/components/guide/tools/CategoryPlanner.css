@@ -1,6 +1,6 @@
 /* Category planner: plan tabs, paycheck columns, totals. Colors are theme
-   tokens only — 40 palettes render this. Base input/select styling comes from
-   the `.tool` rules in GuidePage.css; only layout lives here. */
+   tokens only — 40 palettes render this. The controls are the shared
+   primitives (components/ui); only layout lives here. */
 
 /* The strip and the actions that act on the *active* tab, together. They were
    pushed to opposite ends with `space-between`, which on a full-width tool put
@@ -19,11 +19,10 @@
 }
 
 .planner__rename {
-  font-size: var(--font-size-xs);
-  max-width: 10rem;
+  width: 10rem;
 }
 
-/* Not `.tool__grid`. The two actions are not a form field, and standing in a
+/* Not a form grid. The two actions are not a form field, and standing in a
    grid column they got one field's width to live in: both buttons wrapped to
    two lines each and the save status was stranded on a third above them, which
    made the actions cell twice the height of the fields — and `align-items: end`
@@ -40,17 +39,8 @@
   gap: var(--spacing-md);
 }
 
-.planner__header > .tool__field {
-  flex: 0 1 auto;
-  min-width: 0;
-}
-
-/* `.tool__field input` is 100% wide, which is right in a grid cell and wrong
-   in a flex row that sizes to content — an amount and a cadence each need a
-   legible field, not a share of the page. */
-.planner__header > .tool__field input,
-.planner__header > .tool__field select {
-  width: auto;
+.planner__header > .planner__field {
+  flex: 0 1 12rem;
   min-width: 11rem;
 }
 
@@ -58,22 +48,6 @@
   display: inline-flex;
   align-items: center;
   gap: var(--spacing-sm);
-}
-
-.planner__stepper button {
-  width: 1.6rem;
-  padding: var(--spacing-xs) 0;
-  background: var(--input-bg);
-  border: 1px solid var(--input-border);
-  border-radius: var(--border-radius);
-  color: var(--text-primary);
-  cursor: pointer;
-  line-height: 1;
-}
-
-.planner__stepper button:disabled {
-  opacity: 0.4;
-  cursor: default;
 }
 
 /* Pushed to the trailing edge by the space nothing else claimed, so the row
@@ -85,13 +59,6 @@
   flex-wrap: wrap;
   gap: var(--spacing-sm);
   margin-left: auto;
-}
-
-/* A two-line button reads as a paragraph with a border. These are short
-   enough to stay on one line at every width the row survives at, and below
-   that the whole group wraps instead. */
-.planner__header-actions .guide-checkup__run {
-  white-space: nowrap;
 }
 
 .planner__save-status {
@@ -163,7 +130,7 @@
   gap: 2px;
 }
 
-.planner__income input {
+.planner__income-input {
   width: 7rem;
   text-align: right;
 }
@@ -193,11 +160,6 @@
   gap: var(--spacing-xs);
 }
 
-.planner__row-name input {
-  width: 100%;
-  min-width: 0;
-}
-
 .planner__row-name input[readonly] {
   border-color: transparent;
   background: transparent;
@@ -219,7 +181,7 @@
 }
 
 .planner__move {
-  width: 2.4rem;
+  width: 3rem;
 }
 
 .planner__column-foot {
@@ -403,13 +365,8 @@
 
   /* No room for a left group and a right group: the fields go full width and
      the actions become the row under them rather than a squeezed corner. */
-  .planner__header > .tool__field {
+  .planner__header > .planner__field {
     flex: 1 1 100%;
-  }
-
-  .planner__header > .tool__field input,
-  .planner__header > .tool__field select {
-    width: 100%;
   }
 
   .planner__header-actions {

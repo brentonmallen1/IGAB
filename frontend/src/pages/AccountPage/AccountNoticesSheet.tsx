@@ -2,6 +2,7 @@ import { AlertTriangle, Copy, Info } from 'lucide-react'
 import { BottomSheet } from '../../components/common/BottomSheet/BottomSheet'
 import type { AccountNotice, NoticeKind } from './accountNotices'
 import './AccountSheets.css'
+import { Button } from '../../components/ui'
 
 interface Props {
   open: boolean
@@ -65,16 +66,14 @@ export function AccountNoticesSheet({
                 <span className="account-sheet__notice-detail">{notice.detail}</span>
               </div>
               {act && (
-                <button
-                  type="button"
-                  className="account-sheet__notice-btn"
+                <Button
                   onClick={() => {
                     onClose()
                     act.run()
                   }}
                 >
                   {act.label}
-                </button>
+                </Button>
               )}
             </li>
           )

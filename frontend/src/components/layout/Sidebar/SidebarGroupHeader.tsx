@@ -62,10 +62,15 @@ export function SidebarGroupHeader({
 
   return (
     <div className={`sidebar__group-header sidebar__group-header--${level}`}>
+      {/* Raw on purpose. The chevron alone is a 16px fold mark in the list's
+          chevron column (a 28px button would push every label off the column
+          the rows share); the label is a name that opens its page; and with
+          no page to open, the whole header is a row that folds what it heads. */}
       {onLabelClick ? (
         <>
           <button
             className="sidebar__group-toggle sidebar__group-toggle--chevron-only"
+            data-raw-control="mark"
             onClick={onToggle}
             disabled={!collapsible}
             aria-expanded={collapsible ? !collapsed : undefined}
@@ -74,13 +79,19 @@ export function SidebarGroupHeader({
           >
             {chevron}
           </button>
-          <button className="sidebar__group-label" onClick={onLabelClick} title={labelTitle}>
+          <button
+            className="sidebar__group-label"
+            data-raw-control="row"
+            onClick={onLabelClick}
+            title={labelTitle}
+          >
             {label}
           </button>
         </>
       ) : (
         <button
           className="sidebar__group-toggle"
+          data-raw-control="row"
           onClick={onToggle}
           disabled={!collapsible}
           aria-expanded={collapsible ? !collapsed : undefined}

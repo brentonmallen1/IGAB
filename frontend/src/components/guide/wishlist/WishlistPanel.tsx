@@ -47,6 +47,7 @@ import { GuideDialog } from '../GuideDialog'
 import { FUN_NOTE, impactLabel, stillWantedLine } from './wishlistCopy'
 import { filterWishes, groupByProject, sortWishes, splitHero, splitProjects } from './wishlistView'
 import './Wishlist.css'
+import { Button } from '../../ui'
 
 const VIEW_LABELS: Record<WishlistView, string> = {
   flat: 'Flat',
@@ -674,20 +675,10 @@ export function WishlistPanel() {
                 </span>
               )}
               <div className="dialog-actions__end">
-                <button
-                  type="button"
-                  className="dialog-btn dialog-btn--secondary"
-                  onClick={() => setSettingsOpen(false)}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  form="wishlist-settings-form"
-                  className="dialog-btn dialog-btn--primary"
-                >
+                <Button onClick={() => setSettingsOpen(false)}>Cancel</Button>
+                <Button type="submit" form="wishlist-settings-form" variant="primary">
                   Save
-                </button>
+                </Button>
               </div>
             </div>
           }

@@ -34,30 +34,14 @@
   font-style: italic;
 }
 
-.sf-setup__input {
+/* The token and Connect on one line. */
+.sf-setup__row {
+  display: flex;
+  gap: var(--spacing-sm);
+}
+
+.sf-setup__token {
   flex: 1;
-  padding: var(--spacing-xs) var(--spacing-sm);
-  border: 1px solid var(--border-color);
-  border-radius: var(--border-radius);
-  background: var(--bg-secondary);
-  color: var(--text-primary);
-  font-size: var(--font-size-sm);
-}
-
-.sf-setup__btn {
-  padding: var(--spacing-xs) var(--spacing-md);
-  border: 1px solid var(--accent-color);
-  border-radius: var(--border-radius);
-  background: var(--accent-color);
-  color: var(--bg-primary);
-  font-size: var(--font-size-sm);
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.sf-setup__btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
 }
 
 .sf-setup__error {
@@ -151,24 +135,6 @@
   user-select: all;
 }
 
-.sf-blocked__copy {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--spacing-xs);
-  border: 1px solid var(--edge);
-  border-radius: var(--border-radius);
-  background: var(--bg-secondary);
-  color: var(--text-secondary);
-  cursor: pointer;
-}
-
-.sf-blocked__copy:hover {
-  color: var(--text-primary);
-  border-color: var(--edge-strong);
-}
-
 .sf-blocked__note {
   margin: 0;
   font-size: var(--font-size-xs);
@@ -177,35 +143,4 @@
 
 .sf-blocked__recheck {
   align-self: flex-start;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: var(--spacing-xs) var(--spacing-sm);
-  border: 1px solid var(--edge-strong);
-  border-radius: var(--border-radius);
-  background: var(--bg-secondary);
-  color: var(--text-primary);
-  font-size: var(--font-size-sm);
-  cursor: pointer;
-}
-
-.sf-blocked__recheck:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.sf-blocked__spin {
-  animation: sf-blocked-spin 1s linear infinite;
-}
-
-@keyframes sf-blocked-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .sf-blocked__spin {
-    animation: none;
-  }
 }

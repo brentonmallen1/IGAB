@@ -149,12 +149,12 @@ describe('budget components', () => {
         )
         .map(([sel]) => `${relative(SRC, join(SRC, path))}: ${sel.trim()}`)
     )
-    // Status, not sign: the overspent / underfunded envelope list and the
-    // filter chips' variants name a state, like the target pills, and the
-    // budget's colour setting is not about them.
+    // Status, not sign: the overspent / underfunded envelope list names a
+    // state, like the target pills, and the budget's colour setting is not
+    // about them. (The filter bar's status chips take their tone from
+    // ToggleChip now, so no stylesheet here colours them.)
     const STATUS = [
       /envelope-list--negative/,
-      /budget-filter-bar__btn--/,
       /budget-tools__row--/,
       /manage-filters-modal__filter-badge--/,
     ]

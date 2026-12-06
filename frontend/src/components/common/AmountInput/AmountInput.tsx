@@ -4,6 +4,7 @@ import {
   evaluateExpressionCents,
   isAmountExpression,
 } from '../../../utils/amountExpression'
+import { fieldAria, inputLook, useField } from '../../ui'
 import './AmountInput.css'
 
 interface Props extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'> {
@@ -17,12 +18,17 @@ interface Props extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value
  * invalid expression keeps its text and shakes — the surrounding commit
  * logic parses through the same evaluator, so an unevaluated expression can
  * never be half-read as a number.
+ *
+ * Inside a <Field> it is that field's control: it takes the Field's id and
+ * description and the shared input look. Outside one (a budget cell, the
+ * register editor) its look is the caller's.
  */
 export const AmountInput = forwardRef<HTMLInputElement, Props>(function AmountInput(
   { value, onValueChange, onKeyDown, onBlur, className, ...rest },
   ref
 ) {
   const [shake, setShake] = useState(false)
+  const field = useField()
 
   function evaluateInPlace() {
     if (!isAmountExpression(value)) return
@@ -36,10 +42,11 @@ export const AmountInput = forwardRef<HTMLInputElement, Props>(function AmountIn
 
   return (
     <input
+      data-raw-control="field-look"
       ref={ref}
       type="text"
       inputMode="decimal"
-      className={`${className ?? ''}${shake ? ' amount-input--shake' : ''}`}
+      className={`${field ? inputLook('md', className) : (className ?? '')}${shake ? ' amount-input--shake' : ''}`}
       value={value}
       onChange={(e) => {
         setShake(false)
@@ -60,6 +67,7 @@ export const AmountInput = forwardRef<HTMLInputElement, Props>(function AmountIn
       }}
       onAnimationEnd={() => setShake(false)}
       {...rest}
+      {...(field ? fieldAria(field, rest) : {})}
     />
   )
 })

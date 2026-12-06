@@ -72,7 +72,7 @@ describe('ReconcileModal', () => {
     // zero, whose only button then asked "Finish reconciling".
     renderModal()
     const yes = screen.getByRole('button', { name: 'Yes' })
-    expect(yes).toHaveClass('dialog-btn', 'dialog-btn--primary')
+    expect(yes).toHaveAttribute('data-variant', 'primary')
     await userEvent.click(yes)
     expect(finishReconciliation).toHaveBeenCalledWith({
       statement_balance: 1250,
@@ -106,7 +106,8 @@ describe('ReconcileModal', () => {
     await answerNo()
     const input = screen.getByLabelText('What does your bank say?')
     expect(input.closest('form')).toHaveClass('dialog-form')
-    expect(input.closest('.dialog-form__field')).not.toBeNull()
+    // The shared Field: a real <label for>, not a placeholder.
+    expect(screen.getByText('What does your bank say?').tagName).toBe('LABEL')
   })
 
   it('keeps Continue enabled while empty and says what it needs', async () => {
@@ -114,7 +115,12 @@ describe('ReconcileModal', () => {
     const cont = screen.getByRole('button', { name: 'Continue' })
     expect(cont).toBeEnabled()
     await userEvent.click(cont)
-    expect(screen.getByText('Enter the balance your bank shows')).toHaveClass('dialog-form__error')
+    // The field's own error: announced, and the field marked invalid.
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter the balance your bank shows')
+    expect(screen.getByLabelText('What does your bank say?')).toHaveAttribute(
+      'aria-invalid',
+      'true'
+    )
     expect(ui.setReconcileStatementBalance).not.toHaveBeenCalled()
   })
 

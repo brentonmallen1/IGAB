@@ -63,6 +63,7 @@ export function PatternCandidates({
             <button
               type="button"
               className="pattern-chip"
+              data-raw-control="option"
               aria-pressed={c.pattern === value}
               onClick={() => onPick(c.pattern)}
               title="Use this pattern"

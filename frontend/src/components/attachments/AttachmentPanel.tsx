@@ -14,6 +14,7 @@ import {
   useAttachmentUrl,
   type Attachment,
 } from '../../api/attachments'
+import { Button, IconButton } from '../ui'
 import { AttachmentLightbox } from './Lightbox'
 import './AttachmentPanel.css'
 
@@ -35,16 +36,18 @@ function AttachmentThumb({
       ) : (
         <div className="attachment-thumb__loading" />
       )}
-      <button
+      <IconButton
+        variant="media"
+        size="sm"
         className="attachment-thumb__delete"
+        label="Delete"
+        noTooltip
+        icon={<Trash2 />}
         onClick={(e) => {
           e.stopPropagation()
           onDelete()
         }}
-        aria-label="Delete"
-      >
-        <Trash2 size={12} />
-      </button>
+      />
       <span className="attachment-thumb__name">{attachment.original_filename}</span>
     </div>
   )
@@ -136,14 +139,13 @@ export function AttachmentPanel({ transactionId }: Props) {
         />
       </div>
 
-      <button
-        type="button"
+      <Button
         className="attachment-panel__camera-btn"
         onClick={() => cameraInputRef.current?.click()}
       >
-        <Camera size={15} />
+        <Camera aria-hidden />
         Take photo
-      </button>
+      </Button>
       <input
         ref={cameraInputRef}
         type="file"

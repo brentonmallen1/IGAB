@@ -12,22 +12,6 @@
   flex-wrap: wrap;
 }
 
-.card-payment__preset {
-  font-size: var(--font-size-xs);
-  padding: 3px 8px;
-  border-radius: var(--border-radius-sm);
-  border: 1px solid var(--border-color);
-  color: var(--text-secondary);
-  background: none;
-  cursor: pointer;
-  font-variant-numeric: tabular-nums;
-}
-
-.card-payment__preset:hover {
-  color: var(--text-primary);
-  background: var(--bg-hover);
-}
-
 /* Paying past Set aside turns the card red — said in the red it will be. */
 .card-payment__overspends {
   color: var(--color-negative);

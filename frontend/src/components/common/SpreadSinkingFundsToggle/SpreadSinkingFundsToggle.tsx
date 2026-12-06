@@ -1,7 +1,7 @@
-import { useId } from 'react'
 import toast from 'react-hot-toast'
 import { useReportSettings, useSetReportSettings } from '../../../api/reports'
 import { apiErrorMessage } from '../../../api/client'
+import { Field, Switch } from '../../ui'
 import './SpreadSinkingFundsToggle.css'
 
 interface Props {
@@ -21,13 +21,11 @@ interface Props {
  * flipping it here moves the Overview card and the Guide's targets too, so
  * the mutation stales all of them, and the change undoes like any other.
  *
- * A native checkbox, so Space toggles it and the label is its accessible
- * name; the hint is linked by `aria-describedby` rather than put inside the
- * label, where it would become part of the name.
+ * A Switch, because flipping it saves at once (there is no Save). The Field
+ * names it with the label and describes it with the hint, so the hint is not
+ * read as part of its name.
  */
 export function SpreadSinkingFundsToggle({ budgetId, longTermEssentials }: Props) {
-  const id = useId()
-  const hintId = `${id}-hint`
   const { data } = useReportSettings(budgetId)
   const setSettings = useSetReportSettings(budgetId)
   const checked = data?.spread_sinking_funds ?? true
@@ -43,28 +41,22 @@ export function SpreadSinkingFundsToggle({ budgetId, longTermEssentials }: Props
   }
 
   return (
-    <div className="spread-toggle">
-      <label className="spread-toggle__label" htmlFor={id}>
-        <input
-          id={id}
-          type="checkbox"
-          className="spread-toggle__input"
-          checked={checked}
-          disabled={!data || setSettings.isPending}
-          aria-describedby={hintId}
-          onChange={(e) =>
-            setSettings.mutate(
-              { spread_sinking_funds: e.target.checked },
-              { onError: (err) => toast.error(apiErrorMessage(err, 'Could not save the setting')) }
-            )
-          }
-        />
-        <span>Spread yearly bills over 12 months</span>
-      </label>
-      <p id={hintId} className="spread-toggle__hint">
-        Bills in Long-term expense categories count as a twelfth a month in essentials, targets and
-        runway. Charts of what you spent stay as paid.
-      </p>
-    </div>
+    <Field
+      inline
+      className="spread-toggle"
+      label="Spread yearly bills over 12 months"
+      hint="Bills in Long-term expense categories count as a twelfth a month in essentials, targets and runway. Charts of what you spent stay as paid."
+    >
+      <Switch
+        checked={checked}
+        disabled={!data || setSettings.isPending}
+        onCheckedChange={(on) =>
+          setSettings.mutate(
+            { spread_sinking_funds: on },
+            { onError: (err) => toast.error(apiErrorMessage(err, 'Could not save the setting')) }
+          )
+        }
+      />
+    </Field>
   )
 }

@@ -278,26 +278,9 @@
 
 /* ── Month-by-month history ─────────────────────────────────────────────── */
 
+/* Placement only: the shared ghost Button. */
 .credit-cards__history-btn {
-  display: inline-flex;
-  gap: 3px;
-  align-items: center;
   margin-top: var(--spacing-sm);
-  padding: 2px var(--spacing-xs);
-  font-size: var(--font-size-xs);
-  color: var(--text-muted);
-  background: none;
-  border: none;
-  border-radius: var(--border-radius-sm);
-  cursor: pointer;
-  transition:
-    color var(--transition-fast),
-    background-color var(--transition-fast);
-}
-
-.credit-cards__history-btn:hover {
-  color: var(--text-primary);
-  background-color: var(--row-hover-bg);
 }
 
 .credit-cards__history {
@@ -593,11 +576,6 @@
   color: var(--color-negative);
 }
 
-.credit-cards__inline-link:disabled {
-  cursor: default;
-  opacity: 0.6;
-}
-
 /* Colour comes from figureTone (base.css, "Budget figures"); the weight is
    the overspent pill's own, and survives the colours being turned off. */
 .credit-cards__pill.negative {
@@ -683,32 +661,6 @@
   color: var(--text-muted);
 }
 
-/* The one filled button in an opened card: the fix. Accent, as the hero's
-   Assign is — it does the same thing. */
-.credit-cards__fix {
-  display: inline-flex;
-  align-items: center;
-  min-height: 28px;
-  padding: 3px 12px;
-  border: none;
-  border-radius: var(--border-radius-sm);
-  background: var(--color-accent);
-  color: var(--text-inverse);
-  font: inherit;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  cursor: pointer;
-}
-
-.credit-cards__fix:hover {
-  background: var(--color-accent-hover);
-}
-
-.credit-cards__fix:focus-visible {
-  outline: 2px solid var(--input-focus-ring);
-  outline-offset: 2px;
-}
-
 /* One-line notes: rows to categorize, what rode on this month. */
 .credit-cards__note {
   display: flex;
@@ -736,47 +688,6 @@
   gap: 0 var(--spacing-xs);
   /* Aligned with the text above, not with the buttons' padding. */
   margin-left: -8px;
-}
-
-/* Every door has words on it. Icon-only buttons with a title were what the
-   row used to offer, and a title is unreachable on an installed PWA. */
-.credit-cards__action {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 28px;
-  padding: 3px 8px;
-  border: none;
-  border-radius: var(--border-radius-sm);
-  background: none;
-  color: var(--text-secondary);
-  font: inherit;
-  font-size: var(--font-size-xs);
-  text-decoration: none;
-  cursor: pointer;
-}
-
-/* Quiet until pointed at: the fix is the one filled button, and five
-   bordered buttons beside it drowned it out. */
-.credit-cards__action:hover {
-  color: var(--text-primary);
-  background: var(--row-hover-bg);
-}
-
-.credit-cards__action:focus-visible,
-.credit-cards__inline-link:focus-visible {
-  outline: 2px solid var(--input-focus-ring);
-  outline-offset: 1px;
-}
-
-.credit-cards__inline-link {
-  padding: 0;
-  border: none;
-  background: none;
-  color: var(--color-accent);
-  font: inherit;
-  text-decoration: underline;
-  cursor: pointer;
 }
 
 @media (max-width: 768px) {
@@ -843,20 +754,17 @@
     padding-left: var(--spacing-md);
   }
 
-  .credit-cards__action,
-  .credit-cards__fix {
-    min-height: var(--tap-min);
-  }
-
   .credit-cards__stats {
     column-gap: var(--spacing-md);
   }
 
   /* Two columns of tap-height links. Wrapped freely, a 44pt row stranded
-     one link on a line of its own and read as a layout accident. */
+     one link on a line of its own and read as a layout accident. Each keeps
+     its own width, its words at the column's start. */
   .credit-cards__actions {
     display: grid;
     grid-template-columns: 1fr 1fr;
+    justify-items: start;
   }
 }
 

@@ -29,6 +29,7 @@ export function SplitSummaryRow({
   const status = splitStatus(check, formatMoney)
   return (
     <button
+      data-raw-control="row"
       type="button"
       className={`split-summary ${framed ? 'split-summary--framed' : ''}`}
       onClick={onOpen}

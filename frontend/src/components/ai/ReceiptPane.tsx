@@ -3,6 +3,7 @@ import { ExternalLink, Maximize2, ReceiptText } from 'lucide-react'
 import { useAttachmentUrl } from '../../api/attachments'
 import { Lightbox } from '../attachments/Lightbox'
 import './ReceiptPane.css'
+import { Button, IconButton } from '../ui'
 
 interface Props {
   attachmentId: string
@@ -35,16 +36,15 @@ export function ReceiptPane({
   if (compact) {
     return (
       <>
-        <button
-          type="button"
+        <Button
           className="receipt-pane__compact"
           disabled={!url}
           onClick={() => (isPdf ? window.open(url, '_blank') : setExpanded(true))}
         >
-          <ReceiptText size={14} />
+          <ReceiptText aria-hidden />
           {url ? 'View receipt' : 'Loading receipt…'}
-          {isPdf && <ExternalLink size={12} />}
-        </button>
+          {isPdf && <ExternalLink aria-hidden />}
+        </Button>
         {expanded && url && <Lightbox src={url} alt={alt} onClose={() => setExpanded(false)} />}
       </>
     )
@@ -57,15 +57,14 @@ export function ReceiptPane({
   if (isPdf) {
     return (
       <div className="receipt-pane">
-        <button
-          type="button"
+        <IconButton
+          variant="secondary"
+          size="sm"
           className="receipt-pane__expand"
+          label="Open PDF in new tab"
+          icon={<ExternalLink />}
           onClick={() => window.open(url, '_blank')}
-          aria-label="Open PDF in new tab"
-          title="Open in new tab"
-        >
-          <ExternalLink size={14} />
-        </button>
+        />
         <iframe className="receipt-pane__pdf" src={url} title={alt} />
       </div>
     )
@@ -74,15 +73,14 @@ export function ReceiptPane({
   return (
     <>
       <div className="receipt-pane">
-        <button
-          type="button"
+        <IconButton
+          variant="secondary"
+          size="sm"
           className="receipt-pane__expand"
+          label="Expand receipt"
+          icon={<Maximize2 />}
           onClick={() => setExpanded(true)}
-          aria-label="Expand receipt"
-          title="Expand"
-        >
-          <Maximize2 size={14} />
-        </button>
+        />
         <div className="receipt-pane__scroll">
           <img
             src={url}

@@ -1,7 +1,8 @@
 import { useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import { useAnchoredPosition } from '../../../hooks/useAnchoredPosition'
 import { createPortal } from 'react-dom'
-import { Zap } from 'lucide-react'
+import { CalendarRange, Zap } from 'lucide-react'
+import { Button, Tabs } from '../../ui'
 import { useOutsideDismiss } from '../../../hooks/useOutsideDismiss'
 import { useAssignStrategyTotals } from '../../../api/assign'
 import { useAppStore } from '../../../stores/appStore'
@@ -20,6 +21,9 @@ interface ContentProps {
   onPickStrategy: (strategy: AssignStrategy) => void
   onCoverOverspent: () => void
   onClose: () => void
+  /** Offered where the Months button has no room of its own (a half-width
+   *  window): the multi-month view, as the menu's last row. */
+  onShowMonths?: () => void
 }
 
 /**
@@ -34,6 +38,7 @@ export function AssignDropdownContent({
   onPickStrategy,
   onCoverOverspent,
   onClose,
+  onShowMonths,
 }: ContentProps) {
   const [tab, setTab] = useState<Tab>('auto')
   const rootRef = useRef<HTMLDivElement>(null)
@@ -70,27 +75,24 @@ export function AssignDropdownContent({
 
   return (
     <div ref={rootRef} className="assign-dropdown__content" onKeyDown={handleKeyDown}>
-      <div className="assign-dropdown__tabs" role="tablist">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'auto'}
-          className={`assign-dropdown__tab ${tab === 'auto' ? 'assign-dropdown__tab--active' : ''}`}
-          onClick={() => setTab('auto')}
-        >
-          <Zap size={13} />
-          Auto
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'manual'}
-          className={`assign-dropdown__tab ${tab === 'manual' ? 'assign-dropdown__tab--active' : ''}`}
-          onClick={() => setTab('manual')}
-        >
-          Manually
-        </button>
-      </div>
+      <Tabs
+        label="How to assign"
+        fill
+        value={tab}
+        onValueChange={setTab}
+        options={[
+          {
+            value: 'auto',
+            label: (
+              <>
+                <Zap aria-hidden />
+                Auto
+              </>
+            ),
+          },
+          { value: 'manual', label: 'Manually' },
+        ]}
+      />
       {tab === 'auto' ? (
         <AssignAutoTab
           totals={totals}
@@ -101,6 +103,14 @@ export function AssignDropdownContent({
         />
       ) : (
         <AssignManualTab budgetId={budgetId} month={month} tba={tba} onDone={onClose} />
+      )}
+      {onShowMonths && (
+        <div className="assign-dropdown__footer">
+          <Button variant="ghost" size="sm" onClick={onShowMonths}>
+            <CalendarRange aria-hidden />
+            Months side by side
+          </Button>
+        </div>
       )}
     </div>
   )

@@ -95,56 +95,6 @@
   font-size: var(--font-size-xs);
 }
 
-.delete-category-modal__choice {
-  border: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-sm);
-}
-
-.delete-category-modal__choice legend {
-  padding: 0;
-  margin-bottom: var(--spacing-xs);
-  font-size: var(--font-size-sm);
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.delete-category-modal__option {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: var(--spacing-sm);
-  align-items: start;
-  cursor: pointer;
-  font-size: var(--font-size-sm);
-}
-
-.delete-category-modal__option input {
-  margin-top: 3px;
-  accent-color: var(--color-accent);
-}
-
-.delete-category-modal__option strong {
-  display: block;
-  font-weight: 500;
-  color: var(--text-primary);
-}
-
-.delete-category-modal__option em {
-  display: block;
-  margin-top: 2px;
-  font-style: normal;
-  font-size: var(--font-size-xs);
-  color: var(--text-secondary);
-  line-height: 1.4;
-}
-
-.delete-category-modal__picker {
-  margin: calc(var(--spacing-xs) * -1) 0 var(--spacing-xs) calc(var(--spacing-md) + 2px);
-}
-
 .delete-category-modal__undo {
   margin: 0;
   font-size: var(--font-size-xs);
@@ -170,20 +120,6 @@
   border-radius: 4px;
   color: var(--color-negative);
   font-size: var(--font-size-sm);
-}
-
-.delete-category-modal__error button {
-  background: none;
-  border: 1px solid var(--color-negative);
-  border-radius: 4px;
-  color: var(--color-negative);
-  padding: 2px 8px;
-  cursor: pointer;
-  font-size: var(--font-size-xs);
-}
-
-.delete-category-modal__error button:hover {
-  background: color-mix(in srgb, var(--color-negative) 12%, transparent);
 }
 
 /* What else still points at the category. Listed, not severed silently. */

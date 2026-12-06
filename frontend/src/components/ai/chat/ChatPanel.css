@@ -59,25 +59,6 @@
   border-bottom: 1px solid var(--edge);
   background-color: var(--surface-chrome);
 }
-
-.chat-panel__icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  border: none;
-  border-radius: var(--border-radius-sm);
-  background: transparent;
-  color: var(--text-secondary);
-  cursor: pointer;
-}
-
-.chat-panel__icon:hover {
-  background-color: var(--bg-hover);
-  color: var(--text-primary);
-}
-
 .chat-panel__notice {
   margin: 0;
   padding: var(--spacing-xs) var(--spacing-sm);
@@ -155,31 +136,9 @@
   min-width: 0;
 }
 
+/* Placement only: the name truncates inside the header's width. */
 .chat-switcher__current {
-  display: flex;
-  align-items: center;
-  gap: 6px;
   max-width: 100%;
-  height: 28px;
-  padding: 0 6px;
-  border: none;
-  border-radius: var(--border-radius-sm);
-  background: transparent;
-  color: var(--text-primary);
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.chat-switcher__current:hover,
-.chat-switcher__current[aria-expanded="true"] {
-  background-color: var(--bg-hover);
-}
-
-.chat-switcher__current svg {
-  flex-shrink: 0;
-  color: var(--text-secondary);
 }
 
 .chat-switcher__title,
@@ -221,35 +180,9 @@
 }
 
 .chat-switcher__search {
-  display: flex;
-  align-items: center;
-  gap: 6px;
   flex-shrink: 0;
-  height: 30px;
   margin: 2px 2px 4px;
-  padding: 0 var(--spacing-sm);
-  border: 1px solid var(--input-border);
-  border-radius: var(--border-radius-sm);
-  background-color: var(--input-bg);
-  color: var(--text-secondary);
 }
-
-.chat-switcher__search:focus-within {
-  border-color: var(--color-accent);
-  box-shadow: var(--focus-ring);
-}
-
-.chat-switcher__search input {
-  flex: 1;
-  min-width: 0;
-  border: none;
-  background: transparent;
-  color: var(--text-primary);
-  font-family: inherit;
-  font-size: 13px;
-  outline: none;
-}
-
 .chat-switcher__scroll {
   min-height: 0;
   overflow-y: auto;
@@ -304,25 +237,8 @@
 }
 
 .chat-switcher__close {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
   margin-right: 3px;
-  border: none;
-  border-radius: var(--border-radius-sm);
-  background: transparent;
-  color: var(--text-secondary);
-  cursor: pointer;
-  flex-shrink: 0;
 }
-
-.chat-switcher__close:hover {
-  background-color: var(--surface-raised);
-  color: var(--text-primary);
-}
-
 .chat-switcher__empty {
   margin: 0;
   padding: var(--spacing-sm) 10px;
@@ -367,37 +283,17 @@
 
 /* Back to the newest message, when the view has been scrolled away from it.
    Over the foot of the conversation. */
+/* Floats over the transcript's foot, so it carries a shadow and a pill's
+   ends to read as lifted above the messages it points down to. */
 .chat-thread__latest {
   position: absolute;
   left: 50%;
   bottom: var(--spacing-sm);
   transform: translateX(-50%);
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 28px;
-  padding: 0 12px;
-  border-radius: 14px;
-  border: 1px solid var(--edge-strong);
+  border-radius: 999px;
   background: var(--surface-overlay);
-  color: var(--text-primary);
-  font-size: 12px;
   box-shadow: var(--shadow-lg);
-  cursor: pointer;
 }
-
-@media (hover: none) {
-  .chat-thread__latest {
-    height: var(--tap-min);
-    border-radius: calc(var(--tap-min) / 2);
-  }
-}
-
-.chat-thread__latest:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
-}
-
 .chat-thread[hidden] {
   display: none;
 }
@@ -449,8 +345,7 @@
   box-shadow: var(--focus-ring);
 }
 
-.chat-composer__input:focus-visible,
-.chat-switcher__search input:focus-visible {
+.chat-composer__input:focus-visible {
   box-shadow: none;
 }
 
@@ -477,53 +372,10 @@
 }
 
 .chat-model {
+  width: auto;
   min-width: 0;
   max-width: 190px;
-  height: 24px;
-  padding: 0 4px;
-  border: 1px solid var(--edge);
-  border-radius: var(--border-radius-sm);
-  background-color: transparent;
-  color: var(--text-secondary);
-  font-family: inherit;
-  font-size: 11px;
-  cursor: pointer;
 }
-
-.chat-model:hover,
-.chat-model:focus-visible {
-  border-color: var(--input-border);
-  color: var(--text-primary);
-}
-
-.chat-composer__send,
-.chat-composer__options {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border: none;
-  border-radius: var(--border-radius-sm);
-  cursor: pointer;
-  flex-shrink: 0;
-}
-
-.chat-composer__send {
-  background-color: var(--color-accent);
-  color: var(--bg-primary);
-}
-
-.chat-composer__send:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
-.chat-composer__options {
-  background: transparent;
-  color: var(--text-secondary);
-}
-
 /* ── how full the chat is ───────────────────────────────────────────── */
 
 .chat-fill {
@@ -583,28 +435,6 @@
   flex-wrap: wrap;
   gap: var(--spacing-sm);
 }
-
-.chat-full__actions button {
-  min-height: 28px;
-  padding: 0 var(--spacing-md);
-  border: 1px solid var(--edge-strong);
-  border-radius: var(--border-radius-sm);
-  background: transparent;
-  color: var(--text-primary);
-  font-family: inherit;
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.chat-full__actions button:hover:not(:disabled) {
-  border-color: var(--color-accent);
-}
-
-.chat-full__actions button:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
 .chat-full__error {
   color: var(--color-negative);
 }
@@ -673,27 +503,14 @@
   width: 96px;
   height: 6px;
 }
-
-.chat-options .chat-full__actions button {
-  min-height: var(--tap-min);
-  font-size: 14px;
-}
-
 .chat-options__hint {
   display: block;
   font-size: 12px;
   color: var(--text-secondary);
 }
 
-.chat-options__action {
-  cursor: pointer;
-}
-
 .chat-options .chat-model {
   max-width: 55%;
-  height: var(--tap-min);
-  padding: 0 var(--spacing-sm);
-  color: var(--text-primary);
 }
 
 /* On a phone the panel renders inside the app's BottomSheet, which already
@@ -733,15 +550,6 @@
 }
 
 @media (max-width: 768px) {
-  /* Touch targets, matching the header's own mobile sizing. */
-  .chat-panel__icon,
-  .chat-composer__send,
-  .chat-composer__options,
-  .chat-switcher__close {
-    width: var(--tap-min);
-    height: var(--tap-min);
-  }
-
   .chat-switcher__current,
   .chat-switcher__pick {
     min-height: var(--tap-min);
@@ -749,18 +557,10 @@
     font-size: 15px;
   }
 
-  .chat-switcher__search {
-    height: var(--tap-min);
-  }
-
   /* One row above the keyboard: options, the text, send. */
   .chat-composer--phone .chat-composer__box {
     padding: 10px var(--spacing-md);
     border-radius: 22px;
-  }
-
-  .chat-composer--phone .chat-composer__send {
-    border-radius: 50%;
   }
 
   /* No font-size floor here: base.css already sets max(16px, …) on every

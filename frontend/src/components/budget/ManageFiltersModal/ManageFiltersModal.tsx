@@ -20,6 +20,7 @@ import {
 import { useDragReorder } from '../../../hooks/useDragReorder'
 import { moveItem } from '../../../utils/listOrder'
 import { Dialog } from '../../common/Dialog/Dialog'
+import { Button, IconButton } from '../../ui'
 import '../manageList.css'
 import './ManageFiltersModal.css'
 
@@ -106,40 +107,35 @@ export function ManageFiltersModal({ budgetId, onClose }: Props) {
                 <Lock size={12} />
               </span>
               <div className="manage-list__row-actions">
-                <button
-                  type="button"
-                  className={`manage-list__icon-btn manage-filters-modal__pin ${pinnedQuickFilters.includes(filter) ? 'active' : ''}`}
+                {/* Its title says where the status is now and what a click
+                    does, which the name cannot; so the title is the hint. */}
+                <IconButton
+                  size="sm"
+                  label={`Pin ${QUICK_FILTER_LABELS[filter]} to the bar`}
+                  icon={pinnedQuickFilters.includes(filter) ? <Pin /> : <PinOff />}
+                  noTooltip
                   onClick={() => toggleQuickFilterPin(filter)}
                   aria-pressed={pinnedQuickFilters.includes(filter)}
-                  aria-label={`Pin ${QUICK_FILTER_LABELS[filter]} to the bar`}
                   title={
                     pinnedQuickFilters.includes(filter)
                       ? 'On the bar — click to move it under More filters'
                       : 'Under More filters — click to pin it to the bar'
                   }
-                >
-                  {pinnedQuickFilters.includes(filter) ? <Pin size={13} /> : <PinOff size={13} />}
-                </button>
-                <button
-                  type="button"
-                  className="manage-list__icon-btn"
+                />
+                <IconButton
+                  size="sm"
+                  label={`Move ${QUICK_FILTER_LABELS[filter]} up`}
+                  icon={<ChevronUp />}
                   onClick={() => drag.moveBy(index, -1)}
                   disabled={index === 0}
-                  aria-label={`Move ${QUICK_FILTER_LABELS[filter]} up`}
-                  title="Move up"
-                >
-                  <ChevronUp size={13} />
-                </button>
-                <button
-                  type="button"
-                  className="manage-list__icon-btn"
+                />
+                <IconButton
+                  size="sm"
+                  label={`Move ${QUICK_FILTER_LABELS[filter]} down`}
+                  icon={<ChevronDown />}
                   onClick={() => drag.moveBy(index, 1)}
                   disabled={index === quickFilterOrder.length - 1}
-                  aria-label={`Move ${QUICK_FILTER_LABELS[filter]} down`}
-                  title="Move down"
-                >
-                  <ChevronDown size={13} />
-                </button>
+                />
               </div>
             </div>
           ))}
@@ -154,10 +150,10 @@ export function ManageFiltersModal({ budgetId, onClose }: Props) {
       <section className="manage-list__section">
         <div className="manage-list__section-header">
           <span>Saved Filters</span>
-          <button type="button" className="manage-list__add-btn" onClick={handleNewFilter}>
-            <Plus size={13} />
+          <Button variant="ghost" size="sm" onClick={handleNewFilter}>
+            <Plus aria-hidden />
             New Filter
-          </button>
+          </Button>
         </div>
         {!filters || filters.length === 0 ? (
           <p className="manage-list__empty">
@@ -169,25 +165,20 @@ export function ManageFiltersModal({ budgetId, onClose }: Props) {
               <div key={saved.id} className="manage-list__row">
                 <span className="manage-list__name">{saved.name}</span>
                 <div className="manage-list__row-actions">
-                  <button
-                    type="button"
-                    className="manage-list__icon-btn"
+                  <IconButton
+                    size="sm"
+                    label={`Edit filter ${saved.name}`}
+                    icon={<Pencil />}
                     onClick={() => handleEditFilter(saved.id)}
-                    aria-label={`Edit filter ${saved.name}`}
-                    title="Edit filter"
-                  >
-                    <Pencil size={13} />
-                  </button>
-                  <button
-                    type="button"
-                    className="manage-list__icon-btn manage-list__icon-btn--danger"
+                  />
+                  <IconButton
+                    size="sm"
+                    variant="remove"
+                    label={`Delete filter ${saved.name}`}
+                    icon={<Trash2 />}
                     onClick={() => handleDeleteFilter(saved.id)}
                     disabled={deleteFilter.isPending}
-                    aria-label={`Delete filter ${saved.name}`}
-                    title="Delete filter"
-                  >
-                    <Trash2 size={13} />
-                  </button>
+                  />
                 </div>
               </div>
             ))}

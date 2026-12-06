@@ -29,7 +29,8 @@
  * `activeQuickFilter` and `setActiveQuickFilter` clears `activeFilterId`, so
  * at most one of them is ever on.
  */
-import type { SelectChipGroup } from '../common/SelectChip/SelectChip'
+import type { SelectChipGroup } from '../ui'
+import type { Tone } from '../ui/tones'
 import {
   ALL_QUICK_FILTERS,
   QUICK_FILTER_LABELS,
@@ -104,8 +105,8 @@ export interface StatusButton {
   count: number
   /** What the count slot shows. Clamped, so three digits cannot widen it. */
   countLabel: string
-  /** Tone class suffix, from the one map the Manage Filters badges also read. */
-  variant: string
+  /** The status's tone, from the one map the Manage Filters badges also read. */
+  variant: Tone
   active: boolean
   disabled: boolean
 }

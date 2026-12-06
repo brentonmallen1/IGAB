@@ -20,6 +20,7 @@ import { CardReserveSummary } from './CardReserveSummary'
 import { addMonths } from '../../../utils/dates'
 import { sumAmounts } from '../../../utils/money'
 import { monthFloor, useAppStore } from '../../../stores/appStore'
+import { Button, IconButton, Select } from '../../ui'
 import { transactionHref } from '../../../utils/transactionHref'
 
 const RECENT_LIMIT = 10
@@ -227,18 +228,15 @@ export function TransactionsPeekModal({ budgetId, scope, onClose, onAddTransacti
                 </td>
               )}
               <td className="category-txns__open">
-                <button
-                  type="button"
-                  className="category-txns__open-btn"
-                  aria-label="Open in account register"
-                  title="Open in account register"
+                <IconButton
+                  size="sm"
+                  label="Open in account register"
+                  icon={<ArrowUpRight />}
                   onClick={(e) => {
                     e.stopPropagation()
                     openInRegister(t)
                   }}
-                >
-                  <ArrowUpRight size={14} />
-                </button>
+                />
               </td>
             </tr>
           ))}
@@ -265,7 +263,8 @@ export function TransactionsPeekModal({ budgetId, scope, onClose, onAddTransacti
           </span>
           <div className="category-txns__header-actions">
             {scope.kind === 'category' && (
-              <select
+              <Select
+                size="sm"
                 className="category-txns__account-filter"
                 value={accountFilter}
                 onChange={(e) => {
@@ -280,16 +279,9 @@ export function TransactionsPeekModal({ budgetId, scope, onClose, onAddTransacti
                     {a.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             )}
-            <button
-              type="button"
-              className="category-txns__close"
-              onClick={onClose}
-              aria-label="Close"
-            >
-              <X size={18} />
-            </button>
+            <IconButton label="Close" icon={<X />} noTooltip onClick={onClose} />
           </div>
         </div>
 
@@ -365,29 +357,20 @@ export function TransactionsPeekModal({ budgetId, scope, onClose, onAddTransacti
               <span className="category-txns__selection-total tabular">
                 {formatMoney(pickedTotal)}
               </span>
-              <button
-                type="button"
-                className="category-txns__footer-btn"
-                onClick={() => setSelected(new Set())}
-              >
+              <Button size="sm" onClick={() => setSelected(new Set())}>
                 Clear
-              </button>
+              </Button>
             </>
           ) : (
             <>
               {onAddTransaction && (
-                <button
-                  type="button"
-                  className="category-txns__footer-btn"
-                  onClick={onAddTransaction}
-                >
-                  <Plus size={13} />
+                <Button size="sm" onClick={onAddTransaction}>
+                  <Plus aria-hidden />
                   Add transaction
-                </button>
+                </Button>
               )}
-              <button
-                type="button"
-                className="category-txns__footer-btn"
+              <Button
+                size="sm"
                 onClick={openInTransactions}
                 title={
                   scope.kind === 'category'
@@ -395,61 +378,56 @@ export function TransactionsPeekModal({ budgetId, scope, onClose, onAddTransacti
                     : 'Open the all-accounts register filtered to this account'
                 }
               >
-                <ArrowUpRight size={13} />
+                <ArrowUpRight aria-hidden />
                 Open in Transactions
-              </button>
+              </Button>
             </>
           )}
           <span className="category-txns__footer-spacer" />
           {reserve ? (
             nextEarlier && canStepBack ? (
-              <button
-                type="button"
-                className="category-txns__footer-btn category-txns__footer-btn--primary"
-                onClick={() => setMonthsBack((n) => n + 1)}
-              >
-                <ChevronLeft size={13} />
+              <Button size="sm" variant="primary" onClick={() => setMonthsBack((n) => n + 1)}>
+                <ChevronLeft aria-hidden />
                 Show {formatMonth(nextEarlier)} too
-              </button>
+              </Button>
             ) : (
               month &&
               monthsBack > 0 && (
-                <button
-                  type="button"
-                  className="category-txns__footer-btn"
+                <Button
+                  size="sm"
                   onClick={() => {
                     setMonthsBack(0)
                     setSelected(new Set())
                   }}
                 >
                   Back to {formatMonth(month)} only
-                </button>
+                </Button>
               )
             )
           ) : budgetMonth ? (
             // The month is all here; older rows are what "all" adds, and the
             // month's count says nothing about how many of those there are.
-            <button
-              type="button"
-              className="category-txns__footer-btn category-txns__footer-btn--primary"
+            <Button
+              size="sm"
+              variant="primary"
               onClick={() => {
                 setShowAll(true)
                 setSelected(new Set())
               }}
             >
               Load all transactions
-            </button>
+            </Button>
           ) : totalCount > transactions.length ? (
-            <button
-              type="button"
-              className="category-txns__footer-btn category-txns__footer-btn--primary"
+            <Button
+              size="sm"
+              variant="primary"
               onClick={() => {
                 setShowAll(true)
                 setSelected(new Set())
               }}
             >
               View all {totalCount} transactions
-            </button>
+            </Button>
           ) : (
             totalCount > 0 && (
               <span className="category-txns__count">

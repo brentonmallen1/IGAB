@@ -31,61 +31,10 @@
   gap: var(--spacing-md);
 }
 
-.import-field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-xs);
-}
-
-.import-field__label {
-  font-size: var(--font-size-xs);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  color: var(--text-muted);
-}
-
-.import-field__input,
-.import-field__select {
-  font-size: var(--font-size-sm);
-  color: var(--text-primary);
-  background-color: var(--input-bg);
-  border: 1px solid var(--input-border);
-  border-radius: var(--border-radius-sm);
-  padding: 6px 10px;
-  width: 100%;
-  outline: none;
-  cursor: pointer;
-}
-
-.import-field__input:focus,
-.import-field__select:focus {
-  border-color: var(--input-focus-ring);
-}
-
 .import-card__footer {
   display: flex;
   align-items: center;
   gap: var(--spacing-md);
-}
-
-.import-btn {
-  padding: 7px var(--spacing-lg);
-  background-color: var(--color-accent);
-  color: var(--text-inverse);
-  border-radius: var(--border-radius-sm);
-  font-size: var(--font-size-sm);
-  font-weight: 500;
-  transition: opacity var(--transition-fast);
-}
-
-.import-btn:hover:not(:disabled) {
-  opacity: 0.85;
-}
-
-.import-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
 }
 
 .import-result {

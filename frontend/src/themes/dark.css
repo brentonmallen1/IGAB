@@ -12,8 +12,8 @@
   --text-muted: #9aa1b0;
   --text-inverse: #0f1117;
 
-  --color-accent: #7d9cff;
-  --color-accent-hover: #8aa3f9;
+  --color-accent: #b794ff;
+  --color-accent-hover: #c4a6ff;
   --accent-color: var(--color-accent);
   --color-positive: #4ade80;
   --color-negative: #fc7574;
@@ -24,10 +24,10 @@
   --border-subtle: #3b3f4b;
   --input-bg: #0f1117;
   --input-border: #636880;
-  --input-focus-ring: #7d9cff;
+  --input-focus-ring: #b794ff;
 
-  --row-hover-bg: rgba(125, 156, 255, 0.06);
-  --row-selected-bg: rgba(125, 156, 255, 0.12);
+  --row-hover-bg: rgba(183, 148, 255, 0.06);
+  --row-selected-bg: rgba(183, 148, 255, 0.12);
 
   --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.4);
   --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.5);

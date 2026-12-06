@@ -81,29 +81,6 @@
   font-style: italic;
 }
 
-.users-panel__btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 32px;
-  padding: 4px var(--spacing-sm);
-  border: 1px solid var(--border-color);
-  border-radius: var(--border-radius-sm);
-  background: var(--bg-primary);
-  color: var(--text-secondary);
-  font-size: var(--font-size-xs);
-  cursor: pointer;
-}
-
-.users-panel__btn:hover {
-  color: var(--text-primary);
-}
-
-.users-panel__btn--danger {
-  color: var(--color-negative);
-  border-color: color-mix(in srgb, var(--color-negative) 12%, var(--border-color));
-}
-
 .users-panel__add {
   display: flex;
   flex-direction: column;
@@ -119,9 +96,6 @@
 }
 
 .users-panel__add-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
   align-self: flex-start;
 }
 
@@ -157,11 +131,6 @@
 .users-panel__budgets-unknown {
   font-size: var(--font-size-xs);
   color: var(--text-muted);
-}
-
-.users-panel__btn:disabled {
-  cursor: default;
-  opacity: 0.6;
 }
 
 .users-panel__can-use {
@@ -210,7 +179,6 @@
 }
 
 @media (max-width: 768px) {
-  .users-panel__btn,
   .users-panel__check {
     min-height: var(--tap-min);
   }

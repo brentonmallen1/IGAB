@@ -3,6 +3,7 @@ import { LayoutDashboard, Wallet, Plus, BarChart2, Menu } from 'lucide-react'
 import { useUIStore } from '../../../stores/uiStore'
 import { useUpdateStatus } from '../../../api/system'
 import { useAIBadgeState } from '../../ai/useAIBadgeState'
+import { Fab } from '../../ui'
 import './BottomNav.css'
 
 function navItemClass({ isActive }: { isActive: boolean }) {
@@ -32,19 +33,19 @@ export function BottomNav() {
         <span>Accounts</span>
       </NavLink>
       <div className="bottom-nav__add-slot">
-        <button
+        <Fab
           className="bottom-nav__add press-scale"
+          label="Add transaction"
+          icon={<Plus />}
           onClick={openQuickAdd}
-          aria-label="Add transaction"
-        >
-          <Plus size={24} />
-        </button>
+        />
       </div>
       <NavLink to="/reports" className={navItemClass}>
         <BarChart2 size={20} />
         <span>Reports</span>
       </NavLink>
-      <button className="bottom-nav__item" onClick={openMoreSheet}>
+      {/* A tab of the bar, drawn as the links beside it. */}
+      <button className="bottom-nav__item" data-raw-control="row" onClick={openMoreSheet}>
         <span className="bottom-nav__icon-wrap">
           <Menu size={20} />
           {somethingInside && (

@@ -29,9 +29,14 @@
   list-style: none;
 }
 
-.ef-picker__account .dialog-form__field--inline {
+.ef-picker__account-row {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
   min-height: 28px;
+  font-size: var(--font-size-sm);
   color: var(--text-primary);
+  cursor: pointer;
 }
 
 .ef-picker__account-name {
@@ -47,14 +52,16 @@
   color: var(--text-secondary);
 }
 
-/* Under the name, past the checkbox. */
+/* Under the name, past the 16px checkbox. */
 .ef-picker__also {
-  padding-left: calc(13px + var(--spacing-sm));
+  margin: 0;
+  padding-left: calc(16px + var(--spacing-sm));
+  font-size: var(--font-size-xs);
+  color: var(--text-muted);
 }
 
 @media (max-width: 768px) {
-  .ef-picker__account .dialog-form__field--inline,
-  .ef-picker .dialog-form__field--inline {
+  .ef-picker__account-row {
     min-height: var(--tap-min);
   }
 }

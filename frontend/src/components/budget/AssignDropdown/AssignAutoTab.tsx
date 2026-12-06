@@ -59,6 +59,7 @@ export function AssignAutoTab({
       <button
         key={strategy}
         type="button"
+        data-raw-control="option"
         data-assign-row
         className="assign-dropdown__row"
         disabled={disabled}
@@ -79,6 +80,7 @@ export function AssignAutoTab({
     <div className="assign-dropdown__rows" role="menu">
       <button
         type="button"
+        data-raw-control="option"
         data-assign-row
         className={`assign-dropdown__row ${overspent > 0 ? 'assign-dropdown__row--warning' : ''}`}
         disabled={overspent === 0}

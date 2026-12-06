@@ -1,6 +1,7 @@
 import { userLabel } from '../../utils/userLabel'
 import { useRef, useState } from 'react'
 import { Surface } from '../../components/common/Surface'
+import { Button, Checkbox, Field, IconButton, Input, RadioGroup, Select } from '../../components/ui'
 import { Link, useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import {
@@ -329,14 +330,18 @@ export function BudgetSelectorPage() {
           {/* System is where server backups, restore, updates and users live —
               reachable from here because this is the page you land on when
               there is no budget left to open. */}
-          <Link to={SETTINGS_PAGES.system.path} className="budget-selector__link">
-            <Server size={15} />
-            <span>{SETTINGS_PAGES.system.label}</span>
-          </Link>
-          <button className="budget-selector__link" onClick={logout} title="Sign out">
-            <LogOut size={15} />
-            <span>Sign out</span>
-          </button>
+          <Button asChild>
+            <Link to={SETTINGS_PAGES.system.path}>
+              <Server aria-hidden />
+              {SETTINGS_PAGES.system.label}
+            </Link>
+          </Button>
+          {/* A button that looked like a caption: borderless muted text, the
+              only Sign out in the app drawn that way. */}
+          <Button onClick={logout}>
+            <LogOut aria-hidden />
+            Sign out
+          </Button>
         </div>
       </div>
 
@@ -364,25 +369,24 @@ export function BudgetSelectorPage() {
                   >
                     <input
                       className="budget-card__rename-input"
+                      data-raw-control="in-place"
+                      aria-label="Budget name"
                       value={renameValue}
                       onChange={(e) => setRenameValue(e.target.value)}
                       autoFocus
                     />
                     <div className="budget-card__actions">
-                      <button
+                      <Button
                         type="submit"
-                        className="budget-card__save-btn"
-                        disabled={renameBudget.isPending}
+                        variant="primary"
+                        size="sm"
+                        busy={renameBudget.isPending}
                       >
                         Save
-                      </button>
-                      <button
-                        type="button"
-                        className="budget-card__menu-btn"
-                        onClick={() => setRenamingId(null)}
-                      >
+                      </Button>
+                      <Button size="sm" onClick={() => setRenamingId(null)}>
                         Cancel
-                      </button>
+                      </Button>
                     </div>
                   </form>
                 ) : (
@@ -416,17 +420,16 @@ export function BudgetSelectorPage() {
                     {b.id === deletingId ? (
                       <span className="budget-card__deleting">Deleting…</span>
                     ) : (
-                      <button
-                        className="budget-card__menu-btn"
-                        aria-label={`More actions for ${b.name}`}
+                      <IconButton
+                        size="sm"
+                        label={`More actions for ${b.name}`}
+                        icon={<MoreHorizontal />}
                         onClick={(e) => {
                           e.stopPropagation()
                           menuAnchorRef.current = e.currentTarget
                           setMenuBudget({ id: b.id, name: b.name, role: b.role ?? null })
                         }}
-                      >
-                        <MoreHorizontal size={16} />
-                      </button>
+                      />
                     )}
                   </div>
                 )
@@ -481,25 +484,24 @@ export function BudgetSelectorPage() {
             onToggle={() => setCreateToggled(!createOpen)}
           >
             <form className="selector-card__body" onSubmit={handleCreate}>
-              <div className="selector-field">
-                <label className="selector-field__label">Budget name</label>
-                <input
-                  className="selector-field__input"
+              <Field label="Budget name">
+                <Input
                   type="text"
                   placeholder="e.g. My Budget 2026"
                   value={createName}
                   onChange={(e) => setCreateName(e.target.value)}
                   required
                 />
-              </div>
+              </Field>
               <div className="selector-card__footer">
-                <button
+                <Button
                   type="submit"
-                  className="selector-btn"
-                  disabled={createBudget.isPending || !createName.trim()}
+                  variant="primary"
+                  busy={createBudget.isPending}
+                  disabled={!createName.trim()}
                 >
-                  {createBudget.isPending ? 'Creating…' : 'Create Budget'}
-                </button>
+                  Create Budget
+                </Button>
                 {createError && (
                   <div className="selector-result selector-result--error">{createError}</div>
                 )}
@@ -521,28 +523,24 @@ export function BudgetSelectorPage() {
               className="selector-card__body"
               onSubmit={previewAccounts || snapshotPreview ? handleImport : handlePreview}
             >
-              <div className="selector-field">
-                <label className="selector-field__label">Budget name</label>
-                <input
-                  className="selector-field__input"
+              <Field label="Budget name">
+                <Input
                   type="text"
                   placeholder="e.g. Household 2020 — a snapshot fills this in itself"
                   value={importName}
                   onChange={(e) => setImportName(e.target.value)}
                   required={!!previewAccounts}
                 />
-              </div>
-              <div className="selector-field">
-                <label className="selector-field__label">Budget file (.zip)</label>
-                <input
+              </Field>
+              <Field label="Budget file (.zip)">
+                <Input
                   ref={importFileRef}
                   type="file"
-                  className="selector-field__input"
                   accept=".zip,.igab.zip,application/zip"
                   required
                   onChange={resetImportPreview}
                 />
-              </div>
+              </Field>
 
               {snapshotPreview && (
                 <div className="selector-field">
@@ -601,58 +599,36 @@ export function BudgetSelectorPage() {
                     )}
                   </Surface>
                   {previewAnchorMonth && (
-                    <fieldset className="sample-tier history-choice">
-                      <legend className="history-choice__legend">Months before the import</legend>
-                      <label
-                        className={`sample-tier__option ${historyMode === 'anchored' ? 'sample-tier__option--active' : ''}`}
-                      >
-                        <input
-                          type="radio"
-                          name="history-mode"
-                          checked={historyMode === 'anchored'}
-                          onChange={() => setHistoryMode('anchored')}
-                        />
-                        <span>
-                          <strong>Start where YNAB left off (recommended)</strong>
-                          <small>
-                            Matches YNAB from day one. You can still page back through earlier
-                            months read-only, as YNAB showed them.
-                          </small>
-                        </span>
-                      </label>
-                      <label
-                        className={`sample-tier__option ${historyMode === 'rederived' ? 'sample-tier__option--active' : ''}`}
-                      >
-                        <input
-                          type="radio"
-                          name="history-mode"
-                          checked={historyMode === 'rederived'}
-                          onChange={() => void chooseRederived(previewAnchorMonth)}
-                        />
-                        <span>
-                          <strong>Work out every month</strong>
-                          <small>
-                            Only choose this if you need to change months before the import. IGAB
-                            recalculates your whole history under its own rules, so envelopes, card
-                            reserves and Ready to Assign won&apos;t match YNAB — and differences on
-                            this budget are expected, not bugs. If you&apos;re not sure, keep the
-                            default; you can switch later in Settings.
-                          </small>
-                        </span>
-                      </label>
-                    </fieldset>
+                    <RadioGroup
+                      className="history-choice"
+                      label="Months before the import"
+                      value={historyMode}
+                      onValueChange={(mode) =>
+                        mode === 'rederived'
+                          ? void chooseRederived(previewAnchorMonth)
+                          : setHistoryMode(mode)
+                      }
+                      options={[
+                        {
+                          value: 'anchored',
+                          label: 'Start where YNAB left off (recommended)',
+                          hint: 'Matches YNAB from day one. You can still page back through earlier months read-only, as YNAB showed them.',
+                        },
+                        {
+                          value: 'rederived',
+                          label: 'Work out every month',
+                          hint: 'Only choose this if you need to change months before the import. IGAB recalculates your whole history under its own rules, so envelopes, card reserves and Ready to Assign won’t match YNAB — and differences on this budget are expected, not bugs. If you’re not sure, keep the default; you can switch later in Settings.',
+                        },
+                      ]}
+                    />
                   )}
                   <div className="ynab-mapping__heading">
                     <span className="selector-field__label" id="ynab-accounts-label">
                       Accounts
                     </span>
-                    <button
-                      type="button"
-                      className="ynab-mapping__type-help"
-                      onClick={() => setShowTypeInfo(true)}
-                    >
-                      <HelpCircle size={12} /> What do these types mean?
-                    </button>
+                    <Button variant="link" size="sm" onClick={() => setShowTypeInfo(true)}>
+                      <HelpCircle aria-hidden /> What do these types mean?
+                    </Button>
                   </div>
                   <p className="ynab-mapping__guidance">
                     Uncheck an account to leave it out — its transactions don't come with it, and
@@ -706,8 +682,9 @@ export function BudgetSelectorPage() {
                                 a.needs_review && !skipped ? 'ynab-mapping__row--review' : ''
                               }`}
                             >
-                              <select
-                                className="selector-field__input ynab-mapping__disposition"
+                              <Select
+                                size="sm"
+                                className="ynab-mapping__disposition"
                                 value={disposition}
                                 onChange={(e) =>
                                   updateChoice(
@@ -720,7 +697,7 @@ export function BudgetSelectorPage() {
                                 <option value="import">Import</option>
                                 <option value="close">Import &amp; close</option>
                                 <option value="skip">Leave out</option>
-                              </select>
+                              </Select>
                               <div className="ynab-mapping__name">
                                 {a.name}
                                 {a.needs_review && !skipped && (
@@ -751,8 +728,10 @@ export function BudgetSelectorPage() {
                                   )}
                                 </span>
                               </div>
-                              <select
-                                className="selector-field__input ynab-mapping__type"
+                              <Select
+                                size="sm"
+                                className="ynab-mapping__type"
+                                aria-label={`Account type for ${a.name}`}
                                 value={typeKey}
                                 onChange={(e) => {
                                   // Picking a type resets the on-budget checkbox to
@@ -772,13 +751,12 @@ export function BudgetSelectorPage() {
                                     {o.label}
                                   </option>
                                 ))}
-                              </select>
+                              </Select>
                               <label className="ynab-mapping__budget-toggle">
-                                <input
-                                  type="checkbox"
+                                <Checkbox
                                   checked={choice?.on_budget ?? a.suggested_on_budget}
-                                  onChange={(e) =>
-                                    updateChoice(a.name, { on_budget: e.target.checked })
+                                  onCheckedChange={(on) =>
+                                    updateChoice(a.name, { on_budget: on === true })
                                   }
                                   disabled={skipped}
                                 />
@@ -795,14 +773,13 @@ export function BudgetSelectorPage() {
                                     className="ynab-mapping__savings-toggle"
                                     title={COUNTS_AS_SAVINGS_HELP}
                                   >
-                                    <input
-                                      type="checkbox"
+                                    <Checkbox
                                       checked={
                                         choice?.counts_as_savings ?? a.suggested_counts_as_savings
                                       }
-                                      onChange={(e) =>
+                                      onCheckedChange={(on) =>
                                         updateChoice(a.name, {
-                                          counts_as_savings: e.target.checked,
+                                          counts_as_savings: on === true,
                                         })
                                       }
                                     />
@@ -823,25 +800,17 @@ export function BudgetSelectorPage() {
               )}
 
               <div className="selector-card__footer">
-                <button
+                <Button
                   type="submit"
-                  className="selector-btn"
+                  variant="primary"
+                  busy={previewImport.isPending || importYnab.isPending || importSnapshot.isPending}
                   disabled={
-                    previewImport.isPending ||
-                    importYnab.isPending ||
-                    importSnapshot.isPending ||
                     (!!previewAccounts && !importName.trim()) ||
                     (!!snapshotPreview && !snapshotPreview.ok)
                   }
                 >
-                  {previewAccounts || snapshotPreview
-                    ? importYnab.isPending || importSnapshot.isPending
-                      ? 'Importing…'
-                      : 'Import Budget'
-                    : previewImport.isPending
-                      ? 'Reading file…'
-                      : 'Review File'}
-                </button>
+                  {previewAccounts || snapshotPreview ? 'Import Budget' : 'Review File'}
+                </Button>
                 {importError && (
                   <div className="selector-result selector-result--error">{importError}</div>
                 )}
@@ -858,49 +827,27 @@ export function BudgetSelectorPage() {
             dashed
           >
             <div className="selector-card__body">
-              <div className="sample-tier">
-                <label
-                  className={`sample-tier__option ${sampleTier === 'starter' ? 'sample-tier__option--active' : ''}`}
-                >
-                  <input
-                    type="radio"
-                    name="sample-tier"
-                    checked={sampleTier === 'starter'}
-                    onChange={() => setSampleTier('starter')}
-                  />
-                  <span>
-                    <strong>Quick demo</strong>
-                    <small>5 accounts · about a year of history</small>
-                  </span>
-                </label>
-                <label
-                  className={`sample-tier__option ${sampleTier === 'full' ? 'sample-tier__option--active' : ''}`}
-                >
-                  <input
-                    type="radio"
-                    name="sample-tier"
-                    checked={sampleTier === 'full'}
-                    onChange={() => setSampleTier('full')}
-                  />
-                  <span>
-                    <strong>Full household</strong>
-                    <small>
-                      2½ years, thousands of transactions — mortgage, investments, hidden
-                      categories, a 0%-promo loan, and a card for every credit-card situation the
-                      app can name
-                    </small>
-                  </span>
-                </label>
-              </div>
+              <RadioGroup
+                label="How much to generate"
+                value={sampleTier}
+                onValueChange={setSampleTier}
+                options={[
+                  {
+                    value: 'starter',
+                    label: 'Quick demo',
+                    hint: '5 accounts · about a year of history',
+                  },
+                  {
+                    value: 'full',
+                    label: 'Full household',
+                    hint: '2½ years, thousands of transactions — mortgage, investments, hidden categories, a 0%-promo loan, and a card for every credit-card situation the app can name',
+                  },
+                ]}
+              />
               <div className="selector-card__footer">
-                <button
-                  type="button"
-                  className="selector-btn selector-btn--secondary"
-                  onClick={handleCreateSample}
-                  disabled={createSample.isPending}
-                >
-                  {createSample.isPending ? 'Generating…' : 'Generate Sample Budget'}
-                </button>
+                <Button onClick={handleCreateSample} busy={createSample.isPending}>
+                  Generate Sample Budget
+                </Button>
                 {sampleError && (
                   <div className="selector-result selector-result--error">{sampleError}</div>
                 )}

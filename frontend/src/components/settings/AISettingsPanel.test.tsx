@@ -42,37 +42,37 @@ describe('AISettingsPanel', () => {
     expect(screen.getByText('models')).toBeVisible()
     expect(screen.getByText('coach')).not.toBeVisible()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Assistant' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Assistant' }))
     for (const part of ['assistant', 'actions', 'memory', 'links']) {
       expect(screen.getByText(part)).toBeVisible()
     }
     expect(screen.getByText('models')).not.toBeVisible()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Financial coach' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Financial coach' }))
     expect(screen.getByText('coach')).toBeVisible()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Receipts & entry' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Receipts & entry' }))
     expect(screen.getByLabelText('draft receipts')).toBeVisible()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Activity' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Activity' }))
     expect(screen.getByLabelText('Keep finished entries for')).toBeVisible()
   })
 
   it('marks the tab you are on, and says what it is for', () => {
     render(null)
-    fireEvent.click(screen.getByRole('button', { name: 'Financial coach' }))
-    expect(screen.getByRole('button', { name: 'Financial coach' })).toHaveAttribute(
-      'aria-current',
-      'page'
+    fireEvent.click(screen.getByRole('tab', { name: 'Financial coach' }))
+    expect(screen.getByRole('tab', { name: 'Financial coach' })).toHaveAttribute(
+      'aria-selected',
+      'true'
     )
     expect(screen.getByText(/never decides for them/)).toBeInTheDocument()
   })
   it('a draft survives a look at another tab', () => {
     render(null)
-    fireEvent.click(screen.getByRole('button', { name: 'Assistant' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Assistant' }))
     fireEvent.change(screen.getByLabelText('draft assistant'), { target: { value: 'half done' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Financial coach' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Assistant' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Financial coach' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Assistant' }))
     expect(screen.getByLabelText('draft assistant')).toHaveValue('half done')
   })
 

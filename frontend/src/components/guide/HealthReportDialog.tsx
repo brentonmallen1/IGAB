@@ -8,6 +8,7 @@ import { GuideDialog } from './GuideDialog'
 import { splitFindings, stagesForFinding } from './checkupLeds'
 import { findingTone } from './checkupCopy'
 import { NameChips } from './NameChips'
+import { Button } from '../ui'
 
 /**
  * What the app noticed, because the user asked.
@@ -94,10 +95,10 @@ export function HealthReportDialog({
                     <NameChips names={f.names} limit={4} label={`${f.title}: what this counts`} />
                     <div className="guide-report__links">
                       {stageDef && (
-                        <button type="button" className="guide-link-button" onClick={() => goTo(f)}>
+                        <Button variant="link" size="sm" onClick={() => goTo(f)}>
                           Step {stageDef.step} — {stageDef.title}
                           <ArrowRight size={11} aria-hidden />
-                        </button>
+                        </Button>
                       )}
                       {f.kind === 'chronic_overspend' && (
                         <Link

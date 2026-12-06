@@ -7,6 +7,7 @@ import { SignalNote } from './SignalNote'
 import { IncomeSplitNote } from './IncomeSplitNote'
 import { TOOLS } from './tools/toolRegistry'
 import { guideToolHref } from '../../utils/guideLinks'
+import { Button } from '../ui'
 
 export type NodeState = 'visible' | 'pending' | 'skipped'
 
@@ -105,9 +106,9 @@ export function NodeCard({
                 {chosenLabel(node, answer) && <> — {chosenLabel(node, answer)}</>}
               </span>
               {onClearAnswer && (
-                <button type="button" className="guide-link-button" onClick={onClearAnswer}>
+                <Button variant="link" size="sm" onClick={onClearAnswer}>
                   Change
-                </button>
+                </Button>
               )}
             </div>
           )}
@@ -116,8 +117,9 @@ export function NodeCard({
 
       {paragraphs.length > 0 && (
         <>
-          <button
-            type="button"
+          <Button
+            variant="link"
+            size="sm"
             className="guide-disclosure"
             aria-expanded={detailOpen}
             aria-controls={detailId}
@@ -130,7 +132,7 @@ export function NodeCard({
               aria-hidden
               className={`guide-disclosure__chevron ${detailOpen ? 'guide-disclosure__chevron--open' : ''}`}
             />
-          </button>
+          </Button>
           {detailOpen && (
             <div className="guide-node__detail" id={detailId}>
               {paragraphs.map((p, i) => (
@@ -193,7 +195,7 @@ function BranchOption({
   // asked there, so a button would promise an interaction that does nothing.
   if (!interactive) return <div className="guide-branch guide-branch--static">{content}</div>
   return (
-    <button type="button" className="guide-branch" onClick={onSelect}>
+    <button data-raw-control="option" type="button" className="guide-branch" onClick={onSelect}>
       {content}
     </button>
   )

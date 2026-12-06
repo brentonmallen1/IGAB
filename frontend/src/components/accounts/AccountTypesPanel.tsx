@@ -10,6 +10,7 @@ import {
 } from '../../api/accountTypes'
 import { apiErrorMessage } from '../../api/client'
 import { confirmAsync } from '../../stores/confirmStore'
+import { Button, CheckboxField, Field, IconButton, Input, Select } from '../ui'
 import './AccountTypesPanel.css'
 
 interface Props {
@@ -102,14 +103,15 @@ export function AccountTypesPanel({ budgetId }: Props) {
             the account counts as savings, and otherwise as spending — a car, a house.
           </div>
         </div>
-        <button
+        <Button
+          size="sm"
           className="acct-types__add-btn"
           onClick={() => openForm('new')}
           disabled={formTarget === 'new'}
         >
-          <Plus size={14} />
-          <span>New type</span>
-        </button>
+          <Plus aria-hidden />
+          New type
+        </Button>
       </div>
 
       <div className="acct-types__list">
@@ -128,23 +130,20 @@ export function AccountTypesPanel({ budgetId }: Props) {
               <span className="acct-types__system">built-in</span>
             ) : (
               <span className="acct-types__actions">
-                <button
-                  className="acct-types__icon-btn"
+                <IconButton
+                  size="sm"
                   onClick={() => openForm(t)}
-                  title="Edit type"
-                  aria-label={`Edit ${t.label}`}
-                >
-                  <Pencil size={13} />
-                </button>
-                <button
-                  className="acct-types__icon-btn acct-types__icon-btn--danger"
+                  label={`Edit ${t.label}`}
+                  icon={<Pencil />}
+                />
+                <IconButton
+                  variant="remove"
+                  size="sm"
                   onClick={() => handleDelete(t)}
                   disabled={deleteType.isPending}
-                  title="Delete type"
-                  aria-label={`Delete ${t.label}`}
-                >
-                  <Trash2 size={13} />
-                </button>
+                  label={`Delete ${t.label}`}
+                  icon={<Trash2 />}
+                />
               </span>
             )}
           </div>
@@ -154,64 +153,50 @@ export function AccountTypesPanel({ budgetId }: Props) {
       {formTarget !== null && (
         <form className="acct-types__form" onSubmit={handleSubmit}>
           <div className="acct-types__form-row">
-            <input
-              className="acct-types__input"
-              value={label}
-              onChange={(e) => setLabel(e.target.value)}
-              placeholder="Type name, e.g. Pension"
-              maxLength={50}
-              required
-              autoFocus
-            />
-            <select
-              className="acct-types__input"
-              value={classification}
-              onChange={(e) => setClassification(e.target.value as 'asset' | 'liability')}
-            >
-              <option value="asset">Asset (you own it)</option>
-              <option value="liability">Liability (you owe it)</option>
-            </select>
-            <div className="acct-types__hint">
-              Off budget, a liability makes incoming money count as paying down debt, and an asset
-              makes it count as saving if the account counts as savings. On budget, this only
-              affects net worth.
-            </div>
-            <label className="acct-types__checkbox">
-              <input
-                type="checkbox"
-                checked={defaultOnBudget}
-                onChange={(e) => setDefaultOnBudget(e.target.checked)}
+            <Field label="Name" className="acct-types__form-field">
+              <Input
+                value={label}
+                onChange={(e) => setLabel(e.target.value)}
+                placeholder="e.g. Pension"
+                maxLength={50}
+                required
+                autoFocus
               />
-              On budget by default
-            </label>
-            {classification === 'asset' && (
-              <label className="acct-types__checkbox">
-                <input
-                  type="checkbox"
-                  checked={defaultCountsAsSavings}
-                  onChange={(e) => setDefaultCountsAsSavings(e.target.checked)}
-                />
-                Counts as savings by default
-              </label>
-            )}
-          </div>
-          <input
-            className="acct-types__input"
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            placeholder="Optional description shown wherever this type is offered…"
-          />
-          <div className="acct-types__form-actions">
-            <button type="button" className="acct-types__btn" onClick={() => setFormTarget(null)}>
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="acct-types__btn acct-types__btn--primary"
-              disabled={pending || !label.trim()}
+            </Field>
+            <Field
+              label="Kind"
+              className="acct-types__form-field"
+              hint="Off budget, a liability makes incoming money count as paying down debt, and an asset makes it count as saving if the account counts as savings. On budget, this only affects net worth."
             >
-              {pending ? 'Saving…' : formTarget === 'new' ? 'Create type' : 'Save'}
-            </button>
+              <Select
+                value={classification}
+                onChange={(e) => setClassification(e.target.value as 'asset' | 'liability')}
+              >
+                <option value="asset">Asset (you own it)</option>
+                <option value="liability">Liability (you owe it)</option>
+              </Select>
+            </Field>
+          </div>
+          <CheckboxField
+            label="On budget by default"
+            checked={defaultOnBudget}
+            onCheckedChange={setDefaultOnBudget}
+          />
+          {classification === 'asset' && (
+            <CheckboxField
+              label="Counts as savings by default"
+              checked={defaultCountsAsSavings}
+              onCheckedChange={setDefaultCountsAsSavings}
+            />
+          )}
+          <Field label="Description" hint="Optional. Shown wherever this type is offered.">
+            <Input value={description} onChange={(e) => setDescription(e.target.value)} />
+          </Field>
+          <div className="acct-types__form-actions">
+            <Button onClick={() => setFormTarget(null)}>Cancel</Button>
+            <Button type="submit" variant="primary" busy={pending} disabled={!label.trim()}>
+              {formTarget === 'new' ? 'Create type' : 'Save'}
+            </Button>
           </div>
         </form>
       )}

@@ -20,17 +20,6 @@
   color: var(--text-primary);
 }
 
-.split-editor__close {
-  color: var(--text-muted);
-  padding: 2px;
-  border-radius: var(--border-radius-sm);
-  transition: color var(--transition-fast);
-}
-
-.split-editor__close:hover {
-  color: var(--text-primary);
-}
-
 .split-editor__rows {
   padding: var(--spacing-xs) var(--spacing-md);
   display: flex;
@@ -40,7 +29,7 @@
 
 .split-editor__row {
   display: grid;
-  grid-template-columns: 20px 1fr 100px 84px 1fr 28px;
+  grid-template-columns: 20px minmax(0, 1fr) 100px 84px minmax(0, 1fr) auto;
   gap: var(--spacing-xs);
   align-items: center;
 }
@@ -51,39 +40,6 @@
   text-align: center;
 }
 
-.split-editor__amount,
-.split-editor__memo {
-  padding: 4px var(--spacing-xs);
-  font-size: var(--font-size-sm);
-  color: var(--text-primary);
-  background-color: var(--input-bg);
-  border: 1px solid var(--border-color);
-  border-radius: var(--border-radius-sm);
-  outline: none;
-  width: 100%;
-}
-
-.split-editor__amount:focus,
-.split-editor__memo:focus {
-  border-color: var(--color-accent);
-}
-
-.split-editor__remove {
-  color: var(--text-muted);
-  padding: 4px;
-  border-radius: var(--border-radius-sm);
-  transition: color var(--transition-fast);
-}
-
-.split-editor__remove:hover:not(:disabled) {
-  color: var(--color-negative);
-}
-
-.split-editor__remove:disabled {
-  opacity: 0.3;
-  cursor: default;
-}
-
 .split-editor__footer {
   display: flex;
   align-items: center;
@@ -91,15 +47,6 @@
   padding: var(--spacing-xs) var(--spacing-md);
   border-top: 1px solid var(--border-subtle);
   background-color: var(--bg-tertiary);
-}
-
-.split-editor__add-btn {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-xs);
-  font-size: var(--font-size-xs);
-  color: var(--color-accent);
-  padding: 3px var(--spacing-xs);
 }
 
 .split-editor__remaining {
@@ -116,46 +63,6 @@
 .split-editor__actions {
   display: flex;
   gap: var(--spacing-xs);
-}
-
-.split-editor__cancel {
-  padding: 4px var(--spacing-md);
-  font-size: var(--font-size-sm);
-  color: var(--text-muted);
-  border: 1px solid var(--border-color);
-  border-radius: var(--border-radius-sm);
-  transition: color var(--transition-fast);
-}
-
-.split-editor__cancel:hover {
-  color: var(--text-primary);
-}
-
-.split-editor__save {
-  padding: 4px var(--spacing-md);
-  font-size: var(--font-size-sm);
-  font-weight: 500;
-  color: var(--text-inverse);
-  background-color: var(--color-accent);
-  border-radius: var(--border-radius-sm);
-  transition: opacity var(--transition-fast);
-}
-
-.split-editor__save:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.split-editor__save:hover:not(:disabled) {
-  opacity: 0.85;
-}
-
-@media (max-width: 768px) {
-  .split-editor input,
-  .split-editor select,
-  .split-editor button {
-    min-height: var(--tap-min);
-  }
 }
 
 .split-editor__loading {
@@ -183,6 +90,11 @@
   font-weight: 600;
 }
 
+/* A line's amount reads right-aligned, like the register's. */
+.split-editor__amount {
+  text-align: right;
+}
+
 /* "Put the rest here". A fixed slot whether or not the button is in it, so a
    line does not shift as the split comes into balance. */
 .split-editor__rest-slot {
@@ -195,21 +107,4 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  padding: 3px var(--spacing-xs);
-  font-size: var(--font-size-xs);
-  color: var(--color-accent);
-  border: 1px dashed color-mix(in srgb, var(--color-accent) 50%, transparent);
-  border-radius: var(--border-radius-sm);
-  transition: background-color var(--transition-fast);
-}
-
-@media (hover: hover) {
-  .split-editor__rest:hover {
-    background-color: color-mix(in srgb, var(--color-accent) 12%, transparent);
-  }
-}
-
-.split-editor__rest:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 1px;
 }

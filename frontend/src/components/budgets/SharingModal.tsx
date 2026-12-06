@@ -13,6 +13,7 @@ import { apiErrorMessage } from '../../api/client'
 import { confirmAsync } from '../../stores/confirmStore'
 import { Dialog } from '../common/Dialog/Dialog'
 import './SharingModal.css'
+import { Button, Select } from '../ui'
 
 /**
  * Budget membership management, opened from the budget card's menu.
@@ -100,15 +101,14 @@ export function SharingModal({
                     </span>
                   </div>
                   {canRemove && (
-                    <button
-                      type="button"
-                      className="dialog-btn dialog-btn--danger sharing-modal__icon-btn"
+                    <Button
+                      variant="danger"
                       onClick={() => void handleRemove(m.user_id, label)}
                       title={m.user_id === me?.id ? 'Leave this budget' : `Remove ${label}`}
                     >
                       <UserMinus size={13} aria-hidden="true" />
                       {m.user_id === me?.id ? 'Leave' : 'Remove'}
-                    </button>
+                    </Button>
                   )}
                 </div>
               )
@@ -125,7 +125,7 @@ export function SharingModal({
           ) : (
             <form className="dialog-form sharing-modal__add" onSubmit={handleAdd}>
               <div className="sharing-modal__add-row">
-                <select
+                <Select
                   value={selectedUserId}
                   onChange={(e) => {
                     setSelectedUserId(e.target.value)
@@ -139,15 +139,11 @@ export function SharingModal({
                       {u.display_name ? `${u.display_name} (${u.email})` : u.email}
                     </option>
                   ))}
-                </select>
-                <button
-                  type="submit"
-                  className="dialog-btn dialog-btn--primary sharing-modal__icon-btn"
-                  disabled={addMember.isPending}
-                >
+                </Select>
+                <Button busy={addMember.isPending} type="submit" variant="primary">
                   <UserPlus size={13} aria-hidden="true" />
-                  {addMember.isPending ? 'Sharing…' : 'Share'}
-                </button>
+                  Share
+                </Button>
               </div>
               {addError && <p className="dialog-form__error">{addError}</p>}
             </form>

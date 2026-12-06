@@ -6,6 +6,7 @@ import { groupedCategorySections } from '../../../utils/categoryPickers'
 import { useFormatters } from '../../../hooks/useFormatters'
 import { CategoryCombobox } from '../../common/CategoryCombobox/CategoryCombobox'
 import { GuideDialog } from '../GuideDialog'
+import { Button } from '../../ui'
 
 const TBA = '__tba__'
 
@@ -83,22 +84,12 @@ export function SettleWishDialog({ budgetId, wish, onClose }: Props) {
             </span>
           )}
           <div className="dialog-actions__end">
-            <button
-              type="button"
-              className="dialog-btn dialog-btn--secondary"
-              onClick={() => void run(true)}
-              disabled={settle.isPending}
-            >
+            <Button onClick={() => void run(true)} disabled={settle.isPending}>
               Keep the envelope
-            </button>
-            <button
-              type="button"
-              className="dialog-btn dialog-btn--primary"
-              onClick={() => void run(false)}
-              disabled={settle.isPending}
-            >
+            </Button>
+            <Button variant="primary" onClick={() => void run(false)} disabled={settle.isPending}>
               {settle.isPending ? 'Settling…' : empty ? 'Archive it' : 'Move and archive'}
-            </button>
+            </Button>
           </div>
         </div>
       }

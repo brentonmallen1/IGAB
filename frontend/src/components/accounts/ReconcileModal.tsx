@@ -12,6 +12,7 @@ import { WaitingReceiptsNote } from './WaitingReceiptsNote'
 import { useFormatters } from '../../hooks/useFormatters'
 import { HELD_FOR_REVIEW, useFinishReconcile } from './useFinishReconcile'
 import './ReconcileModal.css'
+import { Button, Field, Input } from '../ui'
 
 interface Props {
   accountId: string
@@ -125,9 +126,9 @@ export function ReconcileModal({ accountId, accountName, onReviewDuplicates }: P
             {inReview === 1
               ? '1 possible duplicate is waiting in review, so this balance counts it twice.'
               : `${inReview} possible duplicates are waiting in review, so this balance counts them twice.`}{' '}
-            <button type="button" className="reconcile-modal__review" onClick={onReviewDuplicates}>
+            <Button variant="link" className="reconcile-modal__review" onClick={onReviewDuplicates}>
               {inReview === 1 ? 'Review it' : 'Review them'}
-            </button>
+            </Button>
           </p>
         )}
 
@@ -141,10 +142,12 @@ export function ReconcileModal({ accountId, accountName, onReviewDuplicates }: P
 
         <form className="dialog-form reconcile-modal__form" onSubmit={handleContinue}>
           {showInput && (
-            <div className="dialog-form__field reconcile-modal__field">
-              <label htmlFor="reconcile-balance-input">What does your bank say?</label>
-              <input
-                id="reconcile-balance-input"
+            <Field
+              label="What does your bank say?"
+              error={error}
+              className="reconcile-modal__field"
+            >
+              <Input
                 ref={inputRef}
                 type="text"
                 inputMode="decimal"
@@ -156,8 +159,7 @@ export function ReconcileModal({ accountId, accountName, onReviewDuplicates }: P
                   setError(null)
                 }}
               />
-              {error && <p className="dialog-form__error">{error}</p>}
-            </div>
+            </Field>
           )}
 
           {finishError && !showInput && (
@@ -167,36 +169,29 @@ export function ReconcileModal({ accountId, accountName, onReviewDuplicates }: P
           )}
 
           <div className="reconcile-modal__actions">
-            <button
-              type="button"
-              className="dialog-btn dialog-btn--secondary reconcile-modal__btn"
-              onClick={cancelReconciliation}
-            >
+            <Button className="reconcile-modal__btn" onClick={cancelReconciliation}>
               Cancel
-            </button>
+            </Button>
             {showInput ? (
-              <button type="submit" className="dialog-btn dialog-btn--primary reconcile-modal__btn">
+              <Button type="submit" variant="primary" className="reconcile-modal__btn">
                 Continue
-              </button>
+              </Button>
             ) : (
               <>
-                <button
-                  type="button"
-                  className="dialog-btn dialog-btn--secondary reconcile-modal__btn"
-                  onClick={() => setShowInput(true)}
-                >
+                <Button className="reconcile-modal__btn" onClick={() => setShowInput(true)}>
                   No
-                </button>
-                <button
-                  type="button"
-                  className="dialog-btn dialog-btn--primary reconcile-modal__btn"
+                </Button>
+                <Button
+                  busy={finishing}
+                  variant="primary"
+                  className="reconcile-modal__btn"
                   onClick={handleYes}
                   // Until the balance has loaded there is nothing to agree to:
                   // the figure above reads 0 and Yes would reconcile to it.
-                  disabled={finishing || !status}
+                  disabled={!status}
                 >
-                  {finishing ? 'Finishing…' : 'Yes'}
-                </button>
+                  Yes
+                </Button>
               </>
             )}
           </div>

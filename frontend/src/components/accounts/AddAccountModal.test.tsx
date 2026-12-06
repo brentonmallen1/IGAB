@@ -46,9 +46,9 @@ describe('AddAccountModal counts-as-savings toggle', () => {
   it('arrives off for an Other Asset and on for an Investment', async () => {
     render(<AddAccountModal onClose={vi.fn()} />)
     await userEvent.selectOptions(typeSelect(), 'other_asset')
-    expect(toggle()?.checked).toBe(false)
+    expect(toggle()).not.toBeChecked()
     await userEvent.selectOptions(typeSelect(), 'investment')
-    expect(toggle()?.checked).toBe(true)
+    expect(toggle()).toBeChecked()
   })
 
   it('disappears when the asset is put on budget', async () => {

@@ -1,4 +1,4 @@
-import { AlertTriangle, RefreshCw, Sparkles, Split } from 'lucide-react'
+import { RefreshCw, Split } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { type AIJob, useReprocessAIJob } from '../../../api/aiJobs'
 import { useFormatters } from '../../../hooks/useFormatters'
@@ -7,6 +7,7 @@ import { CardEndingNotice } from '../../ai/CardEndingNotice'
 import { ReadNotes } from '../../ai/ReadNotes'
 import { jobFailure } from './scanFailure'
 import { FailureDetails } from '../../ai/FailureDetails'
+import { Banner, Button } from '../../ui'
 import { transactionHref } from '../../../utils/transactionHref'
 
 interface Props {
@@ -35,102 +36,100 @@ export function AIReviewBanner({ job, budgetId, splitOffer, onApplySplit, onNavi
   const twin = job.needs_review ? job.result?.already_entered : undefined
   const checkNotes = draftCheckNotes(job.result?.draft, formatters)
   const failure = job.status === 'error' ? jobFailure(job) : null
+  const isError = job.status === 'error'
+  // A failed read is wrong; a read that failed a check, or that looks
+  // already entered, asks for a look; otherwise it is the AI's own draft,
+  // in the accent (its icon is the sparkle).
+  const tone = isError ? 'negative' : checkNotes.length > 0 || twin ? 'warning' : 'accent'
+  const unresolved = unresolvedCategoryNote(job.result?.draft)
+  const rescan = isError || (job.kind === 'receipt' && job.needs_review)
   return (
-    <div
-      className={`txn-editor__ai-banner ${job.status === 'error' ? 'txn-editor__ai-banner--error' : ''}`}
-    >
-      {job.status === 'error' ? (
-        <>
-          <AlertTriangle size={13} />
-          {/* The specific reason, not just "it failed": the headline, then
-              what to do, then — only when asked — the evidence. A model
-              without vision and an unreadable photo produce the same stub,
-              and only one of them is fixable in System → AI. */}
-          {failure && <FailureDetails failure={failure} variant="banner" />}
-        </>
-      ) : (
-        <>
-          <Sparkles size={13} />
-          <span>
+    <Banner
+      tone={tone}
+      className="txn-editor__ai-banner"
+      title={
+        // The specific reason, not just "it failed": the headline, then what
+        // to do, then — only when asked — the evidence. A model without
+        // vision and an unreadable photo produce the same stub, and only one
+        // of them is fixable in System → AI.
+        isError ? undefined : (
+          <>
             AI extracted from {job.kind === 'receipt' ? 'receipt' : 'text'}
             {job.result?.draft
               ? ` · ${Math.round((job.result.draft.confidence ?? 0) * 100)}% confidence`
               : ''}
-          </span>
-          {/* A description's words are its receipt: what the row is
-              checked against, shown where the image would be. */}
-          {job.kind === 'nl_parse' && job.payload.text && (
-            <span className="txn-editor__ai-banner-note">You said: “{job.payload.text}”</span>
-          )}
-          {/* A field the read failed a check on, named with what was read:
-              the confidence above is already capped, but a number does not
-              say which field to look at. */}
-          {checkNotes.map((note) => (
-            <span key={note} className="txn-editor__ai-banner-note txn-editor__ai-banner-check">
-              {note}
-            </span>
-          ))}
-          {twin && (
-            <span className="txn-editor__ai-banner-note txn-editor__ai-banner-check">
-              This receipt looks already entered: the same amount on{' '}
-              {formatters.formatDate(twin.date)}. If it’s the same one, delete this copy.{' '}
-              <button
-                type="button"
-                className="txn-editor__ai-banner-link"
-                onClick={() => {
-                  onNavigate()
-                  navigate(
-                    transactionHref({ id: twin.transaction_id, account_id: twin.account_id })
-                  )
-                }}
+          </>
+        )
+      }
+      actions={
+        (rescan || splitOffer !== null) && (
+          <>
+            {/* A failed read is tried again; a finished receipt can be
+                scanned again too — after turning its photo upright in the
+                viewer, say, which is the copy the scan reads. */}
+            {rescan && (
+              <Button
+                size="sm"
+                busy={reprocess.isPending}
+                onClick={() => reprocess.mutate(job.id)}
+                title={
+                  isError
+                    ? undefined
+                    : 'Reads the attached photo again. Turn it upright in the photo viewer first if it’s sideways.'
+                }
               >
-                Show the other one
-              </button>
-            </span>
-          )}
-          {overruled && <span className="txn-editor__ai-banner-note">{overruled}</span>}
-          {unresolvedCategoryNote(job.result?.draft) && (
-            <span className="txn-editor__ai-banner-note">
-              {unresolvedCategoryNote(job.result?.draft)}
-            </span>
-          )}
-          <span className="txn-editor__ai-banner-note">
-            <CardEndingNotice job={job} budgetId={budgetId} canMove={false} />
-          </span>
+                <RefreshCw aria-hidden />
+                {isError ? 'Try again' : 'Scan again'}
+              </Button>
+            )}
+            {splitOffer !== null && (
+              <Button size="sm" onClick={onApplySplit}>
+                <Split aria-hidden />
+                Apply suggested split ({splitOffer})
+              </Button>
+            )}
+          </>
+        )
+      }
+    >
+      {isError ? (
+        failure && <FailureDetails failure={failure} variant="banner" />
+      ) : (
+        <div className="txn-editor__ai-notes">
+          <ul>
+            {/* A description's words are its receipt: what the row is checked
+              against, shown where the image would be. */}
+            {job.kind === 'nl_parse' && job.payload.text && <li>You said: “{job.payload.text}”</li>}
+            {/* A field the read failed a check on, named with what was read:
+              the confidence is already capped, but a number does not say
+              which field to look at. */}
+            {checkNotes.map((note) => (
+              <li key={note}>{note}</li>
+            ))}
+            {twin && (
+              <li>
+                This receipt looks already entered: the same amount on{' '}
+                {formatters.formatDate(twin.date)}. If it’s the same one, delete this copy.{' '}
+                <Button
+                  variant="link"
+                  onClick={() => {
+                    onNavigate()
+                    navigate(
+                      transactionHref({ id: twin.transaction_id, account_id: twin.account_id })
+                    )
+                  }}
+                >
+                  Show the other one
+                </Button>
+              </li>
+            )}
+            {overruled && <li>{overruled}</li>}
+            {unresolved && <li>{unresolved}</li>}
+          </ul>
+          <CardEndingNotice job={job} budgetId={budgetId} canMove={false} />
           <ReadNotes read={job.result?.read} />
-        </>
+        </div>
       )}
-      {/* A failed read is tried again; a finished receipt can be scanned
-          again too — after turning its photo upright in the viewer, say,
-          which is the copy the scan reads. */}
-      {(job.status === 'error' || (job.kind === 'receipt' && job.needs_review)) && (
-        <button
-          type="button"
-          className="txn-editor__ai-banner-action"
-          onClick={() => reprocess.mutate(job.id)}
-          disabled={reprocess.isPending}
-          title={
-            job.status === 'error'
-              ? undefined
-              : 'Reads the attached photo again. Turn it upright in the photo viewer first if it’s sideways.'
-          }
-        >
-          <RefreshCw size={12} />
-          {job.status === 'error'
-            ? reprocess.isPending
-              ? 'Retrying…'
-              : 'Try again'
-            : reprocess.isPending
-              ? 'Scanning…'
-              : 'Scan again'}
-        </button>
-      )}
-      {splitOffer !== null && (
-        <button type="button" className="txn-editor__ai-banner-action" onClick={onApplySplit}>
-          <Split size={12} />
-          Apply suggested split ({splitOffer})
-        </button>
-      )}
-    </div>
+    </Banner>
   )
 }

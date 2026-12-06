@@ -8,6 +8,7 @@ import { signedMoney } from '../money/moveAnswer'
 import { GENERAL_SAVINGS_MONTH, GENERAL_SAVINGS_REQUESTS } from './asideExampleMoves'
 import { envelopeLeft } from './savingsMonth'
 import './SavingsModesExample.css'
+import { SegmentedControl } from '../../ui'
 
 const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
@@ -26,28 +27,21 @@ export function SavingsModesExample() {
 
   return (
     <div className="savings-modes-example surface surface--raised">
-      <fieldset className="savings-modes-example__switch">
-        <legend className="savings-modes-example__legend">Counts as saved</legend>
-        {SAVINGS_MODE_OPTIONS.map((option) => (
-          <label
-            key={option.mode}
-            htmlFor={`savings-modes-example-${option.mode}`}
-            className={`savings-modes-example__option ${
-              option.mode === mode ? 'savings-modes-example__option--on' : ''
-            }`}
-          >
-            <input
-              type="radio"
-              id={`savings-modes-example-${option.mode}`}
-              name="savings-modes-example"
-              value={option.mode}
-              checked={option.mode === mode}
-              onChange={() => setMode(option.mode)}
-            />
-            {sentence(option.short)}
-          </label>
-        ))}
-      </fieldset>
+      <div className="savings-modes-example__switch">
+        <span className="savings-modes-example__legend" aria-hidden>
+          Counts as saved
+        </span>
+        <SegmentedControl
+          label="Counts as saved"
+          size="sm"
+          value={mode}
+          onValueChange={setMode}
+          options={SAVINGS_MODE_OPTIONS.map((option) => ({
+            value: option.mode,
+            label: sentence(option.short),
+          }))}
+        />
+      </div>
 
       {isError ? (
         <p className="savings-modes-example__status">The example could not be loaded.</p>

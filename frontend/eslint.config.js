@@ -235,7 +235,7 @@ const RESTRICTED_SYNTAX = [
 ]
 
 export default defineConfig([
-  globalIgnores(['dist']),
+  globalIgnores(['dist', 'storybook-static']),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [
@@ -276,8 +276,9 @@ export default defineConfig([
     // Beside them, four files that measure an element for something that is
     // not overlay placement — the ban is about *anchoring a floating panel*,
     // and these have no panel:
-    //   useMeasuredHeight  offsets one sticky row by the height of another,
-    //                      which is the one thing CSS cannot express.
+    //   useMeasuredSize    offsets one sticky row by the height of another,
+    //                      and lets Ready to Assign render by the room it is
+    //                      given — neither of which CSS can express.
     //   useChartHeight     caps a chart on short phones; charts are not
     //                      re-measured on keyboard show/hide, so the layout
     //                      viewport is the right one and its comment says so.
@@ -290,12 +291,18 @@ export default defineConfig([
       'src/hooks/useAnchoredPosition.ts',
       'src/hooks/useAppViewport.ts',
       'src/hooks/useViewportDiagnostics.ts',
-      'src/hooks/useMeasuredHeight.ts',
+      'src/hooks/useMeasuredSize.ts',
       'src/hooks/useChartHeight.ts',
       'src/components/guide/RoadmapMap.tsx',
       'src/components/transactions/TransactionTable/TransactionTable.tsx',
     ],
     rules: { 'no-restricted-syntax': ['error', NO_BARE_PARSE_FLOAT, NO_UTC_DATE_SLICE] },
+  },
+  {
+    // Storybook's preview is configuration that happens to hold a component
+    // (the theme frame); it is never hot-swapped as an app module.
+    files: ['.storybook/**/*.{ts,tsx}'],
+    rules: { 'react-refresh/only-export-components': 'off' },
   },
   {
     // Tests stub the viewport to state a case; that is the point of them.

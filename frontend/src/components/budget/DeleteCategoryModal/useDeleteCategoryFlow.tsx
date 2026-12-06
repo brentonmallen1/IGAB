@@ -26,7 +26,7 @@ import {
  *
  *   const { requestDelete, modal } = useDeleteCategoryFlow(budgetId, onDone)
  *   …
- *   <button onClick={() => requestDelete({ kind: 'categories', ids, name })}>
+ *   <Button onClick={() => requestDelete({ kind: 'categories', ids, name })}>
  *   {modal}
  */
 export function useDeleteCategoryFlow(budgetId: string, onDeleted?: () => void) {

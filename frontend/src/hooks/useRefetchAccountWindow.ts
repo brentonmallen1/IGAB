@@ -12,10 +12,9 @@ export interface RefetchHandle {
   isPending: boolean
 }
 
-/** The trigger's label, one wording for every place that offers it. */
-export function refetchLabel(isPending: boolean): string {
-  return isPending ? 'Fetching…' : 'Fetch the last 90 days again'
-}
+/** The trigger's label, one wording for every place that offers it. While
+ *  it runs the trigger is `busy` (a spinner beside the same words). */
+export const REFETCH_LABEL = 'Fetch the last 90 days again'
 
 /**
  * "Fetch the last 90 days again" for one account — one implementation for

@@ -33,9 +33,7 @@ describe('FindDuplicatesDialog', () => {
   it('opens on the narrow reading: 90 days, nothing reconciled', () => {
     const onScan = renderDialog()
     expect((screen.getByLabelText('How far back') as HTMLSelectElement).value).toBe('90')
-    expect(
-      (screen.getByLabelText('Include reconciled transactions') as HTMLInputElement).checked
-    ).toBe(false)
+    expect(screen.getByLabelText('Include reconciled transactions')).not.toBeChecked()
 
     fireEvent.click(screen.getByRole('button', { name: 'Find' }))
     expect(onScan).toHaveBeenCalledWith({ lookbackDays: 90, includeReconciled: false })
@@ -52,9 +50,7 @@ describe('FindDuplicatesDialog', () => {
   it('opens on the scope used last time', () => {
     renderDialog({ initial: { lookbackDays: 365, includeReconciled: true } })
     expect((screen.getByLabelText('How far back') as HTMLSelectElement).value).toBe('365')
-    expect(
-      (screen.getByLabelText('Include reconciled transactions') as HTMLInputElement).checked
-    ).toBe(true)
+    expect(screen.getByLabelText('Include reconciled transactions')).toBeChecked()
   })
 
   it('says what including reconciled rows does and does not do', () => {
@@ -65,7 +61,11 @@ describe('FindDuplicatesDialog', () => {
   })
 
   it('cannot be sent twice while it is looking', () => {
-    renderDialog({ isPending: true })
-    expect(screen.getByRole('button', { name: 'Looking…' })).toBeDisabled()
+    // Busy, not disabled: it keeps its name and its focus, and ignores presses.
+    const onScan = renderDialog({ isPending: true })
+    const find = screen.getByRole('button', { name: 'Find' })
+    expect(find).toHaveAttribute('aria-busy', 'true')
+    fireEvent.click(find)
+    expect(onScan).not.toHaveBeenCalled()
   })
 })

@@ -184,6 +184,7 @@
 
   /* Chrome — sidebar stays dark */
   --sidebar-bg: #1a1820;
+  --sidebar-accent: #ff72c8;
   --header-bg: #ffffff;
 
   /* Sidebar text — sidebar is dark (#1a1820) in light theme */

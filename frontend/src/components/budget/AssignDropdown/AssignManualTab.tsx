@@ -7,6 +7,7 @@ import { useFormatters } from '../../../hooks/useFormatters'
 import { AmountInput } from '../../common/AmountInput/AmountInput'
 import { expressionToCents, toAmountInput } from '../../../utils/amountExpression'
 import { GroupedCategoryOptions } from '../../common/GroupedCategoryOptions/GroupedCategoryOptions'
+import { Button, Field, Select } from '../../ui'
 
 interface Props {
   budgetId: string
@@ -69,24 +70,22 @@ export function AssignManualTab({ budgetId, month, tba, onDone }: Props) {
 
   return (
     <form className="assign-dropdown__manual" onSubmit={handleSubmit}>
-      <label className="assign-dropdown__field">
-        <span>Assign</span>
+      <Field label="Assign">
         <AmountInput
           value={amount}
           onValueChange={setAmount}
           autoFocus
           onFocus={(e) => e.target.select()}
         />
-      </label>
-      <label className="assign-dropdown__field">
-        <span>To</span>
-        <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+      </Field>
+      <Field label="To">
+        <Select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
           <option value="" disabled>
             Choose a category…
           </option>
           <GroupedCategoryOptions groups={eligibleSections} />
-        </select>
-      </label>
+        </Select>
+      </Field>
       {exceedsTba && (
         <div className="assign-dropdown__warning">
           Exceeds Ready to Assign ({formatMoney(tba)}) — TBA will go negative.
@@ -94,9 +93,9 @@ export function AssignManualTab({ budgetId, month, tba, onDone }: Props) {
       )}
       {error && <div className="assign-dropdown__error">{error}</div>}
       <div className="assign-dropdown__manual-actions">
-        <button type="submit" className="assign-dropdown__submit" disabled={moveMoney.isPending}>
-          {moveMoney.isPending ? 'Assigning…' : 'Assign'}
-        </button>
+        <Button type="submit" variant="primary" busy={moveMoney.isPending}>
+          Assign
+        </Button>
       </div>
     </form>
   )

@@ -49,72 +49,12 @@
   color: var(--color-negative);
 }
 
-/* One pill for everything waiting. The hue on a 12% wash of itself — the
-   badge recipe contrast.test.ts holds every theme to. */
-.account-phone-header__notice {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0 var(--spacing-sm);
-  border-radius: 999px;
-  font-size: var(--font-size-sm);
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.account-phone-header__notice--warning {
-  color: var(--color-warning);
-  background-color: color-mix(in srgb, var(--color-warning) 12%, transparent);
-  border: 1px solid color-mix(in srgb, var(--color-warning) 40%, transparent);
-}
-
-.account-phone-header__notice--info {
-  color: var(--color-info);
-  background-color: color-mix(in srgb, var(--color-info) 12%, transparent);
-  border: 1px solid color-mix(in srgb, var(--color-info) 40%, transparent);
-}
-
-.account-phone-header__primary {
-  padding: 0 var(--spacing-md);
-  border: none;
-  border-radius: var(--border-radius-sm);
-  background-color: var(--color-accent);
-  color: var(--text-inverse);
-  font-size: var(--font-size-sm);
-  font-weight: 600;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.account-phone-header__primary:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.account-phone-header__tools {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--border-color);
-  border-radius: var(--border-radius-sm);
-  background-color: var(--surface-raised);
-  color: var(--text-primary);
-  cursor: pointer;
-}
-
+/* One chip for everything waiting: an ActionChip in the notices' tone. */
 @media (max-width: 768px) {
-  .account-phone-header__notice,
-  .account-phone-header__primary {
-    min-height: var(--tap-min);
-  }
-
+  /* Square at least: a one-digit count would leave the chip narrower than
+     the tap floor the chip already meets in height. */
   .account-phone-header__notice {
     min-width: var(--tap-min);
     justify-content: center;
-  }
-
-  .account-phone-header__tools {
-    min-width: var(--tap-min);
-    min-height: var(--tap-min);
   }
 }

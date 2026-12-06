@@ -109,14 +109,8 @@
   margin: var(--spacing-xs) 0;
 }
 
-/* Not inside a .dialog-form (its option cards carry inputs of their own
-   styling), so the shared accent tint for checkboxes is restated here. */
-.pmerge-modal__body input[type="checkbox"] {
-  accent-color: var(--color-accent);
-}
-
 .pmerge-checkbox-row__text {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: var(--spacing-xs);
 }
@@ -139,29 +133,6 @@
   word-break: break-all;
 }
 
-.pmerge-pattern-actions {
-  display: flex;
-  gap: var(--spacing-md);
-}
-
-.pmerge-pattern-action {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-xs);
-  font-size: var(--font-size-sm);
-  color: var(--text-primary);
-  cursor: pointer;
-}
-
-.pmerge-pattern-action input[type="radio"] {
-  accent-color: var(--color-accent);
-}
-
-.pmerge-pattern-action--disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
 .pmerge-pattern {
   display: flex;
   flex-direction: column;
@@ -173,54 +144,12 @@
   gap: var(--spacing-xs);
 }
 
+/* Placement and the pattern's monospace; the box is the shared Input, which
+   draws an invalid pattern's border itself. */
 .pmerge-pattern__input {
   flex: 1;
   min-width: 0;
-  padding: 6px var(--spacing-sm);
   font-family: var(--font-mono);
-  font-size: var(--font-size-xs);
-  color: var(--text-primary);
-  background: var(--input-bg);
-  border: 1px solid var(--input-border);
-  border-radius: var(--border-radius-sm);
-}
-
-.pmerge-pattern__input:focus {
-  outline: none;
-  border-color: var(--input-focus-ring);
-  box-shadow: var(--input-focus-shadow);
-}
-
-.pmerge-pattern__input[aria-invalid="true"] {
-  border-color: var(--color-danger);
-}
-
-.pmerge-pattern__suggest {
-  padding: 0 var(--spacing-sm);
-  font-size: var(--font-size-xs);
-  font-weight: 500;
-  color: var(--color-accent);
-  background: none;
-  border: 1px solid var(--border-color);
-  border-radius: var(--border-radius-sm);
-  cursor: pointer;
-  flex-shrink: 0;
-}
-
-.pmerge-pattern__suggest:hover {
-  background: var(--bg-secondary);
-}
-
-.pmerge-pattern__suggest--ai {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  border-color: var(--color-accent);
-}
-
-.pmerge-pattern__suggest--ai:disabled {
-  opacity: 0.5;
-  cursor: default;
 }
 
 .pmerge-preview {
@@ -253,30 +182,10 @@
 }
 
 .pmerge-warnings {
-  list-style: none;
-  margin: 0;
-  padding: 0;
   display: flex;
   flex-direction: column;
   gap: var(--spacing-xs);
-}
-
-.pmerge-warning {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--spacing-xs);
-  padding: var(--spacing-xs) var(--spacing-sm);
-  font-size: var(--font-size-xs);
-  color: var(--text-primary);
-  background: color-mix(in srgb, var(--color-warning) 10%, var(--bg-primary));
-  border: 1px solid color-mix(in srgb, var(--color-warning) 40%, var(--border-color));
-  border-radius: var(--border-radius-sm);
-}
-
-.pmerge-warning svg {
-  flex-shrink: 0;
-  margin-top: 1px;
-  color: var(--color-warning);
+  padding-left: var(--spacing-md);
 }
 
 .pmerge-summary {

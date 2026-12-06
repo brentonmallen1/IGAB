@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Check, Copy, Pencil, RotateCcw } from 'lucide-react'
+import { Button } from '../../ui'
 
 /**
  * The small row of actions under a message: copy it, and for a question put
@@ -39,36 +40,31 @@ export function MessageActions({
 
   return (
     <div className="chat-msg__actions">
-      <button
-        type="button"
-        className="chat-msg__action"
+      <Button
+        variant="ghost"
+        size="sm"
         onClick={() => void copy()}
         aria-label={copied ? 'Copied' : 'Copy'}
       >
-        {copied ? <Check size={12} aria-hidden /> : <Copy size={12} aria-hidden />}
-        <span>{copied ? 'Copied' : 'Copy'}</span>
-      </button>
+        {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
+        {copied ? 'Copied' : 'Copy'}
+      </Button>
       {onEdit && (
-        <button
-          type="button"
-          className="chat-msg__action"
-          onClick={onEdit}
-          aria-label="Edit this question"
-        >
-          <Pencil size={12} aria-hidden />
-          <span>Edit</span>
-        </button>
+        <Button variant="ghost" size="sm" onClick={onEdit} aria-label="Edit this question">
+          <Pencil aria-hidden />
+          Edit
+        </Button>
       )}
       {onAskAgain && (
-        <button
-          type="button"
-          className="chat-msg__action"
+        <Button
+          variant="ghost"
+          size="sm"
           onClick={onAskAgain}
           aria-label="Ask again for a new answer"
         >
-          <RotateCcw size={12} aria-hidden />
-          <span>Ask again</span>
-        </button>
+          <RotateCcw aria-hidden />
+          Ask again
+        </Button>
       )}
     </div>
   )

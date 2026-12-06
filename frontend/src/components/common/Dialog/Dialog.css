@@ -42,6 +42,11 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   scroll-padding-block: 72px;
+  /* Room for the focus ring, which sits 4px outside a control: a scroller
+     clips on both axes, and a full-width field's ring was cut to two bars.
+     The negative margin keeps every field exactly where it was. */
+  padding: 4px;
+  margin: -4px;
 }
 
 .dialog__head {
@@ -55,18 +60,6 @@
   margin: 0;
   font-size: var(--font-size-lg);
   font-weight: var(--font-weight-semibold);
-  color: var(--text-primary);
-}
-
-.dialog__head button {
-  background: none;
-  border: none;
-  color: var(--text-muted);
-  cursor: pointer;
-  display: flex;
-}
-
-.dialog__head button:hover {
   color: var(--text-primary);
 }
 

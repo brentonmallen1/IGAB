@@ -6,16 +6,6 @@
   flex-wrap: wrap;
 }
 
-.wiw__views {
-  display: flex;
-  gap: var(--spacing-xs);
-}
-
-.wiw__views .report-btn:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
-}
-
 .wiw__reading {
   margin: 0;
   font-size: var(--font-size-sm);
@@ -29,27 +19,10 @@
   gap: var(--spacing-xs);
 }
 
-.wiw__crumb {
-  background: none;
-  border: none;
-  color: var(--accent-color);
-  cursor: pointer;
-  font-size: var(--font-size-sm);
-  padding: 2px 4px;
-  border-radius: var(--border-radius);
-}
-
-.wiw__crumb:hover {
-  background: var(--bg-secondary);
-}
-
+/* The group opened now: not a link, the words it would be. */
 .wiw__crumb--here {
+  font-size: var(--font-size-sm);
   color: var(--text-primary);
-  cursor: default;
-}
-
-.wiw__crumb--here:hover {
-  background: none;
 }
 
 .wiw__crumb-sep {

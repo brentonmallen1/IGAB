@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode, type TouchEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
+import { IconButton } from '../../ui'
 import { useHistoryDismissable } from '../../../hooks/useHistoryDismissable'
 import { useFocusTrap } from '../../../hooks/useFocusTrap'
 import { lockBodyScroll, unlockBodyScroll } from '../../../utils/scrollLock'
@@ -237,14 +238,13 @@ function BottomSheetPanel({
               has no back gesture — the only way out was to know the trick. */}
           {(!draggable || title) && (
             <div className="bottom-sheet__bar">
-              <button
-                type="button"
+              <IconButton
                 className="bottom-sheet__close"
+                label={closeLabel}
+                icon={<X />}
+                noTooltip
                 onClick={() => requestClose()}
-                aria-label={closeLabel}
-              >
-                <X size={20} />
-              </button>
+              />
               {title && <div className="bottom-sheet__title">{title}</div>}
             </div>
           )}

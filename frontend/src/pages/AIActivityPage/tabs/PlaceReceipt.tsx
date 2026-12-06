@@ -8,6 +8,7 @@ import { useFormatters } from '../../../hooks/useFormatters'
 import { accountNameMap, accountPicker, openAccounts } from '../../../utils/accountLists'
 import { parseApiDecimal } from '../../../utils/money'
 import './PlaceReceipt.css'
+import { Button } from '../../../components/ui'
 
 /**
  * A receipt scanned — or a transaction described — with no account, waiting
@@ -48,27 +49,27 @@ export function PlaceReceipt({ job, budgetId }: { job: AIJob; budgetId: string }
       <p className="place-receipt__lede">Not in your budget yet — choose where it goes.</p>
       <div className="place-receipt__choices">
         {match ? (
-          <button
-            type="button"
-            className="place-receipt__primary"
-            disabled={place.isPending}
+          <Button
+            size="sm"
+            className="place-receipt__suggest"
+            busy={place.isPending}
             onClick={() =>
               go({ transaction_id: match.id }, names.get(match.account_id) ?? 'that charge')
             }
           >
             Put it on the {formatMoney(parseApiDecimal(match.amount))} charge in{' '}
             {names.get(match.account_id) ?? 'another account'} on {formatDayMonth(match.date)}
-          </button>
+          </Button>
         ) : cardOwner ? (
-          <button
-            type="button"
-            className="place-receipt__primary"
-            disabled={place.isPending}
+          <Button
+            size="sm"
+            className="place-receipt__suggest"
+            busy={place.isPending}
             onClick={() => go({ account_id: cardOwner }, names.get(cardOwner) ?? 'that account')}
           >
             Put it in {names.get(cardOwner) ?? 'the account'}
             {last4 ? ` (card ending ${last4})` : ''}
-          </button>
+          </Button>
         ) : null}
         <span className="place-receipt__picker">
           <Combobox

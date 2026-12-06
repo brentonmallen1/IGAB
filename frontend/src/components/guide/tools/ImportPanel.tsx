@@ -12,6 +12,7 @@ import {
 import { centsToInputString } from '../../../utils/amountExpression'
 import { randomUUID } from '../../../utils/uuid'
 import { seedCentsFromTarget, type DraftItem } from './plannerMath'
+import { Button, Field, Select } from '../../ui'
 
 /**
  * "Pull in budget categories" — picking rows for the plan out of the budget.
@@ -110,17 +111,14 @@ export function ImportPanel(props: {
     loading || empty ? (
       <div className="dialog-actions">
         <div className="dialog-actions__end">
-          <button type="button" className="dialog-btn dialog-btn--secondary" onClick={close}>
-            Close
-          </button>
+          <Button onClick={close}>Close</Button>
         </div>
       </div>
     ) : (
       <div className="dialog-actions planner__import-footer">
-        <label className="dialog-form__field dialog-form__field--inline planner__import-destination">
-          <span>Add under</span>
-          <select
-            aria-label="Which paycheck the rows go under"
+        <Field inline label="Add under" className="planner__import-destination">
+          <Select
+            size="sm"
             value={destination}
             onChange={(e) => setDestination(Number(e.target.value))}
           >
@@ -129,21 +127,19 @@ export function ImportPanel(props: {
                 Paycheck {i + 1}
               </option>
             ))}
-          </select>
-        </label>
+          </Select>
+        </Field>
         {error && picked.length === 0 && (
           <span className="dialog-form__error" role="alert">
             {error}
           </span>
         )}
         <div className="dialog-actions__end">
-          <button type="button" className="dialog-btn dialog-btn--secondary" onClick={close}>
-            Cancel
-          </button>
-          <button type="button" className="dialog-btn dialog-btn--primary" onClick={importPicked}>
+          <Button onClick={close}>Cancel</Button>
+          <Button variant="primary" onClick={importPicked}>
             <Plus size={12} aria-hidden /> Add {picked.length || ''}{' '}
             {picked.length === 1 ? 'category' : 'categories'}
-          </button>
+          </Button>
         </div>
       </div>
     )

@@ -1,0 +1,10 @@
+{
+  "components/guide/wishlist/ProjectForm.tsx": 2,
+  "components/guide/wishlist/WishCard.tsx": 7,
+  "components/guide/wishlist/WishDetailsSheet.tsx": 2,
+  "components/guide/wishlist/WishForm.tsx": 13,
+  "components/guide/wishlist/WishlistPanel.tsx": 16,
+  "components/guide/wishlist/WishlistProjectSection.tsx": 3,
+  "components/guide/wishlist/WishPriceSeen.tsx": 4,
+  "components/guide/wishlist/WishTable.tsx": 8
+}

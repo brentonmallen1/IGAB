@@ -1,4 +1,5 @@
 import './CatchOuts.css'
+import { Button } from '../ui'
 
 /** One thing that catches people out: a title and a sentence or two. */
 export interface CatchOutItem {
@@ -33,14 +34,15 @@ export function CatchOuts<T extends CatchOutItem>({
             <p className="catch-outs__detail">{c.detail}</p>
           </div>
           {action && (
-            <button
-              type="button"
-              className="guide-link-button catch-outs__try"
+            <Button
+              variant="link"
+              size="sm"
+              className="catch-outs__try"
               onClick={() => action.run(c)}
               aria-label={action.describe(c)}
             >
               {action.label}
-            </button>
+            </Button>
           )}
         </li>
       ))}

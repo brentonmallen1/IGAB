@@ -21,6 +21,7 @@ import {
   type McpClientKind,
 } from './mcpConnect'
 import './ApiKeysPanel.css'
+import { Button, CheckboxField, Field, Input, Select, Textarea } from '../../ui'
 
 /**
  * Read-only keys for connecting an assistant.
@@ -58,13 +59,9 @@ export function ApiKeysPanel() {
               and can be revoked on its own without signing you out anywhere.
             </div>
           </div>
-          <button
-            className="settings-btn settings-btn--primary"
-            onClick={() => setCreating(true)}
-            disabled={!budgets?.length}
-          >
+          <Button variant="primary" onClick={() => setCreating(true)} disabled={!budgets?.length}>
             <KeyRound size={14} aria-hidden="true" /> New key
-          </button>
+          </Button>
         </div>
 
         <div className="bkp-files">
@@ -100,8 +97,8 @@ export function ApiKeysPanel() {
                     <td>{key.last_used_at ? formatDateTime(key.last_used_at) : 'Never'}</td>
                     <td className="bkp-table__action">
                       {!key.revoked_at && (
-                        <button
-                          className="settings-btn settings-btn--danger"
+                        <Button
+                          variant="danger"
                           onClick={() =>
                             revoke
                               .mutateAsync(key.id)
@@ -113,7 +110,7 @@ export function ApiKeysPanel() {
                           aria-label={`Revoke ${key.name}`}
                         >
                           <Trash2 size={13} aria-hidden="true" /> Revoke
-                        </button>
+                        </Button>
                       )}
                     </td>
                   </tr>
@@ -174,8 +171,8 @@ function ConnectSection() {
 
         <label className="mcp-connect__field">
           <span className="mcp-connect__label">Client</span>
-          <select
-            className="settings-select"
+          <Select
+            className="settings-control"
             value={kind}
             onChange={(e) => setKind(e.target.value as McpClientKind)}
           >
@@ -184,7 +181,7 @@ function ConnectSection() {
                 {c.label}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
 
         <div className="mcp-connect__field">
@@ -224,10 +221,10 @@ function CopyButton({ text, label }: { text: string; label: string }) {
   }
 
   return (
-    <button className="settings-btn settings-btn--secondary" onClick={copy} aria-label={label}>
+    <Button onClick={copy} aria-label={label}>
       {copied ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}{' '}
       {label}
-    </button>
+    </Button>
   )
 }
 
@@ -266,49 +263,41 @@ function NewKeyDialog({
               through — the dialog standard: a disabled button that will not
               say why is the thing this repo stopped shipping. */}
           {error && <span className="dialog-form__error">{error}</span>}
-          <button className="dialog-btn dialog-btn--secondary" onClick={onClose}>
-            Cancel
-          </button>
-          <button
-            className="dialog-btn dialog-btn--primary"
+          <Button onClick={onClose}>Cancel</Button>
+          <Button
+            busy={create.isPending}
+            variant="primary"
             onClick={() => (ready ? submit() : setError('Give the key a name and pick a budget.'))}
-            disabled={create.isPending}
           >
-            {create.isPending ? 'Creating…' : 'Create key'}
-          </button>
+            Create key
+          </Button>
         </div>
       }
     >
       <div className="dialog-form">
-        <label className="dialog-form__field">
-          <span>Name</span>
-          <input
+        <Field label="Name" hint="Only ever for you — it says which key a row in the list is.">
+          <Input
             autoFocus
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Claude on the laptop"
             maxLength={100}
           />
-          <span className="dialog-form__hint">
-            Only ever for you — it says which key a row in the list is.
-          </span>
-        </label>
+        </Field>
 
         <div className="dialog-form__field">
           <span>Budgets this key may read</span>
           {(budgets ?? []).map((budget) => (
-            <label key={budget.id} className="dialog-form__field--inline">
-              <input
-                type="checkbox"
-                checked={selected.includes(budget.id)}
-                onChange={(e) =>
-                  setSelected((prev) =>
-                    e.target.checked ? [...prev, budget.id] : prev.filter((id) => id !== budget.id)
-                  )
-                }
-              />
-              <span>{budget.name}</span>
-            </label>
+            <CheckboxField
+              key={budget.id}
+              label={budget.name}
+              checked={selected.includes(budget.id)}
+              onCheckedChange={(checked) =>
+                setSelected((prev) =>
+                  checked ? [...prev, budget.id] : prev.filter((id) => id !== budget.id)
+                )
+              }
+            />
           ))}
           <span className="dialog-form__hint">
             The key can read these and nothing else. Naming more than one means the assistant has to
@@ -333,9 +322,9 @@ function IssuedKeyDialog({ issued, onClose }: { issued: ApiKeyCreated; onClose: 
       onClose={onClose}
       footer={
         <div className="dialog-buttons">
-          <button className="dialog-btn dialog-btn--primary" onClick={onClose}>
+          <Button variant="primary" onClick={onClose}>
             Done
-          </button>
+          </Button>
         </div>
       }
     >
@@ -345,41 +334,38 @@ function IssuedKeyDialog({ issued, onClose }: { issued: ApiKeyCreated; onClose: 
           the one time it can be shown. If you lose it, revoke this key and make another.
         </p>
 
-        <label className="dialog-form__field">
-          <span>Key</span>
-          <input readOnly value={issued.key} onFocus={(e) => e.currentTarget.select()} />
-        </label>
+        <Field label="Key">
+          <Input readOnly value={issued.key} onFocus={(e) => e.currentTarget.select()} />
+        </Field>
         <CopyButton text={issued.key} label="Copy key" />
 
-        <label className="dialog-form__field">
-          <span>Client</span>
-          <select
-            className="settings-select"
-            value={kind}
-            onChange={(e) => setKind(e.target.value as McpClientKind)}
-          >
+        <Field label="Client">
+          <Select value={kind} onChange={(e) => setKind(e.target.value as McpClientKind)}>
             {MCP_CLIENTS.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.label}
               </option>
             ))}
-          </select>
-        </label>
+          </Select>
+        </Field>
 
-        <label className="dialog-form__field">
-          <span>{client.fieldLabel}</span>
-          <textarea
+        <Field
+          label={client.fieldLabel}
+          hint={
+            <>
+              Any MCP client works — it is an ordinary bearer token. Point yours at{' '}
+              <code>{mcpEndpoint(origin)}</code> with this key in an Authorization header. The same
+              instructions are in Settings afterwards; this key is not.
+            </>
+          }
+        >
+          <Textarea
             readOnly
             rows={snippet.split('\n').length + 1}
             value={snippet}
             onFocus={(e) => e.currentTarget.select()}
           />
-          <span className="dialog-form__hint">
-            Any MCP client works — it is an ordinary bearer token. Point yours at{' '}
-            <code>{mcpEndpoint(origin)}</code> with this key in an Authorization header. The same
-            instructions are in Settings afterwards; this key is not.
-          </span>
-        </label>
+        </Field>
         <CopyButton text={snippet} label={client.copyLabel} />
       </div>
     </Dialog>

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useAccounts, useUpdateAccount } from '../../api/accounts'
 import { apiErrorMessage } from '../../api/client'
-import { refetchLabel, useRefetchAccountWindow } from '../../hooks/useRefetchAccountWindow'
+import { REFETCH_LABEL, useRefetchAccountWindow } from '../../hooks/useRefetchAccountWindow'
 import {
   connectionLabel,
   useLinkSimpleFINAccount,
@@ -30,6 +30,7 @@ import { CardEndingsSection } from './CardEndingsSection'
 import { confirmAsync } from '../../stores/confirmStore'
 import { closeAccountMessage } from './closeAccountMessage'
 import { BUDGET_START_NOTE } from './budgetStartNote'
+import { Button, CheckboxField, Field, Input, Select } from '../ui'
 
 interface Props {
   accountId: string
@@ -56,7 +57,7 @@ export function AccountSettingsModal({ accountId, onClose }: Props) {
 
   const [showLinkPicker, setShowLinkPicker] = useState(false)
   // Fetched from the moment the modal opens, not when the picker does: the
-  // list is a live round trip to the SimpleFIN bridge, and a native <select>
+  // list is a live round trip to the SimpleFIN bridge, and a native select
   // whose options arrive while it is open closes itself — the picker used to
   // open empty, snap shut, and only show accounts on the second try.
   const {
@@ -199,38 +200,34 @@ export function AccountSettingsModal({ accountId, onClose }: Props) {
         historyKey="account-settings"
         footer={
           <div className="dialog-actions">
-            <button
-              type="button"
-              className="dialog-btn dialog-btn--danger"
+            <Button
+              variant="danger"
               onClick={handleToggleClosed}
               disabled={updateAccount.isPending}
             >
               {account.is_closed ? 'Reopen Account' : 'Close Account'}
-            </button>
+            </Button>
             {(saveError || closeError) && (
               <span className="dialog-form__error">{saveError ?? closeError}</span>
             )}
             <div className="dialog-actions__end">
-              <button type="button" className="dialog-btn dialog-btn--secondary" onClick={onClose}>
-                Cancel
-              </button>
-              <button
+              <Button onClick={onClose}>Cancel</Button>
+              <Button
+                busy={updateAccount.isPending}
                 type="submit"
                 form="acct-settings-form"
-                className="dialog-btn dialog-btn--primary"
-                disabled={updateAccount.isPending}
+                variant="primary"
               >
-                {updateAccount.isPending ? 'Saving…' : 'Save'}
-              </button>
+                Save
+              </Button>
             </div>
           </div>
         }
       >
         <form id="acct-settings-form" className="dialog-form" onSubmit={handleSave}>
-          <label className="dialog-form__field">
-            <span>Name</span>
-            <input ref={nameRef} value={name} onChange={(e) => setName(e.target.value)} />
-          </label>
+          <Field label="Name">
+            <Input ref={nameRef} value={name} onChange={(e) => setName(e.target.value)} />
+          </Field>
           <AccountTypeField
             value={accountType}
             options={typeOptions}
@@ -244,14 +241,11 @@ export function AccountSettingsModal({ accountId, onClose }: Props) {
             }}
             onHelp={() => setShowTypeInfo(true)}
           />
-          <label className="dialog-form__field dialog-form__field--inline">
-            <input
-              type="checkbox"
-              checked={onBudget}
-              onChange={(e) => setOnBudget(e.target.checked)}
-            />
-            <span>On budget</span>
-          </label>
+          <CheckboxField
+            label="On budget"
+            checked={onBudget}
+            onCheckedChange={(checked) => setOnBudget(checked)}
+          />
           <CountsAsSavingsField
             onBudget={onBudget}
             classification={classification}
@@ -265,14 +259,13 @@ export function AccountSettingsModal({ accountId, onClose }: Props) {
             checked={countsTowardEmergencyFund}
             onChange={setCountsTowardEmergencyFund}
           />
-          <label className="dialog-form__field">
-            <span>Note</span>
-            <input
+          <Field label="Note">
+            <Input
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder="Optional note…"
             />
-          </label>
+          </Field>
           <AccountNumbersSection
             account={account}
             onSave={(patch) => updateAccount.mutateAsync({ id: accountId, ...patch })}
@@ -282,21 +275,21 @@ export function AccountSettingsModal({ accountId, onClose }: Props) {
               and now everything is red". That spending predates the
               budget: it is opening debt, not overspending to cover. The
               hint sits outside the label so it is not part of the name. */}
-          <div className="dialog-form__field">
-            <label htmlFor="acct-budget-start">Budget starts</label>
-            <input
-              id="acct-budget-start"
+          <Field
+            label="Budget starts"
+            hint={
+              budgetStart
+                ? BUDGET_START_NOTE
+                : 'Leave empty to treat this account’s whole history as part of your budget. ' +
+                  'Set a date when an account arrives with history from before you tracked it.'
+            }
+          >
+            <Input
               type="date"
               value={budgetStart}
               onChange={(e) => setBudgetStart(e.target.value)}
             />
-            <p className="dialog-form__hint">
-              {budgetStart
-                ? BUDGET_START_NOTE
-                : 'Leave empty to treat this account’s whole history as part of your budget. ' +
-                  'Set a date when an account arrives with history from before you tracked it.'}
-            </p>
-          </div>
+          </Field>
 
           {/* SimpleFIN section */}
           {connections.length > 0 && (
@@ -317,18 +310,14 @@ export function AccountSettingsModal({ accountId, onClose }: Props) {
                         {orphan.suggested_feed_id && orphanConnectionId && (
                           <>
                             {' '}
-                            <button
-                              type="button"
-                              className="dialog-btn dialog-btn--secondary"
-                              disabled={link.isPending}
+                            <Button
+                              busy={link.isPending}
                               onClick={() =>
                                 handleLink(orphan.suggested_feed_id as string, orphanConnectionId)
                               }
                             >
-                              {link.isPending
-                                ? 'Relinking…'
-                                : `Relink to ${orphan.suggested_feed_name ?? orphan.suggested_feed_id}`}
-                            </button>
+                              {`Relink to ${orphan.suggested_feed_name ?? orphan.suggested_feed_id}`}
+                            </Button>
                           </>
                         )}
                       </div>
@@ -341,40 +330,36 @@ export function AccountSettingsModal({ accountId, onClose }: Props) {
                   <div className="acct-modal__sf-meta">
                     {formatSyncAge(account.last_simplefin_sync_at ?? null)}
                   </div>
-                  <label className="dialog-form__field dialog-form__field--inline">
-                    <input
-                      type="checkbox"
-                      checked={account.simplefin_sync_enabled ?? true}
-                      onChange={(e) => updateSyncSettings.mutate(e.target.checked)}
-                    />
-                    <span>Sync enabled</span>
-                  </label>
+                  <CheckboxField
+                    label="Sync enabled"
+                    checked={account.simplefin_sync_enabled ?? true}
+                    onCheckedChange={(checked) => updateSyncSettings.mutate(checked)}
+                  />
                   {/* The recovery after a gap. A sync only asks the bank for
                       the days since it last served this account; after the
                       bank re-linked, or when the balance here is off from
                       the bank's, the missing days are behind that. Safe any
                       time: rows already here re-stamp or skip, and only
                       what is missing imports. */}
-                  <button
-                    type="button"
-                    className="dialog-btn dialog-btn--secondary acct-modal__start"
+                  <Button
+                    className="acct-modal__start"
                     onClick={refetch.run}
-                    disabled={refetch.isPending}
+                    busy={refetch.isPending}
                   >
-                    {refetchLabel(refetch.isPending)}
-                  </button>
+                    {REFETCH_LABEL}
+                  </Button>
                   <p className="dialog-form__hint">
                     For after your bank re-linked this account, or when the balance here is off from
                     what the bank reports. Nothing already here is duplicated.
                   </p>
-                  <button
-                    type="button"
-                    className="dialog-btn dialog-btn--danger acct-modal__start"
+                  <Button
+                    variant="danger"
+                    className="acct-modal__start"
                     onClick={handleUnlink}
                     disabled={unlink.isPending}
                   >
                     Disconnect
-                  </button>
+                  </Button>
                 </div>
               ) : (
                 <div className="acct-modal__sf-unlinked">
@@ -385,17 +370,13 @@ export function AccountSettingsModal({ accountId, onClose }: Props) {
                       an account to it.
                     </p>
                   ) : !showLinkPicker ? (
-                    <button
-                      type="button"
-                      className="dialog-btn dialog-btn--secondary acct-modal__start"
-                      onClick={() => setShowLinkPicker(true)}
-                    >
+                    <Button className="acct-modal__start" onClick={() => setShowLinkPicker(true)}>
                       Link account…
-                    </button>
+                    </Button>
                   ) : (
                     <div className="acct-modal__sf-picker">
                       {manageable.length > 1 && (
-                        <select
+                        <Select
                           aria-label="Bank connection"
                           value={linkConnectionId ?? ''}
                           disabled={link.isPending}
@@ -406,9 +387,9 @@ export function AccountSettingsModal({ accountId, onClose }: Props) {
                               {connectionLabel(connections.indexOf(c))}
                             </option>
                           ))}
-                        </select>
+                        </Select>
                       )}
-                      <select
+                      <Select
                         key={linkConnectionId ?? ''}
                         aria-label="Bank account"
                         defaultValue=""
@@ -431,17 +412,15 @@ export function AccountSettingsModal({ accountId, onClose }: Props) {
                             {ra.name ?? ra.id}
                           </option>
                         ))}
-                      </select>
-                      <button
-                        type="button"
-                        className="dialog-btn dialog-btn--secondary"
+                      </Select>
+                      <Button
                         onClick={() => {
                           setShowLinkPicker(false)
                           setLinkError(null)
                         }}
                       >
                         Cancel
-                      </button>
+                      </Button>
                       {(linkError || remoteError) && (
                         <span className="dialog-form__error acct-modal__sf-error">
                           {linkError ??

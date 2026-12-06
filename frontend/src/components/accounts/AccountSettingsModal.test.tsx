@@ -100,7 +100,7 @@ beforeEach(async () => {
 describe('AccountSettingsModal counts-as-savings toggle', () => {
   it('shows an Other Asset its stored choice', () => {
     render(<AccountSettingsModal accountId="car" onClose={vi.fn()} />)
-    expect(toggle()?.checked).toBe(false)
+    expect(toggle()).not.toBeChecked()
   })
 
   it('saves an Other Asset re-marked as savings', async () => {
@@ -136,7 +136,7 @@ describe('AccountSettingsModal emergency-fund mark', () => {
 
   it('shows the stored mark and saves it', async () => {
     render(<AccountSettingsModal accountId="reserve" onClose={vi.fn()} />)
-    expect(mark().checked).toBe(true)
+    expect(mark()).toBeChecked()
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(updateMutate).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'reserve', counts_toward_emergency_fund: true })

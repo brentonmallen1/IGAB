@@ -23,24 +23,6 @@
   gap: var(--spacing-sm);
 }
 
-.header__month-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: var(--border-radius-sm);
-  color: var(--text-secondary);
-  transition:
-    background-color var(--transition-fast),
-    color var(--transition-fast);
-}
-
-.header__month-btn:hover {
-  background-color: var(--bg-hover);
-  color: var(--text-primary);
-}
-
 .header__month-label {
   font-size: var(--font-size-md);
   font-weight: 600;
@@ -49,36 +31,22 @@
   text-align: center;
 }
 
-.header__today-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  border-radius: var(--border-radius-sm);
-  color: var(--color-accent);
-  transition:
-    background-color var(--transition-fast),
-    color var(--transition-fast);
-}
-
-.header__today-btn:hover {
-  background-color: var(--bg-hover);
-  color: var(--text-primary);
-}
-
 .header__palette-wrap {
   flex: 1;
   display: flex;
   justify-content: center;
   min-width: 0;
+  padding: 0 var(--spacing-md);
 }
 
+/* Shrinks with the window: a 260px floor ran it over undo and redo in a
+   half-width window. The label ellipsises first. */
 .header__palette-btn {
   display: inline-flex;
   align-items: center;
   gap: var(--spacing-sm);
-  min-width: 260px;
+  width: 100%;
+  min-width: 0;
   max-width: 380px;
   padding: 5px 10px;
   background-color: var(--bg-tertiary);
@@ -106,38 +74,6 @@
 
 .header__theme-picker {
   position: relative;
-}
-
-/* One rule for every square icon button in the header. It was written three
-   times — theme, privacy, mode — and undo/redo would have made five copies of
-   the same 32px box before the two of them were even wired up. */
-.header__icon-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: var(--border-radius-sm);
-  color: var(--text-secondary);
-  transition:
-    background-color var(--transition-fast),
-    color var(--transition-fast);
-}
-
-.header__icon-btn:hover:not(:disabled) {
-  background-color: var(--bg-hover);
-  color: var(--text-primary);
-}
-
-/* On, and saying so — privacy mode today */
-.header__icon-btn--active {
-  color: var(--color-accent);
-}
-
-/* Nothing to do: a single-look palette has no other mode to switch to */
-.header__icon-btn:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
 }
 
 /* Undo sits beside redo with no gap between them: one control, two
@@ -204,6 +140,7 @@
   .header__palette-wrap {
     flex: 0 0 auto;
     margin-left: auto;
+    padding: 0;
   }
 
   .header__month-nav,
@@ -243,22 +180,6 @@
   .header__palette-text,
   .header__palette-btn .kbd {
     display: none;
-  }
-
-  /* Increase touch targets for navigation buttons */
-  .header__month-btn {
-    width: 44px;
-    height: 44px;
-  }
-
-  .header__today-btn {
-    width: 44px;
-    height: 44px;
-  }
-
-  .header__icon-btn {
-    width: 44px;
-    height: 44px;
   }
 
   /* Let the month label shrink so 320px screens don't crowd the nav buttons */

@@ -27,6 +27,7 @@ import { ReportInfoButton, ReportScopeNote } from '../ReportInfoButton'
 import { ReportExportButton } from '../ReportExportButton/ReportExportButton'
 import { ReportRangeSelect } from './rangeSelect'
 import { ReportHeader } from '../ReportHeader'
+import { Checkbox } from '../../ui'
 
 interface Props {
   budgetId: string
@@ -102,11 +103,7 @@ export function VolatilityReport({ budgetId }: Props) {
         </p>
         <div className="flex-row ms-auto">
           <label className="report-toggle">
-            <input
-              type="checkbox"
-              checked={amortize}
-              onChange={(e) => setAmortize(e.target.checked)}
-            />
+            <Checkbox checked={amortize} onCheckedChange={(c) => setAmortize(c === true)} />
             <span title="A bill paid twice a year has a steady cost and lumpy timing. Spreading each charge forward over the months until the next one separates that from a category whose cost genuinely swings.">
               Amortize lumpy charges
             </span>

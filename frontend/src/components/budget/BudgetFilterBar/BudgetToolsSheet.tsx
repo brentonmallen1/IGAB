@@ -2,7 +2,7 @@ import { ChevronRight, Funnel, Layers } from 'lucide-react'
 import { useFormatters } from '../../../hooks/useFormatters'
 import { BUDGET_ROW_MODES, type QuickFilter } from '../../../stores/uiStore'
 import { BottomSheet } from '../../common/BottomSheet/BottomSheet'
-import { SelectChip, type SelectChipGroup } from '../../common/SelectChip/SelectChip'
+import { Button, SegmentedControl, SelectChip, type SelectChipGroup } from '../../ui'
 import type { StatusButton } from '../budgetFilterMenu'
 import './BudgetToolsSheet.css'
 
@@ -78,8 +78,11 @@ export function BudgetToolsSheet({
       <div className="budget-tools">
         <section className="budget-tools__section" aria-label="Show">
           <h3 className="budget-tools__heading">Show</h3>
+          {/* The Show list is the sheet's picker: one row per choice, the
+              chosen one marked. Options in a list, not a row of controls. */}
           <button
             type="button"
+            data-raw-control="option"
             className={`budget-tools__row ${showingAll ? 'active' : ''}`}
             aria-pressed={showingAll}
             onClick={() => onStatus(null)}
@@ -91,6 +94,7 @@ export function BudgetToolsSheet({
             <button
               key={s.filter}
               type="button"
+              data-raw-control="option"
               className={`budget-tools__row budget-tools__row--${s.variant} ${s.active ? 'active' : ''}`}
               aria-pressed={s.active}
               disabled={s.disabled}
@@ -111,7 +115,7 @@ export function BudgetToolsSheet({
             <div className="budget-tools__select">
               <span>Views</span>
               <SelectChip
-                className="budget-tools__picker"
+                fill
                 value={viewId ?? ''}
                 onChange={(v) => onView(v || null)}
                 groups={[
@@ -127,7 +131,7 @@ export function BudgetToolsSheet({
             <div className="budget-tools__select">
               <span>Filters</span>
               <SelectChip
-                className="budget-tools__picker"
+                fill
                 value={filterValue}
                 onChange={onFilter}
                 groups={filterGroups}
@@ -139,43 +143,54 @@ export function BudgetToolsSheet({
               />
             </div>
           </div>
-          <div className="budget-tools__density" role="group" aria-label="Row density">
-            {BUDGET_ROW_MODES.map((mode) => (
-              <button
-                key={mode.value}
-                type="button"
-                className={rowMode === mode.value ? 'active' : ''}
-                aria-pressed={rowMode === mode.value}
-                onClick={() => onRowMode(mode.value)}
-              >
-                {mode.label}
-              </button>
-            ))}
-          </div>
+          <SegmentedControl
+            label="Row density"
+            className="budget-tools__density"
+            fill
+            value={rowMode}
+            onValueChange={onRowMode}
+            options={BUDGET_ROW_MODES.map((mode) => ({
+              value: mode.value,
+              label: mode.label,
+              title: mode.hint,
+            }))}
+          />
           <div className="budget-tools__manage">
-            <button type="button" onClick={() => onManage('new')}>
+            <Button variant="ghost" size="sm" onClick={() => onManage('new')}>
               New filter
-            </button>
-            <button type="button" onClick={() => onManage('manage')}>
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => onManage('manage')}>
               Manage filters
-            </button>
-            <button type="button" onClick={() => onManage('new-view')}>
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => onManage('new-view')}>
               New view
-            </button>
-            <button type="button" onClick={() => onManage('manage-views')}>
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => onManage('manage-views')}>
               Manage views
-            </button>
+            </Button>
           </div>
         </section>
 
         <section className="budget-tools__section" aria-label="This month">
           <h3 className="budget-tools__heading">This month</h3>
-          <button type="button" className="budget-tools__link" onClick={onMoneyMoved}>
+          {/* Rows that open what they name (label, chevron): the phone's list
+              row, like the quick-add's. */}
+          <button
+            type="button"
+            data-raw-control="row"
+            className="budget-tools__link"
+            onClick={onMoneyMoved}
+          >
             <span>Money moved this month</span>
             <ChevronRight size={16} aria-hidden="true" />
           </button>
           {lastMonthTotal !== null && (
-            <button type="button" className="budget-tools__link" onClick={onLastMonth}>
+            <button
+              type="button"
+              data-raw-control="row"
+              className="budget-tools__link"
+              onClick={onLastMonth}
+            >
               <span>Overspent last month</span>
               <span className="budget-tools__link-figure tabular">
                 {formatMoney(-lastMonthTotal)}

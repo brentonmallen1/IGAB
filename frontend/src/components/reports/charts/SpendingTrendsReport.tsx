@@ -29,6 +29,7 @@ import { ReportNotes, IncludeSavingsToggle } from '../ReportNotes'
 import { reportMonthLabel } from '../../../utils/reportMonths'
 import { averagedOver } from './averagedOver'
 import { ReportHeader } from '../ReportHeader'
+import { SegmentedControl } from '../../ui'
 
 interface Props {
   budgetId: string
@@ -112,20 +113,16 @@ export function SpendingTrendsReport({ budgetId }: Props) {
           <SpendingClassNote />
         </ReportInfoButton>
         <div className="flex-row">
-          <button
-            type="button"
-            className={`report-btn ${chart === 'stacked' ? 'report-btn--active' : ''}`}
-            onClick={() => setChart('stacked')}
-          >
-            Bars
-          </button>
-          <button
-            type="button"
-            className={`report-btn ${chart === 'lines' ? 'report-btn--active' : ''}`}
-            onClick={() => setChart('lines')}
-          >
-            Lines
-          </button>
+          <SegmentedControl
+            label="Chart"
+            size="sm"
+            value={chart}
+            onValueChange={setChart}
+            options={[
+              { value: 'stacked', label: 'Bars' },
+              { value: 'lines', label: 'Lines' },
+            ]}
+          />
           <IncludeSavingsToggle checked={includeSavings} onChange={setIncludeSavings} />
         </div>
         <div style={{ marginLeft: 'auto' }}>

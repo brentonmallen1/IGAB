@@ -54,13 +54,13 @@ describe('GuidePage', () => {
   it('offers the Checkup tab while reviews are on', () => {
     prefs({ personalization: true, checkup: true })
     renderPage()
-    expect(screen.getByRole('button', { name: 'Checkup' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Checkup' })).toBeInTheDocument()
   })
 
   it('hides the Checkup tab when reviews are off', () => {
     prefs({ personalization: true, checkup: false })
     renderPage()
-    expect(screen.queryByRole('button', { name: 'Checkup' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: 'Checkup' })).not.toBeInTheDocument()
   })
 
   it('a roadmap link opens the Tools tab on the named calculator', () => {
@@ -81,7 +81,7 @@ describe('GuidePage', () => {
   it('offers How money counts, and its deep link opens it', () => {
     prefs({ personalization: true, checkup: true })
     renderPage('/guide?tab=money')
-    expect(screen.getByRole('button', { name: 'How money counts' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'How money counts' })).toBeInTheDocument()
     expect(useGuideStore.getState().activeTab).toBe('money')
     expect(screen.getByRole('heading', { name: 'How money counts', level: 2 })).toBeInTheDocument()
   })
@@ -89,7 +89,7 @@ describe('GuidePage', () => {
   it('offers Setting money aside after How money counts, and its deep link opens it', () => {
     prefs({ personalization: true, checkup: true })
     renderPage('/guide?tab=aside')
-    const tabs = screen.getAllByRole('button').map((b) => b.textContent)
+    const tabs = screen.getAllByRole('tab').map((b) => b.textContent)
     expect(tabs.indexOf('Setting money aside')).toBe(tabs.indexOf('How money counts') + 1)
     expect(useGuideStore.getState().activeTab).toBe('aside')
     expect(
@@ -110,7 +110,7 @@ describe('GuidePage', () => {
   it('offers no Wishlist tab — the wishlist has a page of its own now', () => {
     prefs({ personalization: true, checkup: true })
     renderPage()
-    expect(screen.queryByRole('button', { name: 'Wishlist' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: 'Wishlist' })).not.toBeInTheDocument()
   })
 
   it("walks the wishlist's old tab address over to its page", () => {

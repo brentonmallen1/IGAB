@@ -29,7 +29,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useFormatters } from '../../hooks/useFormatters'
 import { confirmAsync } from '../../stores/confirmStore'
 import toast from 'react-hot-toast'
-import { PageHeader } from '../../components/common/PageHeader/PageHeader'
+import { Button, IconButton, PageHeader } from '../../components/ui'
 import { groupChanges, redoHeadId, summarizeBatch } from './groupChanges'
 import { useUndoRedo } from '../../hooks/useUndoRedo'
 import { actionTypeLabel, entityTypeLabel } from './changeLabels'
@@ -148,106 +148,108 @@ export function ActivityPage() {
   }
 
   return (
-    <div className="activity-page page-fill">
+    <>
       <PageHeader
         title="Activity"
-        meta={<span className="activity-page__count">{total} changes</span>}
+        meta={
+          <span className="activity-page__count">
+            {total} {total === 1 ? 'change' : 'changes'}
+          </span>
+        }
       />
+      <div className="activity-page page-fill">
+        {isLoading && <p className="activity-page__loading">Loading…</p>}
+        {error && <p className="activity-page__error">Could not load activity.</p>}
 
-      {isLoading && <p className="activity-page__loading">Loading…</p>}
-      {error && <p className="activity-page__error">Could not load activity.</p>}
+        {!isLoading && changes.length === 0 && (
+          <p className="activity-page__empty">No changes recorded yet.</p>
+        )}
 
-      {!isLoading && changes.length === 0 && (
-        <p className="activity-page__empty">No changes recorded yet.</p>
-      )}
-
-      <div className="activity-list surface scroll-fill">
-        {grouped.map((group, i) => {
-          const isBatch = group.changes.length > 1 && group.batchId !== null
-          const isOpen = group.batchId !== null && expanded.has(group.batchId)
-          return (
-            <Fragment key={group.batchId ?? `single-${i}`}>
-              <div
-                className={`activity-group ${
-                  hoveredLine !== null && i <= hoveredLine ? 'activity-group--reverting' : ''
-                }`}
-              >
-                {isBatch && (
-                  <BatchHeader
-                    group={group}
-                    isOpen={isOpen}
-                    formatDateTime={formatDateTime}
-                    onToggle={() => toggleExpanded(group.batchId!)}
-                    onUndo={() => handleUndoBatch(group.batchId!, summarizeBatch(group.changes))}
-                    isUndoing={undoBatch.isPending}
-                    showRedo={group.changes.some((c) => c.id === redoHead)}
-                    onRedo={redo}
-                  />
-                )}
-                {(!isBatch || isOpen) &&
-                  group.changes.map((change) => (
-                    <ChangeCard
-                      key={change.id}
-                      change={change}
-                      names={names}
+        <div className="activity-list surface scroll-fill">
+          {grouped.map((group, i) => {
+            const isBatch = group.changes.length > 1 && group.batchId !== null
+            const isOpen = group.batchId !== null && expanded.has(group.batchId)
+            return (
+              <Fragment key={group.batchId ?? `single-${i}`}>
+                <div
+                  className={`activity-group ${
+                    hoveredLine !== null && i <= hoveredLine ? 'activity-group--reverting' : ''
+                  }`}
+                >
+                  {isBatch && (
+                    <BatchHeader
+                      group={group}
+                      isOpen={isOpen}
                       formatDateTime={formatDateTime}
-                      onUndo={() => handleUndo(change.id)}
-                      isUndoing={undoChange.isPending}
-                      showRedo={!isBatch && change.id === redoHead}
+                      onToggle={() => toggleExpanded(group.batchId!)}
+                      onUndo={() => handleUndoBatch(group.batchId!, summarizeBatch(group.changes))}
+                      isUndoing={undoBatch.isPending}
+                      showRedo={group.changes.some((c) => c.id === redoHead)}
                       onRedo={redo}
                     />
-                  ))}
-              </div>
-              {/* The revert point rests BETWEEN two entries, so there is
+                  )}
+                  {(!isBatch || isOpen) &&
+                    group.changes.map((change) => (
+                      <ChangeCard
+                        key={change.id}
+                        change={change}
+                        names={names}
+                        formatDateTime={formatDateTime}
+                        onUndo={() => handleUndo(change.id)}
+                        isUndoing={undoChange.isPending}
+                        showRedo={!isBatch && change.id === redoHead}
+                        onRedo={redo}
+                      />
+                    ))}
+                </div>
+                {/* The revert point rests BETWEEN two entries, so there is
                   never a question of whether the one you clicked is included:
                   everything above the line goes, everything below stays. */}
-              {i < grouped.length - 1 && (
-                <button
-                  type="button"
-                  className="activity-revert-line"
-                  onMouseEnter={() => setHoveredLine(i)}
-                  onMouseLeave={() => setHoveredLine(null)}
-                  onFocus={() => setHoveredLine(i)}
-                  onBlur={() => setHoveredLine(null)}
-                  onClick={() => handleRevertTo(i)}
-                  disabled={undoNewer.isPending}
-                  title="Undo everything above this line"
-                >
-                  <span className="activity-revert-line__rule" />
-                  <span className="activity-revert-line__label">
-                    <History size={12} />
-                    Revert to here
-                  </span>
-                  <span className="activity-revert-line__rule" />
-                </button>
-              )}
-            </Fragment>
-          )
-        })}
-      </div>
-
-      {(offset > 0 || hasMore) && (
-        <div className="activity-page__pagination">
-          <button
-            className="activity-page__page-btn"
-            disabled={offset === 0}
-            onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
-          >
-            ← Newer
-          </button>
-          <span className="activity-page__page-info">
-            {offset + 1}–{Math.min(offset + changes.length, total)} of {total}
-          </span>
-          <button
-            className="activity-page__page-btn"
-            disabled={!hasMore}
-            onClick={() => setOffset(offset + PAGE_SIZE)}
-          >
-            Older →
-          </button>
+                {i < grouped.length - 1 && (
+                  <Button
+                    variant="remove"
+                    size="sm"
+                    className="activity-revert-line"
+                    onMouseEnter={() => setHoveredLine(i)}
+                    onMouseLeave={() => setHoveredLine(null)}
+                    onFocus={() => setHoveredLine(i)}
+                    onBlur={() => setHoveredLine(null)}
+                    onClick={() => handleRevertTo(i)}
+                    disabled={undoNewer.isPending}
+                    title="Undo everything above this line"
+                  >
+                    <span className="activity-revert-line__rule" />
+                    <span className="activity-revert-line__label">
+                      <History size={12} />
+                      Revert to here
+                    </span>
+                    <span className="activity-revert-line__rule" />
+                  </Button>
+                )}
+              </Fragment>
+            )
+          })}
         </div>
-      )}
-    </div>
+
+        {(offset > 0 || hasMore) && (
+          <div className="activity-page__pagination">
+            <Button
+              size="sm"
+              disabled={offset === 0}
+              onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
+            >
+              ← Newer
+            </Button>
+            <span className="activity-page__page-info">
+              {offset + 1}–{Math.min(offset + changes.length, total)} of {total}
+            </span>
+            <Button size="sm" disabled={!hasMore} onClick={() => setOffset(offset + PAGE_SIZE)}>
+              Older →
+            </Button>
+          </div>
+        )}
+      </div>
+    </>
   )
 }
 
@@ -286,9 +288,11 @@ function BatchHeader({
 
   return (
     <div className={`batch-header ${allUndone ? 'batch-header--undone' : ''}`}>
+      {/* The batch's own line, folding open the changes it holds. */}
       <button
         type="button"
         className="batch-header__toggle"
+        data-raw-control="row"
         onClick={onToggle}
         aria-expanded={isOpen}
       >
@@ -305,26 +309,17 @@ function BatchHeader({
         <>
           <span className="batch-header__badge">Undone</span>
           {showRedo && (
-            <button
-              type="button"
-              className="change-card__undo"
-              onClick={onRedo}
-              title="Redo this whole batch"
-            >
-              <Redo2 size={14} />
-            </button>
+            <IconButton size="sm" onClick={onRedo} label="Redo this whole batch" icon={<Redo2 />} />
           )}
         </>
       ) : (
-        <button
-          type="button"
-          className="change-card__undo"
+        <IconButton
+          size="sm"
           onClick={onUndo}
           disabled={isUndoing}
-          title="Undo this whole batch"
-        >
-          <Undo2 size={14} />
-        </button>
+          label="Undo this whole batch"
+          icon={<Undo2 />}
+        />
       )}
     </div>
   )
@@ -364,9 +359,11 @@ function ChangeCard({
     <div className={`change-card ${isUndone ? 'change-card--undone' : ''}`}>
       <div className="change-card__icon">{icon}</div>
       <div className="change-card__content">
+        {/* The entry itself, opening its before → after detail. */}
         <button
           type="button"
           className="change-card__reveal"
+          data-raw-control="row"
           onClick={() => setOpen((o) => !o)}
           disabled={rows.length === 0}
           aria-expanded={open}
@@ -411,19 +408,16 @@ function ChangeCard({
         {isUndone && <div className="change-card__undone-badge">Undone</div>}
       </div>
       {!isUndone && (
-        <button
-          className="change-card__undo"
+        <IconButton
+          size="sm"
           onClick={onUndo}
           disabled={isUndoing}
-          title="Undo this change"
-        >
-          <Undo2 size={14} />
-        </button>
+          label="Undo this change"
+          icon={<Undo2 />}
+        />
       )}
       {isUndone && showRedo && (
-        <button className="change-card__undo" onClick={onRedo} title="Redo this change">
-          <Redo2 size={14} />
-        </button>
+        <IconButton size="sm" onClick={onRedo} label="Redo this change" icon={<Redo2 />} />
       )}
     </div>
   )

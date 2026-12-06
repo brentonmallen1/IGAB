@@ -102,6 +102,7 @@
   /* Dark sidebar, like the app's other light themes — borrowed from the Moon
      surface so it still reads as Rosé Pine */
   --sidebar-bg: #2a273f;
+  --sidebar-accent: #c4a7e7;
   --header-bg: #fffaf3;
 
   /* Sidebar text — validated for contrast against --sidebar-bg: #2a273f */
@@ -178,6 +179,7 @@
   /* Dark sidebar, like the app's other light themes — the Moon surface keeps
      the family link to the paired dark variant */
   --sidebar-bg: #2a273f;
+  --sidebar-accent: #c8abec;
   --header-bg: #f9f7fc;
 
   /* Sidebar text — validated for contrast against --sidebar-bg: #2a273f */

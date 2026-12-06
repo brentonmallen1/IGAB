@@ -2,6 +2,7 @@ import { useId } from 'react'
 import type { FundAccountCandidate } from '../../api/emergencyFund'
 import { useFormatters } from '../../hooks/useFormatters'
 import { turnsOnSavings } from './pickerChoice'
+import { Checkbox } from '../ui'
 
 /** The picker's Accounts section: every off-budget account the fund may count. */
 export function PickerAccounts({
@@ -34,12 +35,11 @@ export function PickerAccounts({
             const id = `${base}-${c.id}`
             return (
               <li key={c.id} className="ef-picker__account">
-                <label className="dialog-form__field dialog-form__field--inline" htmlFor={id}>
-                  <input
+                <label className="ef-picker__account-row" htmlFor={id}>
+                  <Checkbox
                     id={id}
-                    type="checkbox"
                     checked={checked.has(c.id)}
-                    onChange={() => onToggle(c.id)}
+                    onCheckedChange={() => onToggle(c.id)}
                     aria-describedby={alsoSavings.has(c.id) ? `${id}-also` : undefined}
                   />
                   <span className="ef-picker__account-name">{c.name}</span>
@@ -48,7 +48,7 @@ export function PickerAccounts({
                   </span>
                 </label>
                 {alsoSavings.has(c.id) && (
-                  <p id={`${id}-also`} className="dialog-form__hint ef-picker__also">
+                  <p id={`${id}-also`} className="ef-picker__also">
                     Also turns on Counts as savings
                   </p>
                 )}

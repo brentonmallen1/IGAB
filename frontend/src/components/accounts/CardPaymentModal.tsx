@@ -14,6 +14,7 @@ import { AmountInput } from '../common/AmountInput/AmountInput'
 import { Dialog } from '../common/Dialog/Dialog'
 import './CardPaymentModal.css'
 import { cardCoverage } from '../../utils/cardCoverage'
+import { Button, Field, Select } from '../ui'
 
 interface Props {
   budgetId: string
@@ -167,68 +168,58 @@ export function CardPaymentModal({ budgetId, accountId, onClose }: Props) {
         <div className="dialog-actions">
           {error && <span className="dialog-form__error">{error}</span>}
           <div className="dialog-actions__end">
-            <button type="button" className="dialog-btn dialog-btn--secondary" onClick={onClose}>
-              Cancel
-            </button>
-            <button
+            <Button onClick={onClose}>Cancel</Button>
+            <Button
+              busy={createTxn.isPending}
               type="submit"
               form="card-payment-form"
-              className="dialog-btn dialog-btn--primary"
-              disabled={createTxn.isPending}
+              variant="primary"
             >
-              {createTxn.isPending ? 'Recording…' : 'Record payment'}
-            </button>
+              Record payment
+            </Button>
           </div>
         </div>
       }
     >
       <form id="card-payment-form" className="dialog-form" onSubmit={handleSubmit}>
-        <label className="dialog-form__field">
-          <span>From</span>
-          <select value={supplyId} onChange={(e) => setSupplyId(e.target.value)}>
+        <Field label="From">
+          <Select value={supplyId} onChange={(e) => setSupplyId(e.target.value)}>
             {supplyAccounts.map((a) => (
               <option key={a.id} value={a.id}>
                 {a.name} — {formatMoney(a.balance)}
               </option>
             ))}
-          </select>
-        </label>
+          </Select>
+        </Field>
 
-        <label className="dialog-form__field">
-          <span>Amount</span>
+        <Field label="Amount">
           <AmountInput
             value={amount}
             onValueChange={setAmount}
             className="card-payment__amount"
             autoFocus
           />
-        </label>
+        </Field>
 
         {presets.length > 0 && (
           <div className="card-payment__presets" role="group" aria-label="Suggested amounts">
             {presets.map((p) => (
-              <button
-                key={p.label}
-                type="button"
-                className="card-payment__preset"
-                onClick={() => setAmount(toAmountInput(p.value))}
-              >
+              <Button key={p.label} size="sm" onClick={() => setAmount(toAmountInput(p.value))}>
                 {p.label} · {formatMoney(p.value)}
-              </button>
+              </Button>
             ))}
           </div>
         )}
 
         {isLoan && (
-          <label className="dialog-form__field">
-            <span>Extra to principal (optional)</span>
+          <Field label="Extra to principal (optional)">
             <AmountInput
               value={extra}
               onValueChange={setExtra}
               className="card-payment__amount"
               placeholder="0"
             />
-          </label>
+          </Field>
         )}
 
         {isLoan ? (

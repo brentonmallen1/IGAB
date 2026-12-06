@@ -29,7 +29,7 @@ describe('AIActivityPage', () => {
   it('opens the tab a link names: "All chats" from the chat list lands on Chats', () => {
     at('/ai-activity?tab=chats')
     expect(screen.getByText('chats list')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Chats' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('tab', { name: 'Chats' })).toHaveAttribute('aria-selected', 'true')
   })
 
   it('an unknown tab in a link opens Scans rather than a blank page', () => {
@@ -38,7 +38,7 @@ describe('AIActivityPage', () => {
   })
   it('a tab picked after arriving by link takes over', () => {
     at('/ai-activity?tab=chats')
-    fireEvent.click(screen.getByRole('button', { name: 'Memory' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Memory' }))
     expect(screen.getByText('memory list')).toBeInTheDocument()
   })
 })

@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { useAnchoredPosition } from '../../../hooks/useAnchoredPosition'
 import { DROPDOWN_MIN_WIDTH } from '../../../utils/anchoredPosition'
 import { Check, Plus, Tag } from 'lucide-react'
+import { Button, Input } from '../../ui'
 import { TagChip, type TagColorSlot } from '../TagChip'
 import './TagPicker.css'
 
@@ -158,8 +159,10 @@ export function TagPicker({
             }}
           >
             <div className="tag-picker__search">
-              <input
+              <Input
                 ref={inputRef}
+                size="sm"
+                aria-label="Search or create a tag"
                 value={query}
                 onChange={(e) => {
                   setQuery(e.target.value)
@@ -211,15 +214,15 @@ export function TagPicker({
 
   return (
     <div className="tag-picker">
-      <button
+      <Button
         ref={triggerRef}
-        type="button"
-        className={`tag-picker__trigger ${ghost ? 'tag-picker__trigger--ghost' : ''}`}
+        size="sm"
+        variant={ghost ? 'ghost' : 'secondary'}
         onClick={measureAndOpen}
       >
-        <Tag size={12} />
+        <Tag />
         {triggerLabel}
-      </button>
+      </Button>
       {dropdown}
     </div>
   )

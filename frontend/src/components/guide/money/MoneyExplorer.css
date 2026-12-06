@@ -4,29 +4,18 @@
   gap: var(--spacing-md);
 }
 
-.money-explorer__controls .guide-viewswitch {
-  align-self: flex-start;
-  flex-wrap: wrap;
+/* Two sentence-long modes: on a phone the track scrolls sideways rather than
+   breaking a mode onto a second line inside it. */
+.money-explorer__kind {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
 .money-explorer__side {
-  margin: 0;
-  padding: 0;
-  border: none;
-  min-width: 0;
-}
-
-.money-explorer__side legend {
-  padding: 0;
-  margin-bottom: var(--spacing-xs);
-}
-
-.money-explorer__toggle {
   display: flex;
-  align-items: center;
-  gap: var(--spacing-xs);
-  font-size: var(--font-size-xs);
-  color: var(--text-secondary);
+  flex-direction: column;
+  gap: var(--spacing-sm);
 }
 
 .money-explorer__status {

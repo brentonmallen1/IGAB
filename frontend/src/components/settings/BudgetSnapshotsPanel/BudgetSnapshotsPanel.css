@@ -25,10 +25,6 @@
   justify-content: flex-end;
 }
 
-.snap-file-btn {
-  cursor: pointer;
-}
-
 .snap-upload {
   align-items: flex-start;
 }
@@ -88,6 +84,9 @@
   font-size: 10px;
   text-transform: uppercase;
   letter-spacing: 0.04em;
+  /* It sits in the file-name cell, which may break anywhere; a badge may not. */
+  white-space: nowrap;
+  overflow-wrap: normal;
 }
 
 .snap-schedule-note {

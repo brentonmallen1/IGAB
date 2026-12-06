@@ -1,6 +1,6 @@
 import { Fragment, memo, useEffect, useMemo, useRef, useState } from 'react'
 import { useQueries } from '@tanstack/react-query'
-import { ChevronLeft, ChevronRight, Search, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { fetchBudgetMonth, useSetAssignment } from '../../../api/budgets'
 import { useCategories, useCategoryGroups } from '../../../api/categories'
 import { useAppStore } from '../../../stores/appStore'
@@ -18,6 +18,7 @@ import { availableTone, figureClass, signTone } from '../../../utils/figureTone'
 import { sumBalances } from '../budgetTotals'
 import './MultiMonthSheet.css'
 import { ROOT } from '../../../api/queryKeys'
+import { IconButton, SearchInput, SegmentedControl } from '../../ui'
 
 interface Props {
   budgetId: string
@@ -86,7 +87,12 @@ const AssignCell = memo(function AssignCell({
     )
   }
   return (
-    <button className="mm-sheet__assign-btn tabular" onClick={startEdit} title="Click to edit">
+    <button
+      data-raw-control="in-place"
+      className="mm-sheet__assign-btn tabular"
+      onClick={startEdit}
+      title="Click to edit"
+    >
       {assigned === 0 ? <span className="mm-sheet__zero">—</span> : formatMoney(assigned)}
     </button>
   )
@@ -174,8 +180,10 @@ export function MultiMonthSheet({ budgetId }: Props) {
           <h2 className="mm-sheet__title">Multi-Month View</h2>
 
           <div className="mm-sheet__nav">
-            <button
-              className="mm-sheet__nav-btn"
+            <IconButton
+              size="sm"
+              label="Shift window one month earlier"
+              icon={<ChevronLeft />}
               onClick={() => {
                 // Months before the import anchor are never requested — there
                 // is no budget month to show there.
@@ -183,56 +191,43 @@ export function MultiMonthSheet({ budgetId }: Props) {
                 setAnchor(budgetAnchorMonth && prev < budgetAnchorMonth ? budgetAnchorMonth : prev)
               }}
               disabled={!!budgetAnchorMonth && anchor <= budgetAnchorMonth}
-              title="Earlier month"
-              aria-label="Shift window one month earlier"
-            >
-              <ChevronLeft size={16} />
-            </button>
+            />
             <span className="mm-sheet__range">
               {formatMonth(months[0])} – {formatMonth(months[months.length - 1])}
             </span>
-            <button
-              className="mm-sheet__nav-btn"
+            <IconButton
+              size="sm"
+              label="Shift window one month later"
+              icon={<ChevronRight />}
               onClick={() => setAnchor(addMonths(anchor, 1))}
-              title="Later month"
-              aria-label="Shift window one month later"
-            >
-              <ChevronRight size={16} />
-            </button>
-          </div>
-
-          <div className="mm-sheet__counts">
-            {COUNTS.map((n) => (
-              <button
-                key={n}
-                className={`mm-sheet__count-btn ${count === n ? 'mm-sheet__count-btn--active' : ''}`}
-                onClick={() => setCount(n)}
-                type="button"
-              >
-                {n}
-              </button>
-            ))}
-          </div>
-
-          <div className="mm-sheet__search">
-            <Search size={13} />
-            <input
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Filter categories…"
-              aria-label="Filter categories"
             />
           </div>
 
-          <button
+          <SegmentedControl
+            label="Months shown"
+            size="sm"
+            value={String(count)}
+            onValueChange={(n) => setCount(Number(n))}
+            options={COUNTS.map((n) => ({ value: String(n), label: n }))}
+          />
+
+          <SearchInput
+            size="sm"
+            className="mm-sheet__search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            onClear={() => setSearch('')}
+            placeholder="Filter categories…"
+            aria-label="Filter categories"
+          />
+
+          <IconButton
             className="mm-sheet__close"
+            label="Close multi-month view"
+            icon={<X />}
+            noTooltip
             onClick={() => setMultiMonthOpen(false)}
-            title="Close"
-            aria-label="Close multi-month view"
-          >
-            <X size={18} />
-          </button>
+          />
         </div>
 
         <div className="mm-sheet__scroll">

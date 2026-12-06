@@ -8,6 +8,7 @@ import {
 } from '../../api/guide'
 import { parseAmountInput } from '../../utils/money'
 import { GuideDialog } from './GuideDialog'
+import { Button, Checkbox, Field, Input } from '../ui'
 
 /**
  * Correcting what the app decided about one concept.
@@ -129,13 +130,7 @@ export function SignalBindingSheet({
           <div className="dialog-actions binding__actions">
             {/* Not a danger action: switching a concept off is an ordinary
                 preference, fully reversible, and red would imply otherwise. */}
-            <button
-              type="button"
-              className="dialog-btn dialog-btn--secondary"
-              onClick={() => save('dismissed')}
-            >
-              Don&rsquo;t track this
-            </button>
+            <Button onClick={() => save('dismissed')}>Don&rsquo;t track this</Button>
             {error && (
               <span className="dialog-form__error" role="alert">
                 {error}
@@ -143,22 +138,15 @@ export function SignalBindingSheet({
             )}
             <div className="dialog-actions__end">
               {signal?.source !== 'auto' && (
-                <button
-                  type="button"
-                  className="dialog-btn dialog-btn--secondary"
-                  onClick={() => save('auto')}
-                >
-                  Reset to automatic
-                </button>
+                <Button onClick={() => save('auto')}>Reset to automatic</Button>
               )}
-              <button
-                type="button"
-                className="dialog-btn dialog-btn--primary"
+              <Button
+                variant="primary"
                 disabled={setBinding.isPending}
                 onClick={() => save('manual')}
               >
                 Save
-              </button>
+              </Button>
             </div>
           </div>
         )
@@ -169,11 +157,21 @@ export function SignalBindingSheet({
 
       {answered ? (
         <div className="binding__answers">
-          <button type="button" className="guide-branch" onClick={() => save('answer', true)}>
+          <button
+            data-raw-control="option"
+            type="button"
+            className="guide-branch"
+            onClick={() => save('answer', true)}
+          >
             <span className="guide-branch__answer">Yes</span>
             <span className="guide-branch__label">This applies to me</span>
           </button>
-          <button type="button" className="guide-branch" onClick={() => save('answer', false)}>
+          <button
+            data-raw-control="option"
+            type="button"
+            className="guide-branch"
+            onClick={() => save('answer', false)}
+          >
             <span className="guide-branch__answer">No</span>
             <span className="guide-branch__label">It does not</span>
           </button>
@@ -194,10 +192,9 @@ export function SignalBindingSheet({
                 <div className="binding__options">
                   {options.map((option) => (
                     <label key={option.id} className="binding__option">
-                      <input
-                        type="checkbox"
+                      <Checkbox
                         checked={(selected[type] ?? []).includes(option.id)}
-                        onChange={() => toggle(type, option.id)}
+                        onCheckedChange={() => toggle(type, option.id)}
                       />
                       <span className="binding__option-name">{option.name}</span>
                       {option.detail && (
@@ -213,34 +210,28 @@ export function SignalBindingSheet({
           {concept.allows_external && (
             <div className="binding__external">
               <label className="binding__option">
-                <input
-                  type="checkbox"
-                  checked={external}
-                  onChange={(e) => setExternal(e.target.checked)}
-                />
+                <Checkbox checked={external} onCheckedChange={(c) => setExternal(c === true)} />
                 <span className="binding__option-name">I also hold some of this elsewhere</span>
               </label>
               {external && (
                 <div className="binding__external-fields">
-                  <label className="binding__field">
-                    <span>Amount (optional)</span>
-                    <input
+                  <Field label="Amount (optional)">
+                    <Input
                       type="text"
                       inputMode="decimal"
                       value={amount}
                       onChange={(e) => setAmount(e.target.value)}
                       placeholder="Leave blank if you would rather not say"
                     />
-                  </label>
-                  <label className="binding__field">
-                    <span>Note (optional)</span>
-                    <input
+                  </Field>
+                  <Field label="Note (optional)">
+                    <Input
                       type="text"
                       value={note}
                       onChange={(e) => setNote(e.target.value)}
                       placeholder="e.g. credit union, not tracked here"
                     />
-                  </label>
+                  </Field>
                   <p className="binding__caveat">
                     We will show this as something you told us, dated today. It never counts towards
                     net worth or any report — those come from your transactions only.

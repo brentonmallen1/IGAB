@@ -29,20 +29,6 @@
   border-style: dashed;
 }
 
-.search-chips__remove {
-  display: flex;
-  align-items: center;
-  color: inherit;
-  opacity: 0.7;
-  padding: 2px;
-  border-radius: 50%;
-  transition: opacity var(--transition-fast);
-}
-
-.search-chips__remove:hover {
-  opacity: 1;
-}
-
 @media (max-width: 768px) {
   /* Single horizontally scrollable row under the search input */
   .search-chips {
@@ -58,9 +44,5 @@
 
   .search-chips__chip {
     flex-shrink: 0;
-  }
-
-  .search-chips__remove {
-    padding: 6px;
   }
 }

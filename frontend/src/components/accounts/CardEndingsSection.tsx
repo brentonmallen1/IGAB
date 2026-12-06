@@ -10,6 +10,7 @@ import {
 } from '../../api/cardEndings'
 import { apiErrorMessage } from '../../api/client'
 import './CardEndingsSection.css'
+import { Button, IconButton, Input } from '../ui'
 
 const FOUR_DIGITS = /^\d{4}$/
 
@@ -58,26 +59,24 @@ export function CardEndingsSection({
               <li key={ending.id} className="card-endings__row">
                 <code className="card-endings__digits">•••• {ending.last4}</code>
                 <span className="card-endings__label">{ending.label}</span>
-                <button
-                  type="button"
-                  className="card-endings__icon-btn"
+                <IconButton
+                  variant="secondary"
+                  size="sm"
                   onClick={() => setEditing(ending.id)}
-                  aria-label={`Edit card ending ${ending.last4}`}
-                >
-                  <Pencil size={13} />
-                </button>
-                <button
-                  type="button"
-                  className="card-endings__icon-btn"
+                  label={`Edit card ending ${ending.last4}`}
+                  icon={<Pencil />}
+                />
+                <IconButton
+                  variant="remove"
+                  size="sm"
                   onClick={() =>
                     remove.mutate(ending.id, {
                       onError: (err) => toast.error(apiErrorMessage(err, 'Could not remove it')),
                     })
                   }
-                  aria-label={`Remove card ending ${ending.last4}`}
-                >
-                  <Trash2 size={13} />
-                </button>
+                  label={`Remove card ending ${ending.last4}`}
+                  icon={<Trash2 />}
+                />
               </li>
             )
           )}
@@ -86,14 +85,10 @@ export function CardEndingsSection({
       {editing === 'new' ? (
         <EndingEditor budgetId={budgetId} accountId={accountId} onDone={() => setEditing(null)} />
       ) : (
-        <button
-          type="button"
-          className="dialog-btn dialog-btn--secondary card-endings__add"
-          onClick={() => setEditing('new')}
-        >
+        <Button className="card-endings__add" onClick={() => setEditing('new')}>
           <Plus size={13} aria-hidden />
           Add a card ending
-        </button>
+        </Button>
       )}
       <p className="dialog-form__hint">
         The last four digits of each card that pays from this account. A scanned receipt that shows
@@ -153,7 +148,7 @@ function EndingEditor({
       }}
     >
       <div className="card-endings__inputs">
-        <input
+        <Input
           className="card-endings__last4"
           value={last4}
           onChange={(e) => {
@@ -166,7 +161,7 @@ function EndingEditor({
           autoComplete="off"
           autoFocus
         />
-        <input
+        <Input
           value={label}
           onChange={(e) => setLabel(e.target.value)}
           placeholder="Whose card, or Apple Pay (optional)"
@@ -177,17 +172,10 @@ function EndingEditor({
       </div>
       {error && <p className="dialog-form__error">{error}</p>}
       <div className="card-endings__actions">
-        <button
-          type="button"
-          className="dialog-btn dialog-btn--secondary"
-          disabled={busy}
-          onClick={save}
-        >
-          {busy ? 'Saving…' : ending ? 'Save' : 'Add'}
-        </button>
-        <button type="button" className="dialog-btn dialog-btn--secondary" onClick={onDone}>
-          Cancel
-        </button>
+        <Button busy={busy} onClick={save}>
+          {ending ? 'Save' : 'Add'}
+        </Button>
+        <Button onClick={onDone}>Cancel</Button>
       </div>
     </div>
   )

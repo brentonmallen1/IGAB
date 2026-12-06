@@ -5,6 +5,7 @@ import { usePayVsSave, type PayVsSaveRequest } from '../../../api/guide'
 import { useFormatters } from '../../../hooks/useFormatters'
 import { useDebouncedValue } from '../../../hooks/useDebouncedValue'
 import { parseAmountInput } from '../../../utils/money'
+import { Field, Input, Select } from '../../ui'
 
 /**
  * Extra money against a debt, or into savings at a rate you can get today?
@@ -57,7 +58,7 @@ export function PayVsSave() {
   )
   const { data } = usePayVsSave(budgetId, settledBody)
   const invalid = (k: string) =>
-    parsed.bad.includes(k) && (fields[k] ?? '').trim() ? 'is-invalid' : ''
+    (parsed.bad.includes(k) && Boolean((fields[k] ?? '').trim())) || undefined
   const fields: Record<string, string> = {
     balance,
     annual_rate: rate,
@@ -67,66 +68,60 @@ export function PayVsSave() {
   }
 
   return (
-    <div className="tool">
+    <div className="calc">
       <div className="tool__inputs tool__grid">
         {usable.length > 0 && (
-          <label className="tool__field tool__field--wide">
-            <span>Start from a debt</span>
-            <select defaultValue="" onChange={(e) => prefill(e.target.value)}>
+          <Field label="Start from a debt" className="tool__field--wide">
+            <Select defaultValue="" onChange={(e) => prefill(e.target.value)}>
               <option value="">Type the figures below…</option>
               {usable.map((l) => (
                 <option key={l.id} value={l.id}>
                   {l.name}
                 </option>
               ))}
-            </select>
-          </label>
+            </Select>
+          </Field>
         )}
-        <label className="tool__field">
-          <span>Balance</span>
-          <input
+        <Field label="Balance">
+          <Input
             inputMode="decimal"
             value={balance}
             onChange={(e) => setBalance(e.target.value)}
-            className={invalid('balance')}
+            aria-invalid={invalid('balance')}
           />
-        </label>
-        <label className="tool__field">
-          <span>APR %</span>
-          <input
+        </Field>
+        <Field label="APR %">
+          <Input
             inputMode="decimal"
             value={rate}
             onChange={(e) => setRate(e.target.value)}
-            className={invalid('annual_rate')}
+            aria-invalid={invalid('annual_rate')}
           />
-        </label>
-        <label className="tool__field">
-          <span>Minimum / mo</span>
-          <input
+        </Field>
+        <Field label="Minimum / mo">
+          <Input
             inputMode="decimal"
             value={minimum}
             onChange={(e) => setMinimum(e.target.value)}
-            className={invalid('minimum_payment')}
+            aria-invalid={invalid('minimum_payment')}
           />
-        </label>
-        <label className="tool__field">
-          <span>Extra / mo</span>
-          <input
+        </Field>
+        <Field label="Extra / mo">
+          <Input
             inputMode="decimal"
             value={extra}
             onChange={(e) => setExtra(e.target.value)}
-            className={invalid('extra')}
+            aria-invalid={invalid('extra')}
           />
-        </label>
-        <label className="tool__field">
-          <span>Savings rate you can get today, %</span>
-          <input
+        </Field>
+        <Field label="Savings rate you can get today, %">
+          <Input
             inputMode="decimal"
             value={apy}
             onChange={(e) => setApy(e.target.value)}
-            className={invalid('savings_apy')}
+            aria-invalid={invalid('savings_apy')}
           />
-        </label>
+        </Field>
       </div>
 
       {data && (

@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { ChevronLeft, ChevronRight, RefreshCw, AlertTriangle } from 'lucide-react'
+import { type ReactNode, useEffect, useState } from 'react'
+import { ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react'
 import { apiErrorMessage } from '../../api/client'
 import { useAcceptMatch, useRejectMatch } from '../../api/simplefin'
 import { useAccounts } from '../../api/accounts'
@@ -9,6 +9,7 @@ import { useCategoryLabels } from '../../hooks/useCategoryLabels'
 import type { MergeKeep, Transaction, TransactionMatch } from '../../types'
 import { useTransaction } from '../../api/transactions'
 import { Dialog } from '../common/Dialog/Dialog'
+import { Banner, Button, IconButton } from '../ui'
 import { MergePair } from '../transactions/MergePair/MergePair'
 import { pairLabels } from '../transactions/MergePair/mergePicks'
 import { useMergeResult } from '../transactions/MergePair/useMergeResult'
@@ -60,7 +61,6 @@ function MatchCard({
   /** Whether the server has said what accepting would leave, and not no. */
   onReady: (ready: boolean) => void
 }) {
-  const { formatMoney } = useFormatters()
   const { data: syncedTxn, isLoading: loadingS } = useTransaction(match.synced_transaction_id)
   const { data: manualTxn, isLoading: loadingM } = useTransaction(match.manual_transaction_id)
   const { data: payees = [] } = usePayees(budgetId)
@@ -90,37 +90,7 @@ function MatchCard({
         syncedTxn &&
         manualTxn && (
           <>
-            {(manualTxn.cleared === 'reconciled' || syncedTxn.cleared === 'reconciled') && (
-              <div className="match-modal__callout" role="note">
-                <AlertTriangle size={13} aria-hidden />
-                <span>
-                  One of these is <strong>reconciled</strong>. Accepting keeps the reconciled row
-                  and removes the other, so only accept if they are the same purchase.
-                </span>
-              </div>
-            )}
-
-            {postedGapDays(syncedTxn, manualTxn) >= 2 && (
-              <div className="match-modal__callout" role="note">
-                <AlertTriangle size={13} aria-hidden />
-                <span>
-                  These posted <strong>{postedGapDays(syncedTxn, manualTxn)} days apart</strong>. A
-                  charge that repeats — the same coffee every week — looks like this; check the
-                  dates before accepting.
-                </span>
-              </div>
-            )}
-
-            {syncedTxn.amount !== manualTxn.amount && (
-              <div className="match-modal__callout" role="note">
-                <AlertTriangle size={13} aria-hidden />
-                <span>
-                  The amounts differ: <strong>{formatMoney(Math.abs(syncedTxn.amount))}</strong> and{' '}
-                  <strong>{formatMoney(Math.abs(manualTxn.amount))}</strong>. Check they are the
-                  same purchase before accepting.
-                </span>
-              </div>
-            )}
+            <PairChecks synced={syncedTxn} manual={manualTxn} />
 
             <MergePair
               rows={[syncedTxn, manualTxn]}
@@ -232,64 +202,52 @@ export function MatchReviewModal({
           {error && <span className="dialog-form__error">{error}</span>}
           {pending.length > 1 && (
             <>
-              <button
-                type="button"
-                className="dialog-btn dialog-btn--secondary match-modal__nav-btn"
+              <IconButton
+                variant="secondary"
+                label="Previous match"
+                icon={<ChevronLeft />}
                 onClick={() => {
                   setError(null)
                   setIdx((i) => Math.max(0, i - 1))
                 }}
                 disabled={idx === 0}
-                aria-label="Previous match"
-              >
-                <ChevronLeft size={13} aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                className="dialog-btn dialog-btn--secondary match-modal__nav-btn"
+              />
+              <IconButton
+                variant="secondary"
+                label="Next match"
+                icon={<ChevronRight />}
                 onClick={() => {
                   setError(null)
                   setIdx((i) => Math.min(pending.length - 1, i + 1))
                 }}
                 disabled={idx === pending.length - 1}
-                aria-label="Next match"
-              >
-                <ChevronRight size={13} aria-hidden="true" />
-              </button>
+              />
             </>
           )}
           <div className="dialog-actions__end">
             {/* A queue of false alarms had no way out but this dialog, one
                 pair at a time. */}
             {onKeepAllSeparate && pending.length > 1 && (
-              <button
-                type="button"
-                className="dialog-btn dialog-btn--secondary"
+              <Button
                 onClick={onKeepAllSeparate}
                 disabled={deciding}
                 title="None of these are duplicates — keep every pair as two transactions"
               >
                 Keep all {pending.length} separate
-              </button>
+              </Button>
             )}
-            <button
-              type="button"
-              className="dialog-btn dialog-btn--secondary"
-              onClick={() => void decide(false)}
-              disabled={deciding}
-            >
+            <Button onClick={() => void decide(false)} disabled={deciding}>
               Keep separate
-            </button>
-            <button
-              type="button"
-              className="dialog-btn dialog-btn--primary"
+            </Button>
+            <Button
+              variant="primary"
               onClick={() => void decide(true)}
               // Until the server has said what accepting leaves — or when it
               // has said these cannot be merged — there is nothing to accept.
               disabled={deciding || !ready}
             >
               Accept link
-            </button>
+            </Button>
           </div>
         </div>
       }
@@ -303,5 +261,58 @@ export function MatchReviewModal({
         onReady={setReady}
       />
     </Dialog>
+  )
+}
+
+/**
+ * What to look at before accepting, as one warning. These were three boxes
+ * that could stack, each ending "check before accepting"; the title says it
+ * once and each line says what differs.
+ */
+function PairChecks({ synced, manual }: { synced: Transaction; manual: Transaction }) {
+  const { formatMoney } = useFormatters()
+  const gap = postedGapDays(synced, manual)
+  const checks: ReactNode[] = []
+  if (manual.cleared === 'reconciled' || synced.cleared === 'reconciled') {
+    checks.push(
+      <>
+        One of these is <strong>reconciled</strong>. Accepting keeps the reconciled row and removes
+        the other.
+      </>
+    )
+  }
+  if (gap >= 2) {
+    checks.push(
+      <>
+        They posted <strong>{gap} days apart</strong>. A charge that repeats — the same coffee every
+        week — looks like this.
+      </>
+    )
+  }
+  if (synced.amount !== manual.amount) {
+    checks.push(
+      <>
+        The amounts differ: <strong>{formatMoney(Math.abs(synced.amount))}</strong> and{' '}
+        <strong>{formatMoney(Math.abs(manual.amount))}</strong>.
+      </>
+    )
+  }
+  if (checks.length === 0) return null
+  return (
+    <Banner
+      tone="warning"
+      title="Check these are the same purchase"
+      className="match-modal__checks"
+    >
+      {checks.length === 1 ? (
+        checks[0]
+      ) : (
+        <ul className="match-modal__check-list">
+          {checks.map((check, i) => (
+            <li key={i}>{check}</li>
+          ))}
+        </ul>
+      )}
+    </Banner>
   )
 }

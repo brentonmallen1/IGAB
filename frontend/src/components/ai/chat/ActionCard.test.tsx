@@ -112,7 +112,12 @@ describe('ActionCard', () => {
     decide.isPending = true
     decide.variables = { verdict: 'confirm' }
     render(<ActionCard budgetId="b1" action={proposal} />)
-    expect(screen.getByRole('button', { name: 'Applying…' })).toBeDisabled()
+    // Busy rather than disabled: Confirm keeps its name and its focus, shows
+    // a spinner, and a second press sends nothing.
+    const confirm = screen.getByRole('button', { name: 'Confirm' })
+    expect(confirm).toHaveAttribute('aria-busy', 'true')
+    fireEvent.click(confirm)
+    expect(decide.mutate).not.toHaveBeenCalled()
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
   })
 

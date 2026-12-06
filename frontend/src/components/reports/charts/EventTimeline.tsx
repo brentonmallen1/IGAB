@@ -16,6 +16,7 @@ import { activityClassTone } from '../../../utils/activityClassTone'
 import { dotSize, largestMagnitude, newestFirst, timelineChip } from './timelineView'
 import { TIMELINE_LIMITS } from './reportControls'
 import { ReportHeader } from '../ReportHeader'
+import { SegmentedControl } from '../../ui'
 
 interface Props {
   budgetId: string
@@ -90,30 +91,23 @@ export function TimelineReport({ budgetId }: Props) {
           Newest first; a dot&apos;s size is relative to the largest here.
         </p>
         <div className="flex-row ms-auto">
-          <button
-            className={`report-btn ${outflowsOnly ? 'report-btn--active' : ''}`}
-            onClick={() => setOutflowsOnly(true)}
-            type="button"
-          >
-            Money out
-          </button>
-          <button
-            className={`report-btn ${!outflowsOnly ? 'report-btn--active' : ''}`}
-            onClick={() => setOutflowsOnly(false)}
-            type="button"
-          >
-            All
-          </button>
-          {TIMELINE_LIMITS.map((l) => (
-            <button
-              key={l}
-              className={`report-btn ${limit === l ? 'report-btn--active' : ''}`}
-              onClick={() => setLimit(l)}
-              type="button"
-            >
-              Top {l}
-            </button>
-          ))}
+          <SegmentedControl
+            label="Which events"
+            size="sm"
+            value={outflowsOnly ? 'out' : 'all'}
+            onValueChange={(v) => setOutflowsOnly(v === 'out')}
+            options={[
+              { value: 'out', label: 'Money out' },
+              { value: 'all', label: 'All' },
+            ]}
+          />
+          <SegmentedControl
+            label="How many"
+            size="sm"
+            value={String(limit)}
+            onValueChange={(v) => setLimit(Number(v) as typeof limit)}
+            options={TIMELINE_LIMITS.map((l) => ({ value: String(l), label: `Top ${l}` }))}
+          />
           <ReportExportButton
             reportId="timeline"
             getRows={() =>

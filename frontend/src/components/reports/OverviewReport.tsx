@@ -28,6 +28,7 @@ import { today } from '../../utils/dates'
 import { monthRange } from '../../utils/reportMonths'
 import './OverviewReport.css'
 import { ReportHeader } from './ReportHeader'
+import { Button } from '../ui'
 
 interface Props {
   budgetId: string
@@ -136,8 +137,8 @@ export function OverviewReport({ budgetId }: Props) {
             <ReportScopeNote report="overview" />
           </ReportInfoButton>
           <div className="flex-row ms-auto">
-            <button
-              className="report-btn"
+            <Button
+              size="sm"
               onClick={() =>
                 downloadAuthed(
                   exportTransactionsPath(budgetId, 'csv', filters.startDate, filters.endDate),
@@ -149,7 +150,7 @@ export function OverviewReport({ budgetId }: Props) {
               }
             >
               Export transactions
-            </button>
+            </Button>
             <ReportExportButton
               reportId="overview"
               getRows={() => [

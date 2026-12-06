@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Sparkles } from 'lucide-react'
 import { useAppStore } from '../../stores/appStore'
-import { PageHeader } from '../../components/common/PageHeader/PageHeader'
+import { PageHeader } from '../../components/ui/PageHeader'
+import { Tabs } from '../../components/ui'
 import { AI_ACTIVITY_TABS, resolveTab, type AIActivityTab } from './aiActivityTabs'
 import { ScansTab } from './tabs/ScansTab'
 import { ChatsTab } from './tabs/ChatsTab'
@@ -33,7 +34,7 @@ export function AIActivityPage() {
   const definition = AI_ACTIVITY_TABS.find((t) => t.id === active)!
 
   return (
-    <div className="ai-activity page-fill">
+    <>
       <PageHeader
         title="AI Activity"
         titleNode={
@@ -43,29 +44,24 @@ export function AIActivityPage() {
           </>
         }
       />
+      <div className="ai-activity page-fill">
+        <Tabs
+          label="AI activity views"
+          className="ai-activity__tabs"
+          value={active}
+          onValueChange={pick}
+          options={AI_ACTIVITY_TABS.map((t) => ({ value: t.id, label: t.label }))}
+        />
 
-      <nav className="ai-activity__tabs" aria-label="AI activity views">
-        {AI_ACTIVITY_TABS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            className={`ai-activity__tab ${t.id === active ? 'ai-activity__tab--active' : ''}`}
-            onClick={() => pick(t.id)}
-            aria-current={t.id === active ? 'page' : undefined}
-          >
-            {t.label}
-          </button>
-        ))}
-      </nav>
-
-      {/* A label is not enough for the second, less technical person this app
+        {/* A label is not enough for the second, less technical person this app
           is built for — each tab says what it is. */}
-      <p className="ai-activity__desc">{definition.blurb}</p>
+        <p className="ai-activity__desc">{definition.blurb}</p>
 
-      {budgetId && active === 'scans' && <ScansTab budgetId={budgetId} />}
-      {budgetId && active === 'chats' && <ChatsTab budgetId={budgetId} />}
-      {budgetId && active === 'memory' && <MemoryTab budgetId={budgetId} />}
-      {budgetId && active === 'calls' && <ModelCallsTab budgetId={budgetId} />}
-    </div>
+        {budgetId && active === 'scans' && <ScansTab budgetId={budgetId} />}
+        {budgetId && active === 'chats' && <ChatsTab budgetId={budgetId} />}
+        {budgetId && active === 'memory' && <MemoryTab budgetId={budgetId} />}
+        {budgetId && active === 'calls' && <ModelCallsTab budgetId={budgetId} />}
+      </div>
+    </>
   )
 }

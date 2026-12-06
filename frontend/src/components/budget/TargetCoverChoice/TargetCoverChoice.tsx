@@ -1,6 +1,6 @@
 import { useFormatters } from '../../../hooks/useFormatters'
 import type { TargetCoverPick } from '../../../utils/targetCover'
-import './TargetCoverChoice.css'
+import { SegmentedControl } from '../../ui'
 
 interface Props {
   /** The current pick; null reads as neither (a "same for all" control over
@@ -36,23 +36,23 @@ export function TargetCoverChoice({
     { pick: 'cover', text: 'Cover + target', amount: coverAmount },
   ]
   return (
-    <div className="target-cover-choice" role="radiogroup" aria-label={label}>
-      {options.map(({ pick, text, amount }) => (
-        <button
-          key={pick}
-          type="button"
-          role="radio"
-          aria-checked={value === pick}
-          className={`target-cover-choice__option${value === pick ? ' is-selected' : ''}`}
-          onClick={() => onChange(pick)}
-          disabled={disabled}
-        >
-          <span>{text}</span>
-          {amount !== undefined && (
-            <span className="target-cover-choice__amount tabular">{formatMoney(amount)}</span>
-          )}
-        </button>
-      ))}
-    </div>
+    <SegmentedControl<TargetCoverPick>
+      size="sm"
+      label={label}
+      // Neither segment chosen is a real state here: "same for all" over rows
+      // that differ. Pressing one sets it.
+      value={value ?? ('' as TargetCoverPick)}
+      onValueChange={onChange}
+      options={options.map(({ pick, text, amount }) => ({
+        value: pick,
+        disabled,
+        label: (
+          <>
+            <span>{text}</span>
+            {amount !== undefined && <span className="tabular">{formatMoney(amount)}</span>}
+          </>
+        ),
+      }))}
+    />
   )
 }

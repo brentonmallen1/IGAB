@@ -8,6 +8,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
+import { Field } from '../../ui'
 import { AmountInput } from './AmountInput'
 
 function Harness({
@@ -101,5 +102,26 @@ describe('AmountInput', () => {
     render(<Harness initial="0.1+0.2" />)
     fireEvent.blur(getInput())
     expect(getInput().value).toBe('0.30')
+  })
+})
+
+describe('AmountInput in a Field', () => {
+  it('is the field’s control: named by its label, described by its hint, in the field look', () => {
+    render(
+      <Field label="Amount" hint="What leaves the checking account.">
+        <AmountInput value="" onValueChange={() => {}} className="card-payment__amount" />
+      </Field>
+    )
+    const box = screen.getByRole('textbox', { name: 'Amount' })
+    expect(box).toHaveAccessibleDescription('What leaves the checking account.')
+    // The shared look, plus the caller's own placement class.
+    expect(box).toHaveClass('h-control', 'card-payment__amount')
+  })
+
+  it('outside a Field keeps only the caller’s look (a budget cell draws its own)', () => {
+    render(<AmountInput aria-label="Assigned" value="" onValueChange={() => {}} className="cell" />)
+    const box = screen.getByRole('textbox', { name: 'Assigned' })
+    expect(box).toHaveClass('cell')
+    expect(box).not.toHaveClass('h-control')
   })
 })

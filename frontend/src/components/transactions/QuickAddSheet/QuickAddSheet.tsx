@@ -6,7 +6,6 @@ import { useUndoToast } from '../../../utils/toastUndo'
 import { useCategoryAvailable } from './useCategoryAvailable'
 import { AvailableChangeToast } from './AvailableChangeToast'
 import {
-  AlertTriangle,
   CalendarDays,
   Camera,
   ChevronRight,
@@ -60,6 +59,7 @@ import type { SplitDraft } from '../../../stores/transactionEditStore'
 import { AmountInput } from '../../common/AmountInput/AmountInput'
 import { today, yesterday } from '../../../utils/dates'
 import { hapticTick } from '../../../utils/haptics'
+import { Banner, Button, DateChip, IconButton, Input, SegmentedControl, ToggleChip } from '../../ui'
 import './QuickAddSheet.css'
 import { apiErrorMessage } from '../../../api/client'
 import { accountPicker, openAccounts, recentAccounts } from '../../../utils/accountLists'
@@ -610,20 +610,23 @@ export function QuickAddSheet() {
         closeLabel="Cancel"
         footer={
           <div className="quick-add__footer">
-            <button
-              className="quick-add__save-another press-scale"
+            <Button
+              className="quick-add__save-another"
               disabled={!entryComplete}
               onClick={() => requestSave(true)}
             >
               Save & add another
-            </button>
-            <button
-              className="quick-add__save press-scale"
-              disabled={!entryComplete}
+            </Button>
+            <Button
+              variant="primary"
+              className="quick-add__save"
+              // Busy, not disabled, while it saves: the label stays put.
+              disabled={!entryComplete && !saving}
+              busy={saving}
               onClick={() => requestSave(false)}
             >
-              {saving ? 'Saving…' : 'Save'}
-            </button>
+              Save
+            </Button>
           </div>
         }
       >
@@ -661,9 +664,8 @@ export function QuickAddSheet() {
                 outright on iOS. */}
             <div className="quick-add__calc-row" role="group" aria-label="Calculator">
               {(['+', '-', '*', '/'] as const).map((op) => (
-                <button
+                <Button
                   key={op}
-                  type="button"
                   className="quick-add__calc-btn"
                   aria-label={`Operator ${op}`}
                   onPointerDown={(e) => e.preventDefault()}
@@ -673,10 +675,9 @@ export function QuickAddSheet() {
                   }}
                 >
                   {op === '*' ? '×' : op === '/' ? '÷' : op === '-' ? '−' : op}
-                </button>
+                </Button>
               ))}
-              <button
-                type="button"
+              <Button
                 className="quick-add__calc-btn quick-add__calc-btn--eq"
                 aria-label="Evaluate"
                 onPointerDown={(e) => e.preventDefault()}
@@ -687,36 +688,28 @@ export function QuickAddSheet() {
                 }}
               >
                 =
-              </button>
+              </Button>
             </div>
-            <div className="quick-add__direction" role="radiogroup" aria-label="Direction">
-              <button
-                role="radio"
-                aria-checked={direction === 'outflow'}
-                className={`quick-add__direction-btn quick-add__direction-btn--outflow ${direction === 'outflow' ? 'quick-add__direction-btn--active' : ''}`}
-                onClick={() => {
-                  hapticTick()
-                  setDirection('outflow')
-                }}
-              >
-                Spent
-              </button>
-              <button
-                role="radio"
-                aria-checked={direction === 'inflow'}
-                className={`quick-add__direction-btn quick-add__direction-btn--inflow ${direction === 'inflow' ? 'quick-add__direction-btn--active' : ''}`}
-                onClick={() => {
-                  hapticTick()
-                  setDirection('inflow')
-                }}
-              >
-                Received
-              </button>
-            </div>
+            <SegmentedControl
+              label="Direction"
+              value={direction}
+              onValueChange={(d) => {
+                hapticTick()
+                setDirection(d)
+              }}
+              options={[
+                { value: 'outflow', label: 'Spent' },
+                { value: 'inflow', label: 'Received' },
+              ]}
+            />
           </div>
 
           <div className="quick-add__rows">
-            <button className="quick-add__row" onClick={() => setPayeeSheetOpen(true)}>
+            <button
+              data-raw-control="row"
+              className="quick-add__row"
+              onClick={() => setPayeeSheetOpen(true)}
+            >
               <span className="quick-add__row-label">Payee</span>
               <span
                 className={`quick-add__row-value ${payeeName ? '' : 'quick-add__row-value--empty'}`}
@@ -743,6 +736,7 @@ export function QuickAddSheet() {
               <div className="quick-add__row quick-add__row--category">
                 <span className="quick-add__row-label">Category</span>
                 <button
+                  data-raw-control="row"
                   className="quick-add__row-pick"
                   onClick={() => setCategorySheetOpen(true)}
                   aria-label="Category"
@@ -759,20 +753,23 @@ export function QuickAddSheet() {
                   </span>
                   <ChevronRight size={16} className="quick-add__row-chevron" />
                 </button>
-                <button
+                <Button
+                  variant="ghost"
+                  size="sm"
                   className="quick-add__split-start"
                   onClick={beginSplit}
                   title="Split this across categories"
                 >
-                  <Split size={14} aria-hidden />
+                  <Split aria-hidden />
                   Split
-                </button>
+                </Button>
               </div>
             ) : null}
 
             {/* The warning waits for the picker to close, so the pulse plays
                 where it can be seen rather than behind the sheet. */}
             <button
+              data-raw-control="row"
               className={`quick-add__row ${accountAskedFor && !accountSheetOpen ? 'quick-add__row--asked' : ''}`}
               onClick={() => setAccountSheetOpen(true)}
             >
@@ -791,44 +788,31 @@ export function QuickAddSheet() {
             <div className="quick-add__row quick-add__row--date">
               <span className="quick-add__row-label">Date</span>
               <div className="quick-add__date-chips" role="group" aria-label="Quick date">
-                <button
-                  className={`quick-add__date-chip ${date === today() ? 'quick-add__date-chip--active' : ''}`}
-                  onClick={() => setDate(today())}
-                >
+                <ToggleChip pressed={date === today()} onClick={() => setDate(today())}>
                   Today
-                </button>
-                <button
-                  className={`quick-add__date-chip ${date === yesterday() ? 'quick-add__date-chip--active' : ''}`}
-                  onClick={() => setDate(yesterday())}
-                >
+                </ToggleChip>
+                <ToggleChip pressed={date === yesterday()} onClick={() => setDate(yesterday())}>
                   Yesterday
-                </button>
+                </ToggleChip>
                 {/* Any other day: a chip like its neighbours, saying the day
-                    once one is picked. The native input covers it, invisible,
-                    so a tap opens the phone's own picker — squeezed in beside
-                    the chips it clipped to "09/29/". */}
-                <label
-                  className={`quick-add__date-chip quick-add__date-other ${
-                    date !== today() && date !== yesterday() ? 'quick-add__date-chip--active' : ''
-                  }`}
+                    once one is picked. */}
+                <DateChip
+                  value={date}
+                  onChange={setDate}
+                  pressed={date !== today() && date !== yesterday()}
+                  aria-label="Date"
                 >
-                  <CalendarDays size={14} aria-hidden />
+                  <CalendarDays aria-hidden />
                   {date !== today() && date !== yesterday() ? formatDayMonth(date) : 'Other'}
-                  <input
-                    type="date"
-                    value={date}
-                    onChange={(e) => e.target.value && setDate(e.target.value)}
-                    onClick={(e) => e.currentTarget.showPicker?.()}
-                    aria-label="Date"
-                  />
-                </label>
+                </DateChip>
               </div>
             </div>
 
             {memoOpen ? (
               <div className="quick-add__row quick-add__row--memo">
                 <span className="quick-add__row-label">Memo</span>
-                <input
+                <Input
+                  look="bare"
                   type="text"
                   value={memo}
                   onChange={(e) => setMemo(e.target.value)}
@@ -839,10 +823,14 @@ export function QuickAddSheet() {
                 />
               </div>
             ) : (
-              <button className="quick-add__add-memo" onClick={() => setMemoOpen(true)}>
-                <StickyNote size={14} />
+              <Button
+                variant="ghost"
+                className="quick-add__add-memo"
+                onClick={() => setMemoOpen(true)}
+              >
+                <StickyNote aria-hidden />
                 Add memo
-              </button>
+              </Button>
             )}
           </div>
 
@@ -859,12 +847,14 @@ export function QuickAddSheet() {
                     ) : (
                       <img src={url} alt={`Receipt ${i + 1}`} loading="lazy" />
                     )}
-                    <button
+                    <IconButton
+                      size="sm"
+                      noTooltip
+                      className="quick-add__thumb-remove"
+                      label={`Remove receipt ${i + 1}`}
+                      icon={<X />}
                       onClick={() => setPendingFiles((prev) => prev.filter((_, idx) => idx !== i))}
-                      aria-label={`Remove receipt ${i + 1}`}
-                    >
-                      <X size={12} />
-                    </button>
+                    />
                   </div>
                 ))}
               </div>
@@ -882,61 +872,62 @@ export function QuickAddSheet() {
                 thrown the entry away, a large split included. */}
             {aiStatus.data?.enabled && !isDirty && (
               <div className="quick-add__scan-row">
-                <button
+                <Button
                   className="quick-add__scan-btn"
                   onClick={startScan}
-                  disabled={submitReceipt.isPending}
+                  busy={submitReceipt.isPending}
                   title="AI reads the receipt and drafts the transaction for review"
                 >
-                  <Sparkles size={15} />
+                  {!submitReceipt.isPending && <Sparkles aria-hidden />}
                   {scanTotal > 1
                     ? `Queuing ${scanDone + 1} of ${scanTotal}…`
                     : submitReceipt.isPending
                       ? 'Queuing…'
                       : 'Scan receipt'}
-                </button>
+                </Button>
                 {aiStatus.data?.enabled && (
-                  <button
+                  <Button
                     className="quick-add__scan-btn"
                     onClick={startDescribe}
                     title="Type or dictate the transaction — AI drafts it for you"
                   >
-                    <MessageSquareText size={15} />
+                    <MessageSquareText aria-hidden />
                     Describe it
-                  </button>
+                  </Button>
                 )}
               </div>
             )}
             {failedScans.length > 0 && (
-              <div className="quick-add__scan-failed" role="status">
-                <AlertTriangle size={14} />
-                <span>
-                  {failedScans.length === 1
-                    ? "1 receipt didn't upload"
-                    : `${failedScans.length} receipts didn't upload`}
-                </span>
-                <button
-                  type="button"
-                  className="quick-add__scan-retry"
-                  onClick={() => {
-                    const retrying = failedScans
-                    setFailedScans([])
-                    void scanReceipts(retrying)
-                  }}
-                >
-                  Retry
-                </button>
-              </div>
+              <Banner
+                tone="warning"
+                live
+                actions={
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      const retrying = failedScans
+                      setFailedScans([])
+                      void scanReceipts(retrying)
+                    }}
+                  >
+                    Retry
+                  </Button>
+                }
+              >
+                {failedScans.length === 1
+                  ? "1 receipt didn't upload"
+                  : `${failedScans.length} receipts didn't upload`}
+              </Banner>
             )}
             <div className="quick-add__receipt-actions">
-              <button onClick={() => cameraInputRef.current?.click()}>
-                <Camera size={15} />
+              <Button variant="ghost" onClick={() => cameraInputRef.current?.click()}>
+                <Camera aria-hidden />
                 Attach photo
-              </button>
-              <button onClick={() => libraryInputRef.current?.click()}>
-                <Images size={15} />
+              </Button>
+              <Button variant="ghost" onClick={() => libraryInputRef.current?.click()}>
+                <Images aria-hidden />
                 Attach from library
-              </button>
+              </Button>
             </div>
             <input
               ref={cameraInputRef}

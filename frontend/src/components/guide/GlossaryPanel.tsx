@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Search } from 'lucide-react'
 import {
   GLOSSARY,
   GLOSSARY_TOPICS,
@@ -9,6 +8,7 @@ import {
 } from '../../content/glossary'
 import { useGuideStore } from '../../stores/guideStore'
 import { GuideTabLink } from './GuideTabLink'
+import { SearchInput, ToggleChip } from '../ui'
 
 /**
  * Every definition in one place, searchable.
@@ -56,28 +56,24 @@ export function GlossaryPanel() {
         </div>
       </header>
 
-      <div className="guide-glossary__search">
-        <Search size={14} aria-hidden />
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search terms…"
-          aria-label="Search glossary"
-        />
-      </div>
+      <SearchInput
+        className="guide-glossary__search"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        onClear={() => setQuery('')}
+        placeholder="Search terms…"
+        aria-label="Search glossary"
+      />
 
       <div className="guide-glossary__topics" role="group" aria-label="Filter by topic">
         {GLOSSARY_TOPICS.map((t) => (
-          <button
+          <ToggleChip
             key={t.id}
-            type="button"
-            className={`guide-glossary__topic ${topic === t.id ? 'is-on' : ''}`}
-            aria-pressed={topic === t.id}
+            pressed={topic === t.id}
             onClick={() => setTopic(topic === t.id ? null : t.id)}
           >
             {t.label}
-          </button>
+          </ToggleChip>
         ))}
       </div>
 
@@ -94,6 +90,7 @@ export function GlossaryPanel() {
             return (
               <li key={entry.id} className="guide-glossary__item">
                 <button
+                  data-raw-control="row"
                   type="button"
                   className="guide-glossary__term"
                   aria-expanded={isOpen}
@@ -127,6 +124,7 @@ export function GlossaryPanel() {
                           if (!rel) return null
                           return (
                             <button
+                              data-raw-control="row"
                               key={id}
                               type="button"
                               className="guide-term"

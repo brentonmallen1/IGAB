@@ -7,6 +7,7 @@ import { Dialog } from '../../common/Dialog/Dialog'
 import { TargetCoverAll } from '../TargetCoverChoice/TargetCoverAll'
 import { TargetCoverChoice } from '../TargetCoverChoice/TargetCoverChoice'
 import './TargetCoverDialog.css'
+import { Button } from '../../ui'
 
 interface Props {
   /** The overspent envelopes — only those offered Cover + target. */
@@ -70,22 +71,12 @@ export function TargetCoverDialog({
             </span>
           )}
           <div className="dialog-actions__end">
-            <button
-              type="button"
-              className="dialog-btn dialog-btn--secondary"
-              onClick={onClose}
-              disabled={pending}
-            >
+            <Button onClick={onClose} disabled={pending}>
               Cancel
-            </button>
-            <button
-              type="button"
-              className="dialog-btn dialog-btn--primary"
-              onClick={() => void confirm()}
-              disabled={pending}
-            >
-              {pending ? 'Assigning…' : 'Assign targets'}
-            </button>
+            </Button>
+            <Button busy={pending} variant="primary" onClick={() => void confirm()}>
+              Assign targets
+            </Button>
           </div>
         </div>
       }

@@ -76,6 +76,7 @@ import { useTags } from '../../api/tags'
 import { useApiKeys } from '../../api/apiKeys'
 import { useBudgetSnapshots } from '../../api/budgetSnapshots'
 import { ageLabel } from '../../utils/age'
+import { Button, Field, Input, Select } from '../../components/ui'
 
 const NUMBER_FORMATS: { value: NumberFormat; label: string; example: string }[] = [
   { value: 'comma_dot', label: 'US/UK', example: '1,234.56' },
@@ -285,13 +286,14 @@ export function SettingsPage() {
     appearance: {
       body: (
         <>
-          <div className="settings-row">
-            <div>
-              <div className="settings-row__label">Theme</div>
-              <div className="settings-row__desc">Choose your color palette</div>
-            </div>
-            <select
-              className="settings-select"
+          <Field
+            inline="desktop"
+            className="settings-field"
+            label="Theme"
+            hint="Choose your color palette"
+          >
+            <Select
+              className="settings-control"
               value={theme}
               onChange={(e) => setTheme(e.target.value as Theme)}
             >
@@ -300,15 +302,16 @@ export function SettingsPage() {
                   {t.label}
                 </option>
               ))}
-            </select>
-          </div>
-          <div className="settings-row">
-            <div>
-              <div className="settings-row__label">Text size</div>
-              <div className="settings-row__desc">Adjust font size across the app</div>
-            </div>
-            <select
-              className="settings-select"
+            </Select>
+          </Field>
+          <Field
+            inline="desktop"
+            className="settings-field"
+            label="Text size"
+            hint="Adjust font size across the app"
+          >
+            <Select
+              className="settings-control"
               value={fontScale}
               onChange={(e) => setFontScale(e.target.value as FontScale)}
             >
@@ -317,8 +320,8 @@ export function SettingsPage() {
                   {s.label}
                 </option>
               ))}
-            </select>
-          </div>
+            </Select>
+          </Field>
         </>
       ),
     },
@@ -369,16 +372,19 @@ export function SettingsPage() {
               <div className="settings-subsection">
                 <div className="settings-subsection__title">Targets</div>
 
-                <div className="settings-row">
-                  <div>
-                    <div className="settings-row__label">Funding day</div>
-                    <div className="settings-row__desc">
+                <Field
+                  inline="desktop"
+                  className="settings-field"
+                  label="Funding day"
+                  hint={
+                    <>
                       Targets show as pending until this day of the month, then as underfunded. A
                       target can set its own day.
-                    </div>
-                  </div>
-                  <select
-                    className="settings-select"
+                    </>
+                  }
+                >
+                  <Select
+                    className="settings-control"
                     value={currentBudget.funding_day}
                     onChange={(e) =>
                       updateBudget.mutate({
@@ -392,22 +398,25 @@ export function SettingsPage() {
                         {day}
                       </option>
                     ))}
-                  </select>
-                </div>
+                  </Select>
+                </Field>
 
-                <div className="settings-row">
-                  <div>
-                    <div className="settings-row__label">Target Amount on overspent categories</div>
-                    <div className="settings-row__desc">
+                <Field
+                  inline="desktop"
+                  className="settings-field"
+                  label="Target Amount on overspent categories"
+                  hint={
+                    <>
                       When several categories are assigned their targets at once, what to do with
                       ones that spent everything they were given — in the inspector, and as the
                       starting choice in the Assign menu&rsquo;s Target Amount preview.{' '}
                       {TARGET_COVER_MODE_COPY[targetCoverMode].desc} On this device.
-                    </div>
-                  </div>
-                  <select
-                    className="settings-select"
-                    aria-label="Target Amount on overspent categories"
+                    </>
+                  }
+                >
+                  <Select
+                    className="settings-control"
+
                     value={targetCoverMode}
                     onChange={(e) => setTargetCoverMode(e.target.value as TargetCoverMode)}
                   >
@@ -416,8 +425,8 @@ export function SettingsPage() {
                         {TARGET_COVER_MODE_COPY[m].label}
                       </option>
                     ))}
-                  </select>
-                </div>
+                  </Select>
+                </Field>
               </div>
 
               {history?.import_month && (
@@ -440,13 +449,14 @@ export function SettingsPage() {
               <div className="settings-subsection">
                 <div className="settings-subsection__title">Display Formats</div>
 
-                <div className="settings-row">
-                  <div>
-                    <div className="settings-row__label">Currency</div>
-                    <div className="settings-row__desc">Symbol shown with amounts</div>
-                  </div>
-                  <select
-                    className="settings-select"
+                <Field
+                  inline="desktop"
+                  className="settings-field"
+                  label="Currency"
+                  hint="Symbol shown with amounts"
+                >
+                  <Select
+                    className="settings-control"
                     value={currentBudget.currency_code}
                     onChange={(e) =>
                       updateBudget.mutate({ id: currentBudget.id, currency_code: e.target.value })
@@ -457,16 +467,17 @@ export function SettingsPage() {
                         {c.symbol} — {c.label}
                       </option>
                     ))}
-                  </select>
-                </div>
+                  </Select>
+                </Field>
 
-                <div className="settings-row">
-                  <div>
-                    <div className="settings-row__label">Numbers</div>
-                    <div className="settings-row__desc">Thousands and decimal separators</div>
-                  </div>
-                  <select
-                    className="settings-select"
+                <Field
+                  inline="desktop"
+                  className="settings-field"
+                  label="Numbers"
+                  hint="Thousands and decimal separators"
+                >
+                  <Select
+                    className="settings-control"
                     value={currentBudget.number_format}
                     onChange={(e) =>
                       updateBudget.mutate({ id: currentBudget.id, number_format: e.target.value })
@@ -477,16 +488,17 @@ export function SettingsPage() {
                         {f.example} ({f.label})
                       </option>
                     ))}
-                  </select>
-                </div>
+                  </Select>
+                </Field>
 
-                <div className="settings-row">
-                  <div>
-                    <div className="settings-row__label">Dates</div>
-                    <div className="settings-row__desc">Order of day, month, year</div>
-                  </div>
-                  <select
-                    className="settings-select"
+                <Field
+                  inline="desktop"
+                  className="settings-field"
+                  label="Dates"
+                  hint="Order of day, month, year"
+                >
+                  <Select
+                    className="settings-control"
                     value={currentBudget.date_format}
                     onChange={(e) =>
                       updateBudget.mutate({ id: currentBudget.id, date_format: e.target.value })
@@ -497,16 +509,17 @@ export function SettingsPage() {
                         {f.example} ({f.label})
                       </option>
                     ))}
-                  </select>
-                </div>
+                  </Select>
+                </Field>
 
-                <div className="settings-row">
-                  <div>
-                    <div className="settings-row__label">Times</div>
-                    <div className="settings-row__desc">12-hour or 24-hour clock</div>
-                  </div>
-                  <select
-                    className="settings-select"
+                <Field
+                  inline="desktop"
+                  className="settings-field"
+                  label="Times"
+                  hint="12-hour or 24-hour clock"
+                >
+                  <Select
+                    className="settings-control"
                     value={currentBudget.time_format}
                     onChange={(e) =>
                       updateBudget.mutate({ id: currentBudget.id, time_format: e.target.value })
@@ -517,8 +530,8 @@ export function SettingsPage() {
                         {f.example} ({f.label})
                       </option>
                     ))}
-                  </select>
-                </div>
+                  </Select>
+                </Field>
 
                 <div className="settings-format-preview">
                   Preview:{' '}
@@ -614,24 +627,13 @@ export function SettingsPage() {
                         >
                           {formatMoney(acc.balance)}
                         </span>
-                        <button
-                          className="settings-btn settings-btn--secondary"
-                          onClick={() => openModal('account', acc.id)}
-                        >
-                          Edit
-                        </button>
-                        <button
-                          className="settings-btn settings-btn--secondary"
-                          onClick={() => handleToggleClose(acc.id, acc.is_closed ?? false)}
-                        >
+                        <Button onClick={() => openModal('account', acc.id)}>Edit</Button>
+                        <Button onClick={() => handleToggleClose(acc.id, acc.is_closed ?? false)}>
                           {acc.is_closed ? 'Reopen' : 'Close'}
-                        </button>
-                        <button
-                          className="settings-btn settings-btn--danger"
-                          onClick={() => handleDeleteAccount(acc.id)}
-                        >
+                        </Button>
+                        <Button variant="danger" onClick={() => handleDeleteAccount(acc.id)}>
                           Delete
-                        </button>
+                        </Button>
                       </div>
                     </div>
                   ))}
@@ -639,15 +641,16 @@ export function SettingsPage() {
 
                 <form className="settings-add-form" onSubmit={handleAddAccount}>
                   <div className="settings-add-form__row">
-                    <input
+                    <Input
                       type="text"
-                      className="settings-input"
+                      aria-label="Account name"
                       value={newAccName}
                       onChange={(e) => setNewAccName(e.target.value)}
                       placeholder="Account name…"
                     />
-                    <select
-                      className="settings-input"
+                    <Select
+                      aria-label="Account type"
+                      className="settings-control"
                       value={newAccType}
                       onChange={(e) => setNewAccType(e.target.value)}
                     >
@@ -656,24 +659,18 @@ export function SettingsPage() {
                           {t.label}
                         </option>
                       ))}
-                    </select>
-                    <button
-                      type="button"
-                      className="settings-btn"
+                    </Select>
+                    <Button
                       onClick={() => setShowTypeInfo(true)}
                       aria-label="What do account types mean?"
                       title="What do account types mean?"
                     >
                       <HelpCircle size={14} />
-                    </button>
+                    </Button>
                   </div>
-                  <button
-                    type="submit"
-                    className="settings-btn settings-btn--primary"
-                    style={{ alignSelf: 'flex-start' }}
-                  >
+                  <Button type="submit" variant="primary" style={{ alignSelf: 'flex-start' }}>
                     Add Account
-                  </button>
+                  </Button>
                 </form>
               </>
             ),
@@ -723,9 +720,7 @@ export function SettingsPage() {
           <ChangePasswordRow />
           <div className="settings-row">
             <div className="settings-row__label">Sign out</div>
-            <button className="settings-btn settings-btn--secondary" onClick={handleLogout}>
-              Sign out
-            </button>
+            <Button onClick={handleLogout}>Sign out</Button>
           </div>
         </>
       ),
@@ -822,44 +817,45 @@ function ChangePasswordRow() {
         <div className="settings-row__label">Change password</div>
       </div>
       <form className="settings-password-form" onSubmit={handleSubmit}>
-        <input
-          className="settings-input"
-          type="password"
-          placeholder="Current password"
-          value={current}
-          onChange={(e) => setCurrent(e.target.value)}
-          required
-          autoComplete="current-password"
-        />
-        <input
-          className="settings-input"
-          type="password"
-          placeholder="New password (min 8)"
-          value={next}
-          onChange={(e) => setNext(e.target.value)}
-          minLength={8}
-          required
-          autoComplete="new-password"
-        />
-        <input
-          className="settings-input"
-          type="password"
-          placeholder="Repeat new password"
-          value={confirm}
-          onChange={(e) => setConfirm(e.target.value)}
-          minLength={8}
-          required
-          autoComplete="new-password"
-        />
+        <Field label="Current password">
+          <Input
+            type="password"
+            value={current}
+            onChange={(e) => setCurrent(e.target.value)}
+            required
+            autoComplete="current-password"
+          />
+        </Field>
+        <Field label="New password" hint="At least 8 characters">
+          <Input
+            type="password"
+            value={next}
+            onChange={(e) => setNext(e.target.value)}
+            minLength={8}
+            required
+            autoComplete="new-password"
+          />
+        </Field>
+        <Field label="Repeat new password">
+          <Input
+            type="password"
+            value={confirm}
+            onChange={(e) => setConfirm(e.target.value)}
+            minLength={8}
+            required
+            autoComplete="new-password"
+          />
+        </Field>
         <div className="settings-password-actions">
           {error && <span className="settings-password-error">{error}</span>}
-          <button
+          <Button
+            busy={saving}
             type="submit"
-            className="settings-btn settings-btn--primary"
-            disabled={saving || !current || next.length < 8 || confirm.length < 8}
+            variant="primary"
+            disabled={!current || next.length < 8 || confirm.length < 8}
           >
-            {saving ? 'Saving…' : 'Change password'}
-          </button>
+            Change password
+          </Button>
         </div>
       </form>
     </div>

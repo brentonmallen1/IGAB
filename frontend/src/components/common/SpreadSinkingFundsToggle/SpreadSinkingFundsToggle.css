@@ -1,27 +1,8 @@
+/* The Field (label and hint left, the Switch right) keeps to a readable
+   measure, so the switch stays beside its words on a wide report. */
 .spread-toggle {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+  max-width: 64ch;
   margin: var(--spacing-sm) 0;
-}
-
-.spread-toggle__label {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--spacing-xs);
-  font-size: var(--font-size-sm);
-  color: var(--text-primary);
-  cursor: pointer;
-  width: fit-content;
-}
-
-.spread-toggle__input {
-  margin: 0;
-  accent-color: var(--color-accent);
-}
-
-.spread-toggle__input:disabled + span {
-  color: var(--text-muted);
 }
 
 .spread-toggle__hint {

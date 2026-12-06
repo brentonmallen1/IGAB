@@ -20,20 +20,15 @@
 
 .gms__search {
   flex: 1;
-  /* Without this the input keeps its intrinsic width — min-width defaults to
+  /* Without this the box keeps its intrinsic width — min-width defaults to
      auto on a flex item — and the bulk actions get pushed past the right edge. */
   min-width: 0;
-  border: none;
-  background: transparent;
-  color: var(--text-primary);
-  font-size: var(--font-size-sm);
-  outline: none;
 }
 
 .gms__actions {
   display: flex;
   align-items: center;
-  gap: var(--spacing-sm);
+  gap: var(--spacing-xs);
   flex-shrink: 0;
 }
 
@@ -41,20 +36,6 @@
   font-size: var(--font-size-xs);
   color: var(--text-muted);
   white-space: nowrap;
-}
-
-.gms__action-btn {
-  background: none;
-  border: none;
-  color: var(--text-muted);
-  font-size: var(--font-size-xs);
-  cursor: pointer;
-  white-space: nowrap;
-  padding: 0;
-}
-
-.gms__action-btn:hover {
-  color: var(--text-primary);
 }
 
 .gms__list {

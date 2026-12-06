@@ -135,7 +135,7 @@ describe('ImportPanel', () => {
     const { onImport } = setup()
     await open()
     await userEvent.click(screen.getByText('Car Maintenance'))
-    await userEvent.selectOptions(screen.getByLabelText('Which paycheck the rows go under'), '1')
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Add under' }), '1')
     await userEvent.click(screen.getByRole('button', { name: /add 1 category/i }))
     expect(onImport.mock.calls[0][1]).toBe(1)
   })

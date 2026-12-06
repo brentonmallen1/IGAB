@@ -4,6 +4,7 @@ import { daysUntil, dueLabel, dueState, frequencyLabel } from '../../../utils/sc
 import { UNKNOWN_CATEGORY, type CategoryDisplay } from '../../../utils/categoryLabels'
 import { amountTone } from '../../../utils/figureTone'
 import { Tooltip } from '../../common/Tooltip/Tooltip'
+import { Button } from '../../ui'
 import './ScheduledRow.css'
 
 /**
@@ -89,24 +90,12 @@ export function ScheduledRow({
         )}
       </span>
       <span className="scheduled-row__actions" onClick={(e) => e.stopPropagation()}>
-        <button
-          type="button"
-          className="scheduled-row__btn"
-          title="Enter now"
-          onClick={onEnter}
-          disabled={busy}
-        >
+        <Button size="sm" title="Enter now" onClick={onEnter} disabled={busy}>
           Enter
-        </button>
-        <button
-          type="button"
-          className="scheduled-row__btn scheduled-row__btn--secondary"
-          title="Skip to next"
-          onClick={onSkip}
-          disabled={busy}
-        >
+        </Button>
+        <Button size="sm" variant="ghost" title="Skip to next" onClick={onSkip} disabled={busy}>
           Skip
-        </button>
+        </Button>
       </span>
     </div>
   )

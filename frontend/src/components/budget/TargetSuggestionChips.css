@@ -20,23 +20,3 @@
   flex-wrap: wrap;
   gap: var(--spacing-xs);
 }
-
-.target-suggest__chip {
-  padding: 2px var(--spacing-sm);
-  background: var(--bg-secondary);
-  border: 1px solid var(--border-color);
-  border-radius: var(--border-radius-sm);
-  color: var(--text-primary);
-  font-size: var(--font-size-xs);
-  font-variant-numeric: tabular-nums;
-  cursor: pointer;
-}
-
-.target-suggest__chip:hover {
-  border-color: var(--color-accent);
-}
-
-.target-suggest__chip:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 1px;
-}

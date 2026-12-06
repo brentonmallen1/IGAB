@@ -38,23 +38,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.ddp__close {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: transparent;
-  border: none;
-  color: var(--text-muted);
-  cursor: pointer;
-  padding: var(--spacing-xs);
-  border-radius: var(--border-radius);
-}
-
-.ddp__close:hover {
-  color: var(--text-primary);
-  background: var(--bg-hover);
-}
-
 .ddp__scroll {
   max-height: 420px;
   overflow-y: auto;

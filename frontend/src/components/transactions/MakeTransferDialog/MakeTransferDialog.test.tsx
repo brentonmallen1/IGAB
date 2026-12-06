@@ -69,7 +69,9 @@ describe('MakeTransferDialog', () => {
 
   it('offers every other open account, and not the row’s own or a closed one', () => {
     open()
-    const select = screen.getByLabelText('Transfer account') as HTMLSelectElement
+    const select = screen.getByRole('combobox', {
+      name: /^Money (went to|came from)$/,
+    }) as HTMLSelectElement
     const names = Array.from(select.options).map((o) => o.textContent)
     expect(names).toContain('Sapphire Visa')
     expect(names).not.toContain('Harborstone Checking')

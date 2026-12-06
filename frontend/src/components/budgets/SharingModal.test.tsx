@@ -61,7 +61,7 @@ describe('SharingModal', () => {
     setMembers([{ user_id: 'me', email: 'me@home.local', display_name: null, role: 'owner' }])
     render(<SharingModal budgetId="b1" budgetName="House" onClose={vi.fn()} />)
     const share = screen.getByRole('button', { name: 'Share' })
-    expect(share).toHaveClass('dialog-btn', 'dialog-btn--primary')
+    expect(share).toHaveAttribute('data-variant', 'primary')
     expect(share).toBeEnabled()
     await userEvent.click(share)
     expect(screen.getByText('Pick someone to share with')).toHaveClass('dialog-form__error')

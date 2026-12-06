@@ -68,11 +68,6 @@
   white-space: pre;
 }
 
-/* The button must not be squeezed to nothing by a long command beside it. */
-.mcp-connect__value .settings-btn {
-  flex: none;
-}
-
 @media (max-width: 768px) {
   .mcp-connect__value {
     flex-direction: column;

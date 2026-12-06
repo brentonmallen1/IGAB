@@ -96,8 +96,8 @@ describe('AccountToolsSheet', () => {
     ['running balance', 'setShowRunningBalance'],
   ] as const)('toggles %s in place, without closing', (noun, setter) => {
     const props = renderTools()
-    const toggle = screen.getByRole('button', { name: `Show ${noun}` })
-    expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    const toggle = screen.getByRole('switch', { name: `Show ${noun}` })
+    expect(toggle).not.toBeChecked()
     fireEvent.click(toggle)
     expect(props.toggleState[setter]).toHaveBeenCalledWith(true)
     expect(props.onClose).not.toHaveBeenCalled()

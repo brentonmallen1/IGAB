@@ -37,6 +37,7 @@ import {
 } from '../../../utils/reportMonths'
 import { sumAmounts } from '../../../utils/money'
 import { ReportHeader } from '../ReportHeader'
+import { Select } from '../../ui'
 
 interface Props {
   budgetId: string
@@ -118,15 +119,16 @@ export function CategoryHistoryReport({ budgetId }: Props) {
           <ReportScopeNote report="category-history" />
         </ReportInfoButton>
         <div className="flex-row">
-          <select
-            className="report-btn"
+          <Select
+            size="sm"
+            className="report-select"
             value={categoryId}
             onChange={(e) => setCategoryId(e.target.value)}
             aria-label="Category"
           >
             <option value="">Pick a category…</option>
             <GroupedCategoryOptions groups={sections} />
-          </select>
+          </Select>
           <ReportRangeSelect />
         </div>
         <div style={{ marginLeft: 'auto' }}>

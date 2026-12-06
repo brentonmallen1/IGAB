@@ -15,6 +15,7 @@ import { SimpleFINConfigNotice, SimpleFINSetup } from '../../simplefin/SimpleFIN
 import { SyncSchedule } from '../SyncSchedule/SyncSchedule'
 import './SimpleFINPanel.css'
 import { SettingsToggle } from '../SettingsToggle/SettingsToggle'
+import { Button } from '../../ui'
 
 /**
  * This budget's bank connections: setup when there is none, and for each one
@@ -65,9 +66,7 @@ export function SimpleFINPanel({ budgetId }: { budgetId: string }) {
         <SimpleFINSetup budgetId={budgetId} onDone={() => setAdding(false)} />
       ) : (
         <div>
-          <button className="settings-btn settings-btn--secondary" onClick={() => setAdding(true)}>
-            Connect another bank
-          </button>
+          <Button onClick={() => setAdding(true)}>Connect another bank</Button>
         </div>
       )}
 
@@ -160,8 +159,8 @@ function ConnectionCard({
 
       {conn.can_manage && (
         <div style={{ paddingTop: 4 }}>
-          <button
-            className="settings-btn settings-btn--danger"
+          <Button
+            variant="danger"
             onClick={async () => {
               const ok = await confirmAsync({
                 title: 'Remove this SimpleFIN connection?',
@@ -172,7 +171,7 @@ function ConnectionCard({
             }}
           >
             Remove connection
-          </button>
+          </Button>
         </div>
       )}
     </div>

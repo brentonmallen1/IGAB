@@ -11,8 +11,8 @@
   --text-muted: #585e67;
   --text-inverse: #ffffff;
 
-  --color-accent: #314ad7;
-  --color-accent-hover: #2f54f3;
+  --color-accent: #6d28d9;
+  --color-accent-hover: #5b21b6;
   --accent-color: var(--color-accent);
   --color-positive: #006b2c;
   --color-negative: #b40010;
@@ -23,16 +23,17 @@
   --border-subtle: #dfdfe1;
   --input-bg: #ffffff;
   --input-border: #90949a;
-  --input-focus-ring: #3952d9;
+  --input-focus-ring: #6d28d9;
 
-  --row-hover-bg: rgba(57, 82, 217, 0.04);
-  --row-selected-bg: rgba(57, 82, 217, 0.08);
+  --row-hover-bg: rgba(109, 40, 217, 0.04);
+  --row-selected-bg: rgba(109, 40, 217, 0.08);
 
   --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.08);
   --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.12);
   --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.16);
 
   --sidebar-bg: #1a1d27;
+  --sidebar-accent: #b794ff;
   --header-bg: #ffffff;
 
   /* Sidebar text — sidebar stays dark (#1a1d27) in light theme */

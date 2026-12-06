@@ -1,22 +1,17 @@
 import { X } from 'lucide-react'
+import { forwardRef } from 'react'
 import './FloatingSelectionBar.css'
 import { keepsSelection } from '../../../utils/keepsSelection'
+import { Button, IconButton, type ButtonProps } from '../../ui'
 import { useEscapeToClear } from '../../../hooks/useEscapeToClear'
 
-interface ButtonProps {
-  onClick: () => void
-  disabled?: boolean
-  title?: string
-  children: React.ReactNode
-}
-
-function BarButton({ onClick, disabled, title, children }: ButtonProps) {
-  return (
-    <button className="fsb__btn" onClick={onClick} disabled={disabled} title={title}>
-      {children}
-    </button>
-  )
-}
+/** An action on the bar: the shared Button's `bar` variant (the reconcile
+ *  bar uses the same). A ref, for an action that anchors a menu. */
+const BarButton = forwardRef<HTMLButtonElement, Omit<ButtonProps, 'variant'>>(
+  function BarButton(props, ref) {
+    return <Button ref={ref} variant="bar" {...props} />
+  }
+)
 
 function BarDivider() {
   return <div className="fsb__divider" />
@@ -40,14 +35,7 @@ export function FloatingSelectionBar({ label, sublabel, sublabelPlain, onClose, 
   useEscapeToClear(onClose)
   return (
     <div className="fsb" {...keepsSelection}>
-      <button
-        className="fsb__close"
-        onClick={onClose}
-        title="Clear selection"
-        aria-label="Clear selection"
-      >
-        <X size={14} />
-      </button>
+      <IconButton variant="bar" size="sm" label="Clear selection" icon={<X />} onClick={onClose} />
       <span className="fsb__label">{label}</span>
       {sublabel && (
         <span className={`fsb__sublabel${sublabelPlain ? ' fsb__sublabel--plain' : ''}`}>

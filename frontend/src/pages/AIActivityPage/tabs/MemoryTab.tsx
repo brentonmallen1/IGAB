@@ -6,6 +6,7 @@ import { useFormatters } from '../../../hooks/useFormatters'
 import { confirmAsync } from '../../../stores/confirmStore'
 import { someoneElse } from '../../../components/ai/chat/chatPeople'
 import { memoryKind, memoryLine } from '../../../components/ai/chat/memoryWording'
+import { Button, IconButton, SearchInput } from '../../../components/ui'
 
 /**
  * Everything the assistant keeps between conversations, to read and to
@@ -47,23 +48,22 @@ export function MemoryTab({ budgetId }: { budgetId: string }) {
       )}
 
       <div className="ai-memory__bar">
-        <input
-          type="search"
+        <SearchInput
           className="ai-memory__search"
           placeholder="Search what it remembers"
           aria-label="Search what the assistant remembers"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
+          onClear={() => setSearch('')}
         />
         {memories.length > 0 && !search.trim() && (
-          <button
-            type="button"
-            className="ai-memory__forget-all"
+          <Button
+            variant="danger"
             onClick={() => void forgetAll()}
-            disabled={forgetEverything.isPending}
+            busy={forgetEverything.isPending}
           >
             Forget everything
-          </button>
+          </Button>
         )}
       </div>
 
@@ -98,16 +98,14 @@ export function MemoryTab({ budgetId }: { budgetId: string }) {
                     {memory.updated_at ? formatDate(memory.updated_at.slice(0, 10)) : ''}
                   </span>
                 </div>
-                <button
-                  type="button"
-                  className="ai-memory__forget"
+                <IconButton
+                  variant="remove"
+                  size="sm"
+                  label={`Forget ${memory.text}`}
+                  icon={<Trash2 />}
                   onClick={() => forget.mutate(memory.id)}
-                  disabled={forget.isPending}
-                  aria-label={`Forget ${memory.text}`}
-                  title="Forget this"
-                >
-                  <Trash2 size={13} />
-                </button>
+                  busy={forget.isPending && forget.variables === memory.id}
+                />
               </li>
             )
           })}

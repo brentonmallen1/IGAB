@@ -15,6 +15,7 @@ import {
   type ReportCatalogEntry,
 } from './reportCatalog'
 import { SCOPE_COPY } from './reportScope'
+import { IconButton } from '../ui'
 import './ReportsOverviewDialog.css'
 
 /** The table's columns, named once: the header row reads them on a wide
@@ -93,6 +94,7 @@ export function ReportsOverviewDialog({ onClose }: { onClose: () => void }) {
                   >
                     <td data-label={COLUMNS.report}>
                       <button
+                        data-raw-control="row"
                         type="button"
                         className="reports-overview__report"
                         onClick={() => open(row.tab)}
@@ -119,26 +121,17 @@ export function ReportsOverviewDialog({ onClose }: { onClose: () => void }) {
 
 /** The ⓘ that opens the overview. One component for both chromes, which
  *  differ only in how the button is sized. */
-export function ReportsOverviewButton({
-  className,
-  iconSize,
-}: {
-  className: string
-  iconSize: number
-}) {
+export function ReportsOverviewButton({ variant = 'ghost' }: { variant?: 'ghost' | 'secondary' }) {
   const [open, setOpen] = useState(false)
   return (
     <>
-      <button
-        type="button"
-        className={className}
+      <IconButton
+        variant={variant}
+        label="About these reports"
+        icon={<Info />}
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
-        title="About these reports"
-        aria-label="About these reports"
-      >
-        <Info size={iconSize} />
-      </button>
+      />
       {open && <ReportsOverviewDialog onClose={() => setOpen(false)} />}
     </>
   )

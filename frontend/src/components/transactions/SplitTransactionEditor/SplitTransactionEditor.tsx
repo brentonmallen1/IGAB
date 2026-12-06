@@ -24,6 +24,7 @@ import { Combobox } from '../../common/Combobox/Combobox'
 import { filingCategoryOptions } from '../../../utils/categoryPickers'
 import { keepsSelection } from '../../../utils/keepsSelection'
 import type { Category, CategoryGroup, Transaction } from '../../../types'
+import { Button, Field, IconButton, Input, inputLook } from '../../ui'
 import './SplitTransactionEditor.css'
 
 interface Props {
@@ -120,7 +121,7 @@ export function SplitTransactionEditor({ transaction: txn, categories, categoryG
           <label className="split-editor__title split-editor__total">
             Split total
             <AmountInput
-              className="split-editor__amount split-editor__total-input"
+              className={inputLook('sm', 'split-editor__total-input')}
               value={totalInput}
               onValueChange={setSplitTotal}
               placeholder="Total"
@@ -132,14 +133,7 @@ export function SplitTransactionEditor({ transaction: txn, categories, categoryG
             Split <strong>{formatMoney(Math.abs(totalAmount))}</strong>
           </span>
         )}
-        <button
-          className="split-editor__close"
-          onClick={stopSplitEditing}
-          aria-label="Cancel split"
-          title="Cancel"
-        >
-          <X size={14} />
-        </button>
+        <IconButton size="sm" label="Cancel split" icon={<X />} onClick={stopSplitEditing} />
       </div>
 
       {!loaded && linesFailed ? (
@@ -157,29 +151,31 @@ export function SplitTransactionEditor({ transaction: txn, categories, categoryG
             <div key={split.tempId} className="split-editor__row">
               <span className="split-editor__row-num">{i + 1}</span>
 
-              <div className="split-editor__category">
+              <Field label={`Split ${i + 1} category`} hideLabel>
                 <Combobox
                   value={split.categoryId}
                   options={categoryOptions}
                   onChange={(id) => updateSplit(split.tempId, { categoryId: id })}
                   placeholder="Category…"
                 />
-              </div>
+              </Field>
 
-              <AmountInput
-                className="split-editor__amount"
-                value={split.amount}
-                onValueChange={(v) => updateSplit(split.tempId, { amount: v })}
-                placeholder="0.00"
-              />
+              <Field label={`Split ${i + 1} amount`} hideLabel>
+                <AmountInput
+                  className="split-editor__amount"
+                  value={split.amount}
+                  onValueChange={(v) => updateSplit(split.tempId, { amount: v })}
+                  placeholder="0.00"
+                />
+              </Field>
 
               {/* Put what is left on this line — or take what is over off it.
                   The slot is always there, so the row does not jump as the
                   lines come into balance. */}
               <span className="split-editor__rest-slot">
                 {mayTakeRemainder(split, remainingCents) && (
-                  <button
-                    type="button"
+                  <Button
+                    size="sm"
                     className="split-editor__rest tabular"
                     onClick={() => setSplits(takeRemainder(splits, remainingCents, i))}
                     title={
@@ -195,36 +191,35 @@ export function SplitTransactionEditor({ transaction: txn, categories, categoryG
                   >
                     {remainingCents > 0 ? '+' : '−'}
                     {formatMoney(Math.abs(remaining))}
-                  </button>
+                  </Button>
                 )}
               </span>
 
-              <input
-                className="split-editor__memo"
-                type="text"
-                value={split.memo}
-                onChange={(e) => updateSplit(split.tempId, { memo: e.target.value })}
-                placeholder="Memo…"
-              />
+              <Field label={`Split ${i + 1} memo`} hideLabel>
+                <Input
+                  value={split.memo}
+                  onChange={(e) => updateSplit(split.tempId, { memo: e.target.value })}
+                  placeholder="Memo…"
+                />
+              </Field>
 
-              <button
-                className="split-editor__remove"
+              <IconButton
+                variant="remove"
+                label={`Remove split ${i + 1}`}
+                icon={<Trash2 />}
                 onClick={() => removeSplit(split.tempId)}
                 disabled={!canRemoveSplitLine(splits.length)}
-                title="Remove split"
-              >
-                <Trash2 size={12} />
-              </button>
+              />
             </div>
           ))}
         </div>
       )}
 
       <div className="split-editor__footer">
-        <button className="split-editor__add-btn" onClick={addSplit} disabled={!loaded}>
-          <Plus size={12} />
+        <Button variant="ghost" size="sm" onClick={addSplit} disabled={!loaded}>
+          <Plus />
           Add split
-        </button>
+        </Button>
 
         <div
           className={`split-editor__remaining ${remainingCents === 0 ? 'split-editor__remaining--done' : ''}`}
@@ -239,16 +234,18 @@ export function SplitTransactionEditor({ transaction: txn, categories, categoryG
         </div>
 
         <div className="split-editor__actions">
-          <button className="split-editor__cancel" onClick={stopSplitEditing}>
+          <Button size="sm" onClick={stopSplitEditing}>
             Cancel
-          </button>
-          <button
-            className="split-editor__save"
+          </Button>
+          <Button
+            variant="primary"
+            size="sm"
             onClick={handleSave}
-            disabled={!isValid || !loaded || saving}
+            busy={saving}
+            disabled={!isValid || !loaded}
           >
             Save Split
-          </button>
+          </Button>
         </div>
       </div>
     </div>

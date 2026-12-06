@@ -99,6 +99,7 @@
   --shadow-lg: 0 8px 24px rgba(60, 56, 54, 0.25);
 
   --sidebar-bg: #3c3836;
+  --sidebar-accent: #e5ad47;
   --header-bg: #f9f5d7;
 
   /* Sidebar text — sidebar stays dark (#3c3836) in gruvbox-light */

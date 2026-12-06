@@ -15,6 +15,7 @@ import {
 } from '../../transactions/categoryCell'
 import { Tooltip } from '../../common/Tooltip/Tooltip'
 import './DrillDownPanel.css'
+import { Button, IconButton } from '../../ui'
 
 const PAGE_SIZE = 200
 // Backend caps limit at 1000; beyond that we tell the user to narrow the window
@@ -111,14 +112,12 @@ function DrillDownPanelInner({ budgetId, drillDown }: Props & { drillDown: Drill
             </span>
           )}
         </div>
-        <button
-          className="ddp__close"
+        <IconButton
+          size="sm"
+          label="Close transaction list"
+          icon={<X />}
           onClick={() => setDrillDown(null)}
-          aria-label="Close transaction list"
-          type="button"
-        >
-          <X size={16} />
-        </button>
+        />
       </div>
 
       {isLoading && <div className="report-loading">Loading…</div>}
@@ -179,13 +178,13 @@ function DrillDownPanelInner({ budgetId, drillDown }: Props & { drillDown: Drill
       )}
 
       {canLoadMore && (
-        <button
-          className="report-btn ddp__more"
+        <Button
+          size="sm"
+          className="ddp__more"
           onClick={() => setLimit((l) => Math.min(l + PAGE_SIZE, MAX_ROWS))}
-          type="button"
         >
           Load more ({rows.length} of {totalCount})
-        </button>
+        </Button>
       )}
       {!canLoadMore && rows.length < totalCount && (
         <div className="ddp__truncated">

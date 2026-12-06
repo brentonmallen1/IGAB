@@ -93,15 +93,7 @@ html[data-keyboard="open"] .bottom-sheet {
    installed PWA has no back gesture at all. */
 .bottom-sheet__close {
   grid-column: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--tap-min);
-  height: var(--tap-min);
   margin-left: var(--spacing-xs);
-  border-radius: var(--border-radius-md);
-  color: var(--text-secondary);
-  touch-action: manipulation;
 }
 
 .bottom-sheet__title {

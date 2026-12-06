@@ -69,6 +69,7 @@ export function JobField({
 
   return (
     <button
+      data-raw-control="in-place"
       className="ai-activity__field ai-activity__field--button"
       onClick={() => setPicking(true)}
       title={editTitle}

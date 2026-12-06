@@ -48,32 +48,8 @@
 
 .error-boundary__actions {
   display: flex;
-  gap: var(--spacing-xs);
+  gap: var(--spacing-sm);
   margin-top: var(--spacing-xs);
-}
-
-.error-boundary__btn {
-  padding: 6px var(--spacing-md);
-  border: 1px solid var(--border-color);
-  border-radius: var(--border-radius-sm);
-  background-color: var(--bg-secondary);
-  color: var(--text-primary);
-  font-size: var(--font-size-sm);
-  cursor: pointer;
-}
-
-.error-boundary__btn:hover {
-  background-color: var(--bg-hover);
-}
-
-.error-boundary__btn--primary {
-  background-color: var(--color-accent);
-  border-color: var(--color-accent);
-  color: var(--text-inverse);
-}
-
-.error-boundary__btn--primary:hover {
-  opacity: 0.9;
 }
 
 .error-boundary__hint {

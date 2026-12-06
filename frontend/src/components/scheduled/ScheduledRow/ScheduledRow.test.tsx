@@ -236,7 +236,6 @@ describe('ScheduledRow stylesheet', () => {
     const card = phone('.scheduled-row')
     expect(card).toMatch(/grid-template-areas:\s*"payee amount"\s*"sub freq"\s*"date actions"/)
     expect(phone('.scheduled-row__head')).toMatch(/display:\s*none/)
-    expect(phone('.scheduled-row__btn')).toMatch(/min-height:\s*var\(--tap-min\)/)
   })
 
   it("the register's phone card is placed against its desktop column pins", () => {

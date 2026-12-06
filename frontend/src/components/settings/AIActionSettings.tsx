@@ -3,6 +3,7 @@ import { SettingsToggle } from './SettingsToggle/SettingsToggle'
 import { useServedSettings } from './useServedSettings'
 import { ACTIONS_ENABLED_KEY, ACTION_KINDS, ACTION_MODE_LABELS } from './aiActions'
 import './AISettings.css'
+import { Field, Select } from '../ui'
 
 /**
  * What the assistant may change, and how each kind of change is decided.
@@ -31,16 +32,15 @@ export function AIActionSettings() {
       {enabled && (
         <>
           {ACTION_KINDS.map((kind) => (
-            <div className="settings-row" key={kind.key}>
-              <div>
-                <label className="settings-row__label" htmlFor={kind.key}>
-                  {kind.label}
-                </label>
-                <div className="settings-row__desc">{kind.desc}</div>
-              </div>
-              <select
-                id={kind.key}
-                className="settings-select"
+            <Field
+              key={kind.key}
+              inline="desktop"
+              className="settings-field"
+              label={kind.label}
+              hint={kind.desc}
+            >
+              <Select
+                className="settings-control"
                 value={served(kind.key)}
                 disabled={busy}
                 onChange={(e) => void save(kind.key, e.target.value)}
@@ -50,8 +50,8 @@ export function AIActionSettings() {
                     {label}
                   </option>
                 ))}
-              </select>
-            </div>
+              </Select>
+            </Field>
           ))}
 
           {/* The server's verdict on the settings as saved — the same one the

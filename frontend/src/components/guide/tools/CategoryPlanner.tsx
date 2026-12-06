@@ -1,5 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Check, Copy, FolderInput, Link2, Pencil, Plus, RotateCcw, Trash2, X } from 'lucide-react'
+import {
+  Check,
+  Copy,
+  FolderInput,
+  Link2,
+  Minus,
+  Pencil,
+  Plus,
+  RotateCcw,
+  Trash2,
+  X,
+} from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useAppStore } from '../../../stores/appStore'
 import { useGuideStore } from '../../../stores/guideStore'
@@ -24,6 +35,7 @@ import { useDebouncedValue } from '../../../hooks/useDebouncedValue'
 import { useFormatters } from '../../../hooks/useFormatters'
 import { AmountInput } from '../../common/AmountInput/AmountInput'
 import { Surface } from '../../common/Surface'
+import { Button, Checkbox, Field, IconButton, Input, Select, Tabs, inputLook } from '../../ui'
 import { ImportPanel } from './ImportPanel'
 import { centsToInputString } from '../../../utils/amountExpression'
 import { fromCents } from '../../../utils/money'
@@ -203,25 +215,24 @@ export function CategoryPlanner() {
   if (!budgetId) return null
   if (plansQuery.isSuccess && plans.length === 0) {
     return (
-      <div className="tool planner">
+      <div className="calc planner">
         <div className="planner__empty">
           <p className="planner__empty-lede">
             Lay your categories under the paychecks that pay for them: how much each check has to
             cover, which bills wait for the next one, and what is left of the month.
           </p>
-          <button
-            type="button"
-            className="guide-link-button"
+          <Button
+            variant="primary"
             onClick={() => createPlan.mutate({}, { onSuccess: (p) => setActivePlanId(p.id) })}
-            disabled={createPlan.isPending}
+            busy={createPlan.isPending}
           >
-            <Plus size={12} aria-hidden /> Start a plan
-          </button>
+            <Plus aria-hidden /> Start a plan
+          </Button>
         </div>
       </div>
     )
   }
-  if (!draft || !doc) return <div className="tool planner planner--loading">Loading plan…</div>
+  if (!draft || !doc) return <div className="calc planner planner--loading">Loading plan…</div>
 
   const count = doc.paychecks.length
   const split = evenSplitCents(doc.monthly_income_cents, count)
@@ -263,7 +274,7 @@ export function CategoryPlanner() {
         : 'Saved'
 
   return (
-    <div className="tool planner">
+    <div className="calc planner">
       <PlanTabs
         plans={plans}
         activeId={resolvedId}
@@ -289,22 +300,17 @@ export function CategoryPlanner() {
         }}
       />
 
-      <div className="planner__header tool__grid">
-        <label className="tool__field">
-          <span>Monthly take-home</span>
+      <div className="planner__header">
+        <Field label="Monthly take-home" className="planner__field">
           <AmountInput
-            aria-label="Monthly take-home"
-            className={
-              Number.isNaN(parseCentsField(draft.monthlyIncome)) ? 'is-invalid' : undefined
-            }
+            aria-invalid={Number.isNaN(parseCentsField(draft.monthlyIncome)) || undefined}
             value={draft.monthlyIncome}
             onValueChange={(v) => update((d) => ({ ...d, monthlyIncome: v }))}
             placeholder="0.00"
           />
-        </label>
-        <label className="tool__field">
-          <span>Paid</span>
-          <select
+        </Field>
+        <Field label="Paid" className="planner__field">
+          <Select
             aria-label="Pay cadence"
             value={draft.cadence}
             onChange={(e) => setCadence(e.target.value as PlanCadence)}
@@ -314,20 +320,25 @@ export function CategoryPlanner() {
                 {c.label}
               </option>
             ))}
-          </select>
-        </label>
-        <div className="tool__field">
-          <span>Paychecks this month</span>
-          <div className="planner__stepper" role="group" aria-label="Paycheck count">
-            <button type="button" onClick={() => setCount(count - 1)} disabled={count <= 1}>
-              −
-            </button>
+          </Select>
+        </Field>
+        <Field group label="Paychecks this month">
+          <div className="planner__stepper">
+            <IconButton
+              label="Fewer paychecks"
+              icon={<Minus />}
+              onClick={() => setCount(count - 1)}
+              disabled={count <= 1}
+            />
             <span className="tabular">{count}</span>
-            <button type="button" onClick={() => setCount(count + 1)} disabled={count >= 10}>
-              +
-            </button>
+            <IconButton
+              label="More paychecks"
+              icon={<Plus />}
+              onClick={() => setCount(count + 1)}
+              disabled={count >= 10}
+            />
           </div>
-        </div>
+        </Field>
         <div className="planner__header-actions">
           <span
             className={`planner__save-status ${saveFailed ? 'planner__save-status--failed' : ''}`}
@@ -335,29 +346,20 @@ export function CategoryPlanner() {
           >
             {saveStatus}
             {saveFailed && (
-              <button type="button" className="guide-link-button" onClick={() => saveCurrent()}>
+              <Button variant="link" size="sm" onClick={() => saveCurrent()}>
                 Retry
-              </button>
+              </Button>
             )}
           </span>
           {/* The plan's two real actions. They were bare text links below the
               columns — past the fold on any plan worth making, and reading as
               footnotes rather than the things you came here to do. */}
-          <button
-            type="button"
-            className="guide-checkup__run guide-checkup__run--secondary"
-            onClick={() => setImportOpen(true)}
-          >
-            <Plus size={12} aria-hidden /> Pull in budget categories
-          </button>
-          <button
-            type="button"
-            className="guide-checkup__run"
-            onClick={() => setApplyOpen(true)}
-            disabled={applyOpen}
-          >
-            <Check size={12} aria-hidden /> Set targets on your budget
-          </button>
+          <Button onClick={() => setImportOpen(true)}>
+            <Plus aria-hidden /> Pull in budget categories
+          </Button>
+          <Button variant="primary" onClick={() => setApplyOpen(true)} disabled={applyOpen}>
+            <Check aria-hidden /> Set targets on your budget
+          </Button>
         </div>
       </div>
 
@@ -393,14 +395,9 @@ export function CategoryPlanner() {
           label={`${selected.size} row${selected.size === 1 ? '' : 's'} selected`}
           onClose={() => setSelected(new Set())}
         >
-          <button
-            ref={moveRef}
-            type="button"
-            className="fsb__btn"
-            onClick={() => setMoveOpen(true)}
-          >
+          <FloatingSelectionBar.Button ref={moveRef} onClick={() => setMoveOpen(true)}>
             <FolderInput size={14} aria-hidden /> Move to paycheck
-          </button>
+          </FloatingSelectionBar.Button>
           {moveOpen && (
             <ContextMenu
               items={labels.map((label, i) => ({ id: String(i), label }))}
@@ -426,6 +423,7 @@ export function CategoryPlanner() {
               <header className="planner__column-head">
                 <h3 className="sr-only">{paycheck.label.trim() || `Paycheck ${pi + 1}`}</h3>
                 <input
+                  data-raw-control="in-place"
                   className="planner__label"
                   aria-label={`Name for paycheck ${pi + 1}`}
                   value={paycheck.label}
@@ -449,9 +447,8 @@ export function CategoryPlanner() {
                 >
                   <AmountInput
                     aria-label={`Paycheck ${pi + 1} income`}
-                    className={
-                      Number.isNaN(parseCentsField(paycheck.income)) ? 'is-invalid' : undefined
-                    }
+                    aria-invalid={Number.isNaN(parseCentsField(paycheck.income)) || undefined}
+                    className={inputLook('sm', 'planner__income-input')}
                     value={paycheck.income}
                     onValueChange={(v) =>
                       update((d) => ({
@@ -462,11 +459,11 @@ export function CategoryPlanner() {
                     placeholder={centsToInputString(split[pi] ?? 0)}
                   />
                   {overridden && (
-                    <button
-                      type="button"
-                      className="tool__icon-button"
-                      aria-label="Back to the even split"
-                      title="Back to the even split"
+                    <IconButton
+                      variant="ghost"
+                      size="sm"
+                      label="Back to the even split"
+                      icon={<RotateCcw />}
                       onClick={() =>
                         update((d) => ({
                           ...d,
@@ -475,9 +472,7 @@ export function CategoryPlanner() {
                           ),
                         }))
                       }
-                    >
-                      <RotateCcw size={12} />
-                    </button>
+                    />
                   )}
                 </div>
               </header>
@@ -560,9 +555,10 @@ export function CategoryPlanner() {
                 </div>
               )}
 
-              <button
-                type="button"
-                className="guide-link-button tool__add"
+              <Button
+                variant="link"
+                size="sm"
+                className="tool__add"
                 onClick={() =>
                   update(
                     (d) => ({
@@ -575,8 +571,8 @@ export function CategoryPlanner() {
                   )
                 }
               >
-                <Plus size={12} aria-hidden /> Add a category
-              </button>
+                <Plus aria-hidden /> Add a category
+              </Button>
             </Surface>
           )
         })}
@@ -640,81 +636,66 @@ function PlanTabs(props: {
 
   return (
     <div className="planner__tabs">
-      <div className="guide-viewswitch" role="group" aria-label="Plans">
-        {props.plans.map((p) =>
-          editing !== null && p.id === props.activeId ? (
-            <input
-              key={p.id}
-              className="planner__rename"
-              aria-label="Plan name"
-              value={editing}
-              autoFocus
-              onChange={(e) => setEditing(e.target.value)}
-              onBlur={() => setEditing(null)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && editing.trim()) {
-                  props.onRename(editing.trim())
-                  setEditing(null)
-                }
-                if (e.key === 'Escape') setEditing(null)
-              }}
+      <Tabs
+        label="Plans"
+        value={props.activeId ?? ''}
+        onValueChange={props.onSwitch}
+        options={props.plans.map((p) => ({ value: p.id, label: p.name }))}
+        className="planner__plan-tabs"
+      />
+      {props.plans.length < 20 && (
+        <IconButton
+          variant="ghost"
+          size="sm"
+          label="New plan"
+          icon={<Plus />}
+          onClick={props.onCreate}
+        />
+      )}
+      {active && editing !== null ? (
+        // Renaming takes the actions' place, beside the tab it renames.
+        <Input
+          size="sm"
+          className="planner__rename"
+          aria-label="Plan name"
+          value={editing}
+          autoFocus
+          onChange={(e) => setEditing(e.target.value)}
+          onBlur={() => setEditing(null)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && editing.trim()) {
+              props.onRename(editing.trim())
+              setEditing(null)
+            }
+            if (e.key === 'Escape') setEditing(null)
+          }}
+        />
+      ) : (
+        active && (
+          <div className="planner__tab-actions">
+            <IconButton
+              variant="ghost"
+              size="sm"
+              label={`Rename ${active.name}`}
+              icon={<Pencil />}
+              onClick={() => setEditing(active.name)}
             />
-          ) : (
-            <button
-              key={p.id}
-              type="button"
-              className={`guide-viewswitch__button ${
-                p.id === props.activeId ? 'guide-viewswitch__button--active' : ''
-              }`}
-              aria-pressed={p.id === props.activeId}
-              onClick={() => props.onSwitch(p.id)}
-            >
-              {p.name}
-            </button>
-          )
-        )}
-        {props.plans.length < 20 && (
-          <button
-            type="button"
-            className="guide-viewswitch__button"
-            aria-label="New plan"
-            title="New plan"
-            onClick={props.onCreate}
-          >
-            <Plus size={12} aria-hidden />
-          </button>
-        )}
-      </div>
-      {active && (
-        <div className="planner__tab-actions">
-          <button
-            type="button"
-            className="tool__icon-button"
-            aria-label={`Rename ${active.name}`}
-            title="Rename"
-            onClick={() => setEditing(active.name)}
-          >
-            <Pencil size={13} />
-          </button>
-          <button
-            type="button"
-            className="tool__icon-button"
-            aria-label={`Duplicate ${active.name}`}
-            title="Duplicate"
-            onClick={props.onDuplicate}
-          >
-            <Copy size={13} />
-          </button>
-          <button
-            type="button"
-            className="tool__icon-button"
-            aria-label={`Delete ${active.name}`}
-            title="Delete"
-            onClick={props.onDelete}
-          >
-            <Trash2 size={13} />
-          </button>
-        </div>
+            <IconButton
+              variant="ghost"
+              size="sm"
+              label={`Duplicate ${active.name}`}
+              icon={<Copy />}
+              onClick={props.onDuplicate}
+            />
+            <IconButton
+              variant="remove"
+              size="sm"
+              label={`Delete ${active.name}`}
+              icon={<Trash2 />}
+              onClick={props.onDelete}
+            />
+          </div>
+        )
       )}
     </div>
   )
@@ -739,12 +720,11 @@ function ItemRow(props: {
   return (
     <div className={`planner__row ${props.selected ? 'planner__row--selected' : ''}`}>
       {props.paycheckCount > 1 && (
-        <input
-          type="checkbox"
+        <Checkbox
           className="planner__select"
           aria-label={`Select ${item.name || 'this row'}`}
           checked={props.selected}
-          onChange={(e) => props.onSelect(e.target.checked)}
+          onCheckedChange={(on) => props.onSelect(on === true)}
         />
       )}
       <div className="planner__row-name">
@@ -753,7 +733,8 @@ function ItemRow(props: {
         )}
         {/* The title is the whole name: a long category is clipped by the
             column, and the plan is where you check you have covered it. */}
-        <input
+        <Input
+          size="sm"
           aria-label="Category name"
           value={item.name}
           readOnly={item.categoryId !== null}
@@ -762,9 +743,11 @@ function ItemRow(props: {
           onChange={(e) => props.onChange({ ...item, name: e.target.value })}
         />
       </div>
-      <input
+      <Input
+        size="sm"
         aria-label="Due day of month"
-        className={`planner__due ${dueBad ? 'is-invalid' : ''}`}
+        aria-invalid={dueBad || undefined}
+        className="planner__due"
         inputMode="numeric"
         value={item.dueDay}
         placeholder="Due"
@@ -773,13 +756,15 @@ function ItemRow(props: {
       />
       <AmountInput
         aria-label="Amount"
-        className={`planner__amount ${amountBad ? 'is-invalid' : ''}`}
+        aria-invalid={amountBad || undefined}
+        className={inputLook('sm', 'planner__amount')}
         value={item.amount}
         placeholder="0.00"
         onValueChange={(v) => props.onChange({ ...item, amount: v })}
       />
       {props.paycheckCount > 1 && (
-        <select
+        <Select
+          size="sm"
           aria-label="Move to another paycheck"
           className="planner__move"
           value=""
@@ -795,16 +780,15 @@ function ItemRow(props: {
                 To {props.paycheckLabels[i]}
               </option>
             ))}
-        </select>
+        </Select>
       )}
-      <button
-        type="button"
-        className="tool__icon-button"
-        aria-label={`Remove ${item.name || 'row'}`}
+      <IconButton
+        variant="remove"
+        size="sm"
+        label={`Remove ${item.name || 'row'}`}
+        icon={<X />}
         onClick={props.onRemove}
-      >
-        <X size={13} />
-      </button>
+      />
     </div>
   )
 }
@@ -910,11 +894,7 @@ function ApplyPanel(props: {
       variant="sunken"
       className="planner__panel"
       title="What applying this plan does"
-      actions={
-        <button type="button" className="tool__icon-button" aria-label="Close" onClick={close}>
-          <X size={13} />
-        </button>
-      }
+      actions={<IconButton variant="ghost" size="sm" label="Close" icon={<X />} onClick={close} />}
     >
       <ul className="planner__apply-list scroll-list">
         {preview.entries.map((entry, i) => (
@@ -929,17 +909,18 @@ function ApplyPanel(props: {
         ))}
       </ul>
       <div className="planner__panel-actions">
-        <button type="button" className="guide-link-button" onClick={close}>
+        <Button size="sm" onClick={close}>
           Cancel
-        </button>
-        <button
-          type="button"
-          className="guide-link-button planner__apply-confirm"
-          disabled={actionable === 0 || applyMutation.isPending}
+        </Button>
+        <Button
+          variant="primary"
+          size="sm"
+          disabled={actionable === 0 && !applyMutation.isPending}
+          busy={applyMutation.isPending}
           onClick={confirmApply}
         >
-          <Check size={12} aria-hidden /> Apply to budget
-        </button>
+          <Check aria-hidden /> Apply to budget
+        </Button>
       </div>
     </Surface>
   )

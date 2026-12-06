@@ -59,28 +59,7 @@
 }
 
 .budget-page__create-input {
-  font-size: var(--font-size-sm);
-  color: var(--text-primary);
-  background-color: var(--input-bg);
-  border: 1px solid var(--input-border);
-  border-radius: var(--border-radius-sm);
-  padding: 6px 12px;
-  outline: none;
   width: 200px;
-}
-
-.budget-page__create-input:focus {
-  border-color: var(--input-focus-ring);
-}
-
-.budget-page__create-btn {
-  padding: 6px var(--spacing-md);
-  background-color: var(--color-accent);
-  color: var(--text-inverse);
-  border-radius: var(--border-radius-sm);
-  font-size: var(--font-size-sm);
-  font-weight: 500;
-  white-space: nowrap;
 }
 
 /* The import-anchor boundary: a quiet label, not a warning. */

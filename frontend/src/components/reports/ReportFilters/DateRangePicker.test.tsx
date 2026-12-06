@@ -34,7 +34,7 @@ describe('DateRangePicker — All Time', () => {
   it('offers it once the budget has history', () => {
     range.current = { earliest_month: '2024-03-01', months_available: 30 }
     mount()
-    expect(screen.getByRole('button', { name: 'All Time' })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'All Time' })).toBeInTheDocument()
   })
 
   it('resolves to real dates rather than sending a sentinel', async () => {
@@ -43,7 +43,7 @@ describe('DateRangePicker — All Time', () => {
     range.current = { earliest_month: '2024-03-01', months_available: 30 }
     const onChange = mount()
 
-    await userEvent.click(screen.getByRole('button', { name: 'All Time' }))
+    await userEvent.click(screen.getByRole('radio', { name: 'All Time' }))
 
     expect(onChange).toHaveBeenCalledWith('2024-03-01', TODAY)
   })
@@ -51,15 +51,15 @@ describe('DateRangePicker — All Time', () => {
   it('is hidden on a budget with no history, where it would be an empty range', () => {
     range.current = { earliest_month: null, months_available: 0 }
     mount()
-    expect(screen.queryByRole('button', { name: 'All Time' })).toBeNull()
+    expect(screen.queryByRole('radio', { name: 'All Time' })).toBeNull()
     // The fixed presets are unaffected.
-    expect(screen.getByRole('button', { name: 'Last Month' })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'Last Month' })).toBeInTheDocument()
   })
 
   it('is hidden while the span is still loading', () => {
     range.current = null
     mount()
-    expect(screen.queryByRole('button', { name: 'All Time' })).toBeNull()
+    expect(screen.queryByRole('radio', { name: 'All Time' })).toBeNull()
   })
 
   it('reads as the active preset when the dates match it', async () => {
@@ -67,9 +67,7 @@ describe('DateRangePicker — All Time', () => {
     const onChange = vi.fn()
     render(<DateRangePicker startDate="2024-03-01" endDate={TODAY} onChange={onChange} />)
 
-    expect(screen.getByRole('button', { name: 'All Time' }).className).toContain(
-      'drp__preset--active'
-    )
+    expect(screen.getByRole('radio', { name: 'All Time' })).toBeChecked()
   })
 })
 
@@ -90,7 +88,7 @@ describe('DateRangePicker presets ahead of Greenwich', () => {
     vi.setSystemTime(new Date(2026, 8, 1, 0, 30))
     range.current = null
     const onChange = mount()
-    fireEvent.click(screen.getByRole('button', { name: label }))
+    fireEvent.click(screen.getByRole('radio', { name: label }))
     return onChange
   }
 
@@ -113,7 +111,7 @@ describe('DateRangePicker presets ahead of Greenwich', () => {
     vi.setSystemTime(new Date(2026, 0, 1, 0, 30))
     range.current = null
     const onChange = mount()
-    fireEvent.click(screen.getByRole('button', { name: 'This Year' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'This Year' }))
     expect(onChange).toHaveBeenCalledWith('2026-01-01', '2026-01-01')
   })
 })

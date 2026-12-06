@@ -37,19 +37,10 @@ describe('credit-cards strip on a phone', () => {
     expect(base('.credit-cards__card-name')).toMatch(/text-overflow:\s*ellipsis/)
   })
 
-  it('gives every action in the opened card a real touch target', () => {
-    // Labelled buttons, not 12px icons with a title — a title is unreachable
-    // on the installed iOS PWA, which is the app's mobile target.
-    const action = phone.find((r) => r.selector.includes('.credit-cards__action'))
-    expect(action?.body).toMatch(/min-height:\s*var\(--tap-min\)/)
-  })
+  // The opened card's actions and its fix are the shared Button, which holds
+  // the tap floor itself (primitives.test.tsx); this sheet no longer draws them.
 
   it('lets captions wrap instead of pushing the strip sideways', () => {
     expect(rule('.credit-cards__hint')).toMatch(/white-space:\s*normal/)
-  })
-
-  it('holds the fix button to the tap floor too', () => {
-    const fix = phone.find((r) => r.selector.includes('.credit-cards__fix'))
-    expect(fix?.body).toMatch(/min-height:\s*var\(--tap-min\)/)
   })
 })

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ChevronDown, ChevronUp, Search, Trash2, X } from 'lucide-react'
+import { ChevronDown, ChevronUp, Trash2, X } from 'lucide-react'
 import { useConversations } from '../../../api/aiChat'
 import { useFormatters } from '../../../hooks/useFormatters'
 import { useUIStore } from '../../../stores/uiStore'
@@ -8,6 +8,7 @@ import { useCurrentUser } from '../../../api/auth'
 import { buildChatList, tabTitle, type ChatListEntry } from './chatList'
 import { NEW_CHAT } from './standingNote'
 import { useDeleteChat } from './useDeleteChat'
+import { Button, IconButton, SearchInput } from '../../ui'
 
 /**
  * The current chat's name, and the way to another one.
@@ -75,8 +76,9 @@ export function ChatSwitcher({ budgetId }: { budgetId: string | null }) {
         }
       }}
     >
-      <button
-        type="button"
+      <Button
+        variant="ghost"
+        size="sm"
         className="chat-switcher__current"
         onClick={() => (open ? close() : setOpen(true))}
         aria-expanded={open}
@@ -87,22 +89,22 @@ export function ChatSwitcher({ budgetId }: { budgetId: string | null }) {
         {othersAnswering && (
           <span className="chat-switcher__dot" role="img" aria-label="Another chat is answering" />
         )}
-        {open ? <ChevronUp size={14} aria-hidden /> : <ChevronDown size={14} aria-hidden />}
-      </button>
+        {open ? <ChevronUp aria-hidden /> : <ChevronDown aria-hidden />}
+      </Button>
 
       {open && (
         <div className="chat-switcher__panel">
-          <label className="chat-switcher__search">
-            <Search size={12} aria-hidden />
-            <input
-              ref={search}
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search chats"
-              aria-label="Search chats"
-            />
-          </label>
+          <SearchInput
+            ref={search}
+            size="sm"
+            type="text"
+            className="chat-switcher__search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onClear={() => setQuery('')}
+            placeholder="Search chats"
+            aria-label="Search chats"
+          />
 
           <div className="chat-switcher__scroll">
             {list.open.length > 0 && <h3 className="chat-switcher__group">Open now</h3>}
@@ -113,6 +115,7 @@ export function ChatSwitcher({ budgetId }: { budgetId: string | null }) {
               >
                 <button
                   type="button"
+                  data-raw-control="option"
                   className="chat-switcher__pick"
                   onClick={() => pick(entry)}
                   aria-current={entry.active ? 'true' : undefined}
@@ -127,22 +130,27 @@ export function ChatSwitcher({ budgetId }: { budgetId: string | null }) {
                   )}
                 </button>
                 {!entry.answering && <DeleteChat budgetId={budgetId} entry={entry} />}
-                <button
-                  type="button"
+                <IconButton
+                  size="sm"
+                  noTooltip
                   className="chat-switcher__close"
-                  onClick={() => entry.tabKey && closeTab(entry.tabKey)}
-                  aria-label={`Close ${entry.title}`}
+                  label={`Close ${entry.title}`}
                   title="Close this chat. It stays in your history."
-                >
-                  <X size={12} />
-                </button>
+                  icon={<X />}
+                  onClick={() => entry.tabKey && closeTab(entry.tabKey)}
+                />
               </div>
             ))}
 
             {list.recent.length > 0 && <h3 className="chat-switcher__group">Earlier</h3>}
             {list.recent.map((entry) => (
               <div key={entry.id} className="chat-switcher__row">
-                <button type="button" className="chat-switcher__pick" onClick={() => pick(entry)}>
+                <button
+                  type="button"
+                  data-raw-control="option"
+                  className="chat-switcher__pick"
+                  onClick={() => pick(entry)}
+                >
                   <span className="chat-switcher__name">{entry.title}</span>
                   {entry.updatedAt && (
                     <span className="chat-switcher__meta">
@@ -176,14 +184,15 @@ function DeleteChat({ budgetId, entry }: { budgetId: string | null; entry: ChatL
   if (!entry.conversationId) return null
   const id = entry.conversationId
   return (
-    <button
-      type="button"
+    <IconButton
+      variant="remove"
+      size="sm"
+      noTooltip
       className="chat-switcher__close"
-      onClick={() => void deleteChat(id, entry.title)}
-      aria-label={`Delete ${entry.title}`}
+      label={`Delete ${entry.title}`}
       title="Delete this chat"
-    >
-      <Trash2 size={12} />
-    </button>
+      icon={<Trash2 />}
+      onClick={() => void deleteChat(id, entry.title)}
+    />
   )
 }

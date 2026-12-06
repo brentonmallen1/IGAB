@@ -245,6 +245,7 @@ export function SubscriptionsReport({ budgetId }: Props) {
                     <tr>
                       <td>
                         <button
+                          data-raw-control="row"
                           type="button"
                           className="subs-report__disclose"
                           aria-expanded={open}
@@ -283,6 +284,7 @@ export function SubscriptionsReport({ budgetId }: Props) {
                             <td>
                               {drill ? (
                                 <button
+                                  data-raw-control="row"
                                   type="button"
                                   className="subs-report__drill"
                                   onClick={() => setDrillDown(drill)}

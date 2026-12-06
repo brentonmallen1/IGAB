@@ -33,6 +33,7 @@ import { THEMES } from '../../../stores/appStore'
 import { STATIC_COMMANDS, derivedCommands, type CommandCtx } from '../commands'
 import { categoryFilterLabel, parseCategoryFilterCommand } from '../categoryFilterCommand'
 import { searchGlossary } from '../../../content/glossary'
+import { IconButton } from '../../ui'
 import { useGuideOverview } from '../../../api/guide'
 import { useCurrentUser } from '../../../api/auth'
 import { useGuideStore } from '../../../stores/guideStore'
@@ -252,16 +253,12 @@ export function CommandPalette() {
           <span className="palette__help">
             <SearchHelp />
           </span>
-          {/* Mobile-only (CSS): the backdrop is a sliver on a full-width
-              sheet, and a standalone PWA has no browser back button. */}
-          <button
-            type="button"
-            className="palette__close"
-            onClick={closePalette}
-            aria-label="Close search"
-          >
-            <X size={18} />
-          </button>
+          {/* Phone only: the backdrop is a sliver on a full-width sheet, and a
+              standalone PWA has no browser back button. On a desktop,
+              dismissal is Escape or the backdrop; the button would be noise. */}
+          {isMobile && (
+            <IconButton noTooltip onClick={closePalette} label="Close search" icon={<X />} />
+          )}
         </div>
         <Command.List>
           <Command.Empty>No results.</Command.Empty>

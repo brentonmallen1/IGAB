@@ -1,33 +1,3 @@
-.report-toggle-group {
-  display: flex;
-  border: 1px solid var(--border-color);
-  border-radius: var(--border-radius);
-  overflow: hidden;
-}
-
-.report-toggle-btn {
-  background: none;
-  border: none;
-  padding: 4px 12px;
-  font-size: var(--font-size-sm);
-  color: var(--text-secondary);
-  cursor: pointer;
-}
-
-.report-toggle-btn:hover {
-  background: var(--bg-secondary);
-  color: var(--text-primary);
-}
-
-.report-toggle-btn--active {
-  background: var(--accent-color);
-  color: var(--text-inverse);
-}
-
-.report-toggle-btn--active:hover {
-  background: var(--accent-color);
-}
-
 .sankey-breadcrumb {
   display: flex;
   align-items: center;
@@ -35,27 +5,10 @@
   margin-left: auto;
 }
 
-.sankey-crumb {
-  background: none;
-  border: none;
-  color: var(--accent-color);
-  cursor: pointer;
-  font-size: var(--font-size-sm);
-  padding: 2px 6px;
-  border-radius: var(--border-radius);
-}
-
-.sankey-crumb:hover {
-  background: var(--bg-secondary);
-}
-
+/* Where the drill-down is now: not a link, the words it would be. */
 .sankey-crumb--active {
+  font-size: var(--font-size-sm);
   color: var(--text-primary);
-  cursor: default;
-}
-
-.sankey-crumb--active:hover {
-  background: none;
 }
 
 .sankey-crumb-sep {

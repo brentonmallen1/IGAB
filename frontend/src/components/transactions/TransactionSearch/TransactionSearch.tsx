@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, startTransition } from 'react'
-import { Search, X } from 'lucide-react'
 import { matchSuggestions, type MatchedSuggestion } from '../../../utils/searchParser'
 import './TransactionSearch.css'
+import { SearchInput } from '../../ui'
 
 const DEBOUNCE_MS = 150
 
@@ -149,13 +149,13 @@ export function TransactionSearch({
 
   return (
     <div ref={containerRef} className={`txn-search ${focused ? 'txn-search--focused' : ''}`}>
-      <span className="txn-search__icon">
-        <Search size={13} />
-      </span>
-      <input
+      <SearchInput
         ref={inputRef}
-        className="txn-search__input"
+        className="txn-search__box"
+        type="text"
+        aria-label="Search transactions"
         value={localValue}
+        onClear={handleClear}
         onChange={(e) => handleChange(e.target.value)}
         onFocus={() => {
           setFocused(true)
@@ -168,16 +168,12 @@ export function TransactionSearch({
         autoComplete="off"
         spellCheck={false}
       />
-      {localValue && (
-        <button className="txn-search__clear" onClick={handleClear} aria-label="Clear search">
-          <X size={12} />
-        </button>
-      )}
       {shouldShowSuggestions && (
         <div className="txn-search__suggestions">
           <div className="txn-search__suggestions-header">Search syntax</div>
           {activeSuggestions.map((s, i) => (
             <button
+              data-raw-control="option"
               key={s.syntax}
               ref={i === activeIndex ? (el) => el?.scrollIntoView({ block: 'nearest' }) : undefined}
               className={`txn-search__suggestion ${i === activeIndex ? 'txn-search__suggestion--active' : ''}`}

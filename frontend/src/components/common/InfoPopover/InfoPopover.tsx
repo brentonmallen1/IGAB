@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { Info, X } from 'lucide-react'
 import { useAnchoredPosition } from '../../../hooks/useAnchoredPosition'
 import { useOutsideDismiss } from '../../../hooks/useOutsideDismiss'
+import { IconButton } from '../../ui'
 import './InfoPopover.css'
 
 interface Props {
@@ -85,16 +86,15 @@ export function InfoPopover({ title, label = 'More information', width, children
 
   return (
     <div className="info-pop">
-      <button
+      <IconButton
         ref={triggerRef}
-        className="info-pop__btn"
+        size="sm"
+        label={label}
+        icon={<Info />}
+        noTooltip
         onClick={() => setOpen((v) => !v)}
-        type="button"
-        aria-label={label}
         aria-expanded={open}
-      >
-        <Info size={15} />
-      </button>
+      />
       {open &&
         pos &&
         createPortal(
@@ -113,17 +113,16 @@ export function InfoPopover({ title, label = 'More information', width, children
           >
             <div className="info-pop__header">
               <span className="info-pop__title">{title}</span>
-              <button
-                className="info-pop__close"
+              <IconButton
+                size="sm"
+                label="Close"
+                icon={<X />}
+                noTooltip
                 onClick={() => {
                   setOpen(false)
                   triggerRef.current?.focus()
                 }}
-                type="button"
-                aria-label="Close"
-              >
-                <X size={13} />
-              </button>
+              />
             </div>
             <div className="info-pop__body">{children}</div>
           </div>,

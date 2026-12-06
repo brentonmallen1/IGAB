@@ -25,19 +25,6 @@
   color: var(--text-primary);
 }
 
-.txn-editor__close {
-  color: var(--text-muted);
-  padding: 4px;
-  border-radius: var(--border-radius-sm);
-  display: flex;
-  align-items: center;
-  transition: color var(--transition-fast);
-}
-
-.txn-editor__close:hover {
-  color: var(--text-primary);
-}
-
 .txn-editor__main {
   display: flex;
   flex-direction: column;
@@ -76,76 +63,6 @@
   flex: 1;
 }
 
-.txn-editor__scan-row {
-  padding: var(--spacing-sm) var(--spacing-lg) 0;
-  flex-shrink: 0;
-}
-
-.txn-editor__scan-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--spacing-xs);
-  width: 100%;
-  min-height: 34px;
-  border: 1px dashed var(--color-accent);
-  border-radius: var(--border-radius-sm);
-  color: var(--color-accent);
-  font-size: var(--font-size-sm);
-  background: transparent;
-}
-
-.txn-editor__scan-btn:hover {
-  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
-}
-
-.txn-editor__scan-btn:disabled {
-  opacity: 0.5;
-}
-
-/* ── Tab bar (add mode: Manual entry / From receipt) ─────────────────────── */
-
-.txn-editor__tabs {
-  display: flex;
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-.txn-editor__tab {
-  flex: 1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--spacing-xs);
-  padding: var(--spacing-sm) var(--spacing-md);
-  background: transparent;
-  border: none;
-  border-bottom: 2px solid transparent;
-  color: var(--text-secondary);
-  font-size: var(--font-size-sm);
-  cursor: pointer;
-  transition:
-    color var(--transition-fast),
-    border-color var(--transition-fast);
-}
-
-.txn-editor__tab:hover {
-  color: var(--text-primary);
-}
-
-.txn-editor__tab[aria-disabled="true"] {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.txn-editor__tab[aria-disabled="true"]:hover {
-  color: var(--text-secondary);
-}
-
-.txn-editor__tab--active {
-  color: var(--color-accent);
-  border-bottom-color: var(--color-accent);
-}
-
 /* Describe tab: one input, generous air — the form appears after parsing */
 .txn-editor__describe {
   display: flex;
@@ -160,87 +77,17 @@
   color: var(--text-secondary);
 }
 
-.txn-editor__ai-banner {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-sm);
-  padding: var(--spacing-sm) var(--spacing-lg);
-  border-bottom: 1px solid var(--border-subtle);
-  font-size: var(--font-size-sm);
-  color: var(--color-accent);
-  background: color-mix(in srgb, var(--color-accent) 8%, transparent);
-  flex-shrink: 0;
-}
-
-/* The banner wraps now that it can carry a full failure reason plus actions;
-   a single crowded line would truncate the one thing the user needs to read. */
-.txn-editor__ai-banner {
-  flex-wrap: wrap;
-}
-
-/* Its own line: a model's category that resolved to none here. Body colour,
-   not accent — it explains the row, it is not the AI's voice. */
-.txn-editor__ai-banner-note {
-  flex-basis: 100%;
-  color: var(--text-secondary);
-  font-size: var(--font-size-xs);
-}
-
-/* A field the read failed a check on, named: the warning colour, because
-   it asks for a look the confidence figure cannot direct. Measured on the
-   banner's wash in themes/contrast.test.ts. */
-.txn-editor__ai-banner-check {
-  color: var(--color-warning);
-}
-
-/* A projected interest row: the app wrote it from the loan's terms, and
-   says so. Body colour on chrome — it explains the row; it is not a warning
-   and not the accent's meaningful state. */
-/* A provenance note under the header: what this row is, before anyone edits it. */
-.txn-editor__note {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--spacing-sm);
-  padding: var(--spacing-sm) var(--spacing-lg);
-  border-bottom: 1px solid var(--edge);
-  font-size: var(--font-size-xs);
-  color: var(--text-secondary);
-  background: var(--surface-chrome);
-  flex-shrink: 0;
-}
-
-.txn-editor__ai-banner--error {
-  color: var(--color-warning);
-  background: color-mix(in srgb, var(--color-warning) 8%, transparent);
-}
-
-/* A link inside a banner note: the note's own colour, underlined. */
-.txn-editor__ai-banner-link {
+/* The AI review banner (a Banner) sits in the body's gutter; its notes are
+   a list without bullets, and the card-ending notice and read pills under
+   it keep their own looks. */
+.txn-editor__ai-notes > ul {
+  margin: 0;
   padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-decoration: underline;
-  cursor: pointer;
+  list-style: none;
 }
 
-.txn-editor__ai-banner-action {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  margin-left: auto;
-  padding: 2px 8px;
-  border: 1px solid currentColor;
-  border-radius: var(--border-radius-sm);
-  color: inherit;
-  font-size: var(--font-size-xs);
-  background: transparent;
-  white-space: nowrap;
-}
-
-.txn-editor__ai-banner-action:hover {
-  background: color-mix(in srgb, currentColor 12%, transparent);
+.txn-editor__ai-notes > ul:empty {
+  display: none;
 }
 
 .txn-editor__row {
@@ -249,86 +96,64 @@
   gap: var(--spacing-md);
 }
 
-.txn-editor__field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-xs);
-}
-
-.txn-editor__label {
-  font-size: var(--font-size-xs);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  color: var(--text-muted);
-}
-
-.txn-editor__input,
-.txn-editor__select {
-  font-size: var(--font-size-sm);
-  color: var(--text-primary);
-  background-color: var(--input-bg);
-  border: 1px solid var(--input-border);
-  border-radius: var(--border-radius-sm);
-  padding: 6px 10px;
-  width: 100%;
-  outline: none;
-  transition:
-    border-color var(--transition-fast),
-    box-shadow var(--transition-fast);
-}
-
-.txn-editor__input:focus,
-.txn-editor__select:focus {
-  border-color: var(--input-focus-ring);
-  box-shadow: var(--input-focus-shadow);
-}
-
-.txn-editor__select {
-  cursor: pointer;
-}
-
+/* The one place the whole memo is readable: the register clips it to a line
+   and the inline editor is a single input. */
 /* The two amount boxes wear their direction, as the register's columns do:
    Outflow red, Inflow green — label, border and value, filled or empty. The
-   colour is set here, at the label's specificity: `.txn-editor__input` sets
-   --text-primary and beats the register's single-class .txn-outflow /
-   .txn-inflow, which the inputs keep only for the glow themes' text-shadow
-   (base.css). The border is held to 3:1 on --input-bg by contrast.test.ts.
-   Like the register, these follow the direction, not the budget colour mode. */
-.txn-editor__field--outflow .txn-editor__label,
-.txn-editor__field--outflow .txn-editor__input {
+   inputs keep the register's .txn-outflow / .txn-inflow for the glow
+   themes' text-shadow (base.css). The border is held to 3:1 on --input-bg
+   by contrast.test.ts. Like the register, these follow the direction, not
+   the budget colour mode. */
+.txn-editor__field--outflow label,
+.txn-editor__field--outflow input {
   color: var(--color-negative);
-}
-
-.txn-editor__field--outflow .txn-editor__input,
-.txn-editor__field--outflow .txn-editor__input:focus {
   border-color: var(--color-negative);
 }
 
-.txn-editor__field--inflow .txn-editor__label,
-.txn-editor__field--inflow .txn-editor__input {
+.txn-editor__field--inflow label,
+.txn-editor__field--inflow input {
   color: var(--color-positive);
-}
-
-.txn-editor__field--inflow .txn-editor__input,
-.txn-editor__field--inflow .txn-editor__input:focus {
   border-color: var(--color-positive);
 }
 
 /* The date or amount box a receipt check points at, until it is changed
    (draftNotes.checkStillOpen). It outranks the direction colour above on
-   purpose — the check is the more urgent signal — so it is one class more
-   specific than `.txn-editor__field--outflow .txn-editor__input`, not left
-   to source order. Focus yields to the focus ring while the box is edited. */
-.txn-editor__field .txn-editor__input--check:not(:focus) {
+   purpose — the check is the more urgent signal — so it is more specific
+   than `.txn-editor__field--outflow input`, not left to source order. Focus
+   yields to the focus ring while the box is edited. */
+.txn-editor__row .txn-editor__input--check:not(:focus) {
   border-color: var(--color-warning);
   box-shadow: 0 0 0 1px var(--color-warning);
 }
 
-/* The one place the whole memo is readable: the register clips it to a line
-   and the inline editor is a single input. */
+/* A group's caption with its action at the far end: "Split transaction ·
+   Cancel split". */
+.txn-editor__group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-sm);
+}
+
+/* A disclosure under the form ("3 similar transactions found"): the whole
+   width, its chevron at the end. Amber only where it may be a duplicate. */
+.txn-editor__disclosure {
+  /* Out into the gutter by its own padding, so its icon lines up with the
+     fields' edge above it. */
+  width: calc(100% + 2 * var(--spacing-sm));
+  margin-inline: calc(var(--spacing-sm) * -1);
+  justify-content: flex-start;
+}
+
+.txn-editor__disclosure > svg:last-child {
+  margin-left: auto;
+}
+
+.txn-editor__disclosure--warning {
+  color: var(--color-warning);
+}
+
 .txn-editor__memo {
-  font-family: inherit;
   line-height: 1.4;
   resize: vertical;
   min-height: calc(3 * 1.4em + 12px);
@@ -378,61 +203,6 @@
   color: var(--text-secondary);
 }
 
-.txn-editor__toggle-row {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-sm);
-}
-
-.txn-editor__toggle-label {
-  font-size: var(--font-size-sm);
-  color: var(--text-secondary);
-  user-select: none;
-}
-
-.txn-editor__toggle {
-  position: relative;
-  display: inline-block;
-  width: 36px;
-  height: 20px;
-  flex-shrink: 0;
-}
-
-.txn-editor__toggle input {
-  opacity: 0;
-  width: 0;
-  height: 0;
-}
-
-.txn-editor__toggle-slider {
-  position: absolute;
-  cursor: pointer;
-  inset: 0;
-  background-color: var(--input-border);
-  border-radius: 20px;
-  transition: background-color var(--transition-fast);
-}
-
-.txn-editor__toggle-slider::before {
-  content: "";
-  position: absolute;
-  height: 14px;
-  width: 14px;
-  left: 3px;
-  bottom: 3px;
-  background-color: var(--toggle-knob);
-  border-radius: 50%;
-  transition: transform var(--transition-fast);
-}
-
-.txn-editor__toggle input:checked + .txn-editor__toggle-slider {
-  background-color: var(--color-accent);
-}
-
-.txn-editor__toggle input:checked + .txn-editor__toggle-slider::before {
-  transform: translateX(16px);
-}
-
 .txn-editor__footer {
   display: flex;
   align-items: center;
@@ -456,67 +226,6 @@
   gap: var(--spacing-sm);
 }
 
-.txn-editor__btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px var(--spacing-md);
-  border-radius: var(--border-radius-sm);
-  font-size: var(--font-size-sm);
-  font-weight: 500;
-  transition: opacity var(--transition-fast);
-  cursor: pointer;
-}
-
-.txn-editor__btn--primary {
-  background-color: var(--color-accent);
-  color: var(--text-inverse);
-}
-
-.txn-editor__btn--secondary {
-  background-color: transparent;
-  color: var(--text-secondary);
-  border: 1px solid var(--border-color);
-}
-
-.txn-editor__btn--danger {
-  background-color: transparent;
-  color: var(--color-negative);
-  border: 1px solid var(--color-negative);
-}
-
-.txn-editor__btn:hover:not(:disabled) {
-  opacity: 0.8;
-}
-
-.txn-editor__btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.txn-editor__ai-btn {
-  margin-left: auto;
-  background: none;
-  border: none;
-  color: var(--accent-color);
-  font-size: var(--font-size-xs);
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  padding: 0;
-}
-
-.txn-editor__ai-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.txn-editor__label {
-  display: flex;
-  align-items: center;
-}
-
 /* Split rows */
 .txn-editor__splits {
   display: flex;
@@ -526,37 +235,13 @@
 
 .txn-editor__split-row {
   display: grid;
-  grid-template-columns: 1fr 100px 28px;
+  grid-template-columns: minmax(0, 1fr) 100px auto;
   gap: var(--spacing-xs);
   align-items: center;
 }
 
-.txn-editor__split-category {
-  min-width: 0;
-}
-
 .txn-editor__split-amount {
   text-align: right;
-}
-
-.txn-editor__split-remove {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: var(--border-radius-sm);
-  color: var(--text-muted);
-  transition: color var(--transition-fast);
-}
-
-.txn-editor__split-remove:hover:not(:disabled) {
-  color: var(--color-negative);
-}
-
-.txn-editor__split-remove:disabled {
-  opacity: 0.3;
-  cursor: not-allowed;
 }
 
 .txn-editor__split-footer {
@@ -566,29 +251,10 @@
   margin-top: var(--spacing-xs);
 }
 
-.txn-editor__split-add {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: var(--font-size-xs);
-  color: var(--color-accent);
-  padding: 2px 4px;
-}
-
 .txn-editor__split-status {
   display: inline-flex;
   align-items: center;
   gap: var(--spacing-sm);
-}
-
-.txn-editor__split-fill {
-  padding: 2px var(--spacing-sm);
-  border: 1px solid var(--border-color);
-  border-radius: var(--border-radius-sm);
-  background: transparent;
-  color: var(--color-accent);
-  font-size: var(--font-size-xs);
-  font-weight: 600;
 }
 
 .txn-editor__split-remaining {
@@ -659,34 +325,6 @@
   flex-shrink: 0;
 }
 
-.txn-editor__similar-toggle {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: var(--font-size-xs);
-  color: var(--color-warning);
-  background: none;
-  border: none;
-  cursor: pointer;
-  padding: 0;
-  width: 100%;
-  text-align: left;
-}
-
-.txn-editor__similar-toggle:hover {
-  opacity: 0.8;
-}
-
-/* The same disclosure without the warning: amber is for "this may be a
-   duplicate", and a row's attachments are not a problem. */
-.txn-editor__similar-toggle--quiet {
-  color: var(--text-secondary);
-}
-
-.txn-editor__similar-toggle > svg:last-child {
-  margin-left: auto;
-}
-
 .txn-editor__similar-list {
   list-style: none;
   margin: var(--spacing-xs) 0 0;
@@ -723,13 +361,6 @@
 
 /* Full-screen editor on phones */
 @media (max-width: 768px) {
-  /* Three entry-method tabs on a phone: trim padding so all fit on one row */
-  .txn-editor__tab {
-    padding-left: var(--spacing-xs);
-    padding-right: var(--spacing-xs);
-    white-space: nowrap;
-  }
-
   .txn-editor {
     width: 100%;
     max-width: none;
@@ -762,64 +393,10 @@
     padding-bottom: calc(var(--spacing-md) + var(--safe-bottom));
   }
 
-  /* The category picker is a combobox, not a .txn-editor__input: without
-     naming it here it stood shorter than every field around it. */
-  .txn-editor__input,
-  .txn-editor__select,
-  .txn-editor .combobox__trigger,
-  .txn-editor .picker-field__trigger {
-    min-height: 44px;
-  }
-
   .txn-editor__payee-option {
     min-height: 44px;
     display: flex;
     align-items: center;
-  }
-
-  .txn-editor__btn {
-    min-height: 44px;
-  }
-
-  .txn-editor__close {
-    width: 44px;
-    height: 44px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-
-  .txn-editor__split-remove,
-  .txn-editor__split-fill {
-    min-width: var(--tap-min);
-    min-height: var(--tap-min);
-  }
-
-  /* Text-button affordances that carry no padding of their own. .tap-expand
-     grows only the hit area, so the dense desktop layout is unchanged and the
-     inline rhythm of the surrounding text is preserved. */
-  .txn-editor__split-add,
-  .txn-editor__ai-btn,
-  .txn-editor__similar-toggle,
-  .txn-editor__ai-banner-action {
-    position: relative;
-  }
-
-  .txn-editor__split-add::after,
-  .txn-editor__ai-btn::after,
-  .txn-editor__similar-toggle::after,
-  .txn-editor__ai-banner-action::after {
-    content: "";
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    width: max(100%, var(--tap-min));
-    height: max(100%, var(--tap-min));
-    transform: translate(-50%, -50%);
-  }
-
-  .txn-editor__scan-btn {
-    min-height: var(--tap-min);
   }
 }
 
@@ -844,58 +421,10 @@
   font-weight: 600;
 }
 
-/* Which existing row is this transfer's other half. Shown only when the
-   answer is genuinely ambiguous, so it reads as a question to answer rather
-   than another field to fill in. */
-.txn-editor__partner-options {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  border: 1px solid var(--input-border);
-  border-radius: var(--border-radius-sm);
-  padding: var(--spacing-xs);
-  background-color: var(--input-bg);
-}
-
-.txn-editor__partner-option {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-xs);
-  padding: 4px 6px;
-  border-radius: var(--border-radius-sm);
-  font-size: var(--font-size-sm);
-  color: var(--text-primary);
-  cursor: pointer;
-}
-
-.txn-editor__partner-option:hover {
-  background-color: var(--bg-hover);
-}
-
 .txn-editor__split-loading {
   font-size: var(--font-size-xs);
   color: var(--text-muted);
   padding: var(--spacing-xs) 0;
-}
-
-/* Reconciled: what the statement vouched for is shown locked, not hidden. */
-.txn-editor__lock-note {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--spacing-xs);
-  margin-bottom: var(--spacing-sm);
-  padding: var(--spacing-xs) var(--spacing-sm);
-  font-size: var(--font-size-xs);
-  color: var(--text-secondary);
-  background: var(--surface-sunken);
-  border: 1px solid var(--edge);
-  border-radius: var(--border-radius-sm);
-}
-
-.txn-editor__lock-note svg {
-  flex-shrink: 0;
-  margin-top: 2px;
-  color: var(--text-muted);
 }
 
 /* A sentence under one field, about that field only — the wider
@@ -913,13 +442,4 @@
   color: var(--color-negative);
   display: block;
   margin-top: var(--spacing-xs);
-}
-
-.txn-editor__locked {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--spacing-xs);
-  color: var(--text-muted);
-  background: var(--surface-sunken);
-  cursor: not-allowed;
 }

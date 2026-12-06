@@ -8,6 +8,7 @@ import { useUndoToast } from '../../utils/toastUndo'
 import { resultMessage } from '../../utils/csvImportOutcome'
 import './ImportPage.css'
 import { Surface } from '../../components/common/Surface'
+import { Button, Field, Input, Select } from '../../components/ui'
 
 export function ImportPage() {
   const budgetId = useAppStore((s) => s.currentBudgetId)
@@ -68,36 +69,23 @@ export function ImportPage() {
         }
       >
         <form className="import-card__body" onSubmit={handleCsvImport}>
-          <div className="import-field">
-            <label className="import-field__label">Account</label>
-            <select
-              className="import-field__select"
-              value={csvAccountId}
-              onChange={(e) => setCsvAccountId(e.target.value)}
-              required
-            >
+          <Field label="Account">
+            <Select value={csvAccountId} onChange={(e) => setCsvAccountId(e.target.value)} required>
               <option value="">Select account…</option>
               {accounts.map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.name}
                 </option>
               ))}
-            </select>
-          </div>
-          <div className="import-field">
-            <label className="import-field__label">CSV file</label>
-            <input
-              ref={csvFileRef}
-              type="file"
-              className="import-field__input"
-              accept=".csv,text/csv"
-              required
-            />
-          </div>
+            </Select>
+          </Field>
+          <Field label="CSV file">
+            <Input ref={csvFileRef} type="file" accept=".csv,text/csv" required />
+          </Field>
           <div className="import-card__footer">
-            <button type="submit" className="import-btn" disabled={csvLoading}>
-              {csvLoading ? 'Importing…' : 'Import CSV'}
-            </button>
+            <Button type="submit" variant="primary" busy={csvLoading}>
+              Import CSV
+            </Button>
             {csvResult && (
               <div className="import-result import-result--success">
                 {resultMessage(csvResult)}
