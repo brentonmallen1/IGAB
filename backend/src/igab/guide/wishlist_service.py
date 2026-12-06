@@ -12,6 +12,11 @@ revert something older and unrelated. Bought, let go and put back are fields
 on the item, so the generic update inverse undoes them. The one write that is
 NOT recorded is `noticed`: it is a read receipt, and ⌘Z after opening an item
 must undo the person's last edit, not un-open the item.
+
+The price watch's own bookkeeping — `next_check_on`, `last_check_error` — is
+written beside the person's edits but is not theirs: setting a cadence sets
+the first check (`first_check_on`), and the checks move it on
+(`services/price_checks.py`). Neither is in the change log's snapshot.
 """
 
 import uuid
@@ -32,6 +37,7 @@ from igab.db.models import (
     Category,
     CategoryGroup,
     ChangeLog,
+    PageSnapshot,
     WishlistItem,
     WishlistTag,
     wishlist_item_tags,
@@ -47,6 +53,7 @@ from igab.guide.wishlist import (
     DEFAULT_COOLING_DAYS,
     LET_GO_REASON_MAX,
     MAX_COOLING_DAYS,
+    NOT_REACHED,
     WAIT_REASON_MAX,
     WISH_NAME_MAX,
     WISH_NOTES_MAX,
@@ -55,6 +62,7 @@ from igab.guide.wishlist import (
     WISH_VENDOR_MAX,
     DotInput,
     FigureInput,
+    MarkState,
     Range,
     ShareInput,
     SimilarInput,
@@ -66,18 +74,23 @@ from igab.guide.wishlist import (
     dot_visible_to,
     ending_of,
     ending_preview,
-    mark_reached,
+    first_check_on,
+    mark_is_for,
+    mark_state,
     priority_share,
     put_back_cooling,
     similar_items,
     wishlist_figures,
 )
 from igab.repositories.category_filters import IS_ASSIGNABLE
+from igab.repositories.settings_repo import SettingsRepository
+from igab.services import web_reader
 from igab.services.budget_service import BudgetService
 from igab.services.change_log import ChangeRecorder, snapshot, snapshots_match
 from igab.services.page_snapshots import PageSnapshotService, trail_of
+from igab.services.settings_service import SettingsService
 from igab.services.wishlist_pictures import WishlistPictures
-from igab.utils.clock import recorded_on
+from igab.utils.clock import recorded_on, today_server_local
 
 SETTINGS_KEY = "wishlist"
 DEFAULT_SETTINGS: dict[str, int] = {"cooling_days": DEFAULT_COOLING_DAYS}
@@ -104,6 +117,32 @@ async def wishlist_settings(session: AsyncSession, budget_id: uuid.UUID) -> dict
         **DEFAULT_SETTINGS,
         **{k: int(v) for k, v in stored.items() if k in DEFAULT_SETTINGS},
     }
+
+
+async def wishlist_enabled(session: AsyncSession, budget_id: uuid.UUID) -> bool:
+    """Whether the budget shows the wishlist (a Guide preference, on unless
+    switched off). The service's switch and the price watch's, one reading."""
+    prefs = (await GuideRepository(session).state(budget_id)).get(PREFS_KEY, {})
+    return bool(prefs.get("wishlist", DEFAULT_PREFS["wishlist"]))
+
+
+def item_mark(
+    item: WishlistItem, readings: list[PageSnapshot], envelope: dict[str, Any] | None
+) -> MarkState:
+    """Whether the item's mark is reached, from its readings (newest first,
+    as `PageSnapshotService.for_wishes` gathers them) and the envelope it
+    would come out of as the budget page reads it — the one call behind the
+    item's served `mark` and the menu dot."""
+    if item.mark_kind == "none":
+        return NOT_REACHED
+    return mark_state(
+        status=item.status,
+        kind=item.mark_kind,
+        value=item.mark_value,
+        mark_from=item.mark_from,
+        readings=[(r.seen_at, r.price) for r in readings],
+        available=envelope["available"] if envelope else None,
+    )
 
 
 def figure_input(item: WishlistItem) -> FigureInput:
@@ -148,12 +187,15 @@ class WishlistService:
         self.guide = GuideRepository(session)
         self.changes = ChangeRecorder(session)
         self.pictures = WishlistPictures()
+        #: Who is looking, when someone is: whether an item's mark is theirs
+        #: to be told about (`mark_is_for`). None for the assistant, MCP and
+        #: the scheduler, to whom no mark is ever shown.
+        self.viewer: uuid.UUID | None = None
 
     # ── switch and settings ──────────────────────────────────────────────────
 
     async def enabled(self, budget_id: uuid.UUID) -> bool:
-        prefs = (await self.guide.state(budget_id)).get(PREFS_KEY, {})
-        return bool(prefs.get("wishlist", DEFAULT_PREFS["wishlist"]))
+        return await wishlist_enabled(self.session, budget_id)
 
     async def _require_enabled(self, budget_id: uuid.UUID) -> None:
         if not await self.enabled(budget_id):
@@ -177,6 +219,11 @@ class WishlistService:
         evening west of UTC. Reads only: nothing here writes."""
         today = recorded_on(None, today)
         settings = await self.settings(budget_id)
+        # Whether pages are read at all: without it a cadence checks nothing,
+        # and the item says what to switch on.
+        reads_links = await web_reader.reads_links(
+            SettingsService(SettingsRepository(self.session))
+        )
         if not await self.enabled(budget_id):
             return {
                 "enabled": False,
@@ -185,6 +232,7 @@ class WishlistService:
                 "figures": figures_out([], window, today),
                 "settings": settings,
                 "limits": LIMITS,
+                "reads_links": reads_links,
             }
         items = await live_items(self.session, budget_id)
         return {
@@ -194,7 +242,20 @@ class WishlistService:
             "figures": figures_out([figure_input(i) for i in items], window, today),
             "settings": settings,
             "limits": LIMITS,
+            "reads_links": reads_links,
         }
+
+    async def _restart_mark(self, budget_id: uuid.UUID, item: WishlistItem) -> None:
+        """A mark set or changed counts from the price as it stands now:
+        "down 20%" is down from the latest price seen — its page's, or one
+        entered by hand — and from the price on the item only while nothing
+        has been seen. Any other kind needs no starting price."""
+        if item.mark_kind != "drop_pct":
+            item.mark_from = None
+            return
+        seen = await PageSnapshotService(self.session).for_wishes(budget_id, [(item.id, item.url)])
+        trail = trail_of(seen.get(item.id, []))
+        item.mark_from = trail["price"] if trail else item.price
 
     async def _rows(
         self, budget_id: uuid.UUID, items: list[WishlistItem], today: date
@@ -218,6 +279,8 @@ class WishlistService:
             share = priority_share(
                 _share_input(item), shares, envelope["available"] if envelope else None
             )
+            readings = seen.get(item.id, [])
+            mark = item_mark(item, readings, envelope)
             out.append(
                 {
                     **_fields(item),
@@ -225,8 +288,15 @@ class WishlistService:
                     "envelope": envelope,
                     "priority_share": share.__dict__ if share else None,
                     "cooling": cooling_state(item.cooling_until, today).__dict__,
-                    "price_seen": trail_of(seen.get(item.id, [])),
+                    "price_seen": trail_of(readings),
                     "ending": _ending(item),
+                    "mark": {
+                        "reached": mark.reached,
+                        "reached_at": mark.reached_at,
+                        # Only to someone the item is theirs to be told
+                        # about: see `mark_is_for`.
+                        "for_viewer": mark_is_for(self.viewer, item.owner_user_id),
+                    },
                 }
             )
         return out
@@ -373,6 +443,7 @@ class WishlistService:
             cooling_days = (await self.settings(budget_id))["cooling_days"]
         category_id = await self._checked_category(budget_id, data.get("category_id"))
         tag_ids = await self._checked_tags(budget_id, data.get("tag_ids") or [])
+        cadence = data.get("check_cadence") or "off"
 
         item_id = uuid.uuid4()
         # Before the row: the file is named after the item, and a picture
@@ -397,11 +468,12 @@ class WishlistService:
                 added_on=added,
                 cooling_until=cooling_until_for(added, cooling_days),
                 cooling_days=max(0, cooling_days),
-                check_cadence=data.get("check_cadence") or "off",
+                check_cadence=cadence,
+                next_check_on=first_check_on(cadence, today_server_local()),
                 mark_kind=data.get("mark_kind") or "none",
                 mark_value=data.get("mark_value"),
             )
-            _restart_mark(item)
+            await self._restart_mark(budget_id, item)
             self.session.add(item)
             await self.session.flush()
             await self.changes.record(
@@ -443,7 +515,13 @@ class WishlistService:
             self.pictures.retire(replaced)
 
         with self.changes.batch():
+            mark_before = (item.mark_kind, item.mark_value)
+            cadence_before = item.check_cadence
             _apply_words(item, data)
+            if (item.mark_kind, item.mark_value) != mark_before:
+                await self._restart_mark(budget_id, item)
+            if item.check_cadence != cadence_before:
+                item.next_check_on = first_check_on(item.check_cadence, today_server_local())
             if "owner_user_id" in data and data["owner_user_id"] != item.owner_user_id:
                 # Checked only when it changes: an item kept by someone who
                 # has since left still saves its other edits.
@@ -779,20 +857,14 @@ class WishlistService:
         )
         rows = []
         for item in items:
-            trail = trail_of(seen.get(item.id, []))
             envelope = envelopes.get(item.category_id) if item.category_id else None
+            mark = item_mark(item, seen.get(item.id, []), envelope)
             rows.append(
                 DotInput(
                     status=item.status,
                     owner_user_id=item.owner_user_id,
-                    reached=mark_reached(
-                        kind=item.mark_kind,
-                        value=item.mark_value,
-                        mark_from=item.mark_from,
-                        price=trail["price"] if trail else None,
-                        available=envelope["available"] if envelope else None,
-                    ),
-                    reached_at=trail["seen_at"] if trail else None,
+                    reached=mark.reached,
+                    reached_at=mark.reached_at,
                     mark_noticed_at=item.mark_noticed_at,
                 )
             )
@@ -1009,21 +1081,11 @@ def _apply_words(item: WishlistItem, data: dict[str, Any]) -> None:
         days = max(0, int(data["cooling_days"]))
         item.cooling_days = days
         item.cooling_until = cooling_until_for(added, days)
-    mark_before = (item.mark_kind, item.mark_value)
     for key in ("check_cadence", "mark_kind"):
         if data.get(key) is not None:
             setattr(item, key, data[key])
     if "mark_value" in data:
         item.mark_value = data["mark_value"]
-    if (item.mark_kind, item.mark_value) != mark_before:
-        _restart_mark(item)
-
-
-def _restart_mark(item: WishlistItem) -> None:
-    """A mark set or changed counts from the price as it stands now: "down
-    20%" is from what it cost when the person said so. Any other kind needs
-    no starting price."""
-    item.mark_from = item.price if item.mark_kind == "drop_pct" else None
 
 
 def _blank_none(value: Any) -> Any:

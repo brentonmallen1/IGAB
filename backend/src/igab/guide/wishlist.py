@@ -20,7 +20,7 @@ from typing import Any, Literal
 from urllib.parse import urlsplit
 from uuid import UUID
 
-from igab.domain.dates import month_start, month_starts
+from igab.domain.dates import add_months, month_start, month_starts
 from igab.domain.matching import name_similarity
 from igab.domain.money import quantize_cents
 
@@ -262,6 +262,36 @@ def priority_share(
     )
 
 
+# ── the price watch's schedule ───────────────────────────────────────────────
+
+
+def next_check_on(cadence: str, checked_on: date) -> date | None:
+    """When an item checked on `checked_on` is next due: a day, a week, or
+    the same day next month — clamped, so a check on Jan 31 is next due on
+    Feb 28 (`domain.dates.add_months`). Counted from the day the check ran,
+    not from the day it was due: a server that was down for a week checks
+    once when it comes back, then keeps the cadence from there. None while
+    the cadence is off."""
+    if cadence == "daily":
+        return checked_on + timedelta(days=1)
+    if cadence == "weekly":
+        return checked_on + timedelta(days=7)
+    if cadence == "monthly":
+        return add_months(checked_on, 1)
+    return None
+
+
+def first_check_on(cadence: str, today: date) -> date | None:
+    """When an item whose cadence was just set (or changed) is first due:
+    tomorrow, whatever the cadence. Never today: saving the form must not
+    send a request to a shop as a side effect, and "Check now" is there for
+    a reading this minute. A new link is read at once anyway (`read_link`).
+    None while the cadence is off."""
+    if cadence not in ("daily", "weekly", "monthly"):
+        return None
+    return today + timedelta(days=1)
+
+
 # ── price marks and the menu dot ─────────────────────────────────────────────
 
 
@@ -296,14 +326,71 @@ def mark_reached(
 
 
 @dataclass(frozen=True)
+class MarkState:
+    """Whether an item's mark is reached, and since when."""
+
+    reached: bool
+    #: When the reading that reached it was taken: the first of the latest
+    #: unbroken run of readings at the mark. None while not reached.
+    reached_at: datetime | None
+
+
+NOT_REACHED = MarkState(reached=False, reached_at=None)
+
+
+def mark_state(
+    *,
+    status: str,
+    kind: str,
+    value: Decimal | None,
+    mark_from: Decimal | None,
+    readings: Iterable[tuple[datetime, Decimal | None]],
+    available: Decimal | None,
+) -> MarkState:
+    """Is an item's mark reached, and by which reading?
+
+    `readings` are the item's (seen_at, price) newest first — a page's
+    readings and prices entered by hand alike. The latest priced one decides
+    whether the mark is reached (`mark_reached`). It was reached by the
+    oldest reading of the unbroken run, back from the latest, that each
+    reach it: a daily check that finds the same low price again is the same
+    news, not new news, so the dot does not come back for it once the item
+    has been opened. A reading that stated no price neither breaks the run
+    nor joins it. Only an item still wanted has a mark to reach.
+    """
+    if status != "wanted":
+        return NOT_REACHED
+    since: datetime | None = None
+    for seen_at, price in readings:
+        if price is None:
+            continue
+        if not mark_reached(
+            kind=kind, value=value, mark_from=mark_from, price=price, available=available
+        ):
+            break
+        since = seen_at
+    return MarkState(reached=since is not None, reached_at=since)
+
+
+def mark_is_for(viewer: UUID | None, owner_user_id: UUID | None) -> bool:
+    """Is an item's mark any of `viewer`'s business? Its owner's, and every
+    member's for a household item (no owner). The one ownership rule behind
+    the dot and the card's "at your mark": the wishlist never tells anyone
+    that someone else's want has become affordable."""
+    if viewer is None:
+        return False
+    return owner_user_id is None or owner_user_id == viewer
+
+
+@dataclass(frozen=True)
 class DotInput:
     """One item, as the menu dot reads it."""
 
     status: str
     owner_user_id: UUID | None
-    #: `mark_reached` for the item's latest reading.
+    #: `mark_state(…).reached` for the item.
     reached: bool
-    #: When the reading that reached the mark was taken.
+    #: When the reading that reached the mark was taken (`mark_state`).
     reached_at: datetime | None
     mark_noticed_at: datetime | None
 
@@ -311,15 +398,15 @@ class DotInput:
 def dot_visible_to(viewer: UUID, items: Iterable[DotInput]) -> bool:
     """Does the menu show a dot beside Wishlist for `viewer`?
 
-    For any item still wanted whose mark is reached, that the viewer owns —
-    a household item is every member's — and that they have not opened
-    since the reading that reached it. Opening the item stamps
+    For any item still wanted whose mark is reached, that is the viewer's
+    (`mark_is_for`) — a household item is every member's — and that nobody
+    has opened since the reading that reached it. Opening the item stamps
     `mark_noticed_at`, which is what clears the dot.
     """
     for item in items:
         if item.status != "wanted" or not item.reached:
             continue
-        if item.owner_user_id is not None and item.owner_user_id != viewer:
+        if not mark_is_for(viewer, item.owner_user_id):
             continue
         if item.mark_noticed_at is None:
             return True

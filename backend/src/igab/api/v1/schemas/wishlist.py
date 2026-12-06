@@ -229,6 +229,21 @@ class EndingOut(ApiModel):
     waited_out: bool
 
 
+class MarkOut(ApiModel):
+    """Whether an item's price mark is reached (`guide.wishlist.mark_state`):
+    the price meets the mark AND the envelope it would come out of holds
+    enough. Served for every item, so a client never works it out."""
+
+    reached: bool
+    #: When the reading that reached it was taken; null while not reached.
+    reached_at: datetime | None
+    #: Whether the person asking is someone the item's mark is for — its
+    #: owner, or any member for a household item (`mark_is_for`). The card's
+    #: "at your mark" shows only when this and `reached` both hold: the
+    #: wishlist never points out that someone else's want became affordable.
+    for_viewer: bool
+
+
 class WishOut(ApiModel):
     id: uuid.UUID
     name: str
@@ -259,14 +274,19 @@ class WishOut(ApiModel):
     #: for a client to cache it by (GET …/{id}/picture). Null with none.
     picture_key: str | None
     check_cadence: Cadence
+    #: When the price watch next reads its page, in the server's own day;
+    #: null while the cadence is off. Set to tomorrow when a cadence is set,
+    #: then a cadence on from each check (`guide.wishlist.next_check_on`).
     next_check_on: date | None
     mark_kind: MarkKind
     mark_value: Decimal | None
     mark_from: Decimal | None
     mark_noticed_at: datetime | None
+    #: Why the last check — scheduled or Check now — could not read its
+    #: page; cleared by the next reading.
     last_check_error: str | None
     created_at: datetime
-    #: The five served facts below are required, nullable where they say
+    #: The six served facts below are required, nullable where they say
     #: so: a path that forgets one must fail at serialization rather than
     #: report a fact as absent.
     #: The envelope it would come out of; null with none, or one since
@@ -279,6 +299,7 @@ class WishOut(ApiModel):
     price_seen: PriceSeen | None
     #: How it ended; null while it is wanted.
     ending: EndingOut | None
+    mark: MarkOut
     #: On a save only: the item has a link it did not have, and link reading
     #: is on, so its page is to be read now (POST …/readings). The server's
     #: decision; the client only carries it out, so it can say what it found.
@@ -358,6 +379,9 @@ class WishlistResponse(ApiModel):
     figures: FiguresOut
     settings: WishlistSettingsOut
     limits: WishlistLimits
+    #: Whether pages are read at all (System → AI). Off, a price check
+    #: cadence reads nothing, and the item says what to switch on.
+    reads_links: bool
 
 
 class SimilarOut(ApiModel):

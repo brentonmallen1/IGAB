@@ -299,6 +299,8 @@ def get_wishlist_service(
     service = WishlistService(session, budget_service=budget_service)
     # Same actor stamping as get_budget_service — see there.
     service.changes.actor_user_id = current_user.id
+    # Whose marks the items it serves may show (`mark_is_for`).
+    service.viewer = current_user.id
     return service
 
 

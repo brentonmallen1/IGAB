@@ -45,3 +45,15 @@ def test_startup_runs_the_same_job_once():
     job = _registered()[SCHEDULED_TRANSACTIONS_STARTUP_JOB]
     assert job.func is process_due_scheduled_transactions
     assert isinstance(job.trigger, DateTrigger), "one shot, not recurring"
+
+
+def test_the_price_watch_runs_daily_and_tolerates_an_hour_late():
+    from igab.tasks.scheduler import PRICE_WATCH_JOB, run_price_watch
+
+    job = _registered()[PRICE_WATCH_JOB]
+    assert job.func is run_price_watch
+    assert isinstance(job.trigger, CronTrigger)
+    fields = {f.name: str(f) for f in job.trigger.fields}
+    assert (fields["hour"], fields["minute"], fields["day"]) == ("9", "40", "*")
+    assert job.coalesce is True
+    assert job.misfire_grace_time == 3600
