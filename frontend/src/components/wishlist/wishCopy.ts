@@ -25,7 +25,7 @@ export function days(n: number): string {
   return `${n} ${n === 1 ? 'day' : 'days'}`
 }
 
-function things(n: number): string {
+export function things(n: number): string {
   return `${n} ${n === 1 ? 'thing' : 'things'}`
 }
 

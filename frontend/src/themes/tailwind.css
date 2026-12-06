@@ -27,6 +27,7 @@
 @source "../components/ui";
 @source "../components/wishlist";
 @source "../pages/WishlistPage";
+@source "../components/reports/wishlist";
 
 @theme inline reference {
   /* Clear the defaults: only the scale below exists. */

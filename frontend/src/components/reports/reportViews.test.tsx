@@ -40,6 +40,11 @@ vi.mock('../../api/reports', async (importOriginal) => {
 })
 vi.mock('../../api/payees', () => ({ usePayees: () => ({ data: undefined }) }))
 vi.mock('../../api/budgets', () => ({ useBudgetMonth: () => ({ data: undefined }) }))
+vi.mock('../../api/budgetMembers', () => ({
+  useBudgetMembers: () => ({
+    data: [{ user_id: 'u-sam', display_name: 'Sam Rivera', email: 'sam@example.com' }],
+  }),
+}))
 vi.mock('../../api/accountTypes', () => ({ useAccountTypes: () => ({ data: undefined }) }))
 // The Counting line reads its own query; pickerSurfaces.test.tsx covers it.
 vi.mock('../../api/emergencyFund', () => ({
@@ -55,7 +60,7 @@ import { ifIncomeStopped, overviewRunway, runwayFigure } from '../../test-utils/
 import { IncomeSplitReport } from './charts/IncomeSplitReport'
 import { EssentialsReport } from './charts/EssentialsReport'
 import { EmergencyCoverageReport } from './charts/EmergencyCoverageReport'
-import { WishlistReport } from './charts/WishlistReport'
+import { WishlistReport } from './wishlist/WishlistReport'
 import { OverviewReport } from './OverviewReport'
 import { AccountCompositionReport } from './charts/AccountCompositionChart'
 import { AnomaliesReport } from './charts/AnomaliesReport'
@@ -1293,9 +1298,17 @@ describe('DayPatternsReport', () => {
 
 describe('WishlistReport', () => {
   const figures = makeWishlistFigures()
-  const report = { range: 'year', figures, cumulative: [], let_go: [], by_whose: [], outcomes: [] }
+  const report = {
+    range: 'year',
+    cooling_days: 30,
+    figures,
+    cumulative: [],
+    let_go: [],
+    by_whose: [],
+    outcomes: [],
+  }
 
-  it('leads with how many purchases waited out the cool-off', () => {
+  it('leads with what was not spent, then the four cards in the board order', () => {
     setQuery({
       data: {
         ...report,
@@ -1303,12 +1316,14 @@ describe('WishlistReport', () => {
           ...figures,
           bought_after_cooling: 2,
           bought_count: 3,
+          bought_total: 410,
           average_days: 24,
           shortest: { days: 3, item_id: 'a', name: 'Tent' },
           longest: { days: 40, item_id: 'b', name: 'Stand mixer' },
           not_spent_total: 600,
           let_go_count: 2,
           let_go_during_cooling: 1,
+          waiting: { count: 4, total: 900, cooling: 3, past_cooling: 1 },
         },
       },
     })
@@ -1317,13 +1332,24 @@ describe('WishlistReport', () => {
     const labels = Array.from(document.querySelectorAll('.metric-card__label')).map(
       (l) => l.textContent
     )
-    expect(labels[0]).toBe('Waited it out')
-    expect(card('Waited it out').value).toBe('2 of 3')
-    expect(card('Let go while cooling')).toEqual({ value: '1', sub: 'of 2 items let go' })
-    // A mean, with its two ends named — not "Typical".
-    expect(card('Average days to buy')).toEqual({
-      value: '24d',
-      sub: '3d (Tent) to 40d (Stand mixer)',
+    expect(labels).toEqual([
+      'Not spent',
+      'Bought only after the cool-off',
+      'Still waiting',
+      'Days from adding to buying',
+    ])
+    expect(card('Not spent')).toEqual({ value: '$600.00', sub: '2 things let go' })
+    expect(card('Bought only after the cool-off')).toEqual({
+      value: '2 of 3',
+      sub: '$410.00 spent on 3 things',
+    })
+    expect(card('Still waiting')).toEqual({
+      value: '4 things',
+      sub: '$900.00 · 1 past its cool-off',
+    })
+    expect(card('Days from adding to buying')).toEqual({
+      value: '24 average',
+      sub: 'shortest 3 · longest 40 · cool-off 30',
     })
   })
 
@@ -1331,7 +1357,58 @@ describe('WishlistReport', () => {
     setQuery({ data: { ...report, figures: { ...figures, let_go_count: 1 } } })
     renderReport(<WishlistReport budgetId="b1" />)
 
-    expect(card('Average days to buy')).toEqual({ value: '—', sub: 'nothing bought' })
+    expect(card('Days from adding to buying')).toEqual({
+      value: '—',
+      sub: 'nothing bought · cool-off 30',
+    })
+  })
+
+  it('shows an empty state, not four zero cards, on a new wishlist', () => {
+    setQuery({ data: report })
+    renderReport(<WishlistReport budgetId="b1" />)
+
+    expect(screen.getByText(/Nothing on the wishlist has been bought or let go/)).toBeTruthy()
+    expect(document.querySelector('.metric-card')).toBeNull()
+  })
+
+  it('names whose each let-go item was and reads a missing reason as such', () => {
+    setQuery({
+      data: {
+        ...report,
+        figures: { ...figures, let_go_count: 2, not_spent_total: 520 },
+        let_go: [
+          {
+            item_id: 'i1',
+            name: 'Espresso machine',
+            owner_user_id: null,
+            let_go_on: '2026-10-20',
+            price: 449,
+            reason: 'The moka pot is fine.',
+            waited_out: false,
+          },
+          {
+            item_id: 'i2',
+            name: 'Fitness watch',
+            owner_user_id: 'u-sam',
+            let_go_on: '2026-09-03',
+            price: 71,
+            reason: null,
+            waited_out: true,
+          },
+        ],
+      },
+    })
+    renderReport(<WishlistReport budgetId="b1" />)
+
+    expect(cellsOf('Espresso machine')[2]).toBe('The moka pot is fine.')
+    expect(cellsOf('Fitness watch')[0]).toContain('Sam Rivera')
+    expect(cellsOf('Fitness watch')[0]).toContain('after waiting it out')
+    // No reason is said, never drawn as an empty quote.
+    expect(cellsOf('Fitness watch')[2]).toBe('No reason given')
+    expect(screen.getByRole('link', { name: 'Back to the wishlist' })).toHaveAttribute(
+      'href',
+      '/wishlist'
+    )
   })
 })
 

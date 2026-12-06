@@ -14,7 +14,9 @@ import { SRC, TAILWIND_SOURCES } from '../../test-utils/tailwind'
  * arbitrary value (`w-[13px]`, which is a hard-coded size by another name),
  * and no reaching past the surfaces for a raw `--bg-*` variable.
  */
-const FOLDERS = ['components/wishlist', 'pages/WishlistPage']
+// The Wishlist report too: rebuilt with the wishlist, held to the same.
+// Its chart's colours are recharts props naming the chart tokens.
+const FOLDERS = ['components/wishlist', 'pages/WishlistPage', 'components/reports/wishlist']
 
 function files(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -40,9 +42,8 @@ const RULES: [string, RegExp][] = [
 describe('the wishlist styles itself only through the design system', () => {
   const all = FOLDERS.flatMap((f) => files(join(SRC, f))).map((p) => relative(SRC, p))
 
-  it('scans both folders, and Tailwind does too', () => {
-    expect(all.some((f) => f.startsWith('components/wishlist/'))).toBe(true)
-    expect(all.some((f) => f.startsWith('pages/WishlistPage/'))).toBe(true)
+  it('scans every folder, and Tailwind does too', () => {
+    for (const f of FOLDERS) expect(all.some((p) => p.startsWith(`${f}/`))).toBe(true)
     for (const f of FOLDERS) expect(TAILWIND_SOURCES).toContain(`${f}/`)
   })
 
