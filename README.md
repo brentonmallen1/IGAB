@@ -63,7 +63,7 @@ Thirty reports in six groups, all reading the same ledger:
 | Financial State | Net worth, account composition, liabilities, savings, savings rate, essentials, emergency fund coverage |
 | Cash Flow | Income vs. expenses, income by source, burn rate, Sankey money-flow diagram, cash projection |
 | Budget | Budget vs. actual, category history, cumulative variance, volatility |
-| Spending | Spending trends, where it went (ranked by group, category or payee, with the 80% line and a treemap view), cost of living, wishlist discipline, seasonality heatmap, subscriptions |
+| Spending | Spending trends, where it went (ranked by group, category or payee, with the 80% line and a treemap view), cost of living, wishlist (what waiting saved, and how each one ended), seasonality heatmap, subscriptions |
 | Insights | Plan vs. reality, anomaly detection, payee analysis, day-of-week patterns (with payday effect), event timeline |
 
 Filter by date range, category, payee, or account. Star the reports you read
@@ -122,12 +122,15 @@ export a report as CSV, JSON, or PNG.
 - **Category planner** — draft a category structure, then apply it to the
   real budget with a preview that cannot disagree with what happens
 - **Credit score tracker** — scores you looked up yourself, by date and bureau
-- **A wishlist inside the budget** — a want gets an envelope, a cooling-off
-  period, and a place in line; the numbers say when, and IGAB shows what
-  pulled money out of it. On a shared budget each wish says whose it is, or
-  that it is the household's. With link reading on, a wish's page is read
-  when its link is saved or on Check now, and each price it states is kept —
-  a price history of your own, with a screenshot of the page if you want one
+- **A wishlist beside the budget** — write down what you want and let it
+  cool off before you decide; then buy it or let it go, and the report shows
+  what waiting saved. An item can name the envelope it would come out of, but
+  the wishlist holds no money and never moves any. On a shared budget each
+  item says whose it is, or that it is the household's, and each person has
+  one priority. With link reading on, an item's page is read when its link is
+  saved, on Check now or on a schedule, and each price it states is kept — a
+  price history of your own, with a mark that tells you when it reaches your
+  price
 - **A plain-language glossary** — what each term means, and where it lives in
   the app
 - **It never pushes** — no notifications, digests, or badges. Educational
@@ -174,12 +177,13 @@ shipped.
   over your own ledger, shows every tool call it made, and flags any figure
   it cannot trace back to the budget
 - **Changes you confirm** — switched on, it can propose moving money, setting
-  an assignment, covering overspending or adding a wish. Each waits on a
+  an assignment, covering overspending or adding to the wishlist. Each waits on a
   card for Confirm or Cancel unless you choose otherwise per kind, and every
   one can be undone
-- **A coach, not a verdict** — ask whether to buy something and it gives what
-  the purchase would leave, compares it with your wishlist, and asks a
-  question at a time, in a tone each person sets. It never says whether to buy
+- **A coach, not a verdict** — ask whether to buy something and it says what
+  is already on your wishlist like it, the priority it would share an
+  envelope with and what it would leave, and asks a question at a time, in a
+  tone each person sets. It never says whether to buy
 - **Memory you can read** — it keeps plans you mention and what you decided
   about things you weighed, shows each on the answer that kept it, and lists
   them all with Forget

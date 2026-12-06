@@ -8,7 +8,7 @@
 export type ChatTrust = 'none' | 'confirm' | 'unasked'
 
 const NOTES: Record<ChatTrust, string> = {
-  none: "Reads your budget and suggests. It can't move money or add wishes.",
+  none: "Reads your budget and suggests. It can't move money or add to the wishlist.",
   confirm: 'Reads your budget. It can propose changes; nothing happens until you confirm.',
   unasked: 'Reads your budget and can make some changes without asking. See System → AI.',
 }

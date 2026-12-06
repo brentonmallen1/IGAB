@@ -20,7 +20,7 @@ export function AICoachSettings() {
           it honest are added on the server whatever these hold. */}
       <SettingsToggle
         label="Think it through with them"
-        desc="Asked whether to buy something, the assistant gives what the purchase would leave and what it is beside the wishlist, then asks a question at a time. It never says whether to buy. Each person sets how direct it is under Settings → Account."
+        desc="Asked whether to buy something, the assistant says what is already on the wishlist like it, the priority it would share an envelope with, and what the purchase would leave, then asks a question at a time. It never says whether to buy, or that you can afford it. Each person sets how direct it is under Settings → Account."
         checked={isOn(COACH_KEY)}
         disabled={busy}
         onChange={() => void toggle(COACH_KEY)}

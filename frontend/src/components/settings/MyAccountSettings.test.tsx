@@ -121,6 +121,6 @@ describe('MyAccountSettings', () => {
     render(<MyAccountSettings />)
     expect(screen.getByText(/Groceries pays, or nobody does/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('radio', { name: 'Tempted' }))
-    expect(screen.getByText(/Fun Money says no/)).toBeInTheDocument()
+    expect(screen.getByText(/Electronics: \$61\.00 after\. Your call\./)).toBeInTheDocument()
   })
 })
