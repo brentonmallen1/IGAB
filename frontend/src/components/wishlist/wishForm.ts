@@ -200,6 +200,24 @@ export function coolOffChoices(defaultDays: number, current: number): number[] {
   return [...new Set([14, 30, 60, 90, defaultDays, current])].sort((a, b) => a - b)
 }
 
+/**
+ * The household's default cool-off as typed in Settings: whole days, 0 to
+ * the served `max_cooling_days`. Text that is not one is an error to show,
+ * never a silent 0 — 0 means "no wait", which is a choice, not a fallback.
+ */
+export function parseCoolOffDays(
+  text: string,
+  max: number
+): { days: number; error: null } | { days: null; error: string } {
+  const trimmed = text.trim()
+  if (!/^\d+$/.test(trimmed)) {
+    return { days: null, error: `Whole days, 0 to ${max}.` }
+  }
+  const n = Number(trimmed)
+  if (n > max) return { days: null, error: `At most ${max} days.` }
+  return { days: n, error: null }
+}
+
 export function coolOffLabel(length: number): string {
   return length === 0 ? 'None' : days(length)
 }

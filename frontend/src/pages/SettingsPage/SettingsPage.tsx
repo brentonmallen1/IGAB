@@ -46,6 +46,7 @@ import {
   type SectionPanel,
 } from '../../components/settings/SettingsShell/SettingsShell'
 import { TagsPanel } from '../../components/settings/TagsPanel'
+import { WishlistCoolOffSetting } from '../../components/settings/WishlistCoolOffSetting'
 import { SystemTagsHelp } from '../../components/settings/TagsPanel/SystemTagsHelp'
 import { ViewportPanel } from '../../components/settings/ViewportPanel/ViewportPanel'
 import { SettingsToggle } from '../../components/settings/SettingsToggle/SettingsToggle'
@@ -575,6 +576,7 @@ export function SettingsPage() {
                   disabled={setGuidePrefs.isPending}
                   onChange={(on) => setGuidePrefs.mutate({ wishlist: on })}
                 />
+                {guidePrefs.wishlist && <WishlistCoolOffSetting budgetId={budgetId} />}
               </>
             ),
           },
