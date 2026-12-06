@@ -177,6 +177,12 @@ class TransactionResponse(ApiModel):
     #: Required: a path that forgets raises rather than hiding work.
     awaiting_approval: bool
     awaiting_category: bool
+    #: The person's row, matched to a charge the bank has not posted yet: it
+    #: clears by itself when the charge does. Server-computed
+    #: (`USER_ROW_ON_HOLD` in txn_filters.py) — the client has no bank id to
+    #: read, and the sync's own sweep reads the same expression. Required: a
+    #: path that forgot would draw the row as unmatched.
+    bank_pending: bool
     #: The month this row counts in for budget math, and whether that is before
     #: the import month of an anchored budget (where editing it moves no
     #: envelope). Server-computed (`BUDGET_MONTH`, `PREDATES_IMPORT` in
@@ -228,7 +234,33 @@ class TransactionResponse(ApiModel):
     model_config = {"from_attributes": True}
 
 
-class TransactionUpdateResponse(TransactionResponse):
+class BankMatchResponse(ApiModel):
+    """What entering or editing a row did about the bank's copy of it
+    (`TransactionMatchingService.match_entered`)."""
+
+    #: `merged`: the bank's copy was folded into this row. `review`: the pair
+    #: is queued as a possible duplicate.
+    action: Literal["merged", "review"]
+    match_id: uuid.UUID
+    bank_transaction_id: uuid.UUID
+    #: What undoing the merge is addressed by; None for a review.
+    batch_id: uuid.UUID | None
+
+
+class TransactionWriteResponse(TransactionResponse):
+    """A create's or an edit's answer: the row as saved, and what became of
+    the bank's copy of it, when there was one.
+
+    `bank_match` is required and nullable. A row typed after the bank's copy
+    arrived may be merged with it on the way in; the screen has to say so —
+    one row appears where the person may expect two — and a path that forgot
+    the field would merge in silence.
+    """
+
+    bank_match: BankMatchResponse | None
+
+
+class TransactionUpdateResponse(TransactionWriteResponse):
     """A PATCH's answer: the row as saved, and whether the request wrote anything.
 
     The service drops fields that did not change (the editor sends every one it

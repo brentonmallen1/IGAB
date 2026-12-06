@@ -31,7 +31,14 @@ export function BankRecordIcon({ transaction }: { transaction: Transaction }) {
   const bankPayee = transaction.bank_payee ?? transaction.import_description
   const lines = [
     enteredByUser
-      ? `Entered by you${transaction.created_at ? ` ${formatDate(transaction.created_at.slice(0, 10))}` : ''}, matched to your bank`
+      ? `Entered by you${transaction.created_at ? ` ${formatDate(transaction.created_at.slice(0, 10))}` : ''}, ${
+          // Served (`Transaction.bank_pending`): matched, but to a charge the
+          // bank has only authorised. Saying "matched to your bank" beside a
+          // row that has not cleared read as a row the sync had forgotten.
+          transaction.bank_pending
+            ? 'matched to a charge your bank has not posted yet'
+            : 'matched to your bank'
+        }`
       : 'From your bank',
     transaction.bank_posted_date ? `Posted ${formatDate(transaction.bank_posted_date)}` : null,
     transaction.bank_amount != null ? `Amount ${formatMoney(transaction.bank_amount)}` : null,

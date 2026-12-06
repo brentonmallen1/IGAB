@@ -61,6 +61,7 @@ from igab.services.secrets import (
 from igab.services.transaction_matching_service import TransactionMatchingService
 from igab.services.transaction_service import TransactionService
 from igab.services.undo_service import UndoService
+from igab.utils.clock import today_utc
 
 router = APIRouter(route_class=CommitRoute)
 
@@ -150,16 +151,37 @@ async def _served_drift(
     return served
 
 
+def _attention_fields(attention: AccountAttention) -> dict[str, object]:
+    return {
+        "uncategorized_count": attention.uncategorized,
+        "unapproved_count": attention.unapproved,
+        "pending_count": attention.pending,
+        "unreconciled_count": attention.unreconciled,
+    }
+
+
+async def _served(
+    account_repo: AccountRepository, accounts: Sequence[Account]
+) -> dict[uuid.UUID, dict[str, object]]:
+    """Every required computed field for each account: the drift fields and
+    the attention counts, gathered in one place so no response path can serve
+    one and forget the other.
+
+    The counts are required on `AccountResponse` for the reason the drift
+    fields are. They used to default to zero and were set on the list and the
+    single GET only, so the row a create or a PATCH returned said "nothing
+    waiting" about an account with rows waiting — harmless while the counts
+    only drew a dot, and wrong the moment one of them disables a button.
+    """
+    drift = await _served_drift(account_repo, accounts)
+    attention = await account_repo.attention_counts_for([a.id for a in accounts], today_utc())
+    return {a.id: {**drift[a.id], **_attention_fields(attention[a.id])} for a in accounts}
+
+
 async def _respond(account_repo: AccountRepository, account: Account) -> AccountResponse:
-    """One account's response with its drift fields, for the single-row paths."""
-    served = await _served_drift(account_repo, [account])
+    """One account's response with its served fields, for the single-row paths."""
+    served = await _served(account_repo, [account])
     return AccountResponse.model_validate(_Served(account, served[account.id]))
-
-
-def _apply_attention(resp: AccountResponse, attention: AccountAttention) -> None:
-    resp.uncategorized_count = attention.uncategorized
-    resp.unapproved_count = attention.unapproved
-    resp.pending_count = attention.pending
 
 
 @router.get("/{budget_id}/accounts", response_model=list[AccountResponse])
@@ -177,18 +199,16 @@ async def list_accounts(
     balances = await account_repo.balances_for(ids)
     cleared_balances = await account_repo.cleared_balances_for(ids)
     pending_balances = await account_repo.pending_balances_for(ids)
-    drift = await _served_drift(account_repo, accounts)
-    attention = await account_repo.attention_counts_for(ids)
+    served = await _served(account_repo, accounts)
     result = []
     for acc in accounts:
         balance = balances[acc.id]
         cleared = cleared_balances[acc.id]
-        resp = AccountResponse.model_validate(_Served(acc, drift[acc.id]))
+        resp = AccountResponse.model_validate(_Served(acc, served[acc.id]))
         resp.balance = balance
         resp.cleared_balance = cleared
         resp.uncleared_balance = balance - cleared
         resp.pending_balance = pending_balances[acc.id]
-        _apply_attention(resp, attention[acc.id])
         result.append(resp)
     return result
 
@@ -456,7 +476,6 @@ async def get_account(
     resp.cleared_balance = cleared
     resp.uncleared_balance = balance - cleared
     resp.pending_balance = await account_repo.get_pending_balance(acc.id)
-    _apply_attention(resp, await account_repo.get_attention(acc.id))
     return resp
 
 

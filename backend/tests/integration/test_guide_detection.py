@@ -15,6 +15,7 @@ from igab.domain.dates import add_months
 from igab.guide.detection import GuideDetection, liability_service_from
 from igab.repositories.tag_repo import TagRepository
 
+from .complete_months import one_day_in_each
 from .factories import (
     create_account,
     create_budget,
@@ -124,13 +125,13 @@ class TestEssentialExpenses:
         account = await create_account(db_session, budget, account_type="checking")
         group = await create_category_group(db_session, budget, "Bills")
         cat = await create_category(db_session, budget, group, "Rent")
-        for offset in (5, 35, 65):
+        for day in one_day_in_each(3):
             await create_transaction(
                 db_session,
                 budget,
                 account,
                 "-1200.00",
-                TODAY - timedelta(days=offset),
+                day,
                 category=cat,
             )
 

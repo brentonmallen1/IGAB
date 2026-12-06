@@ -77,6 +77,7 @@ from .factories import (
     create_liability_snapshot,
     create_payee,
     create_scheduled_transaction,
+    create_simplefin_connection,
     create_tag,
     create_transaction,
     create_user,
@@ -106,6 +107,7 @@ class FullBudget:
     scheduled_id: UUID | None = None
     import_batch_id: UUID | None = None
     custom_account_type_id: UUID | None = None
+    connection_id: UUID | None = None
 
     @property
     def id(self) -> UUID:
@@ -571,12 +573,21 @@ async def build_full_budget(session: AsyncSession, owner: User) -> FullBudget:
     )
     await session.flush()
 
+    # The bank connection, and the account it serves. Budget-owned, so budget
+    # delete takes it; SNAPSHOT_OMITTED, because it is a credential and a
+    # snapshot is a file the person hands to someone else; and
+    # PRESERVED_ON_RESTORE, because a restore in place that removed it would
+    # disconnect a working bank. The account's pointer at it is what a
+    # restore has to put back and a copy has to drop.
+    connection = await create_simplefin_connection(session, owner, budget)
+    checking.simplefin_connection_id = connection.id
+
     # Also SNAPSHOT_OMITTED, and for the same two reasons: it is a log of what
     # this installation did, and a restored stale finding would badge a bank
     # link that was fixed months ago. Budget delete must still take it.
     sync_run = SyncRun(
         budget_id=budget.id,
-        connection_id=None,
+        connection_id=connection.id,
         trigger="global",
         status="degraded",
         window_start=datetime(2026, 9, 1, tzinfo=UTC),
@@ -635,6 +646,7 @@ async def build_full_budget(session: AsyncSession, owner: User) -> FullBudget:
         owner=owner,
         member=member,
         account_ids=[checking.id, savings.id, loan.id, deleted_account.id],
+        connection_id=connection.id,
         category_id=category.id,
         group_id=group.id,
         payee_id=payee.id,

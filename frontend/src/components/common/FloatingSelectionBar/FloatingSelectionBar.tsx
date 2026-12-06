@@ -3,6 +3,7 @@ import { forwardRef } from 'react'
 import './FloatingSelectionBar.css'
 import { keepsSelection } from '../../../utils/keepsSelection'
 import { Button, IconButton, type ButtonProps } from '../../ui'
+import { useEscapeToClear } from '../../../hooks/useEscapeToClear'
 
 /** An action on the bar: the shared Button's `bar` variant (the reconcile
  *  bar uses the same). A ref, for an action that anchors a menu. */
@@ -29,6 +30,9 @@ interface Props {
 }
 
 export function FloatingSelectionBar({ label, sublabel, sublabelPlain, onClose, children }: Props) {
+  // Here rather than in each page: whatever draws this bar has a selection,
+  // and `onClose` is already how that selection is cleared.
+  useEscapeToClear(onClose)
   return (
     <div className="fsb" {...keepsSelection}>
       <IconButton variant="bar" size="sm" label="Clear selection" icon={<X />} onClick={onClose} />

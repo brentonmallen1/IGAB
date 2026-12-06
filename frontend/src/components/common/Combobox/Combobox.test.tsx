@@ -126,3 +126,60 @@ describe('Combobox Tab', () => {
     expect(fireEvent.keyDown(input, { key: 'Tab' })).toBe(true)
   })
 })
+
+describe('Combobox opening on a value it already holds', () => {
+  function setupHolding(value: string | null = 'o12') {
+    const onChange = vi.fn()
+    const utils = render(<Combobox value={value} options={OPTIONS} onChange={onChange} />)
+    const input = utils.container.querySelector('input')!
+    const listed = () => document.querySelectorAll('.combobox__option').length
+    return { ...utils, input, onChange, listed }
+  }
+
+  it('lists every option, not only the one already chosen', () => {
+    // The account picker that "could not be changed": the box opened holding
+    // the selection's label and the list was filtered by it.
+    const { input, listed } = setupHolding()
+    expect(input.value).toBe('Option 12')
+    fireEvent.focus(input)
+    expect(listed()).toBe(OPTIONS.length)
+  })
+
+  it('narrows only once something is typed', () => {
+    const { input, listed } = setupHolding()
+    fireEvent.focus(input)
+    fireEvent.change(input, { target: { value: 'Option 2' } })
+    // Option 2 and Option 20–29.
+    expect(listed()).toBe(11)
+  })
+
+  it('lists everything again the next time it opens', () => {
+    const { input, listed } = setupHolding()
+    fireEvent.focus(input)
+    fireEvent.change(input, { target: { value: 'Option 2' } })
+    fireEvent.keyDown(input, { key: 'Escape' })
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    expect(listed()).toBe(OPTIONS.length)
+  })
+
+  it('opens on the current choice, so Enter straight away keeps it', () => {
+    const { input, onChange } = setupHolding()
+    fireEvent.focus(input)
+    expect(document.querySelector('.combobox__option--highlighted')?.textContent).toBe('Option 12')
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(onChange).toHaveBeenCalledWith('o12')
+    expect(onChange).not.toHaveBeenCalledWith('o0')
+  })
+
+  it('selects the label on focus so the first keystroke replaces it', () => {
+    const { input } = setupHolding()
+    fireEvent.focus(input)
+    expect([input.selectionStart, input.selectionEnd]).toEqual([0, 'Option 12'.length])
+  })
+
+  it('opens at the top when nothing is chosen', () => {
+    const { input } = setupHolding(null)
+    fireEvent.focus(input)
+    expect(document.querySelector('.combobox__option--highlighted')?.textContent).toBe('Option 0')
+  })
+})

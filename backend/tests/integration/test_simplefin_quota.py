@@ -92,7 +92,7 @@ async def _setup(db_session, user=None):
     harborstone = await create_account(
         db_session, budget, "Harborstone Checking", simplefin_account_id=HARBORSTONE
     )
-    conn = await create_simplefin_connection(db_session, user)
+    conn = await create_simplefin_connection(db_session, user, budget)
     await db_session.flush()
     return services, budget, sapphire, harborstone, conn
 
@@ -113,9 +113,7 @@ async def test_a_per_account_sync_names_that_account(db_session):
     bridge = _bridge()
 
     with PATCH_DECRYPT:
-        result = await _service(services, bridge).sync(
-            conn.id, budget.id, account_simplefin_id=SAPPHIRE
-        )
+        result = await _service(services, bridge).sync(conn.id, account_simplefin_id=SAPPHIRE)
 
     assert result.get("error") is None, result
     assert bridge.filters == [(SAPPHIRE,)], "exactly one request, naming exactly one account"
@@ -128,7 +126,7 @@ async def test_a_connection_sync_with_no_account_asks_for_everything(db_session)
     bridge = _bridge()
 
     with PATCH_DECRYPT:
-        result = await _service(services, bridge).sync(conn.id, budget.id)
+        result = await _service(services, bridge).sync(conn.id)
 
     assert result.get("error") is None, result
     assert bridge.filters == [None]
@@ -141,7 +139,7 @@ async def test_sync_all_asks_for_everything(db_session):
     bridge = _bridge()
 
     with PATCH_DECRYPT:
-        result = await _service(services, bridge).sync_all(conn.user_id, budget.id)
+        result = await _service(services, bridge).sync_all(budget.id)
 
     assert result["connections"][0]["error"] is None, result
     assert bridge.filters == [None]
@@ -158,7 +156,7 @@ async def test_a_global_sync_with_an_account_switched_off_still_asks_for_everyth
     bridge = _bridge()
 
     with PATCH_DECRYPT:
-        result = await _service(services, bridge).sync(conn.id, budget.id)
+        result = await _service(services, bridge).sync(conn.id)
 
     assert bridge.filters == [None]
     assert result["imported"] == 1, "the switched-off account still imports nothing"
@@ -212,7 +210,7 @@ async def test_the_sync_endpoint_passes_the_account_through_to_the_request(db_se
     with PATCH_DECRYPT:
         r = await api_client.post(
             f"/api/v1/simplefin/connections/{conn.id}/sync",
-            params={"budget_id": str(budget.id), "account_simplefin_id": SAPPHIRE},
+            params={"account_simplefin_id": SAPPHIRE},
         )
     assert r.status_code == 200, r.text
     assert bridge.filters == [(SAPPHIRE,)]
@@ -225,9 +223,7 @@ async def test_the_sync_endpoint_without_an_account_asks_for_everything(db_sessi
     budget, _, conn = await _api_setup(db_session, api_client, bridge)
 
     with PATCH_DECRYPT:
-        r = await api_client.post(
-            f"/api/v1/simplefin/connections/{conn.id}/sync", params={"budget_id": str(budget.id)}
-        )
+        r = await api_client.post(f"/api/v1/simplefin/connections/{conn.id}/sync")
     assert r.status_code == 200, r.text
     assert bridge.filters == [None]
 
@@ -239,10 +235,7 @@ async def test_refetch_names_the_account_and_reaches_back_the_full_window(db_ses
     await db_session.flush()
 
     with PATCH_DECRYPT:
-        r = await api_client.post(
-            f"/api/v1/accounts/{sapphire.id}/simplefin-refetch",
-            json={"connection_id": str(conn.id)},
-        )
+        r = await api_client.post(f"/api/v1/accounts/{sapphire.id}/simplefin-refetch")
     assert r.status_code == 200, r.text
     [request] = bridge.requests
     assert request.account_ids == (SAPPHIRE,)
@@ -265,9 +258,7 @@ async def test_a_missing_account_looks_at_the_whole_feed_once_and_relinks(db_ses
     bridge = _bridge(sapphire_id=SAPPHIRE_REISSUED)
 
     with PATCH_DECRYPT:
-        result = await _service(services, bridge).sync(
-            conn.id, budget.id, account_simplefin_id=SAPPHIRE
-        )
+        result = await _service(services, bridge).sync(conn.id, account_simplefin_id=SAPPHIRE)
 
     assert bridge.filters == [(SAPPHIRE,), None], "filtered, then once unfiltered"
     await db_session.refresh(sapphire)
@@ -292,7 +283,7 @@ async def test_a_relink_refetch_in_an_account_run_names_the_new_id(db_session):
     bridge = _bridge(sapphire_id=SAPPHIRE_REISSUED)
 
     with PATCH_DECRYPT:
-        await _service(services, bridge).sync(conn.id, budget.id, account_simplefin_id=SAPPHIRE)
+        await _service(services, bridge).sync(conn.id, account_simplefin_id=SAPPHIRE)
 
     assert bridge.filters == [(SAPPHIRE,), None, (SAPPHIRE_REISSUED,)]
     floor = datetime.now(UTC) - timedelta(days=SIMPLEFIN_MAX_WINDOW_DAYS)
@@ -311,9 +302,7 @@ async def test_no_lookup_when_the_all_accounts_quota_is_spent(db_session):
     bridge = _bridge(sapphire_id=SAPPHIRE_REISSUED)
 
     with PATCH_DECRYPT:
-        result = await _service(services, bridge).sync(
-            conn.id, budget.id, account_simplefin_id=SAPPHIRE
-        )
+        result = await _service(services, bridge).sync(conn.id, account_simplefin_id=SAPPHIRE)
 
     assert bridge.filters == [(SAPPHIRE,)]
     [orphan] = result["orphaned_links"]
@@ -331,7 +320,7 @@ async def test_a_global_sync_never_needs_the_lookup(db_session):
     bridge = _bridge(sapphire_id=SAPPHIRE_REISSUED)
 
     with PATCH_DECRYPT:
-        await _service(services, bridge).sync(conn.id, budget.id)
+        await _service(services, bridge).sync(conn.id)
 
     assert bridge.filters == [None]
     await db_session.refresh(sapphire)

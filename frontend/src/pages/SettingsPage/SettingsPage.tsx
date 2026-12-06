@@ -1,4 +1,6 @@
 import { MyAccountSettings } from '../../components/settings/MyAccountSettings'
+import { useSimpleFINConfig, useSimpleFINConnections } from '../../api/simplefin'
+import { SimpleFINPanel } from '../../components/settings/SimpleFINPanel/SimpleFINPanel'
 import { userLabel } from '../../utils/userLabel'
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
@@ -242,10 +244,13 @@ export function SettingsPage() {
   // The list itself lives in settingsSections.ts, because the command palette
   // builds a row per section from the same array and the same gates — and
   // because it also decides which sections belong to System instead.
+  const { data: sfConfig } = useSimpleFINConfig()
+  const { data: bankConnections } = useSimpleFINConnections(budgetId)
   const sections = visibleSettingsSections({
     budgetId,
     isAdmin: !!me?.is_admin,
     page: 'settings',
+    sfWarn: sfConfig && !sfConfig.configured ? 'Bank sync is not configured' : undefined,
   })
 
   // A fact per section for the nav, so a section can be judged before it is
@@ -269,6 +274,12 @@ export function SettingsPage() {
     'api-keys':
       activeKeys == null ? undefined : `${activeKeys} ${activeKeys === 1 ? 'key' : 'keys'}`,
     'budget-backups': newestSnapshot ? ageLabel(newestSnapshot) : undefined,
+    simplefin:
+      bankConnections == null
+        ? undefined
+        : bankConnections.length === 0
+          ? 'Not set up'
+          : `${bankConnections.length} ${bankConnections.length === 1 ? 'bank' : 'banks'}`,
   }
 
   const panels: Partial<Record<SettingsSectionId, SectionPanel>> = {
@@ -718,6 +729,7 @@ export function SettingsPage() {
     // Under "Data & access" rather than under the budget: a key belongs to
     // the person and may span several budgets.
     'api-keys': { body: <ApiKeysPanel /> },
+    ...(budgetId ? { simplefin: { body: <SimpleFINPanel budgetId={budgetId} /> } } : {}),
   }
 
   return (

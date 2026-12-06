@@ -123,6 +123,7 @@ def served(action: AIAction) -> dict[str, Any]:
         "note": params.get("wait_reason"),
         "url": params.get("url"),
         "description": params.get("notes"),
+        "wish_id": params.get("wish_id"),
         "error": action.error,
         "batch_id": str(action.batch_id) if action.batch_id else None,
     }
@@ -230,7 +231,11 @@ class ActionService:
             raise InvariantViolation("This has already been decided.")
         params = action.params
         if action.kind == "add_wish":
-            batch_id = await self._add_wish(params, budgets, decided_by, today)
+            batch_id, wish_id = await self._add_wish(params, budgets, decided_by, today)
+            # The one thing written here after the proposal: which row it
+            # became, so the card can open it. Reassigned, not mutated in
+            # place — a JSONB column only notices a new dict.
+            action.params = {**params, "wish_id": str(wish_id)}
         else:
             batch_id = await self._change_budget(action.kind, params, budgets)
         action.status = rules.APPLIED
@@ -245,14 +250,16 @@ class ActionService:
         budgets: BudgetService,
         decided_by: uuid.UUID | None,
         today: date | None,
-    ) -> uuid.UUID:
+    ) -> tuple[uuid.UUID, uuid.UUID]:
         """Through `WishlistService.create`, the wishlist page's own path —
         which is where the wishlist's switch is enforced. The lengths the
-        form's schema checks were checked when this was proposed."""
+        form's schema checks were checked when this was proposed.
+
+        Returns the change-log batch and the new wish's id."""
         wishlist = WishlistService(self.session, budget_service=budgets)
         wishlist.changes.actor_user_id = decided_by
         with wishlist.changes.batch() as batch_id:
-            await wishlist.create(
+            wish = await wishlist.create(
                 self.budget_id,
                 {
                     "name": params["to_name"],
@@ -266,7 +273,7 @@ class ActionService:
                 # Theirs: the chat is one person asking for their own wish.
                 added_by=decided_by,
             )
-        return batch_id
+        return batch_id, wish["id"]
 
     async def _change_budget(
         self, kind: str, params: dict[str, Any], budgets: BudgetService

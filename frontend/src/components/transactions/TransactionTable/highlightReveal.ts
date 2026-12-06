@@ -174,3 +174,30 @@ export function shouldSelectOnArrival({
   if (highlightId == null || isMobile) return false
   return isLoaded && highlightId !== alreadySelectedFor
 }
+
+/**
+ * Should the register scroll to the row it was sent to?
+ *
+ * **Once per arrival**, like the two above it, and this is the one whose
+ * standing form did the most damage. The scroll ran from an effect keyed on
+ * the row list, and the list is rebuilt every time a page loads or a query
+ * refetches — so with a highlight still in the address, scrolling away from
+ * the row loaded the next page, which rebuilt the list, which put the row
+ * back in the middle of the screen. The register could not be scrolled.
+ *
+ * Only once the row can be found: a row still on a page that has not loaded
+ * is not an arrival yet, and must not spend the one scroll.
+ */
+export function shouldScrollToHighlight({
+  highlightId,
+  isLocated,
+  alreadyScrolledFor,
+}: {
+  highlightId: string | null | undefined
+  /** Is the row in the list or the DOM, so there is somewhere to scroll to? */
+  isLocated: boolean
+  alreadyScrolledFor: string | null
+}): boolean {
+  if (highlightId == null) return false
+  return isLocated && highlightId !== alreadyScrolledFor
+}

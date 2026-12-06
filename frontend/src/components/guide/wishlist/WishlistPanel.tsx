@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useMemo, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import {
   ChevronDown,
   ChevronRight,
@@ -10,6 +10,7 @@ import {
   Settings2,
 } from 'lucide-react'
 import { useAppStore } from '../../../stores/appStore'
+import { linkedWishId, withoutLinkedWish } from '../../../utils/wishLink'
 import { useGuideStore, type WishlistSort, type WishlistView } from '../../../stores/guideStore'
 import { useGuideOverview } from '../../../api/guide'
 import { useBudgetMembers } from '../../../api/budgetMembers'
@@ -95,6 +96,15 @@ export function WishlistPanel() {
   // The wish open in full, by id: it is read back from the served list on
   // every render, so a price added or an edit saved shows at once.
   const [details, setDetails] = useState<{ id: string; at: DetailsAt } | null>(null)
+  // A link to one wish (`utils/wishLink`) opens it the same way: taken into
+  // `details` as it arrives — the link can be followed while this page is
+  // already up — and then dropped from the address.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const linkedId = linkedWishId(searchParams)
+  if (linkedId && details?.id !== linkedId) setDetails({ id: linkedId, at: 'top' })
+  useEffect(() => {
+    if (linkedId) setSearchParams((now) => withoutLinkedWish(now), { replace: true })
+  }, [linkedId, setSearchParams])
   const [editingProject, setEditingProject] = useState<WishlistProject | null>(null)
   const [reviewOpen, setReviewOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -281,7 +291,12 @@ export function WishlistPanel() {
     ? ([...data.items, ...data.history].find((w) => w.id === settling) ?? null)
     : null
 
-  const detailsWish = details ? (data.items.find((w) => w.id === details.id) ?? null) : null
+  // Not while the address still names it. The sheet takes a history entry
+  // of its own when it opens (`useHistoryDismissable`); rewriting the address
+  // after that would rewrite the sheet's entry instead of the page's, and
+  // Back would land on the link and open the sheet again.
+  const detailsWish =
+    details && !linkedId ? (data.items.find((w) => w.id === details.id) ?? null) : null
 
   // One set of handlers for a wish, whichever view shows it.
   const actionsFor = (wish: Wish): WishActions => ({

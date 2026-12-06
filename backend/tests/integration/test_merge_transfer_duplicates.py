@@ -406,11 +406,17 @@ def _feed_row(account_id: str, txn_id: str, amount: str, payee: str) -> dict:
 
 
 async def test_a_sync_does_not_pair_bank_rows_queued_against_a_typed_transfer(db_session):
-    """The prevention. Both bank rows are queued as duplicates of the typed
-    legs, so the pairing pass leaves them alone; accepting each review then
-    folds it into the typed transfer, and one transfer remains."""
+    """The prevention. Neither bank row is left loose for the pairing pass to
+    make a second transfer of: each is either attached to the typed leg it
+    describes or queued as that leg's duplicate, and accepting the review
+    folds it in, so one transfer remains.
+
+    Typed three days before the bank posted. The checking side's descriptor
+    names the card, as the typed leg does, so the settlement-lag rung attaches
+    it unasked; "PAYMENT THANK YOU" on the card side names nothing, and is
+    asked about. Before that rung both were asked."""
     services, user, budget, checking, card = await _budget(db_session)
-    conn = await create_simplefin_connection(db_session, user)
+    conn = await create_simplefin_connection(db_session, user, budget)
     a, b = await _typed_payment(services, budget, checking, card)
     before = await _balances(services, checking, card)
 
@@ -429,9 +435,11 @@ async def test_a_sync_does_not_pair_bank_rows_queued_against_a_typed_transfer(db
         ]
     )
     with patch("igab.services.simplefin_service.decrypt", return_value="https://u:p@x.test"):
-        result = await svc.sync(conn.id, budget.id)
+        result = await svc.sync(conn.id)
 
-    assert result["review_queued"] == 2, "each bank row is asked about, not guessed"
+    assert (result["matched"], result["review_queued"]) == (1, 1), (
+        "the side whose name agrees attaches; the other is asked about, not guessed"
+    )
     assert result["paired"] == 0, "a row awaiting review as a leg's duplicate is not pairable"
     assert {leg.id for leg in await _live_legs(db_session, budget.id)} == {a.id, b.id}
 

@@ -43,6 +43,7 @@ import { WishlistDisciplineReport } from '../../components/reports/charts/Wishli
 import { IncomeSourcesReport } from '../../components/reports/charts/IncomeSourcesReport'
 import { ChevronDown, Star } from 'lucide-react'
 import { useEffect, useState, useRef } from 'react'
+import { useOutsideDismiss } from '../../hooks/useOutsideDismiss'
 import './ReportsPage.css'
 import { Surface } from '../../components/common/Surface'
 import { useReportFavorites, useSetReportFavorites } from '../../api/reportFavorites'
@@ -77,29 +78,8 @@ export function ReportsPage() {
     setSearchParams({}, { replace: true })
   }, [searchParams, openTab, setSearchParams])
 
-  // Close dropdown on click outside
-  useEffect(() => {
-    function handleClickOutside(e: MouseEvent) {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
-        setDropdownOpen(false)
-      }
-    }
-    if (dropdownOpen) {
-      document.addEventListener('mousedown', handleClickOutside)
-      return () => document.removeEventListener('mousedown', handleClickOutside)
-    }
-  }, [dropdownOpen])
-
-  // Close dropdown on escape
-  useEffect(() => {
-    function handleEscape(e: KeyboardEvent) {
-      if (e.key === 'Escape') setDropdownOpen(false)
-    }
-    if (dropdownOpen) {
-      document.addEventListener('keydown', handleEscape)
-      return () => document.removeEventListener('keydown', handleEscape)
-    }
-  }, [dropdownOpen])
+  // A press outside, or Escape (which stops here).
+  useOutsideDismiss(dropdownOpen, [dropdownRef], () => setDropdownOpen(false))
 
   function handleGroupSelect(groupId: TabGroup) {
     const firstTab = getGroupTabs(groupId)[0]

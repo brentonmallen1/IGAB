@@ -88,6 +88,50 @@ class TransactionMatchRepository:
         )
         return result.scalar_one_or_none() is not None
 
+    async def rejected_partner_ids(self, transaction_id: uuid.UUID) -> set[uuid.UUID]:
+        """Every row this one has been answered "not the same transaction"
+        against, whichever side of the pair it was on.
+
+        A rejection is remembered so the pair is never proposed again
+        (`exists_for_pair`). This is the other half of remembering it: the
+        rejected partner must not be offered to the ladder as a candidate
+        either, or it goes on competing — and, being the nearest same-amount
+        row, winning — against the row that really is the match.
+        """
+        result = await self.session.execute(
+            select(
+                TransactionMatch.synced_transaction_id, TransactionMatch.manual_transaction_id
+            ).where(
+                TransactionMatch.status == "rejected",
+                (TransactionMatch.synced_transaction_id == transaction_id)
+                | (TransactionMatch.manual_transaction_id == transaction_id),
+            )
+        )
+        return {manual if synced == transaction_id else synced for synced, manual in result.all()}
+
+    async def has_abandoned_pair(self, bank_row_id: uuid.UUID) -> bool:
+        """Was this bank row once paired with a row that is now gone, without
+        the pair ever being accepted?
+
+        What an automatic merge taken back looks like afterwards: undo
+        restores the bank row, removes the entry, and returns the accept to
+        an open question about a row that no longer exists. (So does a pair
+        whose entry the person deleted while it was still a question.) It is
+        the only trace of "I did not want those two put together" — typing
+        the entry again makes a new row, with no rejection against its name.
+        """
+        result = await self.session.execute(
+            select(TransactionMatch.id)
+            .join(_manual, TransactionMatch.manual_transaction_id == _manual.id)
+            .where(
+                TransactionMatch.synced_transaction_id == bank_row_id,
+                TransactionMatch.status != "accepted",
+                on_alias(Transaction.is_deleted == True, _manual),  # noqa: E712
+            )
+            .limit(1)
+        )
+        return result.scalar_one_or_none() is not None
+
     async def cancel_pending_for_transaction(self, transaction_id: uuid.UUID) -> int:
         """Reject all pending matches touching a transaction (delete/merge flows)."""
         from sqlalchemy import update

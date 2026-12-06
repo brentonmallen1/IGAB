@@ -246,16 +246,25 @@ def orphaned_link(feed_sync_ids: Collection[str], since: date, feed_date: date):
     )
 
 
-#: A row the user (or their file import) wrote and no bank feed has touched —
-#: what the review-queue matcher pairs a freshly synced row against.
-#: `sync_id` alone misses id-less feeds: a sync-created row without a bank id
-#: is still bank-sourced, never a "manual" match candidate.
-USER_ENTERED = and_(
-    Transaction.import_id.is_(None),
-    Transaction.sync_id.is_(None),
-    Transaction.sync_source.is_(None),
-    Transaction.linked_transaction_id.is_(None),
-)
+#: A row the bank sync itself wrote: the bank's copy of a transaction, as
+#: opposed to a row a person typed, a file import, a schedule or the AI. By
+#: origin rather than by link, on purpose — a person's row that the sync
+#: matched carries `sync_id` and `sync_source` too, and it is not the bank's
+#: copy of anything: it is the row the bank's copy was folded into.
+SYNC_WRITTEN = Transaction.created_via == "sync"
+
+#: The bank's copy still standing as a row of its own — what a row entered
+#: AFTER it may turn out to be the same transaction as
+#: (`TransactionMatchingService.match_entered`). The mirror of the sync's
+#: candidate pool: there the bank record arrives and looks for the person's
+#: row; here the person's row arrives and the bank's is already in.
+UNCLAIMED_BANK_ROW = and_(MATCHABLE_ROW, SYNC_WRITTEN)
+
+#: The amount the bank put on a row: its own figure when the row keeps one,
+#: else the row's. The SQL spelling of `FeedRecord.from_transaction`'s amount,
+#: so a search for bank rows "of this amount" and the record the ladder is
+#: then asked about cannot disagree on which amount that is.
+BANK_AMOUNT = func.coalesce(Transaction.bank_amount, Transaction.amount)
 
 
 def sync_created_pending(source: str):
@@ -268,19 +277,27 @@ def sync_created_pending(source: str):
     )
 
 
-def user_row_linked_to_hold(source: str):
-    """A row the person entered, matched while the bank record was still an
-    auth hold: `uncleared`, carrying the hold's id, nothing posted against it.
+#: A row the person entered, matched while the bank record was still an auth
+#: hold: `uncleared`, carrying the hold's id, nothing posted against it.
+#:
+#: `uncleared` only — a row the person marked cleared is done as far as they
+#: are concerned, and pre-`bank_posted_date` legacy rows are `cleared`, so a
+#: sweep built on this can never unlink one of them.
+#:
+#: Also what the register serves as `bank_pending` (`Transaction.bank_pending`).
+#: The state is real and it used to be drawn as two contradictions at once:
+#: the link icon said "matched to your bank" and the cleared column said "not
+#: yet confirmed by the bank". It is a state, not a `cleared` value, on
+#: purpose: a stored `pending` on a person's row is what the hold sweep
+#: deletes and what every balance leaves out, and their entry is money they
+#: have spent whether or not the bank has finished saying so.
+USER_ROW_ON_HOLD = and_(PROVISIONALLY_LINKED, Transaction.cleared == "uncleared")
 
-    `uncleared` only — a row the person marked cleared is done as far as
-    they are concerned, and pre-`bank_posted_date` legacy rows are `cleared`,
-    so a sweep built on this can never unlink one of them.
-    """
-    return and_(
-        PROVISIONALLY_LINKED,
-        Transaction.cleared == "uncleared",
-        Transaction.sync_source == source,
-    )
+
+def user_row_linked_to_hold(source: str):
+    """`USER_ROW_ON_HOLD` for one feed's holds — what that feed's sync judges
+    by absence."""
+    return and_(USER_ROW_ON_HOLD, Transaction.sync_source == source)
 
 
 def linked_to_a_hold(source: str):
@@ -345,6 +362,29 @@ def not_future(as_of: date):
     return Transaction.date <= as_of
 
 
+def awaiting_reconcile(as_of: date) -> ColumnElement[bool]:
+    """Rows a reconcile started today would still have something to do with:
+    posted, not yet reconciled, and not dated in the future.
+
+    What the account header counts to decide whether Reconcile has any work
+    (`AccountRepository.attention_counts_for`), and the partition
+    `ReconciliationService.get_status` reports its uncleared half of.
+
+    **Deliberately narrower than the register's `is: unreconciled`
+    (NOT_RECONCILED alone), by exactly two sets:**
+
+    - a pending hold — the bank has not posted it, so no statement carries it
+      and a reconcile can neither tick it nor sign it off;
+    - a future-dated row — a statement cannot reflect what has not happened
+      (`not_future`).
+
+    Both are rows the register rightly lists as unreconciled and a reconcile
+    rightly cannot touch. Pinned by
+    `test_pending_and_future_rows_are_the_gap_from_the_register_filter`.
+    """
+    return and_(BALANCE_ROW, NOT_RECONCILED, not_future(as_of))
+
+
 _BANK_COPY = aliased(Transaction)
 
 #: The person's own row in a pending review pair. The feed posted a row the
@@ -382,9 +422,10 @@ DUPLICATED_IN_REVIEW = (
 #: The cleared rows a pending review is holding beside the bank's own copy —
 #: the slice of the cleared balance `domain.bank_balance` reports as
 #: `in_review`. Disjoint from CLEARED_AHEAD_OF_BANK by construction (both
-#: queueing paths release the person's row's bank link first, and the matcher
-#: pairs only USER_ENTERED rows), and kept disjoint here explicitly so a row
-#: can never be subtracted from the gap twice.
+#: queueing paths release the person's row's bank link first, and the ladder
+#: offers a posted record only rows no bank id has posted against), and kept
+#: disjoint here explicitly so a row can never be subtracted from the gap
+#: twice.
 IN_REVIEW_CLEARED = and_(BALANCE_ROW, CLEARED, DUPLICATED_IN_REVIEW, not_(CLEARED_AHEAD_OF_BANK))
 
 

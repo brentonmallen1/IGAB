@@ -31,17 +31,13 @@ from igab.services.simplefin_service import (
     SimpleFINService,
 )
 from igab.services.transaction_matching_service import (
-    AUTO_ACCEPT_THRESHOLD,
     TransactionMatchingService,
-    _amount_score,
-    _date_score,
     _payee_similarity,
-    calculate_confidence,
 )
 from igab.services.transaction_service import TransactionService
 from igab.utils.clock import today_utc
 
-from ..session_stubs import without_projected_interest
+from ..session_stubs import wire_connection, without_projected_interest
 
 # ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -94,6 +90,8 @@ def make_account(
     acct.last_simplefin_sync_at = last_simplefin_sync_at
     acct.name = name
     acct.simplefin_account_name = simplefin_account_name
+    # Names no connection until a run claims it (`wire_connection`).
+    acct.simplefin_connection_id = None
     return acct
 
 
@@ -382,15 +380,15 @@ class TestSyncFlow:
     async def test_returns_error_when_connection_not_found(self) -> None:
         svc = self._make_svc()
         svc.repo.get = AsyncMock(return_value=None)
-        result = await svc.sync(uuid.uuid4(), uuid.uuid4())
+        result = await svc.sync(uuid.uuid4())
         assert result["error"] == "Connection not found"
 
     @pytest.mark.asyncio
     async def test_returns_error_when_sync_disabled(self) -> None:
         svc = self._make_svc()
         conn = make_connection(sync_enabled=False)
-        svc.repo.get = AsyncMock(return_value=conn)
-        result = await svc.sync(conn.id, uuid.uuid4())
+        wire_connection(svc, conn)
+        result = await svc.sync(conn.id)
         assert "disabled" in result["error"]
 
     @pytest.mark.asyncio
@@ -400,19 +398,18 @@ class TestSyncFlow:
             global_requests_today=GLOBAL_DAILY_LIMIT,
             last_request_date=today_utc(),
         )
-        svc.repo.get = AsyncMock(return_value=conn)
-        result = await svc.sync(conn.id, uuid.uuid4())
+        wire_connection(svc, conn)
+        result = await svc.sync(conn.id)
         assert result["error"] is not None
         assert "limit" in result["error"].lower()
 
     @pytest.mark.asyncio
     async def test_deduplication_skips_existing_import_id(self) -> None:
         svc = self._make_svc()
-        budget_id = uuid.uuid4()
         conn = make_connection()
         account = make_account(first_sync_complete=True)
 
-        svc.repo.get = AsyncMock(return_value=conn)
+        wire_connection(svc, conn)
         svc.account_repo.get_linked_simplefin_accounts = AsyncMock(return_value=[account])
         svc.txn_repo.get_oldest_cleared_date_for_account = AsyncMock(
             return_value=today_utc() - timedelta(days=5)
@@ -439,7 +436,7 @@ class TestSyncFlow:
                 return_value="https://user:pass@example.com",
             ),
         ):
-            result = await svc.sync(conn.id, budget_id)
+            result = await svc.sync(conn.id)
 
         assert result["imported"] == 0
         assert result["skipped"] == 1
@@ -448,12 +445,11 @@ class TestSyncFlow:
     @pytest.mark.asyncio
     async def test_pending_to_cleared_transition(self) -> None:
         svc = self._make_svc()
-        budget_id = uuid.uuid4()
         conn = make_connection()
         account = make_account(first_sync_complete=True)
         pending_txn = make_transaction(import_id="sf:txn-1", cleared="pending")
 
-        svc.repo.get = AsyncMock(return_value=conn)
+        wire_connection(svc, conn)
         svc.account_repo.get_linked_simplefin_accounts = AsyncMock(return_value=[account])
         svc.txn_repo.get_oldest_cleared_date_for_account = AsyncMock(
             return_value=today_utc() - timedelta(days=5)
@@ -481,7 +477,7 @@ class TestSyncFlow:
                 return_value="https://user:pass@example.com",
             ),
         ):
-            result = await svc.sync(conn.id, budget_id)
+            result = await svc.sync(conn.id)
 
         # Posted values win: cleared flips AND the amount updates to the
         # bank's posted figure (-25.00 vs the pending -50.00).
@@ -496,12 +492,11 @@ class TestSyncFlow:
     @pytest.mark.asyncio
     async def test_new_transaction_imported(self) -> None:
         svc = self._make_svc()
-        budget_id = uuid.uuid4()
         conn = make_connection()
         account = make_account(first_sync_complete=True)
         new_txn = make_transaction()
 
-        svc.repo.get = AsyncMock(return_value=conn)
+        wire_connection(svc, conn)
         svc.account_repo.get_linked_simplefin_accounts = AsyncMock(return_value=[account])
         svc.txn_repo.get_oldest_cleared_date_for_account = AsyncMock(
             return_value=today_utc() - timedelta(days=5)
@@ -530,7 +525,7 @@ class TestSyncFlow:
                 return_value="https://user:pass@example.com",
             ),
         ):
-            result = await svc.sync(conn.id, budget_id)
+            result = await svc.sync(conn.id)
 
         assert result["imported"] == 1
         assert result["skipped"] == 0
@@ -539,12 +534,11 @@ class TestSyncFlow:
     @pytest.mark.asyncio
     async def test_pending_transaction_created_with_pending_status(self) -> None:
         svc = self._make_svc()
-        budget_id = uuid.uuid4()
         conn = make_connection()
         account = make_account(first_sync_complete=True)
         new_txn = make_transaction(cleared="pending")
 
-        svc.repo.get = AsyncMock(return_value=conn)
+        wire_connection(svc, conn)
         svc.account_repo.get_linked_simplefin_accounts = AsyncMock(return_value=[account])
         svc.txn_repo.get_oldest_cleared_date_for_account = AsyncMock(return_value=None)
         svc.txn_repo.find_by_sync_id = AsyncMock(return_value=None)
@@ -571,7 +565,7 @@ class TestSyncFlow:
                 return_value="https://user:pass@example.com",
             ),
         ):
-            await svc.sync(conn.id, budget_id)
+            await svc.sync(conn.id)
 
         call_args = svc.txn_service.create.call_args
         create_data = call_args[0][1]
@@ -580,11 +574,10 @@ class TestSyncFlow:
     @pytest.mark.asyncio
     async def test_api_error_recorded_and_retried(self) -> None:
         svc = self._make_svc()
-        budget_id = uuid.uuid4()
         conn = make_connection()
         account = make_account(first_sync_complete=True)
 
-        svc.repo.get = AsyncMock(return_value=conn)
+        wire_connection(svc, conn)
         svc.account_repo.get_linked_simplefin_accounts = AsyncMock(return_value=[account])
         svc.txn_repo.get_oldest_cleared_date_for_account = AsyncMock(return_value=None)
         svc.repo.update = AsyncMock(return_value=conn)
@@ -598,7 +591,7 @@ class TestSyncFlow:
                 return_value="https://user:pass@example.com",
             ),
         ):
-            result = await svc.sync(conn.id, budget_id)
+            result = await svc.sync(conn.id)
 
         assert result["error"] is not None
         # update should record the error
@@ -610,12 +603,9 @@ class TestSyncFlow:
         assert error_call is not None
 
     def _counted(self, svc: SimpleFINService) -> tuple[int, int]:
-        """(global, account) as the run last wrote them to the connection."""
-        bump = next(
-            c
-            for c in reversed(svc.repo.update.call_args_list)
-            if "global_requests_today" in c.kwargs
-        )
+        """(global, account) as the run last wrote them — to every
+        connection that shares the access URL, which here is the one."""
+        bump = svc.repo.update_all.call_args_list[-1]
         return bump.kwargs["global_requests_today"], bump.kwargs["account_requests_today"]
 
     async def _sync_against(
@@ -624,7 +614,7 @@ class TestSyncFlow:
         svc = self._make_svc()
         conn = make_connection()
         account = make_account(first_sync_complete=True)
-        svc.repo.get = AsyncMock(return_value=conn)
+        wire_connection(svc, conn)
         svc.repo.update = AsyncMock(return_value=conn)
         svc.account_repo.get_linked_simplefin_accounts = AsyncMock(return_value=[account])
         with (
@@ -635,9 +625,7 @@ class TestSyncFlow:
                 return_value="https://user:pass@example.com",
             ),
         ):
-            result = await svc.sync(
-                conn.id, uuid.uuid4(), account_simplefin_id=account_simplefin_id
-            )
+            result = await svc.sync(conn.id, account_simplefin_id=account_simplefin_id)
         return svc, result
 
     @pytest.mark.asyncio
@@ -672,12 +660,11 @@ class TestSyncFlow:
     @pytest.mark.asyncio
     async def test_sync_uses_payee_field_over_description(self) -> None:
         svc = self._make_svc()
-        budget_id = uuid.uuid4()
         conn = make_connection()
         account = make_account(first_sync_complete=True)
         new_txn = make_transaction()
 
-        svc.repo.get = AsyncMock(return_value=conn)
+        wire_connection(svc, conn)
         svc.account_repo.get_linked_simplefin_accounts = AsyncMock(return_value=[account])
         svc.txn_repo.get_oldest_cleared_date_for_account = AsyncMock(
             return_value=today_utc() - timedelta(days=5)
@@ -706,7 +693,7 @@ class TestSyncFlow:
                 return_value="https://user:pass@example.com",
             ),
         ):
-            await svc.sync(conn.id, budget_id)
+            await svc.sync(conn.id)
 
         call_args = svc.txn_service.create.call_args
         create_data = call_args[0][1]
@@ -715,12 +702,11 @@ class TestSyncFlow:
     @pytest.mark.asyncio
     async def test_sync_falls_back_to_description_when_no_payee_field(self) -> None:
         svc = self._make_svc()
-        budget_id = uuid.uuid4()
         conn = make_connection()
         account = make_account(first_sync_complete=True)
         new_txn = make_transaction()
 
-        svc.repo.get = AsyncMock(return_value=conn)
+        wire_connection(svc, conn)
         svc.account_repo.get_linked_simplefin_accounts = AsyncMock(return_value=[account])
         svc.txn_repo.get_oldest_cleared_date_for_account = AsyncMock(
             return_value=today_utc() - timedelta(days=5)
@@ -748,7 +734,7 @@ class TestSyncFlow:
                 return_value="https://user:pass@example.com",
             ),
         ):
-            await svc.sync(conn.id, budget_id)
+            await svc.sync(conn.id)
 
         call_args = svc.txn_service.create.call_args
         create_data = call_args[0][1]
@@ -757,12 +743,11 @@ class TestSyncFlow:
     @pytest.mark.asyncio
     async def test_sync_uses_empty_string_when_both_fields_missing(self) -> None:
         svc = self._make_svc()
-        budget_id = uuid.uuid4()
         conn = make_connection()
         account = make_account(first_sync_complete=True)
         new_txn = make_transaction()
 
-        svc.repo.get = AsyncMock(return_value=conn)
+        wire_connection(svc, conn)
         svc.account_repo.get_linked_simplefin_accounts = AsyncMock(return_value=[account])
         svc.txn_repo.get_oldest_cleared_date_for_account = AsyncMock(
             return_value=today_utc() - timedelta(days=5)
@@ -789,54 +774,11 @@ class TestSyncFlow:
                 return_value="https://user:pass@example.com",
             ),
         ):
-            await svc.sync(conn.id, budget_id)
+            await svc.sync(conn.id)
 
         call_args = svc.txn_service.create.call_args
         create_data = call_args[0][1]
         assert create_data.payee_name == ""
-
-    @pytest.mark.asyncio
-    async def test_sync_invokes_matching_service_for_new_transactions(self) -> None:
-        svc = self._make_svc()
-        matching_svc = AsyncMock()
-        svc.matching_service = matching_svc
-
-        budget_id = uuid.uuid4()
-        conn = make_connection()
-        account = make_account(first_sync_complete=True)
-        new_txn = make_transaction()
-
-        svc.repo.get = AsyncMock(return_value=conn)
-        svc.account_repo.get_linked_simplefin_accounts = AsyncMock(return_value=[account])
-        svc.txn_repo.get_oldest_cleared_date_for_account = AsyncMock(
-            return_value=today_utc() - timedelta(days=5)
-        )
-        svc.txn_repo.find_by_sync_id = AsyncMock(return_value=None)
-        svc.txn_repo.find_pending_by_sync_id = AsyncMock(return_value=None)
-        svc.txn_repo.find_existing_match_candidates = AsyncMock(return_value=[])
-        svc.txn_service.create = AsyncMock(return_value=new_txn)
-        svc.account_repo.update = AsyncMock()
-        svc.repo.update = AsyncMock(return_value=conn)
-
-        raw_txns = [
-            {
-                "id": "txn-1",
-                "account_id": account.simplefin_account_id,
-                "posted": int(datetime.now(UTC).timestamp()),
-                "amount": "-50.00",
-                "payee": "Starbucks",
-            }
-        ]
-        with (
-            patch.object(svc.client, "get_feed", AsyncMock(return_value=SimpleFINFeed(raw_txns))),
-            patch(
-                "igab.services.simplefin_service.decrypt",
-                return_value="https://user:pass@example.com",
-            ),
-        ):
-            await svc.sync(conn.id, budget_id)
-
-        matching_svc.try_match.assert_called_once_with(new_txn)
 
     # ─── find_existing_match dedup and cleared-state advancement ─────────────
 
@@ -847,7 +789,7 @@ class TestSyncFlow:
         conn: MagicMock,
     ) -> None:
         """Wire up the common mocks needed for a sync call."""
-        svc.repo.get = AsyncMock(return_value=conn)
+        wire_connection(svc, conn)
         svc.account_repo.get_linked_simplefin_accounts = AsyncMock(return_value=[account])
         svc.txn_repo.get_oldest_cleared_date_for_account = AsyncMock(
             return_value=today_utc() - timedelta(days=5)
@@ -891,7 +833,7 @@ class TestSyncFlow:
                 return_value="https://user:pass@example.com",
             ),
         ):
-            result = await svc.sync(conn.id, uuid.uuid4())
+            result = await svc.sync(conn.id)
 
         assert result["imported"] == 0
         assert result["matched"] == 1
@@ -922,7 +864,7 @@ class TestSyncFlow:
                 return_value="https://user:pass@example.com",
             ),
         ):
-            await svc.sync(conn.id, uuid.uuid4())
+            await svc.sync(conn.id)
 
         svc.txn_repo.update.assert_called_once()
         call_kwargs = svc.txn_repo.update.call_args.kwargs
@@ -956,7 +898,7 @@ class TestSyncFlow:
                 return_value="https://user:pass@example.com",
             ),
         ):
-            await svc.sync(conn.id, uuid.uuid4())
+            await svc.sync(conn.id)
 
         # Should stamp sync_id but NOT touch import_id (preserved on model, not in update)
         svc.txn_repo.update.assert_called_once()
@@ -995,7 +937,7 @@ class TestSyncFlow:
                 return_value="https://user:pass@example.com",
             ),
         ):
-            result = await svc.sync(conn.id, uuid.uuid4())
+            result = await svc.sync(conn.id)
 
         svc.txn_repo.update.assert_called_once()
         call_kwargs = svc.txn_repo.update.call_args.kwargs
@@ -1031,7 +973,7 @@ class TestSyncFlow:
                 return_value="https://user:pass@example.com",
             ),
         ):
-            result = await svc.sync(conn.id, uuid.uuid4())
+            result = await svc.sync(conn.id)
 
         call_kwargs = svc.txn_repo.update.call_args.kwargs
         assert call_kwargs.get("cleared") == "cleared"
@@ -1070,7 +1012,7 @@ class TestSyncFlow:
                 return_value="https://user:pass@example.com",
             ),
         ):
-            result = await svc.sync(conn.id, uuid.uuid4())
+            result = await svc.sync(conn.id)
 
         # Only import_id update, no cleared update
         call_kwargs = svc.txn_repo.update.call_args.kwargs
@@ -1101,7 +1043,7 @@ class TestSyncFlow:
                 return_value="https://user:pass@example.com",
             ),
         ):
-            result = await svc.sync(conn.id, uuid.uuid4())
+            result = await svc.sync(conn.id)
 
         call_kwargs = svc.txn_repo.update.call_args.kwargs
         assert "cleared" not in call_kwargs
@@ -1132,7 +1074,7 @@ class TestSyncFlow:
                 return_value="https://user:pass@example.com",
             ),
         ):
-            result = await svc.sync(conn.id, uuid.uuid4())
+            result = await svc.sync(conn.id)
 
         # Should skip entirely (not call update or create)
         # The identity path refreshes bank provenance on a hit (bank_amount, the
@@ -1171,7 +1113,7 @@ class TestSyncFlow:
                 return_value="https://user:pass@example.com",
             ),
         ):
-            result = await svc.sync(conn.id, uuid.uuid4())
+            result = await svc.sync(conn.id)
 
         assert result["imported"] == 0
         assert result["matched"] == 1
@@ -1208,7 +1150,7 @@ class TestSyncFlow:
                 return_value="https://user:pass@example.com",
             ),
         ):
-            result = await svc.sync(conn.id, uuid.uuid4())
+            result = await svc.sync(conn.id)
 
         assert result["matched"] == 1
         assert result["imported"] == 0
@@ -1252,7 +1194,7 @@ class TestSyncFlow:
             patch.object(svc.client, "get_feed", AsyncMock(return_value=SimpleFINFeed(raw_txns))),
             patch(decrypt_target, return_value="https://user:pass@example.com"),
         ):
-            result = await svc.sync(conn.id, uuid.uuid4())
+            result = await svc.sync(conn.id)
 
         assert result["matched"] == 1
         parent_call, *child_calls = svc.txn_repo.update.call_args_list
@@ -1285,7 +1227,7 @@ class TestSyncFlow:
             patch.object(svc.client, "get_feed", AsyncMock(return_value=SimpleFINFeed(raw_txns))),
             patch(decrypt_target, return_value="https://user:pass@example.com"),
         ):
-            result = await svc.sync(conn.id, uuid.uuid4())
+            result = await svc.sync(conn.id)
 
         assert result["matched"] == 1
         svc.txn_repo.get_splits.assert_not_awaited()
@@ -1325,7 +1267,7 @@ class TestSyncFlow:
                 return_value="https://user:pass@example.com",
             ),
         ):
-            result = await svc.sync(conn.id, uuid.uuid4())
+            result = await svc.sync(conn.id)
 
         assert result["imported"] == 1
         assert result["review_queued"] == 1
@@ -1335,7 +1277,6 @@ class TestSyncFlow:
         assert match_kwargs["synced_transaction_id"] == new_txn.id
         assert match_kwargs["manual_transaction_id"] in (cand_a.id, cand_b.id)
         assert match_kwargs["confidence_score"] > 0.0
-        matching_svc.try_match.assert_not_called()
 
     @pytest.mark.asyncio
     async def test_created_posted_row_carries_bank_posted_date(self) -> None:
@@ -1357,7 +1298,7 @@ class TestSyncFlow:
                 return_value="https://user:pass@example.com",
             ),
         ):
-            await svc.sync(conn.id, uuid.uuid4())
+            await svc.sync(conn.id)
 
         create_data = svc.txn_service.create.call_args[0][1]
         assert create_data.bank_posted_date == today_utc()
@@ -1389,7 +1330,7 @@ class TestSyncFlow:
                 return_value="https://user:pass@example.com",
             ),
         ):
-            await svc.sync(conn.id, uuid.uuid4())
+            await svc.sync(conn.id)
 
         create_data = svc.txn_service.create.call_args[0][1]
         assert create_data.bank_posted_date is None
@@ -1442,7 +1383,7 @@ class TestSyncFlow:
                 return_value="https://user:pass@example.com",
             ),
         ):
-            result = await svc.sync(conn.id, uuid.uuid4())
+            result = await svc.sync(conn.id)
 
         assert result["matched"] == 1
         assert result["imported"] == 1
@@ -1484,7 +1425,7 @@ class TestBankRecordCapture:
                 return_value="https://user:pass@example.com",
             ),
         ):
-            await svc.sync(conn.id, uuid.uuid4())
+            await svc.sync(conn.id)
 
         create_data = svc.txn_service.create.call_args[0][1]
         assert create_data.bank_amount == D("-50.00")
@@ -1517,7 +1458,7 @@ class TestBankRecordCapture:
                 return_value="https://user:pass@example.com",
             ),
         ):
-            await svc.sync(conn.id, uuid.uuid4())
+            await svc.sync(conn.id)
 
         kwargs = svc.txn_repo.update.call_args.kwargs
         assert kwargs["amount"] == D("-52.75")
@@ -1553,7 +1494,7 @@ class TestBankRecordCapture:
                 return_value="https://user:pass@example.com",
             ),
         ):
-            await svc.sync(conn.id, uuid.uuid4())
+            await svc.sync(conn.id)
 
         kwargs = svc.txn_repo.update.call_args.kwargs
         assert kwargs["bank_amount"] == D("-50.00")
@@ -1586,52 +1527,20 @@ class TestBankRecordCapture:
                 return_value="https://user:pass@example.com",
             ),
         ):
-            await svc.sync(conn.id, uuid.uuid4())
+            await svc.sync(conn.id)
 
         create_data = svc.txn_service.create.call_args[0][1]
         assert create_data.bank_payee is None
         assert create_data.bank_amount == D("-9.99")
 
 
-# ─── Confidence Scoring ───────────────────────────────────────────────────────
+# ─── The duplicate scan's payee evidence ─────────────────────────────────────
 
 
-class TestConfidenceScoring:
-    def test_perfect_match_returns_1(self) -> None:
-        score = calculate_confidence(
-            D("-50.00"),
-            today_utc(),
-            "STARBUCKS",
-            D("-50.00"),
-            today_utc(),
-            "STARBUCKS",
-        )
-        assert score == pytest.approx(1.0, abs=0.01)
-
-    def test_exact_amount_contributes_40pct(self) -> None:
-        score = _amount_score(D("-50.00"), D("-50.00"))
-        assert score == pytest.approx(1.0)
-
-    def test_zero_amount_score_on_mismatch(self) -> None:
-        # 5% difference is beyond 1% tolerance → 0
-        score = _amount_score(D("-50.00"), D("-47.00"))
-        assert score == 0.0
-
-    def test_same_day_date_score(self) -> None:
-        today = today_utc()
-        assert _date_score(today, today) == pytest.approx(1.0)
-
-    def test_date_score_decays_with_distance(self) -> None:
-        today = today_utc()
-        yesterday = today - timedelta(days=1)
-        score_1d = _date_score(today, yesterday)
-        score_2d = _date_score(today, today - timedelta(days=2))
-        assert 0 < score_2d < score_1d < 1.0
-
-    def test_date_score_zero_beyond_window(self) -> None:
-        today = today_utc()
-        too_far = today - timedelta(days=10)
-        assert _date_score(today, too_far) == 0.0
+class TestScanPayeeSimilarity:
+    """`_payee_similarity` — what the on-demand duplicate scan scores a pair
+    of register rows with. A missing payee is no evidence there (0.0); the
+    sync ladder's neutral 0.5 is pinned in test_matching_scores.py."""
 
     def test_identical_payees_score_1(self) -> None:
         assert _payee_similarity("STARBUCKS", "STARBUCKS") == pytest.approx(1.0)
@@ -1646,19 +1555,6 @@ class TestConfidenceScoring:
     def test_unrelated_payees_score_low(self) -> None:
         score = _payee_similarity("WALMART SUPERCENTER", "NETFLIX.COM")
         assert score < 0.5
-
-    def test_full_confidence_components(self) -> None:
-        today = today_utc()
-        score = calculate_confidence(
-            D("-50.00"),
-            today,
-            "WHOLE FOODS",
-            D("-50.00"),
-            today,
-            "WHOLE FOODS MARKET",
-        )
-        # Amount (0.4) + Date (0.3) + partial payee match (should be high)
-        assert score > 0.85
 
 
 # ─── Transaction Matching Service ─────────────────────────────────────────────
@@ -1677,69 +1573,6 @@ class TestTransactionMatchingService:
         # sync context manager.
         svc.txn_service.changes = MagicMock()
         return svc
-
-    @pytest.mark.asyncio
-    async def test_no_match_when_no_candidates(self) -> None:
-        svc = self._make_svc()
-        svc.txn_repo.find_match_candidates = AsyncMock(return_value=[])
-        synced = make_transaction()
-        await svc.try_match(synced)
-        svc.match_repo.create.assert_not_called()
-
-    @pytest.mark.asyncio
-    async def test_auto_accepts_high_confidence_match(self) -> None:
-        svc = self._make_svc()
-        today = today_utc()
-        payee_id = uuid.uuid4()
-
-        synced = make_transaction(amount="-50.00", date_=today, payee_id=payee_id)
-        candidate = make_transaction(amount="-50.00", date_=today, payee_id=payee_id)
-
-        payee_mock = MagicMock()
-        payee_mock.name = "STARBUCKS"
-        svc.payee_repo.get = AsyncMock(return_value=payee_mock)
-        svc.txn_repo.find_match_candidates = AsyncMock(return_value=[candidate])
-        svc.match_repo.create = AsyncMock(return_value=MagicMock(id=uuid.uuid4()))
-
-        await svc.try_match(synced)
-
-        create_call = svc.match_repo.create.call_args
-        assert create_call.kwargs["status"] == "accepted"
-
-    @pytest.mark.asyncio
-    async def test_pending_match_created_for_medium_confidence(self) -> None:
-        svc = self._make_svc()
-        today = today_utc()
-        two_days_ago = today - timedelta(days=2)
-
-        synced = make_transaction(amount="-50.00", date_=today)
-        candidate = make_transaction(amount="-50.00", date_=two_days_ago)
-
-        payee_a = MagicMock()
-        payee_a.name = "STARBUCKS PIKE"
-        payee_b = MagicMock()
-        payee_b.name = "NETFLIX.COM"
-        svc.payee_repo.get = AsyncMock(side_effect=[payee_a, payee_b])
-        svc.txn_repo.find_match_candidates = AsyncMock(return_value=[candidate])
-        svc.match_repo.create = AsyncMock(return_value=MagicMock(id=uuid.uuid4()))
-
-        await svc.try_match(synced)
-
-        create_call = svc.match_repo.create.call_args
-        confidence = create_call.kwargs["confidence_score"]
-        # Score should be between 0.5 and AUTO_ACCEPT_THRESHOLD
-        assert 0.5 <= confidence < AUTO_ACCEPT_THRESHOLD
-        assert create_call.kwargs["status"] == "pending"
-
-    @pytest.mark.asyncio
-    async def test_no_match_when_best_score_below_threshold(self) -> None:
-        svc = self._make_svc()
-        # Very different date (beyond window) → low score → no match
-        synced = make_transaction(amount="-50.00", date_=today_utc())
-        # find_match_candidates returns empty (date/amount filter already screens them)
-        svc.txn_repo.find_match_candidates = AsyncMock(return_value=[])
-        await svc.try_match(synced)
-        svc.match_repo.create.assert_not_called()
 
     @pytest.mark.asyncio
     async def test_accept_match_links_transactions(self) -> None:

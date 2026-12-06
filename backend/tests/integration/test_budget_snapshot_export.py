@@ -18,6 +18,7 @@ from decimal import Decimal
 import pytest
 
 from igab.config import settings
+from igab.db.models import SimpleFINConnection
 from igab.domain.snapshot_format import (
     FORMAT,
     SNAPSHOT_OMITTED,
@@ -93,6 +94,22 @@ class TestTheFileHoldsTheBudget:
         for name, reason in SNAPSHOT_OMITTED.items():
             assert f"tables/{name}.ndjson" not in members, name
             assert manifest["omitted_tables"][name] == reason
+
+    async def test_the_bank_credential_is_nowhere_in_the_file(self, api_client, db_session):
+        """Not the table, and not the access URL under any other name. A
+        snapshot is a file the person hands to someone else; with the
+        credential in it, so is their bank feed."""
+        full = await build_full_budget(db_session, api_client.test_user)
+        connection = await db_session.get(SimpleFINConnection, full.connection_id)
+        secret = connection.access_url_encrypted.encode()
+        assert secret, "the fixture has a credential to look for"
+
+        body = await _download(api_client, full.id)
+
+        with _archive(body) as archive:
+            assert "tables/simplefin_connections.ndjson" not in archive.namelist()
+            for member in archive.namelist():
+                assert secret not in archive.read(member), member
 
     async def test_receipts_are_counted_not_carried(self, api_client, db_session):
         """The bytes are not in the file, and two budgets sharing one

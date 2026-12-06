@@ -76,8 +76,18 @@ export function Combobox({
   const dropdownRef = useRef<HTMLDivElement>(null)
 
   const dropdownPos = useAnchoredPosition(triggerRef, open, DROPDOWN, dropdownRef)
+  const listShown = open && dropdownPos != null
 
-  const filtered = options.filter((o) => o.label.toLowerCase().includes(query.toLowerCase()))
+  // The list is narrowed by what the person has TYPED since it opened, never
+  // by what the box happens to hold. It opens holding the current selection's
+  // label, and filtering by that left one option in the list: the one already
+  // chosen. That is why an account, a category or a tag "could not be
+  // changed" from any of this component's call sites — the other choices
+  // were there, behind a filter nobody had typed.
+  const [typed, setTyped] = useState(autoFocus)
+  const filtered = typed
+    ? options.filter((o) => o.label.toLowerCase().includes(query.toLowerCase()))
+    : options
 
   const grouped = filtered.reduce<{ group: string; items: ComboboxOption[] }[]>((acc, opt) => {
     const g = opt.group ?? ''
@@ -90,9 +100,27 @@ export function Combobox({
     return acc
   }, [])
 
+  // Only keyboard navigation (and typing, which resets to the top) may scroll
+  // the list to follow the highlight. Hover also moves the highlight, and if
+  // hover scrolled too, an option half-hidden at the list's edge would scroll
+  // into view, slide the next option under a stationary pointer, and creep
+  // the whole list — which is what made reaching the Split button "weird".
+  const highlightSource = useRef<'keyboard' | 'pointer'>('keyboard')
+  // Has the user typed or arrowed since the list opened? Only then does Tab
+  // take the highlight: the list opens on focus with the first option
+  // highlighted, and someone tabbing straight through a row must not be
+  // handed its first payee.
+  const engaged = useRef(false)
+
   function measureAndOpen() {
     setOpen(true)
-    setHighlightedIndex(0)
+    setTyped(false)
+    // On the current choice, not the top of the list: the list is whole now,
+    // and Enter straight after opening must keep what was chosen rather than
+    // swap it for whichever option happens to be first.
+    setHighlightedIndex(Math.max(0, value ? options.findIndex((o) => o.id === value) : 0))
+    // So the list scrolls to it once drawn (the effect below).
+    highlightSource.current = 'keyboard'
     engaged.current = false
   }
 
@@ -122,18 +150,6 @@ export function Combobox({
     }
   }, [open, onBlurClose])
 
-  // Only keyboard navigation (and typing, which resets to the top) may scroll
-  // the list to follow the highlight. Hover also moves the highlight, and if
-  // hover scrolled too, an option half-hidden at the list's edge would scroll
-  // into view, slide the next option under a stationary pointer, and creep
-  // the whole list — which is what made reaching the Split button "weird".
-  const highlightSource = useRef<'keyboard' | 'pointer'>('keyboard')
-  // Has the user typed or arrowed since the list opened? Only then does Tab
-  // take the highlight: the list opens on focus with the first option
-  // highlighted, and someone tabbing straight through a row must not be
-  // handed its first payee.
-  const engaged = useRef(false)
-
   // Scroll highlighted item into view within the list (manual to avoid page scroll side-effects)
   useEffect(() => {
     if (highlightSource.current !== 'keyboard') return
@@ -149,7 +165,9 @@ export function Combobox({
     } else if (itemBottom > listBottom) {
       list.scrollTop = itemBottom - list.clientHeight
     }
-  }, [highlightedIndex])
+    // `listShown`: the list is drawn a frame after it opens (once measured),
+    // and the highlight it opens on may be far down it.
+  }, [highlightedIndex, listShown])
 
   const selectOption = useCallback(
     (opt: ComboboxOption) => {
@@ -237,10 +255,22 @@ export function Combobox({
   function handleInputChange(v: string) {
     setQuery(v)
     if (!open) measureAndOpen()
+    setTyped(true)
     highlightSource.current = 'keyboard'
     engaged.current = true
     setHighlightedIndex(0)
     if (!v) onChange(null)
+  }
+
+  // Focusing selects the label, so the first keystroke replaces it instead of
+  // being appended to it ("Harborstone Checkings" matches nothing). A click
+  // focuses on mousedown and some browsers then drop the selection on
+  // mouseup; that one mouseup is swallowed.
+  const keepSelectionOnMouseUp = useRef(false)
+  function handleFocus() {
+    inputRef.current?.select()
+    keepSelectionOnMouseUp.current = true
+    measureAndOpen()
   }
 
   const dropdown =
@@ -331,7 +361,11 @@ export function Combobox({
           className="combobox__input"
           value={query}
           onChange={(e) => handleInputChange(e.target.value)}
-          onFocus={measureAndOpen}
+          onFocus={handleFocus}
+          onMouseUp={(e) => {
+            if (keepSelectionOnMouseUp.current) e.preventDefault()
+            keepSelectionOnMouseUp.current = false
+          }}
           onKeyDown={handleKeyDown}
           placeholder={placeholder}
           disabled={disabled}

@@ -228,6 +228,7 @@ class TestAProposalWaitsForAPerson:
             "note": None,
             "url": None,
             "description": None,
+            "wish_id": None,
             "error": None,
             "batch_id": None,
         }

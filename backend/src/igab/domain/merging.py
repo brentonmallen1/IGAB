@@ -206,9 +206,12 @@ def transfer_outcome(plan: MergePlan) -> TransferOutcome | None:
     return None
 
 
-#: How far along a row is. A bank hold ("pending") has not posted, so it
-#: stands where an uncleared row does.
-_CLEARED_RANK = {"pending": 0, "uncleared": 0, "cleared": 1, "reconciled": 2}
+#: How far along a row is. A bank hold ("pending") is behind an entry a
+#: person made: the hold is in no balance at all, the entry is. They used to
+#: tie, and a tie is the survivor's — so where the HOLD survived a merge (it
+#: was the split, or the transfer leg), the person's entry became `pending`
+#: with it and its money left the account balance until the charge posted.
+_CLEARED_RANK = {"pending": 0, "uncleared": 1, "cleared": 2, "reconciled": 3}
 
 
 def merged_cleared(survivor: str, deleted: str) -> str:
@@ -216,8 +219,9 @@ def merged_cleared(survivor: str, deleted: str) -> str:
 
     Whichever row survives, a merge never takes a row back a step — two
     hand-entered rows used to read "uncleared" when the older one was, though
-    the other had been ticked off against the bank. A tie is the survivor's
-    (an uncleared row merged with a hold stays what it was).
+    the other had been ticked off against the bank; and an entry merged with
+    a hold reads `uncleared` whichever of the two is kept. A tie is the
+    survivor's.
     """
     return deleted if _CLEARED_RANK[deleted] > _CLEARED_RANK[survivor] else survivor
 

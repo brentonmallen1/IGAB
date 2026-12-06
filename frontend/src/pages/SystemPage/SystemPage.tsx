@@ -1,7 +1,6 @@
 import { ArrowLeft } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useCurrentUser } from '../../api/auth'
-import { useSimpleFINConfig } from '../../api/simplefin'
 import { SyncLogsPanel } from '../../components/settings/SyncLogsPanel/SyncLogsPanel'
 import { AISettingsPanel } from '../../components/settings/AISettingsPanel'
 import { AIStatusBadge } from '../../components/settings/AIStatusBadge'
@@ -11,7 +10,6 @@ import {
   SettingsShell,
   type SectionPanel,
 } from '../../components/settings/SettingsShell/SettingsShell'
-import { SimpleFINPanel } from '../../components/settings/SimpleFINPanel/SimpleFINPanel'
 import { UpdatesPanel } from '../../components/settings/UpdatesPanel/UpdatesPanel'
 import { UsersPanel } from '../../components/settings/UsersPanel/UsersPanel'
 import { useAppStore } from '../../stores/appStore'
@@ -37,7 +35,6 @@ import './SystemPage.css'
 export function SystemPage() {
   const { data: me } = useCurrentUser()
   const budgetId = useAppStore((s) => s.currentBudgetId)
-  const { data: sfConfig } = useSimpleFINConfig()
   const isAdmin = !!me?.is_admin
   const aiTone = useAIStatusTone()
 
@@ -45,7 +42,6 @@ export function SystemPage() {
     budgetId,
     isAdmin,
     page: 'system',
-    sfWarn: sfConfig && !sfConfig.configured ? 'Bank sync is not configured' : undefined,
   })
 
   // Back to wherever the person came from: the open budget's settings, or the
@@ -63,7 +59,6 @@ export function SystemPage() {
   // endpoints; the registry already keeps their nav entries out.
   const panels: Partial<Record<SettingsSectionId, SectionPanel>> = {
     updates: { body: <UpdatesPanel /> },
-    simplefin: { body: <SimpleFINPanel /> },
     ai: { body: <AISettingsPanel />, titleAside: <AIStatusBadge /> },
     ...(isAdmin
       ? {
@@ -81,7 +76,6 @@ export function SystemPage() {
         sections={sections}
         panels={panels}
         hints={{
-          simplefin: sfConfig ? (sfConfig.configured ? 'Connected' : 'Not set up') : undefined,
           ai: AI_STATUS_LABEL[aiTone],
         }}
         navLabel="System sections"

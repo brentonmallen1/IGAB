@@ -10,9 +10,10 @@ first ⌘Z that reaches it jams on "cannot be undone". Auto-created side
 effects (transfer payees, payees resolved during transaction entry, derived
 tag syncs) are deliberately not recorded: undoing them independently would
 orphan references. The deliberate exclusions — whole-budget deletes and
-snapshot restores (they destroy this log itself), and rows with no budget to
-file under (users, app settings, SimpleFIN connections; `budget_id` here is
-NOT NULL) — are named in the API modules that own them.
+snapshot restores (they destroy this log itself), rows with no budget to
+file under (users, app settings; `budget_id` here is NOT NULL), and bank
+connections (a credential: a log entry could neither re-create one nor bring
+a removed one back) — are named in the API modules that own them.
 
 Snapshots hold every restorable field, serialized to JSON-safe values.
 Keys starting with "_" carry undo bookkeeping (e.g. attachment ids moved by

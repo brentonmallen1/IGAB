@@ -46,7 +46,7 @@ describe('SimpleFINSetup', () => {
       config({ configured: true, problem: null, generate_key_command: GENERATE })
     )
 
-    render(<SimpleFINSetup onDone={() => {}} />)
+    render(<SimpleFINSetup budgetId="b1" onDone={() => {}} />)
 
     expect(screen.getByPlaceholderText(/paste setup token/i)).toBeInTheDocument()
   })
@@ -62,7 +62,7 @@ describe('SimpleFINSetup', () => {
       })
     )
 
-    render(<SimpleFINSetup onDone={() => {}} />)
+    render(<SimpleFINSetup budgetId="b1" onDone={() => {}} />)
 
     expect(screen.queryByPlaceholderText(/paste setup token/i)).not.toBeInTheDocument()
     expect(screen.getByText(/SIMPLEFIN_ENCRYPTION_KEY is not set/)).toBeInTheDocument()
@@ -73,7 +73,7 @@ describe('SimpleFINSetup', () => {
       config({ configured: false, problem: 'Key missing.', generate_key_command: GENERATE })
     )
 
-    render(<SimpleFINSetup onDone={() => {}} />)
+    render(<SimpleFINSetup budgetId="b1" onDone={() => {}} />)
 
     expect(screen.getByText(GENERATE)).toBeInTheDocument()
     expect(screen.getByText(/Advanced View/)).toBeInTheDocument()
@@ -88,7 +88,7 @@ describe('SimpleFINSetup', () => {
       config({ configured: false, problem: 'Key missing.', generate_key_command: GENERATE })
     )
 
-    render(<SimpleFINSetup onDone={() => {}} />)
+    render(<SimpleFINSetup budgetId="b1" onDone={() => {}} />)
 
     expect(screen.getByText(/Ask whoever runs this server/)).toBeInTheDocument()
     expect(screen.queryByText(GENERATE)).not.toBeInTheDocument()

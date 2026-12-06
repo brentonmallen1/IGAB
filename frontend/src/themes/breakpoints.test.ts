@@ -33,6 +33,8 @@ const ALLOWED: Record<string, string> = {
     'the complement of 768',
   'components/transactions/TransactionTable/SplitLineRows.css @media (min-width: 769px)':
     'the complement of 768 — split lines take the register grid on a desktop only, as the row above them does',
+  'components/settings/SettingsShell/SettingsShell.css @media (min-width: 769px)':
+    'the complement of 768 — a group gets a rule above and its sections an indent on a desktop only, because on a phone each group is already a card with its label outside it',
 }
 
 function cssFiles(dir: string): string[] {

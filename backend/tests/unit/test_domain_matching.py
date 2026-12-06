@@ -1,9 +1,10 @@
 """The dedup ladder — domain.matching.decide_match.
 
-One ladder, two callers: the SimpleFIN sync posts every feed record through
-it and the CSV import every file line. These tests moved here with it from
-the sync's own suite; the cases a bank CSV over another app's history adds
-are at the bottom.
+One ladder for every caller: the SimpleFIN sync posts every feed record
+through it, the CSV import every file line, and a row typed after the bank's
+copy is already in asks it from the bank row's side. These tests moved here
+with it from the sync's own suite; the cases a bank CSV over another app's
+history adds are at the bottom.
 """
 
 import uuid
@@ -11,12 +12,21 @@ from datetime import date, timedelta
 from types import SimpleNamespace
 from unittest.mock import patch
 
+import pytest
+
 from igab.domain.matching import (
+    DEDUP_AUTO_DATE_MAX_DAYS,
     DEDUP_AUTO_MATCH_THRESHOLD,
+    DEDUP_STRUCTURAL_MIN_PAYEE,
+    DEDUP_TIGHT_DATE_DAYS,
+    MATCH_PASS_REACH,
+    BankClaim,
     MatchCandidate,
     MatchDecision,
     decide_match,
-    settles_in_strict_pass,
+    reverse_match_mode,
+    settle_claims,
+    settles_within,
 )
 
 TODAY = date(2026, 3, 16)
@@ -227,13 +237,140 @@ class TestMatchDecision:
         assert d.action == "auto"
 
 
-class TestStrictPass:
+def _similarity(value: float):
+    """Fix the payee evidence, so a rung's boundary is tested and not the
+    fuzzy matcher's opinion of two made-up strings."""
+    return patch("igab.domain.matching.best_payee_similarity", return_value=value)
+
+
+class TestSettlementLag:
+    """The rung between "a day apart" and "ask": a lone entry the person
+    dated a few days before the bank posted it.
+
+    Reported from a month of one household's sync. Fourteen pairs were queued
+    for review — typed on the day of the purchase, posted two to five days
+    later under a descriptor that only loosely resembled the payee — and
+    every one was accepted. The score alone needs a similarity of 0.875 to
+    merge at three days."""
+
+    def test_lone_entry_four_days_before_the_posting_auto_matches(self) -> None:
+        cand = _candidate(days_ago=4, payee="Corner Bakery")
+        with _similarity(0.7):
+            d = decide_match("SQ *CORNER BKRY 0412", TODAY, True, [cand])
+        assert d.score < DEDUP_AUTO_MATCH_THRESHOLD  # the score alone would only ask
+        assert (d.action, d.candidate_id, d.days) == ("auto", cand.id, 4)
+
+    def test_five_days_is_inside_and_six_is_a_question(self) -> None:
+        with _similarity(0.7):
+            inside = decide_match(
+                "BANK", TODAY, True, [_candidate(days_ago=DEDUP_AUTO_DATE_MAX_DAYS, payee="x")]
+            )
+            outside = decide_match(
+                "BANK", TODAY, True, [_candidate(days_ago=DEDUP_AUTO_DATE_MAX_DAYS + 1, payee="x")]
+            )
+        assert (inside.action, outside.action) == ("auto", "review")
+
+    def test_an_entry_dated_after_the_posting_stays_a_question(self) -> None:
+        """Typed for a purchase made after the bank's date: a different
+        purchase more often than a mis-dated one."""
+        cand = _candidate(days_ago=-3, payee="Corner Bakery")
+        with _similarity(0.7):
+            d = decide_match("SQ *CORNER BKRY 0412", TODAY, True, [cand])
+        assert (d.action, d.candidate_id) == ("review", cand.id)
+
+    def test_two_entries_inside_five_days_go_to_review(self) -> None:
+        """A recurring charge until someone says otherwise. No payee margin
+        settles it out here, as it may within a day."""
+        a = _candidate(days_ago=2, payee="close")
+        b = _candidate(days_ago=4, payee="far")
+        with patch(
+            "igab.domain.matching.best_payee_similarity",
+            side_effect=lambda names, other, **_: {"close": 0.75, "far": 0.3}[names[0]],
+        ):
+            d = decide_match("BANK DESCRIPTOR", TODAY, True, [a, b])
+        assert d.action == "review"
+
+    def test_an_entry_on_the_other_side_of_the_posting_also_makes_two(self) -> None:
+        before = _candidate(days_ago=3, payee="x")
+        after = _candidate(days_ago=-2, payee="x")
+        with _similarity(0.7):
+            d = decide_match("BANK", TODAY, True, [before, after])
+        assert d.action == "review"
+
+    def test_a_candidate_past_five_days_does_not_make_two(self) -> None:
+        near = _candidate(days_ago=3, payee="x")
+        far = _candidate(days_ago=9, payee="x")
+        with _similarity(0.7):
+            d = decide_match("BANK", TODAY, True, [near, far])
+        assert (d.action, d.candidate_id) == ("auto", near.id)
+
+    def test_a_typed_name_that_contradicts_goes_to_review(self) -> None:
+        """Unlike the one-day rung, which excuses a typed payee: "Rent" a day
+        from "CHECK 1234" is one payment, and three days from it is a
+        question."""
+        cand = _candidate(days_ago=3, payee="Rent")
+        with _similarity(DEDUP_STRUCTURAL_MIN_PAYEE - 0.01):
+            d = decide_match("CHECK # 1234", TODAY, True, [cand])
+        assert (d.action, d.candidate_id) == ("review", cand.id)
+
+    def test_the_floor_itself_is_agreement(self) -> None:
+        cand = _candidate(days_ago=3, payee="x")
+        with _similarity(DEDUP_STRUCTURAL_MIN_PAYEE):
+            assert decide_match("BANK", TODAY, True, [cand]).action == "auto"
+
+    def test_a_pair_with_no_name_on_one_side_stays_a_question(self) -> None:
+        """Neutral is not agreement. The one-day rung merges a payee-less
+        pair; days apart, nothing says they are the same purchase."""
+        nameless_row = decide_match("BANK", TODAY, True, [_candidate(days_ago=3, payee=None)])
+        nameless_record = decide_match("", TODAY, True, [_candidate(days_ago=3, payee="Lunch")])
+        assert (nameless_row.action, nameless_record.action) == ("review", "review")
+
+    def test_a_pending_record_never_uses_the_lag_rung(self) -> None:
+        """A hold's amount is provisional — a tip, a fuel pre-authorisation."""
+        cand = _candidate(days_ago=3, payee="Corner Bakery")
+        with _similarity(0.7):
+            d = decide_match("SQ *CORNER BKRY 0412", TODAY, False, [cand])
+        assert d.action == "review"
+
+    def test_a_row_within_a_day_is_decided_by_the_one_day_rung(self) -> None:
+        """The lag rung runs only when nothing is within a day: a contradicted
+        bank row a day away is a question, and a lone lagged entry beside it
+        does not get to answer for it."""
+        near = _candidate(days_ago=1, payee="Home Depot", bank_payee="HOME DEPOT #4411")
+        lagged = _candidate(days_ago=4, payee="x")
+        with patch(
+            "igab.domain.matching.best_payee_similarity",
+            side_effect=lambda names, other, **_: 0.3 if names[0] == "Home Depot" else 0.7,
+        ):
+            d = decide_match("TRADER JOE'S #552", TODAY, True, [near, lagged])
+        assert (d.action, d.candidate_id) == ("review", near.id)
+
+
+class TestMatchPasses:
+    def test_the_passes_reach_a_day_further_each_time_and_then_everything(self) -> None:
+        assert MATCH_PASS_REACH == (0, DEDUP_TIGHT_DATE_DAYS, None)
+
     def test_only_a_same_day_auto_match_settles_first(self) -> None:
         cid = uuid.uuid4()
-        assert settles_in_strict_pass(MatchDecision("auto", cid, 0.9, 0))
-        assert not settles_in_strict_pass(MatchDecision("auto", cid, 0.9, 1))
-        assert not settles_in_strict_pass(MatchDecision("review", cid, 0.6, 0))
-        assert not settles_in_strict_pass(MatchDecision("create"))
+        assert settles_within(MatchDecision("auto", cid, 0.9, 0), 0)
+        assert not settles_within(MatchDecision("auto", cid, 0.9, 1), 0)
+        assert not settles_within(MatchDecision("review", cid, 0.6, 0), 0)
+        assert not settles_within(MatchDecision("create"), 0)
+
+    def test_a_day_away_settles_second_and_a_lagged_match_waits(self) -> None:
+        cid = uuid.uuid4()
+        assert settles_within(MatchDecision("auto", cid, 0.6, 1), 1)
+        assert not settles_within(MatchDecision("auto", cid, 0.6, 4), 1)
+        assert not settles_within(MatchDecision("review", cid, 0.6, 1), 1)
+
+    def test_everything_settles_in_the_last_pass(self) -> None:
+        cid = uuid.uuid4()
+        for decision in (
+            MatchDecision("auto", cid, 0.6, 4),
+            MatchDecision("review", cid, 0.6, 7),
+            MatchDecision("create"),
+        ):
+            assert settles_within(decision, None)
 
 
 class TestBankFileOverCleanedPayees:
@@ -256,3 +393,68 @@ class TestBankFileOverCleanedPayees:
         d = decide_match("TRADER JOE'S", TODAY, True, [cand])
         assert d.action == "auto"
         assert d.score >= DEDUP_AUTO_MATCH_THRESHOLD
+
+
+def _claim(action: str, days: int, score: float = 0.7) -> BankClaim:
+    return BankClaim(uuid.uuid4(), MatchDecision(action, uuid.uuid4(), score, days))  # type: ignore[arg-type]
+
+
+class TestSettleClaims:
+    """Several bank rows may each say an entered row is theirs."""
+
+    def test_nothing_claims_it(self) -> None:
+        assert settle_claims([]) is None
+
+    @pytest.mark.parametrize("action", ["auto", "review"])
+    def test_a_lone_claim_keeps_the_ladders_action(self, action: str) -> None:
+        claim = _claim(action, 2)
+        assert settle_claims([claim]) == (claim, action)
+
+    def test_the_same_day_claims_before_a_day_off(self) -> None:
+        """The sync's own order: its passes of widening reach."""
+        same_day, next_day = _claim("auto", 0), _claim("auto", 1)
+        assert settle_claims([next_day, same_day]) == (same_day, "auto")
+
+    def test_a_day_off_claims_before_anything_further(self) -> None:
+        next_day, lagged = _claim("auto", 1), _claim("auto", 4, score=0.95)
+        assert settle_claims([lagged, next_day]) == (next_day, "auto")
+
+    def test_two_equally_near_is_a_question_about_the_stronger(self) -> None:
+        """Two charges, one entry: never merged, whatever each said."""
+        weak, strong = _claim("auto", 0, score=0.81), _claim("auto", 0, score=0.92)
+        assert settle_claims([weak, strong]) == (strong, "review")
+
+    def test_a_sure_claim_beside_a_question_is_still_a_question(self) -> None:
+        """Neither settles before the last pass, and there both do: two bank
+        rows of one amount pointing at one entry, however sure one of them
+        is. The stronger is proposed."""
+        wonders, sure = _claim("review", 0, score=0.6), _claim("auto", 3, score=0.71)
+        assert settle_claims([wonders, sure]) == (sure, "review")
+
+    def test_two_questions_propose_the_stronger(self) -> None:
+        one, other = _claim("review", 7, score=0.5), _claim("review", 2, score=0.6)
+        assert settle_claims([one, other]) == (other, "review")
+
+
+class TestReverseMatchMode:
+    @pytest.mark.parametrize(
+        ("created_via", "is_transfer", "mode"),
+        [
+            ("manual", False, "merge"),
+            ("scheduled", False, "merge"),
+            # Rows from before the column existed were typed or imported; the
+            # change log calls them manual too (`source_for`).
+            (None, False, "merge"),
+            ("manual", True, "suggest"),
+            ("scheduled", True, "suggest"),
+            ("ai_receipt", False, "suggest"),
+            ("ai_nl", False, "suggest"),
+            ("import", False, "suggest"),
+            ("ynab", False, "suggest"),
+            ("sync", False, None),
+            ("sync", True, None),
+            ("projection", False, None),
+        ],
+    )
+    def test_by_origin(self, created_via: str | None, is_transfer: bool, mode: str | None) -> None:
+        assert reverse_match_mode(created_via, is_transfer=is_transfer) == mode

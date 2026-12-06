@@ -63,7 +63,15 @@ class SimpleFINUpdateRequest(ApiModel):
 
 class SimpleFINConnectionResponse(ApiModel):
     id: uuid.UUID
-    user_id: uuid.UUID
+    #: The budget it serves. Every member of it may sync through it.
+    budget_id: uuid.UUID
+    #: Who connected it. Null once that account is gone.
+    user_id: uuid.UUID | None
+    #: Whether the person asking may remove it or list the bank's accounts
+    #: through it (`budget_membership.may_manage_connection`). Required: the
+    #: server refuses those two for anyone else, and a response that forgot
+    #: to say so would offer buttons that answer 403.
+    can_manage: bool
     last_sync_at: datetime | None
     sync_enabled: bool
     sync_hours: list[int]
@@ -80,13 +88,8 @@ class SimpleFINConnectionResponse(ApiModel):
 class LinkSimpleFINRequest(ApiModel):
     simplefin_account_id: str
     simplefin_account_name: str | None = None
-
-
-class RefetchRequest(ApiModel):
-    """Which connection to ask. An account does not record its connection —
-    the link is by bank account id — and the modal already knows which one
-    it listed the account from."""
-
+    #: The connection the bank account was listed from. The account records
+    #: it, so a later sync of this account asks that connection and no other.
     connection_id: uuid.UUID
 
 
@@ -106,6 +109,11 @@ class OrphanedLinkInfo(ApiModel):
     #: same response and offered no replacement: the account is unreachable,
     #: not gone, and the fix is at the bridge rather than a relink here.
     may_need_auth: bool = False
+    #: The connection whose feed this was judged against, and so the one the
+    #: suggested replacement is an account of. Filled where the finding is
+    #: served on its own (sync health); a run's own result is already about
+    #: one connection.
+    connection_id: uuid.UUID | None = None
 
 
 class BankErrorInfo(ApiModel):
@@ -371,9 +379,9 @@ class SyncRunListResponse(ApiModel):
 class SyncHealthResponse(ApiModel):
     """Whether anything about bank sync needs attention right now.
 
-    Read from the most recent run rather than the most recent *problem*: the
-    question is "is this broken now", and a stale finding would answer it
-    wrongly in both directions.
+    Read from each connection's most recent run rather than the most recent
+    *problem*: the question is "is this broken now", and a stale finding
+    would answer it wrongly in both directions.
     """
 
     orphaned_links: list[OrphanedLinkInfo] = []

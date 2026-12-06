@@ -15,7 +15,7 @@ catches is one nothing else can see.
 import os
 import subprocess
 import uuid
-from datetime import date
+from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
@@ -494,5 +494,262 @@ def test_migration_marks_ynab_rows_and_imported_accounts(scratch_dbs):
             assert origin(conn, ynab) == "import"
         _run_migrations(database)
         assert_marked()
+    finally:
+        engine.dispose()
+
+
+def test_migration_gives_bank_connections_a_budget(scratch_dbs):
+    """Migration e4b7c1a9d256 over five households, then down and up again.
+
+    A connection was a row per user and served every budget that user was a
+    member of. Each case is a different answer to "which budget is it now":
+
+    - Jane: three budgets, and a connection that only ever served the first
+      — it is that budget's alone, and its linked accounts name it, served
+      yet or not. Run against the other two it served nothing, so it is not
+      theirs.
+    - Sam: two budgets, served in both — the older keeps the row, the other
+      gets a clone with the same credential and schedule, and each budget's
+      sync log and accounts follow its own row.
+    - Riley: two budgets, only the NEWER holds a linked account, never
+      synced — it goes there, uncloned.
+    - Avery: two budgets with linked accounts and no sync log at all —
+      nothing says which it served, so both get it, as both had it.
+    - Quinn: one budget, a connection in use and one set up and never used —
+      both stay, and the account names the one that served it.
+    - Morgan: a budget with nothing linked yet — the connection waits there.
+    - Casey: no budget at all — nothing could reach the connection; removed.
+    - Jane's second household: two connections in one budget — each account
+      names the one whose run last served it, and one never served names
+      neither rather than a guess.
+    """
+    from sqlalchemy import insert
+
+    from .emergency_fund_adoption_cases import _account, _t
+
+    before = "d2f4b6a8c013"
+    database, _ = scratch_dbs
+    _run_migrations(database, before)
+    engine = create_engine(_url(database))
+    at = iter(range(1, 60))
+
+    def user(conn):
+        return conn.execute(
+            insert(_t("users"))
+            .values(email=f"{uuid.uuid4().hex[:8]}@example.test", password_hash="x" * 60)
+            .returning(_t("users").c.id)
+        ).scalar_one()
+
+    def budget(conn, owner, name, *members):
+        # Dated by hand: "the older budget keeps the row" needs an order.
+        budget_id = conn.execute(
+            insert(_t("budgets"))
+            .values(user_id=owner, name=name, created_at=datetime(2026, 3, next(at), tzinfo=UTC))
+            .returning(_t("budgets").c.id)
+        ).scalar_one()
+        for member, role in [(owner, "owner"), *((m, "member") for m in members)]:
+            conn.execute(
+                insert(_t("budget_members")).values(budget_id=budget_id, user_id=member, role=role)
+            )
+        return budget_id
+
+    def account(conn, budget_id, name, feed_id):
+        account_id = _account(
+            conn, budget_id, name, key="checking", on_budget=True, counts_as_savings=False
+        )
+        conn.execute(
+            text("UPDATE accounts SET simplefin_account_id = :f WHERE id = :i"),
+            {"f": feed_id, "i": account_id},
+        )
+        return account_id
+
+    def connection(conn, owner, hours):
+        return conn.execute(
+            insert(_t("simplefin_connections"))
+            .values(
+                user_id=owner,
+                access_url_encrypted=f"not-a-real-credential-{uuid.uuid4().hex}",
+                sync_hours=hours,
+                created_at=datetime(2026, 4, next(at), tzinfo=UTC),
+            )
+            .returning(_t("simplefin_connections").c.id)
+        ).scalar_one()
+
+    def served(conn, budget_id, connection_id, account_id):
+        run = conn.execute(
+            insert(_t("sync_runs"))
+            .values(budget_id=budget_id, connection_id=connection_id, trigger="global", status="ok")
+            .returning(_t("sync_runs").c.id)
+        ).scalar_one()
+        conn.execute(
+            insert(_t("sync_run_accounts")).values(
+                sync_run_id=run, account_id=account_id, account_name="x", feed_txn_count=3
+            )
+        )
+        return run
+
+    def one(conn, sql, **params):
+        return conn.execute(text(sql), params).scalar_one()
+
+    def rows(conn, sql, **params):
+        return conn.execute(text(sql), params).all()
+
+    try:
+        with engine.begin() as conn:
+            jane, sam, riley, morgan, casey, avery, quinn = (user(conn) for _ in range(7))
+
+            home = budget(conn, jane, "Home")
+            jane_conn = connection(conn, jane, [7, 19])
+            home_served = account(conn, home, "Harborstone Checking", "ACT-h1")
+            home_unserved = account(conn, home, "Sapphire Visa", "ACT-h2")
+            home_manual = _account(
+                conn, home, "Cash", key="checking", on_budget=True, counts_as_savings=False
+            )
+            served(conn, home, jane_conn, home_served)
+
+            household = budget(conn, sam, "Household")
+            side = budget(conn, jane, "Side business", sam)
+            sam_conn = connection(conn, sam, [6])
+            household_acct = account(conn, household, "Harborstone Checking", "ACT-s1")
+            side_acct = account(conn, side, "Northwind Checking", "ACT-s2")
+            household_run = served(conn, household, sam_conn, household_acct)
+            side_run = served(conn, side, sam_conn, side_acct)
+
+            budget(conn, riley, "Old and empty")
+            riley_live = budget(conn, riley, "The one in use")
+            riley_conn = connection(conn, riley, [])
+            riley_acct = account(conn, riley_live, "Cascade Point HYSA", "ACT-r1")
+
+            morgan_budget = budget(conn, morgan, "Just started")
+            morgan_conn = connection(conn, morgan, [9])
+
+            connection(conn, casey, [9])
+
+            avery_first = budget(conn, avery, "Avery's")
+            avery_second = budget(conn, avery, "Avery's other")
+            avery_conn = connection(conn, avery, [3])
+            avery_a = account(conn, avery_first, "Harborstone Checking", "ACT-a1")
+            avery_b = account(conn, avery_second, "Sapphire Visa", "ACT-a2")
+
+            quinn_budget = budget(conn, quinn, "Quinn's")
+            quinn_used, quinn_spare = connection(conn, quinn, [4]), connection(conn, quinn, [])
+            quinn_acct = account(conn, quinn_budget, "Harborstone Checking", "ACT-q1")
+            served(conn, quinn_budget, quinn_used, quinn_acct)
+
+            # One budget, two connections: Jane linked a second bank.
+            two = budget(conn, jane, "Two banks")
+            first, second = connection(conn, jane, [1]), connection(conn, jane, [2])
+            two_a = account(conn, two, "Harborstone Checking", "ACT-t1")
+            two_b = account(conn, two, "Sapphire Visa", "ACT-t2")
+            two_unserved = account(conn, two, "Cascade Point HYSA", "ACT-t3")
+            served(conn, two, first, two_a)
+            served(conn, two, second, two_b)
+
+        def budget_of(conn, connection_id):
+            return one(
+                conn, "SELECT budget_id FROM simplefin_connections WHERE id = :i", i=connection_id
+            )
+
+        def names(conn, account_id):
+            return one(
+                conn, "SELECT simplefin_connection_id FROM accounts WHERE id = :i", i=account_id
+            )
+
+        def assert_placed():
+            with engine.connect() as conn:
+                # Jane: the only budget; both linked accounts, served or not.
+                # (Jane is also in "Side business" and "Two banks", neither
+                # of which her first connection ever served.)
+                assert names(conn, home_served) == jane_conn
+                assert names(conn, home_manual) is None, "an unlinked account names nothing"
+
+                # Sam: the older budget keeps the row, the other has a clone.
+                assert budget_of(conn, sam_conn) == household
+                [(clone, url, hours, maker)] = rows(
+                    conn,
+                    "SELECT id, access_url_encrypted, sync_hours, user_id"
+                    " FROM simplefin_connections WHERE budget_id = :b",
+                    b=side,
+                )
+                assert clone != sam_conn
+                assert url == one(
+                    conn,
+                    "SELECT access_url_encrypted FROM simplefin_connections WHERE id = :i",
+                    i=sam_conn,
+                ), "same credential: that is how the two are known to share a quota"
+                assert (hours, maker) == ([6], sam)
+                assert names(conn, household_acct) == sam_conn
+                assert names(conn, side_acct) == clone
+                run_conn = "SELECT connection_id FROM sync_runs WHERE id = :i"
+                assert one(conn, run_conn, i=household_run) == sam_conn
+                assert one(conn, run_conn, i=side_run) == clone
+
+                # Riley: where the linked account is, not where Riley began.
+                assert budget_of(conn, riley_conn) == riley_live
+                assert names(conn, riley_acct) == riley_conn
+                assert (
+                    one(
+                        conn,
+                        "SELECT count(*) FROM simplefin_connections WHERE user_id = :u",
+                        u=riley,
+                    )
+                    == 1
+                )
+
+                # Morgan: nothing linked — it waits in the only budget.
+                assert budget_of(conn, morgan_conn) == morgan_budget
+
+                # Casey: unreachable, so gone.
+                assert (
+                    rows(conn, "SELECT 1 FROM simplefin_connections WHERE user_id = :u", u=casey)
+                    == []
+                )
+
+                # Avery: no log to go by — both budgets, one credential.
+                assert budget_of(conn, avery_conn) == avery_first
+                [(avery_clone,)] = rows(
+                    conn,
+                    "SELECT id FROM simplefin_connections WHERE budget_id = :b",
+                    b=avery_second,
+                )
+                assert names(conn, avery_a) == avery_conn
+                assert names(conn, avery_b) == avery_clone
+
+                # Quinn: the spare stays where the bank is used.
+                assert budget_of(conn, quinn_used) == budget_of(conn, quinn_spare) == quinn_budget
+                assert names(conn, quinn_acct) == quinn_used
+
+                # Jane's first connection is Home's alone: three connections
+                # of hers, and each budget holds only what served it.
+                per_budget = "SELECT count(*) FROM simplefin_connections WHERE budget_id = :b"
+                assert one(conn, per_budget, b=home) == 1
+                assert one(conn, per_budget, b=side) == 1
+                assert one(conn, per_budget, b=two) == 2
+
+                # Two banks: by who served it; never a guess.
+                assert budget_of(conn, first) == budget_of(conn, second) == two
+                assert names(conn, two_a) == first
+                assert names(conn, two_b) == second
+                assert names(conn, two_unserved) is None
+
+        _run_migrations(database)
+        assert_placed()
+        with engine.connect() as conn:
+            assert names(conn, home_unserved) == jane_conn, (
+                "never served, in a budget with one connection: nothing else it could be"
+            )
+
+        _run_migrations(database, before, command="downgrade")
+        with engine.connect() as conn:
+            assert [
+                c
+                for (c,) in rows(
+                    conn, "SELECT id FROM simplefin_connections WHERE user_id = :u", u=sam
+                )
+            ] == [sam_conn], "the clone collapses back onto the row it was cloned from"
+            run_conn = "SELECT connection_id FROM sync_runs WHERE id = :i"
+            assert one(conn, run_conn, i=side_run) == sam_conn, "and its sync log comes with it"
+        _run_migrations(database)
+        assert_placed()
     finally:
         engine.dispose()

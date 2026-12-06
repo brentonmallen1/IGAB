@@ -12,7 +12,14 @@ from igab.repositories.account_repo import AccountRepository
 from igab.repositories.payee_repo import PayeeRepository
 from igab.repositories.reconciliation_repo import ReconciliationRepository
 from igab.repositories.transaction_repo import TransactionRepository
-from igab.repositories.txn_filters import BALANCE_ROW, CLEARED, IN_REVIEW_CLEARED, not_future
+from igab.repositories.txn_filters import (
+    BALANCE_ROW,
+    CLEARED,
+    IN_REVIEW_CLEARED,
+    PENDING_ROW,
+    awaiting_reconcile,
+    not_future,
+)
 from igab.services.change_log import ChangeRecorder, serialize_value, snapshot
 from igab.services.transaction_service import TransactionCreate, TransactionService
 from igab.utils.clock import today_utc
@@ -91,13 +98,15 @@ class ReconciliationService:
         )
         cleared_balance = Decimal(str(cleared_result.scalar_one()))
 
+        # The uncleared half of `awaiting_reconcile` — the rows the header
+        # counts to decide whether Reconcile has work. Composed from it rather
+        # than respelled, so the button and this screen cannot count two sets:
+        # the other half is the cleared rows this reconcile will sign off.
         uncleared_result = await self.session.execute(
             select(func.count(Transaction.id)).where(
                 Transaction.account_id == account_id,
-                Transaction.is_deleted == False,  # noqa: E712
-                Transaction.parent_transaction_id.is_(None),
+                awaiting_reconcile(as_of),
                 Transaction.cleared == "uncleared",
-                Transaction.date <= as_of,
             )
         )
         uncleared_count = uncleared_result.scalar_one()
@@ -105,10 +114,8 @@ class ReconciliationService:
         pending_result = await self.session.execute(
             select(func.count(Transaction.id)).where(
                 Transaction.account_id == account_id,
-                Transaction.is_deleted == False,  # noqa: E712
-                Transaction.parent_transaction_id.is_(None),
-                Transaction.cleared == "pending",
-                Transaction.date <= as_of,
+                PENDING_ROW,
+                not_future(as_of),
             )
         )
         pending_count = pending_result.scalar_one()

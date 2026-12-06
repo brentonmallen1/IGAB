@@ -35,6 +35,7 @@ from igab.domain.receipt_checks import (
 )
 from igab.domain.splits import split_balances
 from igab.services.category_matching import Candidate, canonical_label, match_category
+from igab.services.transaction_matching_service import build_transaction_matching_service
 from igab.services.transaction_service import SplitSpec, TransactionCreate, TransactionService
 
 # Tolerant fallbacks for models that ignore the YYYY-MM-DD instruction
@@ -533,6 +534,24 @@ class AIDraftService:
         return lines
 
     async def create_transaction(
+        self,
+        budget_id: uuid.UUID,
+        account_id: uuid.UUID,
+        draft: AIDraft,
+        *,
+        created_via: str,
+    ) -> Transaction:
+        """Write the draft as a new unapproved row, then ask whether the
+        bank's copy of it is already in the register. Only ever a question
+        for a row the model read (`reverse_match_mode`): its date and amount
+        are a reading of a photo or a sentence, and the review is where a
+        person confirms them."""
+        txn = await self._write_draft(budget_id, account_id, draft, created_via=created_via)
+        matching = build_transaction_matching_service(self.transactions.session, self.transactions)
+        await matching.match_entered(txn, source="ai")
+        return txn
+
+    async def _write_draft(
         self,
         budget_id: uuid.UUID,
         account_id: uuid.UUID,
