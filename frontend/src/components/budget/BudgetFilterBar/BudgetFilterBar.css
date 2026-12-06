@@ -27,24 +27,6 @@
   gap: 2px;
 }
 
-.budget-filter-bar__menu-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  color: var(--text-muted);
-  border-radius: var(--border-radius-sm);
-  transition:
-    color var(--transition-fast),
-    background-color var(--transition-fast);
-}
-
-.budget-filter-bar__menu-btn:hover {
-  color: var(--text-primary);
-  background-color: color-mix(in srgb, var(--text-primary) 10%, transparent);
-}
-
 /* The whole bar was desktop-density: ~26px buttons, a 26px-tall search field
    and a 16px clear button, on the app's most-used mobile page. */
 /* No phone rules: on a phone this bar is not drawn. Its controls are in the
@@ -88,20 +70,10 @@
   font-weight: 600;
 }
 
+/* The shared IconButton, overhanging the notice's short line rather than
+   making the bar taller while the notice shows. */
 .budget-filter-bar__notice-close {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px;
-  border-radius: var(--border-radius-sm);
-  color: var(--text-muted);
-  opacity: 0.7;
-  cursor: pointer;
-}
-
-.budget-filter-bar__notice-close:hover {
-  opacity: 1;
-  color: var(--text-primary);
-  background: var(--bg-hover);
+  margin-block: -4px;
 }
 
 /* There is money overspent that the chip's own label is not already naming.

@@ -640,17 +640,14 @@ textarea:focus-visible {
    read as anything but smeared; the listening mic (.nl-form__mic--listening)
    has its own pulse.
 
-   ALSO excluded, as a category: the accent-FILLED active state of a count
-   picker (.mm-sheet__count-btn--active). A glow needs air around it, and
-   these buttons sit 2-4px apart over --bg-secondary, so a later sibling
-   paints over the glow on one side. The shared SegmentedControl and Tabs
-   carry no glow at all. */
+   ALSO excluded, as a category: the accent-FILLED chosen option of a
+   one-of-few picker. A glow needs air around it, and those options sit
+   2-4px apart, so a later sibling paints over the glow on one side. The
+   shared SegmentedControl and Tabs carry no glow at all. */
 [class*='btn--primary'],
 .integrity-panel__run-btn,
 .sf-setup__btn,
 .update-toast__button,
-.move-money-popover__submit,
-.assign-dropdown__submit,
 .guide-checkup__run,
 .login-card__submit,
 .import-btn,

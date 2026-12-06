@@ -98,17 +98,13 @@
   margin-top: var(--spacing-sm);
 }
 
+/* Ghost Buttons, pulled out by their own padding so their words line up
+   with the section above. */
 .budget-tools__manage {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--spacing-xs) var(--spacing-md);
-  margin-top: var(--spacing-xs);
-}
-
-.budget-tools__manage button {
-  background: transparent;
-  color: var(--color-accent);
-  padding: 0;
+  gap: var(--spacing-xs);
+  margin: var(--spacing-xs) 0 0 calc(-1 * var(--spacing-sm));
 }
 
 .budget-tools__link {
@@ -134,7 +130,6 @@
 
 @media (max-width: 768px) {
   .budget-tools__row,
-  .budget-tools__manage button,
   .budget-tools__link {
     min-height: var(--tap-min);
   }

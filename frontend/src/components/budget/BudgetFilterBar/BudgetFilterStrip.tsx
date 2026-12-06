@@ -1,5 +1,6 @@
 import { X } from 'lucide-react'
 import type { NarrowingKey, NarrowingPart } from '../gridNarrowing'
+import { Button } from '../../ui'
 import './BudgetFilterStrip.css'
 
 /**
@@ -28,15 +29,15 @@ export function BudgetFilterStrip({
       <ul className="budget-filter-strip__parts">
         {parts.map((p) => (
           <li key={p.key}>
-            <button
-              type="button"
+            <Button
+              size="sm"
               className="budget-filter-strip__chip"
               onClick={() => onClear(p.key)}
               aria-label={`Stop showing only ${p.label}`}
             >
-              {p.label}
-              <X size={13} aria-hidden="true" />
-            </button>
+              <span className="budget-filter-strip__chip-label">{p.label}</span>
+              <X aria-hidden="true" />
+            </Button>
           </li>
         ))}
       </ul>

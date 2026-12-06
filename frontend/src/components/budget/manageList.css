@@ -1,7 +1,7 @@
 /* A dialog that manages a saved list: Manage filters and Manage views.
 
-   Both are a heading with a "New" link, then a bordered list of rows with
-   icon actions, or a dashed empty state. Each had its own identical copy of
+   Both are a heading with a "New" ghost Button, then a bordered list of rows
+   with IconButton actions, or a dashed empty state. Each had its own identical copy of
    these rules under its own prefix — a copy that could only ever drift — so
    they draw from here, and each stylesheet keeps only what its rows show
    (quick-filter badges and drag state; the "in use" tag). */
@@ -19,22 +19,6 @@
   font-size: var(--font-size-sm);
   font-weight: 600;
   color: var(--text-primary);
-}
-
-.manage-list__add-btn {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-size: var(--font-size-xs);
-  font-weight: 500;
-  color: var(--color-accent);
-  padding: 3px 8px;
-  border-radius: var(--border-radius-sm);
-  transition: background-color var(--transition-fast);
-}
-
-.manage-list__add-btn:hover {
-  background-color: color-mix(in srgb, var(--color-accent) 10%, transparent);
 }
 
 .manage-list__list {
@@ -68,34 +52,6 @@
   align-items: center;
   gap: 4px;
   flex-shrink: 0;
-}
-
-.manage-list__icon-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  color: var(--text-muted);
-  border-radius: var(--border-radius-sm);
-  transition:
-    color var(--transition-fast),
-    background-color var(--transition-fast);
-}
-
-.manage-list__icon-btn:hover {
-  color: var(--text-primary);
-  background-color: color-mix(in srgb, var(--text-primary) 10%, transparent);
-}
-
-.manage-list__icon-btn--danger:hover {
-  color: var(--color-negative);
-  background-color: color-mix(in srgb, var(--color-negative) 10%, transparent);
-}
-
-.manage-list__icon-btn:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
 }
 
 .manage-list__empty {

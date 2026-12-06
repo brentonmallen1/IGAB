@@ -15,7 +15,7 @@ import { Dialog } from '../../common/Dialog/Dialog'
 import { useDragReorder } from '../../../hooks/useDragReorder'
 import { moveItem } from '../../../utils/listOrder'
 import './BudgetViewModal.css'
-import { Button, Checkbox, CheckboxField, Field, Input, Select } from '../../ui'
+import { Button, Checkbox, CheckboxField, Field, IconButton, Input, Select } from '../../ui'
 
 /** The form scrolls; its submit button is in the pinned footer, joined by id. */
 const FORM_ID = 'view-editor-form'
@@ -354,6 +354,7 @@ function ViewEditor({
                   the payload still said ["Need", "Want"]. Reset the field
                   explicitly whenever the rename does not take. */}
                 <input
+                  data-raw-control="in-place"
                   className="view-editor__chip-input"
                   defaultValue={g}
                   size={Math.max(g.length, 4)}
@@ -376,34 +377,32 @@ function ViewEditor({
                 {/* Native HTML5 drag never fires on a touch screen. The same
                   moveBy the drag uses, as buttons — the ManageFiltersModal
                   pattern — shown where there is no pointer. */}
-                <button
-                  type="button"
+                <IconButton
+                  size="sm"
                   className="view-editor__chip-move"
+                  label={`Move group ${g} earlier`}
+                  icon={<ChevronLeft />}
+                  noTooltip
                   onClick={() => drag.moveBy(index, -1)}
                   disabled={index === 0}
-                  aria-label={`Move group ${g} earlier`}
-                  title="Move earlier"
-                >
-                  <ChevronLeft size={11} />
-                </button>
-                <button
-                  type="button"
+                />
+                <IconButton
+                  size="sm"
                   className="view-editor__chip-move"
+                  label={`Move group ${g} later`}
+                  icon={<ChevronRight />}
+                  noTooltip
                   onClick={() => drag.moveBy(index, 1)}
                   disabled={index === groupNames.length - 1}
-                  aria-label={`Move group ${g} later`}
-                  title="Move later"
-                >
-                  <ChevronRight size={11} />
-                </button>
-                <button
-                  type="button"
+                />
+                <IconButton
+                  size="sm"
+                  variant="remove"
+                  label={`Remove group ${g}`}
+                  icon={<X />}
+                  noTooltip
                   onClick={() => removeGroup(g)}
-                  aria-label={`Remove group ${g}`}
-                  className="view-editor__chip-remove"
-                >
-                  <X size={11} />
-                </button>
+                />
               </span>
             ))}
             <span className="view-editor__add-group">
@@ -421,14 +420,12 @@ function ViewEditor({
                 placeholder="Add a group…"
                 maxLength={100}
               />
-              <button
-                type="button"
-                className="view-editor__add-btn"
+              <IconButton
+                variant="secondary"
+                label="Add group"
+                icon={<Plus />}
                 onClick={addGroup}
-                aria-label="Add group"
-              >
-                <Plus size={12} />
-              </button>
+              />
             </span>
           </div>
         </div>

@@ -11,6 +11,7 @@ import { AmountInput } from '../../common/AmountInput/AmountInput'
 import { expressionToCents, toAmountInput } from '../../../utils/amountExpression'
 import type { Category } from '../../../types'
 import type { ReactNode } from 'react'
+import { Button, Field } from '../../ui'
 import './MoveMoneyPopover.css'
 
 const TBA = '__tba__'
@@ -122,8 +123,7 @@ export function MoveMoneyForm({
       </div>
 
       <form className="move-money-popover__form" onSubmit={handleSubmit}>
-        <div className="move-money-popover__field">
-          <span>{isCover ? 'From' : 'To'}</span>
+        <Field label={isCover ? 'From' : 'To'}>
           <CategoryCombobox
             value={otherId}
             onChange={(id) => setOtherId(id ?? TBA)}
@@ -132,20 +132,19 @@ export function MoveMoneyForm({
             sheetTitle={isCover ? 'Cover from' : 'Move to'}
             aria-label={isCover ? 'Cover from' : 'Move to'}
           />
-        </div>
-        <label className="move-money-popover__field">
-          <span>Amount</span>
+        </Field>
+        <Field label="Amount">
           <AmountInput
             value={amount}
             onValueChange={setAmount}
             autoFocus
             onFocus={(e) => e.target.select()}
           />
-        </label>
+        </Field>
         {footnote && <div className="move-money-popover__footnote">{footnote}</div>}
-        <button type="submit" className="move-money-popover__submit" disabled={moveMoney.isPending}>
-          {moveMoney.isPending ? 'Moving…' : isCover ? 'Cover Overspending' : 'Move Money'}
-        </button>
+        <Button type="submit" variant="primary" busy={moveMoney.isPending}>
+          {isCover ? 'Cover Overspending' : 'Move Money'}
+        </Button>
         {error && <div className="move-money-popover__error">{error}</div>}
       </form>
 

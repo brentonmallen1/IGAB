@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 
 import { useAnchoredPosition } from '../../../hooks/useAnchoredPosition'
 import { createPortal } from 'react-dom'
 import { CalendarRange, Zap } from 'lucide-react'
-import { Button } from '../../ui'
+import { Button, Tabs } from '../../ui'
 import { useAssignStrategyTotals } from '../../../api/assign'
 import { useAppStore } from '../../../stores/appStore'
 import type { AssignStrategy } from '../../../types'
@@ -74,27 +74,24 @@ export function AssignDropdownContent({
 
   return (
     <div ref={rootRef} className="assign-dropdown__content" onKeyDown={handleKeyDown}>
-      <div className="assign-dropdown__tabs" role="tablist">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'auto'}
-          className={`assign-dropdown__tab ${tab === 'auto' ? 'assign-dropdown__tab--active' : ''}`}
-          onClick={() => setTab('auto')}
-        >
-          <Zap size={13} />
-          Auto
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'manual'}
-          className={`assign-dropdown__tab ${tab === 'manual' ? 'assign-dropdown__tab--active' : ''}`}
-          onClick={() => setTab('manual')}
-        >
-          Manually
-        </button>
-      </div>
+      <Tabs
+        label="How to assign"
+        fill
+        value={tab}
+        onValueChange={setTab}
+        options={[
+          {
+            value: 'auto',
+            label: (
+              <>
+                <Zap aria-hidden />
+                Auto
+              </>
+            ),
+          },
+          { value: 'manual', label: 'Manually' },
+        ]}
+      />
       {tab === 'auto' ? (
         <AssignAutoTab
           totals={totals}

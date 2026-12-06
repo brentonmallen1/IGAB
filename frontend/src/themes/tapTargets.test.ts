@@ -29,21 +29,12 @@ const CASES: Array<[file: string, selector: string, prop: string]> = [
   ['components/common/Collapsible/Collapsible.css', '.collapsible__header', 'min-height'],
   ['pages/BudgetSelectorPage/BudgetSelectorPage.css', '.ynab-mapping__disposition', 'min-height'],
   ['pages/BudgetSelectorPage/BudgetSelectorPage.css', '.ynab-mapping__type', 'min-height'],
-  [
-    'components/budget/BudgetViewModal/BudgetViewModal.css',
-    '.view-editor__chip-move',
-    'min-height',
-  ],
   // The phone's budget header (M2): one row, and the Tools sheet behind it.
   // Its Assign, chips and Tools button are the shared Button, ActionChip and
-  // IconButton, which carry the floor themselves.
+  // IconButton, which carry the floor themselves; so do the Tools sheet's
+  // Manage buttons, the filter strip's chips and the view editor's arrows.
   ['components/budget/BudgetFilterBar/BudgetToolsSheet.css', '.budget-tools__row', 'min-height'],
   ['components/budget/BudgetFilterBar/BudgetToolsSheet.css', '.budget-tools__link', 'min-height'],
-  [
-    'components/budget/BudgetFilterBar/BudgetFilterStrip.css',
-    '.budget-filter-strip__chip',
-    'min-height',
-  ],
   // The category search, in the phone's column header row.
   ['components/budget/BudgetTable/BudgetTable.css', '.budget-table__search-btn', 'min-height'],
   ['components/budget/BudgetTable/BudgetTable.css', '.budget-table__search-btn', 'min-width'],

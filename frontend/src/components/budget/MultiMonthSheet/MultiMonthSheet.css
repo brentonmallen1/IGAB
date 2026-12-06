@@ -36,24 +36,6 @@
   gap: var(--spacing-xs);
 }
 
-.mm-sheet__nav-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  border: 1px solid var(--border-color);
-  border-radius: var(--border-radius);
-  background: var(--bg-secondary);
-  color: var(--text-secondary);
-  cursor: pointer;
-}
-
-.mm-sheet__nav-btn:hover {
-  color: var(--text-primary);
-  border-color: var(--color-accent);
-}
-
 .mm-sheet__range {
   font-size: var(--font-size-sm);
   color: var(--text-secondary);
@@ -61,64 +43,14 @@
   text-align: center;
 }
 
-.mm-sheet__counts {
-  display: flex;
-  gap: 2px;
-}
-
-.mm-sheet__count-btn {
-  padding: 3px 9px;
-  border: 1px solid var(--border-color);
-  border-radius: var(--border-radius);
-  background: var(--bg-secondary);
-  color: var(--text-secondary);
-  font-size: var(--font-size-xs);
-  cursor: pointer;
-}
-
-.mm-sheet__count-btn--active {
-  background: var(--color-accent);
-  border-color: var(--color-accent);
-  color: var(--bg-primary);
-}
-
+/* Width only: the SearchInput draws itself. */
 .mm-sheet__search {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-xs);
-  padding: 3px var(--spacing-sm);
-  border: 1px solid var(--border-color);
-  border-radius: var(--border-radius);
-  background: var(--bg-secondary);
-  color: var(--text-muted);
+  width: 220px;
 }
 
-.mm-sheet__search input {
-  border: none;
-  background: none;
-  outline: none;
-  color: var(--text-primary);
-  font-size: var(--font-size-sm);
-  width: 180px;
-}
-
+/* The toolbar's last item, pushed to the far edge. */
 .mm-sheet__close {
   margin-left: auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  border: none;
-  border-radius: var(--border-radius);
-  background: none;
-  color: var(--text-muted);
-  cursor: pointer;
-}
-
-.mm-sheet__close:hover {
-  color: var(--text-primary);
-  background: var(--row-hover-bg);
 }
 
 /* ─── Table ──────────────────────────────────────────────────────────────── */

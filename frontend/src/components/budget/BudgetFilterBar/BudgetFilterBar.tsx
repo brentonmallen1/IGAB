@@ -5,7 +5,7 @@ import { useBudgetFilters } from '../../../api/budgetFilters'
 import { useBudgetViews } from '../../../api/budgetViews'
 import { useUIStore, BUDGET_ROW_MODES } from '../../../stores/uiStore'
 import { ContextMenu } from '../../common/ContextMenu/ContextMenu'
-import { SegmentedControl, SelectChip, ToggleChip } from '../../ui'
+import { IconButton, SegmentedControl, SelectChip, ToggleChip } from '../../ui'
 import type { CategoryBalance } from '../../../types'
 import { reorderBlock } from '../reorderAvailability'
 import './BudgetFilterBar.css'
@@ -287,14 +287,14 @@ export function BudgetFilterBar({
         <span className="budget-filter-bar__notice" role="status">
           Your saved <strong>views</strong> are now called <strong>filters</strong> — same saved
           category sets, clearer name. Nothing was lost.
-          <button
-            type="button"
+          <IconButton
+            size="sm"
             className="budget-filter-bar__notice-close"
+            label="Dismiss"
+            icon={<X />}
+            noTooltip
             onClick={dismissRenameNotice}
-            aria-label="Dismiss"
-          >
-            <X size={12} />
-          </button>
+          />
         </span>
       )}
 
@@ -312,17 +312,15 @@ export function BudgetFilterBar({
             title: mode.hint,
           }))}
         />
-        <button
+        <IconButton
           ref={menuAnchorRef}
-          className="budget-filter-bar__menu-btn"
+          size="sm"
+          label="Filters and views"
+          icon={<ListFilter />}
           onClick={() => setMenuOpen((v) => !v)}
-          title="Filters and views"
-          aria-label="Filters and views"
           aria-haspopup="menu"
           aria-expanded={menuOpen}
-        >
-          <ListFilter size={14} />
-        </button>
+        />
         {menuOpen && (
           <ContextMenu
             items={[

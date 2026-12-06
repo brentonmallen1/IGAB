@@ -58,9 +58,7 @@ describe('EmergencyFundSizer essentials', () => {
     renderSizer()
     const essentials = screen.getByText('Essential spending, per month').nextElementSibling
     expect(essentials).toHaveTextContent('$2,200.00 ($2,200.00/mo spread · $2,800.00/mo as paid)')
-    expect(
-      screen.getByRole('checkbox', { name: 'Spread yearly bills over 12 months' })
-    ).toBeChecked()
+    expect(screen.getByRole('switch', { name: 'Spread yearly bills over 12 months' })).toBeChecked()
   })
 
   it('shows one figure when the two agree', () => {

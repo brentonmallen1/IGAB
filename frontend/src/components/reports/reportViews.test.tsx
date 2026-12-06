@@ -2066,7 +2066,7 @@ describe('EssentialsReport headline', () => {
       sub: 'Jun 26 – Aug 26 average$2,800.00/mo as paid · $2,200.00/mo spread',
     })
     expect(
-      screen.getByRole('checkbox', { name: 'Spread yearly bills over 12 months' })
+      screen.getByRole('switch', { name: 'Spread yearly bills over 12 months' })
     ).toBeInTheDocument()
   })
 
@@ -2089,7 +2089,7 @@ describe('EssentialsReport headline', () => {
       ),
     })
     renderReport(<EssentialsReport budgetId="b1" />)
-    expect(screen.queryByRole('checkbox')).toBeNull()
+    expect(screen.queryByRole('switch')).toBeNull()
     expect(screen.getByText(/No Essential category is also a Long-term expense/)).toBeTruthy()
   })
 
@@ -2232,9 +2232,7 @@ describe('EmergencyCoverageReport', () => {
         /\$2,200\.00\/month, the average of Jun 26 – Aug 26, with yearly bills spread/
       )
     ).toHaveTextContent('($2,200.00/mo spread · $2,800.00/mo as paid)')
-    expect(
-      screen.getByRole('checkbox', { name: 'Spread yearly bills over 12 months' })
-    ).toBeChecked()
+    expect(screen.getByRole('switch', { name: 'Spread yearly bills over 12 months' })).toBeChecked()
   })
 
   it('says nothing more when the two figures agree', () => {

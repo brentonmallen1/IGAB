@@ -64,6 +64,7 @@ import type { CardStatus, Category } from '../../../types'
 import { balancesByCategory } from '../../../utils/categoryBalances'
 import { CELL_EDITOR_PROPS } from '../../../keyboard/cellEditor'
 import { figureClass } from '../../../utils/figureTone'
+import { Button } from '../../ui'
 import './CreditCardsSection.css'
 
 /**
@@ -146,6 +147,7 @@ function ReserveLegs({
               envelope: this month's charges and the lines from them to here. */}
             <button
               type="button"
+              data-raw-control="row"
               className="credit-cards__figure-btn"
               aria-label={`Set aside for ${card.name}: ${formatMoney(card.set_aside)}. Show what set it aside this month`}
               onClick={onPeekReserve}
@@ -299,16 +301,17 @@ function ReserveLegs({
         raises is about WHEN. The history is served whole — months, deltas,
         and the first month the reserve crossed below zero — and this only
         draws it. */}
-      <button
-        type="button"
+      <Button
+        variant="ghost"
+        size="sm"
         className="credit-cards__history-btn"
         aria-expanded={historyOpen}
         aria-controls={historyId}
         onClick={() => setHistoryOpen((v) => !v)}
       >
-        {historyOpen ? <ChevronDown size={11} /> : <ChevronRight size={11} />}
+        {historyOpen ? <ChevronDown aria-hidden /> : <ChevronRight aria-hidden />}
         Month by month
-      </button>
+      </Button>
       {historyOpen && (
         <ReserveHistory
           id={historyId}
@@ -419,6 +422,7 @@ function ReserveHistory({
                       tooltip, which on an installed iOS PWA is unreachable. */}
                   <button
                     type="button"
+                    data-raw-control="row"
                     className="credit-cards__history-expand"
                     aria-expanded={open}
                     aria-controls={detailId}
@@ -549,16 +553,16 @@ function ReleaseButton({
 
   return (
     <>
-      <button
-        type="button"
+      <Button
+        variant="ghost"
+        size="sm"
         ref={anchorRef}
-        className="credit-cards__action"
         aria-label={label}
         onClick={() => setOpen(true)}
       >
-        <ArrowRightLeft size={12} aria-hidden />
+        <ArrowRightLeft aria-hidden />
         Release
-      </button>
+      </Button>
       {open && !isMobile && (
         <MoveMoneyPopover
           budgetId={budgetId}
@@ -705,15 +709,14 @@ function CardDetail({
             Bill {reminderWords(due, formatDayMonth)}
             {due.state === 'due' && due.days > 1 && <> ({formatDayMonth(due.dueDate)})</>}
           </span>
-          <button
-            type="button"
-            className="credit-cards__inline-link"
+          <Button
+            variant="link"
             disabled={markingPaid}
             aria-label={`Mark ${card.name}'s bill due ${formatDayMonth(due.dueDate)} paid`}
             onClick={onMarkPaid}
           >
             Mark paid
-          </button>
+          </Button>
         </p>
       )}
       <dl className="credit-cards__stats">
@@ -729,6 +732,7 @@ function CardDetail({
               to Set aside. */}
             <button
               type="button"
+              data-raw-control="row"
               className="credit-cards__figure-btn"
               aria-label={`Covered: ${formatMoney(covered)}. Show what set money aside for ${card.name} this month`}
               onClick={onPeekReserve}
@@ -756,13 +760,9 @@ function CardDetail({
               {/* Only with an envelope to assign into (a fresh migration can
                 leave a card without one for a moment). */}
               {callout.assign !== null && card.category_id && (
-                <button
-                  type="button"
-                  className="credit-cards__fix"
-                  onClick={() => onAssignMore(callout.assign as number)}
-                >
+                <Button size="sm" onClick={() => onAssignMore(callout.assign as number)}>
                   Assign {formatMoney(callout.assign)}
-                </button>
+                </Button>
               )}
               {callout.otherwise && (
                 <span className="credit-cards__callout-otherwise">{callout.otherwise}</span>
@@ -779,9 +779,9 @@ function CardDetail({
           {toCategorize === 1 ? '1 transaction' : `${toCategorize} transactions`} to categorize
           {/* Interest and fees are the rows that used to have nowhere to go. */}
           {interestName && <> · interest and fees go in {interestName}</>}
-          <button type="button" className="credit-cards__inline-link" onClick={onPeek}>
+          <Button variant="link" onClick={onPeek}>
             Show
-          </button>
+          </Button>
         </p>
       )}
       {/* What rode on this month — card debt, so it is said on the card: a
@@ -793,13 +793,9 @@ function CardDetail({
         <p className="credit-cards__note">
           <span className="tabular">{formatMoney(card.overspent_this_month)}</span> rode on this
           month from {rodeCount === 1 ? '1 envelope' : `${rodeCount} envelopes`}
-          <button
-            type="button"
-            className="credit-cards__inline-link"
-            onClick={() => setRodeOpen(true)}
-          >
+          <Button variant="link" onClick={() => setRodeOpen(true)}>
             Show
-          </button>
+          </Button>
         </p>
       )}
       {rodeOpen && (
@@ -832,6 +828,7 @@ function CardDetail({
         {card.category_id && editing ? (
           <input
             {...CELL_EDITOR_PROPS}
+            data-raw-control="in-place"
             className="credit-cards__assign"
             autoFocus
             inputMode="decimal"
@@ -847,6 +844,7 @@ function CardDetail({
         ) : (
           <button
             type="button"
+            data-raw-control="in-place"
             className="credit-cards__assign-btn tabular"
             disabled={!card.category_id}
             aria-label={`Assigned to ${card.name} this month: ${formatMoney(assigned)}. Change it`}
@@ -867,14 +865,14 @@ function CardDetail({
           and it was the one action missing from it — reachable only from the
           card's register toolbar. */}
         {payLabel && (
-          <button type="button" className="credit-cards__action" onClick={onPay}>
-            <Banknote size={12} aria-hidden />
+          <Button variant="ghost" size="sm" onClick={onPay}>
+            <Banknote aria-hidden />
             {payLabel}
-          </button>
+          </Button>
         )}
-        <button type="button" className="credit-cards__action" onClick={onPeek}>
+        <Button variant="ghost" size="sm" onClick={onPeek}>
           Transactions
-        </button>
+        </Button>
         {/* Only where there is money to take: releasing from an empty
           envelope is a form with nothing to offer. */}
         {envelope && card.set_aside > 0 && (
@@ -887,31 +885,29 @@ function CardDetail({
           />
         )}
         {card.category_id && (
-          <button type="button" className="credit-cards__action" onClick={onTarget}>
-            <Crosshair size={12} aria-hidden />
+          <Button variant="ghost" size="sm" onClick={onTarget}>
+            <Crosshair aria-hidden />
             Paydown target
-          </button>
+          </Button>
         )}
         {liabilityId && (
-          <Link to={`/liabilities/${liabilityId}`} className="credit-cards__action">
-            <TrendingDown size={12} aria-hidden />
-            Payoff projection
-          </Link>
+          <Button asChild variant="ghost" size="sm">
+            <Link to={`/liabilities/${liabilityId}`}>
+              <TrendingDown aria-hidden />
+              Payoff projection
+            </Link>
+          </Button>
         )}
-        <button
-          type="button"
-          className="credit-cards__action"
+        <Button
+          variant="ghost"
+          size="sm"
           aria-expanded={legsOpen}
           aria-label={`What makes up Set aside for ${card.name}`}
           onClick={onLegs}
         >
-          {legsOpen ? (
-            <ChevronDown size={12} aria-hidden />
-          ) : (
-            <ChevronRight size={12} aria-hidden />
-          )}
+          {legsOpen ? <ChevronDown aria-hidden /> : <ChevronRight aria-hidden />}
           Breakdown
-        </button>
+        </Button>
       </div>
       {legsOpen && (
         <ReserveLegs
@@ -1078,6 +1074,7 @@ export function CreditCardsSection({
         >
           <button
             type="button"
+            data-raw-control="row"
             className="credit-cards__header"
             aria-expanded={!collapsed}
             aria-controls="credit-cards-body"
@@ -1135,6 +1132,7 @@ export function CreditCardsSection({
                     it — the due chip is a label, not a control. */}
                   <button
                     type="button"
+                    data-raw-control="row"
                     className={`credit-cards__line ${open ? 'credit-cards__line--open' : ''}`}
                     aria-expanded={open}
                     aria-controls={detailId}

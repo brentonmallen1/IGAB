@@ -29,24 +29,14 @@
   min-width: 0;
 }
 
+/* The chip is the shared Button; this only keeps a long saved-filter name
+   inside the strip, ellipsed rather than widening the page. */
 .budget-filter-strip__chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
   max-width: 100%;
-  padding: 0 var(--spacing-sm);
-  border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--color-accent) 30%, transparent);
-  background-color: color-mix(in srgb, var(--color-accent) 12%, transparent);
-  color: var(--text-primary);
-  font-size: var(--font-size-sm);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
-@media (max-width: 768px) {
-  .budget-filter-strip__chip {
-    min-height: var(--tap-min);
-  }
+.budget-filter-strip__chip-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }

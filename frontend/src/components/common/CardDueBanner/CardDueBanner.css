@@ -63,71 +63,13 @@
   color: var(--text-secondary);
 }
 
-.card-due-banner__dismiss {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: var(--border-radius-sm);
-  background: transparent;
-  color: var(--text-secondary);
-  cursor: pointer;
-}
-
-/* Mark paid: a quiet bordered button with words on it, ahead of the X. It
-   settles the bill everywhere, so it reads as an action rather than a glyph. */
-.card-due-banner__paid {
-  flex-shrink: 0;
-  min-height: 28px;
-  padding: 2px var(--spacing-sm);
-  border: 1px solid var(--edge);
-  border-radius: var(--border-radius-sm);
-  background: transparent;
-  color: var(--text-primary);
-  font: inherit;
-  font-size: var(--font-size-xs);
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.card-due-banner__dismiss:hover:not(:disabled) {
-  color: var(--text-primary);
-  border-color: var(--edge);
-}
-
-.card-due-banner__paid:hover:not(:disabled) {
-  border-color: var(--edge-strong);
-}
-
-.card-due-banner__dismiss:focus-visible,
-.card-due-banner__paid:focus-visible,
 .card-due-banner__card:focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 1px;
 }
 
-.card-due-banner__dismiss:disabled,
-.card-due-banner__paid:disabled {
-  cursor: default;
-  opacity: 0.6;
-}
-
 @media (max-width: 768px) {
   .card-due-banner {
     padding: var(--spacing-xs) var(--spacing-sm);
-  }
-
-  /* A thumb, not a pointer: the whole target, not the 14px glyph. */
-  .card-due-banner__dismiss {
-    width: var(--tap-min);
-    height: var(--tap-min);
-  }
-
-  .card-due-banner__paid {
-    min-height: var(--tap-min);
   }
 }

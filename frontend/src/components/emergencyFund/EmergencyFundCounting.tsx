@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useEmergencyFund } from '../../api/emergencyFund'
 import { useFormatters } from '../../hooks/useFormatters'
 import type { EmergencyFund } from '../../types'
+import { Button } from '../ui'
 import { countingLine } from './countingLine'
 import { EmergencyFundPicker } from './EmergencyFundPicker'
 import './EmergencyFundCounting.css'
@@ -35,9 +36,9 @@ export function EmergencyFundCountingView({
       {onChange && (
         <>
           {' '}
-          <button type="button" className="ef-counting__change" onClick={onChange}>
+          <Button variant="link" onClick={onChange}>
             {line ? 'Change' : 'Choose what counts'}
-          </button>
+          </Button>
         </>
       )}
     </p>
