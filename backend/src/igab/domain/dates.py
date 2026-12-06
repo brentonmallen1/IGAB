@@ -114,19 +114,6 @@ def month_starts(start: date, end: date) -> list[date]:
     return months
 
 
-def months_ending(month: date, months: int) -> list[date]:
-    """The `months` month buckets ending with `month`'s, oldest first.
-
-    Calendar arithmetic only — NOT a report window. A report's "N months" is
-    `report_window`, which never counts the running month among its N. This
-    is for a rule that genuinely means "this month and the ones before it",
-    like the wishlist's fallback pace over assigned money, where the current
-    month's assignment is a plan, not a partial measurement.
-    """
-    current = month_start(month)
-    return [add_months(current, -i) for i in range(months - 1, -1, -1)]
-
-
 @dataclass(frozen=True)
 class ReportWindow:
     """What "the last N months" means on every report: N COMPLETE months,

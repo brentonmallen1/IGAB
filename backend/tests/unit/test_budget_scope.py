@@ -99,6 +99,9 @@ class TestEveryTableIsClassified:
         # budget may sync it. Cascades on budget delete; SNAPSHOT_OMITTED, as
         # a credential, and PRESERVED_ON_RESTORE so a restore in place does
         # not disconnect the bank.
+        # 36 still (2026-12-06): `wishlist_projects` left and `wishlist_tags`
+        # took its place — the wishlist's own tags, which projects became.
+        # Cascade on budget delete; carried by snapshots.
         assert counted[Scope.OWNED] == 36
         # 12: `asset_value_snapshots` rides in as its child, and
         # `budget_filter_tags` joined (2026-09-06) — a filter's tag axis,
@@ -114,7 +117,9 @@ class TestEveryTableIsClassified:
         # proposed in a chat, anchored through the conversation. Its second
         # in-graph FK, to the answer that proposed it, is nullable, so the
         # conversation stays the anchor.
-        assert counted[Scope.CHILD] == 16
+        # 17: `wishlist_item_tags` joined (2026-12-06) — which tags an item
+        # carries, anchored through the item. Carried by snapshots.
+        assert counted[Scope.CHILD] == 17
         # 4: `import_account_mappings` joined as global (2026-09-06) — the
         # import mapping step's memory, keyed by account name and per user. It
         # exists to outlive the budget an import built, so budget scope is the

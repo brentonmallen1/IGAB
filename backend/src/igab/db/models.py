@@ -36,7 +36,7 @@ from sqlalchemy.orm import (
 from igab.ai.actions import PENDING as PENDING_ACTION
 from igab.ai.context_window import MODEL_NAME_MAX
 from igab.domain.payee_names import MATCH_PATTERN_MAX
-from igab.guide.wishlist import WISH_NAME_MAX
+from igab.guide.wishlist import WISH_NAME_MAX, WISH_TAG_MAX, WISH_VENDOR_MAX
 
 
 class Base(DeclarativeBase):
@@ -532,10 +532,11 @@ class CategoryGroup(Base):
     #: `updated_at` cannot serve, since any edit bumps it.
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     is_system: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
-    #: A group the app seeds and protects by key, the way system tags are —
-    #: `wishlist` is the only one. NOT `is_system`: that flag means the Income
-    #: arrangement (not assignable, outside Ready to Assign). A keyed group is
-    #: an ordinary envelope group the user cannot rename or delete, only hide.
+    #: Reserved for a group the app seeds and protects by key. None is in use
+    #: today: the wishlist's group was the only one, and since the wishlist
+    #: stopped owning envelopes it is an ordinary group. NOT `is_system`: that
+    #: flag means the Income arrangement (not assignable, outside Ready to
+    #: Assign).
     system_key: Mapped[str | None] = mapped_column(String(30), nullable=True)
     is_deleted: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
@@ -1640,30 +1641,54 @@ class CategoryPlan(Base):
     )
 
 
-class WishlistProject(Base):
-    """A group of wishes — "we want to do X, so we need a, b, c".
+#: A wishlist item's own tags, never shared with the register's tags: a
+#: wishlist tag says what a want is for ("Kitchen", "Camping"), and a category
+#: tag says what money is. One table each, so neither vocabulary leaks into
+#: the other's pickers.
+wishlist_item_tags = Table(
+    "wishlist_item_tags",
+    Base.metadata,
+    Column(
+        "wish_id",
+        UUID(as_uuid=True),
+        ForeignKey("wishlist_items.id", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+    Column(
+        "tag_id",
+        UUID(as_uuid=True),
+        ForeignKey("wishlist_tags.id", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+    # The composite PK only covers the leading wish_id.
+    Index("ix_wishlist_item_tags_tag_id", "tag_id"),
+)
 
-    Optionally names the envelope its items draw on; an item with a category
-    of its own overrides it. No stored status: a project is complete when no
-    item in it is open, derived on read so there is nothing to drift.
+
+class WishlistTag(Base):
+    """A label on wishlist items — what a want is for.
+
+    The wishlist's own vocabulary (see `wishlist_item_tags`). Soft-deleted so
+    ⌘Z can bring one back with the items it was on; the name is unique among
+    LIVE tags only, case-insensitively, so a deleted tag never burns its name.
     """
 
-    __tablename__ = "wishlist_projects"
+    __tablename__ = "wishlist_tags"
+    __table_args__ = (
+        Index(
+            "uq_wishlist_tag_budget_name_live",
+            "budget_id",
+            text("lower(name)"),
+            unique=True,
+            postgresql_where=text("NOT is_deleted"),
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=new_uuid)
     budget_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("budgets.id", ondelete="CASCADE"), nullable=False, index=True
     )
-    name: Mapped[str] = mapped_column(String(120), nullable=False)
-    category_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True),
-        ForeignKey("categories.id", ondelete="SET NULL"),
-        nullable=True,
-        index=True,
-    )
-    notes: Mapped[str | None] = mapped_column(Text)
-    sort_order: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
-    #: Soft delete for undo — see WishlistItem.is_deleted.
+    name: Mapped[str] = mapped_column(String(WISH_TAG_MAX), nullable=False)
     is_deleted: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
@@ -1674,38 +1699,45 @@ class WishlistProject(Base):
 
 
 class WishlistItem(Base):
-    """A wish: something to buy or do, and the envelope that funds it.
+    """Something wanted, waited on before it is bought.
 
-    The wishlist lives inside the budget, not beside it. A wish's money is an
-    envelope's money — by default a category of its own in the Wishlist group
-    (`owns_envelope`), or any existing category, or none yet — and the
-    wishlist adds intent (why the envelope exists, when it was last
-    affirmed), priority and a cooling-off period. `cost` is the wish's own
-    figure; for an own envelope the wishlist also writes a savings goal from
-    it, and the budget page may move that goal afterwards — "what it costs"
-    and "what I will set aside" are allowed to differ.
+    The wishlist exists to curb impulse spending, and it is not part of the
+    budget. An item may NAME the envelope it would come out of
+    (`category_id`), read-only, so the list can say whether it is fundable —
+    it never creates an envelope, writes a goal or moves money. Envelopes an
+    older wishlist made for its wishes are ordinary envelopes now.
 
-    Linking a purchase to a transaction is deliberately absent: spending from
-    an own envelope IS the purchase. Self-reported Guide money never enters
-    reach.
+    Its life is `status`: wanted, then bought or let go, each ending stamped
+    with the person's own date (`bought_on`, `let_go_on`). Put back returns a
+    let-go item to wanted with a fresh cool-off.
     """
 
     __tablename__ = "wishlist_items"
+    __table_args__ = (
+        # One priority per owner — the household (owner NULL) counting as an
+        # owner of its own — among items still wanted. Setting a new one
+        # replaces the old (`WishlistService.set_priority`), and this is what
+        # makes "the" priority a fact rather than a habit of the client.
+        Index(
+            "uq_wishlist_priority_per_owner",
+            "budget_id",
+            text("coalesce(owner_user_id, '00000000-0000-0000-0000-000000000000'::uuid)"),
+            unique=True,
+            postgresql_where=text("is_priority AND status = 'wanted' AND NOT is_deleted"),
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=new_uuid)
     budget_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("budgets.id", ondelete="CASCADE"), nullable=False, index=True
     )
-    project_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True),
-        ForeignKey("wishlist_projects.id", ondelete="SET NULL"),
-        nullable=True,
-        index=True,
-    )
+    #: The item, in the person's words.
     name: Mapped[str] = mapped_column(String(WISH_NAME_MAX), nullable=False)
-    #: Whose wish it is; None is the household's. Set to whoever adds it
-    #: unless they choose otherwise, and handed back to the household when
-    #: that person's account goes.
+    #: Where it would be bought from.
+    vendor: Mapped[str | None] = mapped_column(String(WISH_VENDOR_MAX))
+    #: Whose it is; None is the household's. Set to whoever adds it unless
+    #: they choose otherwise, and handed back to the household when that
+    #: person's account goes.
     owner_user_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("users.id", ondelete="SET NULL"),
@@ -1713,6 +1745,7 @@ class WishlistItem(Base):
         index=True,
     )
     url: Mapped[str | None] = mapped_column(Text)
+    #: Markdown.
     notes: Mapped[str | None] = mapped_column(Text)
     #: Why this is being waited on rather than bought, in the person's own
     #: words. Apart from `notes` on purpose: notes describe the thing, this is
@@ -1720,46 +1753,53 @@ class WishlistItem(Base):
     #: they are shown, and what the assistant reads back, when the urge
     #: returns.
     wait_reason: Mapped[str | None] = mapped_column(Text)
-    cost: Mapped[Decimal] = mapped_column(Numeric(19, 4), default=0, nullable=False)
+    #: What it costs, as the person entered it.
+    price: Mapped[Decimal] = mapped_column(Numeric(19, 4), default=0, nullable=False)
+    #: The envelope it would come out of — read-only, never written to. SET
+    #: NULL when the category goes; a soft-deleted one reads as no envelope.
     category_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("categories.id", ondelete="SET NULL"),
         nullable=True,
         index=True,
     )
-    #: The wishlist created this wish's category. Governs the offer to delete
-    #: the envelope with the wish, and the cost → savings-goal write.
-    owns_envelope: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
-    priority: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
-    #: Pinned as a top priority — an explicit, capped choice (PRIORITY_LIMIT),
-    #: distinct from `priority`, which orders the whole funding queue.
+    #: This owner's one priority (see the index above).
     is_priority: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
-    #: 'open' | 'done' | 'dropped'
-    status: Mapped[str] = mapped_column(String(20), default="open", nullable=False)
-    #: Soft delete, so the change log's undo can flip a wish back exactly as
-    #: it was — id, created_at, review clock and all. Every wishlist query
-    #: filters it; a hard delete would put the row beyond undo's reach.
+    #: 'wanted' | 'bought' | 'let_go' (`guide.wishlist.STATUSES`).
+    status: Mapped[str] = mapped_column(String(20), default="wanted", nullable=False)
+    #: Soft delete, so the change log's undo can flip an item back exactly as
+    #: it was. Every wishlist query filters it.
     is_deleted: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     cooling_until: Mapped[date | None] = mapped_column(Date)
-    #: The person's own date the wish was added, from the browser's
+    #: The person's own date the item was added, from the browser's
     #: `client_today` — what a cooling-off in days counts from. Not derivable
     #: from `created_at`, an instant whose date is tomorrow every evening west
     #: of UTC. Nullable only for rows that predate it (a restored old
     #: snapshot); read it through `guide.wishlist.added_on`, never directly.
     added_on: Mapped[date | None] = mapped_column(Date)
-    last_affirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    #: The person's own date of that affirmation, for the same reason
-    #: `added_on` exists: the review cadence counts days from here to today,
-    #: and `last_affirmed_at.date()` is a UTC day being compared with local
-    #: ones. Nullable for rows affirmed before it; read it through
-    #: `guide.wishlist.affirmed_on`, never directly.
-    affirmed_on: Mapped[date | None] = mapped_column(Date)
-    done_at: Mapped[date | None] = mapped_column(Date)
-    #: Mirror of done_at for the other ending. Without it, "talked yourself
-    #: out of it during the cooling-off period" — the one statistic that
-    #: reinforces the habit this feature exists for — cannot be stated: only
-    #: `updated_at` remained, which is last-touch, not drop time.
-    dropped_at: Mapped[date | None] = mapped_column(Date)
+    #: The person's own date it was bought.
+    bought_on: Mapped[date | None] = mapped_column(Date)
+    #: What was actually paid, when they said; None is "not said", not zero.
+    paid: Mapped[Decimal | None] = mapped_column(Numeric(19, 4))
+    #: The person's own date it was let go.
+    let_go_on: Mapped[date | None] = mapped_column(Date)
+    let_go_reason: Mapped[str | None] = mapped_column(Text)
+    #: Where its picture is kept, under the attachments directory.
+    picture_path: Mapped[str | None] = mapped_column(Text)
+    #: How often its link's price is read: 'off' | 'daily' | 'weekly' | 'monthly'.
+    check_cadence: Mapped[str] = mapped_column(String(10), default="off", nullable=False)
+    next_check_on: Mapped[date | None] = mapped_column(Date)
+    #: The price that would make it worth a look: 'none' | 'drop_pct' |
+    #: 'at_or_under' (`guide.wishlist.mark_reached`).
+    mark_kind: Mapped[str] = mapped_column(String(20), default="none", nullable=False)
+    mark_value: Mapped[Decimal | None] = mapped_column(Numeric(19, 4))
+    #: The price when a percentage mark was set — what "down N%" is down from.
+    mark_from: Mapped[Decimal | None] = mapped_column(Numeric(19, 4))
+    #: When the owner last opened the item; the menu dot compares it with the
+    #: reading that reached the mark.
+    mark_noticed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    #: Why the last scheduled reading failed, if it did.
+    last_check_error: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

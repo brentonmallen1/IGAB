@@ -1,39 +1,79 @@
 """The wishlist's rules, pure.
 
-Reach, project rollups, cooling-off, review due, still-wanted, the drain
-impact — everything the Wishlist tab states about a wish that is not simply
-a stored field. No I/O: the service gathers balances and paces, this decides
-what they mean, and every rule is a one-line test.
+The wishlist exists to curb impulse spending: something wanted is written
+down, waited on, and then bought or let go. It is not part of the budget. An
+item may name the envelope it would come out of, read-only, so the list can
+say whether it is fundable — and nothing here ever calls attention to an item
+because it is affordable.
 
-The one figure this never computes is an envelope's balance: that is the
-budget page's number, handed in from `BudgetService.get_category_balance`.
+No I/O: the service gathers rows and balances, this decides what they mean,
+and every rule is a one-line test. An envelope's balance is never computed
+here; it is the budget page's figure, handed in.
 """
 
-from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from collections import Counter
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Any, Literal
 from uuid import UUID
 
-from igab.domain.dates import add_months, months_ending
+from igab.domain.dates import add_months, month_start, month_starts
+from igab.domain.matching import name_similarity
 from igab.domain.money import quantize_cents
 
 ZERO = Decimal("0")
-ONE = Decimal("1")
+HUNDRED = Decimal("100")
 
 DEFAULT_COOLING_DAYS = 30
-#: The longest cooling-off a wish may be given, in days — at creation, on an
-#: edit, or as the default for new wishes. Served, so the form's validation
+#: The longest cool-off an item may be given, in days — at creation, on an
+#: edit, or as the default for new items. Served, so the form's validation
 #: never spells its own 365.
 MAX_COOLING_DAYS = 365
 
+#: How long an item's name may be: the column's width, the form's limit and
+#: the assistant's, from one number.
+WISH_NAME_MAX = 200
+#: How long a vendor's name may be.
+WISH_VENDOR_MAX = 120
+#: How long a wishlist tag's name may be.
+WISH_TAG_MAX = 60
+#: How long a "why I'm waiting" may be. Served like `MAX_COOLING_DAYS`, so
+#: the form never spells its own. A sentence or three: it is read back at the
+#: moment of temptation, and a page of it would not be.
+WAIT_REASON_MAX = 500
+#: How long "why I let it go" may be, for the same reason.
+LET_GO_REASON_MAX = 500
+#: How long an item's link and its notes may be: the form's limit and the
+#: assistant's, from one number each.
+WISH_URL_MAX = 2000
+WISH_NOTES_MAX = 2000
+
+Status = Literal["wanted", "bought", "let_go"]
+STATUSES: tuple[Status, ...] = ("wanted", "bought", "let_go")
+CADENCES = ("off", "daily", "weekly", "monthly")
+MARK_KINDS = ("none", "drop_pct", "at_or_under")
+
+#: The report and the figures' two windows.
+Range = Literal["year", "all"]
+RANGES: tuple[Range, ...] = ("year", "all")
+
+#: How alike two names must be to count as "something like this". WRatio
+#: scores a shared word inside a longer name highly, so the bar is high; the
+#: same vendor lowers it (`SAME_VENDOR_BONUS`) because "Tent" at the shop you
+#: already have a tent from is far more likely the same want.
+SIMILAR_NAME_THRESHOLD = 0.86
+SAME_VENDOR_BONUS = 0.08
+#: How many similar items are offered at most.
+SIMILAR_LIMIT = 5
+
 
 def cooling_days_arg(value: Any) -> int | None:
-    """A cooling-off length someone named, or None for "the usual".
+    """A cool-off length someone named, or None for "the usual".
 
     Whole days, within `MAX_COOLING_DAYS`; anything else is refused rather
-    than clamped, so a wish never cools for a period nobody chose.
+    than clamped, so an item never cools for a period nobody chose.
     """
     if value is None or value == "":
         return None
@@ -50,466 +90,521 @@ def cooling_days_arg(value: Any) -> int | None:
     return int(number)
 
 
-#: How long a wish's name may be: the column's width, the form's limit and
-#: the assistant's, from one number.
-WISH_NAME_MAX = 200
-
-#: How long a "why I'm waiting" may be. Served like `MAX_COOLING_DAYS`, so
-#: the form never spells its own. A sentence or three: it is read back
-#: at the moment of temptation, and a page of it would not be.
-WAIT_REASON_MAX = 500
-#: How long a wish's link and its notes may be: the form's limit and the
-#: assistant's, from one number each.
-WISH_URL_MAX = 2000
-WISH_NOTES_MAX = 2000
-DEFAULT_REVIEW_DAYS = 90
-#: The review cadence's bounds. Served like `MAX_COOLING_DAYS`, so the
-#: settings form validates against the range the server actually enforces
-#: rather than spelling its own 7 and 365 beside it.
-MIN_REVIEW_DAYS = 7
-MAX_REVIEW_DAYS = 365
-#: "Added a while ago and still wanted" — the line the feature exists for.
-STILL_WANTED_MONTHS = 3
-#: How many wishes may be pinned as top priorities at once. A hard cap, and
-#: deliberately small: a spotlight that holds everything holds nothing. The
-#: server enforces it and serves it, so the client never spells its own 3.
-PRIORITY_LIMIT = 3
-
-ReachState = Literal["now", "months", "no_rate", "unlinked"]
-ProjectState = Literal["now", "months", "no_rate", "unlinked", "mixed", "complete", "empty"]
-
-
-@dataclass(frozen=True)
-class WishInput:
-    id: UUID
-    project_id: UUID | None
-    category_id: UUID | None
-    cost: Decimal
-    priority: int
-    created_at: date
-    status: str
-
-
-@dataclass(frozen=True)
-class ProjectInput:
-    id: UUID
-    category_id: UUID | None
-
-
-@dataclass(frozen=True)
-class Funding:
-    """An envelope as the budget page reads it, plus how fast it fills."""
-
-    available: Decimal
-    monthly_rate: Decimal | None
-
-
-@dataclass(frozen=True)
-class Reach:
-    state: ReachState
-    months: int | None
-    date: date | None
-    #: What the wishes ahead of this one in the same envelope still need.
-    ahead_cost: Decimal
-    #: 0–1, net of the wishes ahead.
-    progress: Decimal
-
-
-@dataclass(frozen=True)
-class ProjectSummary:
-    item_count: int
-    open_count: int
-    #: What the open wishes still cost, together.
-    total_cost: Decimal
-    affordable_now: int
-    funded_by: date | None
-    state: ProjectState
-    complete: bool
-
-
-def effective_category(wish: WishInput, projects: Mapping[UUID, ProjectInput]) -> UUID | None:
-    """A wish's own envelope, else its project's."""
-    if wish.category_id is not None:
-        return wish.category_id
-    if wish.project_id is not None and wish.project_id in projects:
-        return projects[wish.project_id].category_id
-    return None
-
-
 def added_on(recorded: date | None, created_at: datetime) -> date:
-    """The day a wish was added — what "14 days" of cooling-off counts from,
-    and what review and still-wanted measure age by.
+    """The day an item was added — what "14 days" of cool-off counts from.
 
     `recorded` is the person's own date, stamped at creation from the
     browser's `client_today` (see `utils/clock.recorded_on`). The instant
     `created_at` cannot answer it: every evening west of UTC its date is
-    already tomorrow, so "14 days after added" would have landed a day late.
-    A row with no recorded date — added before the column existed, or
-    restored from a snapshot that predates it — falls back to the instant's
-    own date, which is what every reader used until then.
+    already tomorrow. A row with no recorded date — restored from a snapshot
+    that predates the column — falls back to the instant's own date.
     """
     return recorded if recorded is not None else created_at.date()
 
 
-def affirmed_on(recorded: date | None, affirmed_at: datetime | None) -> date | None:
-    """The day a wish was last affirmed, in the person's own date.
-
-    The twin of `added_on`, and for the same reason: `review_due` measures
-    the gap between this and today, while every other date it handles is a
-    local one. Comparing a UTC day with local days made the cadence a day
-    out every evening west of UTC. None when the wish has never been
-    affirmed — the review clock then runs from the day it was added.
-    """
-    if recorded is not None:
-        return recorded
-    return affirmed_at.date() if affirmed_at is not None else None
+# ── cool-off ─────────────────────────────────────────────────────────────────
 
 
 def cooling_until_for(added: date, days: int) -> date:
-    """The end of a cooling-off `days` long, counted from the day the wish was
+    """The end of a cool-off `days` long, counted from the day the item was
     added. One rule for both ways of setting it: at creation, where added is
     today, and on an edit, where it may be long past — which can put the end
-    in the past too, and that is simply a wish no longer cooling off."""
+    in the past too, and that is simply an item no longer cooling off."""
     return added + timedelta(days=max(0, days))
 
 
-def trailing_average(
-    assigned_by_month: Mapping[date, Decimal], month: date, months: int = 3
-) -> Decimal:
-    """Average assigned over this month and the ones before it, missing
-    months counted as nothing — the fallback pace when no target says one."""
-    total = sum((assigned_by_month.get(m, ZERO) for m in months_ending(month, months)), ZERO)
-    return quantize_cents(total / months)
-
-
-def _months_to_cover(remaining: Decimal, rate: Decimal) -> int:
-    quotient = remaining / rate
-    months = int(quotient)
-    return months + 1 if quotient > months else months
-
-
-def reach_for(
-    wishes: Iterable[WishInput],
-    projects: Mapping[UUID, ProjectInput],
-    funding: Mapping[UUID, Funding],
-    today: date,
-) -> dict[UUID, Reach]:
-    """When each open wish can be afforded, from its envelope's real balance.
-
-    One queue per envelope: every open wish drawing on it, whatever project
-    it sits in, in priority order — two projects funded from one envelope
-    genuinely compete for it, and the wishlist says so rather than promising
-    both. A wish ahead in the queue is counted before the one behind it.
-    """
-    out: dict[UUID, Reach] = {}
-    by_envelope: dict[UUID, list[WishInput]] = {}
-    for wish in wishes:
-        if wish.status != "open":
-            continue
-        envelope = effective_category(wish, projects)
-        if envelope is None or envelope not in funding:
-            out[wish.id] = Reach("unlinked", None, None, ZERO, ZERO)
-            continue
-        by_envelope.setdefault(envelope, []).append(wish)
-
-    for envelope, queue in by_envelope.items():
-        fund = funding[envelope]
-        cumulative = ZERO
-        for wish in sorted(queue, key=lambda w: (w.priority, w.created_at, str(w.id))):
-            ahead = cumulative
-            cost = quantize_cents(wish.cost)
-            cumulative += cost
-            covered = fund.available - ahead
-            if cost <= ZERO:
-                progress = ONE
-            else:
-                progress = min(ONE, max(ZERO, covered / cost)).quantize(Decimal("0.01"))
-            # A wish that costs nothing is reachable now, whatever the
-            # envelope holds. Leaning on `available >= cumulative` alone said
-            # "fully funded" and "eight months away" about the same free
-            # wish, because an overspent envelope fails that test at any cost.
-            if cost <= ZERO or fund.available >= cumulative:
-                out[wish.id] = Reach("now", 0, today, ahead, ONE)
-                continue
-            rate = fund.monthly_rate
-            if rate is None or rate <= ZERO:
-                out[wish.id] = Reach("no_rate", None, None, ahead, progress)
-                continue
-            months = _months_to_cover(cumulative - fund.available, rate)
-            out[wish.id] = Reach("months", months, add_months(today, months), ahead, progress)
-    return out
-
-
-def project_summary(
-    project_id: UUID, wishes: Iterable[WishInput], reach: Mapping[UUID, Reach]
-) -> ProjectSummary:
-    members = [w for w in wishes if w.project_id == project_id]
-    open_ = [w for w in members if w.status == "open"]
-    total = sum((quantize_cents(w.cost) for w in open_), ZERO)
-    reaches = [reach[w.id] for w in open_ if w.id in reach]
-    now = sum(1 for r in reaches if r.state == "now")
-
-    if not members:
-        state: ProjectState = "empty"
-    elif not open_:
-        state = "complete"
-    elif all(r.state == "now" for r in reaches):
-        state = "now"
-    elif all(r.state in ("now", "months") for r in reaches):
-        state = "months"
-    elif all(r.state == "unlinked" for r in reaches):
-        state = "unlinked"
-    elif all(r.state == "no_rate" for r in reaches):
-        state = "no_rate"
-    else:
-        state = "mixed"
-
-    funded_by = None
-    if state in ("now", "months") and reaches:
-        funded_by = max(r.date for r in reaches if r.date is not None)
-
-    return ProjectSummary(
-        item_count=len(members),
-        open_count=len(open_),
-        total_cost=total,
-        affordable_now=now,
-        funded_by=funded_by,
-        state=state,
-        complete=bool(members) and not open_,
-    )
-
-
 def is_cooling(cooling_until: date | None, today: date) -> bool:
-    """Is a wish still inside its cooling-off period on `today`?
+    """Is an item still inside its cool-off on `today`?
 
-    The period is over ON its end date — a purchase or a drop that day counts
-    as having waited (`_ended_after_cooling`). A wish with no period is not
-    cooling. The Wishlist tab's "cooling" badge, the review clock and the
-    report's "ready to decide" all ask this; each spelled it inline.
+    The cool-off is over ON its end date — a purchase that day counts as
+    having waited. An item with no cool-off is not cooling.
     """
     return cooling_until is not None and cooling_until > today
 
 
-def review_due(
-    created: date,
-    last_affirmed: date | None,
-    cooling_until: date | None,
-    review_days: int,
-    today: date,
-) -> bool:
-    """Not affirmed for `review_days`. A wish still cooling off is not asked —
-    it has not had its chance yet."""
-    if is_cooling(cooling_until, today):
-        return False
-    since = last_affirmed if last_affirmed is not None else created
-    return since + timedelta(days=review_days) <= today
-
-
-def still_wanted(wishes: Iterable[WishInput], today: date) -> tuple[int, int]:
-    """(open wishes older than three months, all wishes that old)."""
-    cutoff = add_months(today, -STILL_WANTED_MONTHS)
-    old = [w for w in wishes if w.created_at <= cutoff]
-    return sum(1 for w in old if w.status == "open"), len(old)
-
-
-def could_be_unsettled(*, status: str, owns_envelope: bool, envelope_live: bool) -> bool:
-    """The half of `unsettled` that needs no money.
-
-    Split out so the caller can skip the balance query for a wish that cannot
-    be unfinished whatever its envelope holds — one query per piece of
-    unfinished business rather than one per wish — without restating the
-    predicate at the call site. `unsettled` is still the rule; this is its
-    first clause, named.
-    """
-    return status != "open" and owns_envelope and envelope_live
-
-
-def unsettled(
-    *,
-    status: str,
-    owns_envelope: bool,
-    envelope_live: bool,
-    available: Decimal,
-    has_goal: bool,
-) -> bool:
-    """Is this wish's own envelope still standing after the wish ended?
-
-    The question the wishlist got wrong: dropping a wish flipped a status and
-    left the envelope, its savings goal and its money behind, with nothing on
-    any screen saying so. An ended wish whose envelope still holds money — or
-    still carries the goal that was the wish's cost — is unfinished business,
-    and stays unfinished until someone says where the money goes.
-
-    Derived, never stored: settling clears what this reads, so the prompt
-    disappears by itself and no `settled_at` flag can disagree with the
-    budget. An archived envelope is settled by definition — `archive` refuses
-    while a balance remains, so there is nothing left to decide.
-
-    `available` is the budget page's figure, handed in. A negative one counts:
-    an overspent envelope left behind is a hole someone has to cover, which is
-    exactly as unfinished as money left sitting.
-    """
-    if not could_be_unsettled(
-        status=status, owns_envelope=owns_envelope, envelope_live=envelope_live
-    ):
-        return False
-    return available != ZERO or has_goal
-
-
-def drain_impact(amount: Decimal, pace: Decimal | None) -> Decimal | None:
-    """How much further away a wish is, in months, after `amount` left its
-    envelope at `pace` a month. None when there is no pace to measure by."""
-    if pace is None or pace <= ZERO or amount <= ZERO:
+def days_past_cooling(cooling_until: date | None, today: date) -> int | None:
+    """Days since the cool-off ended, or None while it runs or when there was
+    none. 0 on the end date itself: the wait is over, and only just."""
+    if cooling_until is None or is_cooling(cooling_until, today):
         return None
-    return (amount / pace).quantize(Decimal("0.01"))
+    return (today - cooling_until).days
 
 
 @dataclass(frozen=True)
-class DisciplineInput:
-    """One wish, as the discipline stats read it."""
+class Cooling:
+    """An item's cool-off as served: when it ends, how many days are left
+    (0 once over), and how long ago it ended (None while running)."""
+
+    until: date | None
+    days_left: int
+    days_past: int | None
+
+
+def cooling_state(cooling_until: date | None, today: date) -> Cooling:
+    left = 0
+    if cooling_until is not None and cooling_until > today:
+        left = (cooling_until - today).days
+    return Cooling(
+        until=cooling_until, days_left=left, days_past=days_past_cooling(cooling_until, today)
+    )
+
+
+def put_back_cooling(added: date, cooling_until: date | None, today: date) -> date | None:
+    """The cool-off an item put back on the list starts again with.
+
+    A fresh cool-off of the item's original length, counted from today;
+    `added_on` is kept, so the item's age still says how long it has been
+    wanted. The length is what the stored dates say it was — `cooling_until`
+    minus `added_on`, never negative — so a 0-day cool-off puts back as 0
+    days (ending today: not cooling), and an item that never had one gets
+    none.
+    """
+    if cooling_until is None:
+        return None
+    length = max(0, (cooling_until - added).days)
+    return today + timedelta(days=length)
+
+
+def check_bought_on(on: date, added: date, today: date) -> None:
+    """Refuse a purchase date the item's own history contradicts: before it
+    was added (it was not on the list yet), or after today (it has not
+    happened). Raises ValueError with the words to show."""
+    if on < added:
+        raise ValueError(f"It was added on {added.isoformat()}, so it was bought on or after that.")
+    if on > today:
+        raise ValueError("That day has not come yet.")
+
+
+# ── priorities sharing an envelope ───────────────────────────────────────────
+
+
+@dataclass(frozen=True)
+class ShareInput:
+    """One item, as `priority_share` reads it."""
+
+    id: UUID
+    name: str
+    status: str
+    is_priority: bool
+    category_id: UUID | None
+    price: Decimal
+    owner_user_id: UUID | None
+    added_on: date
+
+
+@dataclass(frozen=True)
+class PriorityShare:
+    """A priority this item shares an envelope with, and what buying this one
+    first would leave toward it: "Hobbies holds $420 … would leave $301
+    toward it"."""
+
+    item_id: UUID
+    name: str
+    #: What the envelope holds now — the budget page's figure.
+    available: Decimal
+    #: What it would hold after buying this item first.
+    left_after: Decimal
+
+
+def priority_share(
+    item: ShareInput, items: Iterable[ShareInput], available: Decimal | None
+) -> PriorityShare | None:
+    """The owner-priority, still wanted, that names the same envelope as
+    `item`, with what buying `item` first would leave toward it.
+
+    None when `item` is not wanted, names no envelope (or one with no
+    balance to read), or is itself the priority; or when no priority names
+    its envelope. Several owners may each have a priority on one envelope:
+    the item's own owner's comes first, then the household's, then the
+    earliest added — one answer, so a card and the chat say the same thing.
+    """
+    if item.status != "wanted" or item.category_id is None or available is None:
+        return None
+    if item.is_priority:
+        return None
+    sharing = [
+        other
+        for other in items
+        if other.id != item.id
+        and other.is_priority
+        and other.status == "wanted"
+        and other.category_id == item.category_id
+    ]
+    if not sharing:
+        return None
+
+    def order(other: ShareInput) -> tuple[int, date, str]:
+        if other.owner_user_id == item.owner_user_id:
+            rank = 0
+        elif other.owner_user_id is None:
+            rank = 1
+        else:
+            rank = 2
+        return (rank, other.added_on, str(other.id))
+
+    chosen = min(sharing, key=order)
+    held = quantize_cents(available)
+    return PriorityShare(
+        item_id=chosen.id,
+        name=chosen.name,
+        available=held,
+        left_after=held - quantize_cents(item.price),
+    )
+
+
+# ── price marks and the menu dot ─────────────────────────────────────────────
+
+
+def mark_reached(
+    *,
+    kind: str,
+    value: Decimal | None,
+    mark_from: Decimal | None,
+    price: Decimal | None,
+    available: Decimal | None,
+) -> bool:
+    """Has an item's price mark been reached?
+
+    Both must hold. The price meets the mark — down `value` percent from
+    `mark_from` (the price when the mark was set), or at or under `value` —
+    AND the envelope it would come out of holds at least that price. A mark
+    needs an envelope: without one the price is still read and shown, but
+    nothing is ever called out. `price` is the latest price seen; with none
+    there is nothing to have reached.
+    """
+    if price is None or available is None or value is None:
+        return False
+    if kind == "at_or_under":
+        meets = price <= value
+    elif kind == "drop_pct":
+        if mark_from is None or mark_from <= ZERO:
+            return False
+        meets = price <= mark_from * (HUNDRED - value) / HUNDRED
+    else:
+        return False
+    return meets and available >= price
+
+
+@dataclass(frozen=True)
+class DotInput:
+    """One item, as the menu dot reads it."""
 
     status: str
-    cost: Decimal
-    created_at: date
-    cooling_until: date | None
-    done_at: date | None
-    dropped_at: date | None
+    owner_user_id: UUID | None
+    #: `mark_reached` for the item's latest reading.
+    reached: bool
+    #: When the reading that reached the mark was taken.
+    reached_at: datetime | None
+    mark_noticed_at: datetime | None
+
+
+def dot_visible_to(viewer: UUID, items: Iterable[DotInput]) -> bool:
+    """Does the menu show a dot beside Wishlist for `viewer`?
+
+    For any item still wanted whose mark is reached, that the viewer owns —
+    a household item is every member's — and that they have not opened
+    since the reading that reached it. Opening the item stamps
+    `mark_noticed_at`, which is what clears the dot.
+    """
+    for item in items:
+        if item.status != "wanted" or not item.reached:
+            continue
+        if item.owner_user_id is not None and item.owner_user_id != viewer:
+            continue
+        if item.mark_noticed_at is None:
+            return True
+        if item.reached_at is not None and item.mark_noticed_at < item.reached_at:
+            return True
+    return False
+
+
+# ── similar items ────────────────────────────────────────────────────────────
 
 
 @dataclass(frozen=True)
-class Discipline:
-    """What the cooling-off period actually did.
+class SimilarInput:
+    id: UUID
+    name: str
+    vendor: str | None
+    #: The item's link as `ai.web.link_key` reads it; None with no link.
+    link_key: str | None
+    status: str
 
-    The headline is `resisted_total`: money that was wanted, waited on, and
-    then not spent. Every other figure here is context for it.
+
+@dataclass(frozen=True)
+class SimilarMatch:
+    id: UUID
+    #: "link" — the same page; "name" — a close name.
+    reason: Literal["link", "name"]
+    score: float
+
+
+def _same_vendor(a: str | None, b: str | None) -> bool:
+    return bool(a and b and a.strip().casefold() == b.strip().casefold())
+
+
+def similar_items(
+    *,
+    name: str,
+    vendor: str | None,
+    link_key: str | None,
+    items: Iterable[SimilarInput],
+    exclude: UUID | None = None,
+) -> list[SimilarMatch]:
+    """Items still wanted that look like this one — "you already have
+    something like this".
+
+    The same normalised link is a match whatever the names say. Otherwise a
+    close name (`domain.matching.name_similarity`, the one similarity in the
+    app), with the same vendor counting in its favour. Bought and let-go
+    items are not compared: the question is whether it is already on the
+    list. Best first, at most `SIMILAR_LIMIT`.
     """
-
-    cooled_then_bought: int
-    cooled_then_dropped: int
-    bought_early: int
-    #: Dropped BEFORE the cooling-off period ended.
-    #:
-    #: This used to be counted as `cooled_then_dropped`, so a wish abandoned on
-    #: day three of thirty was reported under "waited, then decided against".
-    #: It is still resisted money and still good discipline — it just is not
-    #: what the cooling-off period did, and the report exists to say what the
-    #: period did. The `done` branch had drawn this distinction all along.
-    dropped_early: int
-    still_open: int
-    #: Open wishes whose cooling-off is over (or that never had one): the
-    #: wait has done its part, and what is left is a decision. The rest of
-    #: `still_open` is `still_cooling`; the two partition it.
-    ready_to_decide: int
-    still_cooling: int
-    #: Every decided wish — bought or dropped — whose ending can be placed
-    #: against its cooling-off period, and how many of those came after it.
-    #: This is what the waiting period did, and the report leads with it:
-    #: "Resisted" counts a wish dropped on day three of thirty, which the
-    #: wait played no part in.
-    decided_count: int
-    waited_out_count: int
-    #: `waited_out_count / decided_count`; None with nothing decided, which
-    #: is not 0%.
-    waited_out_share: float | None
-    #: Every dropped wish — waited on, abandoned early, or unplaceable. The
-    #: money was wanted and not spent whichever it was.
-    resisted_total: Decimal
-    #: How many wishes `resisted_total` sums. The card quoted
-    #: `cooled_then_dropped` beside it, so once early drops moved to their own
-    #: bucket the figure covered wishes its count did not: "$300 — 0 talked
-    #: yourself out of".
-    resisted_count: int
-    bought_total: Decimal
-    #: How many wishes `bought_total` sums — the card's count, as
-    #: `resisted_count` is Resisted's.
-    bought_count: int
-    open_total: Decimal
-    #: Mean days from adding a wish to buying it. None with nothing bought —
-    #: an average of no days is not zero days.
-    avg_days_to_buy: int | None
-    avg_wish_cost: Decimal | None
-    #: Wishes whose ending we cannot place against their cooling-off period,
-    #: because they predate `dropped_at` or never had a cooling period. Shown
-    #: rather than folded into a bucket they might not belong in.
-    unplaced: int
-
-
-def _ended_after_cooling(ended: date | None, cooling_until: date | None) -> bool | None:
-    """Whether an ending came after the cooling-off period. None when the
-    question does not apply — no ending, or no cooling period to be after."""
-    if ended is None or cooling_until is None:
-        return None
-    return ended >= cooling_until
-
-
-def discipline(wishes: Iterable[DisciplineInput], today: date) -> Discipline:
-    """Cooling-off outcomes across every wish, open and closed, on `today`
-    — the reader's day, which decides whether an open wish is still cooling.
-
-    `bought_early` counts a wish bought before its cooling-off period ended,
-    and `dropped_early` one abandoned before it ended — both are the period
-    not having run, and neither is what it did.
-    That is possible because the date is editable after the fact, and it is
-    worth seeing rather than hiding: the point of the number is honesty about
-    the habit, not a score.
-    """
-    cooled_bought = cooled_dropped = early = dropped_early = still_open = unplaced = 0
-    resisted_count = bought_count = ready = 0
-    resisted = bought = open_total = ZERO
-    days: list[int] = []
-    costs: list[Decimal] = []
-
-    for w in wishes:
-        costs.append(w.cost)
-        if w.status == "open":
-            still_open += 1
-            open_total += w.cost
-            if not is_cooling(w.cooling_until, today):
-                ready += 1
+    out: list[SimilarMatch] = []
+    for item in items:
+        if item.status != "wanted" or item.id == exclude:
             continue
+        if link_key is not None and item.link_key == link_key:
+            out.append(SimilarMatch(item.id, "link", 1.0))
+            continue
+        score = name_similarity(name.strip(), item.name.strip(), unknown=0.0)
+        if _same_vendor(vendor, item.vendor):
+            score += SAME_VENDOR_BONUS
+        if score >= SIMILAR_NAME_THRESHOLD:
+            out.append(SimilarMatch(item.id, "name", min(score, 1.0)))
+    out.sort(key=lambda m: (m.reason != "link", -m.score, str(m.id)))
+    return out[:SIMILAR_LIMIT]
 
-        ended = w.done_at if w.status == "done" else w.dropped_at
-        after = _ended_after_cooling(ended, w.cooling_until)
-        if w.status == "done":
-            bought += w.cost
-            bought_count += 1
-            if ended is not None:
-                days.append((ended - w.created_at).days)
-            if after is True:
-                cooled_bought += 1
-            elif after is False:
-                early += 1
-            else:
-                unplaced += 1
-        else:  # dropped
-            resisted += w.cost
-            resisted_count += 1
-            if after is True:
-                cooled_dropped += 1
-            elif after is False:
-                dropped_early += 1
-            else:
-                unplaced += 1
 
-    waited_out = cooled_bought + cooled_dropped
-    decided = waited_out + early + dropped_early
-    return Discipline(
-        cooled_then_bought=cooled_bought,
-        cooled_then_dropped=cooled_dropped,
-        bought_early=early,
-        dropped_early=dropped_early,
-        still_open=still_open,
-        ready_to_decide=ready,
-        still_cooling=still_open - ready,
-        decided_count=decided,
-        waited_out_count=waited_out,
-        waited_out_share=waited_out / decided if decided else None,
-        resisted_total=quantize_cents(resisted),
-        resisted_count=resisted_count,
-        bought_total=quantize_cents(bought),
-        bought_count=bought_count,
-        open_total=quantize_cents(open_total),
-        avg_days_to_buy=round(sum(days) / len(days)) if days else None,
-        avg_wish_cost=quantize_cents(sum(costs, ZERO) / len(costs)) if costs else None,
-        unplaced=unplaced,
+# ── figures and the report ───────────────────────────────────────────────────
+
+
+@dataclass(frozen=True)
+class FigureInput:
+    """One item, as the figures and the report read it."""
+
+    id: UUID
+    name: str
+    status: str
+    price: Decimal
+    paid: Decimal | None
+    owner_user_id: UUID | None
+    added_on: date
+    cooling_until: date | None
+    bought_on: date | None
+    let_go_on: date | None
+    let_go_reason: str | None
+
+
+def range_start(window: Range, today: date) -> date | None:
+    """The first day `window` covers, or None for all time. "year" is the
+    last twelve months ending today — the window every other report in the
+    app opens on — not the calendar year, which would read empty every
+    January."""
+    if window == "all":
+        return None
+    return add_months(today, -12) + timedelta(days=1)
+
+
+def ended_on(item: FigureInput) -> date | None:
+    if item.status == "bought":
+        return item.bought_on
+    if item.status == "let_go":
+        return item.let_go_on
+    return None
+
+
+def _in_range(item: FigureInput, start: date | None, today: date) -> bool:
+    """An ended item counts in the window its ending falls in. An ending
+    with no date (an old row) counts in "all" only."""
+    ended = ended_on(item)
+    if ended is None:
+        return start is None and item.status != "wanted"
+    return (start is None or ended >= start) and ended <= today
+
+
+def waited_out(item: FigureInput) -> bool:
+    """Did this ending come after the cool-off? An item that never had one
+    had nothing to cut short, and counts as having waited."""
+    ended = ended_on(item)
+    if item.cooling_until is None or ended is None:
+        return True
+    return ended >= item.cooling_until
+
+
+@dataclass(frozen=True)
+class DaysToBuy:
+    days: int
+    item_id: UUID
+    name: str
+
+
+@dataclass(frozen=True)
+class Figures:
+    """What the wait did, over a window."""
+
+    #: Bought after the cool-off, out of how many bought.
+    bought_after_cooling: int
+    bought_count: int
+    #: Days from adding to buying: shortest, average, longest. None with
+    #: nothing bought — an average of no days is not zero days.
+    shortest: DaysToBuy | None
+    average_days: int | None
+    longest: DaysToBuy | None
+    #: Let go: what it would have cost, and how many.
+    not_spent_total: Decimal
+    let_go_count: int
+    #: Let go while still cooling off.
+    let_go_during_cooling: int
+
+
+def _ended_in(items: Iterable[FigureInput], window: Range, today: date) -> list[FigureInput]:
+    start = range_start(window, today)
+    return [i for i in items if _in_range(i, start, today)]
+
+
+def wishlist_figures(items: Iterable[FigureInput], window: Range, today: date) -> Figures:
+    """The figures the wishlist page leads with, for the reader's `today`.
+
+    An item counts in the window its ending falls in. Days to buy run from
+    the day it was added to the day it was bought; an item bought with no
+    recorded day is counted as bought but has no days to give.
+    """
+    ended = _ended_in(items, window, today)
+    bought = [i for i in ended if i.status == "bought"]
+    let_go = [i for i in ended if i.status == "let_go"]
+
+    timed = [
+        DaysToBuy((i.bought_on - i.added_on).days, i.id, i.name)
+        for i in bought
+        if i.bought_on is not None
+    ]
+    by_days = sorted(timed, key=lambda d: (d.days, d.name, str(d.item_id)))
+    return Figures(
+        bought_after_cooling=sum(1 for i in bought if waited_out(i)),
+        bought_count=len(bought),
+        shortest=by_days[0] if by_days else None,
+        average_days=round(sum(d.days for d in timed) / len(timed)) if timed else None,
+        longest=by_days[-1] if by_days else None,
+        not_spent_total=quantize_cents(sum((i.price for i in let_go), ZERO)),
+        let_go_count=len(let_go),
+        let_go_during_cooling=sum(1 for i in let_go if not waited_out(i)),
+    )
+
+
+#: How an item ended (or has not yet): the report's "how each one ended".
+Outcome = Literal[
+    "bought_after_cooling",
+    "bought_during_cooling",
+    "let_go_after_cooling",
+    "let_go_during_cooling",
+    "still_cooling",
+    "still_wanted",
+]
+OUTCOMES: tuple[Outcome, ...] = (
+    "bought_after_cooling",
+    "bought_during_cooling",
+    "let_go_after_cooling",
+    "let_go_during_cooling",
+    "still_cooling",
+    "still_wanted",
+)
+
+
+def outcome_of(item: FigureInput, today: date) -> Outcome:
+    if item.status == "bought":
+        return "bought_after_cooling" if waited_out(item) else "bought_during_cooling"
+    if item.status == "let_go":
+        return "let_go_after_cooling" if waited_out(item) else "let_go_during_cooling"
+    return "still_cooling" if is_cooling(item.cooling_until, today) else "still_wanted"
+
+
+@dataclass(frozen=True)
+class MonthPoint:
+    month: date
+    #: Not spent in this month alone, and everything up to and including it.
+    amount: Decimal
+    cumulative: Decimal
+
+
+@dataclass(frozen=True)
+class LetGoRow:
+    item_id: UUID
+    name: str
+    price: Decimal
+    let_go_on: date | None
+    reason: str | None
+    owner_user_id: UUID | None
+
+
+@dataclass(frozen=True)
+class WhoseRow:
+    owner_user_id: UUID | None
+    total: Decimal
+    count: int
+
+
+@dataclass(frozen=True)
+class Series:
+    cumulative: list[MonthPoint]
+    let_go: list[LetGoRow]
+    by_whose: list[WhoseRow]
+    #: Every outcome, zeros included, in `OUTCOMES` order.
+    outcomes: list[tuple[Outcome, int]] = field(default_factory=list)
+
+
+def report_series(items: Sequence[FigureInput], window: Range, today: date) -> Series:
+    """The Wishlist report's series, for the reader's `today`.
+
+    - cumulative not spent, a point per month across the window (for "all",
+      from the first month anything was let go);
+    - the let-go list with reasons, newest first;
+    - not spent by whose, largest first;
+    - how each one ended: the ended items in the window, plus every item
+      still wanted (which has not ended, so belongs to no window).
+    """
+    start = range_start(window, today)
+    ended = _ended_in(items, window, today)
+    let_go = [i for i in ended if i.status == "let_go"]
+
+    dated = [(i.let_go_on, i.price) for i in let_go if i.let_go_on is not None]
+    first = start if start is not None else min((d for d, _ in dated), default=None)
+    cumulative: list[MonthPoint] = []
+    if first is not None:
+        per_month: dict[date, Decimal] = {}
+        for day, price in dated:
+            key = month_start(day)
+            per_month[key] = per_month.get(key, ZERO) + price
+        running = ZERO
+        for month in month_starts(first, today):
+            amount = quantize_cents(per_month.get(month, ZERO))
+            running += amount
+            cumulative.append(MonthPoint(month, amount, running))
+
+    rows = sorted(
+        (
+            LetGoRow(
+                i.id, i.name, quantize_cents(i.price), i.let_go_on, i.let_go_reason, i.owner_user_id
+            )
+            for i in let_go
+        ),
+        key=lambda r: (r.let_go_on or date.min, r.name),
+        reverse=True,
+    )
+
+    whose: dict[UUID | None, list[Decimal]] = {}
+    for i in let_go:
+        whose.setdefault(i.owner_user_id, []).append(i.price)
+    by_whose = sorted(
+        (WhoseRow(owner, quantize_cents(sum(p, ZERO)), len(p)) for owner, p in whose.items()),
+        key=lambda r: (-r.total, str(r.owner_user_id)),
+    )
+
+    counted = ended + [i for i in items if i.status == "wanted"]
+    tally = Counter(outcome_of(i, today) for i in counted)
+    return Series(
+        cumulative=cumulative,
+        let_go=rows,
+        by_whose=by_whose,
+        outcomes=[(o, tally.get(o, 0)) for o in OUTCOMES],
     )

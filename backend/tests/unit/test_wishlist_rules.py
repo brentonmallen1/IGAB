@@ -1,0 +1,461 @@
+"""The wishlist's pure rules (`guide.wishlist`), one edge at a time."""
+
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
+from uuid import UUID, uuid4
+
+import pytest
+
+from igab.guide.wishlist import (
+    DotInput,
+    FigureInput,
+    ShareInput,
+    SimilarInput,
+    check_bought_on,
+    cooling_days_arg,
+    cooling_state,
+    cooling_until_for,
+    dot_visible_to,
+    is_cooling,
+    mark_reached,
+    outcome_of,
+    priority_share,
+    put_back_cooling,
+    range_start,
+    report_series,
+    similar_items,
+    wishlist_figures,
+)
+
+D = Decimal
+TODAY = date(2026, 9, 15)
+JANE = UUID("11111111-1111-1111-1111-111111111111")
+SAM = UUID("22222222-2222-2222-2222-222222222222")
+HOBBIES = uuid4()
+
+
+# ── cool-off ─────────────────────────────────────────────────────────────────
+
+
+class TestCoolingOff:
+    def test_it_is_over_on_its_end_date(self):
+        assert is_cooling(TODAY + timedelta(days=1), TODAY)
+        assert not is_cooling(TODAY, TODAY)
+        assert not is_cooling(None, TODAY)
+
+    def test_the_served_state(self):
+        running = cooling_state(TODAY + timedelta(days=3), TODAY)
+        assert (running.days_left, running.days_past) == (3, None)
+        ended_today = cooling_state(TODAY, TODAY)
+        assert (ended_today.days_left, ended_today.days_past) == (0, 0)
+        ended = cooling_state(TODAY - timedelta(days=4), TODAY)
+        assert (ended.days_left, ended.days_past) == (0, 4)
+        none = cooling_state(None, TODAY)
+        assert (none.until, none.days_left, none.days_past) == (None, 0, None)
+
+    def test_days_count_from_the_day_it_was_added(self):
+        assert cooling_until_for(date(2026, 9, 1), 14) == date(2026, 9, 15)
+        assert cooling_until_for(date(2026, 9, 1), 0) == date(2026, 9, 1)
+
+    @pytest.mark.parametrize("bad", ["1.5", -1, 366, "soon", True, float("inf")])
+    def test_a_length_nobody_could_have_meant_is_refused(self, bad):
+        with pytest.raises(ValueError):
+            cooling_days_arg(bad)
+
+    def test_blank_is_the_usual(self):
+        assert cooling_days_arg(None) is None
+        assert cooling_days_arg("") is None
+        assert cooling_days_arg("0") == 0
+
+
+class TestPutBack:
+    def test_a_fresh_cool_off_of_its_original_length(self):
+        added = date(2026, 8, 1)
+        assert put_back_cooling(added, added + timedelta(days=30), TODAY) == TODAY + timedelta(
+            days=30
+        )
+
+    def test_a_zero_day_cool_off_puts_back_as_zero(self):
+        """Ending today, so not cooling: put back is not a punishment."""
+        added = date(2026, 8, 1)
+        until = put_back_cooling(added, added, TODAY)
+        assert until == TODAY
+        assert not is_cooling(until, TODAY)
+
+    def test_an_item_that_never_had_one_gets_none(self):
+        assert put_back_cooling(date(2026, 8, 1), None, TODAY) is None
+
+    def test_a_cool_off_ending_before_it_was_added_is_zero_not_negative(self):
+        assert put_back_cooling(date(2026, 8, 10), date(2026, 8, 1), TODAY) == TODAY
+
+
+class TestBoughtOn:
+    def test_today_yesterday_and_the_day_it_was_added_are_fine(self):
+        added = date(2026, 9, 1)
+        for on in (TODAY, TODAY - timedelta(days=1), added):
+            check_bought_on(on, added, TODAY)
+
+    def test_another_day_before_it_was_added_is_refused(self):
+        with pytest.raises(ValueError, match="added on 2026-09-01"):
+            check_bought_on(date(2026, 8, 31), date(2026, 9, 1), TODAY)
+
+    def test_a_day_that_has_not_come_is_refused(self):
+        with pytest.raises(ValueError, match="not come"):
+            check_bought_on(TODAY + timedelta(days=1), date(2026, 9, 1), TODAY)
+
+
+# ── priorities sharing an envelope ───────────────────────────────────────────
+
+
+def _share(
+    name,
+    *,
+    owner=JANE,
+    priority=False,
+    price="100",
+    category=HOBBIES,
+    status="wanted",
+    added=date(2026, 9, 1),
+):
+    return ShareInput(
+        id=uuid4(),
+        name=name,
+        status=status,
+        is_priority=priority,
+        category_id=category,
+        price=D(price),
+        owner_user_id=owner,
+        added_on=added,
+    )
+
+
+class TestPriorityShare:
+    def test_what_buying_this_first_would_leave(self):
+        pin = _share("Trailhead Outfitters tent", priority=True)
+        item = _share("Camp stove", price="119")
+        share = priority_share(item, [pin, item], D("420"))
+        assert share is not None
+        assert (share.item_id, share.available, share.left_after) == (
+            pin.id,
+            D("420.00"),
+            D("301.00"),
+        )
+
+    def test_one_cent_short_is_negative_not_zero(self):
+        pin = _share("Tent", priority=True)
+        item = _share("Stove", price="420.01")
+        share = priority_share(item, [pin, item], D("420"))
+        assert share is not None and share.left_after == D("-0.01")
+
+    def test_the_owners_own_priority_beats_the_households(self):
+        household = _share("Household tent", owner=None, priority=True, added=date(2026, 1, 1))
+        mine = _share("My tent", owner=JANE, priority=True, added=date(2026, 9, 1))
+        item = _share("Stove", owner=JANE)
+        share = priority_share(item, [household, mine, item], D("500"))
+        assert share is not None and share.item_id == mine.id
+
+    def test_the_households_beats_another_members(self):
+        sams = _share("Sam's tent", owner=SAM, priority=True, added=date(2026, 1, 1))
+        household = _share("Household tent", owner=None, priority=True, added=date(2026, 9, 1))
+        item = _share("Stove", owner=JANE)
+        share = priority_share(item, [sams, household, item], D("500"))
+        assert share is not None and share.item_id == household.id
+
+    def test_a_household_item_reads_the_households_priority_before_a_members(self):
+        jane = _share("Jane's tent", owner=JANE, priority=True, added=date(2026, 1, 1))
+        household = _share("Household tent", owner=None, priority=True, added=date(2026, 9, 1))
+        item = _share("Stove", owner=None)
+        share = priority_share(item, [jane, household, item], D("500"))
+        assert share is not None and share.item_id == household.id
+
+    def test_nothing_when_it_is_the_priority_or_shares_no_envelope(self):
+        pin = _share("Tent", priority=True)
+        assert priority_share(pin, [pin], D("500")) is None
+        elsewhere = _share("Stove", category=uuid4())
+        assert priority_share(elsewhere, [pin, elsewhere], D("500")) is None
+        no_envelope = _share("Stove", category=None)
+        assert priority_share(no_envelope, [pin, no_envelope], D("500")) is None
+
+    def test_nothing_without_a_balance_to_read(self):
+        pin = _share("Tent", priority=True)
+        item = _share("Stove")
+        assert priority_share(item, [pin, item], None) is None
+
+    def test_an_ended_priority_or_item_shares_nothing(self):
+        bought_pin = _share("Tent", priority=True, status="bought")
+        item = _share("Stove")
+        assert priority_share(item, [bought_pin, item], D("500")) is None
+        pin = _share("Tent", priority=True)
+        let_go = _share("Stove", status="let_go")
+        assert priority_share(let_go, [pin, let_go], D("500")) is None
+
+
+# ── price marks and the dot ──────────────────────────────────────────────────
+
+
+class TestMarkReached:
+    def test_at_exactly_the_value_is_reached(self):
+        assert mark_reached(
+            kind="at_or_under", value=D("80"), mark_from=None, price=D("80"), available=D("80")
+        )
+
+    def test_a_cent_over_the_value_is_not(self):
+        assert not mark_reached(
+            kind="at_or_under", value=D("80"), mark_from=None, price=D("80.01"), available=D("100")
+        )
+
+    def test_the_envelope_one_cent_short_is_not_reached(self):
+        assert not mark_reached(
+            kind="at_or_under", value=D("80"), mark_from=None, price=D("75"), available=D("74.99")
+        )
+
+    def test_a_percentage_drop_from_the_price_when_it_was_set(self):
+        # 20% off 100 is 80: exactly there counts, a cent above does not.
+        args = {"kind": "drop_pct", "value": D("20"), "mark_from": D("100"), "available": D("500")}
+        assert mark_reached(price=D("80"), **args)
+        assert not mark_reached(price=D("80.01"), **args)
+
+    def test_no_envelope_no_mark(self):
+        assert not mark_reached(
+            kind="at_or_under", value=D("80"), mark_from=None, price=D("10"), available=None
+        )
+
+    def test_no_reading_no_mark(self):
+        assert not mark_reached(
+            kind="at_or_under", value=D("80"), mark_from=None, price=None, available=D("100")
+        )
+
+    def test_none_or_a_drop_with_nothing_to_drop_from(self):
+        assert not mark_reached(
+            kind="none", value=D("80"), mark_from=None, price=D("1"), available=D("100")
+        )
+        assert not mark_reached(
+            kind="drop_pct", value=D("20"), mark_from=None, price=D("1"), available=D("100")
+        )
+
+
+AT = datetime(2026, 9, 14, 12, tzinfo=UTC)
+
+
+def _dot(owner, *, reached=True, noticed=None, status="wanted"):
+    return DotInput(
+        status=status, owner_user_id=owner, reached=reached, reached_at=AT, mark_noticed_at=noticed
+    )
+
+
+class TestTheDot:
+    def test_the_owner_sees_it_and_nobody_else(self):
+        assert dot_visible_to(JANE, [_dot(JANE)])
+        assert not dot_visible_to(SAM, [_dot(JANE)])
+
+    def test_a_household_item_is_every_members(self):
+        assert dot_visible_to(JANE, [_dot(None)])
+        assert dot_visible_to(SAM, [_dot(None)])
+
+    def test_opening_it_clears_the_dot_until_a_later_reading(self):
+        assert not dot_visible_to(JANE, [_dot(JANE, noticed=AT + timedelta(minutes=1))])
+        assert dot_visible_to(JANE, [_dot(JANE, noticed=AT - timedelta(days=1))])
+
+    def test_unreached_or_ended_items_never_show_it(self):
+        assert not dot_visible_to(JANE, [_dot(JANE, reached=False)])
+        assert not dot_visible_to(JANE, [_dot(JANE, status="bought")])
+
+
+# ── similar items ────────────────────────────────────────────────────────────
+
+
+def _similar(name, *, vendor=None, link=None, status="wanted"):
+    return SimilarInput(id=uuid4(), name=name, vendor=vendor, link_key=link, status=status)
+
+
+class TestSimilarItems:
+    def test_the_same_link_whatever_the_name(self):
+        other = _similar("Something else entirely", link="trailhead.example/tent-2p")
+        found = similar_items(
+            name="Tent", vendor=None, link_key="trailhead.example/tent-2p", items=[other]
+        )
+        assert [(m.id, m.reason) for m in found] == [(other.id, "link")]
+
+    def test_a_close_name(self):
+        other = _similar("Trailhead two-person tent")
+        found = similar_items(
+            name="Trailhead two person tent", vendor=None, link_key=None, items=[other]
+        )
+        assert [m.reason for m in found] == ["name"]
+
+    def test_unrelated_names_are_not_offered(self):
+        found = similar_items(
+            name="Camp stove", vendor=None, link_key=None, items=[_similar("Bytewise headphones")]
+        )
+        assert found == []
+
+    def test_ended_items_and_the_one_being_edited_are_left_out(self):
+        bought = _similar("Tent", status="bought")
+        itself = _similar("Tent")
+        found = similar_items(
+            name="Tent", vendor=None, link_key=None, items=[bought, itself], exclude=itself.id
+        )
+        assert found == []
+
+    def test_link_matches_come_first(self):
+        by_name = _similar("Tent")
+        by_link = _similar("Shelter", link="x.example/a")
+        found = similar_items(
+            name="Tent", vendor=None, link_key="x.example/a", items=[by_name, by_link]
+        )
+        assert [m.id for m in found] == [by_link.id, by_name.id]
+
+
+# ── figures and the report ───────────────────────────────────────────────────
+
+
+def _fig(
+    name,
+    status,
+    *,
+    price="100",
+    paid=None,
+    owner=JANE,
+    added=date(2026, 6, 1),
+    cooling=date(2026, 7, 1),
+    bought=None,
+    let_go=None,
+    reason=None,
+):
+    return FigureInput(
+        id=uuid4(),
+        name=name,
+        status=status,
+        price=D(price),
+        paid=None if paid is None else D(paid),
+        owner_user_id=owner,
+        added_on=added,
+        cooling_until=cooling,
+        bought_on=bought,
+        let_go_on=let_go,
+        let_go_reason=reason,
+    )
+
+
+class TestRange:
+    def test_year_is_the_last_twelve_months_ending_today(self):
+        assert range_start("year", TODAY) == date(2025, 9, 16)
+
+    def test_all_has_no_start(self):
+        assert range_start("all", TODAY) is None
+
+
+class TestFigures:
+    def test_bought_after_the_cool_off_out_of_all_bought(self):
+        items = [
+            _fig("Waited", "bought", bought=date(2026, 7, 1)),  # on the end date: waited
+            _fig("Rushed", "bought", bought=date(2026, 6, 20)),
+            _fig("Still", "wanted"),
+        ]
+        f = wishlist_figures(items, "year", TODAY)
+        assert (f.bought_after_cooling, f.bought_count) == (1, 2)
+
+    def test_days_to_buy(self):
+        items = [
+            _fig("Ten", "bought", added=date(2026, 6, 1), bought=date(2026, 6, 11)),
+            _fig("Thirty", "bought", added=date(2026, 6, 1), bought=date(2026, 7, 1)),
+            _fig("Same day", "bought", added=date(2026, 6, 1), bought=date(2026, 6, 1)),
+        ]
+        f = wishlist_figures(items, "year", TODAY)
+        assert f.shortest is not None and (f.shortest.name, f.shortest.days) == ("Same day", 0)
+        assert f.longest is not None and (f.longest.name, f.longest.days) == ("Thirty", 30)
+        assert f.average_days == 13
+
+    def test_nothing_bought_has_no_days_not_zero_days(self):
+        f = wishlist_figures([_fig("Still", "wanted")], "year", TODAY)
+        assert (f.shortest, f.average_days, f.longest, f.bought_count) == (None, None, None, 0)
+
+    def test_let_go_is_what_it_would_have_cost(self):
+        items = [
+            _fig("Kayak", "let_go", price="600", let_go=date(2026, 8, 1)),
+            _fig("Drone", "let_go", price="399.99", let_go=date(2026, 6, 15)),  # during
+        ]
+        f = wishlist_figures(items, "year", TODAY)
+        assert (f.not_spent_total, f.let_go_count, f.let_go_during_cooling) == (
+            D("999.99"),
+            2,
+            1,
+        )
+
+    def test_paid_left_blank_still_counts_as_bought(self):
+        """`paid` is what was said, never a guess: blank is not zero and not
+        the price, and the item is bought all the same."""
+        item = _fig("Lamp", "bought", bought=date(2026, 7, 2), paid=None)
+        assert wishlist_figures([item], "year", TODAY).bought_count == 1
+        assert item.paid is None
+
+    def test_an_ending_outside_the_window_is_left_out_of_year_but_not_all(self):
+        old = _fig("Old", "let_go", added=date(2024, 1, 1), cooling=None, let_go=date(2025, 9, 15))
+        assert wishlist_figures([old], "year", TODAY).let_go_count == 0
+        assert wishlist_figures([old], "all", TODAY).let_go_count == 1
+
+    def test_an_ending_after_the_readers_today_has_not_happened_yet(self):
+        later = _fig("Later", "let_go", let_go=TODAY + timedelta(days=1))
+        assert wishlist_figures([later], "all", TODAY).let_go_count == 0
+
+    def test_zero_price_let_go_counts_and_adds_nothing(self):
+        f = wishlist_figures(
+            [_fig("Free", "let_go", price="0", let_go=date(2026, 8, 1))], "year", TODAY
+        )
+        assert (f.let_go_count, f.not_spent_total) == (1, D("0"))
+
+
+class TestReportSeries:
+    def test_cumulative_runs_a_point_per_month(self):
+        items = [
+            _fig("A", "let_go", price="100", let_go=date(2026, 7, 3)),
+            _fig("B", "let_go", price="50", let_go=date(2026, 9, 1)),
+        ]
+        series = report_series(items, "all", TODAY)
+        assert [(p.month, p.amount, p.cumulative) for p in series.cumulative] == [
+            (date(2026, 7, 1), D("100.00"), D("100.00")),
+            (date(2026, 8, 1), D("0.00"), D("100.00")),
+            (date(2026, 9, 1), D("50.00"), D("150.00")),
+        ]
+
+    def test_all_with_nothing_let_go_has_no_points(self):
+        assert report_series([_fig("A", "wanted")], "all", TODAY).cumulative == []
+
+    def test_let_go_newest_first_with_reasons_and_by_whose(self):
+        items = [
+            _fig("A", "let_go", price="100", let_go=date(2026, 7, 3), reason="Had one"),
+            _fig("B", "let_go", price="300", let_go=date(2026, 9, 1), owner=SAM),
+            _fig("C", "let_go", price="50", let_go=date(2026, 8, 1), owner=None),
+        ]
+        series = report_series(items, "year", TODAY)
+        assert [(r.name, r.reason) for r in series.let_go] == [
+            ("B", None),
+            ("C", None),
+            ("A", "Had one"),
+        ]
+        assert [(w.owner_user_id, w.total, w.count) for w in series.by_whose] == [
+            (SAM, D("300.00"), 1),
+            (JANE, D("100.00"), 1),
+            (None, D("50.00"), 1),
+        ]
+
+    def test_every_outcome_is_counted_zeros_included(self):
+        items = [
+            _fig("Waited", "bought", bought=date(2026, 7, 1)),
+            _fig("Rushed", "let_go", let_go=date(2026, 6, 2)),
+            _fig("Cooling", "wanted", cooling=TODAY + timedelta(days=1)),
+            _fig("Ready", "wanted", cooling=TODAY),
+        ]
+        assert dict(report_series(items, "year", TODAY).outcomes) == {
+            "bought_after_cooling": 1,
+            "bought_during_cooling": 0,
+            "let_go_after_cooling": 0,
+            "let_go_during_cooling": 1,
+            "still_cooling": 1,
+            "still_wanted": 1,
+        }
+
+    def test_an_item_with_no_cool_off_counts_as_having_waited(self):
+        assert outcome_of(_fig("X", "bought", cooling=None, bought=TODAY), TODAY) == (
+            "bought_after_cooling"
+        )
