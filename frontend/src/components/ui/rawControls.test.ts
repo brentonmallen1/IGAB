@@ -18,12 +18,31 @@ import { describe, expect, it } from 'vitest'
  *       UPDATE_RAW_CONTROLS=1 npx vitest run src/components/ui/rawControls
  *     which only ever writes counts DOWN.
  *
- * Exempt: inputs no primitive replaces (file, hidden, range, color), and
- * components/ui itself, where the raw elements are supposed to be.
+ * Exempt: inputs no primitive replaces (file, hidden, range, color),
+ * components/ui itself, where the raw elements are supposed to be, and a
+ * control marked `data-raw-control="<reason>"` with a reason from
+ * RAW_CONTROL_REASONS. The mark is how "left raw on purpose" is said in the
+ * code rather than in a doc, so the count is only what is left to migrate
+ * and can reach zero. An unknown reason fails.
  */
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '../..')
 const BASELINE_FILE = join(dirname(fileURLToPath(import.meta.url)), 'rawControls.baseline.json')
 const EXEMPT_INPUT_TYPES = /\btype=["'](file|hidden|range|color)["']/
+
+/**
+ * Why a control may stay raw. Closed on purpose: a new kind of exception is
+ * a design decision, made here and in docs/design-system.md, not in passing.
+ */
+export const RAW_CONTROL_REASONS = {
+  option: 'an option in a list, menu or picker (a Combobox row, a menu item)',
+  row: 'a row, tile or name that opens what it shows; the content, not a control beside it',
+  mark: 'a mark inside a dense grid row, smaller than a control (status glyph, cleared circle)',
+  sort: 'a sortable column header',
+  chart: 'a part of a chart or graph: a legend entry, a bar, a map node',
+  'in-place': 'text edited where it sits (an inline rename, the chat composer)',
+  'field-look': 'a button drawn as a field that opens a picker (PickerField, the app bar search)',
+} as const
+const REASON = /\bdata-raw-control=["']([^"']*)["']/
 
 function tsxFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -47,14 +66,23 @@ function openingTag(src: string, start: number): string {
   return src.slice(start)
 }
 
-/** Raw controls in one file's source. Exported for its own test. */
-export function countRawControls(src: string): number {
-  let n = 0
+/** Raw controls in one file's source, and the marked exceptions by reason.
+ *  Exported for its own test. */
+export function scanRawControls(src: string): { count: number; marked: string[] } {
+  let count = 0
+  const marked: string[] = []
   for (const m of src.matchAll(/<(button|input|select|textarea)\b/g)) {
-    if (m[1] === 'input' && EXEMPT_INPUT_TYPES.test(openingTag(src, m.index))) continue
-    n++
+    const tag = openingTag(src, m.index)
+    if (m[1] === 'input' && EXEMPT_INPUT_TYPES.test(tag)) continue
+    const reason = REASON.exec(tag)?.[1]
+    if (reason !== undefined) marked.push(reason)
+    else count++
   }
-  return n
+  return { count, marked }
+}
+
+export function countRawControls(src: string): number {
+  return scanRawControls(src).count
 }
 
 function currentCounts(): Record<string, number> {
@@ -82,6 +110,28 @@ describe('countRawControls', () => {
       <textarea />
       <Button>not raw</Button>`
     expect(countRawControls(src)).toBe(4)
+  })
+
+  it('skips a control marked with its reason, and reports the reason', () => {
+    const src = `
+      <button data-raw-control="option" onClick={pick}>Groceries</button>
+      <button
+        className="cell"
+        data-raw-control="mark"
+      />
+      <button>counted</button>`
+    expect(scanRawControls(src)).toEqual({ count: 1, marked: ['option', 'mark'] })
+  })
+})
+
+describe('marked raw controls', () => {
+  it('every mark gives a reason from RAW_CONTROL_REASONS', () => {
+    const unknown = tsxFiles(SRC).flatMap((file) =>
+      scanRawControls(readFileSync(file, 'utf8'))
+        .marked.filter((r) => !(r in RAW_CONTROL_REASONS))
+        .map((r) => `${relative(SRC, file)}: data-raw-control="${r}"`)
+    )
+    expect(unknown, `Known reasons: ${Object.keys(RAW_CONTROL_REASONS).join(', ')}`).toEqual([])
   })
 })
 

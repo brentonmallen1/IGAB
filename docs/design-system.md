@@ -391,6 +391,24 @@ zero. When a migration lowers a count, write the new baseline with
 `UPDATE_RAW_CONTROLS=1 npx vitest run src/components/ui/rawControls`; until
 then the test fails, so freed slack can't be spent again.
 
+A control that stays raw on purpose says why in the code:
+`data-raw-control="<reason>"` on its tag, the reason from a closed list in
+`rawControls.test.ts`. The counter skips it, so the count is only what is
+left to migrate. The reasons:
+
+| Reason | For |
+|---|---|
+| `option` | an option in a list, menu or picker (a Combobox row, a menu item) |
+| `row` | a row, tile or name that opens what it shows: the content, not a control beside it |
+| `mark` | a mark inside a dense grid row, smaller than a control (a status glyph, the cleared circle) |
+| `sort` | a sortable column header |
+| `chart` | a part of a chart or graph: a legend entry, a bar, a map node |
+| `in-place` | text edited where it sits (an inline rename, the chat composer) |
+| `field-look` | a button drawn as a field that opens a picker (PickerField, the app bar search) |
+
+A new kind of exception is a design decision: it is added to that list and
+this table, not marked in passing.
+
 Tailwind scans only `components/ui` and the folders listed in `tailwind.css`.
 A page joins that list in the PR that migrates it, so an old class such as
 `.hidden` can never pick up a utility by accident.
