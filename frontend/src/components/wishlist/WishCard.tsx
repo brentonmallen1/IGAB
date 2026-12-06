@@ -34,12 +34,17 @@ export function WishCard({ wish, ownerName, current, money }: Props) {
       aria-current={current || undefined}
       className="relative flex w-full min-w-0 flex-col overflow-hidden"
     >
-      <WishPicture wish={wish} size="card" />
-      {wish.is_priority && (
-        <Badge tone="accent" icon={<Flag aria-hidden />} className="absolute top-sm left-sm">
-          Priority
-        </Badge>
-      )}
+      <WishPicture
+        wish={wish}
+        size="card"
+        badge={
+          wish.is_priority && (
+            <Badge tone="accent" solid icon={<Flag aria-hidden />}>
+              Priority
+            </Badge>
+          )
+        }
+      />
       <div className="flex min-w-0 flex-1 flex-col gap-2xs px-md pt-sm pb-md">
         <div className="flex min-w-0 justify-between gap-sm text-xs text-fg-muted">
           <span className="truncate">{wish.vendor ?? 'No vendor'}</span>

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { ImageIcon } from 'lucide-react'
 import { cn } from './cn'
 
@@ -14,6 +15,13 @@ export interface MediaSlotProps {
   src?: string | null
   /** Required with `src`; the placeholder is decoration and says nothing. */
   alt?: string
+  /**
+   * A label pinned in the top corner of the picture (a card's "Priority"):
+   * a `<Badge solid>`, whose filled ground reads on any photo. A wash
+   * badge laid over a picture took its colour from the photo and all but
+   * vanished on a light one.
+   */
+  badge?: ReactNode
   /** Placement only. */
   className?: string
 }
@@ -45,12 +53,12 @@ const ICON = {
  * The old wishlist tinted each placeholder with a hue of its own, which was
  * decoration: colour here marks state, and a missing photo is not one.
  */
-export function MediaSlot({ size, src, alt, className }: MediaSlotProps) {
+export function MediaSlot({ size, src, alt, badge, className }: MediaSlotProps) {
   return (
     <div
       data-slot="media"
       className={cn(
-        'flex shrink-0 items-center justify-center overflow-hidden bg-sunken text-fg-muted',
+        'relative flex shrink-0 items-center justify-center overflow-hidden bg-sunken text-fg-muted',
         SIZE[size],
         className
       )}
@@ -67,6 +75,7 @@ export function MediaSlot({ size, src, alt, className }: MediaSlotProps) {
       ) : (
         <ImageIcon aria-hidden className={ICON[size]} strokeWidth={1.5} />
       )}
+      {badge && <div className="absolute inset-x-sm top-sm flex">{badge}</div>}
     </div>
   )
 }

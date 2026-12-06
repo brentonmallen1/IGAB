@@ -1,6 +1,15 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { MediaSlot, Meter, Table, TableCell, TableGroupRow, TableHeaderCell, TableRow } from '.'
+import {
+  Badge,
+  MediaSlot,
+  Meter,
+  Table,
+  TableCell,
+  TableGroupRow,
+  TableHeaderCell,
+  TableRow,
+} from '.'
 
 /** What the display primitives promise beyond their look. */
 
@@ -34,6 +43,26 @@ describe('MediaSlot', () => {
     render(<MediaSlot size="thumb" src="data:image/png;base64,AA==" alt="Ultralight tent" />)
     const img = screen.getByRole('img', { name: 'Ultralight tent' })
     expect(img).toHaveAttribute('referrerpolicy', 'no-referrer')
+  })
+
+  it('pins a badge to the picture’s corner, on its own solid ground', () => {
+    render(
+      <MediaSlot
+        size="card"
+        src="data:image/png;base64,AA=="
+        alt="Ultralight tent"
+        badge={
+          <Badge tone="accent" solid>
+            Priority
+          </Badge>
+        }
+      />
+    )
+    const badge = screen.getByText('Priority').parentElement!
+    // Filled, never the 12% wash a light photo swallowed.
+    expect(badge).toHaveClass('bg-accent', 'text-fg-inverse')
+    expect(badge).not.toHaveClass('bg-accent/12')
+    expect(badge.parentElement).toHaveClass('absolute', 'top-sm')
   })
 
   it('the dialog picture is a square of its own size', () => {

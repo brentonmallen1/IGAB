@@ -22,19 +22,58 @@ export const Cards: Story = {
           edge={marked ? 'accent' : undefined}
           className="flex flex-col overflow-hidden"
         >
-          <MediaSlot size="card" />
+          <MediaSlot
+            size="card"
+            badge={
+              marked && (
+                <Badge tone="accent" solid>
+                  Priority
+                </Badge>
+              )
+            }
+          />
           <div className="flex flex-col gap-2xs px-md pt-sm pb-md">
             <span className="text-xs text-fg-muted">Trailhead Outfitters</span>
             <span className="text-base font-semibold text-fg">Ultralight tent</span>
-            {marked && (
-              <Badge tone="accent" className="w-fit">
-                Priority
-              </Badge>
-            )}
             <Meter className="mt-xs" value={0.6} label="Cool-off" valueText="12 days left" />
             <span className="text-xs text-fg-secondary">Cooling off · 12 days left</span>
           </div>
         </Surface>
+      ))}
+    </div>
+  ),
+}
+
+/** A light photo and a dark one, each with a solid badge pinned to its
+ *  corner: the label keeps its own ground, so it reads on either. A wash
+ *  badge took its colour from the picture and vanished on the light one. */
+const PHOTO_LIGHT =
+  'data:image/svg+xml;utf8,' +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="500" height="200"><rect width="500" height="200" fill="white"/><rect x="40" y="40" width="420" height="120" rx="12" fill="linen"/></svg>'
+  )
+const PHOTO_DARK =
+  'data:image/svg+xml;utf8,' +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="500" height="200"><rect width="500" height="200" fill="black"/><circle cx="250" cy="100" r="70" fill="dimgray"/></svg>'
+  )
+
+export const BadgesOnPictures: Story = {
+  render: () => (
+    <div className="grid max-w-[720px] grid-cols-2 gap-md">
+      {[PHOTO_LIGHT, PHOTO_DARK].map((src) => (
+        <div key={src} className="overflow-hidden rounded-md border border-edge">
+          <MediaSlot
+            size="card"
+            src={src}
+            alt="A product photo"
+            badge={
+              <Badge tone="accent" solid>
+                Priority
+              </Badge>
+            }
+          />
+        </div>
       ))}
     </div>
   ),
