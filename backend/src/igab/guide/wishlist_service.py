@@ -860,8 +860,9 @@ def _apply_words(item: WishlistItem, data: dict[str, Any]) -> None:
     if data.get("cooling_days") is not None:
         # The schema refuses it beside `cooling_until`, so this never
         # overwrites a date sent in the same request.
-        item.cooling_days = max(0, int(data["cooling_days"]))
-        item.cooling_until = cooling_until_for(added, item.cooling_days)
+        days = max(0, int(data["cooling_days"]))
+        item.cooling_days = days
+        item.cooling_until = cooling_until_for(added, days)
     mark_before = (item.mark_kind, item.mark_value)
     for key in ("check_cadence", "mark_kind"):
         if data.get(key) is not None:
