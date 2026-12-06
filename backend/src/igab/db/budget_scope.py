@@ -133,6 +133,9 @@ UNTRACKED_UUIDS: Mapping[tuple[str, str], str] = MappingProxyType(
         "a change. Outside the budget graph; see ai_messages.user_id.",
         ("ai_actions", "decided_by"): "The account that confirmed or cancelled "
         "it. Outside the budget graph; see ai_messages.user_id.",
+        ("wishlist_mark_seen", "user_id"): "The account that opened a wishlist "
+        "item, which clears only their menu dot. Outside the budget graph; see "
+        "ai_messages.user_id.",
         ("ai_memories", "user_id"): "The account a remembered thing came from. "
         "Outside the budget graph; see ai_messages.user_id.",
         ("page_snapshots", "user_id"): "The account that asked for a page to be "

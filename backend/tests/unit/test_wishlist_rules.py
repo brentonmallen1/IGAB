@@ -395,7 +395,7 @@ class TestTheSchedule:
 
 def _dot(owner, *, reached=True, noticed=None, status="wanted"):
     return DotInput(
-        status=status, owner_user_id=owner, reached=reached, reached_at=AT, mark_noticed_at=noticed
+        status=status, owner_user_id=owner, reached=reached, reached_at=AT, seen_at=noticed
     )
 
 

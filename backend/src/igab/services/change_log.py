@@ -185,10 +185,9 @@ SNAPSHOT_FIELDS: dict[str, tuple[str, ...]] = {
     ),
     "category_group": ("name", "sort_order", "is_archived", "is_system"),
     "assignment": ("category_id", "month", "assigned"),
-    # The person's fields. Left out on purpose: `mark_noticed_at` (a read
-    # receipt — ⌘Z after opening an item must not un-open it),
-    # `next_check_on` and `last_check_error` (the price check's own
-    # bookkeeping, which undo must not roll back as a side effect).
+    # The person's fields. Left out on purpose: `next_check_on` and
+    # `last_check_error` (the price check's own bookkeeping, which undo must
+    # not roll back as a side effect).
     "wishlist_item": (
         "name",
         "vendor",

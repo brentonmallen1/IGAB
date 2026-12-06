@@ -288,7 +288,6 @@ class WishOut(ApiModel):
     mark_kind: MarkKind
     mark_value: Decimal | None
     mark_from: Decimal | None
-    mark_noticed_at: datetime | None
     #: Why the last check — scheduled or Check now — could not read its
     #: page; cleared by the next reading.
     last_check_error: str | None

@@ -152,7 +152,11 @@ class TestWhereAPercentMarkStarts:
 
 
 class TestTheDot:
-    async def test_it_shows_for_the_household_and_clears_when_opened(self, api_client, budget, sam):
+    async def test_a_household_item_lights_it_for_everyone_and_each_clears_their_own(
+        self, api_client, budget, sam
+    ):
+        """Opening a household item clears the opener's dot only: one stamp
+        on the item used to clear Sam's when Jane looked."""
         item = await _marked(api_client, budget)
         assert await _dot(api_client, budget) is False
         await _seen(api_client, budget, item, "275")
@@ -164,7 +168,16 @@ class TestTheDot:
         assert r.status_code == 204
         assert await _dot(api_client, budget) is False
         with as_user(sam):
+            assert await _dot(api_client, budget) is True, "Sam has not looked yet"
+            await api_client.post(f"{_url(budget)}/{item['id']}/noticed")
             assert await _dot(api_client, budget) is False
+
+    async def test_someone_else_opening_your_item_leaves_your_dot(self, api_client, budget, sam):
+        item = await _marked(api_client, budget, owner=api_client.test_user.id)
+        await _seen(api_client, budget, item, "275")
+        with as_user(sam):
+            await api_client.post(f"{_url(budget)}/{item['id']}/noticed")
+        assert await _dot(api_client, budget) is True
 
     async def test_one_persons_item_lights_it_for_them_alone(self, api_client, budget, sam):
         item = await _marked(api_client, budget, owner=api_client.test_user.id)

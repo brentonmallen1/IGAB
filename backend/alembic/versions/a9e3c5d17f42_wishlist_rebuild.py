@@ -15,7 +15,7 @@ each item keeps pointing at its envelope as the one it would come out of.
 - `status` open | done | dropped → wanted | bought | let_go.
 - New: `vendor`, `paid`, `let_go_reason`, `picture_path`, `check_cadence`
   (off), `next_check_on`, `mark_kind` (none), `mark_value`, `mark_from`,
-  `mark_noticed_at`, `last_check_error`; and `cooling_days`, the cool-off's
+  `last_check_error`; and `cooling_days`, the cool-off's
   stored length, backfilled as `cooling_until` − `added_on` (none without a
   cool-off) so put back can restart it without the length growing.
 - Dropped: `owns_envelope`, `project_id`, `priority`, `last_affirmed_at`,
@@ -29,6 +29,9 @@ Projects become tags (`wishlist_tags`, `wishlist_item_tags`): each live
 project is a tag on its items (projects whose names agree case-insensitively
 share one), its notes are appended to each item's notes, and an item with no
 envelope of its own takes its project's. Then `wishlist_projects` goes.
+
+`wishlist_mark_seen` is new: when each person last opened an item, so the
+menu dot clears for the person who opened it and nobody else.
 
 Also taken out: the `wishlist` key on its category group (the group stays, as
 an ordinary group), the derived `wishlist` category tag and its memberships,
@@ -132,6 +135,17 @@ def upgrade() -> None:
         ),
     )
     op.create_index("ix_wishlist_item_tags_tag_id", "wishlist_item_tags", ["tag_id"])
+    op.create_table(
+        "wishlist_mark_seen",
+        sa.Column(
+            "wish_id",
+            postgresql.UUID(as_uuid=True),
+            sa.ForeignKey("wishlist_items.id", ondelete="CASCADE"),
+            primary_key=True,
+        ),
+        sa.Column("user_id", postgresql.UUID(as_uuid=True), primary_key=True),
+        sa.Column("seen_at", sa.DateTime(timezone=True), nullable=False),
+    )
 
     # ── the item's new shape ──
     op.alter_column("wishlist_items", "cost", new_column_name="price")
@@ -152,10 +166,6 @@ def upgrade() -> None:
     )
     op.add_column("wishlist_items", sa.Column("mark_value", sa.Numeric(19, 4), nullable=True))
     op.add_column("wishlist_items", sa.Column("mark_from", sa.Numeric(19, 4), nullable=True))
-    op.add_column(
-        "wishlist_items",
-        sa.Column("mark_noticed_at", sa.DateTime(timezone=True), nullable=True),
-    )
     op.add_column("wishlist_items", sa.Column("last_check_error", sa.Text(), nullable=True))
     op.add_column("wishlist_items", sa.Column("cooling_days", sa.Integer(), nullable=True))
     # Before put back existed, every cool-off counted from the day the item
@@ -391,7 +401,6 @@ def downgrade() -> None:
         "mark_kind",
         "mark_value",
         "mark_from",
-        "mark_noticed_at",
         "last_check_error",
         "cooling_days",
     ):
@@ -400,6 +409,7 @@ def downgrade() -> None:
     op.alter_column("wishlist_items", "bought_on", new_column_name="done_at")
     op.alter_column("wishlist_items", "price", new_column_name="cost")
 
+    op.drop_table("wishlist_mark_seen")
     op.drop_index("ix_wishlist_item_tags_tag_id", table_name="wishlist_item_tags")
     op.drop_table("wishlist_item_tags")
     op.execute("DROP INDEX uq_wishlist_tag_budget_name_live")

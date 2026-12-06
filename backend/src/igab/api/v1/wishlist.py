@@ -372,9 +372,10 @@ async def set_priority(
 async def noticed(
     budget_id: BudgetAccess, item_id: uuid.UUID, current_user: CurrentUser, service: WishlistDep
 ) -> None:
-    """The item was opened; clears the menu dot for its current reading."""
+    """The item was opened; clears the opener's own menu dot for its
+    current reading, if the item is theirs or the household's."""
     try:
-        await service.noticed(budget_id, item_id)
+        await service.noticed(budget_id, item_id, current_user.id)
     except NotFoundError as e:
         raise _http(e) from e
 
