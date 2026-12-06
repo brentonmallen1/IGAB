@@ -327,14 +327,20 @@ describe('the item, opened', () => {
     expect(onClose).toHaveBeenCalled()
   })
 
-  it('a bought item offers Put it back instead of the ways to end it', () => {
+  it('a let-go item offers Put it back instead of the ways to end it', () => {
     const onPutBack = vi.fn()
-    openItem(makeWish({ ...poles, status: 'bought', bought_on: '2026-12-05', paid: 109 }), {
-      onPutBack,
-    })
+    openItem(makeWish({ ...poles, status: 'let_go', let_go_on: '2026-12-05' }), { onPutBack })
     expect(screen.queryByRole('button', { name: 'I bought it' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Put it back' }))
     expect(onPutBack).toHaveBeenCalled()
+  })
+
+  // The detail offered Put it back on a bought item too, and the server
+  // refused it with a 409: only a let-go item comes back.
+  it('a bought item offers no way back', () => {
+    openItem(makeWish({ ...poles, status: 'bought', bought_on: '2026-12-05', paid: 109 }))
+    expect(screen.queryByRole('button', { name: 'Put it back' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Let it go' })).not.toBeInTheDocument()
   })
 })
 

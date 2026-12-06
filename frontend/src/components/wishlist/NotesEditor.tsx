@@ -47,33 +47,49 @@ export function NotesEditor({
     })
   }
 
+  const toolbar = (
+    <div role="toolbar" aria-label="Formatting" className="flex gap-2xs">
+      {TOOLS.map((t) => (
+        <IconButton
+          key={t.kind}
+          size="sm"
+          variant="ghost"
+          label={t.label}
+          icon={t.icon}
+          // Keep the selection: a button press would otherwise take focus
+          // from the textarea before the click reads where it was.
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => apply(t.kind)}
+        />
+      ))}
+    </div>
+  )
+  const box = (
+    <Textarea
+      ref={ref}
+      rows={5}
+      value={value}
+      maxLength={maxLength}
+      placeholder="Markdown works"
+      autoFocus={autoFocus}
+      onChange={(e) => onChange(e.target.value)}
+    />
+  )
+
+  // The buttons ride on the label's line; where a section heading names the
+  // notes instead, they head the box.
+  if (!hideLabel) {
+    return (
+      <Field label={label} action={toolbar}>
+        {box}
+      </Field>
+    )
+  }
   return (
     <div className="flex flex-col gap-2xs">
-      <div role="toolbar" aria-label="Formatting" className="flex gap-2xs">
-        {TOOLS.map((t) => (
-          <IconButton
-            key={t.kind}
-            size="sm"
-            variant="ghost"
-            label={t.label}
-            icon={t.icon}
-            // Keep the selection: a button press would otherwise take focus
-            // from the textarea before the click reads where it was.
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => apply(t.kind)}
-          />
-        ))}
-      </div>
-      <Field label={label} hideLabel={hideLabel}>
-        <Textarea
-          ref={ref}
-          rows={5}
-          value={value}
-          maxLength={maxLength}
-          placeholder="Markdown works"
-          autoFocus={autoFocus}
-          onChange={(e) => onChange(e.target.value)}
-        />
+      {toolbar}
+      <Field label={label} hideLabel>
+        {box}
       </Field>
     </div>
   )

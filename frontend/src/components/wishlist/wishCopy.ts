@@ -228,7 +228,7 @@ export function priceSeenLine(seen: PriceSeen | null, money: Money, dayMonth: Da
   if (!seen) return 'Not checked yet: this is the price you entered.'
   const day = dayMonth(seenDay(seen))
   const when =
-    seen.source === 'hand' ? `Seen ${day}${seen.note ? ` ${seen.note}` : ''}` : `Checked ${day}`
+    seen.source === 'hand' ? `Seen ${day}${seen.note ? ` · ${seen.note}` : ''}` : `Checked ${day}`
   const trend = trendText(seen, money)
   if (trend) return `${when} · ${trend}`
   return seen.readings > 1 ? `${when} · the same since you added it` : when
@@ -314,6 +314,7 @@ export function letGoOutcome(
 
 /** Beside a tag: "2 wanted · 3 bought", "1 wanted · 1 let go". */
 export function tagCounts(tag: { wanted: number; bought: number; let_go: number }): string {
+  if (!tag.wanted && !tag.bought && !tag.let_go) return 'On no items yet'
   return [
     `${tag.wanted} wanted`,
     tag.bought ? `${tag.bought} bought` : null,

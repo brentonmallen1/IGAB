@@ -89,9 +89,11 @@ describe('Price now', () => {
     expect(priceSeenLine(point({ earlier }), money, dayMonth)).toBe('Checked Dec 2 · was $129')
   })
 
+  // Where is typed freely ("In store", "Trailhead site"), so it stands
+  // apart rather than being read on as part of a sentence.
   it('names a price seen by hand by its own day and where', () => {
-    const hand = point({ source: 'hand', seen_on: '2026-11-28', note: 'in store', readings: 1 })
-    expect(priceSeenLine(hand, money, dayMonth)).toBe('Seen Nov 28 in store')
+    const hand = point({ source: 'hand', seen_on: '2026-11-28', note: 'In store', readings: 1 })
+    expect(priceSeenLine(hand, money, dayMonth)).toBe('Seen Nov 28 · In store')
   })
 })
 
@@ -213,6 +215,8 @@ describe('a tag’s counts', () => {
     expect(tagCounts({ wanted: 2, bought: 3, let_go: 0 })).toBe('2 wanted · 3 bought')
     expect(tagCounts({ wanted: 0, bought: 1, let_go: 1 })).toBe('0 wanted · 1 bought · 1 let go')
     expect(tagCounts({ wanted: 1, bought: 0, let_go: 0 })).toBe('1 wanted')
+    // A tag just made read "0 wanted", as if it counted something.
+    expect(tagCounts({ wanted: 0, bought: 0, let_go: 0 })).toBe('On no items yet')
   })
 })
 

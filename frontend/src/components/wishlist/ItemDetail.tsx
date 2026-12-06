@@ -283,9 +283,13 @@ export function ItemDetail({
               </Button>
             </>
           ) : (
-            <Button variant="primary" onClick={onPutBack}>
-              Put it back
-            </Button>
+            // Only a let-go item comes back (the server refuses a bought
+            // one): a purchase is undone, not put back.
+            wish.status === 'let_go' && (
+              <Button variant="primary" onClick={onPutBack}>
+                Put it back
+              </Button>
+            )
           )}
         </div>
       }
