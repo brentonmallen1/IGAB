@@ -1649,11 +1649,18 @@ class DiscretionaryResponse(ApiModel):
 # ─── Wishlist ────────────────────────────────────────────────────────────────
 
 
+class WishlistLetGoInMonth(ApiModel):
+    name: str
+    price: Decimal
+
+
 class WishlistReportMonth(ApiModel):
     month: date
     #: Not spent in this month alone, and everything up to and including it.
     amount: Decimal
     cumulative: Decimal
+    #: What was let go that month, oldest first: the chart's tooltip.
+    let_go: list[WishlistLetGoInMonth]
 
 
 class WishlistLetGoRow(ApiModel):
@@ -1663,6 +1670,8 @@ class WishlistLetGoRow(ApiModel):
     let_go_on: date | None
     reason: str | None
     owner_user_id: uuid.UUID | None
+    #: Let go once the cool-off was over, or during it.
+    waited_out: bool
 
 
 class WishlistWhoseRow(ApiModel):
@@ -1690,6 +1699,8 @@ class WishlistReportResponse(ApiModel):
 
     range: Literal["year", "all"]
     figures: FiguresOut
+    #: The household's usual cool-off in days (the `cooling_days` setting).
+    cooling_days: int
     #: Cumulative not spent, a point per month across the window.
     cumulative: list[WishlistReportMonth]
     #: Let go in the window, newest first, with the reasons given.

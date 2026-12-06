@@ -25,7 +25,7 @@ interface Props {
  */
 export function WishCard({ wish, ownerName, current, money }: Props) {
   const progress = coolingProgress(wish)
-  const trend = trendText(wish.price_seen, money)
+  const trend = trendText(wish, money)
   return (
     <Surface
       as="article"
@@ -57,7 +57,7 @@ export function WishCard({ wish, ownerName, current, money }: Props) {
           </Link>
         </h3>
         <p className="m-0 flex flex-wrap items-baseline gap-x-sm">
-          <span className="text-base text-fg tabular-nums">{money(wish.price)}</span>
+          <span className="text-base text-fg tabular-nums">{money(wish.price_now)}</span>
           {trend && <span className="text-xs text-fg-muted">{trend}</span>}
           <AtYourMark wish={wish} money={money} className="self-center" />
         </p>

@@ -2093,6 +2093,8 @@ export interface WishlistFigures {
   /** Bought after the cool-off, out of `bought_count`. */
   bought_after_cooling: number
   bought_count: number
+  /** What the things bought cost: what was paid, else the price. */
+  bought_total: number
   shortest: WishDaysToBuy | null
   /** Days from adding to buying. Null with nothing bought: an average of no
    *  days is not zero days. */
@@ -2103,6 +2105,9 @@ export interface WishlistFigures {
   let_go_count: number
   /** Let go while still cooling off. */
   let_go_during_cooling: number
+  /** What is still wanted today, at the price now. The same in every
+   *  window (`guide.wishlist.waiting_now`). */
+  waiting: { count: number; total: number; cooling: number; past_cooling: number }
 }
 
 /** How an item ended, or that it has not (`guide.wishlist.OUTCOMES`). */
@@ -2118,8 +2123,16 @@ export type WishlistOutcome =
 export interface WishlistReport {
   range: WishlistRange
   figures: WishlistFigures
-  /** Not spent per month across the window, and the running total. */
-  cumulative: { month: string; amount: number; cumulative: number }[]
+  /** The household's usual cool-off, in days. */
+  cooling_days: number
+  /** Not spent per month across the window, and the running total, with
+   *  what was let go that month, oldest first. */
+  cumulative: {
+    month: string
+    amount: number
+    cumulative: number
+    let_go: { name: string; price: number }[]
+  }[]
   /** Newest first. */
   let_go: {
     item_id: string
@@ -2128,6 +2141,8 @@ export interface WishlistReport {
     let_go_on: string | null
     reason: string | null
     owner_user_id: string | null
+    /** Let go once the cool-off was over, or during it. */
+    waited_out: boolean
   }[]
   /** Largest first; a null owner is the household. */
   by_whose: { owner_user_id: string | null; total: number; count: number }[]

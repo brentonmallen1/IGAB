@@ -64,17 +64,13 @@ export function coolingProgress(wish: Pick<Wish, 'cooling' | 'cooling_days'>): n
 }
 
 /**
- * Which way the price its page (or someone, by hand) last stated moved:
- * "was $429" when it came down, "up from $649" when it went up; null while
- * it has never changed, and across two currencies, where it is only a change.
- * The trail itself — the latest price and the last different one — is
- * served (`domain/price_seen.py`).
+ * Which way the price moved since it was added: the price now (served,
+ * `price_now`) against the price typed then — "was $429" when it came down,
+ * "up from $649" when it went up; null while they are the same.
  */
-export function trendText(seen: PriceSeen | null, money: Money): string | null {
-  const before = seen?.earlier
-  if (!seen || !before || seen.currency !== before.currency) return null
-  if (seen.price < before.price) return `was ${money(before.price)}`
-  if (seen.price > before.price) return `up from ${money(before.price)}`
+export function trendText(wish: Pick<Wish, 'price' | 'price_now'>, money: Money): string | null {
+  if (wish.price_now < wish.price) return `was ${money(wish.price)}`
+  if (wish.price_now > wish.price) return `up from ${money(wish.price)}`
   return null
 }
 
@@ -96,22 +92,23 @@ export function letGoAfterText(ending: WishEnding | null): string | null {
   return ending.days === 0 ? 'the day it was added' : `after ${days(ending.days)}`
 }
 
+type Waiting = WishlistFigures['waiting']
+
 /** The page's summary: "8 things you want · 5 still cooling off · $2,306
- *  altogether". */
-export function summaryLine(wanted: Wish[], total: number, money: Money): string {
-  if (wanted.length === 0) return 'Nothing on the list right now'
-  const cooling = wanted.filter((w) => w.cooling.days_left > 0).length
+ *  altogether". From the served `waiting` — the figure the report's "Still
+ *  waiting" reads too — at the price now. */
+export function summaryLine(waiting: Waiting, money: Money): string {
+  if (waiting.count === 0) return 'Nothing on the list right now'
   return [
-    `${things(wanted.length)} you want`,
-    `${cooling} still cooling off`,
-    `${money(total)} altogether`,
+    `${things(waiting.count)} you want`,
+    `${waiting.cooling} still cooling off`,
+    `${money(waiting.total)} altogether`,
   ].join(' · ')
 }
 
 /** The phone header's short form: "8 wanted · 5 cooling off". */
-export function phoneSummary(wanted: Wish[]): string {
-  const cooling = wanted.filter((w) => w.cooling.days_left > 0).length
-  return `${wanted.length} wanted · ${cooling} cooling off`
+export function phoneSummary(waiting: Waiting): string {
+  return `${waiting.count} wanted · ${waiting.cooling} cooling off`
 }
 
 /** "2 items · $508", beside a group's heading. */
@@ -218,7 +215,7 @@ export function similarLine(wish: Wish, money: Money): string {
       : cooling.days_left > 0
         ? `cooling off, ${days(cooling.days_left)} left`
         : coolingText(cooling).toLowerCase()
-  return [wish.name, wish.vendor, money(wish.price), wait].filter(Boolean).join(' · ')
+  return [wish.name, wish.vendor, money(wish.price_now), wait].filter(Boolean).join(' · ')
 }
 
 type DayMonth = (iso: string) => string
@@ -229,16 +226,22 @@ export function seenDay(point: Pick<PriceSeen, 'seen_on' | 'seen_at'>): string {
   return point.seen_on ?? toISODate(new Date(point.seen_at))
 }
 
-/** Under "Price now": "Checked Dec 2 · the same since you added it", "Seen
- *  Dec 2 in store · was $129", or that it has not been checked. */
-export function priceSeenLine(seen: PriceSeen | null, money: Money, dayMonth: DayMonth): string {
+/** Under "Price now": "Checked Dec 2 · the same as when you added it",
+ *  "Seen Dec 2 in store · was $129", or that it has not been checked. */
+export function priceSeenLine(
+  wish: Pick<Wish, 'price' | 'price_now' | 'price_seen'>,
+  money: Money,
+  dayMonth: DayMonth
+): string {
+  const seen = wish.price_seen
   if (!seen) return 'Not checked yet: this is the price you entered.'
   const day = dayMonth(seenDay(seen))
   const when =
     seen.source === 'hand' ? `Seen ${day}${seen.note ? ` · ${seen.note}` : ''}` : `Checked ${day}`
-  const trend = trendText(seen, money)
+  const trend = trendText(wish, money)
   if (trend) return `${when} · ${trend}`
-  return seen.readings > 1 ? `${when} · the same since you added it` : when
+  // Said once it was read more than once: one reading is just the price.
+  return seen.readings > 1 ? `${when} · the same as when you added it` : when
 }
 
 /** The wait, in a line: "Added Oct 31 · 30-day cool-off ended Nov 30 · 5
@@ -350,13 +353,13 @@ export function boughtSubtitle(
 /** Under a let-go dialog's title: "Trailhead Outfitters · $119 · on the list
  *  35 days". `onList` is served (`ending.days` of the preview). */
 export function letGoSubtitle(
-  wish: Pick<Wish, 'vendor' | 'price'>,
+  wish: Pick<Wish, 'vendor' | 'price_now'>,
   onList: number | null,
   money: Money
 ): string {
   const since =
     onList === null ? null : onList === 0 ? 'added today' : `on the list ${days(onList)}`
-  return [wish.vendor, money(wish.price), since].filter(Boolean).join(' · ')
+  return [wish.vendor, money(wish.price_now), since].filter(Boolean).join(' · ')
 }
 
 /** A link as the item's header shows it: "trailhead.example/poles-carbon",
@@ -373,9 +376,10 @@ export function linkText(url: string): string {
 }
 
 /**
- * What a card (or a row) says when it is at your mark — "At your mark ·
- * $275.00", with the price that reached it when that is not the item's own
- * price on the line beside it — or null when it says nothing. The server decides both
+ * What a card (or a row) says when it is at your mark — "At your mark" — or
+ * null when it says nothing. The price beside it is the price now, which is
+ * the price that reached the mark; only a reading in another currency (which
+ * is not the price now) is named in the badge. The server decides both
  * halves — the mark is reached, price and envelope both (`mark.reached`), and
  * the person looking is someone it is for (`mark.for_viewer`: the owner, or
  * any member for a household item) — and this only puts them together.
@@ -387,12 +391,14 @@ export function linkText(url: string): string {
  * Wishlist is for.
  */
 export function atYourMark(
-  wish: Pick<Wish, 'status' | 'mark' | 'price' | 'price_seen'>,
+  wish: Pick<Wish, 'status' | 'mark' | 'price_now' | 'price_seen'>,
   money: Money
 ): string | null {
   if (wish.status !== 'wanted' || !wish.mark.reached || !wish.mark.for_viewer) return null
   const seen = wish.price_seen
-  return seen && seen.price !== wish.price ? `At your mark · ${money(seen.price)}` : 'At your mark'
+  return seen && seen.price !== wish.price_now
+    ? `At your mark · ${money(seen.price)}`
+    : 'At your mark'
 }
 
 /** The day its page was last read, by a check or in a chat — never a price

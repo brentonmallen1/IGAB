@@ -32,7 +32,6 @@ import {
   priorityFirst,
   recentlyEnded,
   segmentCounts,
-  sumPrices,
   type WishSegment,
 } from '../../components/wishlist/wishlistView'
 import {
@@ -169,7 +168,7 @@ export function WishlistPage() {
     <>
       <PageHeader
         title="Wishlist"
-        meta={isMobile && ready ? phoneSummary(wanted) : undefined}
+        meta={isMobile && ready && figures ? phoneSummary(figures.waiting) : undefined}
         actions={
           isMobile && ready ? (
             <>
@@ -185,7 +184,7 @@ export function WishlistPage() {
           ) : undefined
         }
         subtitle={
-          !isMobile && ready ? summaryLine(wanted, sumPrices(wanted), formatMoney) : undefined
+          !isMobile && ready && figures ? summaryLine(figures.waiting, formatMoney) : undefined
         }
       >
         {/* The page's figures at a glance; Bought and Let go show them in

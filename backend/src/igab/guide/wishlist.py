@@ -185,12 +185,39 @@ def check_bought_on(on: date, added: date, today: date) -> None:
         raise ValueError("That day has not come yet.")
 
 
+# ── the price now ────────────────────────────────────────────────────────────
+
+
+def price_now(
+    price: Decimal,
+    seen_price: Decimal | None,
+    seen_currency: str | None,
+    budget_currency: str,
+) -> Decimal:
+    """What an item costs now: the latest price seen — its page's, or one
+    entered by hand — else the price on the item, which is what the person
+    typed when they added it.
+
+    The one answer every current price reads: a card, a table row, the
+    detail's "Price now", the page's total, the report's "still waiting",
+    the figures and the chat. A card at the typed $300 beside "At your mark"
+    for a $275 reading was the list contradicting itself.
+
+    A reading in another currency is not this budget's money (a page priced
+    in euros), so it is not the price now — the same rule `fill_from_page`
+    keeps when it fills the form.
+    """
+    if seen_price is not None and (seen_currency is None or seen_currency == budget_currency):
+        return quantize_cents(seen_price)
+    return quantize_cents(price)
+
+
 # ── priorities sharing an envelope ───────────────────────────────────────────
 
 
 @dataclass(frozen=True)
 class ShareInput:
-    """One item, as `priority_share` reads it."""
+    """One item, as `priority_share` reads it. `price` is its price now."""
 
     id: UUID
     name: str
@@ -210,6 +237,8 @@ class PriorityShare:
 
     item_id: UUID
     name: str
+    #: The priority's own price now (`price_now`): "of the tent's $389".
+    price: Decimal
     #: What the envelope holds now — the budget page's figure.
     available: Decimal
     #: What it would hold after buying this item first.
@@ -257,6 +286,7 @@ def priority_share(
     return PriorityShare(
         item_id=chosen.id,
         name=chosen.name,
+        price=quantize_cents(chosen.price),
         available=held,
         left_after=held - quantize_cents(item.price),
     )
@@ -473,12 +503,25 @@ def similar_items(
     return out[:SIMILAR_LIMIT]
 
 
+def from_same_vendor(vendor: str | None, items: Iterable[SimilarInput]) -> list[UUID]:
+    """Items still wanted from this vendor, by the vendor test `similar_items`
+    favours a name with: "you already have two Trailhead things". Not a
+    likeness — a stove is not a tent — so the add form's duplicate check
+    never uses it; the chat names them beside the similar ones. Oldest
+    first, as `items` arrive."""
+    if not vendor or not vendor.strip():
+        return []
+    return [i.id for i in items if i.status == "wanted" and _same_vendor(vendor, i.vendor)]
+
+
 # ── figures and the report ───────────────────────────────────────────────────
 
 
 @dataclass(frozen=True)
 class FigureInput:
-    """One item, as the figures and the report read it."""
+    """One item, as the figures and the report read it. `price` is its price
+    now (`price_now`): what it costs while wanted, and what it would have
+    cost once let go — the price last seen before the watch stopped."""
 
     id: UUID
     name: str
@@ -574,12 +617,47 @@ class DaysToBuy:
 
 
 @dataclass(frozen=True)
+class Waiting:
+    """What is still wanted today: how many things, what they cost at the
+    price now, and how many are still cooling off and past it. No window —
+    a want that has not ended belongs to none, so "this year" and "all
+    time" say the same here."""
+
+    count: int
+    total: Decimal
+    cooling: int
+    #: Wanted with a cool-off that is over, its last day included
+    #: (`days_past_cooling`). An item that never had one is neither.
+    past_cooling: int
+
+
+def waiting_now(items: Iterable[FigureInput], today: date) -> Waiting:
+    wanted = [i for i in items if i.status == "wanted"]
+    return Waiting(
+        count=len(wanted),
+        total=quantize_cents(sum((i.price for i in wanted), ZERO)),
+        cooling=sum(1 for i in wanted if is_cooling(i.cooling_until, today)),
+        past_cooling=sum(
+            1 for i in wanted if days_past_cooling(i.cooling_until, today) is not None
+        ),
+    )
+
+
+def spent_on(item: FigureInput) -> Decimal:
+    """What a bought item cost: what was paid when they said, else its
+    price. "Paid" left blank is not said, never zero."""
+    return item.paid if item.paid is not None else item.price
+
+
+@dataclass(frozen=True)
 class Figures:
     """What the wait did, over a window."""
 
     #: Bought after the cool-off, out of how many bought.
     bought_after_cooling: int
     bought_count: int
+    #: What the things bought cost (`spent_on`): "$981 spent on 8 things".
+    bought_total: Decimal
     #: Days from adding to buying: shortest, average, longest. None with
     #: nothing bought — an average of no days is not zero days.
     shortest: DaysToBuy | None
@@ -590,6 +668,8 @@ class Figures:
     let_go_count: int
     #: Let go while still cooling off.
     let_go_during_cooling: int
+    #: What is still wanted, today (`waiting_now`).
+    waiting: Waiting
 
 
 def _ended_in(items: Iterable[FigureInput], window: Range, today: date) -> list[FigureInput]:
@@ -604,6 +684,7 @@ def wishlist_figures(items: Iterable[FigureInput], window: Range, today: date) -
     the day it was added to the day it was bought; an item bought with no
     recorded day is counted as bought but has no days to give.
     """
+    items = list(items)
     ended = _ended_in(items, window, today)
     bought = [i for i in ended if i.status == "bought"]
     let_go = [i for i in ended if i.status == "let_go"]
@@ -618,12 +699,14 @@ def wishlist_figures(items: Iterable[FigureInput], window: Range, today: date) -
     return Figures(
         bought_after_cooling=sum(1 for i in bought if waited_out(i)),
         bought_count=len(bought),
+        bought_total=quantize_cents(sum((spent_on(i) for i in bought), ZERO)),
         shortest=by_days[0] if by_days else None,
         average_days=round(sum(d.days for d in timed) / len(timed)) if timed else None,
         longest=by_days[-1] if by_days else None,
         not_spent_total=quantize_cents(sum((i.price for i in let_go), ZERO)),
         let_go_count=len(let_go),
         let_go_during_cooling=sum(1 for i in let_go if not waited_out(i)),
+        waiting=waiting_now(items, today),
     )
 
 
@@ -764,11 +847,20 @@ def outcome_of(item: FigureInput, today: date) -> Outcome:
 
 
 @dataclass(frozen=True)
+class LetGoInMonth:
+    name: str
+    price: Decimal
+
+
+@dataclass(frozen=True)
 class MonthPoint:
     month: date
     #: Not spent in this month alone, and everything up to and including it.
     amount: Decimal
     cumulative: Decimal
+    #: What was let go that month, in the order it was let go: what the
+    #: chart's tooltip names under the month's total.
+    let_go: list[LetGoInMonth] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -779,6 +871,8 @@ class LetGoRow:
     let_go_on: date | None
     reason: str | None
     owner_user_id: UUID | None
+    #: Let go only once the cool-off was over (`waited_out`), or during it.
+    waited_out: bool
 
 
 @dataclass(frozen=True)
@@ -811,24 +905,40 @@ def report_series(items: Sequence[FigureInput], window: Range, today: date) -> S
     ended = _ended_in(items, window, today)
     let_go = [i for i in ended if i.status == "let_go"]
 
-    dated = [(i.let_go_on, i.price) for i in let_go if i.let_go_on is not None]
-    first = start if start is not None else min((d for d, _ in dated), default=None)
+    dated = sorted(
+        ((i.let_go_on, i) for i in let_go if i.let_go_on is not None),
+        key=lambda d: (d[0], d[1].name, str(d[1].id)),
+    )
+    first = start if start is not None else min((day for day, _ in dated), default=None)
     cumulative: list[MonthPoint] = []
     if first is not None:
-        per_month: dict[date, Decimal] = {}
-        for day, price in dated:
-            key = month_start(day)
-            per_month[key] = per_month.get(key, ZERO) + price
+        per_month: dict[date, list[FigureInput]] = {}
+        for day, i in dated:
+            per_month.setdefault(month_start(day), []).append(i)
         running = ZERO
         for month in month_starts(first, today):
-            amount = quantize_cents(per_month.get(month, ZERO))
+            here = per_month.get(month, [])
+            amount = quantize_cents(sum((i.price for i in here), ZERO))
             running += amount
-            cumulative.append(MonthPoint(month, amount, running))
+            cumulative.append(
+                MonthPoint(
+                    month,
+                    amount,
+                    running,
+                    [LetGoInMonth(i.name, quantize_cents(i.price)) for i in here],
+                )
+            )
 
     rows = sorted(
         (
             LetGoRow(
-                i.id, i.name, quantize_cents(i.price), i.let_go_on, i.let_go_reason, i.owner_user_id
+                i.id,
+                i.name,
+                quantize_cents(i.price),
+                i.let_go_on,
+                i.let_go_reason,
+                i.owner_user_id,
+                waited_out(i),
             )
             for i in let_go
         ),

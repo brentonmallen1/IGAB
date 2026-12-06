@@ -91,6 +91,8 @@ export interface WishEnvelope {
 export interface WishPriorityShare {
   item_id: string
   name: string
+  /** The priority's own price now. */
+  price: number
   available: number
   left_after: number
 }
@@ -139,7 +141,12 @@ export interface Wish {
   notes: string | null
   /** Why it is being waited on, in the person's own words. */
   wait_reason: string | null
+  /** The price the person typed. Shown only in the edit form: every current
+   *  price shown or summed is `price_now`. */
   price: number
+  /** What it costs now (`guide.wishlist.price_now`): the latest price seen,
+   *  else `price`. */
+  price_now: number
   status: WishStatus
   /** This owner's one priority (the household counts as an owner). */
   is_priority: boolean

@@ -33,6 +33,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from igab.ai import web
 from igab.db.models import (
+    Budget,
     BudgetMember,
     Category,
     CategoryGroup,
@@ -77,6 +78,7 @@ from igab.guide.wishlist import (
     first_check_on,
     mark_is_for,
     mark_state,
+    price_now,
     priority_share,
     put_back_cooling,
     similar_items,
@@ -145,14 +147,41 @@ def item_mark(
     )
 
 
-def figure_input(item: WishlistItem) -> FigureInput:
+Readings = dict[uuid.UUID, list[PageSnapshot]]
+
+
+async def priced(
+    session: AsyncSession, budget_id: uuid.UUID, items: list[WishlistItem]
+) -> tuple[Readings, dict[uuid.UUID, Decimal]]:
+    """Each item's readings (newest first, `PageSnapshotService.for_wishes`)
+    and its price now (`price_now`) — the one way any path learns what an
+    item costs today, so the page, the report, the figures and the chat
+    cannot each answer it their own way."""
+    seen = await PageSnapshotService(session).for_wishes(budget_id, [(i.id, i.url) for i in items])
+    currency = await session.scalar(select(Budget.currency_code).where(Budget.id == budget_id))
+    prices = {i.id: _price_now(i, seen.get(i.id, []), currency or "USD") for i in items}
+    return seen, prices
+
+
+def _price_now(item: WishlistItem, readings: list[PageSnapshot], currency: str) -> Decimal:
+    trail = trail_of(readings)
+    return price_now(
+        Decimal(item.price or 0),
+        trail["price"] if trail else None,
+        trail["currency"] if trail else None,
+        currency,
+    )
+
+
+def figure_input(item: WishlistItem, price: Decimal) -> FigureInput:
     """An item as the figures and the report read it — one spelling, shared
-    by the page's figures and the Wishlist report."""
+    by the page's figures and the Wishlist report. `price` is its price now
+    (`priced`)."""
     return FigureInput(
         id=item.id,
         name=item.name,
         status=item.status,
-        price=Decimal(item.price or 0),
+        price=price,
         paid=item.paid,
         owner_user_id=item.owner_user_id,
         added_on=added_on(item.added_on, item.created_at),
@@ -235,11 +264,12 @@ class WishlistService:
                 "reads_links": reads_links,
             }
         items = await live_items(self.session, budget_id)
+        _, prices = await priced(self.session, budget_id, items)
         return {
             "enabled": True,
             "items": await self._rows(budget_id, items, today),
             "tags": await self.list_tags(budget_id),
-            "figures": figures_out([figure_input(i) for i in items], window, today),
+            "figures": figures_out([figure_input(i, prices[i.id]) for i in items], window, today),
             "settings": settings,
             "limits": LIMITS,
             "reads_links": reads_links,
@@ -253,9 +283,8 @@ class WishlistService:
         if item.mark_kind != "drop_pct":
             item.mark_from = None
             return
-        seen = await PageSnapshotService(self.session).for_wishes(budget_id, [(item.id, item.url)])
-        trail = trail_of(seen.get(item.id, []))
-        item.mark_from = trail["price"] if trail else item.price
+        _, prices = await priced(self.session, budget_id, [item])
+        item.mark_from = prices[item.id]
 
     async def _rows(
         self, budget_id: uuid.UUID, items: list[WishlistItem], today: date
@@ -269,21 +298,22 @@ class WishlistService:
         everything = await live_items(self.session, budget_id)
         envelopes = await self._envelopes(everything, today)
         tags = await self._tag_ids([i.id for i in items])
-        seen = await PageSnapshotService(self.session).for_wishes(
-            budget_id, [(i.id, i.url) for i in items]
-        )
-        shares = [_share_input(i) for i in everything]
+        seen, prices = await priced(self.session, budget_id, everything)
+        shares = [_share_input(i, prices[i.id]) for i in everything]
         out = []
         for item in items:
             envelope = envelopes.get(item.category_id) if item.category_id else None
             share = priority_share(
-                _share_input(item), shares, envelope["available"] if envelope else None
+                _share_input(item, prices[item.id]),
+                shares,
+                envelope["available"] if envelope else None,
             )
             readings = seen.get(item.id, [])
             mark = item_mark(item, readings, envelope)
             out.append(
                 {
                     **_fields(item),
+                    "price_now": prices[item.id],
                     "tag_ids": tags.get(item.id, []),
                     "envelope": envelope,
                     "priority_share": share.__dict__ if share else None,
@@ -778,10 +808,11 @@ class WishlistService:
         item = await self.get_item(budget_id, item_id)
         day = recorded_on(None, today)
         items = await live_items(self.session, budget_id)
+        _, prices = await priced(self.session, budget_id, items)
         try:
             preview = ending_preview(
-                figure_input(item),
-                [figure_input(i) for i in items],
+                figure_input(item, prices[item.id]),
+                [figure_input(i, prices[i.id]) for i in items],
                 outcome="bought" if outcome == "bought" else "let_go",
                 on=(on or day) if outcome == "bought" else day,
                 window=window,
@@ -1095,22 +1126,23 @@ def _blank_none(value: Any) -> Any:
     return value
 
 
-def _share_input(item: WishlistItem) -> ShareInput:
+def _share_input(item: WishlistItem, price: Decimal) -> ShareInput:
     return ShareInput(
         id=item.id,
         name=item.name,
         status=item.status,
         is_priority=item.is_priority,
         category_id=item.category_id,
-        price=Decimal(item.price or 0),
+        price=price,
         owner_user_id=item.owner_user_id,
         added_on=added_on(item.added_on, item.created_at),
     )
 
 
 def _ending(item: WishlistItem) -> dict[str, Any] | None:
-    """How it ended, as the figures count it (`ending_of`); None while wanted."""
-    ending = ending_of(figure_input(item))
+    """How it ended, as the figures count it (`ending_of`); None while wanted.
+    The price plays no part in an ending, so the stored one stands in."""
+    ending = ending_of(figure_input(item, Decimal(item.price or 0)))
     return None if ending is None else asdict(ending)
 
 

@@ -177,6 +177,8 @@ export function makeTransaction(over: Partial<Transaction> = {}): Transaction {
  *  price and no ending. A bought or let-go one overrides `status`, its date
  *  and `ending` together, the way the server serves them. */
 export function makeWish(over: Partial<Wish> = {}): Wish {
+  // Nothing seen: the price now is the price typed, unless a test says.
+  const price = over.price ?? 119
   return {
     id: 'w1',
     name: 'Trekking poles',
@@ -185,7 +187,8 @@ export function makeWish(over: Partial<Wish> = {}): Wish {
     url: null,
     notes: null,
     wait_reason: null,
-    price: 119,
+    price,
+    price_now: price,
     status: 'wanted',
     is_priority: false,
     tag_ids: [],
@@ -227,6 +230,8 @@ export function makeWishlistFigures(over: Partial<WishlistFigures> = {}): Wishli
     not_spent_total: 0,
     let_go_count: 0,
     let_go_during_cooling: 0,
+    waiting: { count: 0, total: 0, cooling: 0, past_cooling: 0 },
+    bought_total: 0,
     ...over,
   }
 }

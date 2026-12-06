@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { PageReading, PriceSeen } from '../../api/wishlist'
+import type { PageReading } from '../../api/wishlist'
 import { makeWish, makeWishlistFigures } from '../../test-utils/factories'
 import {
   atYourMark,
@@ -96,36 +96,14 @@ describe('coolingProgress', () => {
 })
 
 describe('trendText', () => {
-  const point = (price: number, currency: string | null = 'USD') => ({
-    snapshot_id: 's',
-    price,
-    currency,
-    seen_at: '2026-11-01T00:00:00Z',
-    seen_on: null,
-    source: 'hand',
-    note: null,
-    user_id: null,
-    has_screenshot: false,
-  })
-  const seen = (now: number, before: number | null, beforeCurrency = 'USD'): PriceSeen => ({
-    ...point(now),
-    earlier: before === null ? null : point(before, beforeCurrency),
-    readings: 2,
-  })
-
+  // The price now (served) against the price typed when it was added.
   it('"was" when it came down, "up from" when it went up', () => {
-    expect(trendText(seen(389, 429), money)).toBe('was $429')
-    expect(trendText(seen(699, 649), money)).toBe('up from $649')
+    expect(trendText({ price: 429, price_now: 389 }, money)).toBe('was $429')
+    expect(trendText({ price: 649, price_now: 699 }, money)).toBe('up from $649')
   })
 
-  it('says nothing when it never changed, or never had an earlier price', () => {
-    expect(trendText(null, money)).toBeNull()
-    expect(trendText(seen(389, null), money)).toBeNull()
-    expect(trendText(seen(389, 389), money)).toBeNull()
-  })
-
-  it('across two currencies it is only a change, not a direction', () => {
-    expect(trendText(seen(389, 429, 'EUR'), money)).toBeNull()
+  it('says nothing while the price now is the price added at', () => {
+    expect(trendText({ price: 389, price_now: 389 }, money)).toBeNull()
   })
 })
 
@@ -152,21 +130,23 @@ describe('letGoAfterText', () => {
 })
 
 describe('summaries', () => {
-  const cooling = makeWish()
-  const done = makeWish({ cooling: { until: '2026-12-01', days_left: 0, days_past: 5 } })
-
   it('the page line counts what is still cooling off', () => {
-    expect(summaryLine([cooling, done], 2306, money)).toBe(
+    const waiting = { count: 2, total: 2306, cooling: 1, past_cooling: 1 }
+    expect(summaryLine(waiting, money)).toBe(
       '2 things you want · 1 still cooling off · $2,306 altogether'
     )
-    expect(summaryLine([cooling], 119, money)).toBe(
+    expect(summaryLine({ ...waiting, count: 1, total: 119 }, money)).toBe(
       '1 thing you want · 1 still cooling off · $119 altogether'
     )
-    expect(summaryLine([], 0, money)).toBe('Nothing on the list right now')
+    expect(summaryLine({ count: 0, total: 0, cooling: 0, past_cooling: 0 }, money)).toBe(
+      'Nothing on the list right now'
+    )
   })
 
   it('the phone header has the short form', () => {
-    expect(phoneSummary([cooling, done])).toBe('2 wanted · 1 cooling off')
+    expect(phoneSummary({ count: 2, total: 2306, cooling: 1, past_cooling: 1 })).toBe(
+      '2 wanted · 1 cooling off'
+    )
   })
 
   it('a group heading counts items and their total', () => {
@@ -264,12 +244,17 @@ describe('atYourMark', () => {
     expect(atYourMark(makeWish({ mark: reached }), money)).toBe('At your mark')
   })
 
-  it('names the price that reached it when the line beside it shows another', () => {
-    // A $300 Dutch oven marked at $280, seen in a shop at $275: the card's
-    // own price is still $300, so the badge says what met the mark.
-    const oven = makeWish({ mark: reached, price: 300, price_seen: seen(275) })
+  it('names no second price: the price beside it is the one that reached it', () => {
+    // A $300 Dutch oven marked at $280, seen in a shop at $275: the card
+    // shows the price now, $275, so the badge needs no price of its own.
+    const oven = makeWish({ mark: reached, price: 300, price_now: 275, price_seen: seen(275) })
+    expect(atYourMark(oven, money)).toBe('At your mark')
+  })
+
+  it('names the reading only when it is not the price now', () => {
+    // A reading in another currency is not the price now (`price_now`).
+    const oven = makeWish({ mark: reached, price: 300, price_now: 300, price_seen: seen(275) })
     expect(atYourMark(oven, money)).toBe('At your mark · $275.00')
-    expect(atYourMark({ ...oven, price_seen: seen(300) }, money)).toBe('At your mark')
   })
 
   it('never for someone else’s item, though its mark is reached', () => {

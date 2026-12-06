@@ -86,7 +86,7 @@ export function WishTable({ groups, ownerName, money }: Props) {
 }
 
 function WishRow({ wish, ownerName, money }: Omit<Props, 'groups'> & { wish: Wish }) {
-  const trend = trendText(wish.price_seen, money)
+  const trend = trendText(wish, money)
   return (
     <TableRow marked={wish.is_priority}>
       <WishNameCell wish={wish} />
@@ -97,7 +97,7 @@ function WishRow({ wish, ownerName, money }: Omit<Props, 'groups'> & { wish: Wis
         {ownerName(wish.owner_user_id)}
       </TableCell>
       <TableCell align="end" className="whitespace-nowrap">
-        {money(wish.price)}
+        {money(wish.price_now)}
         {trend && <span className="block text-xs text-fg-muted">{trend}</span>}
         {/* Under the price, like the trend: inline it crowds the amount. */}
         <AtYourMark wish={wish} money={money} className="mt-2xs flex w-fit ms-auto" />

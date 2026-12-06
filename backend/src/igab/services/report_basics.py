@@ -1155,18 +1155,31 @@ async def wishlist_report(
     — pure, and tested a case at a time — over every live item. `today` is
     the reader's: it decides the window and which items are still cooling.
     """
+    from dataclasses import asdict
+
     from igab.guide.wishlist import report_series
-    from igab.guide.wishlist_service import figure_input, figures_out, live_items
+    from igab.guide.wishlist_service import (
+        figure_input,
+        figures_out,
+        live_items,
+        priced,
+        wishlist_settings,
+    )
 
     day = reader_today(today)
-    items = [figure_input(i) for i in await live_items(session, budget_id)]
+    rows = await live_items(session, budget_id)
+    _, prices = await priced(session, budget_id, rows)
+    items = [figure_input(i, prices[i.id]) for i in rows]
     range_ = "all" if window == "all" else "year"
     series = report_series(items, range_, day)
     return {
         "range": range_,
         "figures": figures_out(items, range_, day),
-        "cumulative": [p.__dict__ for p in series.cumulative],
-        "let_go": [r.__dict__ for r in series.let_go],
-        "by_whose": [r.__dict__ for r in series.by_whose],
+        # The household's usual cool-off, which "days from adding to
+        # buying" is read beside.
+        "cooling_days": (await wishlist_settings(session, budget_id))["cooling_days"],
+        "cumulative": [asdict(p) for p in series.cumulative],
+        "let_go": [asdict(r) for r in series.let_go],
+        "by_whose": [asdict(r) for r in series.by_whose],
         "outcomes": [{"key": key, "count": count} for key, count in series.outcomes],
     }

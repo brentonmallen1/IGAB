@@ -212,7 +212,7 @@ function LetGoTable({ items, ownerName, money, formatDate, onPutBack, puttingBac
               {ownerName(wish.owner_user_id)}
             </TableCell>
             <TableCell align="end" className="whitespace-nowrap">
-              {money(wish.price)}
+              {money(wish.price_now)}
             </TableCell>
             <TableCell quiet className="whitespace-nowrap">
               {wish.let_go_on ? formatDate(wish.let_go_on) : '—'}
@@ -248,7 +248,7 @@ function PhoneHistoryList({ segment, items, money, formatDate, onPutBack, puttin
       {items.map((wish) => {
         const on = segment === 'bought' ? wish.bought_on : wish.let_go_on
         const how = segment === 'bought' ? waitedText(wish.ending) : letGoAfterText(wish.ending)
-        const amount = segment === 'bought' ? wish.paid : wish.price
+        const amount = segment === 'bought' ? wish.paid : wish.price_now
         return (
           <li key={wish.id} className="flex items-center gap-sm border-b border-edge py-sm">
             <Link

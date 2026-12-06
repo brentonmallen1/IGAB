@@ -71,29 +71,37 @@ describe('the duplicate notice', () => {
 })
 
 describe('Price now', () => {
+  // The served price now beside the price typed when it was added.
+  const wish = (price_seen: PriceSeen | null, price_now = 119) =>
+    makeWish({ price: 119, price_now, price_seen })
+
   it('has a line even before it was ever read', () => {
-    expect(priceSeenLine(null, money, dayMonth)).toBe(
+    expect(priceSeenLine(wish(null), money, dayMonth)).toBe(
       'Not checked yet: this is the price you entered.'
     )
   })
 
   it('says it has not moved only once it was read more than once', () => {
-    expect(priceSeenLine(point(), money, dayMonth)).toBe(
-      'Checked Dec 2 · the same since you added it'
+    expect(priceSeenLine(wish(point()), money, dayMonth)).toBe(
+      'Checked Dec 2 · the same as when you added it'
     )
-    expect(priceSeenLine(point({ readings: 1 }), money, dayMonth)).toBe('Checked Dec 2')
+    expect(priceSeenLine(wish(point({ readings: 1 })), money, dayMonth)).toBe('Checked Dec 2')
   })
 
-  it('says which way it moved', () => {
-    const earlier = { ...point(), price: 129 }
-    expect(priceSeenLine(point({ earlier }), money, dayMonth)).toBe('Checked Dec 2 · was $129')
+  it('says which way it moved since it was added', () => {
+    expect(priceSeenLine(wish(point({ price: 99 }), 99), money, dayMonth)).toBe(
+      'Checked Dec 2 · was $119'
+    )
+    expect(priceSeenLine(wish(point({ price: 129 }), 129), money, dayMonth)).toBe(
+      'Checked Dec 2 · up from $119'
+    )
   })
 
   // Where is typed freely ("In store", "Trailhead site"), so it stands
   // apart rather than being read on as part of a sentence.
   it('names a price seen by hand by its own day and where', () => {
     const hand = point({ source: 'hand', seen_on: '2026-11-28', note: 'In store', readings: 1 })
-    expect(priceSeenLine(hand, money, dayMonth)).toBe('Seen Nov 28 · In store')
+    expect(priceSeenLine(wish(hand), money, dayMonth)).toBe('Seen Nov 28 · In store')
   })
 })
 
