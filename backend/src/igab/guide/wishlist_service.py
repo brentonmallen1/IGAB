@@ -663,16 +663,13 @@ class WishlistService:
         seen = await PageSnapshotService(self.session).for_wishes(
             budget_id, [(i.id, i.url) for i in items]
         )
-        opened = dict(
-            (
-                await self.session.execute(
-                    select(wishlist_mark_seen.c.wish_id, wishlist_mark_seen.c.seen_at).where(
-                        wishlist_mark_seen.c.user_id == viewer,
-                        wishlist_mark_seen.c.wish_id.in_([i.id for i in items]),
-                    )
-                )
-            ).all()
+        opened_rows = await self.session.execute(
+            select(wishlist_mark_seen.c.wish_id, wishlist_mark_seen.c.seen_at).where(
+                wishlist_mark_seen.c.user_id == viewer,
+                wishlist_mark_seen.c.wish_id.in_([i.id for i in items]),
+            )
         )
+        opened = {wish_id: seen_at for wish_id, seen_at in opened_rows}
         rows = []
         for item in items:
             trail = trail_of(seen.get(item.id, []))
