@@ -18,7 +18,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from igab.config import settings
-from igab.db.models import PageSnapshot, Transaction, TransactionAttachment
+from igab.db.models import PageSnapshot, Transaction, TransactionAttachment, WishlistItem
+from igab.services.wishlist_pictures import PICTURE_DIR
 
 logger = logging.getLogger(__name__)
 
@@ -30,6 +31,12 @@ DELETED_TXN_GRACE_DAYS = 30
 # Never touch files younger than this: an upload writes the file before its
 # row is committed, so a brand-new file may legitimately have no row yet.
 ORPHAN_MIN_AGE = timedelta(days=1)
+
+# A wishlist picture no item names any more was replaced or removed, and ⌘Z
+# can still put its name back (`services/wishlist_pictures.py`), so it is kept
+# as long as a deleted receipt is. Letting one go touches it, so this counts
+# from then.
+PICTURE_GRACE = timedelta(days=DELETED_TXN_GRACE_DAYS)
 
 
 async def sweep_deleted_transaction_attachments(session: AsyncSession) -> int:
@@ -108,6 +115,12 @@ async def sweep_orphaned_attachment_files(session: AsyncSession) -> int:
         select(PageSnapshot.screenshot_path).where(PageSnapshot.screenshot_path.is_not(None))
     )
     referenced.update(p for p in pictures.scalars() if p)
+    # Wishlist pictures: any row's, a deleted item's included, so ⌘Z of the
+    # delete brings the item back with its picture.
+    wishes = await session.execute(
+        select(WishlistItem.picture_path).where(WishlistItem.picture_path.is_not(None))
+    )
+    referenced.update(p for p in wishes.scalars() if p)
     for storage_path in result.scalars():
         if not storage_path:
             continue
@@ -126,9 +139,10 @@ async def sweep_orphaned_attachment_files(session: AsyncSession) -> int:
             continue
         if str(rel) in referenced:
             continue
+        min_age = PICTURE_GRACE if rel.parts and rel.parts[0] == PICTURE_DIR else ORPHAN_MIN_AGE
         try:
             mtime = datetime.fromtimestamp(path.stat().st_mtime, tz=UTC)
-            if now - mtime < ORPHAN_MIN_AGE:
+            if now - mtime < min_age:
                 continue
             path.unlink()
             removed += 1

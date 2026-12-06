@@ -14,9 +14,10 @@ So three rules, all decided here and none left to the model:
   the host resolves to must be a public one (`parse_target`,
   `public_address`) — checked again at every redirect by the reader.
 - **What comes back.** A title, the description the page gives of itself, a
-  price where the page states one as data, and a clipped run of its text
-  (`read_page`). It is handed to the model as something to read, marked as a
-  page's words and not anyone's instructions.
+  price where the page states one as data, the product's picture where it
+  names one, and a clipped run of its text (`read_page`). It is handed to
+  the model as something to read, marked as a page's words and not anyone's
+  instructions (the picture's address is left out: it is the wishlist's).
 
 Pure: text and addresses in, text out. The fetching is
 `services/web_reader.py`.
@@ -28,7 +29,7 @@ import re
 from collections.abc import Iterable, Sequence
 from html.parser import HTMLParser
 from typing import Any, NamedTuple
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import urljoin, urlsplit, urlunsplit
 
 SETTING_ENABLED = "ai_web_enabled"
 #: An optional FlareSolverr the household already runs, to load pages that
@@ -75,6 +76,11 @@ TEXT_SHOWN = 3000
 FIELD_MAX = 300
 #: Above this a "price" is a mistake or an attack, not a price.
 MAX_PRICE = 1_000_000_000
+#: A product picture larger than this is not downloaded: it is a photo for a
+#: card, and anything bigger is not what a shop serves as one.
+MAX_PICTURE_BYTES = 8_000_000
+#: How long a picture's address may be — a wish link's limit.
+PICTURE_URL_MAX = 2000
 #: Says what it is and nothing about who is asking.
 USER_AGENT = "Mozilla/5.0 (compatible; IGAB link reader)"
 #: The page the settings' Test button loads: public, small, and there for
@@ -228,6 +234,13 @@ _META = {
     "og:title": "title",
     "twitter:title": "title",
     "og:site_name": "site",
+    # The product's picture, as the page names it for a link preview. The
+    # page's own Open Graph picture is preferred to the Twitter card's.
+    "og:image": "image",
+    "og:image:url": "image",
+    "og:image:secure_url": "image",
+    "twitter:image": "twitter_image",
+    "twitter:image:src": "twitter_image",
     "product:price:amount": "price",
     "og:price:amount": "price",
     "product:price:currency": "currency",
@@ -280,6 +293,31 @@ def _nodes(data: Any, depth: int = 0) -> Iterable[dict]:
         yield from _nodes(data.get("@graph"), depth + 1)
 
 
+def _image_of(value: Any) -> str | None:
+    """A JSON-LD `image`, which may be a link, a list of links, or an
+    ImageObject (or a list of those) — the first link it gives."""
+    value = _first(value)
+    if isinstance(value, dict):
+        value = value.get("url") or value.get("contentUrl")
+    return value if isinstance(value, str) and value.strip() else None
+
+
+def picture_url(raw: str | None, page_url: str) -> str | None:
+    """A picture's address as a page wrote it, made whole against the page's
+    own address: http(s) only, and no longer than a link may be. Where it
+    leads is checked again when it is fetched (`WebReader.picture`)."""
+    if not raw:
+        return None
+    try:
+        absolute = urljoin(page_url, raw.strip())
+        scheme = urlsplit(absolute).scheme.lower()
+    except ValueError:
+        return None
+    if scheme not in _PORTS or len(absolute) > PICTURE_URL_MAX:
+        return None
+    return absolute
+
+
 def _product(blocks: Iterable[str]) -> dict[str, Any]:
     """The product a page describes as structured data, if it does."""
     for block in blocks:
@@ -294,6 +332,9 @@ def _product(blocks: Iterable[str]) -> dict[str, Any]:
             found: dict[str, Any] = {}
             if isinstance(node.get("name"), str):
                 found["title"] = node["name"]
+            image = _image_of(node.get("image"))
+            if image:
+                found["image"] = image
             offer = _first(node.get("offers"))
             if isinstance(offer, dict):
                 amount = _price(offer.get("price", offer.get("lowPrice")))
@@ -380,6 +421,13 @@ def read_page(html: str, url: str) -> dict[str, Any]:
         currency = currency_code(product.get("currency") or page.meta.get("currency"))
         if currency:
             out["currency"] = currency
+    # The product's picture: its structured description's, else the page's
+    # Open Graph one, else its Twitter card's.
+    image = picture_url(
+        product.get("image") or page.meta.get("image") or page.meta.get("twitter_image"), url
+    )
+    if image:
+        out["image"] = image
     out["text"] = _tidy("".join(page.text), TEXT_SHOWN)
     if not out["title"] and not out["text"]:
         raise Refused("That page had nothing readable on it.")

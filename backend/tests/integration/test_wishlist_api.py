@@ -98,7 +98,7 @@ class TestAdding:
         assert made["price_seen"] is None
         assert made["is_priority"] is False
         assert made["tag_ids"] == []
-        assert made["has_picture"] is False
+        assert made["picture_key"] is None
         assert (made["check_cadence"], made["mark_kind"]) == ("off", "none")
 
     async def test_the_usual_cool_off_comes_from_settings(self, api_client, budget):
@@ -432,11 +432,11 @@ class TestTags:
 
     async def test_create_list_and_put_on_items(self, api_client, budget):
         camping = await self._tag(api_client, budget, "Camping")
-        assert camping["item_count"] == 0
+        assert camping["wanted"] == 0
         made = await _add(api_client, budget, tag_ids=[camping["id"]])
         assert made["tag_ids"] == [camping["id"]]
         listed = (await api_client.get(f"{_url(budget)}/tags")).json()
-        assert [(t["name"], t["item_count"]) for t in listed] == [("Camping", 1)]
+        assert [(t["name"], t["wanted"]) for t in listed] == [("Camping", 1)]
         assert (await _list(api_client, budget))["tags"] == listed
 
     async def test_a_name_is_taken_whatever_its_case(self, api_client, budget):
@@ -460,7 +460,7 @@ class TestTags:
             f"{_url(budget)}/tags/{camping['id']}/merge", json={"into": outdoors["id"]}
         )
         assert r.status_code == 200, r.text
-        assert (r.json()["name"], r.json()["item_count"]) == ("Outdoors", 2)
+        assert (r.json()["name"], r.json()["wanted"]) == ("Outdoors", 2)
         items = {i["id"]: i["tag_ids"] for i in (await _list(api_client, budget))["items"]}
         assert items == {both["id"]: [outdoors["id"]], one["id"]: [outdoors["id"]]}
         assert [t["name"] for t in (await api_client.get(f"{_url(budget)}/tags")).json()] == [
@@ -551,7 +551,7 @@ class TestDeleting:
         assert (await api_client.delete(f"{_url(budget)}/{made['id']}")).status_code == 204
         listed = await _list(api_client, budget)
         assert listed["items"] == []
-        assert listed["tags"][0]["item_count"] == 0
+        assert listed["tags"][0]["wanted"] == 0
 
     async def test_an_unknown_item_is_not_found(self, api_client, budget):
         r = await api_client.delete(f"{_url(budget)}/00000000-0000-0000-0000-000000000001")

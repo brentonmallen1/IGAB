@@ -61,7 +61,8 @@ class WebReader:
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         self._said = list(said)
-        self._loaders = [*loaders, Direct(transport=transport)]
+        self._direct = Direct(transport=transport)
+        self._loaders = [*loaders, self._direct]
         self._resolve = resolve
 
     async def read(self, url: str) -> dict[str, Any]:
@@ -91,6 +92,21 @@ class WebReader:
         except Exception:  # noqa: BLE001 — whatever a hostile page or address provokes
             log.info("Could not load a pasted link", exc_info=True)
             raise web.Refused(COULD_NOT_LOAD) from None
+
+    async def picture(self, url: str) -> bytes:
+        """The product picture a page this reader read named (`read_page`'s
+        `image`), or `web.Refused`. Not a link anyone pasted, so it is not
+        held to `asked_for` — but it is fetched by this server's code, never
+        on a model's say-so, and only after the guard has checked every
+        address it leads to. A plain request: a picture needs no browser."""
+        url = url.strip()
+        try:
+            return await self._direct.picture(url, self.guard)
+        except web.Refused:
+            raise
+        except Exception:  # noqa: BLE001 — see `visit`
+            log.info("Could not fetch a page's picture", exc_info=True)
+            raise web.Refused("That picture could not be fetched.") from None
 
     async def _load(self, url: str) -> Loaded:
         """Each helper in turn, within one deadline for the lot. The last

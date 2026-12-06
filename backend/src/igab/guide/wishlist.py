@@ -13,10 +13,11 @@ here; it is the budget page's figure, handed in.
 
 from collections import Counter
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Any, Literal
+from urllib.parse import urlsplit
 from uuid import UUID
 
 from igab.domain.dates import month_start, month_starts
@@ -536,6 +537,115 @@ def wishlist_figures(items: Iterable[FigureInput], window: Range, today: date) -
         not_spent_total=quantize_cents(sum((i.price for i in let_go), ZERO)),
         let_go_count=len(let_go),
         let_go_during_cooling=sum(1 for i in let_go if not waited_out(i)),
+    )
+
+
+Ended = Literal["bought", "let_go"]
+
+
+@dataclass(frozen=True)
+class EndingPreview:
+    """How an item WOULD end, before it does: what the Bought and Let go
+    dialogs say while the person is still choosing the day."""
+
+    ending: Ending
+    #: The figures as they would read with this item ended so.
+    figures: Figures
+    #: Whether this ending falls in the figures' window — a purchase dated
+    #: last year changes no "this year" figure, and the dialog must not say
+    #: it does.
+    in_window: bool
+
+
+def ending_preview(
+    item: FigureInput,
+    items: Iterable[FigureInput],
+    *,
+    outcome: Ended,
+    on: date,
+    window: Range,
+    today: date,
+) -> EndingPreview:
+    """`item`, ended as `outcome` on `on`, and the figures over `items` with
+    it so. The same `ending_of` and `wishlist_figures` the item and the page
+    are served from, so the dialog's "8 of 9" is the figure the page shows
+    once the item is marked. A bought day is checked as marking it would
+    (`check_bought_on`, which raises ValueError with the words to show)."""
+    if item.status != "wanted":
+        raise ValueError("Only an item still wanted can end.")
+    if outcome == "bought":
+        check_bought_on(on, item.added_on, today)
+        ended = replace(item, status="bought", bought_on=on)
+    else:
+        ended = replace(item, status="let_go", let_go_on=on)
+    after = [ended if i.id == item.id else i for i in items]
+    ending = ending_of(ended)
+    if ending is None:  # never: it has just ended
+        raise ValueError("Only an item that ended has an ending.")
+    return EndingPreview(
+        ending=ending,
+        figures=wishlist_figures(after, window, today),
+        in_window=_in_range(ended, range_start(window, today), today),
+    )
+
+
+# ── filling the form from a link ─────────────────────────────────────────────
+
+
+@dataclass(frozen=True)
+class LinkFill:
+    """What a shop's page offers the add form (`fill_from_page`)."""
+
+    title: str | None
+    vendor: str | None
+    #: In the budget's currency, or None — see `fill_from_page`.
+    price: Decimal | None
+    #: The currency the page stated, when it stated one.
+    currency: str | None
+    #: True when the page gave a price in another currency, which was left
+    #: out rather than filled in as if it were the budget's money.
+    price_left_out: bool
+    image_url: str | None
+
+
+def _site_of(url: str) -> str | None:
+    """A page's host as a vendor's name, when the page names no site: the
+    host without its "www.". Better than nothing; the person can edit it."""
+    try:
+        host = (urlsplit(url).hostname or "").lower()
+    except ValueError:
+        return None
+    host = host.removeprefix("www.")
+    return host or None
+
+
+def fill_from_page(page: dict[str, Any], budget_currency: str) -> LinkFill:
+    """The add form's fields from what a page says (`ai.web.read_page`).
+
+    The item is the product's name, the vendor the site's own name (else its
+    host), the picture the product's. A price is filled in only in the
+    budget's currency, or when the page states none: $449 read off a page
+    priced in euros would be filled in as dollars, and the wishlist is not
+    where a price is converted.
+    """
+    raw = page.get("price")
+    currency = page.get("currency")
+    price: Decimal | None = None
+    left_out = False
+    if raw is not None:
+        if currency is None or currency == budget_currency:
+            price = quantize_cents(Decimal(str(raw)))
+        else:
+            left_out = True
+    title = page.get("title")
+    vendor = page.get("site") or _site_of(str(page.get("url") or ""))
+    return LinkFill(
+        title=title[:WISH_NAME_MAX] if title else None,
+        vendor=vendor[:WISH_VENDOR_MAX] if vendor else None,
+        price=price,
+        currency=currency,
+        price_left_out=left_out,
+        image_url=page.get("image"),
     )
 
 

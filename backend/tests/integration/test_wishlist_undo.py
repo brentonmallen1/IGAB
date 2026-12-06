@@ -249,7 +249,7 @@ class TestTags:
         await _add(api_client, budget, tag_ids=[camping["id"]])
         await _undo(api_client, budget)
         assert await _items(api_client, budget) == []
-        assert (await _tags(api_client, budget))["Camping"]["item_count"] == 0
+        assert (await _tags(api_client, budget))["Camping"]["wanted"] == 0
 
     async def test_delete_puts_it_back_on_the_same_items(self, db_session, api_client):
         budget = await _budget(db_session, api_client)
@@ -294,7 +294,7 @@ class TestTags:
 
         await _undo(api_client, budget)
         tags = await _tags(api_client, budget)
-        assert {n: t["item_count"] for n, t in tags.items()} == {"Camping": 2, "Outdoors": 1}
+        assert {n: t["wanted"] for n, t in tags.items()} == {"Camping": 2, "Outdoors": 1}
         items = {w["id"]: set(w["tag_ids"]) for w in await _items(api_client, budget)}
         assert items == {
             tent["id"]: {camping["id"]},
@@ -303,7 +303,7 @@ class TestTags:
 
         await _redo(api_client, budget)
         tags = await _tags(api_client, budget)
-        assert {n: t["item_count"] for n, t in tags.items()} == {"Outdoors": 2}
+        assert {n: t["wanted"] for n, t in tags.items()} == {"Outdoors": 2}
 
 
 class TestSettings:

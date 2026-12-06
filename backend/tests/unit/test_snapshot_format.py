@@ -22,12 +22,14 @@ from igab.domain.snapshot_format import (
     FORMAT,
     MIN_SUPPORTED_REVISION,
     MIN_SUPPORTED_VERSION,
+    NOT_CARRIED_COLUMNS,
     REDACT_ON_NEW_BUDGET,
     SNAPSHOT_OMITTED,
     VERSION,
     AttachmentSummary,
     SnapshotManifest,
     UnsupportedColumnType,
+    blank_not_carried,
     carried_tables,
     check_compatibility,
     column_kind,
@@ -244,6 +246,31 @@ class TestSimplefinLinkageIsRedacted:
         the copy is later linked to the same bank."""
         assert ("transactions", "sync_id") not in REDACT_ON_NEW_BUDGET
         assert ("transactions", "sync_source") not in REDACT_ON_NEW_BUDGET
+
+
+class TestFilesAreNotCarried:
+    """A wishlist picture, like a receipt, is a file the snapshot does not
+    hold: its path is blanked on the way out and again on the way in, so a
+    copy never names a file in another budget's folder."""
+
+    def test_every_declared_column_exists(self):
+        for table_name, column_name in NOT_CARRIED_COLUMNS:
+            assert column_name in METADATA.tables[table_name].columns
+
+    def test_the_picture_path_is_blanked(self):
+        row = {"id": "a", "name": "Trekking poles", "picture_path": "wishlist/x/y/z.webp"}
+        assert blank_not_carried("wishlist_items", row) == {
+            "id": "a",
+            "name": "Trekking poles",
+            "picture_path": None,
+        }
+
+    def test_other_tables_are_untouched(self):
+        row = {"picture_path": "kept"}
+        assert blank_not_carried("transactions", row) == {"picture_path": "kept"}
+
+    def test_a_row_without_the_column_gains_nothing(self):
+        assert blank_not_carried("wishlist_items", {"id": "a"}) == {"id": "a"}
 
 
 class TestManifestSerialization:

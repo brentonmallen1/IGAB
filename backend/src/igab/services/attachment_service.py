@@ -4,25 +4,19 @@ from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
 
-from PIL import Image, ImageOps
-from pillow_heif import register_heif_opener
+from PIL import Image
 
 from igab.config import settings
 from igab.db.models import Transaction, TransactionAttachment
 from igab.repositories.attachment_repo import AttachmentRepository
 from igab.utils.clock import recorded_on
-
-# iPhone cameras produce HEIC ("Keep Originals" setting); plain Pillow can't
-# decode it even though the API accepts the content type.
-register_heif_opener()
+from igab.utils.images import WEBP_METHOD, WEBP_QUALITY, fit_within, open_upright
 
 # 2048px / q85 / method=6: a receipt or document stays crisp for viewing and
 # printing while a 12MP phone photo lands in the 150-400KB range instead of
 # 1.5-3.5MB (the old 4096px cap was a no-op for phone cameras — a 4032px
 # frame stored at full sensor resolution). The AI model copy is capped
 # separately (ai_service.MODEL_IMAGE_MAX_DIM).
-WEBP_QUALITY = 85
-WEBP_METHOD = 6  # slowest/smallest encode — fine for one file per upload
 MAX_DIMENSION = 2048
 THUMBNAIL_SIZE = (400, 400)
 
@@ -75,16 +69,9 @@ class AttachmentService:
         file_id = uuid.uuid4()
         filename = f"{file_id}.webp"
 
-        img = Image.open(BytesIO(file_content))
-        # Must happen before the WEBP save below: that save drops the EXIF
-        # orientation tag, so an unrotated frame becomes permanently sideways
-        # and the only remedy left is the manual rotate button.
-        img = ImageOps.exif_transpose(img)
-        if img.mode in ("RGBA", "P"):
-            img = img.convert("RGB")
-
-        if img.width > MAX_DIMENSION or img.height > MAX_DIMENSION:
-            img.thumbnail((MAX_DIMENSION, MAX_DIMENSION), Image.Resampling.LANCZOS)
+        # Upright before the WEBP save below, which drops the EXIF tag: an
+        # unrotated frame would be sideways for good (`open_upright`).
+        img = fit_within(open_upright(file_content), MAX_DIMENSION)
 
         storage_path = self._build_storage_path(txn, filename, filed_on)
         storage_path.parent.mkdir(parents=True, exist_ok=True)

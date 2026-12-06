@@ -227,6 +227,61 @@ class TestWhatAPageSays:
         assert "Still readable" in page["text"] or "Still readable" in (page["title"] or "")
 
 
+class TestThePicture:
+    """The product's picture, for the wishlist's "Fill from link"."""
+
+    def _page(self, head: str) -> dict:
+        return web.read_page(f"<head><title>Tent</title>{head}</head><body>A tent.</body>", DESK)
+
+    @pytest.mark.parametrize(
+        "image",
+        [
+            '"https://cdn.example.com/tent.jpg"',
+            '["https://cdn.example.com/tent.jpg", "https://cdn.example.com/b.jpg"]',
+            '{"@type": "ImageObject", "url": "https://cdn.example.com/tent.jpg"}',
+            '[{"@type": "ImageObject", "contentUrl": "https://cdn.example.com/tent.jpg"}]',
+        ],
+    )
+    def test_structured_data_names_it_in_any_of_its_shapes(self, image):
+        page = self._page(
+            '<script type="application/ld+json">{"@type":"Product","name":"Tent",'
+            f'"image":{image}}}</script>'
+        )
+        assert page["image"] == "https://cdn.example.com/tent.jpg"
+
+    def test_structured_data_comes_before_the_preview_picture(self):
+        page = self._page(
+            '<meta property="og:image" content="https://cdn.example.com/og.jpg">'
+            '<script type="application/ld+json">{"@type":"Product","name":"Tent",'
+            '"image":"https://cdn.example.com/tent.jpg"}</script>'
+        )
+        assert page["image"] == "https://cdn.example.com/tent.jpg"
+
+    def test_the_open_graph_picture_before_the_twitter_card(self):
+        page = self._page(
+            '<meta name="twitter:image" content="https://cdn.example.com/tw.jpg">'
+            '<meta property="og:image" content="https://cdn.example.com/og.jpg">'
+        )
+        assert page["image"] == "https://cdn.example.com/og.jpg"
+
+    def test_the_twitter_card_when_it_is_all_there_is(self):
+        page = self._page('<meta name="twitter:image" content="https://cdn.example.com/tw.jpg">')
+        assert page["image"] == "https://cdn.example.com/tw.jpg"
+
+    def test_a_relative_address_is_made_whole_against_the_page(self):
+        page = self._page('<meta property="og:image" content="/img/tent.jpg">')
+        assert page["image"] == "https://shop.example.com/img/tent.jpg"
+
+    @pytest.mark.parametrize(
+        "src", ["data:image/png;base64,AAAA", "javascript:alert(1)", "ftp://example.com/a.jpg"]
+    )
+    def test_anything_but_http_is_no_picture(self, src):
+        assert "image" not in self._page(f'<meta property="og:image" content="{src}">')
+
+    def test_a_page_without_one(self):
+        assert "image" not in web.read_page(PRODUCT, DESK)
+
+
 class TestWhatTheModelIsTold:
     def test_only_their_own_links_and_never_instructions(self):
         text = web.render_web()

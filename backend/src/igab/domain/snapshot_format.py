@@ -191,6 +191,32 @@ REDACT_ON_NEW_BUDGET: Mapping[tuple[str, str], Any] = MappingProxyType(
 )
 
 
+#: Columns of a carried table whose value a snapshot leaves behind, each with
+#: the reason. Written as null and read back as null whatever a file says.
+#:
+#: A wishlist item's picture follows the receipts' rule (`AttachmentSummary`):
+#: the bytes are not in the file, so the path to them is not either. Carried,
+#: a duplicate would share the source's file (and lose it when the source
+#: replaced its picture and the sweep let the old one go), and a hand-edited
+#: file could point the column at any file under ATTACHMENTS_DIR. A restore
+#: in place puts back the pictures of the items that come back, as it does a
+#: transaction's receipts (`budget_snapshot._reattach_pictures`).
+NOT_CARRIED_COLUMNS: Mapping[tuple[str, str], str] = MappingProxyType(
+    {
+        ("wishlist_items", "picture_path"): "The picture's bytes are not in the "
+        "file, and the path names the source item's own folder.",
+    }
+)
+
+
+def blank_not_carried(table_name: str, row: dict[str, Any]) -> dict[str, Any]:
+    """`row` with every `NOT_CARRIED_COLUMNS` value of its table nulled."""
+    for (table, column), _ in NOT_CARRIED_COLUMNS.items():
+        if table == table_name and column in row:
+            row[column] = None
+    return row
+
+
 @dataclass(frozen=True)
 class AttachmentSummary:
     """What happened to receipts. Attachments are excluded in v1 and the file

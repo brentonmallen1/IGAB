@@ -18,6 +18,8 @@ from igab.guide.wishlist import (
     cooling_until_for,
     dot_visible_to,
     ending_of,
+    ending_preview,
+    fill_from_page,
     is_cooling,
     mark_reached,
     outcome_of,
@@ -557,3 +559,142 @@ class TestReportSeries:
         assert outcome_of(_fig("X", "bought", cooling=None, bought=TODAY), TODAY) == (
             "bought_after_cooling"
         )
+
+
+class TestEndingPreview:
+    """What the Bought and Let go dialogs say before anything is marked:
+    the canvas's "Waited out, 5 days past" and "That makes 8 of 9"."""
+
+    POLES = dict(added=date(2026, 10, 31), cooling=date(2026, 11, 30))
+    DEC_5 = date(2026, 12, 5)
+
+    def _list(self):
+        poles = _fig("Trekking poles", "wanted", price="119", **self.POLES)
+        earlier = [_fig(f"Bought {n}", "bought", bought=date(2026, 8, n)) for n in range(1, 8)] + [
+            _fig("Rushed", "bought", bought=date(2026, 6, 20))
+        ]
+        let_go = [_fig("Kayak", "let_go", price="812", let_go=date(2026, 7, 2))]
+        return poles, [poles, *earlier, *let_go]
+
+    def test_bought_today_after_the_cool_off(self):
+        poles, items = self._list()
+        p = ending_preview(
+            poles, items, outcome="bought", on=self.DEC_5, window="year", today=self.DEC_5
+        )
+        assert (p.ending.days, p.ending.vs_cooling, p.ending.waited_out) == (35, 5, True)
+        assert (p.figures.bought_after_cooling, p.figures.bought_count) == (8, 9)
+        assert p.in_window
+
+    def test_another_day_before_the_cool_off_ended(self):
+        poles, items = self._list()
+        p = ending_preview(
+            poles, items, outcome="bought", on=date(2026, 11, 22), window="year", today=self.DEC_5
+        )
+        assert (p.ending.vs_cooling, p.ending.waited_out) == (-8, False)
+        assert (p.figures.bought_after_cooling, p.figures.bought_count) == (7, 9)
+
+    def test_the_last_day_of_the_cool_off_counts_as_waited(self):
+        poles, items = self._list()
+        p = ending_preview(
+            poles, items, outcome="bought", on=date(2026, 11, 30), window="year", today=self.DEC_5
+        )
+        assert (p.ending.vs_cooling, p.ending.waited_out) == (0, True)
+
+    def test_a_day_before_it_was_added_is_refused(self):
+        poles, items = self._list()
+        with pytest.raises(ValueError, match="added on 2026-10-31"):
+            ending_preview(
+                poles,
+                items,
+                outcome="bought",
+                on=date(2026, 10, 30),
+                window="year",
+                today=self.DEC_5,
+            )
+
+    def test_a_day_still_to_come_is_refused(self):
+        poles, items = self._list()
+        with pytest.raises(ValueError, match="not come"):
+            ending_preview(
+                poles,
+                items,
+                outcome="bought",
+                on=date(2026, 12, 6),
+                window="year",
+                today=self.DEC_5,
+            )
+
+    def test_let_go_adds_its_price_to_not_spent(self):
+        poles, items = self._list()
+        p = ending_preview(
+            poles, items, outcome="let_go", on=self.DEC_5, window="year", today=self.DEC_5
+        )
+        assert p.ending.days == 35
+        assert (p.figures.not_spent_total, p.figures.let_go_count) == (D("931.00"), 2)
+
+    def test_last_year_is_outside_this_years_figures(self):
+        poles = _fig("Lamp", "wanted", added=date(2025, 12, 1), cooling=date(2025, 12, 20))
+        p = ending_preview(
+            poles,
+            [poles],
+            outcome="bought",
+            on=date(2025, 12, 28),
+            window="year",
+            today=date(2026, 1, 3),
+        )
+        assert not p.in_window
+        assert p.figures.bought_count == 0
+
+    def test_an_item_already_ended_has_nothing_to_preview(self):
+        done = _fig("Done", "bought", bought=date(2026, 8, 1))
+        with pytest.raises(ValueError):
+            ending_preview(done, [done], outcome="bought", on=TODAY, window="year", today=TODAY)
+
+    def test_nothing_is_changed(self):
+        poles, items = self._list()
+        ending_preview(
+            poles, items, outcome="let_go", on=self.DEC_5, window="year", today=self.DEC_5
+        )
+        assert poles.status == "wanted" and items[0] is poles
+
+
+class TestFillFromPage:
+    PAGE = {
+        "url": "https://www.trailhead.example/tents/ul-3p",
+        "title": "Ultralight tent, 3-person",
+        "site": "Trailhead Outfitters",
+        "price": 449.0,
+        "currency": "USD",
+        "image": "https://cdn.trailhead.example/ul-3p.jpg",
+    }
+
+    def test_the_fields_a_product_page_offers(self):
+        f = fill_from_page(self.PAGE, "USD")
+        assert (f.title, f.vendor, f.price, f.currency, f.image_url) == (
+            "Ultralight tent, 3-person",
+            "Trailhead Outfitters",
+            D("449.00"),
+            "USD",
+            "https://cdn.trailhead.example/ul-3p.jpg",
+        )
+        assert not f.price_left_out
+
+    def test_a_page_with_no_site_name_gives_its_host(self):
+        f = fill_from_page({**self.PAGE, "site": None}, "USD")
+        assert f.vendor == "trailhead.example"
+
+    def test_a_price_in_another_currency_is_left_out(self):
+        f = fill_from_page({**self.PAGE, "currency": "EUR"}, "USD")
+        assert (f.price, f.currency, f.price_left_out) == (None, "EUR", True)
+
+    def test_a_price_with_no_currency_is_taken_as_the_budgets(self):
+        f = fill_from_page({**self.PAGE, "currency": None}, "USD")
+        assert (f.price, f.price_left_out) == (D("449.00"), False)
+
+    def test_a_page_without_a_price_or_picture(self):
+        f = fill_from_page({"url": self.PAGE["url"], "title": "Tent"}, "USD")
+        assert (f.price, f.image_url, f.price_left_out) == (None, None, False)
+
+    def test_a_long_title_is_cut_to_the_name_limit(self):
+        f = fill_from_page({**self.PAGE, "title": "x" * 500}, "USD")
+        assert f.title is not None and len(f.title) == 200

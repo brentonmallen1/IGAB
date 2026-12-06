@@ -19,6 +19,7 @@ from collections.abc import Iterable
 from dataclasses import asdict
 from datetime import UTC, date, datetime
 from decimal import Decimal
+from pathlib import PurePosixPath
 from typing import Any
 
 from sqlalchemy import delete, func, insert, select
@@ -62,6 +63,7 @@ from igab.guide.wishlist import (
     cooling_until_for,
     dot_visible_to,
     ending_of,
+    ending_preview,
     mark_reached,
     priority_share,
     put_back_cooling,
@@ -72,6 +74,7 @@ from igab.repositories.category_filters import IS_ASSIGNABLE
 from igab.services.budget_service import BudgetService
 from igab.services.change_log import ChangeRecorder, snapshot, snapshots_match
 from igab.services.page_snapshots import PageSnapshotService, trail_of
+from igab.services.wishlist_pictures import WishlistPictures
 from igab.utils.clock import recorded_on
 
 SETTINGS_KEY = "wishlist"
@@ -142,6 +145,7 @@ class WishlistService:
         self.budget = budget_service or budget_service_from(session)
         self.guide = GuideRepository(session)
         self.changes = ChangeRecorder(session)
+        self.pictures = WishlistPictures()
 
     # ── switch and settings ──────────────────────────────────────────────────
 
@@ -351,10 +355,12 @@ class WishlistService:
         data: dict[str, Any],
         *,
         added_by: uuid.UUID | None = None,
+        picture: bytes | None = None,
     ) -> dict[str, Any]:
         """A new item, cooling off from today. It is ``added_by``'s unless
         ``data`` says whose it is — another member's, or the household's
-        with ``owner_user_id`` None. Touches nothing in the budget."""
+        with ``owner_user_id`` None. ``picture`` is its photo, kept with it
+        in the one recorded change. Touches nothing in the budget."""
         await self._require_enabled(budget_id)
         owner = await self._checked_owner(budget_id, data.get("owner_user_id", added_by))
         # The person's today, not the server's: the day the item was added,
@@ -366,9 +372,17 @@ class WishlistService:
         category_id = await self._checked_category(budget_id, data.get("category_id"))
         tag_ids = await self._checked_tags(budget_id, data.get("tag_ids") or [])
 
+        item_id = uuid.uuid4()
+        # Before the row: the file is named after the item, and a picture
+        # that cannot be read refuses the add rather than half-making it.
+        picture_path = (
+            await self.pictures.store(budget_id, item_id, picture) if picture is not None else None
+        )
         with self.changes.batch():
             item = WishlistItem(
+                id=item_id,
                 budget_id=budget_id,
+                picture_path=picture_path,
                 name=data["name"].strip(),
                 vendor=_blank_none(data.get("vendor")),
                 owner_user_id=owner,
@@ -400,15 +414,25 @@ class WishlistService:
         return await self.item_out(budget_id, item.id, added)
 
     async def update(
-        self, budget_id: uuid.UUID, item_id: uuid.UUID, data: dict[str, Any]
+        self,
+        budget_id: uuid.UUID,
+        item_id: uuid.UUID,
+        data: dict[str, Any],
+        *,
+        picture: bytes | None = None,
     ) -> dict[str, Any]:
         """Edit what the form edits. Status moves through its own endpoints
         (bought, let go, put back) and the priority through its own, so an
-        edit never ends an item or takes a priority by accident."""
+        edit never ends an item or takes a priority by accident. A new
+        ``picture`` replaces the old in the same recorded change."""
         await self._require_enabled(budget_id)
         item = await self.get_item(budget_id, item_id)
         day = recorded_on(None, data.get("client_today"))
         before = snapshot("wishlist_item", item)
+        if picture is not None:
+            replaced = item.picture_path
+            item.picture_path = await self.pictures.store(budget_id, item.id, picture)
+            self.pictures.retire(replaced)
 
         with self.changes.batch():
             _apply_words(item, data)
@@ -587,6 +611,63 @@ class WishlistService:
             ),
         }
 
+    async def set_picture(
+        self,
+        budget_id: uuid.UUID,
+        item_id: uuid.UUID,
+        content: bytes | None,
+        today: date | None = None,
+    ) -> dict[str, Any]:
+        """Give the item this picture, or none. Recorded like any edit: the
+        old file stays on disk (`WishlistPictures.retire`), so ⌘Z puts it
+        back by name."""
+        await self._require_enabled(budget_id)
+        item = await self.get_item(budget_id, item_id)
+        if content is None and item.picture_path is None:
+            return await self.item_out(budget_id, item.id, today)
+        before = snapshot("wishlist_item", item)
+        replaced = item.picture_path
+        item.picture_path = (
+            await self.pictures.store(budget_id, item.id, content) if content is not None else None
+        )
+        self.pictures.retire(replaced)
+        await self.session.flush()
+        await self._record_update(budget_id, item, before)
+        return await self.item_out(budget_id, item.id, today)
+
+    async def ending_preview(
+        self,
+        budget_id: uuid.UUID,
+        item_id: uuid.UUID,
+        *,
+        outcome: str,
+        on: date | None,
+        today: date | None = None,
+        window: Range = "year",
+    ) -> dict[str, Any]:
+        """How the item would end, and the figures with it so, without
+        ending it (`ending_preview`): what the Bought and Let go dialogs say
+        as the day is chosen. Let go is always today. Writes nothing."""
+        item = await self.get_item(budget_id, item_id)
+        day = recorded_on(None, today)
+        items = await live_items(self.session, budget_id)
+        try:
+            preview = ending_preview(
+                figure_input(item),
+                [figure_input(i) for i in items],
+                outcome="bought" if outcome == "bought" else "let_go",
+                on=(on or day) if outcome == "bought" else day,
+                window=window,
+                today=day,
+            )
+        except ValueError as exc:
+            raise InvariantViolation(str(exc)) from exc
+        return {
+            "ending": asdict(preview.ending),
+            "figures": {"range": window, **asdict(preview.figures)},
+            "in_window": preview.in_window,
+        }
+
     async def noticed(self, budget_id: uuid.UUID, item_id: uuid.UUID) -> None:
         """The item was opened: stamp it, which clears the menu dot for the
         reading that reached its mark. Not recorded — see the module."""
@@ -705,21 +786,35 @@ class WishlistService:
     # ── tags ─────────────────────────────────────────────────────────────────
 
     async def list_tags(self, budget_id: uuid.UUID) -> list[dict[str, Any]]:
-        """Live tags, by name, each with how many live items carry it."""
-        counts = (
-            select(wishlist_item_tags.c.tag_id, func.count().label("n"))
-            .join(WishlistItem, WishlistItem.id == wishlist_item_tags.c.wish_id)
-            .where(~WishlistItem.is_deleted)
-            .group_by(wishlist_item_tags.c.tag_id)
-            .subquery()
-        )
-        rows = await self.session.execute(
-            select(WishlistTag, func.coalesce(counts.c.n, 0))
-            .outerjoin(counts, counts.c.tag_id == WishlistTag.id)
+        """Live tags, by name, each with how many live items carry it in
+        each status ("2 wanted · 3 bought")."""
+        tags = await self.session.execute(
+            select(WishlistTag)
             .where(WishlistTag.budget_id == budget_id, ~WishlistTag.is_deleted)
             .order_by(func.lower(WishlistTag.name), WishlistTag.id)
         )
-        return [{"id": t.id, "name": t.name, "item_count": int(n)} for t, n in rows.all()]
+        counts = await self.session.execute(
+            select(wishlist_item_tags.c.tag_id, WishlistItem.status, func.count())
+            .join(WishlistItem, WishlistItem.id == wishlist_item_tags.c.wish_id)
+            .where(WishlistItem.budget_id == budget_id, ~WishlistItem.is_deleted)
+            .group_by(wishlist_item_tags.c.tag_id, WishlistItem.status)
+        )
+        by_tag: dict[uuid.UUID, dict[str, int]] = {}
+        for tag_id, status, n in counts.all():
+            by_tag.setdefault(tag_id, {})[status] = int(n)
+        out = []
+        for tag in tags.scalars().all():
+            held = by_tag.get(tag.id, {})
+            out.append(
+                {
+                    "id": tag.id,
+                    "name": tag.name,
+                    "wanted": held.get("wanted", 0),
+                    "bought": held.get("bought", 0),
+                    "let_go": held.get("let_go", 0),
+                }
+            )
+        return out
 
     async def _get_tag(self, budget_id: uuid.UUID, tag_id: uuid.UUID) -> WishlistTag:
         tag = await self.session.get(WishlistTag, tag_id)
@@ -928,7 +1023,9 @@ def _fields(item: WishlistItem) -> dict[str, Any]:
         "paid": item.paid,
         "let_go_on": item.let_go_on,
         "let_go_reason": item.let_go_reason,
-        "has_picture": item.picture_path is not None,
+        # Changes whenever the picture does (each is a new file), so a client
+        # can cache a picture by it.
+        "picture_key": PurePosixPath(item.picture_path).stem if item.picture_path else None,
         "check_cadence": item.check_cadence,
         "next_check_on": item.next_check_on,
         "mark_kind": item.mark_kind,
