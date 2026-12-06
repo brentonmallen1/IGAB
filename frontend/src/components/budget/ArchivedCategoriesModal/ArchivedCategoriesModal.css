@@ -1,33 +1,6 @@
 /* Archived envelopes, in their own room rather than greyed into the grid.
+   The panel, title and close button are common/Dialog's; this is the list.
    Every colour is a theme token: 20 palettes in 40 variants read this. */
-
-.archived-modal__overlay {
-  align-items: flex-start;
-  padding-top: var(--modal-top-gap);
-}
-
-.archived-modal {
-  background-color: var(--surface-overlay);
-  border: 1px solid var(--edge);
-  border-radius: var(--border-radius-md);
-  box-shadow: var(--shadow-lg);
-  width: min(560px, calc(100vw - var(--spacing-lg)));
-  max-height: var(--panel-max-h);
-  overflow-y: auto;
-  padding: var(--spacing-lg);
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-md);
-}
-
-.archived-modal__title {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-xs);
-  margin: 0;
-  font-size: 1rem;
-  color: var(--text-primary);
-}
 
 .archived-modal__lede,
 .archived-modal__empty {

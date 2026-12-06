@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { apiErrorMessage } from '../../../api/client'
 import { useCategories, useCategoryGroups } from '../../../api/categories'
 import { useCreateTag, useTags } from '../../../api/tags'
@@ -13,6 +13,7 @@ import {
 } from '../../../api/budgetFilters'
 import { useUIStore } from '../../../stores/uiStore'
 import { Dialog } from '../../common/Dialog/Dialog'
+import { DialogColumns, DialogSection } from '../../common/Dialog/DialogLayout'
 import './BudgetFilterModal.css'
 import { Button, Checkbox, Field, Input } from '../../ui'
 
@@ -62,8 +63,6 @@ export function BudgetFilterModal({ budgetId, filterId, onClose }: Props) {
   const tagById = useMemo(() => new Map(tags.map((t) => [t.id, t])), [tags])
   const nameRef = useRef<HTMLInputElement>(null)
   const [error, setError] = useState<string | null>(null)
-  const tagsLabelId = useId()
-  const categoriesLabelId = useId()
 
   useEffect(() => {
     nameRef.current?.focus()
@@ -145,6 +144,7 @@ export function BudgetFilterModal({ budgetId, filterId, onClose }: Props) {
       onClose={onClose}
       historyKey="budget-filter"
       className="filter-modal"
+      width="lg"
       footer={
         <div className="dialog-actions">
           {isEdit && (
@@ -174,77 +174,85 @@ export function BudgetFilterModal({ budgetId, filterId, onClose }: Props) {
           Choose a set of categories to include in this custom filter.
         </p>
 
-        <Field label="Filter name">
-          <Input
-            ref={nameRef}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Keep 'em short & sweet!"
-          />
-        </Field>
-
-        <div className="dialog-form__field" role="group" aria-labelledby={tagsLabelId}>
-          <span id={tagsLabelId}>Include every category tagged…</span>
-          <div className="filter-modal__tags">
-            {tagIds.map((id) => {
-              const tag = tagById.get(id)
-              return tag ? (
-                <TagChip
-                  key={id}
-                  name={tag.name}
-                  colorSlot={tag.color_slot}
-                  onRemove={() => setTagIds((prev) => prev.filter((t) => t !== id))}
-                />
-              ) : null
-            })}
-            <TagPicker
-              selectedTagIds={tagIds}
-              tags={tagOptions}
-              onChange={setTagIds}
-              allowCreate
-              onCreateTag={async (name) => {
-                const tag = await createTag.mutateAsync({ name })
-                return { id: tag.id, name: tag.name, color_slot: tag.color_slot }
-              }}
-              triggerLabel="+ Tag"
-            />
-          </div>
-          <p className="dialog-form__hint">
-            A tag follows its categories: tag one later and it joins this filter; untag it and it
-            leaves.
-          </p>
-        </div>
-
-        <div className="dialog-form__field" role="group" aria-labelledby={categoriesLabelId}>
-          <span id={categoriesLabelId}>…and these categories</span>
-          <div className="filter-modal__category-list">
-            {groups.map((group) => {
-              const groupCats = categories.filter((c) => c.category_group_id === group.id)
-              if (groupCats.length === 0) return null
-              const state = getGroupState(group.id)
-              return (
-                <div key={group.id} className="filter-modal__group">
-                  <label className="filter-modal__group-header">
-                    <Checkbox
-                      checked={state === 'all' ? true : state === 'some' ? 'indeterminate' : false}
-                      onCheckedChange={() => toggleGroup(group.id)}
+        {/* The name and the checklist are what the filter is; its tags, which
+            pull categories in by themselves, are the rule beside them. */}
+        <DialogColumns
+          aside={
+            <DialogSection
+              title="Tags"
+              description="Include every category tagged with any of these. A tag follows its categories: tag one later and it joins this filter; untag it and it leaves."
+            >
+              <div className="filter-modal__tags">
+                {tagIds.map((id) => {
+                  const tag = tagById.get(id)
+                  return tag ? (
+                    <TagChip
+                      key={id}
+                      name={tag.name}
+                      colorSlot={tag.color_slot}
+                      onRemove={() => setTagIds((prev) => prev.filter((t) => t !== id))}
                     />
-                    <span className="filter-modal__group-name">{group.name}</span>
-                  </label>
-                  {groupCats.map((cat) => (
-                    <label key={cat.id} className="filter-modal__cat-row">
+                  ) : null
+                })}
+                <TagPicker
+                  selectedTagIds={tagIds}
+                  tags={tagOptions}
+                  onChange={setTagIds}
+                  allowCreate
+                  onCreateTag={async (name) => {
+                    const tag = await createTag.mutateAsync({ name })
+                    return { id: tag.id, name: tag.name, color_slot: tag.color_slot }
+                  }}
+                  triggerLabel="+ Tag"
+                />
+              </div>
+            </DialogSection>
+          }
+        >
+          <Field label="Filter name">
+            <Input
+              ref={nameRef}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Keep 'em short & sweet!"
+            />
+          </Field>
+
+          <DialogSection
+            title="Categories"
+            description="Also include these, tagged or not. A group's box picks every category in it."
+          >
+            <div className="filter-modal__category-list">
+              {groups.map((group) => {
+                const groupCats = categories.filter((c) => c.category_group_id === group.id)
+                if (groupCats.length === 0) return null
+                const state = getGroupState(group.id)
+                return (
+                  <div key={group.id} className="filter-modal__group">
+                    <label className="filter-modal__group-header">
                       <Checkbox
-                        checked={selectedIds.has(cat.id)}
-                        onCheckedChange={() => toggleCategory(cat.id)}
+                        checked={
+                          state === 'all' ? true : state === 'some' ? 'indeterminate' : false
+                        }
+                        onCheckedChange={() => toggleGroup(group.id)}
                       />
-                      <span>{cat.name}</span>
+                      <span className="filter-modal__group-name">{group.name}</span>
                     </label>
-                  ))}
-                </div>
-              )
-            })}
-          </div>
-        </div>
+                    {groupCats.map((cat) => (
+                      <label key={cat.id} className="filter-modal__cat-row">
+                        <Checkbox
+                          checked={selectedIds.has(cat.id)}
+                          onCheckedChange={() => toggleCategory(cat.id)}
+                        />
+                        <span>{cat.name}</span>
+                      </label>
+                    ))}
+                  </div>
+                )
+              })}
+            </div>
+          </DialogSection>
+        </DialogColumns>
       </form>
     </Dialog>
   )

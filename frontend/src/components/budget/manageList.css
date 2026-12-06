@@ -1,25 +1,11 @@
 /* A dialog that manages a saved list: Manage filters and Manage views.
 
-   Both are a heading with a "New" ghost Button, then a bordered list of rows
-   with IconButton actions, or a dashed empty state. Each had its own identical copy of
-   these rules under its own prefix — a copy that could only ever drift — so
-   they draw from here, and each stylesheet keeps only what its rows show
-   (quick-filter badges and drag state; the "in use" tag). */
-
-.manage-list__section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-sm);
-}
-
-.manage-list__section-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: var(--font-size-sm);
-  font-weight: 600;
-  color: var(--text-primary);
-}
+   Both are a DialogSection with a "New" ghost Button in its title row, then a
+   bordered list of rows with IconButton actions, or a dashed empty state.
+   Each had its own identical copy of these rules under its own prefix — a
+   copy that could only ever drift — so they draw from here, and each
+   stylesheet keeps only what its rows show (quick-filter badges and drag
+   state; the "in use" tag). */
 
 .manage-list__list {
   border: 1px solid var(--border-color);

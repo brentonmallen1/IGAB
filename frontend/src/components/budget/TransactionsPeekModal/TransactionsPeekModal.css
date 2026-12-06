@@ -8,7 +8,8 @@
   border: 1px solid var(--border-color);
   border-radius: var(--border-radius);
   box-shadow: var(--shadow-lg);
-  width: 620px;
+  /* Dialog's `lg`: a table read across, four to six columns. */
+  width: var(--dialog-w-lg);
   max-width: calc(100vw - 32px);
   max-height: calc(var(--app-h) - 120px);
   display: flex;

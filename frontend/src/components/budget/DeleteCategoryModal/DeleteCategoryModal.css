@@ -8,7 +8,9 @@
   border: 1px solid var(--border-color);
   border-radius: var(--border-radius-md);
   box-shadow: var(--shadow-lg);
-  width: min(480px, calc(100vw - var(--spacing-lg)));
+  /* Dialog's `md`: a few facts and one choice. Not a Dialog itself, since it
+     must not close on a backdrop click. */
+  width: min(var(--dialog-w-md), calc(100vw - var(--spacing-lg)));
   max-height: var(--panel-max-h);
   overflow-y: auto;
   padding: var(--spacing-lg);

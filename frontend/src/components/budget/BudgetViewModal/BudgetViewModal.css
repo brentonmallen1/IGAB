@@ -37,11 +37,8 @@
   gap: 4px;
 }
 
+/* No height cap: the dialog's body is the one scroller. */
 .view-editor__categories {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
   border: 1px solid var(--border-color);
   border-radius: var(--border-radius-sm);
   padding: var(--spacing-xs);
@@ -97,16 +94,6 @@
   cursor: pointer;
 }
 
-/* Whether the view drops what it hasn't placed. Sits above the groups because
-   it changes what the rest of the dialog means. */
-/* The view-wide choice, boxed so it reads apart from the per-category rows. */
-.view-editor__toggle {
-  padding: var(--spacing-xs) var(--spacing-sm);
-  border: 1px solid var(--border-color);
-  border-radius: var(--border-radius-sm);
-  background: var(--bg-secondary);
-}
-
 /* The group name, editable where it is shown. Borderless until focused so the
    chip still reads as a chip rather than a row of form fields. */
 .view-editor__chip-input {
@@ -146,8 +133,4 @@
 .view-editor__chip--drag-over {
   outline: 2px solid var(--color-accent);
   outline-offset: 1px;
-}
-
-.view-editor__section-hint {
-  color: var(--text-muted);
 }

@@ -63,6 +63,7 @@ export function TargetCoverDialog({
       title="Cover overspending too?"
       onClose={onClose}
       historyKey="target-cover"
+      width="md"
       footer={
         <div className="dialog-actions">
           {error && (

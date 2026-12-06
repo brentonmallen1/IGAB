@@ -49,6 +49,7 @@ export function EnvelopeListDialog({
       onClose={onClose}
       historyKey={historyKey}
       className={`envelope-list envelope-list--${tone}`}
+      width="md"
       footer={
         <div className="dialog-actions">
           <div className="dialog-actions__end">

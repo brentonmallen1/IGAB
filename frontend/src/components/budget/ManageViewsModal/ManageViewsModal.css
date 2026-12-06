@@ -1,10 +1,6 @@
-/* The overlay, panel, header and scroll region come from common/Dialog, and
-   the list from ../manageList.css. Only what a view row shows lives here.
-   0,2,0 so the width beats `.dialog--md`'s 520 regardless of which
-   stylesheet loads last. */
-.dialog.manage-views-modal {
-  --dialog-w: 440px;
-}
+/* The overlay, panel, header and scroll region come from common/Dialog, the
+   section from DialogLayout, and the list from ../manageList.css. Only what a
+   view row shows lives here. */
 
 /* The name carries the "in use" tag beside it. */
 .manage-views-modal__view-name {
