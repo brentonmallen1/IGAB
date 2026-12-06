@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { MediaSlot, Meter, Table, TableCell, TableHeaderCell, TableRow } from '.'
+import { MediaSlot, Meter, Table, TableCell, TableGroupRow, TableHeaderCell, TableRow } from '.'
 
 /** What the display primitives promise beyond their look. */
 
@@ -80,5 +80,29 @@ describe('Table', () => {
       </Table>
     )
     expect(screen.getByTitle('Trying a box on the desk for a month.')).toHaveClass('truncate')
+  })
+
+  it('a group heading row spans every column of the one table', () => {
+    render(
+      <Table
+        label="Wanted"
+        head={
+          <>
+            <TableHeaderCell>Item</TableHeaderCell>
+            <TableHeaderCell align="end">Price</TableHeaderCell>
+          </>
+        }
+      >
+        <TableGroupRow colSpan={2}>Outdoors</TableGroupRow>
+        <TableRow>
+          <TableCell>Trekking poles</TableCell>
+          <TableCell align="end">$119.00</TableCell>
+        </TableRow>
+      </Table>
+    )
+    const heading = screen.getByText('Outdoors')
+    expect(heading.tagName).toBe('TH')
+    expect(heading).toHaveAttribute('colspan', '2')
+    expect(screen.getAllByRole('table')).toHaveLength(1)
   })
 })

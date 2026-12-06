@@ -80,6 +80,33 @@ export function TableRow({ marked = false, children, className }: TableRowProps)
   )
 }
 
+export interface TableGroupRowProps {
+  /** How many columns the table has, so the heading spans them all. */
+  colSpan: number
+  children: ReactNode
+}
+
+/**
+ * A heading row inside a table: the rows under it until the next one are a
+ * group ("Outdoors  2 items · $508"). One table rather than a table per
+ * group, so the columns line up all the way down — a table is for comparing
+ * across, and separate tables sized each group's columns to its own rows.
+ */
+export function TableGroupRow({ colSpan, children }: TableGroupRowProps) {
+  return (
+    <tr className="border-t border-edge bg-sunken">
+      <th
+        // No scope: every group shares the one <tbody>, so neither "rowgroup"
+        // nor "colgroup" would name the rows this heading is over.
+        colSpan={colSpan}
+        className="px-md py-xs text-start text-sm font-semibold text-fg"
+      >
+        {children}
+      </th>
+    </tr>
+  )
+}
+
 export interface TableCellProps extends Omit<TdHTMLAttributes<HTMLTableCellElement>, 'align'> {
   align?: Align
   /** Supporting text (a vendor, a date) in the secondary colour; the row's
@@ -101,7 +128,7 @@ export function TableCell({
   return (
     <td
       className={cn(
-        'px-sm py-sm align-top first:ps-md last:pe-md',
+        'px-sm py-sm align-middle first:ps-md last:pe-md',
         align === 'end' ? 'text-end tabular-nums' : 'text-start',
         quiet ? 'text-fg-secondary' : 'text-fg',
         className

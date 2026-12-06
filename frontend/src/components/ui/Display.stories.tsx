@@ -3,7 +3,7 @@ import { Surface } from '../common/Surface'
 import { Badge } from './Badge'
 import { MediaSlot } from './MediaSlot'
 import { Meter } from './Meter'
-import { Table, TableCell, TableHeaderCell, TableRow } from './Table'
+import { Table, TableCell, TableGroupRow, TableHeaderCell, TableRow } from './Table'
 
 const meta: Meta = { title: 'Primitives/Cards, tables and meters' }
 export default meta
@@ -65,7 +65,7 @@ export const PictureSlots: Story = {
 }
 
 /** A table read across. The marked row (a priority) has the accent edge,
- *  and says so in words for a screen reader. */
+ *  and says so in words for a screen reader; a heading row starts a group. */
 export const Tables: Story = {
   render: () => (
     <Table
@@ -80,6 +80,9 @@ export const Tables: Story = {
         </>
       }
     >
+      <TableGroupRow colSpan={4}>
+        Home office <span className="ms-xs font-normal text-fg-muted">2 items · $669.00</span>
+      </TableGroupRow>
       <TableRow marked>
         <TableCell>
           <span className="flex items-center gap-sm font-semibold">

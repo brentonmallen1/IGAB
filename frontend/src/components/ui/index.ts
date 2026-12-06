@@ -45,9 +45,11 @@ export { SearchInput, type SearchInputProps } from './SearchInput'
 export {
   Table,
   TableCell,
+  TableGroupRow,
   TableHeaderCell,
   TableRow,
   type TableCellProps,
+  type TableGroupRowProps,
   type TableHeaderCellProps,
   type TableProps,
   type TableRowProps,
