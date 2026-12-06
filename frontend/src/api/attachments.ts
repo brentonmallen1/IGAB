@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiClient } from './client'
+import { dropBlobUrl, fetchBlobUrl } from './blobUrls'
 import { downscaleForUpload } from '../utils/imageUpload'
 import { today } from '../utils/dates'
 import { confirmAsync } from '../stores/confirmStore'
@@ -53,39 +54,18 @@ export function isPdfAttachment(a: Pick<Attachment, 'content_type'>): boolean {
   return a.content_type === 'application/pdf'
 }
 
-const blobCache = new Map<string, string>()
-
-export async function fetchAttachmentBlob(
-  attachmentId: string,
-  thumbnail = false
-): Promise<string> {
-  const cacheKey = `${attachmentId}-${thumbnail}`
-  if (blobCache.has(cacheKey)) return blobCache.get(cacheKey)!
-
-  const params = thumbnail ? '?thumbnail=true' : ''
-  const response = await apiClient.get(`/attachments/${attachmentId}${params}`, {
-    responseType: 'blob',
-  })
-  const url = URL.createObjectURL(response.data)
-  blobCache.set(cacheKey, url)
-  return url
+function blobKey(attachmentId: string, thumbnail: boolean): string {
+  return `attachment:${attachmentId}:${thumbnail}`
 }
 
-export function getAttachmentUrl(attachmentId: string, thumbnail = false): string {
-  const cacheKey = `${attachmentId}-${thumbnail}`
-  return blobCache.get(cacheKey) ?? ''
+export function fetchAttachmentBlob(attachmentId: string, thumbnail = false): Promise<string> {
+  const params = thumbnail ? '?thumbnail=true' : ''
+  return fetchBlobUrl(blobKey(attachmentId, thumbnail), `/attachments/${attachmentId}${params}`)
 }
 
 /** Drop cached blob URLs for an attachment whose bytes changed (e.g. rotate). */
 export function invalidateAttachmentBlob(attachmentId: string) {
-  for (const thumbnail of [true, false]) {
-    const cacheKey = `${attachmentId}-${thumbnail}`
-    const url = blobCache.get(cacheKey)
-    if (url) {
-      URL.revokeObjectURL(url)
-      blobCache.delete(cacheKey)
-    }
-  }
+  for (const thumbnail of [true, false]) dropBlobUrl(blobKey(attachmentId, thumbnail))
 }
 
 export function useRotateAttachment() {
@@ -153,7 +133,7 @@ export function useAttachments(transactionId: string | null) {
  * decode uncertainty. `client_today` files it under the uploader's day; the
  * server's UTC day is already tomorrow every evening west of UTC.
  */
-async function attachmentForm(file: File): Promise<FormData> {
+export async function attachmentForm(file: File): Promise<FormData> {
   const formData = new FormData()
   formData.append('file', await downscaleForUpload(file))
   formData.append('client_today', today())

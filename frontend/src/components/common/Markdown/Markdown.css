@@ -1,28 +1,31 @@
-/* Answer typography, beside the component that emits it.
+/* Markdown typography, beside the component that emits it.
  *
- * Kept out of ChatPanel.css because the panel is geometry and this is type —
- * and the two now render in different containers (a side column on desktop, a
- * BottomSheet body on a phone). This file was lost once already when the panel
- * geometry was rewritten; living next to ChatMarkdown.tsx, which imports it,
- * makes that harder to repeat.
+ * One look for every Markdown the app renders: an AI answer, and a wishlist
+ * item's notes. It began as the chat's (ChatMarkdown.css) and was lost once
+ * already when the panel geometry was rewritten; living next to Markdown.tsx,
+ * which imports it, makes that harder to repeat.
+ *
+ * --markdown-inset is the padding of whatever holds it. A section rule reads
+ * it to run edge to edge through that padding (the answer card sets it); with
+ * none set, a rule spans the text.
  */
 
-/* ── rendered answers ───────────────────────────────────────────────── */
+/* ── rendered markdown ─────────────────────────────────────────────── */
 
 /* Answers are lists of envelopes and small tables of figures, read in a
    narrow column. Size comes from the card (13px, 15px on a phone); what
    separates one part of an answer from the next is weight and a rule, not a
    bigger heading that would shout across 360px. */
 
-.chat-md > :first-child {
+.markdown > :first-child {
   margin-top: 0;
 }
 
-.chat-md > :last-child {
+.markdown > :last-child {
   margin-bottom: 0;
 }
 
-.chat-md p {
+.markdown p {
   margin: 0 0 var(--spacing-sm);
   line-height: 1.55;
 }
@@ -30,10 +33,11 @@
 /* A heading starts a section: a rule across the whole card, then the heading
    in bold. The negative margin reaches the card's edge through its padding,
    read from the one variable that sets it. */
-.chat-md h3,
-.chat-md h4 {
-  margin: var(--answer-pad, var(--spacing-md)) calc(-1 * var(--answer-pad, 0px)) var(--spacing-sm);
-  padding: var(--answer-pad, var(--spacing-md)) var(--answer-pad, 0px) 0;
+.markdown h3,
+.markdown h4 {
+  margin: var(--markdown-inset, var(--spacing-md)) calc(-1 * var(--markdown-inset, 0px))
+    var(--spacing-sm);
+  padding: var(--markdown-inset, var(--spacing-md)) var(--markdown-inset, 0px) 0;
   border-top: 1px solid var(--edge);
   font-size: inherit;
   font-weight: 700;
@@ -41,30 +45,30 @@
 }
 
 /* An answer that opens with a heading has the card's own rule above it. */
-.chat-md > h3:first-child,
-.chat-md > h4:first-child {
+.markdown > h3:first-child,
+.markdown > h4:first-child {
   margin-top: 0;
   padding-top: 0;
   border-top: none;
 }
 
-.chat-md ul,
-.chat-md ol {
+.markdown ul,
+.markdown ol {
   margin: 0 0 var(--spacing-xs);
   /* Enough to hang a marker, not enough to lose a line of figures. */
   padding-left: 1.15rem;
 }
 
-.chat-md li {
+.markdown li {
   margin-bottom: var(--spacing-xs);
   line-height: 1.5;
 }
 
-.chat-md li::marker {
+.markdown li::marker {
   color: var(--text-secondary);
 }
 
-.chat-md strong {
+.markdown strong {
   font-weight: 600;
   color: var(--text-primary);
 }
@@ -74,7 +78,7 @@
    than mono, lined-up digits, semibold, on the hover fill — a different
    surface from the card and from the wells inside it, so a figure does not
    read as more of the same grey. */
-.chat-md code {
+.markdown code {
   padding: 1px 6px;
   border-radius: var(--border-radius-sm);
   background-color: var(--bg-hover);
@@ -87,12 +91,12 @@
 }
 
 /* The one figure an answer colours: an amount below zero. */
-.chat-md code.chat-md__negative {
+.markdown code.markdown__negative {
   color: var(--color-negative);
   background-color: var(--color-negative-bg);
 }
 
-.chat-md pre {
+.markdown pre {
   margin: 0 0 var(--spacing-xs);
   padding: var(--spacing-xs);
   overflow-x: auto;
@@ -100,7 +104,7 @@
   background-color: var(--surface-sunken);
 }
 
-.chat-md pre code {
+.markdown pre code {
   padding: 0;
   background: transparent;
   font-family: var(--font-mono);
@@ -109,58 +113,58 @@
   white-space: pre;
 }
 
-.chat-md blockquote {
+.markdown blockquote {
   margin: 0 0 var(--spacing-xs);
   padding-left: var(--spacing-sm);
   border-left: 2px solid var(--edge-strong);
   color: var(--text-secondary);
 }
 
-.chat-md hr {
+.markdown hr {
   margin: var(--spacing-sm) 0;
   border: none;
   border-top: 1px solid var(--edge);
 }
 
-.chat-md a {
+.markdown a {
   color: var(--color-accent);
 }
 
 /* A table of figures is the answer's densest shape and the panel is narrow, so
    it scrolls inside its own box rather than widening the column. */
-.chat-md__table-wrap {
+.markdown__table-wrap {
   margin: 0 0 var(--spacing-xs);
   overflow-x: auto;
 }
 
-.chat-md table {
+.markdown table {
   border-collapse: collapse;
   font-size: 0.95em;
   /* Not 100%: a two-column table should not stretch to fill the panel. */
   min-width: min(100%, 240px);
 }
 
-.chat-md th,
-.chat-md td {
+.markdown th,
+.markdown td {
   padding: 5px var(--spacing-sm) 5px 0;
   border-bottom: 1px solid var(--edge);
   text-align: left;
   white-space: nowrap;
 }
 
-.chat-md th {
+.markdown th {
   color: var(--text-secondary);
   font-weight: 600;
 }
 
 /* Money reads right-aligned. GFM alignment is the only attribute the
    sanitiser keeps, and this is why. */
-.chat-md th[align="right"],
-.chat-md td[align="right"] {
+.markdown th[align="right"],
+.markdown td[align="right"] {
   text-align: right;
 }
 
-.chat-md tbody tr:last-child th,
-.chat-md tbody tr:last-child td {
+.markdown tbody tr:last-child th,
+.markdown tbody tr:last-child td {
   border-bottom: none;
 }
