@@ -1,20 +1,5 @@
-.acct-modal__section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-sm);
-}
-
-.acct-modal__section--simplefin {
-  padding-top: var(--spacing-md);
-  border-top: 1px solid var(--border-color);
-}
-
-.acct-modal__section-title {
-  font-size: var(--font-size-sm);
-  font-weight: 600;
-  color: var(--text-secondary);
-  margin-bottom: 2px;
-}
+/* The columns, sections and their titles are common/Dialog. What is left is
+   the bank link's own state, and the account numbers' rows. */
 
 /* SimpleFIN linked state */
 .acct-modal__sf-orphan {
@@ -41,14 +26,12 @@
   margin-top: var(--spacing-xs);
 }
 
+/* Its section on the sunken side panel is the box; a second one inside it
+   would be a well in a well. */
 .acct-modal__sf-linked {
   display: flex;
   flex-direction: column;
   gap: var(--spacing-xs);
-  padding: var(--spacing-sm) var(--spacing-md);
-  background: var(--bg-secondary);
-  border-radius: var(--border-radius-sm);
-  border: 1px solid var(--border-color);
 }
 
 .acct-modal__sf-name {

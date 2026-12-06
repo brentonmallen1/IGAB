@@ -53,6 +53,7 @@ export function CloneBudgetModal({ budgetId, budgetName, onClose, onCloned }: Pr
       title={`Copy “${budgetName}”`}
       onClose={onClose}
       historyKey="clone-budget"
+      width="md"
       footer={
         <div className="dialog-actions">
           {error && <span className="dialog-form__error">{error}</span>}

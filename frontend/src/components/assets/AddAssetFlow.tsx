@@ -37,7 +37,7 @@ export function AddAssetFlow({ onClose }: Props) {
   }
 
   return (
-    <Dialog title="Add an asset" onClose={onClose} historyKey="add-asset">
+    <Dialog title="Add an asset" onClose={onClose} historyKey="add-asset" width="md">
       <div className="add-asset">
         {/* The two answers to one question, each opening its own form. */}
         <button

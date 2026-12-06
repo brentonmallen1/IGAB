@@ -1,5 +1,6 @@
 import { SHORTCUTS, formatCombo, type ShortcutDef } from '../../../keyboard/shortcuts'
 import { Dialog } from '../Dialog/Dialog'
+import { DialogSection } from '../Dialog/DialogLayout'
 import './ShortcutHelp.css'
 
 interface Props {
@@ -12,17 +13,13 @@ export function ShortcutHelp({ onClose }: Props) {
   const defs = Object.values(SHORTCUTS) as ShortcutDef[]
 
   return (
-    <Dialog
-      title="Keyboard shortcuts"
-      onClose={onClose}
-      historyKey="shortcut-help"
-      className="shortcut-help"
-    >
-      <div className="shortcut-help__body">
+    <Dialog title="Keyboard shortcuts" onClose={onClose} historyKey="shortcut-help" width="md">
+      {/* A reference read at a glance: the groups sit side by side when the
+          dialog has the room, one above the other when it does not. */}
+      <div className="shortcut-help__groups">
         {GROUPS.map((group) => (
-          <div key={group} className="shortcut-help__group">
-            <div className="shortcut-help__group-title">{group}</div>
-            <ul>
+          <DialogSection key={group} title={group}>
+            <ul className="shortcut-help__list">
               {defs
                 .filter((d) => d.group === group)
                 .map((d) => (
@@ -32,7 +29,7 @@ export function ShortcutHelp({ onClose }: Props) {
                   </li>
                 ))}
             </ul>
-          </div>
+          </DialogSection>
         ))}
       </div>
     </Dialog>

@@ -1,24 +1,21 @@
-/* The overlay, panel, header and footer come from common/Dialog, and the
-   fields, rows, hints and buttons from its DialogForm.css. What is left here
-   is what only this form has. */
+/* The overlay, panel, header, footer, columns and sections come from
+   common/Dialog, and the fields, rows, hints and buttons from its
+   DialogForm.css. What is left here is what only this form has. */
 
-.liability-modal__optional summary {
-  font-size: var(--font-size-xs);
-  color: var(--text-primary);
-  cursor: pointer;
+/* The loan's figures share a row on the side panel, which is narrower than
+   the dialog: they wrap rather than squeeze a date to a few characters. */
+.liability-modal__terms {
+  flex-wrap: wrap;
 }
 
-.liability-modal__optional[open] summary {
-  margin-bottom: var(--spacing-sm);
+/* Two classes, to outrank DialogForm.css's `min-width: 0` on a row's cells
+   whichever stylesheet loads last. */
+.dialog-form__row.liability-modal__terms > * {
+  min-width: 9rem;
 }
 
-/* The promotional-financing box: space above it, as the start of its own
-   part of the form. Its deferred-interest box sits at the foot of the row it
-   shares with the end date. */
-.liability-modal__promo-toggle {
-  margin-top: var(--spacing-sm);
-}
-
+/* The deferred-interest box sits at the foot of the row it shares with the
+   promo's end date. */
 .liability-modal__promo-toggle--sub {
   align-self: end;
 }
@@ -29,7 +26,6 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: var(--spacing-sm);
-  margin-top: var(--spacing-xs);
 }
 
 /* The checkbox spans both columns and reads as a sentence, not a field. */

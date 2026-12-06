@@ -98,6 +98,7 @@ export function AddAccountModal({ onClose, initialTypeKey }: Props) {
         title="New Account"
         onClose={onClose}
         historyKey="add-account"
+        width="md"
         footer={
           <div className="dialog-actions">
             {error && <span className="dialog-form__error">{error}</span>}

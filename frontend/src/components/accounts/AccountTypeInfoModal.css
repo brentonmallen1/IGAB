@@ -1,23 +1,6 @@
-.type-info__body {
-  overflow-y: auto;
-  padding: var(--spacing-lg);
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-lg);
-}
-
-.type-info__concepts {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-sm);
-}
-
-.type-info__concept {
-  padding: var(--spacing-sm) var(--spacing-md);
-  background: var(--bg-secondary);
-  border-radius: var(--border-radius);
-}
-
+/* The panel, its columns and the section titles are common/Dialog. The
+   sections are the grouping now, so a concept is a title and its words, not
+   a box of its own inside one. */
 .type-info__concept-title {
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
@@ -75,17 +58,6 @@
   font-size: var(--font-size-xs);
   color: var(--text-secondary, var(--text-muted));
   margin: 4px 0 0;
-}
-
-/* Section heading inside the body — used when the modal covers more than the
-   type list (the import context adds what dropping an account costs). */
-.type-info__section-title {
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-semibold);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  color: var(--text-muted);
-  margin-top: var(--spacing-xs);
 }
 
 /* Multi-paragraph concepts: the import notes need more than one sentence and

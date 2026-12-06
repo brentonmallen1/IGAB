@@ -164,6 +164,7 @@ export function CardPaymentModal({ budgetId, accountId, onClose }: Props) {
       title={`Pay ${card.name}`}
       onClose={onClose}
       historyKey="card-payment"
+      width="md"
       footer={
         <div className="dialog-actions">
           {error && <span className="dialog-form__error">{error}</span>}

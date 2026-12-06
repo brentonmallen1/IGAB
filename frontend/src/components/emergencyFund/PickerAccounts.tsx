@@ -3,6 +3,7 @@ import type { FundAccountCandidate } from '../../api/emergencyFund'
 import { useFormatters } from '../../hooks/useFormatters'
 import { turnsOnSavings } from './pickerChoice'
 import { Checkbox } from '../ui'
+import { DialogSection } from '../common/Dialog/DialogLayout'
 
 /** The picker's Accounts section: every off-budget account the fund may count. */
 export function PickerAccounts({
@@ -19,14 +20,10 @@ export function PickerAccounts({
   const alsoSavings = turnsOnSavings(candidates, checked)
 
   return (
-    <section className="ef-picker__section" aria-labelledby={`${base}-title`}>
-      <h4 id={`${base}-title`} className="ef-picker__title">
-        Accounts
-      </h4>
-      <p className="dialog-form__hint">
-        Off-budget accounts only. An on-budget account’s money is already in its envelopes — tag the
-        envelopes that hold it instead.
-      </p>
+    <DialogSection
+      title="Accounts"
+      description="Off-budget accounts only. An on-budget account’s money is already in its envelopes — tag the envelopes that hold it instead."
+    >
       {candidates.length === 0 ? (
         <p className="ef-picker__empty">No off-budget accounts to choose from.</p>
       ) : (
@@ -57,6 +54,6 @@ export function PickerAccounts({
           })}
         </ul>
       )}
-    </section>
+    </DialogSection>
   )
 }

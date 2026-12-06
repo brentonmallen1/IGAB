@@ -231,4 +231,29 @@ describe('LiabilitySettingsModal', () => {
 
     expect(screen.getByRole('button', { name: /manage it by hand instead/i })).toBeInTheDocument()
   })
+
+  // Loan details are optional and blank for most debts, so they fold to a
+  // titled line with a button. A <details> did that before; the fold must
+  // still never hide figures that are on file.
+  it('folds empty loan details behind Set up, and opens them on request', async () => {
+    liabilities.splice(0, liabilities.length, companion())
+    render(<LiabilitySettingsModal budgetId="b1" liability={companion()} onClose={() => {}} />)
+
+    expect(screen.queryByLabelText('Origination date')).not.toBeInTheDocument()
+    const toggle = screen.getByRole('button', { name: 'Set up' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+
+    await userEvent.click(toggle)
+    expect(screen.getByLabelText('Origination date')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Hide' })).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('opens loan details from the start when something is on file', () => {
+    const onFile = companion({ term_months: 60, original_principal: 18000 })
+    liabilities.splice(0, liabilities.length, onFile)
+    render(<LiabilitySettingsModal budgetId="b1" liability={onFile} onClose={() => {}} />)
+
+    expect((screen.getByLabelText('Term (months)') as HTMLInputElement).value).toBe('60')
+    expect(screen.getByRole('button', { name: 'Hide' })).toBeInTheDocument()
+  })
 })

@@ -1,26 +1,16 @@
-/* The overlay, panel and header come from common/Dialog. 0,2,0 so the width
-   beats `.dialog--md`'s 520 regardless of which stylesheet loads last. */
-.dialog.shortcut-help {
-  --dialog-w: 420px;
+/* The overlay, panel, header and section titles come from common/Dialog.
+   Dialog's scroll region is the scroller; this is layout only. */
+.shortcut-help__groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--spacing-lg);
+  align-items: start;
 }
 
-/* Dialog's scroll region is the scroller; this is layout only. */
-.shortcut-help__body {
-  display: flex;
-  flex-direction: column;
-}
-
-.shortcut-help__group + .shortcut-help__group {
-  margin-top: var(--spacing-md);
-}
-
-.shortcut-help__group-title {
-  font-size: var(--font-size-xs);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  color: var(--text-muted);
-  margin-bottom: var(--spacing-xs);
+.shortcut-help__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .shortcut-help__row {
