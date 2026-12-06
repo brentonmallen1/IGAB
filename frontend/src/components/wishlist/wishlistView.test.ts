@@ -10,6 +10,7 @@ import {
   priorityFirst,
   recentlyEnded,
   segmentCounts,
+  sparklinePoints,
   sumPrices,
   type GroupContext,
 } from './wishlistView'
@@ -18,9 +19,9 @@ const JANE = 'u-jane'
 const SAM = 'u-sam'
 const ctx: GroupContext = {
   tags: [
-    { id: 't-out', name: 'Outdoors', item_count: 2 },
-    { id: 't-home', name: 'Home office', item_count: 2 },
-    { id: 't-music', name: 'Music', item_count: 1 },
+    { id: 't-out', name: 'Outdoors', wanted: 2, bought: 0, let_go: 0 },
+    { id: 't-home', name: 'Home office', wanted: 2, bought: 0, let_go: 0 },
+    { id: 't-music', name: 'Music', wanted: 1, bought: 0, let_go: 0 },
   ],
   ownerName: (id) => (id === JANE ? 'Jane Doe' : id === SAM ? 'Sam Rivera' : 'Household'),
 }
@@ -215,5 +216,41 @@ describe('phoneList', () => {
   it('Newest is one list, newest first', () => {
     const [only] = phoneList(all, 'newest', ctx)
     expect(only.items.map((w) => w.id)).toEqual(['knife', 'keyboard', 'tent', 'poles'])
+  })
+})
+
+describe('sparklinePoints', () => {
+  const reading = (seen_at: string, price: number | null, currency: string | null = 'USD') => ({
+    id: seen_at,
+    url: null,
+    final_url: null,
+    title: null,
+    price,
+    currency,
+    via: null,
+    source: 'check',
+    has_screenshot: false,
+    seen_at,
+    seen_on: null,
+    note: null,
+    user_name: null,
+  })
+
+  it('puts the priced readings in the order they were taken', () => {
+    const points = sparklinePoints([
+      reading('2026-11-20T09:00:00Z', 109),
+      reading('2026-11-01T09:00:00Z', 129),
+      reading('2026-11-10T09:00:00Z', null),
+    ])
+    expect(points.map((p) => p.price)).toEqual([129, 109])
+  })
+
+  it('keeps only the latest reading’s currency on the line', () => {
+    const points = sparklinePoints([
+      reading('2026-11-01T09:00:00Z', 99, 'EUR'),
+      reading('2026-11-10T09:00:00Z', 129),
+      reading('2026-11-20T09:00:00Z', 119),
+    ])
+    expect(points.map((p) => p.price)).toEqual([129, 119])
   })
 })

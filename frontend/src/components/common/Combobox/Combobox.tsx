@@ -62,12 +62,17 @@ export function Combobox({
   const [open, setOpen] = useState(autoFocus)
 
   // Sync the text when the selection changes from outside (e.g. an AI
-  // suggestion or autofill setting the value) — but never while the user is
+  // suggestion or autofill setting the value), or when its option arrives
+  // after the box did (a dialog opened from a link, before the categories
+  // loaded, read "No envelope" for good) — but never while the user is
   // actively typing in the open dropdown
+  const selectedLabel = selectedOption?.label ?? ''
   const [lastValue, setLastValue] = useState(value)
-  if (value !== lastValue) {
+  const [lastLabel, setLastLabel] = useState(selectedLabel)
+  if (value !== lastValue || selectedLabel !== lastLabel) {
     setLastValue(value)
-    if (!open) setQuery(selectedOption?.label ?? '')
+    setLastLabel(selectedLabel)
+    if (!open) setQuery(selectedLabel)
   }
   const [highlightedIndex, setHighlightedIndex] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)

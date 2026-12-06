@@ -186,6 +186,48 @@ class TestPriority:
         pinned = {w["name"] for w in await _items(api_client, budget) if w["is_priority"]}
         assert pinned == {"Stove"}
 
+    async def test_an_add_that_takes_the_priority_undoes_as_one(self, db_session, api_client):
+        """The add form's "Make it the household's priority": the new item,
+        and the one it took over from, come back with one ⌘Z."""
+        budget = await _budget(db_session, api_client)
+        tent = await _add(api_client, budget, name="Tent", owner_user_id=None)
+        await _post(api_client, budget, tent, "priority", on=True)
+        stove = await _add(api_client, budget, name="Stove", owner_user_id=None, is_priority=True)
+        assert stove["is_priority"] is True
+        pinned = {w["name"] for w in await _items(api_client, budget) if w["is_priority"]}
+        assert pinned == {"Stove"}
+
+        await _undo(api_client, budget)
+        rows = await _items(api_client, budget)
+        assert [(w["name"], w["is_priority"]) for w in rows] == [("Tent", True)]
+
+    async def test_an_edit_that_takes_the_priority_undoes_as_one(self, db_session, api_client):
+        budget = await _budget(db_session, api_client)
+        tent = await _add(api_client, budget, name="Tent", owner_user_id=None)
+        stove = await _add(api_client, budget, name="Stove", owner_user_id=None)
+        await _post(api_client, budget, tent, "priority", on=True)
+        r = await api_client.patch(
+            f"{_url(budget)}/{stove['id']}",
+            json={"price": "45", "is_priority": True, "client_today": TODAY.isoformat()},
+        )
+        assert r.status_code == 200, r.text
+        assert r.json()["is_priority"] is True
+
+        await _undo(api_client, budget)
+        rows = {w["name"]: w for w in await _items(api_client, budget)}
+        assert rows["Tent"]["is_priority"] is True
+        assert (rows["Stove"]["is_priority"], rows["Stove"]["price"]) == (False, 300)
+
+    async def test_an_edit_that_leaves_it_out_leaves_the_priority(self, db_session, api_client):
+        budget = await _budget(db_session, api_client)
+        tent = await _add(api_client, budget, name="Tent")
+        await _post(api_client, budget, tent, "priority", on=True)
+        r = await api_client.patch(
+            f"{_url(budget)}/{tent['id']}",
+            json={"price": "310", "client_today": TODAY.isoformat()},
+        )
+        assert r.json()["is_priority"] is True
+
     async def test_undo_refuses_to_make_a_second_priority(self, db_session, api_client):
         """Undoing an old un-pin while the owner has pinned something else
         since would make two. It says so rather than breaking the rule."""
@@ -250,7 +292,7 @@ class TestTags:
         await _add(api_client, budget, tag_ids=[camping["id"]])
         await _undo(api_client, budget)
         assert await _items(api_client, budget) == []
-        assert (await _tags(api_client, budget))["Camping"]["item_count"] == 0
+        assert (await _tags(api_client, budget))["Camping"]["wanted"] == 0
 
     async def test_delete_puts_it_back_on_the_same_items(self, db_session, api_client):
         budget = await _budget(db_session, api_client)
@@ -295,7 +337,7 @@ class TestTags:
 
         await _undo(api_client, budget)
         tags = await _tags(api_client, budget)
-        assert {n: t["item_count"] for n, t in tags.items()} == {"Camping": 2, "Outdoors": 1}
+        assert {n: t["wanted"] for n, t in tags.items()} == {"Camping": 2, "Outdoors": 1}
         items = {w["id"]: set(w["tag_ids"]) for w in await _items(api_client, budget)}
         assert items == {
             tent["id"]: {camping["id"]},
@@ -304,7 +346,7 @@ class TestTags:
 
         await _redo(api_client, budget)
         tags = await _tags(api_client, budget)
-        assert {n: t["item_count"] for n, t in tags.items()} == {"Outdoors": 2}
+        assert {n: t["wanted"] for n, t in tags.items()} == {"Outdoors": 2}
 
 
 class TestSettings:

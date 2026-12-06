@@ -1,5 +1,5 @@
 {
-  "_comment": "A cooling-off set in days counts from the day the wish was added. The server resolves `cooling_until` from `added_on` + `days` (backend/tests/unit/test_wishlist_reach.py runs these against `guide.wishlist.cooling_until_for`); the edit form previews the same date while the person types, and reads a stored date back as days (frontend/src/components/guide/wishlist/wishlistCooling.test.ts). Both directions must agree across month, year and leap-day edges, or the form shows one date and saves another.",
+  "_comment": "A cooling-off set in days counts from the day the wish was added. The server resolves `cooling_until` from `added_on` + `days` (backend/tests/unit/test_wishlist_rules.py runs these against `guide.wishlist.cooling_until_for`); the add and edit forms preview the same date while the person picks a length (frontend/src/components/wishlist/wishForm.test.ts runs them against `coolingEnds`). Both directions must agree across month, year and leap-day edges, or the form shows one date and saves another.",
   "cases": [
     { "added_on": "2026-08-01", "days": 0, "cooling_until": "2026-08-01", "note": "zero days ends the day it was added" },
     { "added_on": "2026-08-01", "days": 14, "cooling_until": "2026-08-15", "note": "the ordinary case" },

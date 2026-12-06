@@ -13,6 +13,7 @@
  * without lookbehind because the phone build has to run where that is not
  * guaranteed; the leading group is put back on replacement.
  */
+import type { MarkdownFigures } from '../../common/Markdown'
 
 const MONEY =
   /(^|[^\w.])(?:([$£€])\s?(\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)|(\d{1,3}(?:,\d{3})*\.\d{2}|\d+\.\d{2}))(?![\w%])/g
@@ -70,4 +71,10 @@ function isMinus(ch: string): boolean {
 export function isNegativeFigure(text: string): boolean {
   const t = text.trim()
   return /^[-−]\s?[$£€]?\d/.test(t) || /^\([$£€]?\d[\d,.]*\)$/.test(t)
+}
+
+/** What the shared Markdown renderer needs to show an answer's figures. */
+export const CHAT_FIGURES: MarkdownFigures = {
+  normalize: normalizeFigures,
+  isNegative: isNegativeFigure,
 }

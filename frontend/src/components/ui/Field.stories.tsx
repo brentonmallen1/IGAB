@@ -35,6 +35,26 @@ export const Stacked: Story = {
   ),
 }
 
+/** The one field a form is about (a wishlist item's name): `size="lg"`,
+ *  larger and semibold, above the ordinary fields it heads. */
+export const Headline: Story = {
+  render: () => (
+    <div className="flex max-w-[420px] flex-col gap-md">
+      <Field label="Item">
+        <Input size="lg" defaultValue="Ultralight tent, 2-person" />
+      </Field>
+      <div className="grid grid-cols-2 gap-sm">
+        <Field label="Vendor">
+          <Input defaultValue="Trailhead Outfitters" />
+        </Field>
+        <Field label="Price">
+          <Input defaultValue="389.00" inputMode="decimal" />
+        </Field>
+      </div>
+    </div>
+  ),
+}
+
 /** A settings row: label left, short control right. Stacks on a phone. */
 export const Inline: Story = {
   render: () => (

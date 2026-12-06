@@ -35,7 +35,7 @@ that stops a second one from growing back.
 | Tokens | `src/themes/base.css`, one file per palette | Every colour, size and radius is a CSS custom property. Themes set them; nothing else invents one. |
 | Tailwind | `src/themes/tailwind.css` | Utilities bound to those tokens and nothing else: `bg-raised`, `text-fg-muted`, `p-md`, `rounded-sm`. The default palette is gone; `bg-red-500` does not exist. No preflight reset. |
 | Primitives | `src/components/ui` | Button, IconButton, Fab, Field, Input, Textarea, Select, Checkbox, CheckboxField, RadioGroup, Switch, SegmentedControl, ToggleChip, SelectChip, ActionChip, DateChip, ChipRemove, Banner, Badge, PageHeader, Table, Meter, MediaSlot. Radix underneath for keyboard and ARIA; the look is ours. |
-| House components | `src/components/common` | Dialog, BottomSheet, SideDrawer, Tooltip, Combobox, ContextMenu, Surface. Kept as they are (see [Overlays](#overlays)). |
+| House components | `src/components/common` | Dialog, BottomSheet, SideDrawer, Tooltip, Combobox, ContextMenu, Surface, Markdown. Kept as they are (see [Overlays](#overlays)). `Markdown` is the one renderer for text someone wrote in markdown (an AI answer, an item's notes); a caller that marks figures passes `figures`. |
 | Legacy CSS | `*.css` beside each component | Stays until its area migrates, then is deleted in that PR. |
 
 **Rules:**
@@ -208,6 +208,9 @@ hand.
 - A **hint** is one line, and only when the label is not enough.
 - `Input`, `Select` and `Textarea` share one look, and the same height as a
   Button of the same size, so a toolbar lines up.
+- `Input size="lg"` is the **headline** field: the one name a form is about
+  (an item's name in the wishlist's add form), at the tap height in a larger,
+  semibold type. One per form, first in it.
 - `Input look="bare"` draws no box of its own, for a text box inside a row
   that is already the field (a phone sheet's "Memo  Optional note…" row).
   The row owns the edge and the height.
@@ -296,7 +299,8 @@ grey falls under AA on the warmer washes in some palettes.
   at the top of the section it concerns. Never more than two stacked; past
   that, summarise ("3 accounts need attention") and link.
 - **Title** is the news in a few words; the body is one or two sentences; at
-  most two action buttons, `size="sm"`.
+  most two action buttons, `size="sm"`. A third way out that only puts the
+  notice away ("It's a different thing") is a `link` Button after them.
 - **Dismissible** only if it stays true afterwards (a tip), never for a
   problem that still exists.
 - `live` when it appears because of something the person just did, so a
@@ -332,7 +336,7 @@ each is in Storybook under "Cards, tables and meters".
 | `edge-mark` | The same mark at the start of a row: a 3px accent bar inside it. A utility in `tailwind.css`, so a table row (`TableRow marked`) and a list row are one edge. |
 | `Table` | A table read across: a raised section, the header in muted small type, rows ruled by a hairline, scrolling sideways inside the section when it is wider than its room. `TableCell quiet` for supporting text, `align="end"` for figures, `clip` for a sentence in a column of short facts (one line, the whole text in its title). `TableGroupRow` heads a group inside the one table, on the sunken band, so a grouped list keeps its columns lined up all the way down instead of becoming a table per group. |
 | `Meter` | How far along something is (a cool-off): a thin grey bar, a native `<progress>`. Grey because how far a wait has run is a fact, not a state. |
-| `MediaSlot` | Where a thing's picture goes: `card` (a 5:2 band on top of a card), `row` (a phone list, the tap floor's size), `thumb` (a table row). Without a picture, a sunken well with a picture icon, the same in every theme. |
+| `MediaSlot` | Where a thing's picture goes: `card` (a 5:2 band on top of a card), `row` (a phone list, the tap floor's size), `thumb` (a table row), `picture` (a dialog's own picture of the thing, 128px square, beside its name). Without a picture, a sunken well with a picture icon, the same in every theme. |
 
 - **A mark is never colour alone.** A marked card or row also says so in
   words: a "Priority" badge on a card, hidden text in a row.
@@ -440,6 +444,13 @@ panels that still build their own overlay use the same variables:
 - The columns sit side by side once the dialog is 720px wide. Below that, and
   on a phone, they stack with the main column first. This is a container query
   on the panel, so a `lg` dialog in a narrow window stacks too.
+
+**A dialog about one thing** (an item opened from a list) says what it is in
+its header: `eyebrow` above the title for where it comes from (an item's
+vendor), `description` under it for one line of facts (its link, or what an
+ending would record), and `headerActions` at the end of the header for the few
+controls that change the thing as a whole (whose, priority, Edit). On a
+phone the sheet has no header row, so the same three open the panel instead.
 
 **Hierarchy inside a dialog**, from loudest to quietest:
 

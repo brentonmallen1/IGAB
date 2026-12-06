@@ -1,4 +1,4 @@
-import { Download, Flag, LayoutGrid, Rows3 } from 'lucide-react'
+import { Download, Flag, LayoutGrid, Plus, Rows3 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { WishlistView } from '../../stores/wishlistStore'
 import { Surface } from '../common/Surface'
@@ -97,12 +97,15 @@ interface DesktopProps extends SearchProps {
   onGroupBy: (g: GroupBy) => void
   /** Null when there is nothing shown to export. */
   onExport: (() => void) | null
+  onAdd: () => void
+  onManageTags: () => void
 }
 
 /**
  * The wishlist's tools on a desktop, in a chrome band under the header.
- * First row: which list, the search, cards or table, export. Second row,
- * for the wanted list only: priority only, whose, and what to group by.
+ * First row: which list, the search, cards or table, export, and Add item.
+ * Second row, for the wanted list only: priority only, whose, what to group
+ * by, and Manage tags.
  */
 export function WishlistToolbar(props: DesktopProps) {
   const wanted = props.segment === 'wanted'
@@ -136,6 +139,10 @@ export function WishlistToolbar(props: DesktopProps) {
           <Download aria-hidden />
           Export CSV
         </Button>
+        <Button variant="primary" onClick={props.onAdd}>
+          <Plus aria-hidden />
+          Add item
+        </Button>
       </div>
       {wanted && (
         <div className="flex flex-wrap items-center gap-x-md gap-y-sm">
@@ -164,6 +171,9 @@ export function WishlistToolbar(props: DesktopProps) {
               options={GROUP_OPTIONS}
             />
           </Labelled>
+          <Button variant="link" className="ms-auto" onClick={props.onManageTags}>
+            Manage tags
+          </Button>
         </div>
       )}
     </Surface>

@@ -1,5 +1,7 @@
 import { useState, useRef, useEffect, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
+import toast from 'react-hot-toast'
+import { apiErrorMessage } from '../../../api/client'
 import { useAnchoredPosition } from '../../../hooks/useAnchoredPosition'
 import { DROPDOWN_MIN_WIDTH } from '../../../utils/anchoredPosition'
 import { Check, Plus, Tag } from 'lucide-react'
@@ -106,6 +108,9 @@ export function TagPicker({
       const newTag = await onCreateTag(query.trim())
       onChange([...selectedTagIds, newTag.id])
       setQuery('')
+    } catch (e) {
+      // Said here for every caller; the typed name stays to fix.
+      toast.error(apiErrorMessage(e, 'Could not add the tag'))
     } finally {
       setCreating(false)
     }

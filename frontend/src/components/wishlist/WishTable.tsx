@@ -2,7 +2,8 @@ import { Fragment } from 'react'
 import { Link } from 'react-router-dom'
 import type { Wish } from '../../api/wishlist'
 import { wishHref } from '../../utils/wishLink'
-import { MediaSlot, Table, TableCell, TableGroupRow, TableHeaderCell, TableRow } from '../ui'
+import { WishPicture } from './WishPicture'
+import { Table, TableCell, TableGroupRow, TableHeaderCell, TableRow } from '../ui'
 import { cadenceText, coolingShort, groupMeta, trendText } from './wishCopy'
 import type { WishGroup } from './wishlistView'
 
@@ -19,9 +20,10 @@ export function WishNameCell({ wish, vendorBelow = false }: { wish: Wish; vendor
     <TableCell>
       <Link
         to={wishHref(wish.id)}
+        replace
         className="relative flex min-w-0 items-center gap-sm font-semibold text-fg no-underline hover:underline"
       >
-        <MediaSlot size="thumb" />
+        <WishPicture wish={wish} size="thumb" />
         {/* One line: a name broken over three lines in a narrow column made
             the table hard to read across; a table wider than its room
             scrolls sideways instead. */}

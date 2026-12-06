@@ -183,3 +183,24 @@ describe('Combobox opening on a value it already holds', () => {
     expect(document.querySelector('.combobox__option--highlighted')?.textContent).toBe('Option 0')
   })
 })
+
+describe('Combobox whose options arrive after it', () => {
+  // The wishlist item opened from a link mounted its envelope picker before
+  // the categories had loaded, and read "No envelope" for an item that had
+  // one: the text was set once, when there was no option to name.
+  it('names the chosen option once it is there', () => {
+    const { getByRole, rerender } = render(
+      <Combobox value="c-fun" options={[]} onChange={() => {}} placeholder="No envelope" />
+    )
+    expect(getByRole('combobox')).toHaveValue('')
+    rerender(
+      <Combobox
+        value="c-fun"
+        options={[{ id: 'c-fun', label: 'Entertainment' }]}
+        onChange={() => {}}
+        placeholder="No envelope"
+      />
+    )
+    expect(getByRole('combobox')).toHaveValue('Entertainment')
+  })
+})

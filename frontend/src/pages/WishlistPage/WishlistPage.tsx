@@ -1,11 +1,19 @@
+import { Plus, Tags } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import toast from 'react-hot-toast'
 import { Link, useSearchParams } from 'react-router-dom'
-import { useBudgetMembers } from '../../api/budgetMembers'
-import { usePutBack, useWishlist, type Wish } from '../../api/wishlist'
+import { useCurrentUser } from '../../api/auth'
+import { useBudgetMembers, type BudgetMember } from '../../api/budgetMembers'
+import { usePutBack, useWishlist, type Wish, type Wishlist } from '../../api/wishlist'
 import { Surface } from '../../components/common/Surface'
 import { Banner, Button, PageHeader } from '../../components/ui'
+import { BoughtDialog } from '../../components/wishlist/BoughtDialog'
 import { FigureTile } from '../../components/wishlist/FigureTile'
+import { ItemDetail } from '../../components/wishlist/ItemDetail'
+import { ItemForm } from '../../components/wishlist/ItemForm'
+import { LetGoDialog } from '../../components/wishlist/LetGoDialog'
 import { PhoneWishList } from '../../components/wishlist/PhoneWishList'
+import { TagsDialog } from '../../components/wishlist/TagsDialog'
 import { WishGroups } from '../../components/wishlist/WishGroups'
 import { WISHLIST_REPORT_HREF, WishHistory } from '../../components/wishlist/WishHistory'
 import { PhoneWishlistToolbar, WishlistToolbar } from '../../components/wishlist/WishlistToolbar'
@@ -39,7 +47,7 @@ import { useAppStore } from '../../stores/appStore'
 import { useWishlistStore } from '../../stores/wishlistStore'
 import { today } from '../../utils/dates'
 import { exportCsv } from '../../utils/exportFile'
-import { linkedWishId } from '../../utils/wishLink'
+import { linkedWishId, withoutLinkedWish } from '../../utils/wishLink'
 import { useUndoToast } from '../../utils/toastUndo'
 
 /**
@@ -53,15 +61,27 @@ import { useUndoToast } from '../../utils/toastUndo'
  * and words it.
  *
  * `?wish=<id>` (a link from a card, search, chat or the activity log) names
- * one item: the page opens on that item's list and marks it.
+ * one item: the page opens on that item's list with the item's dialog open,
+ * and takes the parameter off the address — the dialog's own history entry
+ * is what Back closes, and a refetch never reopens it.
+ *
+ * One dialog at a time: the item's Edit, I bought it and Let it go swap it
+ * for theirs, and Cancel swaps back.
  */
+type ItemAction = 'edit' | 'bought' | 'let_go'
+
 export function WishlistPage() {
   const budgetId = useAppStore((s) => s.currentBudgetId)
   const isMobile = useIsMobile()
-  const [params] = useSearchParams()
-  const currentId = linkedWishId(params)
+  const [params, setParams] = useSearchParams()
+  const linkedId = linkedWishId(params)
   const { data, isLoading, isError, refetch } = useWishlist(budgetId)
   const { data: members = [] } = useBudgetMembers(budgetId)
+  const { data: me } = useCurrentUser()
+  const [openId, setOpenId] = useState<string | null>(null)
+  const [action, setAction] = useState<ItemAction | null>(null)
+  const [adding, setAdding] = useState(false)
+  const [managingTags, setManagingTags] = useState(false)
   const { formatMoney, formatDate, formatDayMonth } = useFormatters()
   const store = useWishlistStore()
   const { setSegment } = store
@@ -70,15 +90,35 @@ export function WishlistPage() {
   const notify = useUndoToast()
 
   const items = useMemo(() => data?.items ?? [], [data])
-  // A link to a bought or let-go item opens the list it is on — once per
-  // link, so a refetch never pulls the reader back after they move on.
-  const namedStatus = items.find((w) => w.id === currentId)?.status
-  const followed = useRef<string | null>(null)
+  // A link to an item opens it, on the list it is on, once per link. The
+  // dialog is adjusted during render (React's shape for state that follows
+  // an incoming value); the segment, the toast and erasing the link live
+  // outside this component's state, so they follow in an effect.
+  const arrival = data ? linkedId : null
+  const named = arrival ? items.find((w) => w.id === arrival) : undefined
+  const [followed, setFollowed] = useState<string | null>(null)
+  if (arrival !== followed) {
+    setFollowed(arrival)
+    if (named) {
+      setOpenId(named.id)
+      setAction(null)
+    }
+  }
+  const handled = useRef<string | null>(null)
+  const namedStatus = named?.status
   useEffect(() => {
-    if (!currentId || !namedStatus || followed.current === currentId) return
-    followed.current = currentId
-    setSegment(namedStatus)
-  }, [currentId, namedStatus, setSegment])
+    if (handled.current === arrival) return
+    handled.current = arrival
+    if (!arrival) return
+    if (namedStatus) setSegment(namedStatus)
+    else toast('That item is no longer on the wishlist')
+    setParams(withoutLinkedWish(params), { replace: true })
+  }, [arrival, namedStatus, params, setParams, setSegment])
+  const openWish = items.find((w) => w.id === openId) ?? null
+  const closeItem = () => {
+    setOpenId(null)
+    setAction(null)
+  }
 
   const ownerName = useCallback((id: string | null) => ownerLabel(id, members), [members])
   const whose = effectiveOwner(store.whose, members)
@@ -130,6 +170,20 @@ export function WishlistPage() {
       <PageHeader
         title="Wishlist"
         meta={isMobile && ready ? phoneSummary(wanted) : undefined}
+        actions={
+          isMobile && ready ? (
+            <>
+              <Button variant="primary" onClick={() => setAdding(true)}>
+                <Plus aria-hidden />
+                Add item
+              </Button>
+              <Button onClick={() => setManagingTags(true)}>
+                <Tags aria-hidden />
+                Tags
+              </Button>
+            </>
+          ) : undefined
+        }
         subtitle={
           !isMobile && ready ? summaryLine(wanted, sumPrices(wanted), formatMoney) : undefined
         }
@@ -174,6 +228,8 @@ export function WishlistPage() {
             groupBy={store.groupBy}
             onGroupBy={store.setGroupBy}
             onExport={onExport}
+            onAdd={() => setAdding(true)}
+            onManageTags={() => setManagingTags(true)}
           />
         ))}
       <div className="flex flex-col gap-md px-lg py-md phone:px-md">
@@ -235,12 +291,126 @@ export function WishlistPage() {
             groups={groupWishes(shownWanted, store.groupBy, ctx)}
             view={store.view}
             ownerName={ownerName}
-            currentId={currentId}
+            currentId={openId}
             money={formatMoney}
           />
         )}
       </div>
+      {ready && budgetId && adding && (
+        <ItemForm
+          budgetId={budgetId}
+          wishlist={data}
+          members={members}
+          meId={me?.id ?? null}
+          editing={null}
+          onClose={() => setAdding(false)}
+          onOpen={(id) => {
+            setAdding(false)
+            setOpenId(id)
+            setAction(null)
+          }}
+        />
+      )}
+      {ready && budgetId && openWish && (
+        <ItemDialogs
+          budgetId={budgetId}
+          wish={openWish}
+          action={action}
+          onAction={setAction}
+          onClose={closeItem}
+          onOpen={(id) => {
+            setOpenId(id)
+            setAction(null)
+          }}
+          onPutBack={() => onPutBack(openWish)}
+          wishlist={data}
+          members={members}
+          meId={me?.id ?? null}
+        />
+      )}
+      {ready && budgetId && managingTags && (
+        <TagsDialog
+          budgetId={budgetId}
+          tags={data.tags}
+          maxTag={data.limits.max_tag}
+          onClose={() => setManagingTags(false)}
+        />
+      )}
     </>
+  )
+}
+
+/** The one dialog open for an item: its own, or the one an action swapped
+ *  in for it. Cancel in an action's dialog swaps back to the item's. */
+function ItemDialogs({
+  budgetId,
+  wish,
+  action,
+  onAction,
+  onClose,
+  onOpen,
+  onPutBack,
+  wishlist,
+  members,
+  meId,
+}: {
+  budgetId: string
+  wish: Wish
+  action: ItemAction | null
+  onAction: (a: ItemAction | null) => void
+  onClose: () => void
+  onOpen: (id: string) => void
+  onPutBack: () => void
+  wishlist: Wishlist
+  members: BudgetMember[]
+  meId: string | null
+}) {
+  if (action === 'edit') {
+    return (
+      <ItemForm
+        budgetId={budgetId}
+        wishlist={wishlist}
+        members={members}
+        meId={meId}
+        editing={wish}
+        onClose={() => onAction(null)}
+        onOpen={onOpen}
+      />
+    )
+  }
+  if (action === 'bought') {
+    return (
+      <BoughtDialog
+        budgetId={budgetId}
+        wish={wish}
+        onClose={() => onAction(null)}
+        onDone={onClose}
+      />
+    )
+  }
+  if (action === 'let_go') {
+    return (
+      <LetGoDialog
+        budgetId={budgetId}
+        wish={wish}
+        limits={wishlist.limits}
+        onClose={() => onAction(null)}
+        onDone={onClose}
+      />
+    )
+  }
+  return (
+    <ItemDetail
+      budgetId={budgetId}
+      wish={wish}
+      wishlist={wishlist}
+      members={members}
+      onClose={onClose}
+      onEdit={() => onAction('edit')}
+      onBought={() => onAction('bought')}
+      onLetGo={() => onAction('let_go')}
+      onPutBack={onPutBack}
+    />
   )
 }
 

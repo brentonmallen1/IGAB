@@ -7,12 +7,13 @@
  * panel said which of them was the answer.
  *
  * --answer-pad is the card's one inset. The body, the rows and the section
- * rules in ChatMarkdown.css all read it, so a rule can run edge to edge
- * without a second copy of the number.
+ * rules in common/Markdown/Markdown.css (as --markdown-inset) all read it, so
+ * a rule can run edge to edge without a second copy of the number.
  */
 
 .answer {
   --answer-pad: var(--spacing-md);
+  --markdown-inset: var(--answer-pad);
   border: 1px solid var(--edge);
   border-radius: var(--border-radius-md);
   background-color: var(--surface-raised);

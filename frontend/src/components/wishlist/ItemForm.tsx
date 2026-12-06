@@ -1,0 +1,616 @@
+import { ImagePlus, Link2 } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import toast from 'react-hot-toast'
+import type { BudgetMember } from '../../api/budgetMembers'
+import { useBudgetMonth } from '../../api/budgets'
+import { useCategories } from '../../api/categories'
+import { apiErrorMessage } from '../../api/client'
+import {
+  useCheckWishPrice,
+  useCreateWish,
+  useLinkFill,
+  useRemoveWishPicture,
+  useSetWishPicture,
+  useSimilarWishes,
+  useUpdateWish,
+  type LinkFill,
+  type SimilarQuery,
+  type Wish,
+  type Wishlist,
+} from '../../api/wishlist'
+import { useFormatters } from '../../hooks/useFormatters'
+import { toAmountInput } from '../../utils/amountExpression'
+import { currentMonthStart, today } from '../../utils/dates'
+import { useUndoToast } from '../../utils/toastUndo'
+import { userLabel } from '../../utils/userLabel'
+import { AmountInput } from '../common/AmountInput/AmountInput'
+import { Dialog } from '../common/Dialog/Dialog'
+import { DialogColumns, DialogSection } from '../common/Dialog/DialogLayout'
+import { Surface } from '../common/Surface'
+import {
+  Banner,
+  Button,
+  Field,
+  Input,
+  MediaSlot,
+  SegmentedControl,
+  Switch,
+  Textarea,
+  type SegmentedOption,
+} from '../ui'
+import { EnvelopePicker } from './EnvelopePicker'
+import { NotesEditor } from './NotesEditor'
+import { PriceWatchFields } from './PriceWatchFields'
+import { WishPicture } from './WishPicture'
+import { WishTagsField } from './WishTagsField'
+import { similarLine, watchSummary } from './wishCopy'
+import {
+  checkMark,
+  coolOffChoices,
+  coolOffHelp,
+  coolOffLabel,
+  coolingEnds,
+  draftBody,
+  draftOf,
+  footerNote,
+  newDraft,
+  possessive,
+  priorityHelp,
+  priorityHolder,
+  type DraftErrors,
+  type WishDraft,
+} from './wishForm'
+import { HOUSEHOLD, ownerLabel } from './wishOwner'
+
+interface Props {
+  budgetId: string
+  wishlist: Wishlist
+  members: BudgetMember[]
+  /** The person adding: an item is theirs unless they say otherwise. */
+  meId: string | null
+  /** The item being edited; null to add one. */
+  editing: Wish | null
+  onClose: () => void
+  /** Open an item's own dialog: one the duplicate notice named, or the one
+   *  just edited. */
+  onOpen: (id: string) => void
+}
+
+const OPTIONAL = <span className="font-normal text-fg-muted"> · optional</span>
+
+/** What Fill from link found, in one line under the link. */
+function filledNote(fill: LinkFill): string {
+  const found = [
+    fill.image_url && 'the picture',
+    fill.title && 'item',
+    fill.vendor && 'vendor',
+    fill.price !== null && 'price',
+  ].filter(Boolean) as string[]
+  if (found.length === 0) return 'The page said nothing the form could use. Fill it in by hand.'
+  const list =
+    found.length === 1 ? found[0] : `${found.slice(0, -1).join(', ')} and ${found.at(-1)}`
+  const currency = fill.price_left_out
+    ? ' Its price is in another currency, so it was left out.'
+    : ''
+  return `Filled in ${list}. Check them; a store page can be wrong.${currency}`
+}
+
+/**
+ * Adding an item, and editing one: what it is and why you are waiting in the
+ * main column; whose, where from, the wait and the price watch beside it.
+ * Typing a name, vendor or link asks the server whether something like it
+ * is already on the list.
+ */
+export function ItemForm({ budgetId, wishlist, members, meId, editing, onClose, onOpen }: Props) {
+  const { formatMoney, formatDayMonth } = useFormatters()
+  const { settings, limits, tags, items } = wishlist
+  const [draft, setDraft] = useState<WishDraft>(() =>
+    editing
+      ? draftOf(editing)
+      : newDraft(
+          meId && members.some((m) => m.user_id === meId) ? meId : null,
+          settings.cooling_days
+        )
+  )
+  const [errors, setErrors] = useState<DraftErrors>({})
+  const [submitError, setSubmitError] = useState<string | null>(null)
+  const [watchOpen, setWatchOpen] = useState(false)
+  const [fillNote, setFillNote] = useState<string | null>(null)
+  const [dismissed, setDismissed] = useState<string[]>([])
+  // A picture chosen while adding waits for the item, then joins its undo.
+  const [file, setFile] = useState<File | null>(null)
+  const [saving, setSaving] = useState(false)
+  const fileInput = useRef<HTMLInputElement>(null)
+
+  const create = useCreateWish(budgetId)
+  const update = useUpdateWish(budgetId)
+  const fill = useLinkFill(budgetId)
+  const check = useCheckWishPrice(budgetId)
+  const setPicture = useSetWishPicture(budgetId)
+  const removePicture = useRemoveWishPicture(budgetId)
+  const notify = useUndoToast()
+
+  const set = <K extends keyof WishDraft>(key: K, value: WishDraft[K]) =>
+    setDraft((d) => ({ ...d, [key]: value }))
+
+  // ── what is already on the list ────────────────────────────────────────
+  const [similarAsk, setSimilarAsk] = useState<SimilarQuery | null>(null)
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      const name = draft.name.trim()
+      const url = draft.url.trim()
+      setSimilarAsk(
+        name || url
+          ? {
+              name,
+              vendor: draft.vendor.trim() || null,
+              url: url || null,
+              exclude_id: editing?.id ?? null,
+            }
+          : null
+      )
+    }, 400)
+    return () => window.clearTimeout(t)
+  }, [draft.name, draft.vendor, draft.url, editing?.id])
+  const { data: similar = [] } = useSimilarWishes(budgetId, similarAsk)
+  const match = similar.find((s) => !dismissed.includes(s.item.id))?.item ?? null
+
+  // ── the envelope's balance, as the budget page reads it this month ─────
+  const { data: categories } = useCategories(budgetId)
+  const { data: month } = useBudgetMonth(budgetId, currentMonthStart())
+  const envelopeName = categories?.find((c) => c.id === draft.categoryId)?.name ?? null
+  const available =
+    month?.category_balances.find((b) => b.category_id === draft.categoryId)?.available ?? null
+  const envelopeHelp =
+    envelopeName === null
+      ? 'Only shows you a balance. Nothing is set aside or moved.'
+      : `${envelopeName}${available === null ? '' : ` holds ${formatMoney(available)} this month`}. Nothing is set aside; this only shows you the balance.`
+
+  // ── the wait ───────────────────────────────────────────────────────────
+  const addedOn = editing?.added_on ?? today()
+  const endsOn = formatDayMonth(coolingEnds(addedOn, draft.coolingDays))
+  const memberNames = members.map(userLabel)
+  const ownerName = draft.owner === null ? null : ownerLabel(draft.owner, members)
+  const holder = priorityHolder(items, draft.owner, editing?.id ?? null)
+
+  const owners: SegmentedOption<string>[] = [
+    ...members.map((m) => ({ value: m.user_id, label: userLabel(m) })),
+    // Someone who has left keeps their items until someone hands them on.
+    ...(draft.owner && !members.some((m) => m.user_id === draft.owner)
+      ? [{ value: draft.owner, label: 'A former member' }]
+      : []),
+    { value: HOUSEHOLD, label: 'Household' },
+  ]
+  const coolOffs: SegmentedOption<string>[] = coolOffChoices(
+    settings.cooling_days,
+    editing?.cooling_days ?? settings.cooling_days
+  ).map((d) => ({ value: String(d), label: coolOffLabel(d) }))
+
+  const markForSummary = checkMark(draft.markKind, draft.markValue, draft.categoryId !== null)
+
+  // ── the picture ────────────────────────────────────────────────────────
+  const fileUrl = useMemo(() => (file ? URL.createObjectURL(file) : null), [file])
+  useEffect(() => () => void (fileUrl && URL.revokeObjectURL(fileUrl)), [fileUrl])
+
+  const onPicked = (picked: File | undefined) => {
+    if (!picked) return
+    if (!editing) {
+      setFile(picked)
+      set('pictureUrl', null)
+      return
+    }
+    // Editing: the picture is its own change, kept now, like the item's
+    // other immediate edits — so Undo on its toast takes back just that.
+    setPicture.mutate(
+      { id: editing.id, file: picked },
+      {
+        onSuccess: () => notify('Picture changed', 'latest'),
+        onError: (e) => toast.error(apiErrorMessage(e, 'Could not keep the picture')),
+      }
+    )
+  }
+
+  const onFill = () => {
+    const url = draft.url.trim()
+    if (!url) return
+    setFillNote(null)
+    fill.mutate(url, {
+      onSuccess: (found) => {
+        setDraft((d) => ({
+          ...d,
+          url: found.url,
+          name: found.title ?? d.name,
+          vendor: found.vendor ?? d.vendor,
+          price: found.price !== null ? toAmountInput(found.price) : d.price,
+          pictureUrl: file ? d.pictureUrl : found.image_url,
+        }))
+        setFillNote(filledNote(found))
+      },
+      onError: (e) => setFillNote(apiErrorMessage(e, 'That page could not be read.')),
+    })
+  }
+
+  // ── saving ─────────────────────────────────────────────────────────────
+  const afterSave = (saved: Wish) => {
+    if (saved.picture_note) toast(saved.picture_note)
+    // The server's call: a new link is read now, so the item opens with what
+    // its page says.
+    if (saved.read_link) check.mutate(saved.id)
+  }
+
+  const save = async () => {
+    setSubmitError(null)
+    const out = draftBody(draft, limits, editing)
+    if (out.errors) {
+      setErrors(out.errors)
+      if (out.errors.markValue) setWatchOpen(true)
+      return
+    }
+    setErrors({})
+    setSaving(true)
+    try {
+      if (editing) {
+        const saved = await update.mutateAsync({ id: editing.id, ...out.body })
+        afterSave(saved)
+        notify(`Saved ${saved.name}`, 'latest')
+        onOpen(saved.id)
+        return
+      }
+      const made = await create.mutateAsync(out.body)
+      if (file) {
+        try {
+          await setPicture.mutateAsync({ id: made.id, file, batch: made.change_batch })
+        } catch (e) {
+          toast.error(apiErrorMessage(e, 'The item was added; its picture could not be kept'))
+        }
+      }
+      afterSave(made)
+      notify(
+        `Added ${made.name} to the wishlist`,
+        made.change_batch ? { batch: made.change_batch } : 'latest'
+      )
+      onClose()
+    } catch (e) {
+      // An add is quiet and says why here; a failed edit has said so in its
+      // toast already.
+      if (!editing) setSubmitError(apiErrorMessage(e, 'Could not add it'))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  /** The duplicate notice's "Replace it": what was typed goes onto the item
+   *  already on the list, which keeps its cool-off, whose it is, its
+   *  priority and its history. */
+  const replace = async (target: Wish) => {
+    setSubmitError(null)
+    const out = draftBody(
+      {
+        ...draft,
+        owner: target.owner_user_id,
+        coolingDays: target.cooling_days ?? 0,
+        priority: target.is_priority,
+      },
+      limits,
+      target
+    )
+    if (out.errors) {
+      setErrors(out.errors)
+      return
+    }
+    setSaving(true)
+    try {
+      const saved = await update.mutateAsync({ id: target.id, ...out.body })
+      if (file) {
+        await setPicture
+          .mutateAsync({ id: target.id, file })
+          .catch((e) => toast.error(apiErrorMessage(e, 'Its picture could not be kept')))
+      }
+      afterSave(saved)
+      notify(`${saved.name} now has what you typed`, 'latest')
+      onOpen(saved.id)
+    } catch {
+      // The edit's toast has said why.
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const picture = fileUrl ? (
+    <MediaSlot size="picture" src={fileUrl} alt="The picture you chose" />
+  ) : draft.pictureUrl ? (
+    <MediaSlot size="picture" src={draft.pictureUrl} alt="The picture from its page" />
+  ) : editing ? (
+    <WishPicture wish={editing} size="picture" alt={`Picture of ${editing.name}`} />
+  ) : (
+    <MediaSlot size="picture" />
+  )
+  const hasPicture = !!(fileUrl || draft.pictureUrl || editing?.picture_key)
+
+  return (
+    <Dialog
+      title={editing ? `Edit ${editing.name}` : 'Add to the wishlist'}
+      onClose={onClose}
+      historyKey={editing ? 'wish-edit' : 'wish-add'}
+      width="lg"
+      footer={
+        <div className="flex w-full flex-wrap items-center justify-end gap-sm">
+          <p className="m-0 me-auto text-xs text-fg-muted">
+            {footerNote(draft.coolingDays, endsOn)}
+          </p>
+          {submitError && (
+            <p role="alert" className="m-0 basis-full text-sm text-negative">
+              {submitError}
+            </p>
+          )}
+          <Button onClick={onClose}>Cancel</Button>
+          <Button variant="primary" busy={saving} onClick={save}>
+            {editing ? 'Save' : 'Add to the wishlist'}
+          </Button>
+        </div>
+      }
+    >
+      <Surface variant="sunken" className="flex flex-col gap-xs px-md py-sm">
+        <div className="flex flex-wrap items-end gap-sm">
+          <Field
+            label={<>Start from a link{OPTIONAL}</>}
+            error={errors.url}
+            className="min-w-0 flex-1"
+          >
+            <Input
+              type="url"
+              inputMode="url"
+              placeholder="https://"
+              value={draft.url}
+              maxLength={limits.max_url}
+              onChange={(e) => set('url', e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  onFill()
+                }
+              }}
+            />
+          </Field>
+          <Button busy={fill.isPending} disabled={!draft.url.trim()} onClick={onFill}>
+            <Link2 aria-hidden />
+            Fill from link
+          </Button>
+        </div>
+        {fillNote && (
+          <p role="status" className="m-0 text-xs text-fg-secondary">
+            {fillNote}
+          </p>
+        )}
+      </Surface>
+
+      {match && (
+        <Banner
+          tone="info"
+          title="You already have something like this"
+          live
+          actions={
+            <>
+              <Button size="sm" onClick={() => onOpen(match.id)}>
+                Open that one
+              </Button>
+              <Button size="sm" busy={saving} onClick={() => replace(match)}>
+                Replace it
+              </Button>
+              <Button
+                size="sm"
+                variant="link"
+                onClick={() => setDismissed((d) => [...d, match.id])}
+              >
+                It’s a different thing
+              </Button>
+            </>
+          }
+        >
+          {similarLine(match, formatMoney)}
+        </Banner>
+      )}
+
+      <DialogColumns
+        aside={
+          <>
+            <DialogSection title="Whose, and where from">
+              <div className="flex flex-col gap-md">
+                <Field label="Whose" group>
+                  <SegmentedControl
+                    size="sm"
+                    label="Whose"
+                    value={draft.owner ?? HOUSEHOLD}
+                    onValueChange={(v) => set('owner', v === HOUSEHOLD ? null : v)}
+                    options={owners}
+                  />
+                </Field>
+                <Field label="Tags" group>
+                  <WishTagsField
+                    budgetId={budgetId}
+                    tags={tags}
+                    value={draft.tagIds}
+                    onChange={(ids) => set('tagIds', ids)}
+                  />
+                </Field>
+                <Field label={<>Would come out of{OPTIONAL}</>} hint={envelopeHelp}>
+                  <EnvelopePicker
+                    budgetId={budgetId}
+                    value={draft.categoryId}
+                    onChange={(id) =>
+                      setDraft((d) => ({
+                        ...d,
+                        categoryId: id,
+                        // A mark is about the envelope; with none, none.
+                        ...(id === null ? { markKind: 'none' as const, markValue: '' } : {}),
+                      }))
+                    }
+                  />
+                </Field>
+              </div>
+            </DialogSection>
+            <DialogSection title="The wait">
+              <div className="flex flex-col gap-md">
+                <Field
+                  label="Cool-off"
+                  group
+                  hint={coolOffHelp(draft.coolingDays, settings.cooling_days, endsOn)}
+                >
+                  <SegmentedControl
+                    size="sm"
+                    label="Cool-off"
+                    value={String(draft.coolingDays)}
+                    onValueChange={(v) => set('coolingDays', Number(v))}
+                    options={coolOffs}
+                  />
+                </Field>
+                <Field
+                  inline
+                  label={`Make it ${possessive(ownerName)} priority`}
+                  hint={priorityHelp(memberNames, holder)}
+                >
+                  <Switch checked={draft.priority} onCheckedChange={(on) => set('priority', on)} />
+                </Field>
+              </div>
+            </DialogSection>
+            <DialogSection
+              title={<>Price watch{OPTIONAL}</>}
+              description={
+                watchOpen
+                  ? undefined
+                  : watchSummary(
+                      draft.cadence,
+                      'error' in markForSummary ? { kind: 'none', value: null } : markForSummary,
+                      formatMoney
+                    )
+              }
+              actions={
+                <Button size="sm" variant="ghost" onClick={() => setWatchOpen((o) => !o)}>
+                  {watchOpen ? 'Done' : 'Set up'}
+                </Button>
+              }
+            >
+              {watchOpen ? (
+                <PriceWatchFields
+                  cadence={draft.cadence}
+                  onCadence={(c) => set('cadence', c)}
+                  markKind={draft.markKind}
+                  onMarkKind={(k) => set('markKind', k)}
+                  markValue={draft.markValue}
+                  onMarkValue={(v) => set('markValue', v)}
+                  markError={errors.markValue}
+                  hasEnvelope={draft.categoryId !== null}
+                  help="A dot shows beside Wishlist only when the price reaches your mark and the envelope holds enough. Nothing else."
+                />
+              ) : undefined}
+            </DialogSection>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-md">
+          <div className="flex gap-md phone:flex-col">
+            <div className="flex shrink-0 flex-col items-center gap-2xs">
+              {picture}
+              <Button
+                size="sm"
+                variant="ghost"
+                busy={setPicture.isPending}
+                onClick={() => fileInput.current?.click()}
+              >
+                <ImagePlus aria-hidden />
+                Change picture
+              </Button>
+              {editing?.picture_key && !fileUrl && !draft.pictureUrl && (
+                <Button
+                  size="sm"
+                  variant="remove"
+                  busy={removePicture.isPending}
+                  onClick={() =>
+                    removePicture.mutate(editing.id, {
+                      onSuccess: () => notify('Picture removed', 'latest'),
+                    })
+                  }
+                >
+                  Remove picture
+                </Button>
+              )}
+              {!editing && hasPicture && (
+                <Button
+                  size="sm"
+                  variant="remove"
+                  onClick={() => {
+                    setFile(null)
+                    set('pictureUrl', null)
+                  }}
+                >
+                  Remove picture
+                </Button>
+              )}
+              <input
+                ref={fileInput}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => {
+                  onPicked(e.target.files?.[0])
+                  e.target.value = ''
+                }}
+              />
+            </div>
+            <div className="flex min-w-0 flex-1 flex-col gap-sm">
+              <Field label="Item" error={errors.name}>
+                <Input
+                  size="lg"
+                  value={draft.name}
+                  maxLength={limits.max_name}
+                  autoFocus={!editing}
+                  onChange={(e) => set('name', e.target.value)}
+                />
+              </Field>
+              <div className="grid grid-cols-2 gap-sm">
+                <Field label="Vendor">
+                  <Input
+                    value={draft.vendor}
+                    maxLength={limits.max_vendor}
+                    onChange={(e) => set('vendor', e.target.value)}
+                  />
+                </Field>
+                <Field label="Price" error={errors.price}>
+                  <AmountInput
+                    placeholder="0.00"
+                    value={draft.price}
+                    onValueChange={(v) => set('price', v)}
+                  />
+                </Field>
+              </div>
+            </div>
+          </div>
+
+          <Surface variant="sunken" className="px-md py-sm">
+            <DialogSection
+              title="Why you’re waiting"
+              description="What would make you sure you want it? It’s on the card, and it’s what you’ll read when the cool-off ends."
+            >
+              <Field label="Why you’re waiting" hideLabel>
+                <Textarea
+                  rows={2}
+                  value={draft.waitReason}
+                  maxLength={limits.max_wait_reason}
+                  placeholder="See if we camp more than twice this summer."
+                  onChange={(e) => set('waitReason', e.target.value)}
+                />
+              </Field>
+            </DialogSection>
+          </Surface>
+
+          <NotesEditor
+            label="Notes · optional"
+            value={draft.notes}
+            maxLength={limits.max_notes}
+            onChange={(v) => set('notes', v)}
+          />
+        </div>
+      </DialogColumns>
+    </Dialog>
+  )
+}

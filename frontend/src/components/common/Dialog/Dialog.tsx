@@ -32,6 +32,9 @@ export type DialogWidth = 'sm' | 'md' | 'lg' | 'xl'
 
 export function Dialog({
   title,
+  eyebrow,
+  description,
+  headerActions,
   onClose,
   historyKey,
   className,
@@ -40,6 +43,15 @@ export function Dialog({
   children,
 }: {
   title: string
+  /** A small line above the title: where the thing is from ("Trailhead
+   *  Outfitters"), when the title is the thing itself. */
+  eyebrow?: ReactNode
+  /** Under the title: the facts the dialog is about, in one or two short
+   *  lines ("Trailhead Outfitters · added Oct 31"). */
+  description?: ReactNode
+  /** Controls about the whole thing, beside the title and before Close
+   *  ("Whose", "Edit"). On a phone they open the body instead. */
+  headerActions?: ReactNode
   onClose: () => void
   historyKey: string
   /** Extra class on the panel, for callers with their own tokens to set. */
@@ -56,6 +68,7 @@ export function Dialog({
   // On a phone the bottom sheet owns the scrolling and its own edges.
   const edges = useScrollEdges(scrollRef, !isMobile)
   const panel = ['dialog', `dialog--${width}`, className].filter(Boolean).join(' ')
+  const stacked = eyebrow !== undefined || description !== undefined
 
   if (isMobile) {
     return (
@@ -67,7 +80,18 @@ export function Dialog({
         height="full"
         footer={footer}
       >
-        <div className={panel}>{children}</div>
+        <div className={panel}>
+          {/* The sheet's own header carries the title; what sits beside it
+              on a desktop opens the body here. */}
+          {(stacked || headerActions) && (
+            <div className="dialog__intro">
+              {eyebrow && <p className="dialog__eyebrow">{eyebrow}</p>}
+              {description && <div className="dialog__description">{description}</div>}
+              {headerActions && <div className="dialog__head-actions">{headerActions}</div>}
+            </div>
+          )}
+          {children}
+        </div>
       </BottomSheet>
     )
   }
@@ -82,8 +106,17 @@ export function Dialog({
         data-scrolled={edges.above || undefined}
         data-more-below={edges.below || undefined}
       >
-        <div className="dialog__head">
-          <h3 className="dialog__title">{title}</h3>
+        <div className={stacked ? 'dialog__head dialog__head--stacked' : 'dialog__head'}>
+          {stacked ? (
+            <div className="dialog__titles">
+              {eyebrow && <p className="dialog__eyebrow">{eyebrow}</p>}
+              <h3 className="dialog__title">{title}</h3>
+              {description && <div className="dialog__description">{description}</div>}
+            </div>
+          ) : (
+            <h3 className="dialog__title">{title}</h3>
+          )}
+          {headerActions && <div className="dialog__head-actions">{headerActions}</div>}
           <IconButton label="Close" icon={<X />} noTooltip onClick={onClose} />
         </div>
         <div className="dialog__body-frame">

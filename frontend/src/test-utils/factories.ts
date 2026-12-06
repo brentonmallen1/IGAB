@@ -196,7 +196,7 @@ export function makeWish(over: Partial<Wish> = {}): Wish {
     paid: null,
     let_go_on: null,
     let_go_reason: null,
-    has_picture: false,
+    picture_key: null,
     check_cadence: 'off',
     next_check_on: null,
     mark_kind: 'none',

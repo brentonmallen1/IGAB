@@ -1,16 +1,19 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { ChatMarkdown } from './ChatMarkdown'
+import { Markdown } from './Markdown'
+import { CHAT_FIGURES } from '../../ai/chat/figures'
 
 function html(markdown: string): string {
-  const { container } = render(<ChatMarkdown>{markdown}</ChatMarkdown>)
+  const { container } = render(<Markdown figures={CHAT_FIGURES}>{markdown}</Markdown>)
   return container.innerHTML
 }
 
-describe('ChatMarkdown', () => {
+describe('Markdown', () => {
   it('renders the shapes an answer actually uses', () => {
     render(
-      <ChatMarkdown>{'Groceries is **over** by $42.\n\n- Dining: $118\n- Fuel: $60'}</ChatMarkdown>
+      <Markdown figures={CHAT_FIGURES}>
+        {'Groceries is **over** by $42.\n\n- Dining: $118\n- Fuel: $60'}
+      </Markdown>
     )
     expect(screen.getByText('over').tagName).toBe('STRONG')
     expect(screen.getAllByRole('listitem')).toHaveLength(2)
@@ -27,7 +30,7 @@ describe('ChatMarkdown', () => {
 
   it('wraps a table so it scrolls instead of widening the panel', () => {
     const markup = html('| a | b |\n| --- | --- |\n| 1 | 2 |')
-    expect(markup).toContain('chat-md__table-wrap')
+    expect(markup).toContain('markdown__table-wrap')
   })
 
   it('escapes HTML rather than rendering it', () => {
@@ -51,7 +54,7 @@ describe('ChatMarkdown', () => {
   })
 
   it('opens a real link in a new tab, safely', () => {
-    render(<ChatMarkdown>{'[docs](https://example.com)'}</ChatMarkdown>)
+    render(<Markdown figures={CHAT_FIGURES}>{'[docs](https://example.com)'}</Markdown>)
     const link = screen.getByRole('link', { name: 'docs' })
     expect(link).toHaveAttribute('target', '_blank')
     expect(link).toHaveAttribute('rel', expect.stringContaining('noopener'))
@@ -92,7 +95,34 @@ describe('ChatMarkdown', () => {
   })
 
   it('renders nothing for an empty answer', () => {
-    const { container } = render(<ChatMarkdown>{''}</ChatMarkdown>)
+    const { container } = render(<Markdown figures={CHAT_FIGURES}>{''}</Markdown>)
     expect(container.textContent).toBe('')
   })
+
+  describe('without figures — notes someone typed', () => {
+    it('leaves an amount as text', () => {
+      const markup = plainHtml('Saw it for $119 in store')
+      expect(markup).toContain('$119')
+      expect(markup).not.toContain('<code>')
+    })
+
+    it('does not tint inline code', () => {
+      expect(plainHtml('`-12`')).not.toContain('markdown__negative')
+    })
+
+    it('still escapes HTML and refuses a javascript: link', () => {
+      const markup = plainHtml('<b>x</b> [y](javascript:alert(1))')
+      expect(markup).not.toContain('<b>')
+      expect(markup).not.toContain('javascript:')
+    })
+  })
+
+  it('tints a figure below zero in an answer', () => {
+    expect(html('Groceries is at -$42.10')).toContain('markdown__negative')
+  })
 })
+
+function plainHtml(markdown: string): string {
+  const { container } = render(<Markdown>{markdown}</Markdown>)
+  return container.innerHTML
+}

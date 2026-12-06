@@ -8,7 +8,8 @@ import { useUIStore } from '../../../stores/uiStore'
 import { ActionCard } from './ActionCard'
 import { MemoryNote } from './MemoryNote'
 import { MessageActions } from './MessageActions'
-import { ChatMarkdown } from './ChatMarkdown'
+import { Markdown } from '../../common/Markdown'
+import { CHAT_FIGURES } from './figures'
 import { groundingNote } from './groundingNote'
 import { ToolList } from './ToolTrace'
 import {
@@ -129,7 +130,7 @@ export function AnswerCard({
 
         {content && (
           <div className="answer__body">
-            <ChatMarkdown>{content}</ChatMarkdown>
+            <Markdown figures={CHAT_FIGURES}>{content}</Markdown>
           </div>
         )}
         {live && !content && (

@@ -6,8 +6,10 @@ export interface MediaSlotProps {
    * card  the top of a card, full width, a wide band
    * row   beside a name in a phone list, at the tap floor's size
    * thumb beside a name in a table row, a control's height
+   * picture  the thing's own picture in its dialog, a square beside its
+   *          name and price
    */
-  size: 'card' | 'row' | 'thumb'
+  size: 'card' | 'row' | 'thumb' | 'picture'
   /** The picture. Without one the slot shows a quiet placeholder. */
   src?: string | null
   /** Required with `src`; the placeholder is decoration and says nothing. */
@@ -22,12 +24,16 @@ const SIZE = {
   card: 'aspect-[5/2] w-full',
   row: 'size-tap rounded-md',
   thumb: 'size-control-sm rounded-sm',
+  // The canvas's 128px square: big enough to tell one tent from another,
+  // small enough to sit beside the name and the price.
+  picture: 'size-[128px] rounded-md',
 } as const
 
 const ICON = {
   card: 'size-xl',
   row: 'size-lg',
   thumb: 'size-md',
+  picture: 'size-xl',
 } as const
 
 /**
@@ -50,7 +56,14 @@ export function MediaSlot({ size, src, alt, className }: MediaSlotProps) {
       )}
     >
       {src ? (
-        <img src={src} alt={alt ?? ''} className="size-full object-cover" />
+        // No referrer: a picture found on a shop's page is shown from the
+        // shop until it is saved, and the shop need not learn from where.
+        <img
+          src={src}
+          alt={alt ?? ''}
+          referrerPolicy="no-referrer"
+          className="size-full object-cover"
+        />
       ) : (
         <ImageIcon aria-hidden className={ICON[size]} strokeWidth={1.5} />
       )}

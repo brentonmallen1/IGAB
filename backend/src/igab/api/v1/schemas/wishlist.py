@@ -43,6 +43,23 @@ class _ItemFields(ClientDated):
     check_cadence: Cadence | None = None
     mark_kind: MarkKind | None = None
     mark_value: Money | None = Field(default=None, ge=0, max_digits=19, decimal_places=4)
+    #: A picture to fetch from a shop's page and keep as the item's — the
+    #: `image_url` "Fill from link" found. Fetched by the server under the
+    #: link-reading rules; one that cannot be fetched leaves the item saved
+    #: without it, and `picture_note` says why.
+    picture_url: str | None = Field(default=None, max_length=WISH_URL_MAX)
+    #: Make it its owner's priority (taking over from theirs), or stop, in
+    #: the same undo as the rest of the save. Left out, unchanged.
+    is_priority: bool | None = None
+
+    @model_validator(mode="after")
+    def mark_in_range(self) -> "_ItemFields":
+        # "Drops by 100%" is a price of nothing; a percentage past it, or of
+        # nothing, is no mark at all.
+        if self.mark_kind == "drop_pct" and self.mark_value is not None:
+            if not Decimal("0") < self.mark_value < Decimal("100"):
+                raise ValueError("A drop is a percentage between 0 and 100")
+        return self
 
 
 class WishCreate(_ItemFields):
@@ -238,7 +255,9 @@ class WishOut(ApiModel):
     paid: Decimal | None
     let_go_on: date | None
     let_go_reason: str | None
-    has_picture: bool
+    #: Which picture the item has: a token that changes whenever it does,
+    #: for a client to cache it by (GET …/{id}/picture). Null with none.
+    picture_key: str | None
     check_cadence: Cadence
     next_check_on: date | None
     mark_kind: MarkKind
@@ -263,6 +282,13 @@ class WishOut(ApiModel):
     #: is on, so its page is to be read now (POST …/readings). The server's
     #: decision; the client only carries it out, so it can say what it found.
     read_link: bool = False
+    #: On a save that asked for a picture from a link only: why it could not
+    #: be fetched. The item is saved all the same.
+    picture_note: str | None = None
+    #: On an add only: the add's undo batch. A picture chosen in the add form
+    #: is sent once the item exists and joins it (`PUT …/picture`, `batch`),
+    #: so one undo takes back the add and its picture.
+    change_batch: uuid.UUID | None = None
 
 
 class PriorityOut(ApiModel):
@@ -274,8 +300,10 @@ class PriorityOut(ApiModel):
 class TagOut(ApiModel):
     id: uuid.UUID
     name: str
-    #: Live items carrying it.
-    item_count: int
+    #: Live items carrying it, by status ("2 wanted · 3 bought").
+    wanted: int
+    bought: int
+    let_go: int
 
 
 class DaysToBuyOut(ApiModel):
@@ -335,6 +363,36 @@ class SimilarOut(ApiModel):
     item: WishOut
     #: "link" — the same page; "name" — a close name.
     reason: Literal["link", "name"]
+
+
+class LinkFillIn(ApiModel):
+    url: str = Field(min_length=1, max_length=WISH_URL_MAX)
+
+
+class LinkFillOut(ApiModel):
+    """What a shop's page offers the add form (`guide.wishlist.fill_from_page`).
+    Nothing is created or kept by reading it."""
+
+    url: str
+    title: str | None
+    vendor: str | None
+    #: In the budget's currency, or null.
+    price: Decimal | None
+    currency: str | None
+    #: The page gave a price in another currency, which was left out.
+    price_left_out: bool
+    #: The product's picture, kept when the item is saved with it
+    #: (`picture_url`).
+    image_url: str | None
+
+
+class EndingPreviewOut(ApiModel):
+    """How an item would end, before it does (`guide.wishlist.ending_preview`)."""
+
+    ending: EndingOut
+    figures: FiguresOut
+    #: Whether the ending falls in the figures' window.
+    in_window: bool
 
 
 class AttentionOut(ApiModel):

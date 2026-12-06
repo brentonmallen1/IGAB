@@ -1,0 +1,256 @@
+import type {
+  CheckCadence,
+  MarkKind,
+  Wish,
+  WishCreate,
+  WishUpdate,
+  WishlistLimits,
+} from '../../api/wishlist'
+import { parseAmountExpressionInput, toAmountInput } from '../../utils/amountExpression'
+import { parseLocalDate, toISODate } from '../../utils/dates'
+import { parseAmountInput } from '../../utils/money'
+import { days } from './wishCopy'
+
+/**
+ * The add and edit form, as data: what it holds while typed, how a served
+ * item fills it, and what a save sends. Pure, so every rule here is a
+ * one-line test; `ItemForm.tsx` is only the wiring.
+ */
+
+export interface WishDraft {
+  url: string
+  name: string
+  vendor: string
+  /** As typed: an amount box is the whole equation (`parseAmountExpressionInput`). */
+  price: string
+  waitReason: string
+  notes: string
+  /** A member's user id; null is the household's. */
+  owner: string | null
+  tagIds: string[]
+  categoryId: string | null
+  coolingDays: number
+  priority: boolean
+  cadence: CheckCadence
+  markKind: MarkKind
+  /** As typed: a percentage for a drop, an amount for "at or under". */
+  markValue: string
+  /** A picture Fill from link found, fetched and kept by the server on save. */
+  pictureUrl: string | null
+}
+
+export function newDraft(owner: string | null, coolingDays: number): WishDraft {
+  return {
+    url: '',
+    name: '',
+    vendor: '',
+    price: '',
+    waitReason: '',
+    notes: '',
+    owner,
+    tagIds: [],
+    categoryId: null,
+    coolingDays,
+    priority: false,
+    cadence: 'off',
+    markKind: 'none',
+    markValue: '',
+    pictureUrl: null,
+  }
+}
+
+/** A drop's percentage as it reads in its box: "10", "12.5". */
+function percentInput(value: number): string {
+  return String(Number(value.toFixed(2)))
+}
+
+/** The mark's value as its box shows it, by kind. */
+export function markInput(kind: MarkKind, value: number | null): string {
+  if (value === null || kind === 'none') return ''
+  return kind === 'drop_pct' ? percentInput(value) : toAmountInput(value)
+}
+
+export function draftOf(wish: Wish): WishDraft {
+  return {
+    url: wish.url ?? '',
+    name: wish.name,
+    vendor: wish.vendor ?? '',
+    price: toAmountInput(wish.price),
+    waitReason: wish.wait_reason ?? '',
+    notes: wish.notes ?? '',
+    owner: wish.owner_user_id,
+    tagIds: wish.tag_ids,
+    categoryId: wish.envelope?.category_id ?? null,
+    coolingDays: wish.cooling_days ?? 0,
+    priority: wish.is_priority,
+    cadence: wish.check_cadence,
+    markKind: wish.mark_kind,
+    markValue: markInput(wish.mark_kind, wish.mark_value),
+    pictureUrl: null,
+  }
+}
+
+export type DraftField = 'name' | 'price' | 'markValue' | 'url'
+export type DraftErrors = Partial<Record<DraftField, string>>
+
+/**
+ * The mark as the server takes it, or the words to show beside its box. A
+ * mark needs an envelope — it is "the price reaches this AND the envelope
+ * holds enough" — so without one there is none to send.
+ */
+export function checkMark(
+  kind: MarkKind,
+  typed: string,
+  hasEnvelope: boolean
+): { kind: MarkKind; value: number | null } | { error: string } {
+  if (kind === 'none' || !hasEnvelope) return { kind: 'none', value: null }
+  if (kind === 'drop_pct') {
+    const pct = parseAmountInput(typed)
+    if (Number.isNaN(pct) || pct <= 0 || pct >= 100) {
+      return { error: 'A drop between 1 and 99 percent, like 10' }
+    }
+    return { kind, value: pct }
+  }
+  const amount = parseAmountExpressionInput(typed)
+  if (Number.isNaN(amount) || amount <= 0) return { error: 'Enter a price, like 99.00' }
+  return { kind, value: amount }
+}
+
+type Body = Omit<WishCreate, 'client_today'>
+
+/** What the typed fields say is wrong, before anything is sent. */
+function draftErrors(draft: WishDraft, limits: WishlistLimits): DraftErrors {
+  const errors: DraftErrors = {}
+  const name = draft.name.trim()
+  if (!name) errors.name = 'Name the item'
+  else if (name.length > limits.max_name) errors.name = `At most ${limits.max_name} characters`
+  if (Number.isNaN(parseAmountExpressionInput(draft.price))) {
+    errors.price = 'Enter the price, like 119.00'
+  }
+  const url = draft.url.trim()
+  if (url && !/^https?:\/\//i.test(url)) errors.url = 'A link starts with http:// or https://'
+  const mark = checkMark(draft.markKind, draft.markValue, draft.categoryId !== null)
+  if ('error' in mark) errors.markValue = mark.error
+  return errors
+}
+
+/** The cool-off and the priority, each only when an edit changes it — so an
+ *  edit never restarts a wait, or takes a priority, by accident. */
+function changedTiming(
+  draft: WishDraft,
+  editing: Wish | null
+): Pick<WishUpdate, 'cooling_days' | 'is_priority'> {
+  const out: Pick<WishUpdate, 'cooling_days' | 'is_priority'> = {}
+  if (!editing || (editing.cooling_days ?? 0) !== draft.coolingDays) {
+    out.cooling_days = draft.coolingDays
+  }
+  if (!editing ? draft.priority : editing.is_priority !== draft.priority) {
+    out.is_priority = draft.priority
+  }
+  return out
+}
+
+/**
+ * What a save sends, or what to fix first. `editing` is the item being
+ * edited: its cool-off and priority are sent only when they change.
+ */
+export function draftBody(
+  draft: WishDraft,
+  limits: WishlistLimits,
+  editing: Wish | null = null
+): { body: Body & WishUpdate; errors: null } | { body: null; errors: DraftErrors } {
+  const errors = draftErrors(draft, limits)
+  const mark = checkMark(draft.markKind, draft.markValue, draft.categoryId !== null)
+  if (Object.keys(errors).length > 0 || 'error' in mark) return { body: null, errors }
+  const url = draft.url.trim()
+  const body: Body & WishUpdate = {
+    name: draft.name.trim(),
+    vendor: draft.vendor.trim() || null,
+    url: url || null,
+    price: parseAmountExpressionInput(draft.price),
+    notes: draft.notes.trim() ? draft.notes : null,
+    wait_reason: draft.waitReason.trim() || null,
+    owner_user_id: draft.owner,
+    tag_ids: draft.tagIds,
+    category_id: draft.categoryId,
+    check_cadence: draft.cadence,
+    mark_kind: mark.kind,
+    mark_value: mark.value,
+    ...changedTiming(draft, editing),
+  }
+  if (draft.pictureUrl) body.picture_url = draft.pictureUrl
+  return { body, errors: null }
+}
+
+/**
+ * When a cool-off `length` days long, counted from `added`, ends — the
+ * form's preview of `cooling_until_for` on the server. Two copies of one
+ * rule by necessity (the form shows it before anything is saved), so both
+ * run `shared/cooling_cases.json`.
+ */
+export function coolingEnds(added: string, length: number): string {
+  const day = parseLocalDate(added)
+  day.setDate(day.getDate() + Math.max(0, length))
+  return toISODate(day)
+}
+
+/** The cool-off lengths offered: 14, 30, 60 and 90 days, plus the budget's
+ *  own default and the item's current length when either is another. */
+export function coolOffChoices(defaultDays: number, current: number): number[] {
+  return [...new Set([14, 30, 60, 90, defaultDays, current])].sort((a, b) => a - b)
+}
+
+export function coolOffLabel(length: number): string {
+  return length === 0 ? 'None' : days(length)
+}
+
+/** Under the cool-off: "30 days is your default. Ends Jan 4." */
+export function coolOffHelp(length: number, defaultDays: number, endsOn: string): string {
+  const isDefault = length === defaultDays ? `${coolOffLabel(length)} is your default. ` : ''
+  if (length === 0) return `${isDefault}No wait: it can be bought straight away.`
+  return `${isDefault}Ends ${endsOn}.`
+}
+
+/** The form's footer: "Cools off until Jan 4. Nothing is bought or set aside." */
+export function footerNote(length: number, endsOn: string): string {
+  const wait = length === 0 ? 'No cool-off.' : `Cools off until ${endsOn}.`
+  return `${wait} Nothing is bought or set aside.`
+}
+
+/** "Jane's", "the household's": whose priority it would be. */
+export function possessive(ownerName: string | null): string {
+  return ownerName === null ? 'the household’s' : `${ownerName}’s`
+}
+
+/** "Jane, Sam and the household each have one." */
+export function eachHaveOne(memberNames: string[]): string {
+  if (memberNames.length === 0) return 'The household has one.'
+  return `${memberNames.join(', ')} and the household each have one.`
+}
+
+/**
+ * The item a priority for `owner` would take over from: the wanted item that
+ * is that owner's priority now (served `is_priority`), never `self`.
+ */
+export function priorityHolder(
+  items: Wish[],
+  owner: string | null,
+  self: string | null = null
+): Wish | null {
+  return (
+    items.find(
+      (w) => w.status === 'wanted' && w.is_priority && w.owner_user_id === owner && w.id !== self
+    ) ?? null
+  )
+}
+
+/** Under the priority switch, before it is set. */
+export function priorityHelp(memberNames: string[], holder: Wish | null): string {
+  const one = eachHaveOne(memberNames)
+  return holder ? `${one} This would take over from ${holder.name}.` : one
+}
+
+/** Under the priority toggle, after it took over from another. */
+export function tookOverText(replaced: Pick<Wish, 'name'>, memberNames: string[]): string {
+  return `Took over from ${replaced.name}. ${eachHaveOne(memberNames)}`
+}

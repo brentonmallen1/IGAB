@@ -71,16 +71,16 @@ def _at(address: str) -> str:
     )
 
 
-async def _body(response: httpx.Response) -> bytes:
-    """No more than the limit of a page — as sent, and as inflated. A site
-    may compress though asked not to; a small reply that unpacks to
-    gigabytes is unpacked only as far as the limit."""
+async def _body(response: httpx.Response, limit: int) -> bytes:
+    """No more than `limit` — as sent, and as inflated. A site may compress
+    though asked not to; a small reply that unpacks to gigabytes is unpacked
+    only as far as the limit."""
     raw = b""
     async for chunk in response.aiter_raw():
         raw += chunk
-        if len(raw) >= web.MAX_BYTES:
+        if len(raw) >= limit:
             break
-    raw = raw[: web.MAX_BYTES]
+    raw = raw[:limit]
     encoding = response.headers.get("content-encoding", "").strip().lower()
     if encoding in ("", "identity"):
         return raw
@@ -88,7 +88,7 @@ async def _body(response: httpx.Response) -> bytes:
         raise web.Refused("That page was sent in a form that cannot be read.")
     try:
         # 47: gzip or zlib, whichever the header says.
-        return zlib.decompressobj(47).decompress(raw, web.MAX_BYTES)
+        return zlib.decompressobj(47).decompress(raw, limit)
     except zlib.error:
         raise web.Refused(COULD_NOT_LOAD) from None
 
@@ -112,53 +112,89 @@ class Direct:
         self._transport = transport
 
     async def load(self, url: str, guard: Guard) -> Loaded:
-        async with httpx.AsyncClient(
+        async with self._client() as client:
+            response, url = await self._get(
+                client, url, guard, "text/html,application/xhtml+xml;q=0.9,*/*;q=0.1"
+            )
+            try:
+                _refuse_status(response.status_code)
+                kind = response.headers.get("content-type", "").lower()
+                if not kind.startswith(_HTML):
+                    raise web.Refused("That link is not a web page that can be read.")
+                body = await _body(response, web.MAX_BYTES)
+                return Loaded(_decoded(body, response), url, self.via)
+            finally:
+                await response.aclose()
+
+    async def picture(self, url: str, guard: Guard) -> bytes:
+        """The bytes of a picture a page named (its product photo), under the
+        same guard as a page: every hop checked, nothing past
+        `web.MAX_PICTURE_BYTES`, and only something that says it is an
+        image. Whether the bytes ARE one is the decoder's to find out."""
+        async with self._client() as client:
+            response, _ = await self._get(client, url, guard, "image/*;q=0.9,*/*;q=0.1")
+            try:
+                _refuse_status(response.status_code)
+                kind = response.headers.get("content-type", "").lower()
+                # SVG is a document that draws, scripts included, not a photo.
+                if not kind.startswith("image/") or kind.startswith("image/svg"):
+                    raise web.Refused("That link is not a picture that can be kept.")
+                body = await _body(response, web.MAX_PICTURE_BYTES + 1)
+                if len(body) > web.MAX_PICTURE_BYTES:
+                    raise web.Refused("That picture is too large to keep.")
+                return body
+            finally:
+                await response.aclose()
+
+    def _client(self) -> httpx.AsyncClient:
+        return httpx.AsyncClient(
             transport=self._transport,
             follow_redirects=False,
             trust_env=False,
             timeout=web.TIMEOUT_S,
-        ) as client:
-            for _ in range(web.MAX_REDIRECTS + 1):
-                target = web.parse_target(url)
-                address = await guard(url)
-                parts = urlsplit(url)
-                pinned = urlunsplit(
-                    (
-                        target.scheme,
-                        f"{_at(address)}:{target.port}",
-                        parts.path or "/",
-                        parts.query,
-                        "",
-                    )
+        )
+
+    async def _get(
+        self, client: httpx.AsyncClient, url: str, guard: Guard, accept: str
+    ) -> tuple[httpx.Response, str]:
+        """The response at the end of `url`'s redirects, still open, and
+        where it ended up. Each hop is a new link that starts again from the
+        guard, and is connected to the address that was checked."""
+        for _ in range(web.MAX_REDIRECTS + 1):
+            target = web.parse_target(url)
+            address = await guard(url)
+            parts = urlsplit(url)
+            pinned = urlunsplit(
+                (
+                    target.scheme,
+                    f"{_at(address)}:{target.port}",
+                    parts.path or "/",
+                    parts.query,
+                    "",
                 )
-                request = client.build_request(
-                    "GET",
-                    pinned,
-                    headers={
-                        "Host": target.authority,
-                        "User-Agent": web.USER_AGENT,
-                        "Accept": "text/html,application/xhtml+xml;q=0.9,*/*;q=0.1",
-                        "Accept-Language": "en",
-                        # Asked for as it is, so the size limit is a limit on
-                        # what is held and not on what it inflates to.
-                        "Accept-Encoding": "identity",
-                    },
-                    # The certificate is checked against the name that was
-                    # asked for, though the connection is to its address.
-                    extensions={"sni_hostname": target.host},
-                )
-                response = await client.send(request, stream=True)
-                try:
-                    if response.status_code in _REDIRECTS and response.headers.get("location"):
-                        url = urljoin(url, response.headers["location"])
-                        continue
-                    _refuse_status(response.status_code)
-                    kind = response.headers.get("content-type", "").lower()
-                    if not kind.startswith(_HTML):
-                        raise web.Refused("That link is not a web page that can be read.")
-                    return Loaded(_decoded(await _body(response), response), url, self.via)
-                finally:
-                    await response.aclose()
+            )
+            request = client.build_request(
+                "GET",
+                pinned,
+                headers={
+                    "Host": target.authority,
+                    "User-Agent": web.USER_AGENT,
+                    "Accept": accept,
+                    "Accept-Language": "en",
+                    # Asked for as it is, so the size limit is a limit on
+                    # what is held and not on what it inflates to.
+                    "Accept-Encoding": "identity",
+                },
+                # The certificate is checked against the name that was
+                # asked for, though the connection is to its address.
+                extensions={"sni_hostname": target.host},
+            )
+            response = await client.send(request, stream=True)
+            if response.status_code in _REDIRECTS and response.headers.get("location"):
+                await response.aclose()
+                url = urljoin(url, response.headers["location"])
+                continue
+            return response, url
         raise web.Refused("That link redirected too many times.")
 
 

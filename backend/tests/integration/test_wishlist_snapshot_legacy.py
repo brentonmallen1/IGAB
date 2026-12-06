@@ -151,7 +151,7 @@ async def test_an_old_wishlist_restores_as_the_migration_would_have_left_it(
     assert [n for n, i in items.items() if i["is_priority"]] == ["Trailhead Outfitters tent"]
     # The project became a tag, its notes and envelope travelled to its item.
     [tag] = listed["tags"]
-    assert (tag["name"], tag["item_count"]) == ("Camping", 1)
+    assert (tag["name"], tag["wanted"]) == ("Camping", 1)
     tent_row = items["Trailhead Outfitters tent"]
     assert tent_row["tag_ids"] == [tag["id"]]
     assert tent_row["notes"] == "Lake trip in August"

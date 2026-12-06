@@ -57,6 +57,7 @@ from igab.domain.snapshot_format import (
     AttachmentSummary,
     Compatibility,
     SnapshotManifest,
+    blank_not_carried,
     carried_tables,
     check_compatibility,
     decode_row,
@@ -297,7 +298,8 @@ async def _write_table(
     with archive.open(f"tables/{table.name}.ndjson", "w") as member:
         result = await session.stream(stmt)
         async for row in result.mappings():
-            line = json.dumps(encode_row(table, dict(row)), separators=(",", ":"))
+            carried = blank_not_carried(table.name, dict(row))
+            line = json.dumps(encode_row(table, carried), separators=(",", ":"))
             member.write(line.encode("utf-8") + b"\n")
             count += 1
     return count
@@ -738,7 +740,7 @@ def _translate(
         if table_name == table.name and column_name in row:
             row[column_name] = value
 
-    return row
+    return blank_not_carried(table.name, row)
 
 
 def _resolve(
@@ -976,6 +978,9 @@ async def restore_snapshot_into_budget(
                 if plan.id_strategy == "preserve"
                 else []
             )
+            pictures = (
+                await _read_pictures(session, budget_id) if plan.id_strategy == "preserve" else {}
+            )
             await _clear_budget(session, budget_id)
             report = await _load(
                 session,
@@ -985,6 +990,7 @@ async def restore_snapshot_into_budget(
                 file_revision=manifest.alembic_revision,
             )
             report.attachments_dropped = await _reattach(session, held)
+            await _reattach_pictures(session, pictures)
     report.warnings = list(verdict.warnings)
     report.attachments_omitted = manifest.attachments.omitted_count
     return report
@@ -1044,3 +1050,24 @@ async def _reattach(session: AsyncSession, rows: list[dict[str, Any]]) -> int:
     for start in range(0, len(keep), IMPORT_CHUNK):
         await session.execute(insert(attachments), keep[start : start + IMPORT_CHUNK])
     return len(rows) - len(keep)
+
+
+async def _read_pictures(session: AsyncSession, budget_id: UUID) -> dict[UUID, str]:
+    """Each wishlist item's picture, held aside while the budget is cleared:
+    the file does not carry them (`NOT_CARRIED_COLUMNS`), and they are still
+    this budget's, on disk and correct — the receipts' reasoning
+    (`_read_attachments`)."""
+    items = Base.metadata.tables["wishlist_items"]
+    rows = await session.execute(
+        select(items.c.id, items.c.picture_path).where(
+            budget_predicate(items, budget_id), items.c.picture_path.is_not(None)
+        )
+    )
+    return {row.id: row.picture_path for row in rows}
+
+
+async def _reattach_pictures(session: AsyncSession, pictures: dict[UUID, str]) -> None:
+    """Put back the pictures of the items that came back with their ids."""
+    items = Base.metadata.tables["wishlist_items"]
+    for item_id, path in pictures.items():
+        await session.execute(update(items).where(items.c.id == item_id).values(picture_path=path))

@@ -4,8 +4,8 @@ import { csvFilename, csvRows, type CsvContext } from './wishlistCsv'
 
 const ctx: CsvContext = {
   tags: [
-    { id: 't-home', name: 'Home office', item_count: 1 },
-    { id: 't-music', name: 'Music', item_count: 1 },
+    { id: 't-home', name: 'Home office', wanted: 1, bought: 0, let_go: 0 },
+    { id: 't-music', name: 'Music', wanted: 1, bought: 0, let_go: 0 },
   ],
   ownerName: (id) => (id === 'u-sam' ? 'Sam Rivera' : 'Household'),
 }
