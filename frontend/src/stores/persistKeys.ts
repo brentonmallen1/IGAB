@@ -15,6 +15,7 @@ export const PERSIST_KEYS = {
   ui: 'igab-ui',
   reports: 'igab-reports',
   guide: 'igab-guide',
+  wishlist: 'igab-wishlist',
 } as const
 
 /** Keys safe to clear when recovering from a render crash. All of them: each
