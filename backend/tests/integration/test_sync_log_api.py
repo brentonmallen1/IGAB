@@ -6,10 +6,11 @@ otherwise try to parse "health" as a UUID.
 """
 
 import pytest
+from sqlalchemy import select
 
-from igab.db.models import Budget, SyncRun, SyncRunAccount
+from igab.db.models import Budget, SimpleFINConnection, SyncRun, SyncRunAccount, User
 
-from .factories import create_budget
+from .factories import create_budget, create_simplefin_connection
 
 
 async def _budget(api_client, db_session) -> Budget:
@@ -19,7 +20,29 @@ async def _budget(api_client, db_session) -> Budget:
     return budget
 
 
+async def _connection(db_session, budget) -> SimpleFINConnection:
+    """The budget's bank connection, made the first time a test needs it."""
+    found = (
+        (
+            await db_session.execute(
+                select(SimpleFINConnection)
+                .where(SimpleFINConnection.budget_id == budget.id)
+                .order_by(SimpleFINConnection.created_at, SimpleFINConnection.id)
+            )
+        )
+        .scalars()
+        .first()
+    )
+    if found is not None:
+        return found
+    owner = await db_session.get(User, budget.user_id)
+    return await create_simplefin_connection(db_session, owner, budget)
+
+
 async def _add_run(db_session, budget, **over) -> SyncRun:
+    """A run by the budget's connection, unless the test names another."""
+    if "connection_id" not in over:
+        over["connection_id"] = (await _connection(db_session, budget)).id
     fields = {
         "budget_id": budget.id,
         "trigger": "global",
@@ -137,6 +160,81 @@ class TestSyncHealth:
 
         resp = await api_client.get(f"/api/v1/{budget.id}/simplefin/sync-runs/health")
         assert resp.json()["orphaned_links"] == []
+
+    @pytest.mark.asyncio
+    async def test_another_banks_clean_run_does_not_clear_this_banks_finding(
+        self, api_client, db_session
+    ):
+        """Two banks connected. Health read the budget's single latest run, so
+        whichever bank synced second answered for both: Harborstone's broken
+        link went unbadged the moment the card issuer's run came back clean."""
+        budget = await _budget(api_client, db_session)
+        harborstone = await create_simplefin_connection(db_session, api_client.test_user, budget)
+        card_issuer = await create_simplefin_connection(db_session, api_client.test_user, budget)
+        await _add_run(
+            db_session,
+            budget,
+            connection_id=harborstone.id,
+            status="degraded",
+            orphaned_links=[ORPHAN],
+        )
+        await _add_run(db_session, budget, connection_id=card_issuer.id, status="ok")
+        await db_session.commit()
+
+        body = (await api_client.get(f"/api/v1/{budget.id}/simplefin/sync-runs/health")).json()
+
+        [orphan] = body["orphaned_links"]
+        assert orphan["account_name"] == "Harborstone Checking"
+        # The suggested replacement is an account on Harborstone's feed, so
+        # that is the connection a relink goes through.
+        assert orphan["connection_id"] == str(harborstone.id)
+
+    @pytest.mark.asyncio
+    async def test_a_banks_own_clean_run_clears_its_finding_and_leaves_the_others(
+        self, api_client, db_session
+    ):
+        budget = await _budget(api_client, db_session)
+        harborstone = await create_simplefin_connection(db_session, api_client.test_user, budget)
+        card_issuer = await create_simplefin_connection(db_session, api_client.test_user, budget)
+        auth = {"code": "con.auth", "message": "Auth required", "connection_id": "MBR-1"}
+        await _add_run(
+            db_session,
+            budget,
+            connection_id=harborstone.id,
+            status="degraded",
+            orphaned_links=[ORPHAN],
+        )
+        await _add_run(db_session, budget, connection_id=card_issuer.id, bank_errors=[auth])
+        last = await _add_run(db_session, budget, connection_id=harborstone.id, status="ok")
+        await db_session.commit()
+
+        body = (await api_client.get(f"/api/v1/{budget.id}/simplefin/sync-runs/health")).json()
+
+        assert body["orphaned_links"] == []
+        assert [e["code"] for e in body["needs_auth"]] == ["con.auth"]
+        await db_session.refresh(last)
+        assert body["last_run_at"] == last.created_at.isoformat().replace("+00:00", "Z")
+
+    @pytest.mark.asyncio
+    async def test_a_run_by_a_connection_that_serves_another_budget_is_not_this_budgets_health(
+        self, api_client, db_session
+    ):
+        """A connection used to be run against every budget its owner was in,
+        and each of those runs called this budget's accounts broken links.
+        That connection serves another budget now and will never run here
+        again, so nothing would ever follow its last finding to clear it."""
+        budget = await _budget(api_client, db_session)
+        elsewhere = await create_budget(db_session, api_client.test_user, "Elsewhere")
+        theirs = await create_simplefin_connection(db_session, api_client.test_user, elsewhere)
+        await _add_run(
+            db_session, budget, connection_id=theirs.id, status="degraded", orphaned_links=[ORPHAN]
+        )
+        await db_session.commit()
+
+        body = (await api_client.get(f"/api/v1/{budget.id}/simplefin/sync-runs/health")).json()
+
+        assert body["orphaned_links"] == []
+        assert body["last_run_at"] is None
 
     @pytest.mark.asyncio
     async def test_health_surfaces_only_auth_errors(self, api_client, db_session):

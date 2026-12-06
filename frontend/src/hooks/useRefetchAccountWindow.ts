@@ -1,8 +1,9 @@
 import toast from 'react-hot-toast'
+import { apiErrorMessage } from '../api/client'
 import {
   formatSyncSummary,
-  usePrimaryConnection,
   useRefetchSimpleFINAccount,
+  useSimpleFINConnections,
 } from '../api/simplefin'
 
 /** What a trigger needs from the hook: the action, and whether it is running. */
@@ -31,18 +32,20 @@ export function useRefetchAccountWindow(
   accountId: string | null | undefined,
   budgetId: string | null
 ) {
-  const connection = usePrimaryConnection()
+  const { data: connections = [] } = useSimpleFINConnections(budgetId)
   const refetch = useRefetchSimpleFINAccount(accountId ?? null, budgetId)
-  const available = connection !== null && Boolean(accountId)
+  // Which connection to ask is the server's to say: the account's own.
+  const available = connections.length > 0 && Boolean(accountId)
 
   async function run() {
-    if (!available || !connection || refetch.isPending) return
+    if (!available || refetch.isPending) return
     try {
-      const result = await refetch.mutateAsync(connection.id)
+      const result = await refetch.mutateAsync()
       if (result.error) toast.error(result.error)
       else toast.success(formatSyncSummary(result))
-    } catch {
-      toast.error('Could not reach the bank — try again in a moment')
+    } catch (err) {
+      // A 409 says the account is not tied to a bank yet, and what settles it.
+      toast.error(apiErrorMessage(err, 'Could not reach the bank — try again in a moment'))
     }
   }
 

@@ -12,6 +12,8 @@ from cryptography.fernet import Fernet
 
 from igab.config import settings
 
+from .factories import create_budget
+
 VALID_KEY = Fernet.generate_key().decode()
 
 
@@ -45,10 +47,15 @@ async def test_config_reports_a_usable_key(api_client, with_key):
     assert body["problem"] is None
 
 
-async def test_setup_without_a_key_is_503_and_does_not_blame_the_token(api_client, with_key):
+async def test_setup_without_a_key_is_503_and_does_not_blame_the_token(
+    db_session, api_client, with_key
+):
     with_key("")
+    budget = await create_budget(db_session, api_client.test_user)
+    await db_session.commit()
     resp = await api_client.post(
         "/api/v1/simplefin/setup",
+        params={"budget_id": str(budget.id)},
         json={"setup_token": "aHR0cHM6Ly9leGFtcGxlLmludmFsaWQvY2xhaW0="},
     )
 

@@ -64,6 +64,10 @@ export interface Account {
   has_routing_number?: boolean
   simplefin_account_id: string | null
   simplefin_account_name: string | null
+  /** Which of the budget's bank connections serves this account; null while
+   *  that is not known yet — a budget with two banks, before the first run
+   *  whose feed offers it. Home: db/models.Account.simplefin_connection_id. */
+  simplefin_connection_id: string | null
   simplefin_sync_enabled: boolean
   first_sync_complete: boolean
   last_simplefin_sync_at: string | null

@@ -239,20 +239,46 @@ class SimpleFINService:
         self.matching_service = matching_service
         self.client = SimpleFINClient()
 
-    async def setup(self, user_id: uuid.UUID, setup_token: str) -> SimpleFINConnection:
+    async def setup(
+        self, budget_id: uuid.UUID, user_id: uuid.UUID, setup_token: str
+    ) -> SimpleFINConnection:
+        """Connect a bank to ``budget_id``. ``user_id`` is who did it — kept
+        as the creator of record, not as the owner (see the model)."""
         # Before the exchange, not after: a setup token is single-use, so a
         # server with no encryption key would otherwise burn the user's token
         # and then refuse to store the result.
         require_configured()
         access_url = await self.client.claim_access_url(setup_token)
         encrypted = encrypt(access_url)
-        return await self.repo.create(user_id=user_id, access_url_encrypted=encrypted)
+        conn = await self.repo.create(
+            budget_id=budget_id, user_id=user_id, access_url_encrypted=encrypted
+        )
+        await self.claim_for_sole(budget_id)
+        return conn
 
-    async def list_connections(self, user_id: uuid.UUID) -> list[SimpleFINConnection]:
-        return await self.repo.get_all_for_user(user_id)
+    async def list_connections(self, budget_id: uuid.UUID) -> list[SimpleFINConnection]:
+        return await self.repo.get_all_for_budget(budget_id)
 
-    async def sync_all(self, user_id: uuid.UUID, budget_id: uuid.UUID) -> dict:
-        """Sync every connection this user has, into one budget.
+    async def claim_for_sole(self, budget_id: uuid.UUID) -> list[SimpleFINConnection]:
+        """The one rule for an account that names no connection, where there
+        is no choice to make: in a budget with a single connection, every
+        bank-linked account is that connection's. The migration applied it
+        once; this keeps it true as connections come and go — after a setup,
+        after a removal, and at the start of every run.
+
+        With two or more there is a choice, and it is not guessed: an account
+        is claimed by the first run whose feed offers it (`_claim`).
+
+        Returns the budget's connections, oldest first, for the caller that
+        was about to ask.
+        """
+        conns = await self.repo.get_all_for_budget(budget_id)
+        if len(conns) == 1:
+            await self.account_repo.claim_unrouted_links(budget_id, conns[0].id)
+        return conns
+
+    async def sync_all(self, budget_id: uuid.UUID) -> dict:
+        """Sync every connection a budget has.
 
         One connection failing — rate-limited, credentials rotated, bank down
         — must not stop the rest, so each outcome is collected rather than
@@ -276,8 +302,8 @@ class SimpleFINService:
         }
         skip_reasons: Counter[str] = Counter()
         outcomes: list[dict] = []
-        for conn in await self.repo.get_all_for_user(user_id):
-            result = await self.sync(conn.id, budget_id)
+        for conn in await self.repo.get_all_for_budget(budget_id):
+            result = await self.sync(conn.id)
             for key in totals:
                 totals[key] += int(result.get(key) or 0)
             skip_reasons.update(result.get("skip_reasons") or {})
@@ -308,7 +334,13 @@ class SimpleFINService:
         return await self.repo.update(connection_id, **kwargs)
 
     async def delete(self, connection_id: uuid.UUID) -> None:
+        conn = await self.repo.get(connection_id)
+        if conn is None:
+            return
         await self.repo.delete(connection_id)
+        # Its accounts keep their bank ids and name no connection now (the
+        # foreign key sets null). If one connection is left, they are its.
+        await self.claim_for_sole(conn.budget_id)
 
     async def get_remote_accounts(self, connection_id: uuid.UUID) -> list[dict]:
         """Every account the bridge offers this connection, for the link picker.
@@ -319,13 +351,12 @@ class SimpleFINService:
         counts. Under the connection's lock like a sync, so the counter this
         adds to is the one a concurrent run left behind.
         """
-        await self._lock_connection(connection_id)
-        conn = await self.repo.get(connection_id)
+        conn = await self._lock_connection(connection_id)
         if conn is None:
             return []
         self._check_rate_limit(conn, "global")
         access_url = decrypt(conn.access_url_encrypted)
-        await self._bump_request_count(connection_id, conn, Counter({"global": 1}))
+        await self._bump_request_count(conn, Counter({"global": 1}))
         return await self.client.get_accounts(access_url)
 
     def get_rate_limit_status(self, conn: SimpleFINConnection) -> dict:
@@ -366,28 +397,49 @@ class SimpleFINService:
             )
 
     async def _bump_request_count(
-        self,
-        connection_id: uuid.UUID,
-        conn: SimpleFINConnection,
-        requests: Counter[SyncType],
+        self, conn: SimpleFINConnection, requests: Counter[SyncType]
     ) -> None:
         """Add what a run asked the bridge to today's counters, per bucket —
         one run can draw on both (a per-account sync that has to look at the
-        whole feed to find a reissued id)."""
+        whole feed to find a reissued id).
+
+        Written to every row that shares this access URL
+        (`SimpleFINRepository.sharing_quota`), so each of them always reads
+        the allowance as it stands: the check and the status readout stay a
+        look at one row. `conn` was read under `_lock_connection`, which the
+        sharers hold in common, so its counters are the latest any of them
+        wrote.
+        """
         today = today_utc()
         is_new_day = conn.last_request_date != today
         global_today = 0 if is_new_day else conn.global_requests_today
         account_today = 0 if is_new_day else conn.account_requests_today
-        await self.repo.update(
-            connection_id,
+        sharers = await self.repo.sharing_quota(conn)
+        await self.repo.update_all(
+            [c.id for c in sharers],
             last_request_date=today,
             global_requests_today=global_today + requests["global"],
             account_requests_today=account_today + requests["account"],
         )
 
-    async def _lock_connection(self, connection_id: uuid.UUID) -> None:
-        """A transaction-scoped advisory lock keyed on the connection."""
-        await lock_for_transaction(self.session, connection_id)
+    async def _lock_connection(self, connection_id: uuid.UUID) -> SimpleFINConnection | None:
+        """Take the connection's lock for this transaction and return the
+        connection as the last holder left it; None when there is none.
+
+        The lock is on the access URL, not the row: rows that share one
+        (`SimpleFINRepository.sharing_quota`) share its daily allowance, and
+        two of them running at once would each count from the same starting
+        figure. The oldest sharer's id stands for the URL.
+        """
+        conn = await self.repo.get(connection_id)
+        if conn is None:
+            return None
+        sharers = await self.repo.sharing_quota(conn)
+        await lock_for_transaction(self.session, sharers[0].id)
+        # Read before the lock was held; the run that held it may have
+        # counted requests since.
+        await self.session.refresh(conn)
+        return conn
 
     async def _fail(
         self,
@@ -530,11 +582,14 @@ class SimpleFINService:
     async def sync(
         self,
         connection_id: uuid.UUID,
-        budget_id: uuid.UUID,
         account_simplefin_id: str | None = None,
     ) -> dict:
-        """Sync one connection: every account whose sync is on, or the one
-        account named by `account_simplefin_id`.
+        """Sync one connection into its budget: every account of its whose
+        sync is on, or the one account named by `account_simplefin_id`.
+
+        Which budget is the connection's own — not an argument. It was one,
+        and the hourly job passed every budget the connection's owner
+        belonged to in turn.
 
         That argument is the whole rule for what is asked and what it costs.
         One account asked for: the request names it (`account=`) and counts
@@ -551,10 +606,10 @@ class SimpleFINService:
         # either duplicates a row or re-points one the first already claimed.
         # Taken before the connection is read, so the request counters this
         # run adds to are the ones the other run left behind.
-        await self._lock_connection(connection_id)
-        conn = await self.repo.get(connection_id)
+        conn = await self._lock_connection(connection_id)
         if conn is None:
             return {"imported": 0, "skipped": 0, "error": "Connection not found"}
+        budget_id = conn.budget_id
 
         if not conn.sync_enabled:
             return {"imported": 0, "skipped": 0, "error": "Sync is disabled for this connection"}
@@ -566,23 +621,28 @@ class SimpleFINService:
                 connection_id, budget_id, sync_type, started_at, str(e), status="rate_limited"
             )
 
-        # Determine which accounts to sync
+        # Which accounts this run may be about: the connection's own, and
+        # any that name no connection yet. Other connections' accounts are
+        # not this run's to audit, relink or import into — a run used to take
+        # every linked account in the budget, so with two banks connected
+        # each one's run reported the other's accounts as broken links.
+        siblings = await self.claim_for_sole(budget_id)
         all_linked = await self.account_repo.get_linked_simplefin_accounts(budget_id)
+        candidates = [a for a in all_linked if a.simplefin_connection_id in (None, conn.id)]
         if account_simplefin_id:
-            targets = [a for a in all_linked if a.simplefin_account_id == account_simplefin_id]
+            candidates = [a for a in candidates if a.simplefin_account_id == account_simplefin_id]
         else:
-            targets = [a for a in all_linked if a.simplefin_sync_enabled]
+            candidates = [a for a in candidates if a.simplefin_sync_enabled]
 
-        if not targets:
+        if not candidates:
             return {"imported": 0, "skipped": 0, "error": "No linked accounts to sync"}
 
-        # Which accounts have never completed a sync — captured before the
-        # flag flips below, because those are the ones whose ledger gets an
-        # opening anchor once this run's rows are in.
-        first_sync_ids = {a.id for a in targets if not a.first_sync_complete}
-        is_first_sync = bool(first_sync_ids)
-        oldest_hold = await self.txn_repo.oldest_open_hold([a.id for a in targets], "simplefin")
-        window = self._lookback_window(targets, is_first_sync, oldest_hold)
+        # Sized from the candidates: an account this run turns out not to
+        # serve can only widen what is asked, never narrow it.
+        oldest_hold = await self.txn_repo.oldest_open_hold([a.id for a in candidates], "simplefin")
+        window = self._lookback_window(
+            candidates, any(not a.first_sync_complete for a in candidates), oldest_hold
+        )
 
         try:
             access_url = decrypt(conn.access_url_encrypted)
@@ -597,8 +657,19 @@ class SimpleFINService:
         requests: Counter[SyncType] = Counter()
         try:
             feed_data = await self._fetch_feed(
-                access_url, window, sync_type, requests, self._account_filter(sync_type, targets)
+                access_url, window, sync_type, requests, self._account_filter(sync_type, candidates)
             )
+            targets = await self._claim(conn, candidates, feed_data, siblings)
+            if not targets:
+                # Asked, and none of it was this connection's. The request
+                # still reached the bridge.
+                await self._bump_request_count(conn, requests)
+                return {"imported": 0, "skipped": 0, "error": "No linked accounts to sync"}
+            # Which accounts have never completed a sync — captured before
+            # the flag flips below, because those are the ones whose ledger
+            # gets an opening anchor once this run's rows are in.
+            first_sync_ids = {a.id for a in targets if not a.first_sync_complete}
+            is_first_sync = bool(first_sync_ids)
 
             # Everything this run writes — imports, adoptions, relinks, the
             # rows it removes, the merges it accepts — is one change-log
@@ -627,7 +698,7 @@ class SimpleFINService:
             finally:
                 run_batch.__exit__(None, None, None)
         except _FetchFailed as failed:
-            await self._bump_request_count(connection_id, conn, requests)
+            await self._bump_request_count(conn, requests)
             return await self._fail(
                 connection_id, budget_id, sync_type, started_at, str(failed), window=failed.window
             )
@@ -680,7 +751,7 @@ class SimpleFINService:
         # and catches up. Safe only because a re-linked account now adopts its
         # own history instead of duplicating it — without that, this would
         # automate the 277-duplicate failure across every account at once.
-        relinked = await self._auto_relink(targets, audit)
+        relinked = await self._auto_relink(connection_id, targets, audit)
         if relinked:
             # The feed in hand was fetched for the days since the runs that
             # served this account nothing. A relinked account needs the full
@@ -904,7 +975,7 @@ class SimpleFINService:
                 account.id, last_simplefin_sync_at=now, first_sync_complete=True
             )
 
-        await self._bump_request_count(connection_id, conn, requests)
+        await self._bump_request_count(conn, requests)
         # A run that could not reach an account, or that the bridge reported
         # errors for, is not a clean sync — and `last_sync_error` is the one
         # field the settings panel already renders in full. Clearing it on a
@@ -1166,7 +1237,48 @@ class SimpleFINService:
             else:
                 tally.review_queued += 1
 
-    async def _auto_relink(self, targets: list[Account], audit: LinkAudit) -> list[str]:
+    async def _claim(
+        self,
+        conn: SimpleFINConnection,
+        candidates: list[Account],
+        feed: SimpleFINFeed,
+        siblings: list[SimpleFINConnection],
+    ) -> list[Account]:
+        """This run's accounts, out of the ones it might have been about.
+
+        The connection's own always. One that names no connection is settled
+        by the feed: offered, it is this connection's from now on, and the
+        account says so. Not offered, it belongs to some other connection of
+        the budget and is left for that one's run — except on the budget's
+        OLDEST connection, which keeps it as a target so it is still audited.
+        An account no connection offers is a broken link, and dropping it
+        from every run would report nothing at all; kept on one, it is
+        reported once, as an orphan, with whatever replacement that feed
+        suggests. It is never relinked by itself — see `_auto_relink`.
+        """
+        offered = (
+            set(feed.account_names)
+            | set(feed.balances)
+            | {t["account_id"] for t in feed.transactions if t.get("account_id")}
+        )
+        oldest = bool(siblings) and siblings[0].id == conn.id
+        targets: list[Account] = []
+        for account in candidates:
+            if account.simplefin_connection_id == conn.id:
+                targets.append(account)
+            elif account.simplefin_account_id in offered:
+                # Routing, not a decision of the person's: not in the change
+                # log, like the other sync bookkeeping on an account.
+                await self.account_repo.update(account.id, simplefin_connection_id=conn.id)
+                account.simplefin_connection_id = conn.id
+                targets.append(account)
+            elif oldest:
+                targets.append(account)
+        return targets
+
+    async def _auto_relink(
+        self, connection_id: uuid.UUID, targets: list[Account], audit: LinkAudit
+    ) -> list[str]:
         """Repoint an orphaned account at the bank account carrying its own name.
 
         Only an exact name match, and only when exactly one unclaimed account
@@ -1175,6 +1287,10 @@ class SimpleFINService:
         account's transactions into another — the worst thing this app can do.
         Anything less certain waits for a person, who gets the suggestion
         prefilled.
+
+        Only this connection's own accounts. One that names no connection may
+        be another bank's entirely, and two banks each calling an account
+        "Checking" is an exact name match that means nothing.
 
         Recorded like a manual relink, so it undoes with Cmd+Z and appears in
         the change log as something that happened rather than something that
@@ -1191,7 +1307,7 @@ class SimpleFINService:
             if not orphan.suggestion_is_exact or not orphan.suggested_feed_id:
                 continue
             account = by_id.get(orphan.account_id)
-            if account is None:
+            if account is None or account.simplefin_connection_id != connection_id:
                 continue
             before = snapshot("account", account)
             # The stamp goes too, like the link endpoint's: the window this

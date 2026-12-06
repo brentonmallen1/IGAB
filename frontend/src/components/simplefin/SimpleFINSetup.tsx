@@ -7,6 +7,8 @@ import { useSetupSimpleFIN, useSimpleFINConfig } from '../../api/simplefin'
 import './SimpleFINSetup.css'
 
 interface Props {
+  /** The budget the connection will serve. */
+  budgetId: string
   onDone: () => void
 }
 
@@ -103,10 +105,10 @@ function ConfigProblemPanel({
   )
 }
 
-export function SimpleFINSetup({ onDone }: Props) {
+export function SimpleFINSetup({ budgetId, onDone }: Props) {
   const [token, setToken] = useState('')
   const [error, setError] = useState<string | null>(null)
-  const setup = useSetupSimpleFIN()
+  const setup = useSetupSimpleFIN(budgetId)
   const config = useSimpleFINConfig()
   const { data: me } = useCurrentUser()
 

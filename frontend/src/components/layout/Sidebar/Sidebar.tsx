@@ -16,7 +16,6 @@ import {
   PenLine,
   RefreshCw,
 } from 'lucide-react'
-import toast from 'react-hot-toast'
 import { useAccounts } from '../../../api/accounts'
 import { SIDEBAR_NAV, navDestinations } from '../navDestinations'
 import { SidebarPageSwitcher } from './SidebarPageSwitcher'
@@ -44,12 +43,12 @@ import { useGuideOverview } from '../../../api/guide'
 import { useLiabilities } from '../../../api/liabilities'
 import { useAssets } from '../../../api/assets'
 import {
+  connectionFor,
   describeDrift,
   describeOrphanFix,
-  usePrimaryConnection,
-  useSimpleFINRateLimitStatus,
-  useSyncSimpleFIN,
+  useSimpleFINConnections,
 } from '../../../api/simplefin'
+import { useSyncAccount } from '../../../hooks/useSyncAccount'
 import { SyncStatusIcon } from '../../simplefin/SyncStatusIcon'
 import { useSyncHealth } from '../../../api/syncLogs'
 import { AddAccountModal } from '../../accounts/AddAccountModal'
@@ -117,36 +116,9 @@ export function Sidebar() {
   // Assets "+" opens the add-asset chooser: an account, or a valued asset
   const [assetModalOpen, setAssetModalOpen] = useState(false)
 
-  const primaryConnection = usePrimaryConnection()
-  const { data: rateLimitStatus } = useSimpleFINRateLimitStatus(primaryConnection?.id ?? null)
-  const syncMutation = useSyncSimpleFIN(budgetId)
+  const syncAccount = useSyncAccount(budgetId)
+  const { data: connections } = useSimpleFINConnections(budgetId)
   const syncAll = useSyncAllAccounts()
-  const syncingAccountId = syncMutation.isPending
-    ? (syncMutation.variables as { accountSimplefinId?: string })?.accountSimplefinId
-    : undefined
-
-  function handleAccountSync(account: Account, e: React.MouseEvent) {
-    e.stopPropagation()
-    if (!primaryConnection || !budgetId || !account.simplefin_account_id || syncMutation.isPending)
-      return
-    if (rateLimitStatus && !rateLimitStatus.can_sync_account) {
-      toast.error('Daily sync limit reached. Resets at midnight UTC.')
-      return
-    }
-    syncMutation.mutate(
-      { connectionId: primaryConnection.id, accountSimplefinId: account.simplefin_account_id },
-      {
-        onSuccess: (result) => {
-          if (result.error) {
-            toast.error(result.error)
-          } else {
-            toast.success(`Synced ${account.name}`)
-          }
-        },
-        onError: () => toast.error(`Failed to sync ${account.name}`),
-      }
-    )
-  }
 
   /** The bank-connection cloud for whichever account backs a row, or nothing
    *  when none does. One renderer for all three sections: the on-budget list
@@ -163,9 +135,12 @@ export function Sidebar() {
     return (
       <SyncStatusIcon
         account={acc}
-        isSyncing={syncMutation.isPending && syncingAccountId === acc.simplefin_account_id}
-        onSyncClick={(e) => handleAccountSync(acc, e)}
-        lastSyncError={primaryConnection?.last_sync_error}
+        isSyncing={syncAccount.syncingAccountId === acc.id}
+        onSyncClick={(e) => {
+          e.stopPropagation()
+          void syncAccount.run(acc)
+        }}
+        lastSyncError={connectionFor(acc, connections)?.last_sync_error}
         fault={syncFaults.get(acc.id)}
       />
     )

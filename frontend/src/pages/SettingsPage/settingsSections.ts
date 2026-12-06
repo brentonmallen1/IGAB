@@ -166,6 +166,17 @@ export const SETTINGS_SECTIONS: SettingsSectionDef[] = [
       'What the Guide is allowed to work out from your budget, and whether it keeps a wishlist.',
     keywords: 'roadmap checkup health wishlist personalise',
   },
+  // A connection belongs to the budget it serves, and every member can use
+  // it. It sat under System while it belonged to the person who made it.
+  {
+    id: 'simplefin',
+    label: 'SimpleFIN',
+    page: 'settings',
+    group: 'this-budget',
+    needsBudget: true,
+    description: 'The banks this budget syncs from, and when each one runs.',
+    keywords: 'bank sync connection',
+  },
   // ── Data & access ──
   {
     id: 'integrity',
@@ -226,14 +237,6 @@ export const SETTINGS_SECTIONS: SettingsSectionDef[] = [
     keywords: 'household admin',
   },
   // ── System · Connections ──
-  {
-    id: 'simplefin',
-    label: 'SimpleFIN',
-    page: 'system',
-    group: 'connections',
-    description: 'The bank connection every budget syncs through, and when it runs.',
-    keywords: 'bank sync connection',
-  },
   {
     id: 'sync-logs',
     label: 'Sync Logs',

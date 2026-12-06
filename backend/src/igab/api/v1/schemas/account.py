@@ -82,6 +82,9 @@ class AccountResponse(ApiModel):
     # SimpleFIN sync
     simplefin_account_id: str | None = None
     simplefin_account_name: str | None = None
+    #: Which of the budget's bank connections serves this account; null
+    #: while that is not known yet (see the model).
+    simplefin_connection_id: uuid.UUID | None = None
     simplefin_sync_enabled: bool = True
     first_sync_complete: bool = False
     last_simplefin_sync_at: datetime | None = None

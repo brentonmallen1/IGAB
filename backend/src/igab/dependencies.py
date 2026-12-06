@@ -539,18 +539,58 @@ async def require_connection_access(
     current_user: CurrentUser,
     session: SessionDep,
 ) -> uuid.UUID:
+    """Any member of the connection's budget. A bank connection is the
+    budget's, like the accounts it feeds — not the property of whoever
+    pasted the setup token, which is what this used to check."""
     from sqlalchemy import select
 
-    from igab.db.models import SimpleFINConnection
+    from igab.db.models import BudgetMember, SimpleFINConnection
 
     result = await session.execute(
-        select(SimpleFINConnection.id).where(
+        select(SimpleFINConnection.id)
+        .join(BudgetMember, BudgetMember.budget_id == SimpleFINConnection.budget_id)
+        .where(
             SimpleFINConnection.id == connection_id,
-            SimpleFINConnection.user_id == current_user.id,
+            BudgetMember.user_id == current_user.id,
         )
     )
     if result.scalar_one_or_none() is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Connection not found")
+    return connection_id
+
+
+async def require_connection_manager(
+    connection_id: uuid.UUID,
+    current_user: CurrentUser,
+    session: SessionDep,
+) -> uuid.UUID:
+    """Remove a connection, or list the bank's accounts through it: the
+    person who connected it, or an owner of its budget
+    (`budget_membership.may_manage_connection`). A non-member gets the usual
+    404; a member who may only use it gets 403 — they can see it exists."""
+    from sqlalchemy import select
+
+    from igab.db.models import BudgetMember, SimpleFINConnection
+    from igab.services.budget_membership import may_manage_connection
+
+    row = (
+        await session.execute(
+            select(SimpleFINConnection.user_id, BudgetMember.role)
+            .join(BudgetMember, BudgetMember.budget_id == SimpleFINConnection.budget_id)
+            .where(
+                SimpleFINConnection.id == connection_id,
+                BudgetMember.user_id == current_user.id,
+            )
+        )
+    ).one_or_none()
+    if row is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Connection not found")
+    creator_id, role = row
+    if not may_manage_connection(role, connected_it=creator_id == current_user.id):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only the person who connected this bank, or a budget owner, can do this",
+        )
     return connection_id
 
 
@@ -697,6 +737,7 @@ AdminUser = Annotated["User", Depends(get_admin_user)]
 AccountAccess = Annotated[uuid.UUID, Depends(require_account_access)]
 TransactionAccess = Annotated[uuid.UUID, Depends(require_transaction_access)]
 ConnectionAccess = Annotated[uuid.UUID, Depends(require_connection_access)]
+ConnectionManager = Annotated[uuid.UUID, Depends(require_connection_manager)]
 AttachmentAccess = Annotated[uuid.UUID, Depends(require_attachment_access)]
 PayeeAccess = Annotated[uuid.UUID, Depends(require_payee_access)]
 CategoryAccess = Annotated[uuid.UUID, Depends(require_category_access)]

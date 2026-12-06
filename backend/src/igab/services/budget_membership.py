@@ -51,6 +51,24 @@ def is_owner(role: str | None) -> bool:
     return role == OWNER
 
 
+def may_manage_connection(role: str | None, *, connected_it: bool) -> bool:
+    """Whether a member may REMOVE a bank connection, or list the accounts
+    the bank offers through it.
+
+    Narrower than using it. Any member can sync, refetch and set the
+    schedule — that is day-to-day use of the budget, and its being the
+    connecting person's alone is what left a second member with a Sync
+    button that answered "Connection not found". Removing the credential, or
+    seeing every account at someone's bank including the ones they never
+    brought into this budget, is the connecting person's call, or an owner's.
+
+    One place: the guard on those routes
+    (`dependencies.require_connection_manager`) and the `can_manage` the
+    connection is served with both ask here.
+    """
+    return connected_it or is_owner(role)
+
+
 async def roles_in(
     session: AsyncSession, user_id: uuid.UUID, budget_ids: Iterable[uuid.UUID]
 ) -> dict[uuid.UUID, str]:

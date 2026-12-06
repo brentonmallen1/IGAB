@@ -663,6 +663,21 @@ class AccountRepository(BaseRepository[Account]):
         )
         return list(result.scalars().all())
 
+    async def claim_unrouted_links(self, budget_id: uuid.UUID, connection_id: uuid.UUID) -> None:
+        """Every bank-linked account of the budget that names no connection
+        is served by this one. The caller has established that it is the
+        budget's only connection — see `SimpleFINService.claim_for_sole`."""
+        await self.session.execute(
+            update(Account)
+            .where(
+                Account.budget_id == budget_id,
+                Account.simplefin_account_id.isnot(None),
+                Account.simplefin_connection_id.is_(None),
+            )
+            .values(simplefin_connection_id=connection_id)
+        )
+        await self.session.flush()
+
     async def get_sync_status(self, budget_id: uuid.UUID) -> list[Account]:
         """Return all accounts with SimpleFIN link info for sidebar status display."""
         result = await self.session.execute(

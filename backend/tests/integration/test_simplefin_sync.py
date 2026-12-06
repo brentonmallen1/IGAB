@@ -75,7 +75,7 @@ async def _sync_setup(db_session):
     user = await create_user(db_session)
     budget = await create_budget(db_session, user)
     account = await create_account(db_session, budget, "Checking", simplefin_account_id=SF_ACCT)
-    conn = await create_simplefin_connection(db_session, user)
+    conn = await create_simplefin_connection(db_session, user, budget)
     return services, user, budget, account, conn
 
 
@@ -123,8 +123,8 @@ async def test_sync_idempotent_same_payload_twice(db_session):
     svc = _service(services, payload)
 
     with PATCH_DECRYPT:
-        first = await svc.sync(conn.id, budget.id)
-        second = await svc.sync(conn.id, budget.id)
+        first = await svc.sync(conn.id)
+        second = await svc.sync(conn.id)
 
     assert first.get("error") is None, first
     assert first["imported"] == 2
@@ -140,7 +140,7 @@ async def test_pending_to_posted_updates_amount_date_cleared(db_session):
 
     svc = _service(services, [bank_txn("t-9", "-20.00", auth_day, posted=False)])
     with PATCH_DECRYPT:
-        await svc.sync(conn.id, budget.id)
+        await svc.sync(conn.id)
 
     rows = await _live_rows(db_session, account.id)
     assert len(rows) == 1
@@ -149,7 +149,7 @@ async def test_pending_to_posted_updates_amount_date_cleared(db_session):
 
     svc.client = FakeBridge([bank_txn("t-9", "-23.50", post_day, posted=True)])
     with PATCH_DECRYPT:
-        result = await svc.sync(conn.id, budget.id)
+        result = await svc.sync(conn.id)
 
     rows = await _live_rows(db_session, account.id)
     assert len(rows) == 1, "pending→posted must update in place, not duplicate"
@@ -170,7 +170,7 @@ async def _hold_then_entry_with_the_tip(db_session, *, approve_hold: bool = Fals
     day = date.today() - timedelta(days=2)
     svc = _service(services, [bank_txn("t-tip", "-40.00", day, posted=False, payee="HARBOR GRILL")])
     with PATCH_DECRYPT:
-        await svc.sync(conn.id, budget.id)
+        await svc.sync(conn.id)
     [hold] = await _live_rows(db_session, account.id)
     if approve_hold:
         await services.transactions.approve(hold.id, budget.id)
@@ -192,7 +192,7 @@ async def _hold_then_entry_with_the_tip(db_session, *, approve_hold: bool = Fals
         [bank_txn("t-tip", "-48.00", day + timedelta(days=1), posted=True, payee="HARBOR GRILL")]
     )
     with PATCH_DECRYPT:
-        result = await svc.sync(conn.id, budget.id)
+        result = await svc.sync(conn.id)
     return services, budget, account, hold, entry, dining, result
 
 
@@ -249,7 +249,7 @@ async def test_fuzzy_automatch_keeps_user_date_and_stamps_bank_posted_date(db_se
 
     svc = _service(services, [bank_txn("t-77", "-50.00", bank_day, payee="CORNER MARKET #12")])
     with PATCH_DECRYPT:
-        result = await svc.sync(conn.id, budget.id)
+        result = await svc.sync(conn.id)
 
     assert result["imported"] == 0, "high-confidence match must attach, not import"
     assert result["matched"] == 1
@@ -289,7 +289,7 @@ async def test_renamed_payee_same_day_exact_amount_auto_matches(db_session):
 
     svc = _service(services, [bank_txn("t-320", "-320.35", day, payee="COMENITY PAY VI WEB PYMT")])
     with PATCH_DECRYPT:
-        result = await svc.sync(conn.id, budget.id)
+        result = await svc.sync(conn.id)
 
     assert result["imported"] == 0
     assert result["matched"] == 1
@@ -324,7 +324,7 @@ async def test_equal_amount_same_day_pair_matches_one_to_one(db_session):
     ]
     svc = _service(services, payload)
     with PATCH_DECRYPT:
-        result = await svc.sync(conn.id, budget.id)
+        result = await svc.sync(conn.id)
 
     assert result["matched"] == 2
     assert result["imported"] == 0
@@ -345,7 +345,7 @@ async def test_idless_identical_feed_rows_do_not_collapse(db_session):
     ]
     svc = _service(services, payload)
     with PATCH_DECRYPT:
-        result = await svc.sync(conn.id, budget.id)
+        result = await svc.sync(conn.id)
 
     assert result["imported"] == 2
     rows = await _live_rows(db_session, account.id)
@@ -370,7 +370,7 @@ async def test_weak_payee_outside_tight_window_creates_with_review_match(db_sess
         [bank_txn("t-rev", "-320.35", bank_day, payee="COMENITY PAY VI WEB PYMT")],
     )
     with PATCH_DECRYPT:
-        result = await svc.sync(conn.id, budget.id)
+        result = await svc.sync(conn.id)
 
     assert result["imported"] == 1
     assert result["review_queued"] == 1
@@ -390,7 +390,7 @@ async def test_two_distinct_same_day_same_amount_bank_txns_import_as_two(db_sess
     ]
     svc = _service(services, payload)
     with PATCH_DECRYPT:
-        result = await svc.sync(conn.id, budget.id)
+        result = await svc.sync(conn.id)
 
     assert result["imported"] == 2
     assert len(await _live_rows(db_session, account.id)) == 2
@@ -405,7 +405,7 @@ async def test_missing_bank_id_does_not_false_dedup(db_session):
     ]
     svc = _service(services, payload)
     with PATCH_DECRYPT:
-        result = await svc.sync(conn.id, budget.id)
+        result = await svc.sync(conn.id)
 
     assert result["imported"] == 2, "id-less rows must never dedup against each other"
     rows = await _live_rows(db_session, account.id)
@@ -432,7 +432,7 @@ async def test_ambiguous_pair_creates_review_match_then_accept_no_reimport_loop(
     payload = [bank_txn("t-55", "-80.00", bank_day, payee="MYSTERY VENDOR")]
     svc = _service(services, payload)
     with PATCH_DECRYPT:
-        result = await svc.sync(conn.id, budget.id)
+        result = await svc.sync(conn.id)
 
     assert result["imported"] == 1, "ambiguity imports and asks the user"
     assert result["review_queued"] == 1
@@ -456,7 +456,7 @@ async def test_ambiguous_pair_creates_review_match_then_accept_no_reimport_loop(
     assert keeper.bank_posted_date == bank_day, "bank posted date inherited as metadata"
 
     with PATCH_DECRYPT:
-        again = await svc.sync(conn.id, budget.id)
+        again = await svc.sync(conn.id)
     assert again["imported"] == 0, "sync_id on the keeper prevents the reimport loop"
     assert len(await _live_rows(db_session, account.id)) == 2
 
@@ -519,14 +519,14 @@ async def test_stale_pending_swept_when_absent_from_feed(db_session):
 
     svc = _service(services, [bank_txn("t-old", "-15.00", auth_day, posted=False)])
     with PATCH_DECRYPT:
-        await svc.sync(conn.id, budget.id)
+        await svc.sync(conn.id)
     assert len(await _live_rows(db_session, account.id)) == 1
 
     # Next sync: the auth vanished; a differently-identified posted txn with a
     # different amount appears (classic id-change-at-posting).
     svc.client = FakeBridge([bank_txn("t-new", "-17.00", date.today(), posted=True)])
     with PATCH_DECRYPT:
-        result = await svc.sync(conn.id, budget.id)
+        result = await svc.sync(conn.id)
 
     rows = await _live_rows(db_session, account.id)
     assert len(rows) == 1, "stale pending swept; posted row imported"
@@ -545,7 +545,7 @@ async def test_manual_pending_rows_not_swept(db_session):
 
     svc = _service(services, [bank_txn("t-z", "-1.00", date.today())])
     with PATCH_DECRYPT:
-        await svc.sync(conn.id, budget.id)
+        await svc.sync(conn.id)
 
     rows = await _live_rows(db_session, account.id)
     ids = {r.id for r in rows}
@@ -561,7 +561,7 @@ async def test_duplicate_sync_id_within_one_payload_imports_once(db_session):
     ]
     svc = _service(services, payload)
     with PATCH_DECRYPT:
-        result = await svc.sync(conn.id, budget.id)
+        result = await svc.sync(conn.id)
 
     assert result["imported"] == 1
     assert len(await _live_rows(db_session, account.id)) == 1
@@ -671,7 +671,7 @@ async def test_sync_auto_matches_split_parent_by_total(db_session):
 
     svc = _service(services, [bank_txn("t-split", "-163.94", day, payee="TARGET T- 0423")])
     with PATCH_DECRYPT:
-        result = await svc.sync(conn.id, budget.id)
+        result = await svc.sync(conn.id)
 
     assert result["matched"] == 1
     assert result["imported"] == 0
@@ -705,7 +705,7 @@ async def test_sync_cleared_upgrade_on_split_parent_clears_children(db_session):
 
     svc = _service(services, [bank_txn("t-split-u", "-163.94", day, payee="TARGET T- 0423")])
     with PATCH_DECRYPT:
-        result = await svc.sync(conn.id, budget.id)
+        result = await svc.sync(conn.id)
 
     assert result["matched"] == 1
     await db_session.refresh(parent)
@@ -730,7 +730,7 @@ async def test_sync_never_matches_split_child_amount(db_session):
 
     svc = _service(services, [bank_txn("t-leg", "-74.44", day, payee="SOME OTHER STORE")])
     with PATCH_DECRYPT:
-        result = await svc.sync(conn.id, budget.id)
+        result = await svc.sync(conn.id)
 
     assert result["imported"] == 1
     assert result["matched"] == 0
@@ -758,7 +758,7 @@ async def test_settlement_lag_payment_queues_review_not_silent_dupe(db_session):
         services, [bank_txn("t-sapphire", "-5000.00", post_day, payee="SAPPHIRE AUTOPAY PAYMENT")]
     )
     with PATCH_DECRYPT:
-        result = await svc.sync(conn.id, budget.id)
+        result = await svc.sync(conn.id)
 
     assert result["review_queued"] == 1
     assert result["matched"] == 0
@@ -786,7 +786,7 @@ async def test_identical_payee_week_apart_reviews_not_auto(db_session):
 
     svc = _service(services, [bank_txn("t-spot", "-12.99", this_week, payee="SPOTIFY")])
     with PATCH_DECRYPT:
-        result = await svc.sync(conn.id, budget.id)
+        result = await svc.sync(conn.id)
 
     assert result["matched"] == 0, "a week of distance is never auto-matched"
     assert result["review_queued"] == 1
@@ -820,7 +820,7 @@ async def test_settlement_lag_inside_five_days_attaches_to_the_lone_entry(db_ses
         services, [bank_txn("t-bakery", "-23.40", posted_on, payee="SQ *CORNER BKRY 0412")]
     )
     with PATCH_DECRYPT:
-        result = await svc.sync(conn.id, budget.id)
+        result = await svc.sync(conn.id)
 
     assert (result["matched"], result["review_queued"], result["imported"]) == (1, 0, 0)
     assert [r.id for r in await _live_rows(db_session, account.id)] == [manual.id]
@@ -846,7 +846,7 @@ async def test_an_entry_typed_after_the_posting_date_is_asked_about(db_session):
         services, [bank_txn("t-bakery", "-23.40", posted_on, payee="SQ *CORNER BKRY 0412")]
     )
     with PATCH_DECRYPT:
-        result = await svc.sync(conn.id, budget.id)
+        result = await svc.sync(conn.id)
 
     assert (result["matched"], result["review_queued"]) == (0, 1)
     await db_session.refresh(manual)
@@ -881,7 +881,7 @@ async def test_a_record_with_no_twin_does_not_take_another_records_next_day_twin
         ],
     )
     with PATCH_DECRYPT:
-        result = await svc.sync(conn.id, budget.id)
+        result = await svc.sync(conn.id)
 
     await db_session.refresh(manual)
     assert manual.sync_id == "t-twin", "the record a day away claims its own row first"
@@ -963,7 +963,7 @@ async def _link_manual_to_hold(
     svc = _service(services, [bank_txn(sync_id, amount, day, posted=False, payee=bank_payee)])
     if via_feed:
         with PATCH_DECRYPT:
-            first = await svc.sync(conn.id, budget.id)
+            first = await svc.sync(conn.id)
         assert first["matched"] == 1, first
     else:
         manual.sync_id = sync_id
@@ -988,7 +988,7 @@ async def test_identity_path_used_to_skip_an_uncleared_row_forever(db_session):
 
     svc.client = FakeBridge([bank_txn("t-hold", "-50.00", post_day, posted=True)])
     with PATCH_DECRYPT:
-        second = await svc.sync(conn.id, budget.id)
+        second = await svc.sync(conn.id)
 
     assert second["cleared"] == 1 and second["imported"] == 0, second
     await db_session.refresh(manual)
@@ -1006,7 +1006,7 @@ async def test_identity_path_used_to_leave_split_children_pending(db_session):
     day = date.today() - timedelta(days=2)
     svc = _service(services, [bank_txn("t-p", "-30.00", day, posted=False)])
     with PATCH_DECRYPT:
-        await svc.sync(conn.id, budget.id)
+        await svc.sync(conn.id)
     [parent] = await _live_rows(db_session, account.id)
     await services.transactions.convert_to_split(
         budget.id,
@@ -1016,7 +1016,7 @@ async def test_identity_path_used_to_leave_split_children_pending(db_session):
 
     svc.client = FakeBridge([bank_txn("t-p", "-30.00", day, posted=True)])
     with PATCH_DECRYPT:
-        await svc.sync(conn.id, budget.id)
+        await svc.sync(conn.id)
 
     await db_session.refresh(parent)
     assert parent.cleared == "cleared"
@@ -1039,7 +1039,7 @@ async def test_auto_match_path_used_to_blank_import_description(db_session):
     bare = {"account_id": SF_ACCT, "id": "t-nd", "amount": "-50.00", "posted": _ts(day)}
     svc = _service(services, [bare])
     with PATCH_DECRYPT:
-        result = await svc.sync(conn.id, budget.id)
+        result = await svc.sync(conn.id)
 
     assert result["matched"] == 1
     await db_session.refresh(manual)
@@ -1058,7 +1058,7 @@ async def test_reidentified_posting_upgrades_the_provisionally_linked_manual_row
 
     svc.client = FakeBridge([bank_txn("t-posted", "-50.00", post_day, posted=True)])
     with PATCH_DECRYPT:
-        second = await svc.sync(conn.id, budget.id)
+        second = await svc.sync(conn.id)
 
     assert second["matched"] == 1 and second["imported"] == 0, second
     assert second["removed_pending"] == 0
@@ -1078,7 +1078,7 @@ async def test_reidentified_posting_keeps_the_users_category_on_a_bank_pending_r
     cat = await create_category(db_session, budget, group)
     svc = _service(services, [bank_txn("t-p", "-30.00", day, posted=False)])
     with PATCH_DECRYPT:
-        await svc.sync(conn.id, budget.id)
+        await svc.sync(conn.id)
     [pending] = await _live_rows(db_session, account.id)
     await services.transactions.update(
         budget.id, pending.id, TransactionUpdate(category_id=cat.id, memo="lunch", approved=True)
@@ -1086,7 +1086,7 @@ async def test_reidentified_posting_keeps_the_users_category_on_a_bank_pending_r
 
     svc.client = FakeBridge([bank_txn("t-q", "-30.00", day, posted=True)])
     with PATCH_DECRYPT:
-        result = await svc.sync(conn.id, budget.id)
+        result = await svc.sync(conn.id)
 
     assert result["removed_pending"] == 0 and result["imported"] == 0
     rows = await _live_rows(db_session, account.id)
@@ -1122,7 +1122,7 @@ async def test_cleared_row_whose_bank_id_vanished_adopts_the_posting(db_session)
     )
     svc = _service(services, [bank_txn("t-new", "-50.00", day, posted=True)])
     with PATCH_DECRYPT:
-        result = await svc.sync(conn.id, budget.id)
+        result = await svc.sync(conn.id)
 
     assert result["imported"] == 0 and result["adopted"] == 1, result
     rows = await _live_rows(db_session, account.id)
@@ -1143,7 +1143,7 @@ async def test_pending_feed_row_never_claims_a_provisionally_linked_row(db_sessi
         ]
     )
     with PATCH_DECRYPT:
-        result = await svc.sync(conn.id, budget.id)
+        result = await svc.sync(conn.id)
 
     assert result["imported"] == 1, "the second hold is its own pending row"
     await db_session.refresh(manual)
@@ -1165,7 +1165,7 @@ async def test_manual_row_amount_change_at_posting_queues_review_not_silent_upda
 
     svc.client = FakeBridge([bank_txn("t-hold", "-60.00", post_day, posted=True)])
     with PATCH_DECRYPT:
-        result = await svc.sync(conn.id, budget.id)
+        result = await svc.sync(conn.id)
 
     assert result["review_queued"] == 1 and result["imported"] == 1 and result["cleared"] == 0
     await db_session.refresh(manual)
@@ -1187,10 +1187,10 @@ async def test_bank_pending_row_amount_change_at_posting_updates_in_place(db_ses
     day = date.today() - timedelta(days=2)
     svc = _service(services, [bank_txn("t-9", "-20.00", day, posted=False)])
     with PATCH_DECRYPT:
-        await svc.sync(conn.id, budget.id)
+        await svc.sync(conn.id)
     svc.client = FakeBridge([bank_txn("t-9", "-23.50", day + timedelta(days=1), posted=True)])
     with PATCH_DECRYPT:
-        result = await svc.sync(conn.id, budget.id)
+        result = await svc.sync(conn.id)
 
     assert result["review_queued"] == 0 and result["cleared"] == 1
     [txn] = await _live_rows(db_session, account.id)
@@ -1220,7 +1220,7 @@ async def test_stale_link_with_changed_amount_queues_review(db_session):
         [bank_txn("t-new", "-23.50", post_day, posted=True, payee="STARBUCKS #1234 SEATTLE")]
     )
     with PATCH_DECRYPT:
-        result = await svc.sync(conn.id, budget.id)
+        result = await svc.sync(conn.id)
 
     assert result["imported"] == 1 and result["review_queued"] == 1
     assert result["removed_pending"] == 0, "a user row is never swept"
@@ -1257,7 +1257,7 @@ async def test_stale_link_review_matches_on_the_retained_bank_payee_when_the_use
         [bank_txn("t-new", "-23.50", day, posted=True, payee="SQ *BLUE BOTTLE 0042 OAKLAND")]
     )
     with PATCH_DECRYPT:
-        result = await svc.sync(conn.id, budget.id)
+        result = await svc.sync(conn.id)
 
     assert result["review_queued"] == 1
     [match] = await _pending_matches(services, account.id)
@@ -1282,7 +1282,7 @@ async def test_same_sync_id_with_changed_amount_never_needs_payee_scoring(db_ses
         [bank_txn("t-hold", "-60.00", day, posted=True, payee="ZZZ ENTIRELY DIFFERENT")]
     )
     with PATCH_DECRYPT:
-        result = await svc.sync(conn.id, budget.id)
+        result = await svc.sync(conn.id)
 
     assert result["review_queued"] == 1
     [match] = await _pending_matches(services, account.id)
@@ -1308,13 +1308,13 @@ async def test_second_sync_of_a_posted_row_writes_nothing(db_session):
     day = date.today() - timedelta(days=1)
     svc = _service(services, [bank_txn("t-1", "-12.50", day)])
     with PATCH_DECRYPT:
-        await svc.sync(conn.id, budget.id)
+        await svc.sync(conn.id)
     [txn] = await _live_rows(db_session, account.id)
     before = len(await _changes_for(db_session, txn.id))
     stamp = txn.updated_at
 
     with PATCH_DECRYPT:
-        result = await svc.sync(conn.id, budget.id)
+        result = await svc.sync(conn.id)
 
     assert result["skipped"] == 1 and result["cleared"] == 0
     await db_session.refresh(txn)
@@ -1332,7 +1332,7 @@ async def test_sync_posting_is_recorded_as_a_system_change(db_session):
     )
     svc = _service(services, [bank_txn("t-1", "-50.00", day)])
     with PATCH_DECRYPT:
-        await svc.sync(conn.id, budget.id)
+        await svc.sync(conn.id)
 
     changes = await _changes_for(db_session, manual.id)
     assert [c.action for c in changes] == ["update"]
@@ -1348,7 +1348,7 @@ async def test_sweep_delete_is_undoable(db_session):
     auth_day = date.today() - timedelta(days=2)
     svc = _service(services, [bank_txn("t-old", "-15.00", auth_day, posted=False)])
     with PATCH_DECRYPT:
-        await svc.sync(conn.id, budget.id)
+        await svc.sync(conn.id)
     [pending] = await _live_rows(db_session, account.id)
     await services.transactions.update(budget.id, pending.id, TransactionUpdate(memo="filed"))
 
@@ -1356,7 +1356,7 @@ async def test_sweep_delete_is_undoable(db_session):
         [bank_txn("t-new", "-17.00", date.today(), posted=True, payee="ELSEWHERE")]
     )
     with PATCH_DECRYPT:
-        result = await svc.sync(conn.id, budget.id)
+        result = await svc.sync(conn.id)
     assert result["removed_pending"] == 1
 
     deletes = [c for c in await _changes_for(db_session, pending.id) if c.action == "delete"]
@@ -1381,7 +1381,7 @@ async def test_first_sync_anchors_the_ledger_to_the_reported_balance(db_session)
     svc = _service(services, payload, balances={SF_ACCT: Decimal("2400.00")})
 
     with PATCH_DECRYPT:
-        result = await svc.sync(conn.id, budget.id)
+        result = await svc.sync(conn.id)
 
     assert result.get("error") is None, result
     assert result["anchored"] == 1
@@ -1407,12 +1407,12 @@ async def test_second_sync_never_re_anchors(db_session):
     svc = _service(services, payload, balances={SF_ACCT: Decimal("2400.00")})
 
     with PATCH_DECRYPT:
-        first = await svc.sync(conn.id, budget.id)
+        first = await svc.sync(conn.id)
         # The bank now reports a different figure (a pending hold cleared, a
         # row outside the window changed) — drift is for Reconcile, not for
         # a second silent adjustment.
         svc.client.balances[SF_ACCT] = Decimal("2350.00")
-        second = await svc.sync(conn.id, budget.id)
+        second = await svc.sync(conn.id)
 
     assert first["anchored"] == 1
     assert second["anchored"] == 0
@@ -1430,7 +1430,7 @@ async def test_a_ledger_already_matching_gets_no_anchor(db_session):
     svc = _service(services, payload, balances={SF_ACCT: Decimal("-100.00")})
 
     with PATCH_DECRYPT:
-        result = await svc.sync(conn.id, budget.id)
+        result = await svc.sync(conn.id)
 
     assert result["anchored"] == 0
     assert len(await _live_rows(db_session, account.id)) == 1
@@ -1453,7 +1453,7 @@ async def test_a_card_anchor_lands_as_uncovered_debt(db_session):
     svc = _service(services, payload, balances={"sf-visa": Decimal("-2690.00")})
 
     with PATCH_DECRYPT:
-        result = await svc.sync(conn.id, budget.id)
+        result = await svc.sync(conn.id)
 
     assert result.get("error") is None, result
     assert result["anchored"] == 1
@@ -1518,7 +1518,7 @@ async def test_the_anchor_can_be_deleted(db_session):
     payload = [bank_txn("t-1", "-100.00", date.today() - timedelta(days=5))]
     svc = _service(services, payload, balances={SF_ACCT: Decimal("2400.00")})
     with PATCH_DECRYPT:
-        await svc.sync(conn.id, budget.id)
+        await svc.sync(conn.id)
 
     [anchor] = _anchors(await _live_rows(db_session, account.id))
     await services.transactions.delete(budget.id, anchor.id)
@@ -1537,7 +1537,7 @@ async def test_history_before_the_window_means_no_anchor_and_drift_is_served(db_
     svc = _service(services, payload, balances={SF_ACCT: Decimal("2300.00")})
 
     with PATCH_DECRYPT:
-        result = await svc.sync(conn.id, budget.id)
+        result = await svc.sync(conn.id)
 
     assert result["anchored"] == 0
     assert result["refused_anchors"] == []
@@ -1575,7 +1575,7 @@ async def test_a_reconciled_account_with_history_reports_its_gap_as_drift(db_ses
     svc = _service(services, payload, balances={SF_ACCT: Decimal("2300.00")})
 
     with PATCH_DECRYPT:
-        result = await svc.sync(conn.id, budget.id)
+        result = await svc.sync(conn.id)
 
     assert result["anchored"] == 0
     assert len(result["anchors_skipped_for_history"]) == 1
@@ -1593,7 +1593,7 @@ async def test_the_syncs_own_rows_never_count_as_the_accounts_past(db_session):
     payload = [bank_txn("t-old", "-100.00", date.today() - timedelta(days=120))]
     svc = _service(services, payload, balances={SF_ACCT: Decimal("2400.00")})
     with PATCH_DECRYPT:
-        result = await svc.sync(conn.id, budget.id)
+        result = await svc.sync(conn.id)
     assert result["anchored"] == 1
     assert result["anchors_skipped_for_history"] == []
 
@@ -1606,7 +1606,7 @@ async def test_queued_review_pairs_are_left_out_of_the_anchor(db_session):
     svc = _service(services, _review_feed(), balances={SF_ACCT: Decimal("1000.00")})
 
     with PATCH_DECRYPT:
-        result = await svc.sync(conn.id, budget.id)
+        result = await svc.sync(conn.id)
 
     assert result["review_queued"] == 1
     [anchor] = _anchors(await _live_rows(db_session, account.id))
@@ -1637,7 +1637,7 @@ async def test_a_queued_pair_against_an_uncleared_row_is_counted_once(db_session
     svc = _service(services, _review_feed(), balances={SF_ACCT: Decimal("1000.00")})
 
     with PATCH_DECRYPT:
-        result = await svc.sync(conn.id, budget.id)
+        result = await svc.sync(conn.id)
 
     assert result["review_queued"] == 1
     [anchor] = _anchors(await _live_rows(db_session, account.id))
@@ -1658,7 +1658,7 @@ async def test_rejecting_a_queued_pair_leaves_drift_of_exactly_that_row(db_sessi
     await _queue_one_review(db_session, budget, account, cleared="cleared")
     svc = _service(services, _review_feed(), balances={SF_ACCT: Decimal("1000.00")})
     with PATCH_DECRYPT:
-        await svc.sync(conn.id, budget.id)
+        await svc.sync(conn.id)
 
     [match] = await services.match_repo.get_pending_for_account(account.id)
     await services.matching.reject_match(match.id)
@@ -1682,7 +1682,7 @@ async def test_the_anchor_is_measured_on_the_cleared_ledger(db_session):
     payload = [bank_txn("t-1", "-100.00", today - timedelta(days=5))]
     svc = _service(services, payload, balances={SF_ACCT: Decimal("2400.00")})
     with PATCH_DECRYPT:
-        await svc.sync(conn.id, budget.id)
+        await svc.sync(conn.id)
 
     [anchor] = _anchors(await _live_rows(db_session, account.id))
     assert anchor.amount == Decimal("2500.00")
@@ -1712,7 +1712,7 @@ async def test_a_row_cleared_ahead_of_the_bank_is_left_out_of_the_anchor(db_sess
     posted = [bank_txn("t-1", "-100.00", today - timedelta(days=5))]
     svc = _service(services, [*posted, held], balances={SF_ACCT: Decimal("2400.00")})
     with PATCH_DECRYPT:
-        await svc.sync(conn.id, budget.id)
+        await svc.sync(conn.id)
 
     [anchor] = _anchors(await _live_rows(db_session, account.id))
     assert anchor.amount == Decimal("2500.00")
@@ -1727,7 +1727,7 @@ async def test_a_row_cleared_ahead_of_the_bank_is_left_out_of_the_anchor(db_sess
         balances={SF_ACCT: Decimal("2305.00")},
     )
     with PATCH_DECRYPT:
-        await svc.sync(conn.id, budget.id)
+        await svc.sync(conn.id)
     drift = (await services.account_repo.drift_for([account]))[account.id]
     assert drift is not None
     assert drift.reason == "agree"
@@ -1747,7 +1747,7 @@ async def test_a_future_dated_cleared_row_is_the_one_bounded_gap(db_session):
     payload = [bank_txn("t-1", "-100.00", today - timedelta(days=5))]
     svc = _service(services, payload, balances={SF_ACCT: Decimal("2400.00")})
     with PATCH_DECRYPT:
-        await svc.sync(conn.id, budget.id)
+        await svc.sync(conn.id)
 
     [anchor] = _anchors(await _live_rows(db_session, account.id))
     assert anchor.amount == Decimal("2500.00")
@@ -1784,7 +1784,7 @@ async def test_history_before_the_budget_start_date_arrives_uncategorized(db_ses
         ],
     )
     with PATCH_DECRYPT:
-        await svc.sync(conn.id, budget.id)
+        await svc.sync(conn.id)
     await db_session.flush()
 
     rows = {t.sync_id: t for t in await _live_rows(db_session, account.id) if t.sync_id}
@@ -1807,7 +1807,7 @@ async def test_without_a_budget_start_date_every_row_is_categorized_as_before(db
 
     svc = _service(services, [bank_txn("t-old", "-40.00", today - timedelta(days=30))])
     with PATCH_DECRYPT:
-        await svc.sync(conn.id, budget.id)
+        await svc.sync(conn.id)
     await db_session.flush()
 
     rows = await _live_rows(db_session, account.id)
@@ -1839,7 +1839,7 @@ async def _lender_setup(db_session, *, account_type="credit_card"):
         on_budget=account_type == "credit_card",
         simplefin_account_id=SF_ACCT,
     )
-    conn = await create_simplefin_connection(db_session, user)
+    conn = await create_simplefin_connection(db_session, user, budget)
     return services, user, budget, account, conn
 
 
@@ -1857,7 +1857,7 @@ async def test_a_lender_frame_liability_lands_the_right_way_round(db_session):
     svc = _service(services, payload, balances={SF_ACCT: Decimal("2690.00")})
 
     with PATCH_DECRYPT:
-        result = await svc.sync(conn.id, budget.id)
+        result = await svc.sync(conn.id)
     await db_session.flush()
 
     assert result.get("error") is None, result
@@ -1882,7 +1882,7 @@ async def test_the_frame_is_remembered_and_an_overpaid_card_does_not_flip_it(db_
     today = date.today()
     svc = _service(services, [], balances={SF_ACCT: Decimal("2690.00")})
     with PATCH_DECRYPT:
-        await svc.sync(conn.id, budget.id)
+        await svc.sync(conn.id)
     await db_session.refresh(account)
     assert account.simplefin_sign_frame == "lender"
 
@@ -1892,7 +1892,7 @@ async def test_the_frame_is_remembered_and_an_overpaid_card_does_not_flip_it(db_
         balances={SF_ACCT: Decimal("-40.00")},
     )
     with PATCH_DECRYPT:
-        await later.sync(conn.id, budget.id)
+        await later.sync(conn.id)
     await db_session.refresh(account)
     await db_session.flush()
 
@@ -1914,7 +1914,7 @@ async def test_an_asset_account_is_never_flipped(db_session):
         balances={SF_ACCT: Decimal("2400.00")},
     )
     with PATCH_DECRYPT:
-        await svc.sync(conn.id, budget.id)
+        await svc.sync(conn.id)
     await db_session.refresh(account)
     await db_session.flush()
 
@@ -1930,7 +1930,7 @@ async def test_an_undecidable_balance_leaves_the_frame_unset(db_session):
     services, user, budget, account, conn = await _lender_setup(db_session)
     svc = _service(services, [], balances={SF_ACCT: Decimal("0")})
     with PATCH_DECRYPT:
-        await svc.sync(conn.id, budget.id)
+        await svc.sync(conn.id)
     await db_session.refresh(account)
     assert account.simplefin_sign_frame is None
 
@@ -1949,7 +1949,7 @@ async def test_a_refused_anchor_degrades_the_run_and_names_the_account(db_sessio
         balances={SF_ACCT: Decimal("2690.00")},
     )
     with PATCH_DECRYPT:
-        result = await svc.sync(conn.id, budget.id)
+        result = await svc.sync(conn.id)
     await db_session.flush()
 
     assert result["anchored"] == 0
@@ -1973,7 +1973,7 @@ async def test_every_account_records_whether_its_balance_agrees(db_session):
         balances={SF_ACCT: Decimal("2400.00")},
     )
     with PATCH_DECRYPT:
-        await svc.sync(conn.id, budget.id)
+        await svc.sync(conn.id)
     await db_session.flush()
 
     run = (
