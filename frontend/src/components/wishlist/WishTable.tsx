@@ -3,8 +3,8 @@ import { Link } from 'react-router-dom'
 import type { Wish } from '../../api/wishlist'
 import { wishHref } from '../../utils/wishLink'
 import { WishPicture } from './WishPicture'
-import { Table, TableCell, TableGroupRow, TableHeaderCell, TableRow } from '../ui'
-import { cadenceText, coolingShort, groupMeta, trendText } from './wishCopy'
+import { Badge, Table, TableCell, TableGroupRow, TableHeaderCell, TableRow } from '../ui'
+import { atYourMark, cadenceText, coolingShort, groupMeta, trendText } from './wishCopy'
 import type { WishGroup } from './wishlistView'
 
 interface Props {
@@ -98,6 +98,11 @@ function WishRow({ wish, ownerName, money }: Omit<Props, 'groups'> & { wish: Wis
       <TableCell align="end" className="whitespace-nowrap">
         {money(wish.price)}
         {trend && <span className="block text-xs text-fg-muted">{trend}</span>}
+        {atYourMark(wish) && (
+          <Badge tone="info" className="mt-2xs">
+            At your mark
+          </Badge>
+        )}
       </TableCell>
       <TableCell quiet clip>
         {wish.wait_reason ?? ''}

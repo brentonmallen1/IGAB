@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import type { PriceSeen } from '../../api/wishlist'
+import type { PageReading, PriceSeen } from '../../api/wishlist'
 import { makeWish, makeWishlistFigures } from '../../test-utils/factories'
 import {
+  atYourMark,
   boughtFigure,
   cadenceText,
   coolingProgress,
@@ -11,6 +12,7 @@ import {
   days,
   daysToBuyLabel,
   groupMeta,
+  lastCheckedOn,
   letGoAfterText,
   letGoCountFigure,
   letGoDuringFigure,
@@ -19,6 +21,7 @@ import {
   summaryLine,
   trendText,
   waitedText,
+  watchStatusLine,
   windowLabel,
 } from './wishCopy'
 
@@ -237,5 +240,69 @@ describe('windowLabel', () => {
 
   it('all time says so', () => {
     expect(windowLabel('all', '2026-12-06', dayMonth)).toBe('All time')
+  })
+})
+
+describe('atYourMark', () => {
+  const reached = { reached: true, reached_at: '2026-12-05T09:40:00Z', for_viewer: true }
+
+  it('shows for someone the mark is for, once it is reached', () => {
+    expect(atYourMark(makeWish({ mark: reached }))).toBe(true)
+  })
+
+  it('never for someone else’s item, though its mark is reached', () => {
+    // Jane’s camera at her mark, seen by Sam: the wishlist does not point out
+    // that someone else’s want became affordable.
+    expect(atYourMark(makeWish({ mark: { ...reached, for_viewer: false } }))).toBe(false)
+  })
+
+  it('not before it is reached, nor once the item has ended', () => {
+    expect(atYourMark(makeWish())).toBe(false)
+    expect(atYourMark(makeWish({ mark: reached, status: 'bought' }))).toBe(false)
+  })
+})
+
+describe('the price watch line', () => {
+  const dayMonth = (iso: string) =>
+    new Date(`${iso}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+  const reading = (over: Partial<PageReading>): PageReading => ({
+    id: 'r',
+    url: 'https://trailhead.example/poles',
+    final_url: 'https://trailhead.example/poles',
+    title: null,
+    price: 119,
+    currency: 'USD',
+    via: 'direct',
+    source: 'check',
+    has_screenshot: false,
+    seen_at: '2026-12-02T15:00:00',
+    seen_on: null,
+    note: null,
+    user_name: null,
+    ...over,
+  })
+
+  it('the last check is the newest page reading, never a price entered by hand', () => {
+    const hand = reading({ source: 'hand', seen_on: '2026-12-04', seen_at: '2026-12-04T23:59:00' })
+    expect(lastCheckedOn([hand, reading({})])).toBe('2026-12-02')
+    expect(lastCheckedOn([hand])).toBeNull()
+    expect(lastCheckedOn([])).toBeNull()
+  })
+
+  it('says when it was checked and when it will be next', () => {
+    expect(watchStatusLine('2026-12-02', 'weekly', '2026-12-09', dayMonth)).toBe(
+      'Checked Dec 2 · next check Dec 9'
+    )
+  })
+
+  it('a cadence just set: not checked yet, first check tomorrow', () => {
+    expect(watchStatusLine(null, 'daily', '2026-12-07', dayMonth)).toBe(
+      'Not checked yet · first check Dec 7'
+    )
+  })
+
+  it('with the cadence off, only when it was last read, if ever', () => {
+    expect(watchStatusLine('2026-12-02', 'off', null, dayMonth)).toBe('Checked Dec 2')
+    expect(watchStatusLine(null, 'off', null, dayMonth)).toBeNull()
   })
 })

@@ -147,6 +147,7 @@ const watch = makeWish({
 function wishlist(items: Wish[], over: Partial<Wishlist> = {}): Wishlist {
   return {
     enabled: true,
+    reads_links: true,
     items,
     tags,
     figures: makeWishlistFigures({
