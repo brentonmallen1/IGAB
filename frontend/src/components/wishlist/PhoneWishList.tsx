@@ -1,7 +1,8 @@
 import { useId } from 'react'
 import { Link } from 'react-router-dom'
 import { wishHref } from '../../utils/wishLink'
-import { cn, MediaSlot } from '../ui'
+import { WishPicture } from './WishPicture'
+import { cn } from '../ui'
 import { coolingShort } from './wishCopy'
 import type { WishGroup } from './wishlistView'
 
@@ -43,12 +44,13 @@ function PhoneGroup({ group, money }: { group: WishGroup; money: Props['money'] 
           <li key={wish.id} className="border-b border-edge">
             <Link
               to={wishHref(wish.id)}
+              replace
               className={cn(
                 'relative flex min-h-tap items-center gap-sm py-sm text-fg no-underline',
                 wish.is_priority && 'edge-mark ps-sm'
               )}
             >
-              <MediaSlot size="row" />
+              <WishPicture wish={wish} size="row" />
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="truncate font-semibold">
                   {wish.name}

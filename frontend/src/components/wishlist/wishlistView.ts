@@ -1,4 +1,4 @@
-import type { Wish, WishStatus, WishTag } from '../../api/wishlist'
+import type { PageReading, Wish, WishStatus, WishTag } from '../../api/wishlist'
 import { sumAmounts } from '../../utils/money'
 import { isOwnedBy, type OwnerFilter } from './wishOwner'
 
@@ -166,4 +166,16 @@ export function phoneList(items: Wish[], view: PhoneView, ctx: GroupContext): Wi
     case 'newest':
       return groupWishes(newestOnTop(items), 'none', ctx)
   }
+}
+
+/** The priced readings in the order they were taken, in the latest one's
+ *  currency: a price in another currency is not on the same line. */
+export function sparklinePoints(readings: PageReading[]): { at: string; price: number }[] {
+  const priced = readings
+    .filter((r): r is PageReading & { price: number } => r.price !== null)
+    .sort((a, b) => a.seen_at.localeCompare(b.seen_at))
+  const currency = priced.at(-1)?.currency ?? null
+  return priced
+    .filter((r) => r.currency === currency)
+    .map((r) => ({ at: r.seen_at, price: r.price }))
 }

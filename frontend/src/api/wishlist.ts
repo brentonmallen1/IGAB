@@ -3,6 +3,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiClient, apiErrorMessage } from './client'
 import { ROOT } from './queryKeys'
 import { today } from '../utils/dates'
+import { attachmentForm } from './attachments'
+import { fetchBlobUrl } from './blobUrls'
 import type { WishlistFigures, WishlistRange } from '../types'
 
 // The wishlist curbs impulse spending: something wanted is written down,
@@ -142,7 +144,9 @@ export interface Wish {
   paid: number | null
   let_go_on: string | null
   let_go_reason: string | null
-  has_picture: boolean
+  /** Names the current picture's bytes; null with none. A new picture is a
+   *  new key, so a cached picture is never a stale one. */
+  picture_key: string | null
   check_cadence: CheckCadence
   next_check_on: string | null
   mark_kind: MarkKind
@@ -161,13 +165,20 @@ export interface Wish {
   ending: WishEnding | null
   /** On a save's answer only: the item has a new link to read now. */
   read_link?: boolean
+  /** On a save's answer only: why the picture from its link was not kept. */
+  picture_note?: string | null
+  /** On an add's answer only: its undo batch, which a picture chosen in the
+   *  add form joins (`useSetWishPicture`'s `batch`). */
+  change_batch?: string | null
 }
 
 export interface WishTag {
   id: string
   name: string
-  /** Live items carrying it. */
-  item_count: number
+  /** Live items carrying it, by where they are. */
+  wanted: number
+  bought: number
+  let_go: number
 }
 
 export interface WishlistSettings {
@@ -212,6 +223,12 @@ interface WishFields {
   check_cadence?: CheckCadence
   mark_kind?: MarkKind
   mark_value?: number | null
+  /** A picture to fetch from a shop's page and keep (Fill from link's
+   *  `image_url`). A failure keeps the item and says why in `picture_note`. */
+  picture_url?: string | null
+  /** Make it its owner's priority (taking over from theirs), or stop — in
+   *  the same undo as the rest of the save. Left out, unchanged. */
+  is_priority?: boolean
   /** The browser's today, sent by the hooks: the day an item is added, which
    *  its cool-off counts from. */
   client_today?: string
@@ -251,6 +268,31 @@ export interface SimilarWish {
   item: Wish
   /** "link" — the same page; "name" — a close name. */
   reason: 'link' | 'name'
+}
+
+/** What a link's page says, read without keeping anything
+ *  (`POST …/wishlist/link-fill`). */
+export interface LinkFill {
+  url: string
+  title: string | null
+  /** The shop's site, "trailhead.example". */
+  vendor: string | null
+  /** Only in the budget's currency; otherwise null and `price_left_out`. */
+  price: number | null
+  currency: string | null
+  price_left_out: boolean
+  image_url: string | null
+}
+
+export type WishOutcome = 'bought' | 'let_go'
+
+/** What the item's ending would read, and what the figures would then say
+ *  (`GET …/wishlist/{id}/ending`) — the same rule that records it. */
+export interface EndingPreview {
+  ending: WishEnding
+  figures: WishlistFigures
+  /** Whether the day falls in the figures' window ("this year"). */
+  in_window: boolean
 }
 
 export function useWishlist(
@@ -385,7 +427,9 @@ export function useLetGo(budgetId: string) {
       apiClient
         .post<Wish>(`/${budgetId}/wishlist/${id}/let-go`, { client_today: today(), ...body })
         .then((r) => r.data),
-    'Could not let it go'
+    'Could not let it go',
+    // Quiet: the dialog shows the server's reason in its footer.
+    { quiet: true }
   )
 }
 
@@ -474,6 +518,78 @@ export function useSetWishlistSettings(budgetId: string) {
       apiClient.put<WishlistSettings>(`/${budgetId}/wishlist/settings`, body).then((r) => r.data),
     'Could not save settings'
   )
+}
+
+/** Read a link's page for the add form. Quiet: the form says why not. */
+export function useLinkFill(budgetId: string) {
+  return useMutation({
+    mutationFn: (url: string) =>
+      apiClient.post<LinkFill>(`/${budgetId}/wishlist/link-fill`, { url }).then((r) => r.data),
+  })
+}
+
+/** What marking the item bought on `on` — or letting it go today — would
+ *  read. Null `id` waits. */
+export function useEndingPreview(
+  budgetId: string,
+  id: string | null,
+  outcome: WishOutcome,
+  on: string | null
+) {
+  return useQuery({
+    queryKey: [ROOT.wishEnding, budgetId, id, outcome, on],
+    queryFn: () =>
+      apiClient
+        .get<EndingPreview>(`/${budgetId}/wishlist/${id}/ending`, {
+          params: { outcome, on: on ?? undefined, today: today() },
+        })
+        .then((r) => r.data),
+    enabled: !!id && (outcome === 'let_go' || !!on),
+    retry: false,
+  })
+}
+
+/** Give an item a picture from a file, shrunk before it is sent the way a
+ *  receipt is. `batch` (an add's `change_batch`) makes it part of that add's
+ *  undo. Quiet: the caller says why not. */
+export function useSetWishPicture(budgetId: string) {
+  return useWishlistMutation<{ id: string; file: File; batch?: string | null }, Wish>(
+    budgetId,
+    async ({ id, file, batch }) => {
+      const form = await attachmentForm(file)
+      if (batch) form.append('batch', batch)
+      return apiClient.put<Wish>(`/${budgetId}/wishlist/${id}/picture`, form).then((r) => r.data)
+    },
+    'Could not keep the picture',
+    { quiet: true }
+  )
+}
+
+export function useRemoveWishPicture(budgetId: string) {
+  return useWishlistMutation<string, Wish>(
+    budgetId,
+    (id) =>
+      apiClient
+        .delete<Wish>(`/${budgetId}/wishlist/${id}/picture`, { params: { today: today() } })
+        .then((r) => r.data),
+    'Could not remove the picture'
+  )
+}
+
+/** An item's picture as a URL an <img> can show, fetched once per picture
+ *  (`api/blobUrls.ts`, which receipts share). */
+export function useWishPicture(
+  budgetId: string | null,
+  wish: Pick<Wish, 'id' | 'picture_key'> | null
+) {
+  const key = wish?.picture_key ?? null
+  return useQuery({
+    queryKey: [ROOT.wishPicture, budgetId, wish?.id, key],
+    queryFn: () =>
+      fetchBlobUrl(`wish-picture:${wish!.id}:${key}`, `/${budgetId}/wishlist/${wish!.id}/picture`),
+    enabled: !!budgetId && !!wish && !!key,
+    staleTime: Infinity,
+  })
 }
 
 function asDataUrl(blob: Blob): Promise<string> {

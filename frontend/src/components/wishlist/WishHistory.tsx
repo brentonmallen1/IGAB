@@ -1,8 +1,9 @@
 import { Link } from 'react-router-dom'
 import { wishHref } from '../../utils/wishLink'
+import { WishPicture } from './WishPicture'
 import type { Wish, WishlistFigures } from '../../api/wishlist'
 import { Surface } from '../common/Surface'
-import { Button, MediaSlot, Table, TableCell, TableHeaderCell, TableRow } from '../ui'
+import { Button, Table, TableCell, TableHeaderCell, TableRow } from '../ui'
 import { FigureTile } from './FigureTile'
 import { WishNameCell } from './WishTable'
 import {
@@ -252,9 +253,10 @@ function PhoneHistoryList({ segment, items, money, formatDate, onPutBack, puttin
           <li key={wish.id} className="flex items-center gap-sm border-b border-edge py-sm">
             <Link
               to={wishHref(wish.id)}
+              replace
               className="relative flex min-h-tap min-w-0 flex-1 items-center gap-sm text-fg no-underline"
             >
-              <MediaSlot size="row" />
+              <WishPicture wish={wish} size="row" />
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="truncate font-semibold">{wish.name}</span>
                 <span className="truncate text-sm text-fg-secondary">

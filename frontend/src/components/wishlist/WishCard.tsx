@@ -2,8 +2,9 @@ import { Flag } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import type { Wish } from '../../api/wishlist'
 import { wishHref } from '../../utils/wishLink'
+import { WishPicture } from './WishPicture'
 import { Surface } from '../common/Surface'
-import { Badge, MediaSlot, Meter } from '../ui'
+import { Badge, Meter } from '../ui'
 import { coolingProgress, coolingShort, coolingText, trendText } from './wishCopy'
 
 interface Props {
@@ -31,7 +32,7 @@ export function WishCard({ wish, ownerName, current, money }: Props) {
       aria-current={current || undefined}
       className="relative flex w-full min-w-0 flex-col overflow-hidden"
     >
-      <MediaSlot size="card" />
+      <WishPicture wish={wish} size="card" />
       {wish.is_priority && (
         <Badge tone="accent" icon={<Flag aria-hidden />} className="absolute top-sm left-sm">
           Priority
@@ -47,6 +48,7 @@ export function WishCard({ wish, ownerName, current, money }: Props) {
               the keyboard still lands on one named link. */}
           <Link
             to={wishHref(wish.id)}
+            replace
             className="text-fg no-underline after:absolute after:inset-0 hover:underline"
           >
             {wish.name}

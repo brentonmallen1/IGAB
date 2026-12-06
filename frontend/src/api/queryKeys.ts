@@ -28,6 +28,8 @@
 export const ROOT = {
   pageSnapshotPicture: 'page-snapshot-picture',
   wishReadings: 'wish-readings',
+  wishPicture: 'wish-picture',
+  wishEnding: 'wish-ending',
   creditScores: 'credit-scores',
   accountHygiene: 'account-hygiene',
   accountTypes: 'account-types',
