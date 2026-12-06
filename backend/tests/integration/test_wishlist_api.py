@@ -319,8 +319,52 @@ class TestLetGoAndPutBack:
         back = r.json()
         assert back["status"] == "wanted"
         assert back["cooling_until"] == (later + timedelta(days=10)).isoformat()
-        assert back["added_on"] == TODAY.isoformat(), "the day it was first added is kept"
+        assert back["added_on"] == later.isoformat(), "it counts as added the day it came back"
         assert (back["let_go_on"], back["let_go_reason"]) == (None, None)
+
+    async def test_after_a_put_back_everything_counts_from_the_day_it_came_back(
+        self, api_client, budget
+    ):
+        """Put back is "just added": the weeks on the Let go list are never
+        counted as waiting. Before, the item kept its first date, so a
+        purchase 12 days after coming back read as 32 days of patience, and
+        an end typed by hand was measured from the first date — a 7-day end
+        stored as a 27-day cool-off, which the next put back then restarted."""
+        made = await _add(api_client, budget, name="Kayak", cooling_days=10, price="600")
+        await _post(api_client, budget, made, "let-go")
+        back_on = TODAY + timedelta(days=20)
+        await _post(api_client, budget, made, "put-back", client_today=back_on.isoformat())
+        listed = await _list(api_client, budget, today=back_on.isoformat())
+        assert listed["figures"]["let_go_count"] == 0, "it was not let go after all"
+
+        url = f"{_url(budget)}/{made['id']}"
+        edited = await api_client.patch(
+            url, json={"cooling_until": (back_on + timedelta(days=7)).isoformat()}
+        )
+        assert edited.json()["cooling_days"] == 7
+
+        refused = await _post(
+            api_client,
+            budget,
+            made,
+            "bought",
+            on=(back_on - timedelta(days=1)).isoformat(),
+            client_today=(back_on + timedelta(days=12)).isoformat(),
+        )
+        assert refused.status_code == 409, "it was on the Let go list that day"
+
+        bought_on = back_on + timedelta(days=12)
+        await _post(
+            api_client,
+            budget,
+            made,
+            "bought",
+            on=bought_on.isoformat(),
+            client_today=bought_on.isoformat(),
+        )
+        figures = (await _list(api_client, budget, today=bought_on.isoformat()))["figures"]
+        assert figures["shortest"] == {"days": 12, "item_id": made["id"], "name": "Kayak"}
+        assert (figures["bought_count"], figures["bought_after_cooling"]) == (1, 1)
 
     async def test_let_go_and_put_back_twice_keeps_the_same_length(self, api_client, budget):
         made = await _add(api_client, budget, cooling_days=10)

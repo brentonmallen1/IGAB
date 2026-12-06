@@ -162,10 +162,11 @@ def put_back_cooling(cooling_days: int | None, today: date) -> date | None:
     """The cool-off an item put back on the list starts again with.
 
     A fresh cool-off of the item's stored length (`cooling_days`), counted
-    from today; `added_on` is kept, so the item's age still says how long it
-    has been wanted. The stored length, never one recovered from the dates:
-    after a put back the end no longer counts from the day it was added, and
-    a length read off the dates would grow with every let go and put back.
+    from today. Put back treats the item as just added: `added_on` moves to
+    today with it (the service does that), so its age, its days to buying and
+    an edited end all count from the day it came back, and the weeks it sat
+    on the Let go list are never counted as waiting. The stored length, never
+    one recovered from the dates, so putting back again never grows it.
     A 0-day cool-off puts back as 0 days (ending today: not cooling), and an
     item that never had one gets none.
     """
