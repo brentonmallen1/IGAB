@@ -34,7 +34,7 @@ that stops a second one from growing back.
 |---|---|---|
 | Tokens | `src/themes/base.css`, one file per palette | Every colour, size and radius is a CSS custom property. Themes set them; nothing else invents one. |
 | Tailwind | `src/themes/tailwind.css` | Utilities bound to those tokens and nothing else: `bg-raised`, `text-fg-muted`, `p-md`, `rounded-sm`. The default palette is gone; `bg-red-500` does not exist. No preflight reset. |
-| Primitives | `src/components/ui` | Button, IconButton, Field, Input, Textarea, Select, Checkbox, CheckboxField, RadioGroup, Switch, SegmentedControl, ToggleChip, SelectChip, ActionChip, Banner, Badge, PageHeader. Radix underneath for keyboard and ARIA; the look is ours. |
+| Primitives | `src/components/ui` | Button, IconButton, Fab, Field, Input, Textarea, Select, Checkbox, CheckboxField, RadioGroup, Switch, SegmentedControl, ToggleChip, SelectChip, ActionChip, DateChip, ChipRemove, Banner, Badge, PageHeader. Radix underneath for keyboard and ARIA; the look is ours. |
 | House components | `src/components/common` | Dialog, BottomSheet, SideDrawer, Tooltip, Combobox, ContextMenu, Surface. Kept as they are (see [Overlays](#overlays)). |
 | Legacy CSS | `*.css` beside each component | Stays until its area migrates, then is deleted in that PR. |
 
@@ -152,6 +152,7 @@ A component that must fit the space it is **given** rather than the window
 | `remove` | The ✕ or bin that takes one item out of a list: grey, red on hover | A calculator's row, a split line, a chat |
 | `link` | An action inside a sentence | "See all transactions" |
 | `bar` / `barPrimary` | On a solid accent bar (the selection bar, the reconcile bar); `barPrimary` for the bar's one finishing action | Archive, Create adjustment / Finish reconciling |
+| `media` | On a photo: a dark scrim and white in every theme, because the ground is the picture, not the theme | The receipt viewer's tools, a thumbnail's delete |
 
 - **Labels are verbs** that say what happens: "Move money", not "OK". A
   destructive confirm repeats the verb: "Delete", not "Yes".
@@ -183,6 +184,9 @@ A component that must fit the space it is **given** rather than the window
 the accessible name and the hover tooltip. If a reader would hesitate over
 the icon, use a Button with words.
 
+**Fab** is the phone bar's round, raised +: the filled primary, 48px. One per
+screen at most, for the thing the screen exists for.
+
 ### Fields
 
 `<Field label hint error>` wraps exactly one control and wires the label,
@@ -204,6 +208,9 @@ hand.
 - A **hint** is one line, and only when the label is not enough.
 - `Input`, `Select` and `Textarea` share one look, and the same height as a
   Button of the same size, so a toolbar lines up.
+- `Input look="bare"` draws no box of its own, for a text box inside a row
+  that is already the field (a phone sheet's "Memo  Optional note…" row).
+  The row owns the edge and the height.
 - `action` puts a small button beside the label ("what do these mean?")
   without making it part of the control's name.
 - A house control that renders its own `<input>` reads `useField()`:
@@ -248,7 +255,13 @@ use the house `Combobox`.
 |---|---|
 | `ToggleChip` | One filter, on or off: "Overspent 8". `tone` says what it is about; on, it fills with that tone's wash. A plain (neutral) chip is accent at rest and filled solid when on. |
 | `SelectChip` | One of a list behind a native select: "More filters", the views picker. `fill` for full width in a sheet. `disabled` dims a filter the current mode ignores, with a `title` saying so; it stays drawn so a choice made in another mode doesn't look cleared. |
-| `ActionChip` | A figure you press to open what it counts: the budget header's "$120 overspent" (opens Cover) and "overspent last month" (opens the list). The chip face, never pressed or on. `tone="negative"` sits on the red wash, because the figure is a problem; neutral is grey, for a figure that is settled. |
+| `ActionChip` | A figure you press to open what it counts: the budget header's "$120 overspent" (opens Cover) and "overspent last month" (opens the list), the phone account header's notice count. The chip face, never pressed or on. A toned chip (`negative`, `warning`, `info`) sits on that tone's wash, because the figure is a state; neutral is grey, for a figure that is settled. |
+| `DateChip` | Any other day, beside ToggleChips for the common ones (Today, Yesterday). The native date input covers the face, invisible, so a tap opens the phone's own picker. |
+
+**`ChipRemove`** is the ✕ inside a chip that takes it away (a tag, a search
+filter, a picker's clear). It draws in the chip's own colour, so it belongs
+to whatever chip it sits in, and on a phone its hit area reaches the tap
+floor without making the chip taller.
 
 Both are bordered, `h-control-sm`, with the button's corners, so a row of
 them reads as controls. The budget's statuses and More filters were coloured
@@ -536,19 +549,25 @@ A page joins that list in the PR that migrates it, so an old class such as
    whole sidebar, because AI Activity's count badge draws inverse text on
    the accent, which fails on the light themes' lighter sidebar accent.
 
-   Still raw and unmarked, each waiting on a primitive that does not exist
-   yet:
-   - buttons on a photo or the dark scrim (the lightbox's six, a
-     thumbnail's delete): every variant is drawn in the theme accent, which
-     a photo or black does not hold. Needs an "on media" variant.
-   - the ✕ inside a chip (a tag, a search filter, a report filter): a 28px
-     IconButton would blow up the chip. Needs a chip-scale remove.
-   - the quick-add's date chips (Other is the native date picker under a
-     chip) and its and the split sheet's memo boxes (the phone list row).
-   - the account phone header's notice pill: an `ActionChip` that needs
-     warning and info tones.
-   - the phone's raised round + (a floating action button) and Activity's
-     "Revert to here" rule.
+   That left 18 raw and unmarked, each waiting on a primitive that did not
+   exist yet. Step 11 built them.
+
+11. The missing primitives. **Done.** Outside the wishlist, no control is
+   raw and unmarked; the baseline is the wishlist's 55.
+   - `IconButton variant="media"`: buttons on a photo (the receipt viewer,
+     a thumbnail's delete). A fixed dark scrim and white, because the
+     ground is the picture, not the theme.
+   - `ChipRemove`: the ✕ inside a chip (tags, search filters, the report
+     pickers' clear), in the chip's own colour, reaching the tap floor on a
+     phone without growing the chip.
+   - `DateChip`: any other day, beside `ToggleChip`s for the common ones
+     (quick add's Today / Yesterday / Other).
+   - `Fab`: the phone bar's round, raised +.
+   - `ActionChip` `warning` and `info` tones: the phone account header's
+     notice count.
+   - `Input look="bare"`: a text box inside a row that is already the field
+     (the quick-add and split-line memos).
+   - Activity's "Revert to here" line is a `remove` Button.
 
 The wishlist is not migrated control by control. It is being redesigned as a
 whole (what it does as well as how it looks), and moves onto the primitives
