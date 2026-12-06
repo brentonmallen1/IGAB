@@ -160,10 +160,11 @@ class TestEndings:
         await _post(api_client, budget, wish, "put-back", client_today=later.isoformat())
         await _undo(api_client, budget)
         row = await _one(api_client, budget)
-        assert (row["status"], row["let_go_reason"], row["cooling_until"]) == (
+        assert (row["status"], row["let_go_reason"], row["cooling_until"], row["added_on"]) == (
             "let_go",
             "Not now.",
             wish["cooling_until"],
+            wish["added_on"],
         )
 
 

@@ -630,8 +630,9 @@ class WishlistService:
     async def put_back(
         self, budget_id: uuid.UUID, item_id: uuid.UUID, *, today: date | None = None
     ) -> dict[str, Any]:
-        """Back on the list, with a fresh cool-off of its original length
-        from today (`put_back_cooling`). The day it was first added is kept."""
+        """Back on the list as if just added today: `added_on` moves to
+        today and a fresh cool-off of its original length starts
+        (`put_back_cooling`). ⌘Z restores the first date with the rest."""
         await self._require_enabled(budget_id)
         item = await self.get_item(budget_id, item_id)
         day = recorded_on(None, today)
@@ -639,6 +640,7 @@ class WishlistService:
             raise InvariantViolation("Only an item that was let go can be put back")
         before = snapshot("wishlist_item", item)
         # The stored length, untouched: putting back again never grows it.
+        item.added_on = day
         item.cooling_until = put_back_cooling(item.cooling_days, day)
         item.status = "wanted"
         item.let_go_on = None
