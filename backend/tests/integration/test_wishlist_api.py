@@ -306,6 +306,31 @@ class TestLetGoAndPutBack:
         assert back["added_on"] == TODAY.isoformat(), "the day it was first added is kept"
         assert (back["let_go_on"], back["let_go_reason"]) == (None, None)
 
+    async def test_let_go_and_put_back_twice_keeps_the_same_length(self, api_client, budget):
+        made = await _add(api_client, budget, cooling_days=10)
+        assert made["cooling_days"] == 10
+        for later in (TODAY + timedelta(days=20), TODAY + timedelta(days=50)):
+            await _post(api_client, budget, made, "let-go", client_today=later.isoformat())
+            back = (
+                await _post(api_client, budget, made, "put-back", client_today=later.isoformat())
+            ).json()
+            assert back["cooling_days"] == 10
+            assert back["cooling_until"] == (later + timedelta(days=10)).isoformat()
+
+    async def test_editing_the_cool_off_stores_its_length(self, api_client, budget):
+        made = await _add(api_client, budget, cooling_days=10)
+        url = f"{_url(budget)}/{made['id']}"
+        by_days = (await api_client.patch(url, json={"cooling_days": 21})).json()
+        assert by_days["cooling_days"] == 21
+        by_date = (
+            await api_client.patch(
+                url, json={"cooling_until": (TODAY + timedelta(days=5)).isoformat()}
+            )
+        ).json()
+        assert by_date["cooling_days"] == 5
+        cleared = (await api_client.patch(url, json={"cooling_until": None})).json()
+        assert cleared["cooling_days"] is None
+
     async def test_put_back_after_a_zero_day_cool_off_is_not_cooling(self, api_client, budget):
         made = await _add(api_client, budget, cooling_days=0)
         await _post(api_client, budget, made, "let-go")

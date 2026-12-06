@@ -116,6 +116,7 @@ async def test_an_old_wishlist_restores_as_the_migration_would_have_left_it(
         is_priority=True,
         owner_user_id=str(jane.id),
         cost="300.0000",
+        cooling_until="2026-06-11",
     )
     boots = _old_item(budget.id, "Boots", 1, is_priority=True, owner_user_id=str(jane.id))
     lamp = _old_item(budget.id, "Desk lamp", 2, status="done", done_at="2026-07-02")
@@ -142,6 +143,8 @@ async def test_an_old_wishlist_restores_as_the_migration_would_have_left_it(
         "Kayak": "let_go",
     }
     assert items["Trailhead Outfitters tent"]["price"] == 300
+    assert items["Trailhead Outfitters tent"]["cooling_days"] == 10
+    assert items["Boots"]["cooling_days"] is None
     assert items["Desk lamp"]["bought_on"] == "2026-07-02"
     assert items["Kayak"]["let_go_on"] == "2026-07-09"
     # One pin per owner, the first in the old queue.

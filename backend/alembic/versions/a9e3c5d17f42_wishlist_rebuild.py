@@ -15,7 +15,9 @@ each item keeps pointing at its envelope as the one it would come out of.
 - `status` open | done | dropped → wanted | bought | let_go.
 - New: `vendor`, `paid`, `let_go_reason`, `picture_path`, `check_cadence`
   (off), `next_check_on`, `mark_kind` (none), `mark_value`, `mark_from`,
-  `mark_noticed_at`, `last_check_error`.
+  `mark_noticed_at`, `last_check_error`; and `cooling_days`, the cool-off's
+  stored length, backfilled as `cooling_until` − `added_on` (none without a
+  cool-off) so put back can restart it without the length growing.
 - Dropped: `owns_envelope`, `project_id`, `priority`, `last_affirmed_at`,
   `affirmed_on`.
 - One priority per owner (the household counting as an owner), among items
@@ -155,6 +157,18 @@ def upgrade() -> None:
         sa.Column("mark_noticed_at", sa.DateTime(timezone=True), nullable=True),
     )
     op.add_column("wishlist_items", sa.Column("last_check_error", sa.Text(), nullable=True))
+    op.add_column("wishlist_items", sa.Column("cooling_days", sa.Integer(), nullable=True))
+    # Before put back existed, every cool-off counted from the day the item
+    # was added, so the dates still say its length.
+    op.execute(
+        """
+        UPDATE wishlist_items
+           SET cooling_days = GREATEST(
+                 0, cooling_until - coalesce(added_on, (created_at AT TIME ZONE 'UTC')::date)
+               )
+         WHERE cooling_until IS NOT NULL
+        """
+    )
     # The models carry these defaults on the Python side; the server
     # defaults only filled the rows that already existed.
     op.alter_column("wishlist_items", "check_cadence", server_default=None)
@@ -273,7 +287,7 @@ def downgrade() -> None:
       wishlist made is not recorded anywhere now); `priority` is renumbered
       from when items were added; affirmations are gone.
     - Everything the rebuild added is dropped: vendor, paid, the let-go
-      reason, pictures, price watch and marks.
+      reason, pictures, price watch, marks and the stored cool-off length.
     - The `wishlist` group key and derived tag are not restored. The old
       service re-seeds both on its first read.
     """
@@ -379,6 +393,7 @@ def downgrade() -> None:
         "mark_from",
         "mark_noticed_at",
         "last_check_error",
+        "cooling_days",
     ):
         op.drop_column("wishlist_items", column)
     op.alter_column("wishlist_items", "let_go_on", new_column_name="dropped_at")
@@ -402,6 +417,7 @@ def downgrade() -> None:
             "mark_kind",
             "mark_value",
             "mark_from",
+            "cooling_days",
         ),
         STATUS_DOWN,
     )

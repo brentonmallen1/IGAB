@@ -128,3 +128,29 @@ def test_no_projects_no_tags():
     rows, tags = legacy_wishlist([_item("x", "Thing", 0)], [])
     assert tags == []
     assert rows[0]["status"] == "wanted"
+
+
+def test_the_cool_off_length_is_stored_as_the_migration_backfills_it():
+    rows, _ = legacy_wishlist(
+        [
+            _item("dated", "Tent", 0, added_on="2026-06-01", cooling_until="2026-06-15"),
+            # Older than `added_on`: the UTC date it was made, as the
+            # migration reads `created_at AT TIME ZONE 'UTC'`.
+            _item(
+                "undated",
+                "Stove",
+                1,
+                created_at="2026-06-01T23:30:00-05:00",
+                cooling_until="2026-06-15",
+            ),
+            _item("backwards", "Lamp", 2, added_on="2026-06-20", cooling_until="2026-06-15"),
+            _item("none", "Kayak", 3, added_on="2026-06-01", cooling_until=None),
+        ],
+        [],
+    )
+    assert {r["id"]: r["cooling_days"] for r in rows} == {
+        "dated": 14,
+        "undated": 13,
+        "backwards": 0,
+        "none": None,
+    }

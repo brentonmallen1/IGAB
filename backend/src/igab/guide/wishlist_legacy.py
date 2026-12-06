@@ -12,9 +12,10 @@ and `test_wishlist_legacy` hold the two to the same cases.
 """
 
 from collections.abc import Mapping, Sequence
+from datetime import UTC, date, datetime
 from typing import Any
 
-from igab.guide.wishlist import WISH_TAG_MAX
+from igab.guide.wishlist import WISH_TAG_MAX, cooling_length
 
 #: The revision that rebuilt the wishlist. A file older than this is legacy.
 WISHLIST_REBUILD_REVISION = "a9e3c5d17f42"
@@ -27,12 +28,33 @@ def _tag_name(project: Mapping[str, Any]) -> str:
     return str(project.get("name") or "").strip()[:WISH_TAG_MAX]
 
 
+def _day(value: Any) -> date | None:
+    if value is None:
+        return None
+    return date.fromisoformat(str(value)[:10])
+
+
+def _cooling_days(raw: Mapping[str, Any]) -> int | None:
+    """The stored length the migration backfills: from the day the item was
+    added (or, on a row older than that column, the UTC date it was made —
+    as the migration reads it) to the end of its cool-off."""
+    until = _day(raw.get("cooling_until"))
+    if until is None:
+        return None
+    added = _day(raw.get("added_on"))
+    if added is None:
+        made = datetime.fromisoformat(str(raw["created_at"]))
+        added = (made if made.tzinfo is None else made.astimezone(UTC)).date()
+    return cooling_length(added, until)
+
+
 def legacy_wishlist(
     items: Sequence[Mapping[str, Any]], projects: Sequence[Mapping[str, Any]]
 ) -> tuple[list[dict[str, Any]], list[tuple[str, list[str]]]]:
     """Old item rows → new ones, and old projects → tags.
 
-    Returns the items (renamed columns, mapped status, a live project's notes
+    Returns the items (renamed columns, mapped status, the cool-off's stored
+    length, a live project's notes
     appended and its envelope filling an item with none, one pin per owner
     among wanted items — the first by the old queue order) and the tags, as
     (name, [old item ids]) — projects whose names agree case-insensitively
@@ -51,6 +73,7 @@ def legacy_wishlist(
     for raw in items:
         row = {RENAMED.get(k, k): v for k, v in raw.items()}
         row["status"] = STATUS_MAP.get(str(row.get("status")), row.get("status"))
+        row["cooling_days"] = _cooling_days(raw)
         project = live.get(str(raw.get("project_id")))
         if project is not None:
             extra = (project.get("notes") or "").strip()

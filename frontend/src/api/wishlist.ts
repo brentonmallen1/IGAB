@@ -122,6 +122,9 @@ export interface Wish {
    *  counts from. */
   added_on: string
   cooling_until: string | null
+  /** The cool-off's length in days; put back restarts one this long from
+   *  today. Null with no cool-off. */
+  cooling_days: number | null
   bought_on: string | null
   /** What was paid, when they said; null is "not said", not zero. */
   paid: number | null

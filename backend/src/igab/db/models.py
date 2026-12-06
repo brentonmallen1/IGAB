@@ -1771,6 +1771,12 @@ class WishlistItem(Base):
     #: it was. Every wishlist query filters it.
     is_deleted: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     cooling_until: Mapped[date | None] = mapped_column(Date)
+    #: The cool-off's length in days, set whenever the cool-off is
+    #: (`guide.wishlist.cooling_length`). Stored because put back restarts a
+    #: cool-off of this length from today, after which `cooling_until` no
+    #: longer counts from `added_on` — recovering it from the dates would
+    #: grow it with every let go and put back. None with no cool-off.
+    cooling_days: Mapped[int | None] = mapped_column(Integer)
     #: The person's own date the item was added, from the browser's
     #: `client_today` — what a cooling-off in days counts from. Not derivable
     #: from `created_at`, an instant whose date is tomorrow every evening west

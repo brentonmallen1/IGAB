@@ -220,6 +220,8 @@ class WishOut(ApiModel):
     #: `created_at`, an instant.
     added_on: date
     cooling_until: date | None
+    #: The cool-off's length in days, which put back restarts from today.
+    cooling_days: int | None
     bought_on: date | None
     paid: Decimal | None
     let_go_on: date | None

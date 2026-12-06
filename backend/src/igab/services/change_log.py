@@ -201,6 +201,7 @@ SNAPSHOT_FIELDS: dict[str, tuple[str, ...]] = {
         "is_priority",
         "status",
         "cooling_until",
+        "cooling_days",
         "added_on",
         "bought_on",
         "paid",

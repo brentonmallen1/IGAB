@@ -148,7 +148,14 @@ def test_migration_rebuilds_the_wishlist(scratch_dbs):  # noqa: F811
                 is_priority=True,
                 owner_user_id=jane,
             )
-            stove = _item(conn, budget_id, "Camp stove", 1, project_id=camping)
+            stove = _item(
+                conn,
+                budget_id,
+                "Camp stove",
+                1,
+                project_id=camping,
+                cooling_until=date(2026, 6, 15),
+            )
             lantern = _item(conn, budget_id, "Lantern", 2, project_id=camping_twin)
             # Jane's second pin, later in the queue: cleared.
             boots = _item(conn, budget_id, "Boots", 3, is_priority=True, owner_user_id=jane)
@@ -212,6 +219,15 @@ def test_migration_rebuilds_the_wishlist(scratch_dbs):  # noqa: F811
                     )
                 )
                 assert statuses[tent] == "wanted"
+                # The cool-off's stored length: from the day added to its end.
+                lengths = dict(
+                    _rows(
+                        conn,
+                        "SELECT id, cooling_days FROM wishlist_items WHERE budget_id = :b",
+                        b=budget_id,
+                    )
+                )
+                assert (lengths[stove], lengths[tent]) == (14, None)
                 assert statuses[bought] == "bought"
                 assert statuses[dropped] == "let_go"
                 assert _one(

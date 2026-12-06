@@ -57,6 +57,7 @@ from igab.guide.wishlist import (
     SimilarInput,
     added_on,
     check_bought_on,
+    cooling_length,
     cooling_state,
     cooling_until_for,
     dot_visible_to,
@@ -377,6 +378,7 @@ class WishlistService:
                 status="wanted",
                 added_on=added,
                 cooling_until=cooling_until_for(added, cooling_days),
+                cooling_days=max(0, cooling_days),
                 check_cadence=data.get("check_cadence") or "off",
                 mark_kind=data.get("mark_kind") or "none",
                 mark_value=data.get("mark_value"),
@@ -521,9 +523,8 @@ class WishlistService:
         if item.status != "let_go":
             raise InvariantViolation("Only an item that was let go can be put back")
         before = snapshot("wishlist_item", item)
-        item.cooling_until = put_back_cooling(
-            added_on(item.added_on, item.created_at), item.cooling_until, day
-        )
+        # The stored length, untouched: putting back again never grows it.
+        item.cooling_until = put_back_cooling(item.cooling_days, day)
         item.status = "wanted"
         item.let_go_on = None
         item.let_go_reason = None
@@ -852,14 +853,15 @@ def _apply_words(item: WishlistItem, data: dict[str, Any]) -> None:
         item.notes = data["notes"]
     if data.get("price") is not None:
         item.price = quantize_cents(Decimal(data["price"]))
+    added = added_on(item.added_on, item.created_at)
     if "cooling_until" in data:
         item.cooling_until = data["cooling_until"]
+        item.cooling_days = cooling_length(added, item.cooling_until)
     if data.get("cooling_days") is not None:
         # The schema refuses it beside `cooling_until`, so this never
         # overwrites a date sent in the same request.
-        item.cooling_until = cooling_until_for(
-            added_on(item.added_on, item.created_at), int(data["cooling_days"])
-        )
+        item.cooling_days = max(0, int(data["cooling_days"]))
+        item.cooling_until = cooling_until_for(added, item.cooling_days)
     mark_before = (item.mark_kind, item.mark_value)
     for key in ("check_cadence", "mark_kind"):
         if data.get(key) is not None:
@@ -912,6 +914,7 @@ def _fields(item: WishlistItem) -> dict[str, Any]:
         "is_priority": item.is_priority,
         "added_on": added_on(item.added_on, item.created_at),
         "cooling_until": item.cooling_until,
+        "cooling_days": item.cooling_days,
         "bought_on": item.bought_on,
         "paid": item.paid,
         "let_go_on": item.let_go_on,

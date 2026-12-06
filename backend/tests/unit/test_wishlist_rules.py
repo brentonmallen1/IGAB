@@ -13,6 +13,7 @@ from igab.guide.wishlist import (
     SimilarInput,
     check_bought_on,
     cooling_days_arg,
+    cooling_length,
     cooling_state,
     cooling_until_for,
     dot_visible_to,
@@ -68,25 +69,45 @@ class TestCoolingOff:
         assert cooling_days_arg("0") == 0
 
 
+class TestCoolingLength:
+    def test_from_the_day_added_to_its_end(self):
+        assert cooling_length(date(2026, 8, 1), date(2026, 8, 31)) == 30
+
+    def test_an_end_before_it_was_added_is_zero_not_negative(self):
+        assert cooling_length(date(2026, 8, 10), date(2026, 8, 1)) == 0
+
+    def test_no_cool_off_has_no_length(self):
+        assert cooling_length(date(2026, 8, 1), None) is None
+
+
 class TestPutBack:
-    def test_a_fresh_cool_off_of_its_original_length(self):
-        added = date(2026, 8, 1)
-        assert put_back_cooling(added, added + timedelta(days=30), TODAY) == TODAY + timedelta(
-            days=30
-        )
+    def test_a_fresh_cool_off_of_its_stored_length(self):
+        assert put_back_cooling(30, TODAY) == TODAY + timedelta(days=30)
 
     def test_a_zero_day_cool_off_puts_back_as_zero(self):
         """Ending today, so not cooling: put back is not a punishment."""
-        added = date(2026, 8, 1)
-        until = put_back_cooling(added, added, TODAY)
+        until = put_back_cooling(0, TODAY)
         assert until == TODAY
         assert not is_cooling(until, TODAY)
 
     def test_an_item_that_never_had_one_gets_none(self):
-        assert put_back_cooling(date(2026, 8, 1), None, TODAY) is None
+        assert put_back_cooling(None, TODAY) is None
 
-    def test_a_cool_off_ending_before_it_was_added_is_zero_not_negative(self):
-        assert put_back_cooling(date(2026, 8, 10), date(2026, 8, 1), TODAY) == TODAY
+    def test_let_go_and_put_back_twice_keeps_the_same_length(self):
+        """The length is stored, never read back off the dates: after the
+        first put back the end counts from that day, not from the day the
+        item was added, and a length recovered as `cooling_until - added_on`
+        grew by the gap every round (10 days, then 30, then 60...)."""
+        added = date(2026, 8, 1)
+        stored = cooling_length(added, cooling_until_for(added, 10))
+        assert stored == 10
+        first = put_back_cooling(stored, date(2026, 8, 21))
+        second = put_back_cooling(stored, date(2026, 9, 20))
+        assert first == date(2026, 8, 31)
+        assert second == date(2026, 9, 30)
+        assert (second - date(2026, 9, 20)).days == (first - date(2026, 8, 21)).days == 10
+        # What the old rule would have done on the second round.
+        assert cooling_length(added, first) == 30
 
 
 class TestBoughtOn:

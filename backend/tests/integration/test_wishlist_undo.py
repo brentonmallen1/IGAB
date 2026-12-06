@@ -111,7 +111,7 @@ class TestItems:
             "Trailhead Outfitters",
             300,
         )
-        assert row["cooling_until"] == wish["cooling_until"]
+        assert (row["cooling_until"], row["cooling_days"]) == (wish["cooling_until"], 0)
         assert (row["check_cadence"], row["mark_kind"], row["mark_value"], row["mark_from"]) == (
             "off",
             "none",

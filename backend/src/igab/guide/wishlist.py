@@ -149,20 +149,29 @@ def cooling_state(cooling_until: date | None, today: date) -> Cooling:
     )
 
 
-def put_back_cooling(added: date, cooling_until: date | None, today: date) -> date | None:
-    """The cool-off an item put back on the list starts again with.
-
-    A fresh cool-off of the item's original length, counted from today;
-    `added_on` is kept, so the item's age still says how long it has been
-    wanted. The length is what the stored dates say it was — `cooling_until`
-    minus `added_on`, never negative — so a 0-day cool-off puts back as 0
-    days (ending today: not cooling), and an item that never had one gets
-    none.
-    """
+def cooling_length(added: date, cooling_until: date | None) -> int | None:
+    """The cool-off's length in days, as stored on the item (`cooling_days`):
+    from the day it was added to its end, never negative; None with none.
+    Set whenever the cool-off is set, so put back can reuse it."""
     if cooling_until is None:
         return None
-    length = max(0, (cooling_until - added).days)
-    return today + timedelta(days=length)
+    return max(0, (cooling_until - added).days)
+
+
+def put_back_cooling(cooling_days: int | None, today: date) -> date | None:
+    """The cool-off an item put back on the list starts again with.
+
+    A fresh cool-off of the item's stored length (`cooling_days`), counted
+    from today; `added_on` is kept, so the item's age still says how long it
+    has been wanted. The stored length, never one recovered from the dates:
+    after a put back the end no longer counts from the day it was added, and
+    a length read off the dates would grow with every let go and put back.
+    A 0-day cool-off puts back as 0 days (ending today: not cooling), and an
+    item that never had one gets none.
+    """
+    if cooling_days is None:
+        return None
+    return today + timedelta(days=max(0, cooling_days))
 
 
 def check_bought_on(on: date, added: date, today: date) -> None:
