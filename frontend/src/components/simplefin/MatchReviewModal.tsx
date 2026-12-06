@@ -193,7 +193,8 @@ export function MatchReviewModal({
       }
       onClose={onClose}
       historyKey="match-review"
-      className="match-modal merge-pair-dialog"
+      // Two cards side by side and the result under them: a pair read across.
+      width="lg"
       // The decision is the footer's, pinned under a card tall enough to
       // scroll; moving through the queue sits at the start, where Delete sits
       // in a settings dialog.

@@ -54,6 +54,7 @@ export function DatedAmountForm({
       title={title}
       onClose={onClose}
       historyKey="dated-amount"
+      width="md"
       footer={
         <div className="dialog-actions">
           {error && (

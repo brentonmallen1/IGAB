@@ -25,7 +25,6 @@
   flex-wrap: wrap;
   gap: var(--spacing-md);
   padding-bottom: var(--spacing-sm);
-  margin-bottom: var(--spacing-md);
   border-bottom: 1px solid var(--border-subtle);
   font-size: var(--font-size-sm);
   color: var(--text-secondary);
@@ -46,10 +45,6 @@
   color: var(--color-negative);
 }
 
-.csv-import__mapping-form {
-  margin-bottom: var(--spacing-md);
-}
-
 .csv-import__mapping {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
@@ -59,13 +54,12 @@
 }
 
 .csv-import__note {
-  margin: 0 0 var(--spacing-md);
+  margin: 0;
   font-size: var(--font-size-xs);
   color: var(--text-secondary);
 }
 
 .csv-import__skipped {
-  margin-bottom: var(--spacing-md);
   font-size: var(--font-size-xs);
   color: var(--text-secondary);
 }

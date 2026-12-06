@@ -12,6 +12,7 @@ import {
 } from '../../api/simplefin'
 import { formatSyncAge } from '../simplefin/SyncStatusIcon'
 import { Dialog } from '../common/Dialog/Dialog'
+import { DialogColumns, DialogSection } from '../common/Dialog/DialogLayout'
 import { useFormatters } from '../../hooks/useFormatters'
 import { AlertTriangle } from 'lucide-react'
 
@@ -198,6 +199,7 @@ export function AccountSettingsModal({ accountId, onClose }: Props) {
         title="Account Settings"
         onClose={onClose}
         historyKey="account-settings"
+        width="lg"
         footer={
           <div className="dialog-actions">
             <Button
@@ -225,217 +227,245 @@ export function AccountSettingsModal({ accountId, onClose }: Props) {
         }
       >
         <form id="acct-settings-form" className="dialog-form" onSubmit={handleSave}>
-          <Field label="Name">
-            <Input ref={nameRef} value={name} onChange={(e) => setName(e.target.value)} />
-          </Field>
-          <AccountTypeField
-            value={accountType}
-            options={typeOptions}
-            onChange={(key) => {
-              setAccountType(key)
-              // A different type brings its own default for the flag, as on
-              // the New Account form. Saving is still the only thing that
-              // changes the account.
-              const picked = typeOptions.find((t) => t.key === key)
-              if (picked) setCountsAsSavings(picked.default_counts_as_savings)
-            }}
-            onHelp={() => setShowTypeInfo(true)}
-          />
-          <CheckboxField
-            label="On budget"
-            checked={onBudget}
-            onCheckedChange={(checked) => setOnBudget(checked)}
-          />
-          <CountsAsSavingsField
-            onBudget={onBudget}
-            classification={classification}
-            checked={countsAsSavings}
-            onChange={setCountsAsSavings}
-          />
-          <CountsTowardEmergencyFundField
-            onBudget={onBudget}
-            classification={classification}
-            countsAsSavings={countsAsSavings}
-            checked={countsTowardEmergencyFund}
-            onChange={setCountsTowardEmergencyFund}
-          />
-          <Field label="Note">
-            <Input
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder="Optional note…"
-            />
-          </Field>
-          <AccountNumbersSection
-            account={account}
-            onSave={(patch) => updateAccount.mutateAsync({ id: accountId, ...patch })}
-          />
-          {budgetId && <CardEndingsSection budgetId={budgetId} accountId={accountId} />}
-          {/* The answer to "my card came in with three months of history
-              and now everything is red". That spending predates the
-              budget: it is opening debt, not overspending to cover. The
-              hint sits outside the label so it is not part of the name. */}
-          <Field
-            label="Budget starts"
-            hint={
-              budgetStart
-                ? BUDGET_START_NOTE
-                : 'Leave empty to treat this account’s whole history as part of your budget. ' +
-                  'Set a date when an account arrives with history from before you tracked it.'
-            }
-          >
-            <Input
-              type="date"
-              value={budgetStart}
-              onChange={(e) => setBudgetStart(e.target.value)}
-            />
-          </Field>
+          {/* What the account is, and the numbers that identify it, are the
+              main column; how the budget counts it and the bank link are
+              settings, beside them. */}
+          <DialogColumns
+            aside={
+              <>
+                <DialogSection
+                  title="Budgeting"
+                  description="Whether this account’s money is in your envelopes, and from when."
+                >
+                  <CheckboxField
+                    label="On budget"
+                    checked={onBudget}
+                    onCheckedChange={(checked) => setOnBudget(checked)}
+                  />
+                  <CountsAsSavingsField
+                    onBudget={onBudget}
+                    classification={classification}
+                    checked={countsAsSavings}
+                    onChange={setCountsAsSavings}
+                  />
+                  <CountsTowardEmergencyFundField
+                    onBudget={onBudget}
+                    classification={classification}
+                    countsAsSavings={countsAsSavings}
+                    checked={countsTowardEmergencyFund}
+                    onChange={setCountsTowardEmergencyFund}
+                  />
+                  {/* The answer to "my card came in with three months of history
+                      and now everything is red". That spending predates the
+                      budget: it is opening debt, not overspending to cover. The
+                      hint sits outside the label so it is not part of the name. */}
+                  <Field
+                    label="Budget starts"
+                    hint={
+                      budgetStart
+                        ? BUDGET_START_NOTE
+                        : 'Leave empty to treat this account’s whole history as part of your budget. ' +
+                          'Set a date when an account arrives with history from before you tracked it.'
+                    }
+                  >
+                    <Input
+                      type="date"
+                      value={budgetStart}
+                      onChange={(e) => setBudgetStart(e.target.value)}
+                    />
+                  </Field>
+                </DialogSection>
 
-          {/* SimpleFIN section */}
-          {connections.length > 0 && (
-            <div className="acct-modal__section acct-modal__section--simplefin">
-              <div className="acct-modal__section-title">SimpleFIN sync</div>
-              {isLinked ? (
-                <div className="acct-modal__sf-linked">
-                  {orphan && (
-                    /* The bank reissued this account's id, so the link still
-                       looks fine and imports nothing. One button, because the
-                       alternative is matching bank strings by eye in a list
-                       of twenty. */
-                    <div className="acct-modal__sf-orphan">
-                      <AlertTriangle size={13} />
-                      <div>
-                        <strong>This link no longer resolves.</strong> The bank stopped offering{' '}
-                        <code>{account.simplefin_account_id}</code>, so nothing has imported since.
-                        {orphan.suggested_feed_id && orphanConnectionId && (
-                          <>
-                            {' '}
-                            <Button
-                              busy={link.isPending}
-                              onClick={() =>
-                                handleLink(orphan.suggested_feed_id as string, orphanConnectionId)
+                {connections.length > 0 && (
+                  <DialogSection title="SimpleFIN sync">
+                    {isLinked ? (
+                      <div className="acct-modal__sf-linked">
+                        {orphan && (
+                          /* The bank reissued this account's id, so the link still
+                             looks fine and imports nothing. One button, because the
+                             alternative is matching bank strings by eye in a list
+                             of twenty. */
+                          <div className="acct-modal__sf-orphan">
+                            <AlertTriangle size={13} />
+                            <div>
+                              <strong>This link no longer resolves.</strong> The bank stopped
+                              offering <code>{account.simplefin_account_id}</code>, so nothing has
+                              imported since.
+                              {orphan.suggested_feed_id && orphanConnectionId && (
+                                <>
+                                  {' '}
+                                  <Button
+                                    busy={link.isPending}
+                                    onClick={() =>
+                                      handleLink(
+                                        orphan.suggested_feed_id as string,
+                                        orphanConnectionId
+                                      )
+                                    }
+                                  >
+                                    {`Relink to ${orphan.suggested_feed_name ?? orphan.suggested_feed_id}`}
+                                  </Button>
+                                </>
+                              )}
+                            </div>
+                          </div>
+                        )}
+                        <div className="acct-modal__sf-name">
+                          <span className="acct-modal__sf-badge">Linked</span>
+                          {account.simplefin_account_name ?? account.simplefin_account_id}
+                        </div>
+                        <div className="acct-modal__sf-meta">
+                          {formatSyncAge(account.last_simplefin_sync_at ?? null)}
+                        </div>
+                        <CheckboxField
+                          label="Sync enabled"
+                          checked={account.simplefin_sync_enabled ?? true}
+                          onCheckedChange={(checked) => updateSyncSettings.mutate(checked)}
+                        />
+                        {/* The recovery after a gap. A sync only asks the bank for
+                            the days since it last served this account; after the
+                            bank re-linked, or when the balance here is off from
+                            the bank's, the missing days are behind that. Safe any
+                            time: rows already here re-stamp or skip, and only
+                            what is missing imports. */}
+                        <Button
+                          className="acct-modal__start"
+                          onClick={refetch.run}
+                          busy={refetch.isPending}
+                        >
+                          {REFETCH_LABEL}
+                        </Button>
+                        <p className="dialog-form__hint">
+                          For after your bank re-linked this account, or when the balance here is
+                          off from what the bank reports. Nothing already here is duplicated.
+                        </p>
+                        <Button
+                          variant="danger"
+                          className="acct-modal__start"
+                          onClick={handleUnlink}
+                          disabled={unlink.isPending}
+                        >
+                          Disconnect
+                        </Button>
+                      </div>
+                    ) : (
+                      <div className="acct-modal__sf-unlinked">
+                        <span className="acct-modal__sf-none">Not linked to SimpleFIN</span>
+                        {manageable.length === 0 ? (
+                          <p className="dialog-form__hint">
+                            Only the person who connected the bank, or an owner of this budget, can
+                            link an account to it.
+                          </p>
+                        ) : !showLinkPicker ? (
+                          <Button
+                            className="acct-modal__start"
+                            onClick={() => setShowLinkPicker(true)}
+                          >
+                            Link account…
+                          </Button>
+                        ) : (
+                          <div className="acct-modal__sf-picker">
+                            {manageable.length > 1 && (
+                              <Select
+                                aria-label="Bank connection"
+                                value={linkConnectionId ?? ''}
+                                disabled={link.isPending}
+                                onChange={(e) => setPickedConnectionId(e.target.value)}
+                              >
+                                {manageable.map((c) => (
+                                  <option key={c.id} value={c.id}>
+                                    {connectionLabel(connections.indexOf(c))}
+                                  </option>
+                                ))}
+                              </Select>
+                            )}
+                            <Select
+                              key={linkConnectionId ?? ''}
+                              aria-label="Bank account"
+                              defaultValue=""
+                              disabled={link.isPending || remoteLoading}
+                              onChange={(e) =>
+                                e.target.value &&
+                                linkConnectionId &&
+                                handleLink(e.target.value, linkConnectionId)
                               }
                             >
-                              {`Relink to ${orphan.suggested_feed_name ?? orphan.suggested_feed_id}`}
+                              <option value="">
+                                {link.isPending
+                                  ? 'Linking…'
+                                  : remoteLoading
+                                    ? 'Loading accounts…'
+                                    : 'Select account…'}
+                              </option>
+                              {remoteAccounts.map((ra) => (
+                                <option key={ra.id} value={ra.id}>
+                                  {ra.name ?? ra.id}
+                                </option>
+                              ))}
+                            </Select>
+                            <Button
+                              onClick={() => {
+                                setShowLinkPicker(false)
+                                setLinkError(null)
+                              }}
+                            >
+                              Cancel
                             </Button>
-                          </>
+                            {(linkError || remoteError) && (
+                              <span className="dialog-form__error acct-modal__sf-error">
+                                {linkError ??
+                                  apiErrorMessage(
+                                    remoteError,
+                                    'Could not list the bank’s accounts — try again in a moment'
+                                  )}
+                              </span>
+                            )}
+                          </div>
                         )}
                       </div>
-                    </div>
-                  )}
-                  <div className="acct-modal__sf-name">
-                    <span className="acct-modal__sf-badge">Linked</span>
-                    {account.simplefin_account_name ?? account.simplefin_account_id}
-                  </div>
-                  <div className="acct-modal__sf-meta">
-                    {formatSyncAge(account.last_simplefin_sync_at ?? null)}
-                  </div>
-                  <CheckboxField
-                    label="Sync enabled"
-                    checked={account.simplefin_sync_enabled ?? true}
-                    onCheckedChange={(checked) => updateSyncSettings.mutate(checked)}
-                  />
-                  {/* The recovery after a gap. A sync only asks the bank for
-                      the days since it last served this account; after the
-                      bank re-linked, or when the balance here is off from
-                      the bank's, the missing days are behind that. Safe any
-                      time: rows already here re-stamp or skip, and only
-                      what is missing imports. */}
-                  <Button
-                    className="acct-modal__start"
-                    onClick={refetch.run}
-                    busy={refetch.isPending}
-                  >
-                    {REFETCH_LABEL}
-                  </Button>
-                  <p className="dialog-form__hint">
-                    For after your bank re-linked this account, or when the balance here is off from
-                    what the bank reports. Nothing already here is duplicated.
-                  </p>
-                  <Button
-                    variant="danger"
-                    className="acct-modal__start"
-                    onClick={handleUnlink}
-                    disabled={unlink.isPending}
-                  >
-                    Disconnect
-                  </Button>
-                </div>
-              ) : (
-                <div className="acct-modal__sf-unlinked">
-                  <span className="acct-modal__sf-none">Not linked to SimpleFIN</span>
-                  {manageable.length === 0 ? (
-                    <p className="dialog-form__hint">
-                      Only the person who connected the bank, or an owner of this budget, can link
-                      an account to it.
-                    </p>
-                  ) : !showLinkPicker ? (
-                    <Button className="acct-modal__start" onClick={() => setShowLinkPicker(true)}>
-                      Link account…
-                    </Button>
-                  ) : (
-                    <div className="acct-modal__sf-picker">
-                      {manageable.length > 1 && (
-                        <Select
-                          aria-label="Bank connection"
-                          value={linkConnectionId ?? ''}
-                          disabled={link.isPending}
-                          onChange={(e) => setPickedConnectionId(e.target.value)}
-                        >
-                          {manageable.map((c) => (
-                            <option key={c.id} value={c.id}>
-                              {connectionLabel(connections.indexOf(c))}
-                            </option>
-                          ))}
-                        </Select>
-                      )}
-                      <Select
-                        key={linkConnectionId ?? ''}
-                        aria-label="Bank account"
-                        defaultValue=""
-                        disabled={link.isPending || remoteLoading}
-                        onChange={(e) =>
-                          e.target.value &&
-                          linkConnectionId &&
-                          handleLink(e.target.value, linkConnectionId)
-                        }
-                      >
-                        <option value="">
-                          {link.isPending
-                            ? 'Linking…'
-                            : remoteLoading
-                              ? 'Loading accounts…'
-                              : 'Select account…'}
-                        </option>
-                        {remoteAccounts.map((ra) => (
-                          <option key={ra.id} value={ra.id}>
-                            {ra.name ?? ra.id}
-                          </option>
-                        ))}
-                      </Select>
-                      <Button
-                        onClick={() => {
-                          setShowLinkPicker(false)
-                          setLinkError(null)
-                        }}
-                      >
-                        Cancel
-                      </Button>
-                      {(linkError || remoteError) && (
-                        <span className="dialog-form__error acct-modal__sf-error">
-                          {linkError ??
-                            apiErrorMessage(
-                              remoteError,
-                              'Could not list the bank’s accounts — try again in a moment'
-                            )}
-                        </span>
-                      )}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          )}
+                    )}
+                  </DialogSection>
+                )}
+              </>
+            }
+          >
+            <DialogSection title="Account">
+              <Field label="Name">
+                <Input ref={nameRef} value={name} onChange={(e) => setName(e.target.value)} />
+              </Field>
+              <AccountTypeField
+                value={accountType}
+                options={typeOptions}
+                onChange={(key) => {
+                  setAccountType(key)
+                  // A different type brings its own default for the flag, as on
+                  // the New Account form. Saving is still the only thing that
+                  // changes the account.
+                  const picked = typeOptions.find((t) => t.key === key)
+                  if (picked) setCountsAsSavings(picked.default_counts_as_savings)
+                }}
+                onHelp={() => setShowTypeInfo(true)}
+              />
+              <Field label="Note">
+                <Input
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  placeholder="Optional note…"
+                />
+              </Field>
+            </DialogSection>
+
+            <DialogSection
+              title="Numbers and cards"
+              description="For filling in a bank form, and for telling which account a receipt was paid from."
+            >
+              <AccountNumbersSection
+                account={account}
+                onSave={(patch) => updateAccount.mutateAsync({ id: accountId, ...patch })}
+              />
+              {budgetId && <CardEndingsSection budgetId={budgetId} accountId={accountId} />}
+            </DialogSection>
+          </DialogColumns>
         </form>
       </Dialog>
       {showTypeInfo && (

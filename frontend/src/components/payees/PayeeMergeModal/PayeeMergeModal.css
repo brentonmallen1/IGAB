@@ -1,23 +1,5 @@
-/* The overlay, panel, header and footer come from common/Dialog. 0,2,0 so the
-   width beats `.dialog--md`'s 520 regardless of which stylesheet loads last. */
-.dialog.pmerge-modal {
-  --dialog-w: 480px;
-}
-
-/* Dialog's scroll region is the scroller; this is layout only. */
-.pmerge-modal__body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-sm);
-  min-height: 0;
-}
-
-/* Names the radio group, in the shared field label's type. */
-.pmerge-section-label {
-  font-size: var(--font-size-xs);
-  color: var(--text-secondary);
-  margin: 0;
-}
+/* The overlay, panel, header and footer come from common/Dialog, and the
+   two columns and their section headings from DialogLayout. */
 
 .pmerge-options,
 .pmerge-options__names {
@@ -103,23 +85,10 @@
   padding-bottom: 2px;
 }
 
-.pmerge-divider {
-  height: 1px;
-  background: var(--border-color);
-  margin: var(--spacing-xs) 0;
-}
-
 .pmerge-checkbox-row__text {
   display: inline-flex;
   align-items: center;
   gap: var(--spacing-xs);
-}
-
-/* Where the target already has a pattern there is nothing to switch on:
-   the checkbox row's sentence becomes a heading for the choice below. */
-.pmerge-pattern-heading {
-  font-size: var(--font-size-sm);
-  color: var(--text-secondary);
 }
 
 .pmerge-existing-pattern {

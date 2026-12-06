@@ -1,10 +1,7 @@
 /* The overlay, panel, header and footer come from common/Dialog, the buttons
    from DialogForm.css, and the table and TBA summary from previewDialog.css;
-   only what is this preview's own lives here. 0,2,0 so the width beats
-   `.dialog--md`'s 520 regardless of which stylesheet loads last. */
-.dialog.assign-preview-modal {
-  --dialog-w: 560px;
-}
+   only what is this preview's own lives here. Its width is Dialog's `lg`: a
+   per-category table read across. */
 
 .assign-preview-modal__delta {
   font-weight: 500;

@@ -1,16 +1,6 @@
-/* The overlay, panel, header and scroll region come from common/Dialog, and
-   the list from ../manageList.css. Only what a filter row shows lives here.
-   0,2,0 so the width beats `.dialog--md`'s 520 regardless of which
-   stylesheet loads last. */
-.dialog.manage-filters-modal {
-  --dialog-w: 440px;
-}
-
-.manage-filters-modal__section-hint {
-  font-size: var(--font-size-xs);
-  font-weight: 400;
-  color: var(--text-muted);
-}
+/* The overlay, panel, header and scroll region come from common/Dialog, the
+   sections from DialogLayout, and the list from ../manageList.css. Only what
+   a filter row shows lives here. */
 
 .manage-filters-modal__row--quick {
   cursor: grab;

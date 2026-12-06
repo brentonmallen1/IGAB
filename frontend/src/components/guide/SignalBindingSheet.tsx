@@ -125,6 +125,7 @@ export function SignalBindingSheet({
       title={concept.label}
       onClose={onClose}
       historyKey="guide-binding"
+      width="md"
       footer={
         answered ? undefined : (
           <div className="dialog-actions binding__actions">

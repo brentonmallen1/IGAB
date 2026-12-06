@@ -90,6 +90,7 @@ export function MakeTransferDialog({
     <Dialog
       title="Make this a transfer"
       historyKey="make-transfer"
+      width="md"
       onClose={onClose}
       footer={
         <div className="dialog-actions">

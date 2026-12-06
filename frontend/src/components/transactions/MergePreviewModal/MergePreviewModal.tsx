@@ -5,7 +5,6 @@ import type { NamedCategory } from '../../../utils/categoryLabels'
 import { MergePair } from '../MergePair/MergePair'
 import { pairLabels } from '../MergePair/mergePicks'
 import { useMergeResult } from '../MergePair/useMergeResult'
-import './MergePreviewModal.css'
 import { Button } from '../../ui'
 
 interface Props {
@@ -61,7 +60,8 @@ export function MergePreviewModal({
       title="Merge transactions"
       onClose={onCancel}
       historyKey="merge-preview"
-      className="merge-modal merge-pair-dialog"
+      // Two cards side by side and the result under them: a pair read across.
+      width="lg"
       footer={
         <div className="dialog-actions">
           {error && <span className="dialog-form__error">{error}</span>}

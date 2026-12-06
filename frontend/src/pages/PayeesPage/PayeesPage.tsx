@@ -420,7 +420,7 @@ export function PayeesPage() {
             title="Payee cleanup"
             onClose={() => setShowCleanupModal(false)}
             historyKey="payee-cleanup"
-            className="payees-wizard"
+            width="sm"
             footer={
               <div className="dialog-actions">
                 <div className="dialog-actions__end">
@@ -457,7 +457,7 @@ export function PayeesPage() {
             title={`Cleanup wizard — ${wizardIdx + 1} of ${wizardGroups.length}`}
             onClose={() => setShowWizard(false)}
             historyKey="payee-wizard"
-            className="payees-wizard"
+            width="md"
             footer={
               <div className="dialog-actions">
                 <Button onClick={prevWizard} disabled={wizardIdx === 0}>
@@ -489,7 +489,7 @@ export function PayeesPage() {
                 Uncheck any that don't belong, then merge the rest — you'll choose the surviving
                 name next.
               </p>
-              <div className="payees-wizard__options scroll-list">
+              <div className="payees-wizard__options">
                 {currentGroup.payees.map((p) => {
                   const isChecked = wizardChecked.has(p.id)
                   const isPeeking = wizardPeekId === p.id

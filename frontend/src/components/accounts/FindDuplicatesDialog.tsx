@@ -25,6 +25,7 @@ export function FindDuplicatesDialog({ accountName, initial, onScan, onClose, is
       title="Find possible duplicates"
       onClose={onClose}
       historyKey="find-duplicates"
+      width="md"
       footer={
         <div className="dialog-actions">
           <div className="dialog-actions__end">

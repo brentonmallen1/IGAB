@@ -95,6 +95,7 @@ function RestoreModal({
       title={`Restore “${budgetName}”`}
       onClose={onCancel}
       historyKey="snapshot-restore"
+      width="sm"
       footer={
         <div className="dialog-actions">
           {shown && <span className="dialog-form__error">{shown}</span>}

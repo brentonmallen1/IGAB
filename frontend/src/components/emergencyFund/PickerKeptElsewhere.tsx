@@ -1,6 +1,6 @@
-import { useId } from 'react'
 import type { ExternalDraft } from './pickerChoice'
 import { CheckboxField, Field, Input } from '../ui'
+import { DialogSection } from '../common/Dialog/DialogLayout'
 
 /** The picker's Kept elsewhere section: money outside IGAB, said once. */
 export function PickerKeptElsewhere({
@@ -13,12 +13,8 @@ export function PickerKeptElsewhere({
   /** Set when the typed amount does not parse — it blocks Save. */
   amountError: string | null
 }) {
-  const base = useId()
   return (
-    <section className="ef-picker__section" aria-labelledby={`${base}-title`}>
-      <h4 id={`${base}-title`} className="ef-picker__title">
-        Kept elsewhere
-      </h4>
+    <DialogSection title="Kept elsewhere">
       <CheckboxField
         label="I keep some of it somewhere IGAB doesn’t track"
         checked={draft.declared}
@@ -45,6 +41,6 @@ export function PickerKeptElsewhere({
           </Field>
         </div>
       )}
-    </section>
+    </DialogSection>
   )
 }

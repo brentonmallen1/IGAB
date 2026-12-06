@@ -44,13 +44,13 @@
   gap: var(--spacing-xs);
 }
 
-/* The group's caption reads as a Field's label (text-sm, medium, body
+/* The group's caption reads as a Field's label (text-sm, medium, secondary
    colour), so "Bill due" above a mode switch and "Name" above a box are
    one kind of label, not two. */
 .dialog-form__field > :is(span, label):first-child {
   font-size: var(--font-size-sm);
   font-weight: 500;
-  color: var(--text-primary);
+  color: var(--text-secondary);
 }
 
 .dialog-form__hint {

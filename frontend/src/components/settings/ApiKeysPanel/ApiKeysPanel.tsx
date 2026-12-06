@@ -12,6 +12,7 @@ import {
 import { useBudgets } from '../../../api/budgets'
 import { useFormatters } from '../../../hooks/useFormatters'
 import { Dialog } from '../../common/Dialog/Dialog'
+import { DialogColumns, DialogSection } from '../../common/Dialog/DialogLayout'
 import {
   KEY_PLACEHOLDER,
   MCP_CLIENTS,
@@ -257,6 +258,7 @@ function NewKeyDialog({
       title="New API key"
       historyKey="api-key-new"
       onClose={onClose}
+      width="md"
       footer={
         <div className="dialog-buttons">
           {/* Enabled, with the reason in the footer when it cannot go
@@ -320,6 +322,7 @@ function IssuedKeyDialog({ issued, onClose }: { issued: ApiKeyCreated; onClose: 
       title="Your new key"
       historyKey="api-key-issued"
       onClose={onClose}
+      width="lg"
       footer={
         <div className="dialog-buttons">
           <Button variant="primary" onClick={onClose}>
@@ -328,46 +331,57 @@ function IssuedKeyDialog({ issued, onClose }: { issued: ApiKeyCreated; onClose: 
         </div>
       }
     >
-      <div className="dialog-form">
-        <p className="dialog-form__hint api-key__warning">
-          Copy it now. The server keeps only a hash, the same way it does for a password, so this is
-          the one time it can be shown. If you lose it, revoke this key and make another.
-        </p>
+      {/* The key is the one thing here that cannot be had again, so it has
+          the main column; connecting a client is also in Settings afterwards,
+          so it is the side panel. */}
+      <DialogColumns
+        aside={
+          <DialogSection
+            title="Connect a client"
+            description="The same instructions are in Settings afterwards; this key is not."
+          >
+            <Field label="Client">
+              <Select value={kind} onChange={(e) => setKind(e.target.value as McpClientKind)}>
+                {MCP_CLIENTS.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
 
-        <Field label="Key">
-          <Input readOnly value={issued.key} onFocus={(e) => e.currentTarget.select()} />
-        </Field>
-        <CopyButton text={issued.key} label="Copy key" />
+            <Field
+              label={client.fieldLabel}
+              hint={
+                <>
+                  Any MCP client works — it is an ordinary bearer token. Point yours at{' '}
+                  <code>{mcpEndpoint(origin)}</code> with this key in an Authorization header.
+                </>
+              }
+            >
+              <Textarea
+                readOnly
+                rows={snippet.split('\n').length + 1}
+                value={snippet}
+                onFocus={(e) => e.currentTarget.select()}
+              />
+            </Field>
+            <CopyButton text={snippet} label={client.copyLabel} />
+          </DialogSection>
+        }
+      >
+        <DialogSection title="The key">
+          <p className="dialog-form__hint api-key__warning">
+            Copy it now. The server keeps only a hash, the same way it does for a password, so this
+            is the one time it can be shown. If you lose it, revoke this key and make another.
+          </p>
 
-        <Field label="Client">
-          <Select value={kind} onChange={(e) => setKind(e.target.value as McpClientKind)}>
-            {MCP_CLIENTS.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.label}
-              </option>
-            ))}
-          </Select>
-        </Field>
-
-        <Field
-          label={client.fieldLabel}
-          hint={
-            <>
-              Any MCP client works — it is an ordinary bearer token. Point yours at{' '}
-              <code>{mcpEndpoint(origin)}</code> with this key in an Authorization header. The same
-              instructions are in Settings afterwards; this key is not.
-            </>
-          }
-        >
-          <Textarea
-            readOnly
-            rows={snippet.split('\n').length + 1}
-            value={snippet}
-            onFocus={(e) => e.currentTarget.select()}
-          />
-        </Field>
-        <CopyButton text={snippet} label={client.copyLabel} />
-      </div>
+          <Field label="Key">
+            <Input readOnly value={issued.key} onFocus={(e) => e.currentTarget.select()} />
+          </Field>
+          <CopyButton text={issued.key} label="Copy key" />
+        </DialogSection>
+      </DialogColumns>
     </Dialog>
   )
 }

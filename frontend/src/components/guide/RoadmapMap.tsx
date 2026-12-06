@@ -314,6 +314,7 @@ export function RoadmapMap() {
           title={`Step ${selectedNode.stage.step} — ${selectedNode.stage.title}`}
           onClose={() => setSelected(null)}
           historyKey="flow-node"
+          width="md"
         >
           {detail}
         </GuideDialog>

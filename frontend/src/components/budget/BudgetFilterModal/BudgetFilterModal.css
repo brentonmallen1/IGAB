@@ -9,22 +9,21 @@
   gap: var(--spacing-xs);
 }
 
+/* The groups flow down columns as wide as the main column allows, so a long
+   budget reads across instead of scrolling. No height cap: the dialog's body
+   is the one scroller. */
 .filter-modal__category-list {
-  border: 1px solid var(--border-color);
+  columns: 14rem;
+  column-gap: var(--spacing-lg);
+  padding: var(--spacing-sm) var(--spacing-md);
+  border: 1px solid var(--edge);
   border-radius: var(--border-radius-sm);
-  background-color: var(--bg-secondary);
-  max-height: 320px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  background-color: var(--surface-sunken);
 }
 
 .filter-modal__group {
-  padding: var(--spacing-sm) var(--spacing-md);
-  border-bottom: 1px solid var(--border-color);
-}
-
-.filter-modal__group:last-child {
-  border-bottom: none;
+  break-inside: avoid;
+  padding: var(--spacing-xs) 0 var(--spacing-sm);
 }
 
 .filter-modal__group-header {

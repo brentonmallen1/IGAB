@@ -25,6 +25,7 @@ export function NLQuickEntry({ budgetId, accountId = null, onClose, onDone }: Pr
       title="Describe a transaction"
       onClose={onClose}
       historyKey="nl-entry"
+      width="md"
       className="nl-entry"
     >
       <NLEntryForm

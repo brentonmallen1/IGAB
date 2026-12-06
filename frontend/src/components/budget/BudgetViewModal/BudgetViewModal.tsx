@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Plus, X } from 'lucide-react'
 import { useCategories, useCategoryGroups } from '../../../api/categories'
 import { renderableCategories, renderableGroups } from '../budgetGroups'
@@ -12,6 +12,7 @@ import { apiErrorMessage } from '../../../api/client'
 import { useUIStore } from '../../../stores/uiStore'
 import { confirmAsync } from '../../../stores/confirmStore'
 import { Dialog } from '../../common/Dialog/Dialog'
+import { DialogColumns, DialogSection } from '../../common/Dialog/DialogLayout'
 import { useDragReorder } from '../../../hooks/useDragReorder'
 import { moveItem } from '../../../utils/listOrder'
 import './BudgetViewModal.css'
@@ -103,8 +104,6 @@ function ViewEditor({
     )
   })
   const [error, setError] = useState<string | null>(null)
-  const groupsLabelId = useId()
-  const categoriesLabelId = useId()
 
   const nameRef = useRef<HTMLInputElement>(null)
   useEffect(() => {
@@ -285,209 +284,215 @@ function ViewEditor({
           time. Anything you don’t place shows under <strong>Unassigned</strong>.
         </p>
 
-        <Field label="View name">
-          <Input
-            ref={nameRef}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Need / Want / Save"
-            maxLength={100}
-          />
-        </Field>
-
-        {/* With no groups, everything is unassigned — hiding the unassigned
-            would render the budget page empty. The grid ignores the flag in
-            that case (viewGrouping.ts); disabling it here says so up front. */}
-        <CheckboxField
-          className="view-editor__toggle"
-          label="Hide unassigned categories"
-          hint={
-            groupNames.length === 0
-              ? 'Add a group first — with no groups, every category is unassigned and hiding them would leave this view empty.'
-              : hideUnassigned
-                ? 'Anything you don’t place is left out of this view — including categories you add later.'
-                : 'Anything you don’t place shows under Unassigned, so new categories don’t go missing.'
-          }
-          checked={effectiveHideUnassigned}
-          disabled={groupNames.length === 0}
-          onCheckedChange={setHideUnassigned}
-        />
-
-        <div className="dialog-form__field" role="group" aria-labelledby={groupsLabelId}>
-          <span id={groupsLabelId}>
-            Groups in this view
-            {groupNames.length > 1 && (
-              <span className="view-editor__section-hint">
-                {' '}
-                — drag or use the arrows to reorder
-              </span>
-            )}
-          </span>
-          <div className="view-editor__groups">
-            {groupNames.map((g, index) => (
-              <span
-                key={g}
-                className={
-                  'view-editor__chip' +
-                  (drag.overIndex === index && drag.dragIndex !== index
-                    ? ' view-editor__chip--drag-over'
-                    : '')
+        {/* What the person reads down is where each category goes; the
+            groups it can go to, and what happens to the rest, are the view's
+            settings beside it. */}
+        <DialogColumns
+          aside={
+            <>
+              <DialogSection
+                title="Groups in this view"
+                description={
+                  groupNames.length > 1 ? 'Drag or use the arrows to reorder.' : undefined
                 }
-                draggable
-                onDragStart={() => drag.start(index)}
-                onDragEnd={drag.end}
-                onDragOver={(e) => {
-                  e.preventDefault()
-                  drag.over(index)
-                }}
-                onDrop={(e) => {
-                  e.preventDefault()
-                  drag.drop(index)
-                }}
               >
-                {/* Editable in place: a group name is the whole label the user
-                  reads on the budget page, and getting it wrong should not
-                  mean deleting the group and reassigning everything in it. */}
-                {/* Uncontrolled, so a rejected rename (blank or duplicate)
-                  used to leave the typed text sitting in the DOM while state
-                  kept the old name — two chips could both read "Need" while
-                  the payload still said ["Need", "Want"]. Reset the field
-                  explicitly whenever the rename does not take. */}
-                <input
-                  data-raw-control="in-place"
-                  className="view-editor__chip-input"
-                  defaultValue={g}
-                  size={Math.max(g.length, 4)}
-                  onBlur={(e) => {
-                    if (!renameGroup(g, e.target.value)) e.target.value = g
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault()
-                      e.currentTarget.blur()
-                    }
-                    if (e.key === 'Escape') {
-                      e.currentTarget.value = g
-                      e.currentTarget.blur()
-                    }
-                  }}
-                  aria-label={`Rename group ${g}`}
-                  maxLength={100}
-                />
-                {/* Native HTML5 drag never fires on a touch screen. The same
-                  moveBy the drag uses, as buttons — the ManageFiltersModal
-                  pattern — shown where there is no pointer. */}
-                <IconButton
-                  size="sm"
-                  className="view-editor__chip-move"
-                  label={`Move group ${g} earlier`}
-                  icon={<ChevronLeft />}
-                  noTooltip
-                  onClick={() => drag.moveBy(index, -1)}
-                  disabled={index === 0}
-                />
-                <IconButton
-                  size="sm"
-                  className="view-editor__chip-move"
-                  label={`Move group ${g} later`}
-                  icon={<ChevronRight />}
-                  noTooltip
-                  onClick={() => drag.moveBy(index, 1)}
-                  disabled={index === groupNames.length - 1}
-                />
-                <IconButton
-                  size="sm"
-                  variant="remove"
-                  label={`Remove group ${g}`}
-                  icon={<X />}
-                  noTooltip
-                  onClick={() => removeGroup(g)}
-                />
-              </span>
-            ))}
-            <span className="view-editor__add-group">
-              <Input
-                className="view-editor__add-input"
-                aria-label="New group name"
-                value={newGroup}
-                onChange={(e) => setNewGroup(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault()
-                    addGroup()
-                  }
-                }}
-                placeholder="Add a group…"
-                maxLength={100}
-              />
-              <IconButton
-                variant="secondary"
-                label="Add group"
-                icon={<Plus />}
-                onClick={addGroup}
-              />
-            </span>
-          </div>
-        </div>
-
-        <div className="dialog-form__field" role="group" aria-labelledby={categoriesLabelId}>
-          <span id={categoriesLabelId}>Where each category goes</span>
-          <div className="view-editor__categories">
-            {categories.map((cat) => {
-              const a = assignment[cat.id]
-              // "Hide unassigned categories" claims every unplaced row. Render
-              // that claim on the row itself — a checked, disabled Hide box —
-              // or the flag looks like it did nothing.
-              const hiddenByFlag = effectiveHideUnassigned && !a?.group && !a?.hidden
-              const effectiveHidden = (a?.hidden ?? false) || hiddenByFlag
-              return (
-                <div
-                  key={cat.id}
-                  className={
-                    'view-editor__row' + (effectiveHidden ? ' view-editor__row--hidden' : '')
-                  }
-                >
-                  <span className="view-editor__cat">
-                    {cat.name}
-                    <span className="view-editor__cat-group">
-                      {groupNameById.get(cat.category_group_id)}
+                <div className="view-editor__groups">
+                  {groupNames.map((g, index) => (
+                    <span
+                      key={g}
+                      className={
+                        'view-editor__chip' +
+                        (drag.overIndex === index && drag.dragIndex !== index
+                          ? ' view-editor__chip--drag-over'
+                          : '')
+                      }
+                      draggable
+                      onDragStart={() => drag.start(index)}
+                      onDragEnd={drag.end}
+                      onDragOver={(e) => {
+                        e.preventDefault()
+                        drag.over(index)
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault()
+                        drag.drop(index)
+                      }}
+                    >
+                      {/* Editable in place: a group name is the whole label the user
+                        reads on the budget page, and getting it wrong should not
+                        mean deleting the group and reassigning everything in it. */}
+                      {/* Uncontrolled, so a rejected rename (blank or duplicate)
+                        used to leave the typed text sitting in the DOM while state
+                        kept the old name — two chips could both read "Need" while
+                        the payload still said ["Need", "Want"]. Reset the field
+                        explicitly whenever the rename does not take. */}
+                      <input
+                        data-raw-control="in-place"
+                        className="view-editor__chip-input"
+                        defaultValue={g}
+                        size={Math.max(g.length, 4)}
+                        onBlur={(e) => {
+                          if (!renameGroup(g, e.target.value)) e.target.value = g
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault()
+                            e.currentTarget.blur()
+                          }
+                          if (e.key === 'Escape') {
+                            e.currentTarget.value = g
+                            e.currentTarget.blur()
+                          }
+                        }}
+                        aria-label={`Rename group ${g}`}
+                        maxLength={100}
+                      />
+                      {/* Native HTML5 drag never fires on a touch screen. The same
+                        moveBy the drag uses, as buttons — the ManageFiltersModal
+                        pattern — shown where there is no pointer. */}
+                      <IconButton
+                        size="sm"
+                        className="view-editor__chip-move"
+                        label={`Move group ${g} earlier`}
+                        icon={<ChevronLeft />}
+                        noTooltip
+                        onClick={() => drag.moveBy(index, -1)}
+                        disabled={index === 0}
+                      />
+                      <IconButton
+                        size="sm"
+                        className="view-editor__chip-move"
+                        label={`Move group ${g} later`}
+                        icon={<ChevronRight />}
+                        noTooltip
+                        onClick={() => drag.moveBy(index, 1)}
+                        disabled={index === groupNames.length - 1}
+                      />
+                      <IconButton
+                        size="sm"
+                        variant="remove"
+                        label={`Remove group ${g}`}
+                        icon={<X />}
+                        noTooltip
+                        onClick={() => removeGroup(g)}
+                      />
                     </span>
+                  ))}
+                  <span className="view-editor__add-group">
+                    <Input
+                      className="view-editor__add-input"
+                      aria-label="New group name"
+                      value={newGroup}
+                      onChange={(e) => setNewGroup(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault()
+                          addGroup()
+                        }
+                      }}
+                      placeholder="Add a group…"
+                      maxLength={100}
+                    />
+                    <IconButton
+                      variant="secondary"
+                      label="Add group"
+                      icon={<Plus />}
+                      onClick={addGroup}
+                    />
                   </span>
-                  <Select
-                    size="sm"
-                    className="view-editor__select"
-                    value={a?.group ?? ''}
-                    onChange={(e) => assign(cat.id, e.target.value || null)}
-                    disabled={a?.hidden}
-                    aria-label={`Group for ${cat.name}`}
-                  >
-                    <option value="">Unassigned</option>
-                    {groupNames.map((g) => (
-                      <option key={g} value={g}>
-                        {g}
-                      </option>
-                    ))}
-                  </Select>
-                  <label
-                    className="view-editor__hide"
-                    title={
-                      hiddenByFlag
-                        ? 'Hidden by “Hide unassigned categories” — assign a group to bring it back'
-                        : 'Leave this category out of this view'
+                </div>
+              </DialogSection>
+
+              <DialogSection title="Unassigned categories">
+                {/* With no groups, everything is unassigned — hiding the
+                    unassigned would render the budget page empty. The grid
+                    ignores the flag in that case (viewGrouping.ts); disabling
+                    it here says so up front. */}
+                <CheckboxField
+                  label="Hide unassigned categories"
+                  hint={
+                    groupNames.length === 0
+                      ? 'Add a group first — with no groups, every category is unassigned and hiding them would leave this view empty.'
+                      : hideUnassigned
+                        ? 'Anything you don’t place is left out of this view — including categories you add later.'
+                        : 'Anything you don’t place shows under Unassigned, so new categories don’t go missing.'
+                  }
+                  checked={effectiveHideUnassigned}
+                  disabled={groupNames.length === 0}
+                  onCheckedChange={setHideUnassigned}
+                />
+              </DialogSection>
+            </>
+          }
+        >
+          <Field label="View name">
+            <Input
+              ref={nameRef}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Need / Want / Save"
+              maxLength={100}
+            />
+          </Field>
+
+          <DialogSection title="Where each category goes">
+            <div className="view-editor__categories">
+              {categories.map((cat) => {
+                const a = assignment[cat.id]
+                // "Hide unassigned categories" claims every unplaced row. Render
+                // that claim on the row itself — a checked, disabled Hide box —
+                // or the flag looks like it did nothing.
+                const hiddenByFlag = effectiveHideUnassigned && !a?.group && !a?.hidden
+                const effectiveHidden = (a?.hidden ?? false) || hiddenByFlag
+                return (
+                  <div
+                    key={cat.id}
+                    className={
+                      'view-editor__row' + (effectiveHidden ? ' view-editor__row--hidden' : '')
                     }
                   >
-                    <Checkbox
-                      checked={effectiveHidden}
-                      disabled={hiddenByFlag}
-                      onCheckedChange={() => toggleHidden(cat.id)}
-                    />
-                    Hide
-                  </label>
-                </div>
-              )
-            })}
-          </div>
-        </div>
+                    <span className="view-editor__cat">
+                      {cat.name}
+                      <span className="view-editor__cat-group">
+                        {groupNameById.get(cat.category_group_id)}
+                      </span>
+                    </span>
+                    <Select
+                      size="sm"
+                      className="view-editor__select"
+                      value={a?.group ?? ''}
+                      onChange={(e) => assign(cat.id, e.target.value || null)}
+                      disabled={a?.hidden}
+                      aria-label={`Group for ${cat.name}`}
+                    >
+                      <option value="">Unassigned</option>
+                      {groupNames.map((g) => (
+                        <option key={g} value={g}>
+                          {g}
+                        </option>
+                      ))}
+                    </Select>
+                    <label
+                      className="view-editor__hide"
+                      title={
+                        hiddenByFlag
+                          ? 'Hidden by “Hide unassigned categories” — assign a group to bring it back'
+                          : 'Leave this category out of this view'
+                      }
+                    >
+                      <Checkbox
+                        checked={effectiveHidden}
+                        disabled={hiddenByFlag}
+                        onCheckedChange={() => toggleHidden(cat.id)}
+                      />
+                      Hide
+                    </label>
+                  </div>
+                )
+              })}
+            </div>
+          </DialogSection>
+        </DialogColumns>
       </form>
     </Dialog>
   )

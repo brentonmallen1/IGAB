@@ -21,6 +21,7 @@ import { useFormatters } from '../../hooks/useFormatters'
 import './LiabilitySettingsModal.css'
 import { confirmAsync } from '../../stores/confirmStore'
 import { Dialog } from '../common/Dialog/Dialog'
+import { DialogColumns, DialogSection } from '../common/Dialog/DialogLayout'
 import { Button, CheckboxField, Field, Input, SegmentedControl, Select } from '../ui'
 
 const LIABILITY_TYPES: { value: LiabilityType; label: string }[] = [
@@ -135,6 +136,10 @@ export function LiabilitySettingsModal({ budgetId, liability, onClose, onDeleted
     liability?.credit_limit != null ? String(liability.credit_limit) : ''
   )
   const [error, setError] = useState<string | null>(null)
+  // The loan's history is optional and blank for most debts, so it starts
+  // folded — unless something is already on file, which is then shown.
+  const hasLoanDetails = !!originationDate || !!originalPrincipal || !!termMonths || promoEnabled
+  const [showLoanDetails, setShowLoanDetails] = useState(hasLoanDetails)
 
   // A companion liability belongs to its account: the account is where it
   // lives, not a setting on it. Type is already read-only for that reason;
@@ -347,6 +352,7 @@ export function LiabilitySettingsModal({ budgetId, liability, onClose, onDeleted
       title={liability ? 'Liability settings' : 'Track a liability'}
       onClose={onClose}
       historyKey="liability-settings"
+      width="lg"
       footer={
         <div className="dialog-actions">
           {liability && (
@@ -369,310 +375,341 @@ export function LiabilitySettingsModal({ budgetId, liability, onClose, onDeleted
       }
     >
       <form id={FORM_ID} className="dialog-form" onSubmit={handleSubmit}>
-        <Field label="Name">
-          <Input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            autoFocus
-            placeholder="Car loan"
-          />
-        </Field>
+        {/* What is owed and what it costs each month are the main column;
+            when the bill falls due and the loan's history are settings,
+            beside them. */}
+        <DialogColumns
+          aside={
+            <>
+              {/* A due date is a rule, not the date one statement showed — the
+                  same shape as the minimum payment, and it gets the same
+                  segmented treatment rather than a third of a row. A card on a
+                  fixed-length cycle walks its due date through the calendar,
+                  and recording that as a day of the month is right once and
+                  wrong from then on. */}
+              {isCard && (
+                <DialogSection
+                  title="Bill due"
+                  description={
+                    <>
+                      Shown on the card page, and in the budget&rsquo;s credit-card strip when the
+                      bill is close and the card still owes something. A reminder — no projection
+                      reads it.
+                    </>
+                  }
+                >
+                  <SegmentedControl
+                    fill
+                    label="Bill due"
+                    value={dueKind}
+                    onValueChange={setDueKind}
+                    options={[
+                      { value: 'day_of_month', label: 'A day of the month' },
+                      { value: 'cycle_days', label: 'A number of days' },
+                    ]}
+                  />
+                  {dueKind === 'day_of_month' ? (
+                    <Input
+                      type="number"
+                      inputMode="numeric"
+                      min="1"
+                      max="31"
+                      value={dueDay}
+                      onChange={(e) => setDueDay(e.target.value)}
+                      placeholder="17"
+                      aria-label="Bill due day of the month"
+                    />
+                  ) : (
+                    <div className="liability-modal__rule">
+                      <Field label="Days in the cycle">
+                        <Input
+                          type="number"
+                          inputMode="numeric"
+                          min="7"
+                          max="120"
+                          value={dueCycleDays}
+                          onChange={(e) => setDueCycleDays(e.target.value)}
+                          placeholder="31"
+                        />
+                      </Field>
+                      <Field label="Last due date">
+                        <Input
+                          type="date"
+                          value={dueAnchor}
+                          onChange={(e) => setDueAnchor(e.target.value)}
+                        />
+                      </Field>
+                    </div>
+                  )}
+                </DialogSection>
+              )}
 
-        <div className="dialog-form__row">
-          {mode === 'unmanaged' ? (
-            <Field label="Type">
-              <Select
-                value={liabilityType}
-                onChange={(e) => setLiabilityType(e.target.value as LiabilityType)}
+              {/* Optional, and blank for most debts: folded to its title until
+                  asked for, open from the start when something is on file. */}
+              <DialogSection
+                title="Loan details"
+                description="Enables progress & term insights"
+                actions={
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    aria-expanded={showLoanDetails}
+                    onClick={() => setShowLoanDetails((open) => !open)}
+                  >
+                    {showLoanDetails ? 'Hide' : hasLoanDetails ? 'Show' : 'Set up'}
+                  </Button>
+                }
               >
-                {LIABILITY_TYPES.map((t) => (
-                  <option key={t.value} value={t.value}>
-                    {t.label}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          ) : (
-            <Field label="Type">
-              <Input
-                type="text"
-                value={liabilityTypeLabel(liability?.liability_type, accountTypes)}
-                readOnly
-                title="Set by the linked account's type — change it on the account"
-              />
-            </Field>
-          )}
-          <Field label="Interest rate (% / yr)">
-            <Input
-              type="number"
-              inputMode="decimal"
-              min="0"
-              step="0.001"
-              value={rate}
-              onChange={(e) => setRate(e.target.value)}
-              placeholder="6.25"
-            />
-          </Field>
-          {isCard && (
-            <Field label="Credit limit">
-              <Input
-                type="number"
-                inputMode="decimal"
-                min="0"
-                step="0.01"
-                value={creditLimit}
-                onChange={(e) => setCreditLimit(e.target.value)}
-                placeholder="6000"
-                title="Utilization (balance ÷ limit) is shown on the card page and watched by the Guide"
-              />
-            </Field>
-          )}
-        </div>
+                {showLoanDetails && (
+                  <>
+                    <div className="dialog-form__row liability-modal__terms">
+                      <Field label="Origination date">
+                        <Input
+                          type="date"
+                          value={originationDate}
+                          onChange={(e) => setOriginationDate(e.target.value)}
+                        />
+                      </Field>
+                      <Field label="Original principal">
+                        <Input
+                          type="number"
+                          inputMode="decimal"
+                          min="0"
+                          step="0.01"
+                          value={originalPrincipal}
+                          onChange={(e) => setOriginalPrincipal(e.target.value)}
+                        />
+                      </Field>
+                      <Field label="Term (months)">
+                        <Input
+                          type="number"
+                          inputMode="numeric"
+                          min="1"
+                          step="1"
+                          value={termMonths}
+                          onChange={(e) => setTermMonths(e.target.value)}
+                          placeholder="360"
+                        />
+                      </Field>
+                    </div>
 
-        {/* A due date is a rule, not the date one statement showed — the same
-            shape as the minimum payment below, and it gets the same segmented
-            treatment rather than a third of a row. A card on a fixed-length
-            cycle walks its due date through the calendar, and recording that
-            as a day of the month is right once and wrong from then on. */}
-        {isCard && (
-          <div className="dialog-form__field">
-            <span>Bill due</span>
+                    <CheckboxField
+                      label="Promotional financing"
+                      hint="0% interest until a deadline — the rate above applies after it"
+                      checked={promoEnabled}
+                      onCheckedChange={(checked) => setPromoEnabled(checked)}
+                    />
+                    {promoEnabled && (
+                      <div className="dialog-form__row liability-modal__terms">
+                        <Field label="Promo ends">
+                          <Input
+                            type="date"
+                            value={promoEndDate}
+                            onChange={(e) => setPromoEndDate(e.target.value)}
+                          />
+                        </Field>
+                        <CheckboxField
+                          className="liability-modal__promo-toggle--sub"
+                          label="Deferred interest"
+                          hint="Missing the deadline charges interest retroactively"
+                          checked={promoDeferred}
+                          onCheckedChange={(checked) => setPromoDeferred(checked)}
+                        />
+                      </div>
+                    )}
+                  </>
+                )}
+              </DialogSection>
+            </>
+          }
+        >
+          <DialogSection title="The debt">
+            <Field label="Name">
+              <Input
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                autoFocus
+                placeholder="Car loan"
+              />
+            </Field>
+
+            <div className="dialog-form__row">
+              {mode === 'unmanaged' ? (
+                <Field label="Type">
+                  <Select
+                    value={liabilityType}
+                    onChange={(e) => setLiabilityType(e.target.value as LiabilityType)}
+                  >
+                    {LIABILITY_TYPES.map((t) => (
+                      <option key={t.value} value={t.value}>
+                        {t.label}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+              ) : (
+                <Field label="Type">
+                  <Input
+                    type="text"
+                    value={liabilityTypeLabel(liability?.liability_type, accountTypes)}
+                    readOnly
+                    title="Set by the linked account's type — change it on the account"
+                  />
+                </Field>
+              )}
+              <Field label="Interest rate (% / yr)">
+                <Input
+                  type="number"
+                  inputMode="decimal"
+                  min="0"
+                  step="0.001"
+                  value={rate}
+                  onChange={(e) => setRate(e.target.value)}
+                  placeholder="6.25"
+                />
+              </Field>
+              {isCard && (
+                <Field label="Credit limit">
+                  <Input
+                    type="number"
+                    inputMode="decimal"
+                    min="0"
+                    step="0.01"
+                    value={creditLimit}
+                    onChange={(e) => setCreditLimit(e.target.value)}
+                    placeholder="6000"
+                    title="Utilization (balance ÷ limit) is shown on the card page and watched by the Guide"
+                  />
+                </Field>
+              )}
+            </div>
+
+            {isCompanion ? (
+              <div className="dialog-form__field">
+                <span>Account</span>
+                <Input
+                  type="text"
+                  aria-label="Account"
+                  value={ownAccount?.name ?? 'A closed or deleted account'}
+                  readOnly
+                  title="Set by the account this liability lives in — its balance and payments come from that ledger"
+                />
+                <small className="dialog-form__hint">
+                  The balance follows this account's register.{' '}
+                  <Button
+                    variant="link"
+                    size="sm"
+                    onClick={handleUnlink}
+                    busy={unlinking}
+                    disabled={isPending}
+                  >
+                    Manage it by hand instead
+                  </Button>
+                </small>
+              </div>
+            ) : (
+              <Field
+                label="Current balance owed"
+                hint={
+                  <>
+                    A debt with no account in this budget — update the balance as you pay it down. A
+                    loan or card you DO have an account for gets its liability with the account, and
+                    reads its balance from that register.
+                  </>
+                }
+              >
+                <Input
+                  type="number"
+                  inputMode="decimal"
+                  min="0"
+                  step="0.01"
+                  value={balance}
+                  onChange={(e) => setBalance(e.target.value)}
+                  placeholder="9480.00"
+                />
+              </Field>
+            )}
+          </DialogSection>
+
+          <DialogSection title="Minimum payment">
+            {/* The one sentence that decides whether every payoff figure on
+                this liability is right. Entering the whole mortgage bill here
+                projects a payoff years early, and the app used to say nothing
+                until the number was so wrong it could not have amortized the
+                original loan at all. */}
             <p className="dialog-form__hint">
-              Shown on the card page, and in the budget&rsquo;s credit-card strip when the bill is
-              close and the card still owes something. A reminder — no projection reads it.
+              {isCard
+                ? "What the issuer asks for each month. It's the minimum, not what you intend to pay — the paydown page is where you plan more."
+                : 'Principal and interest only. If your servicer also collects tax, insurance or PMI, leave those out here and add them below — every payoff figure is computed from P&I.'}
             </p>
             <SegmentedControl
               fill
-              label="Bill due"
-              value={dueKind}
-              onValueChange={setDueKind}
+              label="Minimum payment"
+              value={minimumKind}
+              onValueChange={setMinimumKind}
               options={[
-                { value: 'day_of_month', label: 'A day of the month' },
-                { value: 'cycle_days', label: 'A number of days' },
+                { value: 'fixed', label: 'A fixed amount' },
+                { value: 'percent_of_balance', label: 'A percentage of the balance' },
               ]}
             />
-            {dueKind === 'day_of_month' ? (
-              <Input
-                type="number"
-                inputMode="numeric"
-                min="1"
-                max="31"
-                value={dueDay}
-                onChange={(e) => setDueDay(e.target.value)}
-                placeholder="17"
-                aria-label="Bill due day of the month"
-              />
-            ) : (
-              <div className="liability-modal__rule">
-                <Field label="Days in the cycle">
-                  <Input
-                    type="number"
-                    inputMode="numeric"
-                    min="7"
-                    max="120"
-                    value={dueCycleDays}
-                    onChange={(e) => setDueCycleDays(e.target.value)}
-                    placeholder="31"
-                  />
-                </Field>
-                <Field label="Last due date">
-                  <Input
-                    type="date"
-                    value={dueAnchor}
-                    onChange={(e) => setDueAnchor(e.target.value)}
-                  />
-                </Field>
-              </div>
-            )}
-          </div>
-        )}
-
-        <div className="dialog-form__field">
-          <span>Minimum payment</span>
-          {/* The one sentence that decides whether every payoff figure on
-              this liability is right. Entering the whole mortgage bill here
-              projects a payoff years early, and the app used to say nothing
-              until the number was so wrong it could not have amortized the
-              original loan at all. */}
-          <p className="dialog-form__hint">
-            {isCard
-              ? "What the issuer asks for each month. It's the minimum, not what you intend to pay — the paydown page is where you plan more."
-              : 'Principal and interest only. If your servicer also collects tax, insurance or PMI, leave those out here and add them below — every payoff figure is computed from P&I.'}
-          </p>
-          <SegmentedControl
-            fill
-            label="Minimum payment"
-            value={minimumKind}
-            onValueChange={setMinimumKind}
-            options={[
-              { value: 'fixed', label: 'A fixed amount' },
-              { value: 'percent_of_balance', label: 'A percentage of the balance' },
-            ]}
-          />
-          {minimumKind === 'fixed' ? (
-            <Input
-              type="number"
-              inputMode="decimal"
-              min="0"
-              step="0.01"
-              value={minimumPayment}
-              onChange={(e) => setMinimumPayment(e.target.value)}
-              placeholder="275.00"
-              aria-label="Minimum payment amount"
-            />
-          ) : (
-            <div className="liability-modal__rule">
-              <Field label="Percent of balance">
-                <Input
-                  type="number"
-                  inputMode="decimal"
-                  min="0"
-                  step="0.01"
-                  value={minimumPercent}
-                  onChange={(e) => setMinimumPercent(e.target.value)}
-                  placeholder="2"
-                />
-              </Field>
-              <Field label="But at least">
-                <Input
-                  type="number"
-                  inputMode="decimal"
-                  min="0"
-                  step="0.01"
-                  value={minimumFloor}
-                  onChange={(e) => setMinimumFloor(e.target.value)}
-                  placeholder="35.00"
-                />
-              </Field>
-              <CheckboxField
-                className="liability-modal__rule-check"
-                label="plus this month’s interest"
-                checked={minimumPlusInterest}
-                onCheckedChange={(checked) => setMinimumPlusInterest(checked)}
-              />
-            </div>
-          )}
-        </div>
-
-        {/* Only beside a fixed P&I figure: there is nothing for these to be
-            "the rest of" when the payment is a percentage of the balance. */}
-        {minimumKind === 'fixed' && !isCard && (
-          <div className="dialog-form__field">
-            <span>The rest of the bill</span>
-            <PaymentComposition
-              rows={components}
-              onChange={setComponents}
-              principalAndInterest={minimumPayment}
-              formatMoney={formatMoney}
-            />
-          </div>
-        )}
-
-        {isCompanion ? (
-          <div className="dialog-form__field">
-            <span>Account</span>
-            <Input
-              type="text"
-              aria-label="Account"
-              value={ownAccount?.name ?? 'A closed or deleted account'}
-              readOnly
-              title="Set by the account this liability lives in — its balance and payments come from that ledger"
-            />
-            <small className="dialog-form__hint">
-              The balance follows this account's register.{' '}
-              <Button
-                variant="link"
-                size="sm"
-                onClick={handleUnlink}
-                busy={unlinking}
-                disabled={isPending}
-              >
-                Manage it by hand instead
-              </Button>
-            </small>
-          </div>
-        ) : (
-          <Field
-            label="Current balance owed"
-            hint={
-              <>
-                A debt with no account in this budget — update the balance as you pay it down. A
-                loan or card you DO have an account for gets its liability with the account, and
-                reads its balance from that register.
-              </>
-            }
-          >
-            <Input
-              type="number"
-              inputMode="decimal"
-              min="0"
-              step="0.01"
-              value={balance}
-              onChange={(e) => setBalance(e.target.value)}
-              placeholder="9480.00"
-            />
-          </Field>
-        )}
-
-        <details className="liability-modal__optional">
-          <summary>Loan details — enables progress &amp; term insights</summary>
-          <div className="dialog-form__row">
-            <Field label="Origination date">
-              <Input
-                type="date"
-                value={originationDate}
-                onChange={(e) => setOriginationDate(e.target.value)}
-              />
-            </Field>
-            <Field label="Original principal">
+            {minimumKind === 'fixed' ? (
               <Input
                 type="number"
                 inputMode="decimal"
                 min="0"
                 step="0.01"
-                value={originalPrincipal}
-                onChange={(e) => setOriginalPrincipal(e.target.value)}
+                value={minimumPayment}
+                onChange={(e) => setMinimumPayment(e.target.value)}
+                placeholder="275.00"
+                aria-label="Minimum payment amount"
               />
-            </Field>
-            <Field label="Term (months)">
-              <Input
-                type="number"
-                inputMode="numeric"
-                min="1"
-                step="1"
-                value={termMonths}
-                onChange={(e) => setTermMonths(e.target.value)}
-                placeholder="360"
-              />
-            </Field>
-          </div>
-
-          <CheckboxField
-            className="liability-modal__promo-toggle"
-            label="Promotional financing"
-            hint="0% interest until a deadline — the rate above applies after it"
-            checked={promoEnabled}
-            onCheckedChange={(checked) => setPromoEnabled(checked)}
-          />
-          {promoEnabled && (
-            <div className="dialog-form__row">
-              <Field label="Promo ends">
-                <Input
-                  type="date"
-                  value={promoEndDate}
-                  onChange={(e) => setPromoEndDate(e.target.value)}
+            ) : (
+              <div className="liability-modal__rule">
+                <Field label="Percent of balance">
+                  <Input
+                    type="number"
+                    inputMode="decimal"
+                    min="0"
+                    step="0.01"
+                    value={minimumPercent}
+                    onChange={(e) => setMinimumPercent(e.target.value)}
+                    placeholder="2"
+                  />
+                </Field>
+                <Field label="But at least">
+                  <Input
+                    type="number"
+                    inputMode="decimal"
+                    min="0"
+                    step="0.01"
+                    value={minimumFloor}
+                    onChange={(e) => setMinimumFloor(e.target.value)}
+                    placeholder="35.00"
+                  />
+                </Field>
+                <CheckboxField
+                  className="liability-modal__rule-check"
+                  label="plus this month’s interest"
+                  checked={minimumPlusInterest}
+                  onCheckedChange={(checked) => setMinimumPlusInterest(checked)}
                 />
-              </Field>
-              <CheckboxField
-                className="liability-modal__promo-toggle--sub"
-                label="Deferred interest"
-                hint="Missing the deadline charges interest retroactively"
-                checked={promoDeferred}
-                onCheckedChange={(checked) => setPromoDeferred(checked)}
+              </div>
+            )}
+          </DialogSection>
+
+          {/* Only beside a fixed P&I figure: there is nothing for these to be
+              "the rest of" when the payment is a percentage of the balance. */}
+          {minimumKind === 'fixed' && !isCard && (
+            <DialogSection title="The rest of the bill">
+              <PaymentComposition
+                rows={components}
+                onChange={setComponents}
+                principalAndInterest={minimumPayment}
+                formatMoney={formatMoney}
               />
-            </div>
+            </DialogSection>
           )}
-        </details>
+        </DialogColumns>
       </form>
     </Dialog>
   )

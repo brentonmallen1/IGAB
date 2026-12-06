@@ -73,6 +73,7 @@ export function BudgetAccessDialog({
       title={`Budgets ${who} can use`}
       onClose={onClose}
       historyKey="budget-access"
+      width="sm"
       footer={
         <div className="dialog-actions">
           <div className="dialog-actions__end">

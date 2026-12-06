@@ -4,6 +4,7 @@ import { useSetBinding } from '../../api/guide'
 import { useTagMembership, useTags } from '../../api/tags'
 import { apiErrorMessage } from '../../api/client'
 import { Dialog } from '../common/Dialog/Dialog'
+import { DialogColumns, DialogSection } from '../common/Dialog/DialogLayout'
 import { CategoryMembershipList } from '../tags/CategoryMembershipList'
 import { initialDraft, type MembershipDraft } from '../tags/membershipList'
 import { PickerAccounts } from './PickerAccounts'
@@ -102,6 +103,7 @@ export function EmergencyFundPicker({ budgetId, from, onClose }: Props) {
       title={PICKER_TITLE}
       onClose={onClose}
       historyKey="emergency-fund-picker"
+      width="lg"
       footer={
         <div className="dialog-actions">
           {from === 'guide' && (
@@ -137,31 +139,42 @@ export function EmergencyFundPicker({ budgetId, from, onClose }: Props) {
               What counts
             </GuideTabLink>
           </p>
-          <section className="ef-picker__section" aria-labelledby={`${formId}-envelopes`}>
-            <h4 id={`${formId}-envelopes`} className="ef-picker__title">
-              Envelopes
-            </h4>
-            <CategoryMembershipList
-              rows={membership.data!.categories}
-              draft={envelopes}
-              onChange={setEnvelopes}
-              savingsTag={membership.data!.tag.savings_tag}
-              label="Envelopes tagged Emergency fund"
-              // Accounts and kept-elsewhere share the sheet below it.
-              fillsSheet={false}
-            />
-          </section>
-          <PickerAccounts
-            candidates={picker.data!.account_candidates}
-            checked={accounts}
-            onToggle={(id) => {
-              const next = new Set(accounts)
-              if (next.has(id)) next.delete(id)
-              else next.add(id)
-              setAccounts(next)
-            }}
-          />
-          <PickerKeptElsewhere draft={external} onChange={setExternal} amountError={amountError} />
+          {/* The envelopes are where most of a fund lives, and the longest
+              list, so they have the main column; accounts and money kept
+              outside IGAB are the rarer answers, beside them. */}
+          <DialogColumns
+            aside={
+              <>
+                <PickerAccounts
+                  candidates={picker.data!.account_candidates}
+                  checked={accounts}
+                  onToggle={(id) => {
+                    const next = new Set(accounts)
+                    if (next.has(id)) next.delete(id)
+                    else next.add(id)
+                    setAccounts(next)
+                  }}
+                />
+                <PickerKeptElsewhere
+                  draft={external}
+                  onChange={setExternal}
+                  amountError={amountError}
+                />
+              </>
+            }
+          >
+            <DialogSection title="Envelopes">
+              <CategoryMembershipList
+                rows={membership.data!.categories}
+                draft={envelopes}
+                onChange={setEnvelopes}
+                savingsTag={membership.data!.tag.savings_tag}
+                label="Envelopes tagged Emergency fund"
+                // Accounts and kept-elsewhere share the sheet below it.
+                fillsSheet={false}
+              />
+            </DialogSection>
+          </DialogColumns>
         </form>
       )}
     </Dialog>

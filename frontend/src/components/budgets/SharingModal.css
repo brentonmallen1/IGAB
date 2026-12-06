@@ -1,11 +1,5 @@
-/* The panel is common/Dialog; the select and the buttons are DialogForm.css.
-   What is left is the roster. */
-
-.sharing-modal__body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-md);
-}
+/* The panel and its two sections are common/Dialog; the select and the
+   buttons are the shared primitives. What is left is the roster. */
 
 .sharing-modal__hint {
   font-size: var(--font-size-sm);
@@ -61,8 +55,6 @@
 }
 
 .sharing-modal__add {
-  padding-top: var(--spacing-sm);
-  border-top: 1px solid var(--edge);
   gap: var(--spacing-xs);
 }
 

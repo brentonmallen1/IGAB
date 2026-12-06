@@ -51,7 +51,7 @@ describe('a peek raised from inside a dialog', () => {
   it('is the last overlay in the body, so it paints over the dialog', () => {
     render(
       <>
-        <Dialog title="Overspending on cards" onClose={vi.fn()} historyKey="on-cards">
+        <Dialog title="Overspending on cards" onClose={vi.fn()} historyKey="on-cards" width="md">
           <p>rode onto the card</p>
         </Dialog>
         <TransactionsPeekModal budgetId="b1" scope={SCOPE} onClose={vi.fn()} />
@@ -89,7 +89,7 @@ describe('a peek raised from inside a dialog', () => {
     const onClose = vi.fn()
     const { rerender } = render(
       <>
-        <Dialog title="Overspending on cards" onClose={vi.fn()} historyKey="on-cards">
+        <Dialog title="Overspending on cards" onClose={vi.fn()} historyKey="on-cards" width="md">
           <p>rode onto the card</p>
         </Dialog>
         <TransactionsPeekModal budgetId="b1" scope={SCOPE} onClose={onClose} />
@@ -97,7 +97,7 @@ describe('a peek raised from inside a dialog', () => {
     )
     rerender(
       <>
-        <Dialog title="Overspending on cards" onClose={vi.fn()} historyKey="on-cards">
+        <Dialog title="Overspending on cards" onClose={vi.fn()} historyKey="on-cards" width="md">
           <p>rode onto the card</p>
         </Dialog>
       </>

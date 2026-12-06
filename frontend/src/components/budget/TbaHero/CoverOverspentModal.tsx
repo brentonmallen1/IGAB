@@ -103,6 +103,7 @@ export function CoverOverspentModal({ budgetId, month, onClose }: Props) {
       onClose={onClose}
       historyKey="cover-overspent"
       className="cover-modal"
+      width="lg"
       footer={footer}
     >
       <div className="preview-dialog__body">

@@ -12,6 +12,7 @@ import { useCurrentUser } from '../../api/auth'
 import { apiErrorMessage } from '../../api/client'
 import { confirmAsync } from '../../stores/confirmStore'
 import { Dialog } from '../common/Dialog/Dialog'
+import { DialogSection } from '../common/Dialog/DialogLayout'
 import './SharingModal.css'
 import { Button, Select } from '../ui'
 
@@ -79,8 +80,13 @@ export function SharingModal({
   }
 
   return (
-    <Dialog title={`Sharing — ${budgetName}`} onClose={onClose} historyKey="budget-sharing">
-      <div className="sharing-modal__body">
+    <Dialog
+      title={`Sharing — ${budgetName}`}
+      onClose={onClose}
+      historyKey="budget-sharing"
+      width="md"
+    >
+      <DialogSection title="Who has access">
         {isLoading ? (
           <div className="sharing-modal__hint">Loading…</div>
         ) : (
@@ -115,10 +121,12 @@ export function SharingModal({
             })}
           </div>
         )}
+      </DialogSection>
 
-        {isOwner &&
-          (addable.length === 0 ? (
-            <div className="sharing-modal__add sharing-modal__hint">
+      {isOwner && (
+        <DialogSection title="Share with someone">
+          {addable.length === 0 ? (
+            <div className="sharing-modal__hint">
               Everyone in the household already has access. New people are added in System → Users
               first.
             </div>
@@ -147,8 +155,9 @@ export function SharingModal({
               </div>
               {addError && <p className="dialog-form__error">{addError}</p>}
             </form>
-          ))}
-      </div>
+          )}
+        </DialogSection>
+      )}
     </Dialog>
   )
 }

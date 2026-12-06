@@ -9,7 +9,8 @@
   border-radius: var(--border-radius-lg);
   box-shadow: var(--shadow-lg);
   padding: var(--spacing-xl);
-  width: 400px;
+  /* One question: the confirmation size every dialog shares (base.css). */
+  width: var(--dialog-w-sm);
   max-width: 95vw;
   display: flex;
   flex-direction: column;

@@ -73,7 +73,8 @@
 /* ── Move history modal ─────────────────────────────────────────────────── */
 
 .tba-history-modal {
-  width: min(560px, calc(100vw - 2 * var(--spacing-lg)));
+  /* Dialog's `md`: a short list of moves. */
+  width: min(var(--dialog-w-md), calc(100vw - 2 * var(--spacing-lg)));
   max-height: min(var(--panel-max-h), 640px);
   display: flex;
   flex-direction: column;

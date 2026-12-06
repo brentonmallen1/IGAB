@@ -4,7 +4,7 @@ import type { CategoryTarget } from '../../types'
 import { TARGET_TYPES, WEEKDAYS, buildTargetPayload, targetTakesLimit } from './targetForm'
 import { TargetSuggestionChips } from './TargetSuggestionChips'
 import { Dialog } from '../common/Dialog/Dialog'
-import './TargetEditor.css'
+import { DialogColumns, DialogSection } from '../common/Dialog/DialogLayout'
 import { MAX_FUNDING_DAY } from '../../utils/targets'
 import { Button, Field, Input, Select } from '../ui'
 
@@ -65,7 +65,7 @@ export function TargetEditor({ categoryId, categoryName, existing, onClose }: Pr
       title={`Target: ${categoryName}`}
       onClose={onClose}
       historyKey="target-editor"
-      className="target-editor"
+      width="lg"
       footer={
         <div className="dialog-actions">
           {existing && (
@@ -98,84 +98,98 @@ export function TargetEditor({ categoryId, categoryName, existing, onClose }: Pr
       {/* noValidate: buildTargetPayload is the validation, and its message
           belongs in the footer — a browser bubble on `required` pre-empted it. */}
       <form id={FORM_ID} onSubmit={handleSubmit} className="dialog-form" noValidate>
-        <Field label="Type" hint={help}>
-          <Select value={targetType} onChange={(e) => setTargetType(e.target.value)}>
-            {TARGET_TYPES.map((t) => (
-              <option key={t.value} value={t.value}>
-                {t.label}
-              </option>
-            ))}
-          </Select>
-        </Field>
+        {/* What the target is — its kind, amount and day — is the main
+            column; the two optional rules that refine it sit beside it. */}
+        <DialogColumns
+          aside={
+            <DialogSection title="Options" description="Optional. Left empty, the defaults apply.">
+              {targetTakesLimit(targetType) && (
+                <Field
+                  label="Stop at (optional)"
+                  hint="Fill until the envelope holds this much. While it does, it counts as funded."
+                >
+                  <Input
+                    type="number"
+                    inputMode="decimal"
+                    step="0.01"
+                    min="0"
+                    value={limit}
+                    onChange={(e) => setLimit(e.target.value)}
+                    placeholder="No limit"
+                  />
+                </Field>
+              )}
 
-        <Field label="Amount">
-          <Input
-            type="number"
-            inputMode="decimal"
-            step="0.01"
-            min="0"
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-          />
-        </Field>
-
-        <TargetSuggestionChips
-          categoryId={categoryId}
-          targetType={targetType}
-          onPick={(field, value) => (field === 'limit' ? setLimit(value) : setAmount(value))}
-        />
-
-        {targetType === 'weekly_funding' && (
-          <Field label="Every">
-            <Select value={weekday} onChange={(e) => setWeekday(e.target.value)}>
-              <option value="">Pick a day…</option>
-              {WEEKDAYS.map((d) => (
-                <option key={d.value} value={d.value}>
-                  {d.label}
-                </option>
-              ))}
-            </Select>
-          </Field>
-        )}
-
-        {targetType === 'savings_balance' && (
-          <Field label="By (optional)">
-            <Input type="date" value={targetDate} onChange={(e) => setTargetDate(e.target.value)} />
-          </Field>
-        )}
-
-        {targetTakesLimit(targetType) && (
-          <Field
-            label="Stop at (optional)"
-            hint="Fill until the envelope holds this much. While it does, it counts as funded."
-          >
-            <Input
-              type="number"
-              inputMode="decimal"
-              step="0.01"
-              min="0"
-              value={limit}
-              onChange={(e) => setLimit(e.target.value)}
-              placeholder="No limit"
-            />
-          </Field>
-        )}
-
-        <Field
-          label="Check after day (optional)"
-          hint="Until this day of the month an unmet target reads pending, not underfunded."
+              <Field
+                label="Check after day (optional)"
+                hint="Until this day of the month an unmet target reads pending, not underfunded."
+              >
+                <Input
+                  type="number"
+                  inputMode="numeric"
+                  min="1"
+                  max={MAX_FUNDING_DAY}
+                  step="1"
+                  value={checkAfterDay}
+                  onChange={(e) => setCheckAfterDay(e.target.value)}
+                  placeholder="Budget's funding day"
+                />
+              </Field>
+            </DialogSection>
+          }
         >
-          <Input
-            type="number"
-            inputMode="numeric"
-            min="1"
-            max={MAX_FUNDING_DAY}
-            step="1"
-            value={checkAfterDay}
-            onChange={(e) => setCheckAfterDay(e.target.value)}
-            placeholder="Budget's funding day"
-          />
-        </Field>
+          <DialogSection title="Funding">
+            <Field label="Type" hint={help}>
+              <Select value={targetType} onChange={(e) => setTargetType(e.target.value)}>
+                {TARGET_TYPES.map((t) => (
+                  <option key={t.value} value={t.value}>
+                    {t.label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+
+            <Field label="Amount">
+              <Input
+                type="number"
+                inputMode="decimal"
+                step="0.01"
+                min="0"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+              />
+            </Field>
+
+            <TargetSuggestionChips
+              categoryId={categoryId}
+              targetType={targetType}
+              onPick={(field, value) => (field === 'limit' ? setLimit(value) : setAmount(value))}
+            />
+
+            {targetType === 'weekly_funding' && (
+              <Field label="Every">
+                <Select value={weekday} onChange={(e) => setWeekday(e.target.value)}>
+                  <option value="">Pick a day…</option>
+                  {WEEKDAYS.map((d) => (
+                    <option key={d.value} value={d.value}>
+                      {d.label}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            )}
+
+            {targetType === 'savings_balance' && (
+              <Field label="By (optional)">
+                <Input
+                  type="date"
+                  value={targetDate}
+                  onChange={(e) => setTargetDate(e.target.value)}
+                />
+              </Field>
+            )}
+          </DialogSection>
+        </DialogColumns>
       </form>
     </Dialog>
   )

@@ -1,5 +1,5 @@
-import { Archive, RotateCcw, Trash2 } from 'lucide-react'
-import { Modal } from '../../common/Modal/Modal'
+import { RotateCcw, Trash2 } from 'lucide-react'
+import { Dialog } from '../../common/Dialog/Dialog'
 import {
   useArchivedCategories,
   useUnarchiveCategories,
@@ -43,56 +43,57 @@ export function ArchivedCategoriesModal({ budgetId, month, onClose, onDelete }: 
   const stranded = rows.filter((r) => parseApiDecimal(r.available) !== 0)
 
   return (
-    <Modal onClose={onClose} className="archived-modal__overlay" historyKey="archived-categories">
-      <div className="archived-modal">
-        <h2 className="archived-modal__title">
-          <Archive size={16} /> Archived envelopes
-        </h2>
-        <p className="archived-modal__lede">
-          Out of the budget, but nothing is lost — their spending still counts in every report.
-          Restore one to use it again, or delete it to decide what becomes of its transactions.
+    // A list read across — name, facts, actions on one line — so `lg`.
+    <Dialog
+      title="Archived envelopes"
+      onClose={onClose}
+      historyKey="archived-categories"
+      width="lg"
+    >
+      <p className="archived-modal__lede">
+        Out of the budget, but nothing is lost — their spending still counts in every report.
+        Restore one to use it again, or delete it to decide what becomes of its transactions.
+      </p>
+
+      {stranded.length > 0 && (
+        // These predate the archive flow, which now refuses to leave money
+        // behind. The budget page no longer draws them, so this banner is
+        // the only place that money is mentioned at all.
+        <p className="archived-modal__warning">
+          {stranded.length === 1
+            ? `${stranded[0].name} still holds money.`
+            : `${stranded.length} of these still hold money.`}{' '}
+          Restore to move it somewhere you can see it.
         </p>
+      )}
 
-        {stranded.length > 0 && (
-          // These predate the archive flow, which now refuses to leave money
-          // behind. The budget page no longer draws them, so this banner is
-          // the only place that money is mentioned at all.
-          <p className="archived-modal__warning">
-            {stranded.length === 1
-              ? `${stranded[0].name} still holds money.`
-              : `${stranded.length} of these still hold money.`}{' '}
-            Restore to move it somewhere you can see it.
-          </p>
-        )}
-
-        {isLoading ? (
-          <p className="archived-modal__empty">Loading…</p>
-        ) : rows.length === 0 ? (
-          <p className="archived-modal__empty">
-            Nothing archived. Envelopes you archive from the budget will appear here.
-          </p>
-        ) : (
-          <ul className="archived-modal__list">
-            {rows.map((row) => (
-              <Row
-                key={row.id}
-                row={row}
-                formatMoney={formatMoney}
-                onRestore={() =>
-                  // A row listed because its group is archived is not archived
-                  // itself, so clearing its own flag changes nothing the user
-                  // can see. The group is what has to come back.
-                  row.group_is_archived
-                    ? unarchiveGroup.mutate({ id: row.group_id, month })
-                    : unarchive.mutate({ ids: [row.id], month })
-                }
-                onDelete={() => onDelete({ kind: 'categories', ids: [row.id], name: row.name })}
-              />
-            ))}
-          </ul>
-        )}
-      </div>
-    </Modal>
+      {isLoading ? (
+        <p className="archived-modal__empty">Loading…</p>
+      ) : rows.length === 0 ? (
+        <p className="archived-modal__empty">
+          Nothing archived. Envelopes you archive from the budget will appear here.
+        </p>
+      ) : (
+        <ul className="archived-modal__list">
+          {rows.map((row) => (
+            <Row
+              key={row.id}
+              row={row}
+              formatMoney={formatMoney}
+              onRestore={() =>
+                // A row listed because its group is archived is not archived
+                // itself, so clearing its own flag changes nothing the user
+                // can see. The group is what has to come back.
+                row.group_is_archived
+                  ? unarchiveGroup.mutate({ id: row.group_id, month })
+                  : unarchive.mutate({ ids: [row.id], month })
+              }
+              onDelete={() => onDelete({ kind: 'categories', ids: [row.id], name: row.name })}
+            />
+          ))}
+        </ul>
+      )}
+    </Dialog>
   )
 }
 

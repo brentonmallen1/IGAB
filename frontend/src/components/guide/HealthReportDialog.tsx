@@ -62,7 +62,12 @@ export function HealthReportDialog({
   }
 
   return (
-    <GuideDialog title="Health report" onClose={onClose} historyKey="guide-health-report">
+    <GuideDialog
+      title="Health report"
+      onClose={onClose}
+      historyKey="guide-health-report"
+      width="md"
+    >
       <div className="dialog__body guide-report">
         <p className="guide-report__meta">
           {formatDate(asOf)} ·{' '}

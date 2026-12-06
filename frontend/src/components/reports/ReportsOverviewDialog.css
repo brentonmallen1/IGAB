@@ -1,22 +1,7 @@
-/* The Reports overview: one table per group. Wide screens read across; the
-   table scrolls sideways in its own box before it squeezes, and a phone (the
-   app's 768px breakpoint, where Dialog is a bottom sheet) stacks each report
-   into a labelled card. */
-
-.reports-overview__group {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-xs);
-}
-
-.reports-overview__heading {
-  margin: 0;
-  font-size: var(--font-size-xs);
-  font-weight: 600;
-  color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-}
+/* The Reports overview: one table per group, each a DialogSection. Wide
+   screens read across (an xl dialog); the table scrolls sideways in its own
+   box before it squeezes, and a phone (the app's 768px breakpoint, where
+   Dialog is a bottom sheet) stacks each report into a labelled card. */
 
 .reports-overview__scroll {
   /* Positioned so the phone's visually hidden header row stays inside it

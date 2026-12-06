@@ -261,6 +261,22 @@
      to the keyboard and to the standalone status bar, like every vh. */
   --modal-top-gap: calc(var(--app-h) * 0.1);
 
+  /* How wide a centred panel may be: one scale for <Dialog> and for the
+     panels that still build their own. A dialog takes the size its content
+     needs, not the narrowest that technically fits: a form squeezed into
+     520px became one tall column that scrolled, and nothing said it did.
+     sm  a confirmation or one choice.
+     md  prose, or a short form of a few fields.
+     lg  a form with groups (DialogColumns), or a list read across. Up to
+         three quarters of the window, so a wide screen gets a wide form.
+     xl  a table read across many columns (import review, merge preview).
+     Widths only: vw is safe here, unlike vh — a keyboard never narrows the
+     window. A narrow window gets min(…, 100%) from the panel. */
+  --dialog-w-sm: 440px;
+  --dialog-w-md: 560px;
+  --dialog-w-lg: clamp(640px, 75vw, 1040px);
+  --dialog-w-xl: clamp(720px, 75vw, 1400px);
+
   /* Minimum comfortable touch target (WCAG 2.5.5 / Apple HIG). */
   --tap-min: 44px;
 

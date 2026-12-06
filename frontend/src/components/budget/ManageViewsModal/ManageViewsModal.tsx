@@ -5,6 +5,7 @@ import { apiErrorMessage } from '../../../api/client'
 import { useUIStore } from '../../../stores/uiStore'
 import { confirmAsync } from '../../../stores/confirmStore'
 import { Dialog } from '../../common/Dialog/Dialog'
+import { DialogSection } from '../../common/Dialog/DialogLayout'
 import { Button, IconButton } from '../../ui'
 import '../manageList.css'
 import './ManageViewsModal.css'
@@ -56,6 +57,7 @@ export function ManageViewsModal({ budgetId, onClose }: Props) {
       onClose={onClose}
       historyKey="manage-views"
       className="manage-views-modal"
+      width="md"
     >
       <p className="dialog-form__hint">
         A view arranges the same categories under groups you define — the same budget read a
@@ -63,15 +65,15 @@ export function ManageViewsModal({ budgetId, onClose }: Props) {
         time.
       </p>
 
-      <section className="manage-list__section">
-        <div className="manage-list__section-header">
-          <span>Saved Views</span>
+      <DialogSection
+        title="Saved Views"
+        actions={
           <Button variant="ghost" size="sm" onClick={handleNew}>
             <Plus aria-hidden />
             New View
           </Button>
-        </div>
-
+        }
+      >
         {!views || views.length === 0 ? (
           <p className="manage-list__empty">
             No views yet. Create one to group these categories another way — by need and want, for
@@ -112,7 +114,7 @@ export function ManageViewsModal({ budgetId, onClose }: Props) {
             ))}
           </div>
         )}
-      </section>
+      </DialogSection>
     </Dialog>
   )
 }

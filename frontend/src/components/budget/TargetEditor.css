@@ -1,6 +1,0 @@
-/* The overlay, panel and header come from common/Dialog; the fields and
-   buttons from its DialogForm.css. 0,2,0 so the width beats `.dialog--md`'s
-   520. */
-.dialog.target-editor {
-  --dialog-w: 340px;
-}

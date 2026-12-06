@@ -86,6 +86,7 @@ export function AssetSettingsModal({ budgetId, asset, onClose, onDeleted }: Prop
       title={asset ? asset.name : "Track an asset's value"}
       onClose={onClose}
       historyKey="asset"
+      width="md"
       footer={
         <div className="dialog-actions">
           {asset && (
@@ -119,7 +120,9 @@ export function AssetSettingsModal({ budgetId, asset, onClose, onDeleted }: Prop
           </Select>
         </Field>
         {!asset && (
-          <>
+          // The worth and the day it was true are one statement, so they
+          // share a row (a column on a phone).
+          <div className="dialog-form__row">
             <Field label="What is it worth?">
               <Input
                 type="number"
@@ -134,7 +137,7 @@ export function AssetSettingsModal({ budgetId, asset, onClose, onDeleted }: Prop
             <Field label="As of (optional — defaults to today)">
               <Input type="date" value={asOf} onChange={(e) => setAsOf(e.target.value)} />
             </Field>
-          </>
+          </div>
         )}
       </form>
     </Dialog>

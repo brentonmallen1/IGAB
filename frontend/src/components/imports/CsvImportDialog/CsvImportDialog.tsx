@@ -3,6 +3,7 @@ import toast from 'react-hot-toast'
 import { useQueryClient } from '@tanstack/react-query'
 import { Upload } from 'lucide-react'
 import { Dialog } from '../../common/Dialog/Dialog'
+import { DialogColumns, DialogSection } from '../../common/Dialog/DialogLayout'
 import { useFormatters } from '../../../hooks/useFormatters'
 import {
   previewCsv,
@@ -171,7 +172,40 @@ export function CsvImportDialog({ budgetId, accountId, accountName, onClose }: P
       )}
 
       {preview && (
-        <>
+        <DialogColumns
+          aside={
+            <DialogSection title="Columns" description="Which column in the file holds each field.">
+              {/* The grid is this dialog's; each cell is the shared field. */}
+              <div className="dialog-form">
+                <div className="csv-import__mapping">
+                  {FIELDS.map((f) => (
+                    <Field
+                      key={f.key}
+                      label={
+                        <>
+                          <span>{f.label}</span>
+                          {f.hint && <small className="dialog-form__hint">{f.hint}</small>}
+                        </>
+                      }
+                    >
+                      <Select
+                        value={mapping[f.key] ?? ''}
+                        onChange={(e) => setColumn(f.key, e.target.value)}
+                      >
+                        <option value="">—</option>
+                        {preview.headers.map((h) => (
+                          <option key={h} value={h}>
+                            {h}
+                          </option>
+                        ))}
+                      </Select>
+                    </Field>
+                  ))}
+                </div>
+              </div>
+            </DialogSection>
+          }
+        >
           <div className="csv-import__counts">
             <span>
               <strong>{preview.total_rows}</strong> rows
@@ -202,97 +236,73 @@ export function CsvImportDialog({ budgetId, accountId, accountName, onClose }: P
             )}
           </div>
 
-          {/* The grid is this dialog's; each cell is the shared field. */}
-          <div className="dialog-form csv-import__mapping-form">
-            <div className="csv-import__mapping">
-              {FIELDS.map((f) => (
-                <Field
-                  key={f.key}
-                  label={
-                    <>
-                      <span>{f.label}</span>
-                      {f.hint && <small className="dialog-form__hint">{f.hint}</small>}
-                    </>
-                  }
-                >
-                  <Select
-                    value={mapping[f.key] ?? ''}
-                    onChange={(e) => setColumn(f.key, e.target.value)}
-                  >
-                    <option value="">—</option>
-                    {preview.headers.map((h) => (
-                      <option key={h} value={h}>
-                        {h}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-              ))}
-            </div>
-          </div>
+          <DialogSection
+            title="First rows"
+            description="As they were read. Rows already in this account are dimmed."
+          >
+            {preview.date_format && (
+              <p className="csv-import__note">
+                Dates read as <code>{preview.date_format}</code> — check the first row below if that
+                could be day-first or month-first.
+              </p>
+            )}
 
-          {preview.date_format && (
-            <p className="csv-import__note">
-              Dates read as <code>{preview.date_format}</code> — check the first row below if that
-              could be day-first or month-first.
-            </p>
-          )}
+            {preview.skipped.length > 0 && (
+              <details className="csv-import__skipped">
+                <summary>{preview.skipped.length} rows will be skipped</summary>
+                <ul>
+                  {preview.skipped.slice(0, 20).map((s) => (
+                    <li key={s.line}>
+                      Row {s.line}: {s.reason}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
 
-          {preview.skipped.length > 0 && (
-            <details className="csv-import__skipped">
-              <summary>{preview.skipped.length} rows will be skipped</summary>
-              <ul>
-                {preview.skipped.slice(0, 20).map((s) => (
-                  <li key={s.line}>
-                    Row {s.line}: {s.reason}
-                  </li>
-                ))}
-              </ul>
-            </details>
-          )}
-
-          <table className="csv-import__sample">
-            <caption className="sr-only">The first rows, as they were understood</caption>
-            <thead>
-              <tr>
-                <th scope="col">Date</th>
-                <th scope="col">Payee</th>
-                <th scope="col" style={{ textAlign: 'right' }}>
-                  Amount
-                </th>
-                <th scope="col" />
-              </tr>
-            </thead>
-            <tbody>
-              {preview.sample.map((row) => {
-                const tag = rowTag(row)
-                return (
-                  <tr
-                    key={row.line}
-                    className={isAlreadyHere(row) ? 'csv-import__row--dupe' : undefined}
-                  >
-                    <td>{formatDate(row.date)}</td>
-                    <td>{row.payee || <span className="csv-import__muted">No payee</span>}</td>
-                    <td style={{ textAlign: 'right' }}>{formatMoney(row.amount)}</td>
-                    <td>
-                      {tag && (
-                        <span className={`csv-import__tag csv-import__tag--${tag.tone}`}>
-                          {tag.label}
-                        </span>
-                      )}
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
+            <table className="csv-import__sample">
+              <caption className="sr-only">The first rows, as they were understood</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Date</th>
+                  <th scope="col">Payee</th>
+                  <th scope="col" style={{ textAlign: 'right' }}>
+                    Amount
+                  </th>
+                  <th scope="col" />
+                </tr>
+              </thead>
+              <tbody>
+                {preview.sample.map((row) => {
+                  const tag = rowTag(row)
+                  return (
+                    <tr
+                      key={row.line}
+                      className={isAlreadyHere(row) ? 'csv-import__row--dupe' : undefined}
+                    >
+                      <td>{formatDate(row.date)}</td>
+                      <td>{row.payee || <span className="csv-import__muted">No payee</span>}</td>
+                      <td style={{ textAlign: 'right' }}>{formatMoney(row.amount)}</td>
+                      <td>
+                        {tag && (
+                          <span className={`csv-import__tag csv-import__tag--${tag.tone}`}>
+                            {tag.label}
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </DialogSection>
 
           {nothingNew && (
             <p className="csv-import__note">
               Every row in this file is already in {accountName}. Nothing to import.
             </p>
           )}
-        </>
+        </DialogColumns>
       )}
     </Dialog>
   )

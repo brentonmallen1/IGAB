@@ -1,9 +1,10 @@
-import type { ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 import { IconButton } from '../../ui'
 import { useIsMobile } from '../../../hooks/useMediaQuery'
 import { Modal } from '../Modal/Modal'
 import { BottomSheet } from '../BottomSheet/BottomSheet'
+import { useScrollEdges } from './useScrollEdges'
 import './Dialog.css'
 import './DialogForm.css'
 
@@ -20,14 +21,22 @@ import './DialogForm.css'
  * Painting is by role, never by `--bg-*`: the panel is `--surface-overlay` and
  * anything inset within it should be a `<Surface variant="sunken">`. A dialog
  * whose sections all share one background is one nobody can read.
+ *
+ * `width` is required: every dialog says what it holds (see `--dialog-w-*` in
+ * base.css). A default is how forty-odd dialogs all ended up 520px wide, tall
+ * single columns that scrolled on a screen with room to spare. A form with
+ * groups goes in `lg` with `DialogColumns`; the body says when it scrolls by
+ * fading its lower edge.
  */
+export type DialogWidth = 'sm' | 'md' | 'lg' | 'xl'
+
 export function Dialog({
   title,
   onClose,
   historyKey,
   className,
   footer,
-  width = 'md',
+  width,
   children,
 }: {
   title: string
@@ -37,11 +46,15 @@ export function Dialog({
   className?: string
   /** Pinned below the scroll region — actions stay reachable on a long body. */
   footer?: ReactNode
-  /** 'md' suits prose and a short list; 'lg' a table the user reads across. */
-  width?: 'md' | 'lg'
+  /** sm: a confirmation. md: prose or a few fields. lg: a grouped form or a
+   *  list (up to 75% of the window). xl: a table read across. */
+  width: DialogWidth
   children: ReactNode
 }) {
   const isMobile = useIsMobile()
+  const scrollRef = useRef<HTMLDivElement>(null)
+  // On a phone the bottom sheet owns the scrolling and its own edges.
+  const edges = useScrollEdges(scrollRef, !isMobile)
   const panel = ['dialog', `dialog--${width}`, className].filter(Boolean).join(' ')
 
   if (isMobile) {
@@ -61,12 +74,23 @@ export function Dialog({
 
   return (
     <Modal onClose={onClose} className="dialog__overlay" historyKey={historyKey}>
-      <div className={panel} role="dialog" aria-modal="true" aria-label={title}>
+      <div
+        className={panel}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        data-scrolled={edges.above || undefined}
+        data-more-below={edges.below || undefined}
+      >
         <div className="dialog__head">
           <h3 className="dialog__title">{title}</h3>
           <IconButton label="Close" icon={<X />} noTooltip onClick={onClose} />
         </div>
-        <div className="dialog__scroll">{children}</div>
+        <div className="dialog__body-frame">
+          <div ref={scrollRef} className="dialog__scroll">
+            {children}
+          </div>
+        </div>
         {footer && <div className="dialog__footer">{footer}</div>}
       </div>
     </Modal>
