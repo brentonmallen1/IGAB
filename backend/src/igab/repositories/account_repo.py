@@ -35,24 +35,29 @@ from igab.repositories.txn_filters import (
     PENDING_ROW,
     POSTED,
     anchor_ledger,
+    awaiting_reconcile,
     not_future,
 )
+from igab.utils.clock import today_utc
 
 LiabilityDisposition = Literal["keep", "delete"]
 
 
 @dataclass(frozen=True)
 class AccountAttention:
-    """Rows waiting on an account: to file, to approve, and still pending.
+    """Rows waiting on an account: to file, to approve, still pending, and
+    still to reconcile.
 
     Which rows count is txn_filters' (AWAITING_CATEGORY, AWAITING_APPROVAL,
-    PENDING_ROW); how urgent that looks is the client's to draw
-    (utils/accountAttention.ts), since the server never decides it.
+    PENDING_ROW, awaiting_reconcile); how urgent that looks is the client's
+    to draw (utils/accountAttention.ts, utils/reconcileAvailability.ts),
+    since the server never decides it.
     """
 
     uncategorized: int = 0
     unapproved: int = 0
     pending: int = 0
+    unreconciled: int = 0
 
 
 #: Account type → the unmanaged liability kind that means the same thing.
@@ -277,7 +282,7 @@ class AccountRepository(BaseRepository[Account]):
         return {account_id: newest.get(account_id) for account_id in account_ids}
 
     async def attention_counts_for(
-        self, account_ids: Sequence[uuid.UUID]
+        self, account_ids: Sequence[uuid.UUID], as_of: date
     ) -> dict[uuid.UUID, AccountAttention]:
         """What is waiting on each account, in one grouped SELECT.
 
@@ -286,6 +291,10 @@ class AccountRepository(BaseRepository[Account]):
         sidebar's dot and the banner inside the account cannot describe two
         different sets. No on-budget check: AWAITING_CATEGORY carries
         `ON_BUDGET_ACCOUNT`, so an off-budget account files nothing.
+
+        `as_of` bounds only the reconcile tally (`awaiting_reconcile`): a
+        statement cannot carry a row dated tomorrow. The other three count
+        what the register shows, whenever it is dated.
         """
         if not account_ids:
             return {}
@@ -299,13 +308,14 @@ class AccountRepository(BaseRepository[Account]):
                 tally(AWAITING_CATEGORY),
                 tally(AWAITING_APPROVAL),
                 tally(PENDING_ROW),
+                tally(awaiting_reconcile(as_of)),
             )
             .where(Transaction.account_id.in_(account_ids))
             .group_by(Transaction.account_id)
         )
         counts = {
-            account_id: AccountAttention(uncategorized=c, unapproved=a, pending=p)
-            for account_id, c, a, p in result.all()
+            account_id: AccountAttention(uncategorized=c, unapproved=a, pending=p, unreconciled=r)
+            for account_id, c, a, p, r in result.all()
         }
         return {
             account_id: counts.get(account_id, AccountAttention()) for account_id in account_ids
@@ -354,8 +364,8 @@ class AccountRepository(BaseRepository[Account]):
         return (await self.newest_cleared_on_for([account_id]))[account_id]
 
     async def get_attention(self, account_id: uuid.UUID) -> AccountAttention:
-        """One account's `attention_counts_for`."""
-        return (await self.attention_counts_for([account_id]))[account_id]
+        """One account's `attention_counts_for`, as of today."""
+        return (await self.attention_counts_for([account_id], today_utc()))[account_id]
 
     async def sum_on_budget_balance(self, budget_id: uuid.UUID, as_of: date) -> Decimal:
         """The budget's cash as of the end of a day — the balance term of

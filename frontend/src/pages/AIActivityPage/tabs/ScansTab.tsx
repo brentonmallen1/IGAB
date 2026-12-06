@@ -43,6 +43,7 @@ import { CardEndingNotice } from '../../../components/ai/CardEndingNotice'
 import { ReadNotes } from '../../../components/ai/ReadNotes'
 import { FailureDetails } from '../../../components/ai/FailureDetails'
 import { PlaceReceipt } from './PlaceReceipt'
+import { transactionHref } from '../../../utils/transactionHref'
 
 const PAGE_SIZE = 50
 
@@ -368,7 +369,14 @@ function JobRow({
         {job.transaction_id && !job.transaction_removed && (
           <button
             className="ai-activity__action"
-            onClick={() => navigate(`/transactions?highlight=${job.transaction_id}`)}
+            onClick={() =>
+              navigate(
+                transactionHref({
+                  id: job.transaction_id!,
+                  account_id: job.transaction_account_id,
+                })
+              )
+            }
             title={job.needs_review ? 'Open in the register to edit' : 'View transaction'}
           >
             <ExternalLink size={14} />

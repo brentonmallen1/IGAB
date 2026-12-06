@@ -5,6 +5,7 @@ import {
   sectionOpen,
   shouldDropSearch,
   shouldPageForHighlight,
+  shouldScrollToHighlight,
   shouldSelectOnArrival,
   upcomingOpen,
 } from './highlightReveal'
@@ -173,5 +174,34 @@ describe('shouldSelectOnArrival', () => {
     expect(shouldSelectOnArrival({ ...arrived, highlightId: 't2', alreadySelectedFor: 't1' })).toBe(
       true
     )
+  })
+})
+
+describe('shouldScrollToHighlight', () => {
+  const arrived = { highlightId: 't1', isLocated: true, alreadyScrolledFor: null }
+
+  it('scrolls to the row on arrival', () => {
+    expect(shouldScrollToHighlight(arrived)).toBe(true)
+  })
+
+  it('does not scroll again when the list is rebuilt under the same highlight', () => {
+    // The register that could not be scrolled: every page load rebuilt the
+    // list, re-ran the effect, and put the row back mid-screen.
+    expect(shouldScrollToHighlight({ ...arrived, alreadyScrolledFor: 't1' })).toBe(false)
+  })
+
+  it('waits for the row rather than spending the scroll on nothing', () => {
+    expect(shouldScrollToHighlight({ ...arrived, isLocated: false })).toBe(false)
+  })
+
+  it('scrolls for a different row linked to next', () => {
+    expect(
+      shouldScrollToHighlight({ ...arrived, highlightId: 't2', alreadyScrolledFor: 't1' })
+    ).toBe(true)
+  })
+
+  it('does nothing without a highlight', () => {
+    expect(shouldScrollToHighlight({ ...arrived, highlightId: null })).toBe(false)
+    expect(shouldScrollToHighlight({ ...arrived, highlightId: undefined })).toBe(false)
   })
 })

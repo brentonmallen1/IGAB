@@ -1,7 +1,8 @@
-import { useRef, useEffect, useMemo, useState } from 'react'
+import { useRef, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Search } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
+import { useOutsideDismiss } from '../../../hooks/useOutsideDismiss'
 import { useAnchoredPosition, type AnchorSource } from '../../../hooks/useAnchoredPosition'
 import './ContextMenu.css'
 
@@ -85,22 +86,10 @@ export function ContextMenu({
     menuRef
   )
 
-  useEffect(() => {
-    function handleMouseDown(e: MouseEvent) {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        onClose()
-      }
-    }
-    function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape') onClose()
-    }
-    document.addEventListener('mousedown', handleMouseDown)
-    document.addEventListener('keydown', handleKeyDown)
-    return () => {
-      document.removeEventListener('mousedown', handleMouseDown)
-      document.removeEventListener('keydown', handleKeyDown)
-    }
-  }, [onClose])
+  // A press outside, or Escape — and Escape stops here. This menu's own copy
+  // of that listened in the bubble phase and let the key through, so it
+  // closed the menu and whatever was behind it in one press.
+  useOutsideDismiss(true, [menuRef], onClose)
 
   return createPortal(
     <div

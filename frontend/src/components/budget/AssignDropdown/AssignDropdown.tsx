@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
+import { useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import { useAnchoredPosition } from '../../../hooks/useAnchoredPosition'
 import { createPortal } from 'react-dom'
 import { Zap } from 'lucide-react'
+import { useOutsideDismiss } from '../../../hooks/useOutsideDismiss'
 import { useAssignStrategyTotals } from '../../../api/assign'
 import { useAppStore } from '../../../stores/appStore'
 import type { AssignStrategy } from '../../../types'
@@ -119,23 +120,8 @@ export function AssignDropdown({ anchorRef, onClose, ...contentProps }: Dropdown
   // button the moment the budget table scrolled underneath it.
   const pos = useAnchoredPosition(anchorRef, true, { width: PANEL_WIDTH, gap: PANEL_GAP }, panelRef)
 
-  useEffect(() => {
-    function handleClick(e: MouseEvent) {
-      const t = e.target as Node
-      if (!panelRef.current?.contains(t) && !anchorRef.current?.contains(t)) {
-        onClose()
-      }
-    }
-    function handleKey(e: globalThis.KeyboardEvent) {
-      if (e.key === 'Escape') onClose()
-    }
-    document.addEventListener('mousedown', handleClick)
-    document.addEventListener('keydown', handleKey)
-    return () => {
-      document.removeEventListener('mousedown', handleClick)
-      document.removeEventListener('keydown', handleKey)
-    }
-  }, [onClose, anchorRef])
+  // The Assign button counts as inside: its own click toggles the panel.
+  useOutsideDismiss(true, [panelRef, anchorRef], onClose)
 
   if (!pos) return null
 

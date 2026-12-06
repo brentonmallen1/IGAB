@@ -4,8 +4,11 @@
  * is decided the buttons are gone.
  */
 import { fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ChatAction } from '../../../api/aiChat'
+import { useUIStore } from '../../../stores/uiStore'
+import { linkedWishId } from '../../../utils/wishLink'
 
 const decide = vi.hoisted(() => ({
   mutate: vi.fn(),
@@ -24,6 +27,8 @@ vi.mock('../../../api/aiChat', () => ({
   },
 }))
 vi.mock('../../../utils/toastUndo', () => ({ useUndoToast: () => notify }))
+const phone = vi.hoisted(() => ({ value: false }))
+vi.mock('../../../hooks/useMediaQuery', () => ({ useIsMobile: () => phone.value }))
 vi.mock('../../../hooks/useFormatters', () => ({
   useFormatters: () => ({
     formatMoney: (n: number) => `$${n.toFixed(2)}`,
@@ -54,6 +59,7 @@ beforeEach(() => {
   decide.isError = false
   decide.error = null
   notify.mockReset()
+  phone.value = false
 })
 
 describe('ActionCard', () => {
@@ -139,5 +145,82 @@ describe('ActionCard', () => {
     render(<ActionCard budgetId="b1" action={proposal} />)
     expect(screen.getByRole('alert')).toHaveTextContent('That month is closed.')
     expect(screen.getByRole('button', { name: 'Confirm' })).toBeEnabled()
+  })
+})
+
+/**
+ * A wish added from the chat is one more row somewhere on another page. The
+ * card that added it is the one place that knows which.
+ */
+describe('ActionCard, once it has added a wish', () => {
+  const wish: ChatAction = {
+    ...proposal,
+    kind: 'add_wish',
+    amount: 350,
+    from_name: null,
+    to_name: 'Standing desk',
+    cooling_days: 14,
+  }
+  const added: ChatAction = { ...wish, status: 'applied', wish_id: 'w-17' }
+
+  function Where() {
+    const { pathname, search } = useLocation()
+    return <output aria-label="address">{pathname + search}</output>
+  }
+  function show(action: ChatAction) {
+    return render(
+      <MemoryRouter initialEntries={['/budget']}>
+        <ActionCard budgetId="b1" action={action} />
+        <Where />
+      </MemoryRouter>
+    )
+  }
+  const link = () => screen.queryByRole('link', { name: 'See it in the wishlist' })
+
+  it('links to that wish', () => {
+    show(added)
+    fireEvent.click(link()!)
+    const [path, query] = screen.getByLabelText('address').textContent!.split('?')
+    expect(path).toBe('/wishlist')
+    expect(linkedWishId(new URLSearchParams(query))).toBe('w-17')
+  })
+
+  it('has nothing to link to until it is confirmed', () => {
+    show(wish)
+    expect(link()).toBeNull()
+  })
+
+  it('links as soon as Confirm is answered', () => {
+    decide.data = added
+    show(wish)
+    expect(link()).not.toBeNull()
+  })
+
+  it('has no link when it was cancelled, or failed', () => {
+    show({ ...wish, status: 'cancelled' })
+    expect(link()).toBeNull()
+    show({ ...wish, status: 'failed', error: 'The wishlist is switched off.' })
+    expect(link()).toBeNull()
+  })
+
+  it('has no link on a card from before the wish was recorded', () => {
+    show({ ...wish, status: 'applied' })
+    expect(link()).toBeNull()
+    expect(screen.getByText('Done')).toBeInTheDocument()
+  })
+
+  it('leaves the chat open beside the wishlist on a desktop', () => {
+    useUIStore.setState({ chatPanelOpen: true })
+    show(added)
+    fireEvent.click(link()!)
+    expect(useUIStore.getState().chatPanelOpen).toBe(true)
+  })
+
+  it('puts the chat sheet away on a phone, where it covers the page', () => {
+    phone.value = true
+    useUIStore.setState({ chatPanelOpen: true })
+    show(added)
+    fireEvent.click(link()!)
+    expect(useUIStore.getState().chatPanelOpen).toBe(false)
   })
 })

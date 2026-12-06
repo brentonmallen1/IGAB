@@ -8,9 +8,7 @@ this service, and covered here:
   1. A self-match or a match with a deleted side never reaches the merge.
   2. accept_match resolves the match only after a successful merge; a
      refused merge propagates and leaves the match pending.
-  3. try_match writes its match row AFTER the outcome — accepted only when
-     the merge happened, pending when it was refused or the score fell short.
-  4. Re-accepting an accepted match is a no-op; a missing match is a no-op.
+  3. Re-accepting an accepted match is a no-op; a missing match is a no-op.
 """
 
 import datetime
@@ -105,7 +103,7 @@ class TestAcceptLinkGuards:
         svc = make_service()
         txn = make_txn(sync_id="t-1")
 
-        await svc._accept_link(txn, txn, 0.99)
+        await svc._accept_link(txn, txn)
 
         svc.txn_service.merge.assert_not_awaited()
 
@@ -114,7 +112,7 @@ class TestAcceptLinkGuards:
         synced = make_txn(sync_id="t-1", is_deleted=True)
         manual = make_txn()
 
-        await svc._accept_link(synced, manual, 0.99)
+        await svc._accept_link(synced, manual)
 
         svc.txn_service.merge.assert_not_awaited()
 
@@ -123,10 +121,12 @@ class TestAcceptLinkGuards:
         synced = make_txn(sync_id="t-1", sync_source="simplefin")
         manual = make_txn()
 
-        await svc._accept_link(synced, manual, 0.99)
+        await svc._accept_link(synced, manual)
 
         # No picks: the merge's own defaults, as a sync's auto-accept needs.
-        svc.txn_service.merge.assert_awaited_once_with(BUDGET_ID, [synced.id, manual.id], keep=None)
+        svc.txn_service.merge.assert_awaited_once_with(
+            BUDGET_ID, [synced.id, manual.id], keep=None, source="manual"
+        )
 
     async def test_accept_link_hands_the_reviews_picks_to_the_merge(self) -> None:
         svc = make_service()
@@ -134,61 +134,11 @@ class TestAcceptLinkGuards:
         manual = make_txn()
         keep = MergeKeep(payee=synced.id)
 
-        await svc._accept_link(synced, manual, 0.99, keep)
+        await svc._accept_link(synced, manual, keep)
 
-        svc.txn_service.merge.assert_awaited_once_with(BUDGET_ID, [synced.id, manual.id], keep=keep)
-
-
-class TestTryMatchWritesTheRowAfterTheOutcome:
-    def _svc_with_candidate(self, synced, candidate, score_patch):
-        svc = make_service()
-        svc.txn_repo.find_match_candidates = AsyncMock(return_value=[candidate])
-        svc.payee_repo.get = AsyncMock(return_value=None)
-        return svc
-
-    async def test_accepted_only_after_the_merge_happened(self, monkeypatch) -> None:
-        svc = make_service()
-        synced, manual = make_txn(sync_id="t-1", sync_source="simplefin"), make_txn()
-        svc.txn_repo.find_match_candidates = AsyncMock(return_value=[manual])
-        svc.payee_repo.get = AsyncMock(return_value=None)
-        monkeypatch.setattr(
-            "igab.services.transaction_matching_service.calculate_confidence", lambda *a: 0.95
+        svc.txn_service.merge.assert_awaited_once_with(
+            BUDGET_ID, [synced.id, manual.id], keep=keep, source="manual"
         )
-
-        await svc.try_match(synced)
-
-        svc.txn_service.merge.assert_awaited_once()
-        assert svc.match_repo.create.await_args.kwargs["status"] == "accepted"
-
-    async def test_refused_merge_leaves_a_pending_match(self, monkeypatch) -> None:
-        svc = make_service()
-        synced, manual = make_txn(sync_id="t-1", sync_source="simplefin"), make_txn(is_split=True)
-        svc.txn_repo.find_match_candidates = AsyncMock(return_value=[manual])
-        svc.payee_repo.get = AsyncMock(return_value=None)
-        svc.txn_service.merge = AsyncMock(
-            side_effect=InvariantViolation("Cannot merge away a split")
-        )
-        monkeypatch.setattr(
-            "igab.services.transaction_matching_service.calculate_confidence", lambda *a: 0.95
-        )
-
-        await svc.try_match(synced)
-
-        assert svc.match_repo.create.await_args.kwargs["status"] == "pending"
-
-    async def test_below_threshold_is_pending_without_a_merge(self, monkeypatch) -> None:
-        svc = make_service()
-        synced, manual = make_txn(sync_id="t-1", sync_source="simplefin"), make_txn()
-        svc.txn_repo.find_match_candidates = AsyncMock(return_value=[manual])
-        svc.payee_repo.get = AsyncMock(return_value=None)
-        monkeypatch.setattr(
-            "igab.services.transaction_matching_service.calculate_confidence", lambda *a: 0.7
-        )
-
-        await svc.try_match(synced)
-
-        svc.txn_service.merge.assert_not_awaited()
-        assert svc.match_repo.create.await_args.kwargs["status"] == "pending"
 
 
 class TestAcceptMatch:

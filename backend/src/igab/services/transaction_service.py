@@ -1661,6 +1661,8 @@ class TransactionService:
         transaction_ids: list[uuid.UUID],
         survivor_id: uuid.UUID | None = None,
         keep: MergeKeep | None = None,
+        *,
+        source: str = "manual",
     ) -> Transaction:
         """Merge two rows that are the same real-world transaction.
 
@@ -1691,14 +1693,19 @@ class TransactionService:
         partial unique index on (account_id, sync_id) never sees two live
         rows. Recorded as one batch, so undo restores every row and link and
         moves exactly the losers' attachments back.
+
+        `source` is who merged them, as the change log files it: a person
+        (the default — the explicit merge, an accepted review), or `system`
+        for a merge the app made by itself inside a sync or a nightly run,
+        which a bare ⌘Z must not reach (`UNDO_KEY_SOURCES`).
         """
         prepared = await self._prepare_merge(budget_id, transaction_ids, survivor_id, keep)
         survivor = prepared.pair.survivor
 
         async with self._mutation():
-            await self._write_merge(prepared.pair)
+            await self._write_merge(prepared.pair, source=source)
             if prepared.far is not None:
-                await self._write_merge(prepared.far)
+                await self._write_merge(prepared.far, source=source)
             if prepared.relink is not None:
                 await self._relink_merged_leg(budget_id, survivor, prepared.relink)
                 await self.transaction_repo.refresh(survivor)
@@ -1969,7 +1976,7 @@ class TransactionService:
             updates["cleared"] = cleared
         return updates, adopting, bookkeeping
 
-    async def _write_merge(self, pair: _PairWrite) -> None:
+    async def _write_merge(self, pair: _PairWrite, *, source: str = "manual") -> None:
         """Carry out one merged pair; the caller holds the batch."""
         survivor, deleted, updates, adopting = (
             pair.survivor,
@@ -2002,8 +2009,12 @@ class TransactionService:
             await self.match_repo.cancel_pending_for_transaction(deleted.id)
 
         await self.transaction_repo.refresh(survivor)
-        await self._record_txn(deleted, "delete", before=deleted_before, refresh=False)
-        await self._record_txn(survivor, "update", before=survivor_before, refresh=False)
+        await self._record_txn(
+            deleted, "delete", before=deleted_before, source=source, refresh=False
+        )
+        await self._record_txn(
+            survivor, "update", before=survivor_before, source=source, refresh=False
+        )
         # After the survivor's record, so undo (LIFO) hands the lines back
         # before the survivor stops being a split. Lines share their
         # parent's date and cleared state, as _mirror_children keeps them.
@@ -2016,7 +2027,7 @@ class TransactionService:
                     date=survivor.date,
                     cleared=survivor.cleared,
                 )
-                await self._record_txn(moved, "update", before=line_before)
+                await self._record_txn(moved, "update", before=line_before, source=source)
 
     async def _plan_relink(
         self, survivor: Transaction, partner: Transaction, *, survivor_category: uuid.UUID | None

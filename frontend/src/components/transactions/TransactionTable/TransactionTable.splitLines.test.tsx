@@ -113,7 +113,7 @@ vi.mock('../../../api/scheduledTransactions', () => ({
   useSkipScheduledTransaction: () => ({ mutate: vi.fn(), isPending: false }),
 }))
 vi.mock('../../../api/simplefin', () => ({
-  usePendingMatchesForAccount: () => ({ data: [] }),
+  usePendingMatchesForRegister: () => ({ data: [] }),
   useRejectMatch: () => ({ mutate: vi.fn(), isPending: false }),
 }))
 vi.mock('../TransactionRow/RowAttachmentButton', () => ({ RowAttachmentButton: () => null }))

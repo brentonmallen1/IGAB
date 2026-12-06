@@ -131,6 +131,11 @@ export interface Account {
   uncategorized_count: number
   unapproved_count: number
   pending_count: number
+  /** Posted rows not yet reconciled and not dated in the future — what a
+   *  reconcile started now would have to work with. Served
+   *  (backend: txn_filters.awaiting_reconcile); a paged register cannot be
+   *  counted here. Read through utils/reconcileAvailability. */
+  unreconciled_count: number
   created_at: string
   updated_at: string
 }
@@ -671,6 +676,14 @@ export interface Transaction {
    */
   awaiting_approval: boolean
   awaiting_category: boolean
+  /**
+   * The person's own row, matched to a charge the bank has authorised and
+   * not yet posted: in the balance, and due to clear by itself when the
+   * charge posts. Served (`txn_filters.USER_ROW_ON_HOLD`, the expression the
+   * sync's own sweep reads); the client has no bank id to work it out from.
+   * Drawn by `clearedCellState`.
+   */
+  bank_pending: boolean
   /** The month this row counts in for budget math, first-of-month ISO date.
    *  Its own month, except a late arrival — dated in the month before an
    *  import, arriving after it — which counts in the import month. Server
@@ -747,6 +760,19 @@ export interface Payee {
   /** Regex applied to incoming raw payee names; a match assigns this payee */
   match_pattern: string | null
   tags?: TagSimple[]
+}
+
+/** What entering or editing a row did about the bank's copy of it. Served,
+ *  required and nullable, on a create's and a PATCH's answer only (backend
+ *  `BankMatchResponse`; decided by `TransactionMatchingService.match_entered`). */
+export interface BankMatch {
+  /** `merged`: the bank's copy was folded into this row. `review`: the pair
+   *  is queued as a possible duplicate. */
+  action: 'merged' | 'review'
+  match_id: string
+  bank_transaction_id: string
+  /** The change the merge was recorded under; null for a review. */
+  batch_id: string | null
 }
 
 export interface TransactionCreate {

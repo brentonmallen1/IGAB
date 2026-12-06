@@ -1,10 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { WishlistPanel } from './WishlistPanel'
 import { useAppStore } from '../../../stores/appStore'
+import { wishHref } from '../../../utils/wishLink'
 import { useGuideStore } from '../../../stores/guideStore'
 import { useGuideOverview } from '../../../api/guide'
 import * as wishlistApi from '../../../api/wishlist'
@@ -103,15 +104,21 @@ function payload(over: Partial<Wishlist>): Wishlist {
   }
 }
 
-function renderPanel() {
+function renderPanel(at = '/wishlist') {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={qc}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[at]}>
         <WishlistPanel />
+        <Address />
       </MemoryRouter>
     </QueryClientProvider>
   )
+}
+
+function Address() {
+  const { pathname, search } = useLocation()
+  return <output aria-label="address">{pathname + search}</output>
 }
 
 beforeEach(() => {
@@ -230,6 +237,56 @@ describe('WishlistPanel', () => {
       expect(within(sheet).getByRole('heading', { name: 'Add a price' })).toBeInTheDocument()
       await userEvent.click(within(sheet).getByRole('button', { name: 'Edit' }))
       expect(await screen.findByLabelText('What')).toHaveValue('Kayak')
+    })
+
+    describe('from a link to one wish', () => {
+      const address = () => screen.getByLabelText('address').textContent
+
+      it('opens that wish in full, whichever view is up', async () => {
+        renderPanel(wishHref('w2'))
+        expect(await screen.findByRole('dialog', { name: 'Kayak' })).toBeInTheDocument()
+      })
+
+      it('drops the link from the address before the sheet opens', async () => {
+        // The sheet takes a history entry of its own when it opens. Were the
+        // address rewritten after that, it would be the sheet's entry that
+        // changed, and Back would land on the link and open the sheet again.
+        // An earlier test's sheet may have left its entry on top, and the
+        // sheet does not push over its own.
+        window.history.replaceState(null, '')
+        const pushes: (string | null)[] = []
+        const push = vi.spyOn(window.history, 'pushState').mockImplementation((state) => {
+          if ((state as { igabSheet?: string } | null)?.igabSheet) pushes.push(address())
+        })
+        try {
+          renderPanel(wishHref('w2'))
+          await screen.findByRole('dialog', { name: 'Kayak' })
+          expect(address()).toBe('/wishlist')
+          expect(pushes).toEqual(['/wishlist'])
+        } finally {
+          push.mockRestore()
+        }
+      })
+
+      it('keeps the rest of the address', async () => {
+        renderPanel(`${wishHref('w2')}&from=chat`)
+        await screen.findByRole('dialog', { name: 'Kayak' })
+        expect(address()).toBe('/wishlist?from=chat')
+      })
+
+      it('stays closed once closed', async () => {
+        renderPanel(wishHref('w2'))
+        const sheet = await screen.findByRole('dialog', { name: 'Kayak' })
+        await userEvent.click(within(sheet).getByRole('button', { name: 'Close' }))
+        await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Kayak' })).toBeNull())
+      })
+
+      it('opens nothing for a wish no longer on the list', async () => {
+        // Bought, dropped or undone since the link was made.
+        renderPanel(wishHref('gone'))
+        await waitFor(() => expect(address()).toBe('/wishlist'))
+        expect(screen.queryByRole('dialog')).toBeNull()
+      })
     })
 
     it('a wish with no price offers to add one, at the form', async () => {

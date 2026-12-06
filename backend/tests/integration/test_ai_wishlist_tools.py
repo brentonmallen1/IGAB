@@ -497,6 +497,32 @@ class TestAddingAWishFromAChat:
             "For the new office.",
         )
 
+    async def test_the_card_names_the_wish_it_became(self, chat, api_client, db_session):
+        """So "See it in the wishlist" can open that wish. Nothing to name
+        until it is confirmed; afterwards the Confirm answer and a reopened
+        chat both carry it."""
+        await chat.allow()
+        action = _action(await chat.ask("add it", ADD, _say("Proposed.")))
+        assert action["wish_id"] is None
+        decided = (await chat.decide(action["id"], "confirm")).json()
+        (wish,) = await _wishes(db_session)
+        assert decided["wish_id"] == str(wish.id)
+        opened = await api_client.get(f"/api/v1/{chat.budget.id}/ai/conversations/{chat.cid}")
+        (served,) = [a for m in opened.json()["messages"] for a in (m.get("actions") or [])]
+        assert served["wish_id"] == str(wish.id)
+
+    async def test_one_added_without_asking_names_its_wish_too(self, chat, db_session):
+        await chat.allow(add_wish="always")
+        action = _action(await chat.ask("add it", ADD, _say("Added.")))
+        (wish,) = await _wishes(db_session)
+        assert action["wish_id"] == str(wish.id)
+
+    async def test_a_cancelled_one_names_no_wish(self, chat):
+        await chat.allow()
+        action = _action(await chat.ask("add it", ADD, _say("Proposed.")))
+        decided = (await chat.decide(action["id"], "cancel")).json()
+        assert (decided["status"], decided["wish_id"]) == ("cancelled", None)
+
     async def test_no_link_discussed_no_link_kept(self, chat, db_session):
         await chat.allow(add_wish="always")
         await chat.ask("add it", ADD, _say("Added."))
