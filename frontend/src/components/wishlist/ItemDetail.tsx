@@ -277,10 +277,10 @@ export function ItemDetail({
           </Button>
           {wanted ? (
             <>
+              {/* Neither outcome is the "primary" one: the wishlist never nudges
+                  toward buying, so the two read as equals. */}
               <Button onClick={onLetGo}>Let it go</Button>
-              <Button variant="primary" onClick={onBought}>
-                I bought it
-              </Button>
+              <Button onClick={onBought}>I bought it</Button>
             </>
           ) : (
             // Only a let-go item comes back (the server refuses a bought
