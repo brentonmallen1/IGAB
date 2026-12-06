@@ -32,7 +32,7 @@ from igab.sample_budget.generator import SampleBudgetGenerator
 from igab.services.budget_service import BudgetService
 from igab.services.integrity_service import IntegrityService
 
-from .factories import create_budget, create_user
+from .factories import add_budget_member, create_budget, create_user
 
 ANCHOR = date(2026, 7, 25)
 
@@ -382,3 +382,85 @@ async def test_cli_helper_grants_owner_membership(db_session):
         )
     )
     assert role.scalar_one() == "owner"
+
+
+# ── the wishlist ─────────────────────────────────────────────────────────────
+
+
+async def _wishlist(session, budget_id):
+    from igab.guide.wishlist_service import WishlistService
+
+    # "all": the page's "this year" starts on the anchor's Jan 1, and the
+    # oldest endings reach back about eight months.
+    return await WishlistService(session).overview(budget_id, today=ANCHOR, window="all")
+
+
+async def test_the_wishlist_shows_every_part_of_its_page(db_session):
+    """Written by hand from the spec's comment, never derived: 8 wanted (5
+    still cooling, $2,306), 8 bought (7 after the cool-off; 15 / 37 / 63
+    days), 4 let go ($812, 3 during the cool-off)."""
+    from igab.sample_budget.data import WISHES
+
+    user = await create_user(db_session)
+    partner = await create_user(db_session)
+    budget = await create_budget(db_session, user)
+    await add_budget_member(db_session, budget, partner)
+    gen = await generate_sample(db_session, budget)
+    assert gen.result.wishlist_items == len(WISHES) == 20
+
+    page = await _wishlist(db_session, budget.id)
+    items = page["items"]
+    wanted = [i for i in items if i["status"] == "wanted"]
+    assert len(wanted) == 8
+    assert sum(1 for i in wanted if i["cooling"]["days_left"] > 0) == 5
+    assert sum(i["price"] for i in wanted) == Decimal("2306")
+    assert {i["name"] for i in wanted if (i["cooling"]["days_past"] or 0) > 0} == {
+        "Trekking poles",
+        "Mechanical keyboard",
+        "Dutch oven, 5.5 qt",
+    }
+
+    # One priority each: the owner, the partner and the household.
+    owners = {i["owner_user_id"] for i in wanted if i["is_priority"]}
+    assert owners == {user.id, partner.id, None}
+
+    f = page["figures"]
+    assert (f["bought_after_cooling"], f["bought_count"]) == (7, 8)
+    assert (f["shortest"]["days"], f["average_days"], f["longest"]["days"]) == (15, 37, 63)
+    assert (f["shortest"]["name"], f["longest"]["name"]) == ("Desk lamp", "Board game")
+    assert (f["not_spent_total"], f["let_go_count"], f["let_go_during_cooling"]) == (
+        Decimal("812.00"),
+        4,
+        3,
+    )
+
+    # Tags, envelopes and prices that moved both ways.
+    assert {t["name"] for t in page["tags"]} == {"Outdoors", "Home office", "Kitchen", "Music"}
+    assert any(i["envelope"] is None for i in wanted)
+    assert any(i["envelope"] and i["envelope"]["name"] == "Entertainment" for i in wanted)
+    trail = {i["name"]: i["price_seen"] for i in wanted if i["price_seen"]}
+    tent, guitar = trail["Ultralight tent, 2-person"], trail["Acoustic guitar"]
+    assert (tent["price"], tent["earlier"]["price"]) == (Decimal("389"), Decimal("429"))
+    assert (guitar["price"], guitar["earlier"]["price"]) == (Decimal("699"), Decimal("649"))
+
+    let_go = [i for i in items if i["status"] == "let_go"]
+    assert all(i["let_go_reason"] for i in let_go)
+    bought = [i for i in items if i["status"] == "bought"]
+    assert all(i["paid"] is not None for i in bought)
+    assert sorted(i["ending"]["vs_cooling"] for i in bought)[0] == -6
+
+
+async def test_a_budget_of_one_gives_the_partners_wants_to_the_household(db_session):
+    """A demo made from the app has one person on it. The partner's items are
+    the household's there, and the household keeps the one priority the
+    database allows it."""
+    user = await create_user(db_session)
+    budget = await create_budget(db_session, user)
+    await generate_sample(db_session, budget)
+
+    wanted = [
+        i for i in (await _wishlist(db_session, budget.id))["items"] if i["status"] == "wanted"
+    ]
+    assert {i["owner_user_id"] for i in wanted} == {user.id, None}
+    priorities = {i["name"]: i["owner_user_id"] for i in wanted if i["is_priority"]}
+    assert priorities == {"Ultralight tent, 2-person": None, "Standing desk frame": user.id}

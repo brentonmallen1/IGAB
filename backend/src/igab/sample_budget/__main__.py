@@ -2,12 +2,15 @@
 
     PYTHONPATH=src uv run python -m igab.sample_budget --email you@example.com
 
-Wired up as `just sample-budget <email>`.
+Wired up as `just sample-budget <email>`. `--member other@example.com` shares
+the budget with another existing account before it is filled, so the
+wishlist's second person's wants are theirs rather than the household's.
 """
 
 import argparse
 import asyncio
 import sys
+from collections.abc import Sequence
 
 from sqlalchemy import select
 
@@ -31,7 +34,11 @@ from igab.services.account_type_service import ensure_account_types_seeded
 
 
 async def create_sample_budget_for_user(
-    user: User, name: str, session, tier: str = "starter"
+    user: User,
+    name: str,
+    session,
+    tier: str = "starter",
+    members: Sequence[User] = (),
 ) -> SampleResult:
     budget = Budget(user_id=user.id, name=name)
     session.add(budget)
@@ -39,6 +46,9 @@ async def create_sample_budget_for_user(
     # Membership is the authorization source of truth (see _grant_owner in
     # api/v1/budgets.py) — without this row the budget is invisible to its owner.
     session.add(BudgetMember(budget_id=budget.id, user_id=user.id, role="owner"))
+    for member in members:
+        session.add(BudgetMember(budget_id=budget.id, user_id=member.id, role="member"))
+    await session.flush()
     await session.refresh(budget)
     await seed_system_tags(session, budget.id)
     await ensure_account_types_seeded(session, budget.id)
@@ -72,6 +82,12 @@ async def _main() -> int:
         default="starter",
         help="starter = quick demo; full = complex household superset",
     )
+    parser.add_argument(
+        "--member",
+        action="append",
+        default=[],
+        help="Email of another existing account to share the budget with (repeatable)",
+    )
     args = parser.parse_args()
 
     async with AsyncSessionLocal() as session:
@@ -81,6 +97,15 @@ async def _main() -> int:
             print(f"No user with email {args.email}", file=sys.stderr)
             return 1
 
+        members = []
+        for email in args.member:
+            found = await session.execute(select(User).where(User.email == email))
+            member = found.scalar_one_or_none()
+            if member is None:
+                print(f"No user with email {email}", file=sys.stderr)
+                return 1
+            members.append(member)
+
         existing = await session.execute(
             select(Budget).where(Budget.user_id == user.id, Budget.name == args.name)
         )
@@ -88,7 +113,9 @@ async def _main() -> int:
             print(f"Budget '{args.name}' already exists — pick another --name", file=sys.stderr)
             return 1
 
-        counts = await create_sample_budget_for_user(user, args.name, session, tier=args.tier)
+        counts = await create_sample_budget_for_user(
+            user, args.name, session, tier=args.tier, members=members
+        )
         await session.commit()
 
     print(f"Created '{args.name}':")
