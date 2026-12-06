@@ -22,7 +22,7 @@ from igab.db.models import BudgetMember, BudgetSnapshotMeta
 from igab.domain.snapshot_format import carried_tables
 from igab.services import budget_snapshot
 
-from .budget_rows import row_counts
+from .budget_rows import carried_counts, row_counts
 from .factories import add_budget_member, create_transaction, create_user
 from .full_budget import MONTH, build_full_budget, mark_snapshot_cache_valid
 from .invariants import assert_financial_invariants, assert_no_cross_budget_references
@@ -63,7 +63,9 @@ class TestARestorePutsTheBudgetBack:
     ):
         full = await build_full_budget(db_session, api_client.test_user)
         body = await _export(api_client, full.id)
-        before = await row_counts(db_session, full.id)
+        # Of a partly carried table, what the file holds: a restore clears
+        # the rest (a page's readings) like any table it does not carry.
+        before = await carried_counts(db_session, full.id)
 
         # Six more transactions, entered after the snapshot was taken.
         account_id = full.account_ids[0]

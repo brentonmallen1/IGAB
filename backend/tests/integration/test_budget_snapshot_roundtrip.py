@@ -26,7 +26,7 @@ from sqlalchemy import func, select
 from igab.db.models import Budget, BudgetSnapshotMeta, ChangeLog
 from igab.domain.snapshot_format import SNAPSHOT_OMITTED, carried_tables
 
-from .budget_rows import assert_fully_populated, row_counts
+from .budget_rows import assert_fully_populated, carried_counts, row_counts
 from .factories import make_services
 from .full_budget import MONTH, build_full_budget, mark_snapshot_cache_valid
 from .invariants import assert_financial_invariants, assert_no_cross_budget_references
@@ -66,8 +66,9 @@ async def _duplicate(api_client, db_session, name: str | None = None):
 class TestTheCopyIsTheBudget:
     async def test_every_carried_table_arrives_at_the_same_count(self, api_client, db_session):
         source, result = await _duplicate(api_client, db_session)
-        before = await row_counts(db_session, source.id)
-        assert_fully_populated(before)
+        assert_fully_populated(await row_counts(db_session, source.id))
+        # Of a partly carried table, the rows a snapshot carries.
+        before = await carried_counts(db_session, source.id)
         after = await row_counts(db_session, UUID(result["budget_id"]))
 
         carried = {t.name for t in carried_tables()}

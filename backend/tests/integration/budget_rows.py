@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from igab.db.budget_scope import budget_predicate, budget_tables
 from igab.db.models import Base
+from igab.domain.snapshot_format import PARTLY_CARRIED, carries_row
 
 
 async def row_counts(
@@ -29,6 +30,22 @@ async def row_counts(
             .where(budget_predicate(table, budget_id, metadata))
         )
         counts[table.name] = (await session.execute(stmt)).scalar_one()
+    return counts
+
+
+async def carried_counts(
+    session: AsyncSession, budget_id: UUID, metadata: MetaData = Base.metadata
+) -> dict[str, int]:
+    """`row_counts`, with each `PARTLY_CARRIED` table counting only the rows
+    a snapshot carries (`carries_row`) — what a copy or a restore should hold
+    of it."""
+    counts = await row_counts(session, budget_id, metadata)
+    for name in PARTLY_CARRIED:
+        table = metadata.tables[name]
+        rows = await session.execute(
+            select(table).where(budget_predicate(table, budget_id, metadata))
+        )
+        counts[name] = sum(1 for row in rows.mappings() if carries_row(name, row))
     return counts
 
 
