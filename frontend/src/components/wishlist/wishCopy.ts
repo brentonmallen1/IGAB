@@ -45,9 +45,8 @@ export function coolingShort(cooling: WishCooling): string {
 
 /**
  * How far the cool-off has run, 0 to 1, for its meter; null with none to
- * draw. From the served days left and the item's stored length, which put
- * back restarts — never from the dates, which after a put back no longer
- * count from the day it was added.
+ * draw. From the served days left and the item's stored length, never from
+ * the dates: the end can be edited by hand, and the length is the item's own.
  */
 export function coolingProgress(wish: Pick<Wish, 'cooling' | 'cooling_days'>): number | null {
   const { cooling, cooling_days: length } = wish
