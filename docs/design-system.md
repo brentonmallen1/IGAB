@@ -518,6 +518,38 @@ A page joins that list in the PR that migrates it, so an old class such as
    setup, the integrity check, the Assign and Move Money popovers, the
    liability page, account types); they move with those areas.
 
+10. Everything else. **Done.** The inside of the budget page (the grid's
+   select boxes, the category inspector and its target form, the card band,
+   the Assign and Move Money popovers, the multi-month and peek views, the
+   filter strip and the views and filters dialogs), the app shell (the
+   sidebar's actions, the phone's More sheet, toasts, the offline strip),
+   the standalone pages (budget picker, sign-in, CSV import, Activity,
+   accounts and assets, liabilities), the remaining settings (AI tabs,
+   assistant voice, tags, users, integrity, sync schedule), Payees and the
+   payee merge, import review, and the overlays' own close buttons. Every
+   control left raw on purpose is marked with its reason, so the baseline
+   only counts what is left: 73, of which 55 are the wishlist's.
+
+   The sidebar's icon buttons draw in `--sidebar-accent`: `Sidebar.css`
+   sets `--color-accent` to it on the logo and the section actions only
+   (contrast.test holds it on the sidebar and on its 12% wash). Not the
+   whole sidebar, because AI Activity's count badge draws inverse text on
+   the accent, which fails on the light themes' lighter sidebar accent.
+
+   Still raw and unmarked, each waiting on a primitive that does not exist
+   yet:
+   - buttons on a photo or the dark scrim (the lightbox's six, a
+     thumbnail's delete): every variant is drawn in the theme accent, which
+     a photo or black does not hold. Needs an "on media" variant.
+   - the ✕ inside a chip (a tag, a search filter, a report filter): a 28px
+     IconButton would blow up the chip. Needs a chip-scale remove.
+   - the quick-add's date chips (Other is the native date picker under a
+     chip) and its and the split sheet's memo boxes (the phone list row).
+   - the account phone header's notice pill: an `ActionChip` that needs
+     warning and info tones.
+   - the phone's raised round + (a floating action button) and Activity's
+     "Revert to here" rule.
+
 The wishlist is not migrated control by control. It is being redesigned as a
 whole (what it does as well as how it looks), and moves onto the primitives
 as part of that.
