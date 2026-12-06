@@ -26,10 +26,6 @@ class TagOut(ApiModel):
     #: it (`category_filters.ticked_on_checklist`) — so the number a person
     #: clicks is the number of ticks they then see.
     category_count: int = 0
-    #: False for a tag the app sets itself (`tag_hints.DERIVED_KEYS` — the
-    #: wishlist's), which the membership endpoints refuse. The Tags panel offers
-    #: its checklist only where this is true.
-    hand_settable: bool
 
 
 class TagOutSimple(ApiModel):

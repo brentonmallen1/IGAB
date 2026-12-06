@@ -29,8 +29,6 @@ from igab.guide.concepts import (
 )
 from igab.repositories.account_repo import AccountRepository
 from igab.repositories.category_repo import (
-    BudgetAssignmentRepository,
-    CategoryGroupRepository,
     CategoryRepository,
 )
 from igab.repositories.liability_repo import LiabilityRepository
@@ -44,7 +42,6 @@ from igab.repositories.txn_filters import (
 )
 from igab.services.budget_service import BudgetService
 from igab.services.budget_service_factory import budget_service_for
-from igab.services.category_service import CategoryService
 from igab.services.emergency_fund import EmergencyFund, emergency_fund
 from igab.services.essentials import essentials_figures
 from igab.services.liability_service import LiabilityService
@@ -100,27 +97,9 @@ def budget_service_from(session: AsyncSession) -> BudgetService:
 
     The wiring itself has one home, `budget_service_for`. This used to be a
     second copy of it, and had already fallen behind: it left out the move
-    audit trail, so money a wish settlement moved was never listed among the
-    month's moves.
+    audit trail.
     """
     return budget_service_for(session)
-
-
-def category_service_from(session: AsyncSession, budget_service: BudgetService) -> CategoryService:
-    """The budget page's category service, built the way the DI layer builds it.
-
-    The Guide needs it to retire the Wishlist group — archiving a group is a
-    money operation, and doing it with a column write is what let the switch
-    strand a wish envelope's balance.
-    """
-    return CategoryService(
-        session,
-        CategoryRepository(session),
-        CategoryGroupRepository(session),
-        budget_service,
-        TransactionRepository(session),
-        BudgetAssignmentRepository(session),
-    )
 
 
 def liability_service_from(session: AsyncSession) -> LiabilityService:

@@ -30,7 +30,7 @@ from igab.dependencies import (
     get_tag_repo,
 )
 from igab.domain.exceptions import InvariantViolation
-from igab.domain.tag_hints import DERIVED_KEYS, TAG_HINTS, suggest_review_tags
+from igab.domain.tag_hints import TAG_HINTS, suggest_review_tags
 from igab.repositories.category_filters import SAVINGS_CATEGORY_KEYS
 from igab.repositories.category_repo import CategoryRepository
 from igab.repositories.tag_repo import (
@@ -44,7 +44,6 @@ from igab.services.tag_membership import (
     category_tag_ids,
     membership,
     record_membership,
-    refuse_derived,
     set_membership,
 )
 
@@ -60,7 +59,6 @@ def _tag_out(tag, category_count: int) -> TagOut:
         system_key=tag.system_key,
         color_slot=tag.color_slot,
         category_count=category_count,
-        hand_settable=tag.system_key not in DERIVED_KEYS,
     )
 
 
@@ -303,10 +301,6 @@ async def bulk_set_category_tags(
                     status_code=status.HTTP_404_NOT_FOUND,
                     detail=f"Tag {tag_id} not found",
                 )
-            try:
-                refuse_derived(tag)
-            except InvariantViolation as e:
-                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
 
     # One batch: the review is a single decision, so it undoes as one.
     with recorder.batch():

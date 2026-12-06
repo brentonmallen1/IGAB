@@ -30,7 +30,6 @@ from igab.api.v1.schemas.guide import (
     SignalsResponse,
     SpreadExampleResponse,
     StepUpdate,
-    WishlistRetirePreview,
 )
 from igab.api.v1.schemas.money_moves import (
     BudgetTermResponse,
@@ -168,30 +167,7 @@ async def set_guide_preferences(
     payload: PreferencesUpdate,
 ) -> PreferencesResponse:
     changes = payload.model_dump(exclude_none=True)
-    release = bool(changes.pop("release_wishlist_money", False))
-    try:
-        return PreferencesResponse(
-            **await service.set_preferences(budget_id, changes, release_wishlist_money=release)
-        )
-    except InvariantViolation as e:
-        # Turning the Wishlist off with money in it: the message carries the
-        # figure, so the dialog can state it rather than guessing.
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
-
-
-@router.get("/{budget_id}/guide/wishlist/retire-preview", response_model=WishlistRetirePreview)
-async def wishlist_retire_preview(
-    budget_id: BudgetAccess,
-    current_user: CurrentUser,
-    service: GuideServiceDep,
-) -> WishlistRetirePreview:
-    """What turning the Wishlist off would move, before the switch is flipped."""
-    preview = await service.preview_wishlist_retire(budget_id)
-    return WishlistRetirePreview(
-        envelopes=preview.blocked_by_balance,
-        available=preview.available,
-        is_empty=not preview.blocked_by_balance,
-    )
+    return PreferencesResponse(**await service.set_preferences(budget_id, changes))
 
 
 @router.put("/{budget_id}/guide/progress/{stage_id}", status_code=status.HTTP_204_NO_CONTENT)

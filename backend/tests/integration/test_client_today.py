@@ -98,7 +98,7 @@ async def _wish_create(api_client, budget, db_session):
     set in days counts from on every later edit."""
     resp = await api_client.post(
         f"/api/v1/{budget.id}/wishlist",
-        json={"name": "Canoe", "cost": 900, "client_today": CALLER_TODAY.isoformat()},
+        json={"name": "Canoe", "price": 900, "client_today": CALLER_TODAY.isoformat()},
     )
     assert resp.status_code == 201, resp.text
     return resp.json()["added_on"]

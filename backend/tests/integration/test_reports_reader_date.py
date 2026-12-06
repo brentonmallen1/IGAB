@@ -296,13 +296,16 @@ CASES: list[Case] = [
         {"months": 3},
         lambda d: _eq(d["current_month"], READER_MONTH.isoformat()),
     ),
-    # A wish whose wait ends on the reader's tomorrow is still cooling for
-    # the reader, and ready to decide on the server's day.
+    # A wish let go on the reader's tomorrow has not been let go yet for the
+    # reader; one let go on the reader's today has.
     (
         "wishlist",
         "wishlist",
         {},
-        lambda d: (_eq(d["still_cooling"], 1), _eq(d["ready_to_decide"], 0)),
+        lambda d: (
+            _eq(d["figures"]["let_go_count"], 1),
+            _eq(num(d["figures"]["not_spent_total"]), D("400")),
+        ),
     ),
 ]
 
@@ -323,14 +326,18 @@ async def test_a_report_reads_the_readers_day(api_client, db_session, path, para
     if path == "category-history":
         params = {**params, "category_id": str(groceries.id)}
     if path == "wishlist":
-        db_session.add(
-            WishlistItem(
-                budget_id=budget.id,
-                name="Standing desk",
-                cost=D("400"),
-                added_on=READER - timedelta(days=29),
-                cooling_until=AHEAD,
-            )
+        db_session.add_all(
+            [
+                WishlistItem(
+                    budget_id=budget.id,
+                    name=name,
+                    price=D("400"),
+                    status="let_go",
+                    added_on=READER - timedelta(days=29),
+                    let_go_on=on,
+                )
+                for name, on in (("Standing desk", READER), ("Kayak", AHEAD))
+            ]
         )
         await db_session.flush()
 

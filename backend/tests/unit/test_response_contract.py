@@ -52,6 +52,8 @@ CONTRACT: dict[type[BaseModel], str] = {
     CardStatusOut: "CardStatus",
     BudgetMonthResponse: "BudgetMonth",
     AccountResponse: "Account",
+    wishlist.FiguresOut: "WishlistFigures",
+    report.WishlistReportResponse: "WishlistReport",
 }
 
 
@@ -202,14 +204,10 @@ API_DIR = TS_TYPES.parent.parent / "api"
 #: because nothing compared the two files.
 API_CONTRACT: dict[type[BaseModel], tuple[str, str]] = {
     wishlist.WishOut: ("wishlist.ts", "Wish"),
-    wishlist.ReachOut: ("wishlist.ts", "WishReach"),
-    wishlist.ProjectSummaryOut: ("wishlist.ts", "ProjectSummary"),
-    wishlist.DrainAffectedOut: ("wishlist.ts", "DrainAffected"),
-    wishlist.DrainMoveOut: ("wishlist.ts", "DrainMove"),
-    wishlist.DrainsOut: ("wishlist.ts", "Drains"),
     wishlist.EnvelopeOut: ("wishlist.ts", "WishEnvelope"),
+    wishlist.PriorityShareOut: ("wishlist.ts", "WishPriorityShare"),
+    wishlist.PricePoint: ("wishlist.ts", "PricePoint"),
     guide.SignalResponse: ("guide.ts", "Signal"),
-    guide.WishlistRetirePreview: ("guide.ts", "WishlistRetirePreview"),
     guide.CheckupMetric: ("guide.ts", "CheckupMetric"),
     guide.CheckupFinding: ("guide.ts", "CheckupFinding"),
     guide.CascadeDebtOut: ("guide.ts", "CascadeDebtOut"),

@@ -90,9 +90,9 @@ class TestNoScopeIsNotAnEmptyScope:
 
     async def test_a_tag_nobody_has_applied_means_nothing(self, db_session, world):
         """The case that separates the two. A resolver that returned None here
-        would answer "show me Wishlist" with the entire budget."""
+        would answer "show me Subscription" with the entire budget."""
         budget, _g, _f, _d, _essential, tags = world
-        unused = await tags.get_system_tag(budget.id, "wishlist")
+        unused = await tags.get_system_tag(budget.id, "subscription")
         assert unused is not None
 
         scope = await _resolve(db_session, budget, tag_ids=[unused.id])
@@ -254,7 +254,7 @@ class TestAnEmptyScopeReachesTheReport:
         )
         await create_transaction_for(db_session, budget, groceries)
 
-        unused = await tags.get_system_tag(budget.id, "wishlist")
+        unused = await tags.get_system_tag(budget.id, "subscription")
         assert unused is not None
         resp = await api_client.get(
             f"/api/v1/{budget.id}/reports/spending-trends?tag_ids={unused.id}"
@@ -336,7 +336,7 @@ class TestEveryScopedReportHonoursTheSameScope:
     ):
         budget, groceries, *_rest, tags = await _make_world(db_session, api_client.test_user)
         await create_transaction_for(db_session, budget, groceries)
-        unused = await tags.get_system_tag(budget.id, "wishlist")
+        unused = await tags.get_system_tag(budget.id, "subscription")
         assert unused is not None
 
         resp = await api_client.get(f"/api/v1/{budget.id}/reports/{path}?tag_ids={unused.id}")
@@ -421,7 +421,7 @@ class TestTheDrillDownListingHonoursTheSameScope:
         not read an empty scope as no scope and hand back the window."""
         budget, groceries, *_rest, tags = await _make_world(db_session, api_client.test_user)
         await create_transaction_for(db_session, budget, groceries)
-        unused = await tags.get_system_tag(budget.id, "wishlist")
+        unused = await tags.get_system_tag(budget.id, "subscription")
         assert unused is not None
         window = f"start_date={date.today().replace(day=1)}&end_date={date.today()}"
 

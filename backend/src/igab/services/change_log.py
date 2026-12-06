@@ -58,7 +58,7 @@ from igab.db.models import (
     TransactionAttachment,
     TransactionMatch,
     WishlistItem,
-    WishlistProject,
+    WishlistTag,
     new_uuid,
 )
 from igab.domain.import_identity import FILE_IMPORT_ORIGINS
@@ -78,11 +78,12 @@ ENTITY_MODELS: dict[str, type] = {
     # the log with it.
     "budget": Budget,
     "wishlist_item": WishlistItem,
-    "wishlist_project": WishlistProject,
-    # Pseudo-subject in the same spirit as "budget": a reorder of the
-    # budget's wishes or wish projects (`_collection` bookkeeping says
-    # which). Resolves to the budget row; nothing on it is restored.
-    "wishlist": Budget,
+    "wishlist_tag": WishlistTag,
+    # Membership pseudo-subject, like "category_tags": the entity is the
+    # item whose wishlist tags moved; the record carries only `_tag_ids`.
+    # (Records of the retired "wishlist_project" and "wishlist" reorder
+    # subjects stay in old logs; with no model, undo refuses them by name.)
+    "wishlist_item_tags": WishlistItem,
     # Hard-row entities (no is_deleted column): undo re-inserts from the
     # snapshot — see undo_service.HARD_ROW_NATURAL_KEY.
     "category_target": CategoryTarget,
@@ -184,27 +185,34 @@ SNAPSHOT_FIELDS: dict[str, tuple[str, ...]] = {
     ),
     "category_group": ("name", "sort_order", "is_archived", "is_system"),
     "assignment": ("category_id", "month", "assigned"),
+    # The person's fields. Left out on purpose: `mark_noticed_at` (a read
+    # receipt — ⌘Z after opening an item must not un-open it),
+    # `next_check_on` and `last_check_error` (the price check's own
+    # bookkeeping, which undo must not roll back as a side effect).
     "wishlist_item": (
-        "project_id",
         "name",
+        "vendor",
         "owner_user_id",
         "url",
         "notes",
         "wait_reason",
-        "cost",
+        "price",
         "category_id",
-        "owns_envelope",
-        "priority",
         "is_priority",
         "status",
         "cooling_until",
         "added_on",
-        "last_affirmed_at",
-        "affirmed_on",
-        "done_at",
-        "dropped_at",
+        "bought_on",
+        "paid",
+        "let_go_on",
+        "let_go_reason",
+        "picture_path",
+        "check_cadence",
+        "mark_kind",
+        "mark_value",
+        "mark_from",
     ),
-    "wishlist_project": ("name", "category_id", "notes", "sort_order"),
+    "wishlist_tag": ("name",),
     "category_target": (
         "category_id",
         "target_type",
@@ -283,6 +291,7 @@ SNAPSHOT_FIELDS: dict[str, tuple[str, ...]] = {
     # Bookkeeping-only records; empty so a stray snapshot() call is harmless.
     "category_tags": (),
     "payee_tags": (),
+    "wishlist_item_tags": (),
     # Sync/reconcile bookkeeping (first_sync_complete, last_simplefin_sync_at,
     # simplefin_balance, last_reconciled_*) is deliberately absent: those are
     # not user edits, and undo must not roll them back as a side effect.
@@ -540,10 +549,10 @@ class ChangeRecorder:
         """Group everything recorded inside into one undo unit.
 
         `batch_id` joins an batch another recorder already opened. A compound
-        operation that crosses services (settling a wish moves money, drops a
-        goal and archives an envelope — three recorders) would otherwise undo
-        one keystroke at a time, which is how the money and the envelope it
-        came from could part company. Passing the id where the collaborator
+        operation that crosses services (a move that also drops a goal and
+        archives an envelope — three recorders) would otherwise undo one
+        keystroke at a time, which is how money and the envelope it came from
+        could part company. Passing the id where the collaborator
         takes one is the same trick; this is for the ones that do not.
         """
         owner = self._batch_id is None

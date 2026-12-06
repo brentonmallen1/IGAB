@@ -11,8 +11,8 @@ from igab.ai.purchase import WISHES_SHOWN, purchase_impact
 D = Decimal
 
 
-def wish(name: str, cost: str, **extra) -> dict:
-    return {"name": name, "cost": float(cost), **extra}
+def wish(name: str, price: str, **extra) -> dict:
+    return {"name": name, "price": float(price), **extra}
 
 
 def impact(amount: str, **kwargs):
@@ -90,14 +90,16 @@ class TestAgainstReadyToAssign:
 class TestBesideTheWishes:
     def test_the_purchase_as_a_share_of_each_wish(self):
         out = impact("60", wishes=[wish("Standing desk", "350"), wish("Kayak", "600")])
-        assert [(w["name"], w["this_purchase_as_percent_of_cost"]) for w in out["open_wishes"]] == [
+        assert [
+            (w["name"], w["this_purchase_as_percent_of_price"]) for w in out["open_wishes"]
+        ] == [
             ("Standing desk", 17),
             ("Kayak", 10),
         ]
 
     def test_a_purchase_bigger_than_a_wish_is_more_than_all_of_it(self):
         out = impact("700", wishes=[wish("Standing desk", "350")])
-        assert out["open_wishes"][0]["this_purchase_as_percent_of_cost"] == 200
+        assert out["open_wishes"][0]["this_purchase_as_percent_of_price"] == 200
 
     @pytest.mark.parametrize(
         ("amount", "cost", "percent"),
@@ -106,12 +108,12 @@ class TestBesideTheWishes:
     def test_a_half_percent_rounds_up(self, amount, cost, percent):
         """Stated, because the decimal context's default would make 12.5% a 12."""
         out = impact(amount, wishes=[wish("W", cost)])
-        assert out["open_wishes"][0]["this_purchase_as_percent_of_cost"] == percent
+        assert out["open_wishes"][0]["this_purchase_as_percent_of_price"] == percent
 
     def test_a_wish_with_no_cost_has_no_share(self):
         """Nothing to be a share of — not a division by zero, and not 0%."""
         out = impact("60", wishes=[wish("Someday", "0")])
-        assert "this_purchase_as_percent_of_cost" not in out["open_wishes"][0]
+        assert "this_purchase_as_percent_of_price" not in out["open_wishes"][0]
 
     def test_it_says_when_a_wish_draws_on_the_same_envelope(self):
         out = impact(

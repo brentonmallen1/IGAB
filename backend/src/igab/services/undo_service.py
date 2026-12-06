@@ -42,16 +42,15 @@ from igab.db.models import (
     Transaction,
     TransactionAttachment,
     WishlistItem,
-    WishlistProject,
+    WishlistTag,
     category_tags,
     payee_tags,
+    wishlist_item_tags,
 )
 from igab.domain.enums import ClearedStatus
 from igab.domain.exceptions import NotFoundError, UndoConflict
-from igab.domain.ordering import renumber
 from igab.domain.projected_interest import RETIRED_KEY
 from igab.domain.reconciliation import RECONCILED_LOCKED_FIELDS, locked_changes
-from igab.guide.wishlist_service import sync_wishlist_tags
 from igab.repositories.category_repo import CategoryGroupRepository, CategoryRepository
 from igab.repositories.change_log_repo import ChangeLogRepository
 from igab.services.change_log import (
@@ -62,6 +61,7 @@ from igab.services.change_log import (
 )
 from igab.services.undo_restores import (
     HARD_ROW_NATURAL_KEY,
+    TAG_MEMBERSHIPS,
     UndoRestores,
 )
 
@@ -456,7 +456,11 @@ class UndoService(UndoRestores):
             change.undone_at = None
             change.undo_seq = None
             redone.append(change.id)
-        await self.session.flush()
+            # One flush per step, as undo does: the database must see the
+            # steps in their order — a priority handed from one item to
+            # another clears the first before it sets the second, and the
+            # one-per-owner index sees each statement.
+            await self.session.flush()
         return redone
 
     async def _reapply_change(self, change: ChangeLog, force: bool) -> None:
@@ -491,7 +495,7 @@ class UndoService(UndoRestores):
                     "projected_interest_month",
                     (change.after or {})["projected_interest_month"],
                 )
-        elif change.action == "update" and change.entity_type in ("category_tags", "payee_tags"):
+        elif change.action == "update" and change.entity_type in TAG_MEMBERSHIPS:
             await self._restore_tag_membership(change, target="after", force=force)
         elif change.action == "update" and change.entity_type == "guide_state":
             await self._restore_guide_state(change, target="after", force=force)
@@ -543,14 +547,11 @@ class UndoService(UndoRestores):
             # deleted row that kept its month would read as the person
             # declining that month (services/projected_interest.py).
             entity.projected_interest_month = None
-        if change.entity_type == "wishlist_project":
-            # Replaying the delete re-orphans its wishes, exactly as the
-            # original did.
-            rows = await self.session.execute(
-                select(WishlistItem).where(WishlistItem.project_id == change.entity_id)
+        if change.entity_type == "wishlist_tag":
+            # Replaying the delete takes the tag off its items again.
+            await self.session.execute(
+                delete(wishlist_item_tags).where(wishlist_item_tags.c.tag_id == change.entity_id)
             )
-            for wish in rows.scalars():
-                wish.project_id = None
         elif change.entity_type == "asset":
             # Replaying the retire unlinks its secured liabilities again.
             await self.session.execute(
@@ -620,37 +621,45 @@ class UndoService(UndoRestores):
     # ─── Inverse operations ───────────────────────────────────────────────────
 
     async def _apply(self, change: ChangeLog, force: bool) -> None:
+        await self._refuse_second_priority(change, change.before)
         await self._apply_change(change, force)
-        await self._rederive(change)
 
     async def _reapply(self, change: ChangeLog, force: bool) -> None:
+        await self._refuse_second_priority(change, change.after)
         await self._reapply_change(change, force)
-        await self._rederive(change)
 
-    async def _rederive(self, change: ChangeLog) -> None:
-        """Re-run the rules that are derived from a row rather than stored on it.
+    async def _refuse_second_priority(self, change: ChangeLog, state: dict | None) -> None:
+        """An item undo or redo would make its owner's priority again must be
+        the only one: each owner has one (`uq_wishlist_priority_per_owner`).
 
-        Undo writes a snapshot straight back onto the row, so anything the
-        owning service derives *from* that row is left frozen at whatever the
-        original mutation made it. The `wishlist` tag is the case: undoing a
-        drop brought the wish back open with its envelope untagged, and
-        undoing a project delete left an envelope tagged for wishes that no
-        longer drew on it. Wrapping both directions here is what keeps the
-        six call sites from each having to remember.
+        Undoing "bought" restores the pin it cleared; if the owner has chosen
+        another priority since, writing it back would hit the index as an
+        IntegrityError. Refused here in words instead — the person's later
+        choice stands. Checked against the state about to be written, BEFORE
+        anything is written, so a refusal leaves nothing half-applied.
         """
-        if change.entity_type not in ("wishlist_item", "wishlist_project"):
+        if change.entity_type != "wishlist_item" or not state:
             return
-        # The session runs with autoflush off, so the restore this is
-        # re-deriving from is still sitting in the identity map. Without the
-        # flush the rule reads the pre-undo rows and faithfully re-derives
-        # the state undo just took away.
-        await self.session.flush()
-        touched: list[uuid.UUID | None] = []
-        for side in (change.before, change.after):
-            raw = (side or {}).get("category_id")
-            if raw:
-                touched.append(uuid.UUID(str(raw)))
-        await sync_wishlist_tags(self.session, change.budget_id, touched)
+        if not state.get("is_priority") or state.get("status") != "wanted":
+            return
+        owner_id = state.get("owner_user_id")
+        owner = (
+            WishlistItem.owner_user_id.is_(None)
+            if owner_id is None
+            else WishlistItem.owner_user_id == uuid.UUID(str(owner_id))
+        )
+        other = await self.session.scalar(
+            select(WishlistItem.name).where(
+                WishlistItem.budget_id == change.budget_id,
+                owner,
+                WishlistItem.is_priority,
+                WishlistItem.status == "wanted",
+                ~WishlistItem.is_deleted,
+                WishlistItem.id != change.entity_id,
+            )
+        )
+        if other is not None:
+            raise UndoConflict(f'"{other}" has been made the priority since — change that first')
 
     async def _apply_change(self, change: ChangeLog, force: bool) -> None:
         model = ENTITY_MODELS.get(change.entity_type)
@@ -678,7 +687,7 @@ class UndoService(UndoRestores):
             await self._undo_reconcile(change, entity)
         elif change.action in ("create", "import"):
             await self._undo_create(change, entity, force)
-        elif change.action == "update" and change.entity_type in ("category_tags", "payee_tags"):
+        elif change.action == "update" and change.entity_type in TAG_MEMBERSHIPS:
             # Bookkeeping-only record: no fields to restore, so the generic
             # update path (whose staleness check reads fields) is skipped.
             await self._restore_tag_membership(change, target="before", force=force)
@@ -712,8 +721,8 @@ class UndoService(UndoRestores):
         their bespoke inverse, everything else flips its flag back."""
         if change.entity_type == "category":
             await self._undo_category_delete(change, entity)
-        elif change.entity_type == "wishlist_project":
-            await self._undo_wishlist_project_delete(change, entity)
+        elif change.entity_type == "wishlist_tag":
+            await self._undo_wishlist_tag_delete(change, entity)
         elif change.entity_type == "asset":
             await self._undo_asset_delete(change, entity)
         elif change.entity_type == "tag":
@@ -749,10 +758,12 @@ class UndoService(UndoRestores):
                 continue
             for name, value in fields.items():
                 setattr(entity, name, coerce_value(model, name, value))
-        # Retiring the wishlist returns its envelopes' money to Ready to
-        # Assign on the way out, so undoing it has to put the money back as
-        # well as the flag — half an inverse would leave the envelopes on the
-        # budget showing nothing in them. Only the `before` side carries these;
+        # The Wishlist switch used to retire its group, returning the
+        # envelopes' money to Ready to Assign on the way out, and recorded the
+        # cleared assignments here. It no longer does, but its records stay in
+        # old logs, and undoing one has to put the money back as well as the
+        # flag — half an inverse would leave the envelopes on the budget
+        # showing nothing in them. Only the `before` side carries these;
         # redoing re-clears them below.
         if target == "before":
             await self._restore_assignments(payload)
@@ -778,10 +789,10 @@ class UndoService(UndoRestores):
         the two undos compose to the arithmetic truth instead of the last one
         winning.
 
-        Shared by the category delete and by retiring the wishlist, which both
-        return an envelope's money to Ready to Assign by removing these rows.
-        The delete learned the (category, month) rule the hard way; a second
-        copy for the wishlist would have started out not knowing it.
+        Shared by the category delete and by the retired Wishlist switch's old
+        records, which both returned an envelope's money to Ready to Assign
+        by removing these rows. The delete learned the (category, month) rule
+        the hard way; a second copy would have started out not knowing it.
         """
         for row in before.get("_assignments") or []:
             month = datetime.date.fromisoformat(row["month"])
@@ -821,27 +832,7 @@ class UndoService(UndoRestores):
         expected_key = "after" if target == "before" else "before"
         expected = [uuid.UUID(x) for x in (getattr(change, expected_key) or {}).get("_order", [])]
         wanted = [uuid.UUID(x) for x in (getattr(change, target) or {}).get("_order", [])]
-        # The "wishlist" pseudo-subject reorders one of the budget's two wish
-        # lists; `_collection` bookkeeping says which.
-        collection = (change.before or {}).get("_collection", "wishlist_items")
-        wishlist_rows: list[Any] = []
-        if change.entity_type == "wishlist" and collection == "wishlist_projects":
-            result = await self.session.execute(
-                select(WishlistProject)
-                .where(WishlistProject.budget_id == change.entity_id, ~WishlistProject.is_deleted)
-                .order_by(WishlistProject.sort_order, WishlistProject.name)
-            )
-            wishlist_rows = list(result.scalars())
-            live = [r.id for r in wishlist_rows]
-        elif change.entity_type == "wishlist":
-            result = await self.session.execute(
-                select(WishlistItem)
-                .where(WishlistItem.budget_id == change.entity_id, ~WishlistItem.is_deleted)
-                .order_by(WishlistItem.priority, WishlistItem.created_at)
-            )
-            wishlist_rows = list(result.scalars())
-            live = [r.id for r in wishlist_rows]
-        elif change.entity_type == "budget":
+        if change.entity_type == "budget":
             groups = CategoryGroupRepository(self.session)
             live = [g.id for g in await groups.get_all(change.entity_id, include_archived=True)]
         elif change.entity_type == "category_group":
@@ -856,12 +847,7 @@ class UndoService(UndoRestores):
             raise UndoConflict("The order has changed since this reorder")
         wanted_set = set(wanted)
         restored = [i for i in wanted if i in live_set] + [i for i in live if i not in wanted_set]
-        if change.entity_type == "wishlist":
-            by_id = {r.id: r for r in wishlist_rows}
-            field = "sort_order" if collection == "wishlist_projects" else "priority"
-            for row_id, position in renumber(restored).items():
-                setattr(by_id[row_id], field, position)
-        elif change.entity_type == "budget":
+        if change.entity_type == "budget":
             await CategoryGroupRepository(self.session).reorder(change.entity_id, restored)
         else:
             await CategoryRepository(self.session).reorder(change.entity_id, restored)
@@ -968,21 +954,41 @@ class UndoService(UndoRestores):
                 .values(transaction_id=change.entity_id)
             )
 
-    async def _undo_wishlist_project_delete(self, change: ChangeLog, entity) -> None:
-        """Bring a project back, and re-point the wishes its delete orphaned.
-
-        `_wish_ids` names exactly the wishes the delete set loose. Only ones
-        still loose come back: a wish moved to another project since was
-        re-decided by a person, and undo must not overrule that.
-        """
+    async def _undo_wishlist_tag_delete(self, change: ChangeLog, entity) -> None:
+        """Bring a wishlist tag back onto the items its delete cut it from —
+        `_wish_ids` names exactly those. A name taken since (case-insensitive,
+        as `uq_wishlist_tag_budget_name_live` is) refuses in words rather
+        than as an IntegrityError; an item deleted since is skipped."""
+        name = (change.before or {}).get("name") or entity.name
+        clash = await self.session.scalar(
+            select(WishlistTag.id).where(
+                WishlistTag.budget_id == change.budget_id,
+                func.lower(WishlistTag.name) == str(name).lower(),
+                WishlistTag.is_deleted == False,  # noqa: E712
+                WishlistTag.id != change.entity_id,
+            )
+        )
+        if clash is not None:
+            raise UndoConflict(
+                f'Something named "{name}" already exists — rename or remove it first'
+            )
         await self._undo_delete(change, entity)
-        wish_ids = [uuid.UUID(w) for w in (change.before or {}).get("_wish_ids", [])]
-        if not wish_ids:
-            return
-        rows = await self.session.execute(select(WishlistItem).where(WishlistItem.id.in_(wish_ids)))
-        for wish in rows.scalars():
-            if wish.project_id is None and not wish.is_deleted:
-                wish.project_id = change.entity_id
+        for raw in (change.before or {}).get("_wish_ids") or []:
+            wish_id = uuid.UUID(raw)
+            wish = await self.session.get(WishlistItem, wish_id)
+            if wish is None or wish.is_deleted:
+                continue
+            held = await self.session.scalar(
+                select(wishlist_item_tags.c.wish_id).where(
+                    wishlist_item_tags.c.wish_id == wish_id,
+                    wishlist_item_tags.c.tag_id == change.entity_id,
+                )
+            )
+            if held is None:
+                await self.session.execute(
+                    wishlist_item_tags.insert().values(wish_id=wish_id, tag_id=change.entity_id)
+                )
+        await self.session.flush()
 
     async def _undo_tag_delete(self, change: ChangeLog, entity) -> None:
         """Bring a tag back with the memberships its delete stripped —
@@ -1072,9 +1078,9 @@ class UndoService(UndoRestores):
 
     async def _undo_asset_delete(self, change: ChangeLog, entity) -> None:
         """Bring an asset back, and re-point the liabilities its retire
-        unlinked — the same "only those still loose" rule the wishlist
-        project delete follows: a liability re-secured against another asset
-        since was re-decided by a person, and undo must not overrule that."""
+        unlinked — only those still loose: a liability re-secured against
+        another asset since was re-decided by a person, and undo must not
+        overrule that."""
         await self._undo_delete(change, entity)
         liability_ids = [uuid.UUID(x) for x in (change.before or {}).get("_liability_ids", [])]
         if not liability_ids:

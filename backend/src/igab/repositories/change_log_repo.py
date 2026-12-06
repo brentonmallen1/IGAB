@@ -14,7 +14,7 @@ from igab.db.models import (
     Tag,
     User,
     WishlistItem,
-    WishlistProject,
+    WishlistTag,
 )
 from igab.repositories.base import BaseRepository
 from igab.services.change_log import UNDO_KEY_SOURCES
@@ -35,12 +35,13 @@ _REFERENCE_FIELDS: dict[str, Any] = {
     "liability_id": Liability,
     "asset_id": Asset,
     "linked_asset_id": Asset,
-    "project_id": WishlistProject,
     "wish_id": WishlistItem,
 }
-# List-shaped bookkeeping references (tag membership dumps).
-_REFERENCE_LIST_FIELDS: dict[str, Any] = {
-    "_tag_ids": Tag,
+# List-shaped bookkeeping references (tag membership dumps). A `_tag_ids`
+# dump names register tags or wishlist tags, by which subject recorded it;
+# ids never collide, so both are asked.
+_REFERENCE_LIST_FIELDS: dict[str, tuple[Any, ...]] = {
+    "_tag_ids": (Tag, WishlistTag),
 }
 
 
@@ -65,11 +66,12 @@ class ChangeLogRepository(BaseRepository[ChangeLog]):
                 model = _REFERENCE_FIELDS.get(field)
                 if model is not None and value:
                     wanted.setdefault(model, set()).add(uuid.UUID(str(value)))
-                list_model = _REFERENCE_LIST_FIELDS.get(field)
-                if list_model is not None and isinstance(value, list):
-                    for item in value:
-                        if item:
-                            wanted.setdefault(list_model, set()).add(uuid.UUID(str(item)))
+                list_models = _REFERENCE_LIST_FIELDS.get(field, ())
+                if isinstance(value, list):
+                    for list_model in list_models:
+                        for item in value:
+                            if item:
+                                wanted.setdefault(list_model, set()).add(uuid.UUID(str(item)))
 
         for change in changes:
             collect(change.before)

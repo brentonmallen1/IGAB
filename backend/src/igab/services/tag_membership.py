@@ -36,7 +36,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from igab.db.models import Category, Tag, category_tags
 from igab.domain.exceptions import InvariantViolation
-from igab.domain.tag_hints import DERIVED_KEYS
 from igab.repositories.category_filters import (
     SAVINGS_ROLE,
     SAVINGS_ROLE_NONE,
@@ -112,14 +111,6 @@ async def membership(session: AsyncSession, budget_id: uuid.UUID, tag: Tag) -> l
     return [MembershipRow(c, group_name, *facts[c.id]) for c, group_name in rows]
 
 
-def refuse_derived(tag: Tag) -> None:
-    if tag.system_key in DERIVED_KEYS:
-        raise InvariantViolation(
-            f"The {tag.name} tag is set by the wishlist itself, from which envelopes fund "
-            "an open wish. Setting it by hand would be undone on the next wishlist change."
-        )
-
-
 async def set_membership(
     session: AsyncSession,
     recorder: ChangeRecorder,
@@ -144,7 +135,6 @@ async def set_membership(
     membership writes, because whether a category is a savings category is
     `SAVINGS_ROLE`'s to say, not a second spelling here.
     """
-    refuse_derived(tag)
     both = add & remove
     if both:
         raise InvariantViolation("A category cannot be both added to and removed from a tag.")

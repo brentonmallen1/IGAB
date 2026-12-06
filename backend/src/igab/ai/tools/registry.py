@@ -420,17 +420,18 @@ TOOLS: tuple[ToolSpec, ...] = (
     ToolSpec(
         name="list_wishes",
         description=(
-            "The wishlist: things the household wants to buy, each with its cost, "
-            "the envelope funding it, how close it is, any cooling-off still "
-            "running, and why they chose to wait. Use it before answering "
-            "anything about a purchase they are considering."
+            "The wishlist: things the household wants to buy, each with its price, "
+            "vendor, tags, whose it is, whether it is its owner's priority, the "
+            "envelope it would come out of, any cooling-off still running, and "
+            "why they chose to wait. Use it before answering anything about a "
+            "purchase they are considering."
         ),
         parameters=_obj(
             {
                 "status": {
                     "type": "string",
                     "enum": list(wish_handlers.WISH_STATUSES),
-                    "description": "open (default), done (bought), or dropped.",
+                    "description": "wanted (default), bought, or let_go.",
                 },
                 "search": {"type": "string", "description": "Text in the wish's name."},
             }

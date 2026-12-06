@@ -48,7 +48,7 @@ def pictures_dir(tmp_path, monkeypatch):
 
 async def _wish(api_client, budget, url: str | None = DESK, **body):
     body.setdefault("name", "Oak standing desk")
-    body.setdefault("cost", "380")
+    body.setdefault("price", "380")
     body.setdefault("client_today", TODAY.isoformat())
     if url is not None:
         body["url"] = url
@@ -201,7 +201,7 @@ class TestANewLinkIsReadOnce:
         await _switch_on(api_client)
         r = await api_client.post(
             f"/api/v1/{budget.id}/wishlist",
-            json={"name": "Desk", "cost": "380", "url": DESK, "client_today": TODAY.isoformat()},
+            json={"name": "Desk", "price": "380", "url": DESK, "client_today": TODAY.isoformat()},
         )
         assert r.json()["read_link"] is True
 

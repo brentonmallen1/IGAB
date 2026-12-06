@@ -1146,66 +1146,27 @@ async def discretionary(
     }
 
 
-async def wishlist_discipline(
-    session: AsyncSession, budget_id: uuid.UUID, today: date | None = None
+async def wishlist_report(
+    session: AsyncSession, budget_id: uuid.UUID, today: date | None, window: str
 ) -> dict:
-    """Cooling-off outcomes across the whole wishlist, open and closed.
+    """The Wishlist report: what the wait did, and what was not spent.
 
-    All time, deliberately: the point is the habit, and a habit measured over
-    the last twelve months forgets the wish you talked yourself out of two
-    years ago. The arithmetic is guide/wishlist.discipline — pure, and tested
-    a case at a time. `today` is the reader's: it decides which open wishes
-    are past their wait. `cooling_days` is the person's own waiting period,
-    what the average wait is read against.
+    The arithmetic is `guide.wishlist.wishlist_figures` and `report_series`
+    — pure, and tested a case at a time — over every live item. `today` is
+    the reader's: it decides the window and which items are still cooling.
     """
-    from igab.db.models import WishlistItem
-    from igab.guide.wishlist import DisciplineInput, added_on, discipline
-    from igab.guide.wishlist_service import wishlist_settings
+    from igab.guide.wishlist import report_series
+    from igab.guide.wishlist_service import figure_input, figures_out, live_items
 
-    rows = (
-        (
-            await session.execute(
-                select(WishlistItem).where(
-                    WishlistItem.budget_id == budget_id,
-                    WishlistItem.is_deleted == False,  # noqa: E712
-                )
-            )
-        )
-        .scalars()
-        .all()
-    )
-    stats = discipline(
-        [
-            DisciplineInput(
-                status=w.status,
-                cost=Decimal(w.cost or 0),
-                created_at=added_on(w.added_on, w.created_at),
-                cooling_until=w.cooling_until,
-                done_at=w.done_at,
-                dropped_at=w.dropped_at,
-            )
-            for w in rows
-        ],
-        reader_today(today),
-    )
+    day = reader_today(today)
+    items = [figure_input(i) for i in await live_items(session, budget_id)]
+    range_ = "all" if window == "all" else "year"
+    series = report_series(items, range_, day)
     return {
-        "cooled_then_bought": stats.cooled_then_bought,
-        "cooled_then_dropped": stats.cooled_then_dropped,
-        "bought_early": stats.bought_early,
-        "dropped_early": stats.dropped_early,
-        "still_open": stats.still_open,
-        "ready_to_decide": stats.ready_to_decide,
-        "still_cooling": stats.still_cooling,
-        "decided_count": stats.decided_count,
-        "waited_out_count": stats.waited_out_count,
-        "waited_out_share": stats.waited_out_share,
-        "resisted_total": stats.resisted_total,
-        "resisted_count": stats.resisted_count,
-        "bought_total": stats.bought_total,
-        "bought_count": stats.bought_count,
-        "open_total": stats.open_total,
-        "avg_days_to_buy": stats.avg_days_to_buy,
-        "cooling_days": (await wishlist_settings(session, budget_id))["cooling_days"],
-        "avg_wish_cost": stats.avg_wish_cost,
-        "unplaced": stats.unplaced,
+        "range": range_,
+        "figures": figures_out(items, range_, day),
+        "cumulative": [p.__dict__ for p in series.cumulative],
+        "let_go": [r.__dict__ for r in series.let_go],
+        "by_whose": [r.__dict__ for r in series.by_whose],
+        "outcomes": [{"key": key, "count": count} for key, count in series.outcomes],
     }

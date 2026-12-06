@@ -57,10 +57,6 @@ SYSTEM_TAGS = [
     # one statement, so the nesting cannot drift.
     ("essential", "Essential", "blue"),
     ("cost_of_living", "Cost of living", "yellow"),
-    # Applied by the wishlist to every envelope that funds an open wish, and
-    # removed when none does — derived from the wish→envelope link, never
-    # hand-set, so reports that filter by it cannot disagree with the list.
-    ("wishlist", "Wishlist", "pink"),
 ]
 
 

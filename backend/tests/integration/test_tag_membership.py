@@ -151,16 +151,10 @@ async def test_membership_is_idempotent_and_records_nothing_for_a_no_op(db_sessi
     assert (await _tags(api_client, budget))["savings"]["category_count"] == 1
 
 
-async def test_membership_refuses_wishlist_and_system_groups(db_session, api_client):
+async def test_membership_refuses_system_groups(db_session, api_client):
     w = await _world(db_session, api_client)
     budget = w["budget"]
     tags = await _tags(api_client, budget)
-    assert tags["wishlist"]["hand_settable"] is False
-    assert tags["savings"]["hand_settable"] is True
-
-    r = await _put(api_client, budget, tags["wishlist"]["id"], add=[str(w["groceries"].id)])
-    assert r.status_code == 422, r.text
-    assert "wishlist" in r.json()["detail"]
 
     r = await _put(api_client, budget, tags["savings"]["id"], add=[str(w["paycheck"].id)])
     assert r.status_code == 422, r.text
