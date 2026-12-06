@@ -23,6 +23,7 @@ from igab.domain.snapshot_format import (
     MIN_SUPPORTED_REVISION,
     MIN_SUPPORTED_VERSION,
     NOT_CARRIED_COLUMNS,
+    PARTLY_CARRIED,
     REDACT_ON_NEW_BUDGET,
     SNAPSHOT_OMITTED,
     VERSION,
@@ -31,6 +32,7 @@ from igab.domain.snapshot_format import (
     UnsupportedColumnType,
     blank_not_carried,
     carried_tables,
+    carries_row,
     check_compatibility,
     column_kind,
     decode_row,
@@ -271,6 +273,30 @@ class TestFilesAreNotCarried:
 
     def test_a_row_without_the_column_gains_nothing(self):
         assert blank_not_carried("wishlist_items", {"id": "a"}) == {"id": "a"}
+
+
+class TestPartlyCarried:
+    """Of a wish's price history, a price entered by hand travels and a
+    page's reading does not."""
+
+    def test_each_is_a_carried_table_with_a_reason(self):
+        carried = {t.name for t in carried_tables(METADATA)}
+        for name, reason in PARTLY_CARRIED.items():
+            assert name in carried, name
+            assert len(reason) > 20, name
+
+    def test_a_hand_price_travels_and_a_pages_reading_does_not(self):
+        assert carries_row("page_snapshots", {"source": "hand"})
+        assert not carries_row("page_snapshots", {"source": "check"})
+        assert not carries_row("page_snapshots", {"source": "chat"})
+        assert not carries_row("page_snapshots", {})
+
+    def test_every_row_of_any_other_table_travels(self):
+        assert carries_row("transactions", {"source": "check"})
+
+    def test_a_hand_price_never_brings_a_picture_path(self):
+        row = {"source": "hand", "screenshot_path": "page_snapshots/x/y.png"}
+        assert blank_not_carried("page_snapshots", row)["screenshot_path"] is None
 
 
 class TestManifestSerialization:

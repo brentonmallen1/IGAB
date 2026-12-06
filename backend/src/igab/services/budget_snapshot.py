@@ -59,6 +59,7 @@ from igab.domain.snapshot_format import (
     SnapshotManifest,
     blank_not_carried,
     carried_tables,
+    carries_row,
     check_compatibility,
     decode_row,
     encode_row,
@@ -298,7 +299,10 @@ async def _write_table(
     with archive.open(f"tables/{table.name}.ndjson", "w") as member:
         result = await session.stream(stmt)
         async for row in result.mappings():
-            carried = blank_not_carried(table.name, dict(row))
+            plain = dict(row)
+            if not carries_row(table.name, plain):
+                continue
+            carried = blank_not_carried(table.name, plain)
             line = json.dumps(encode_row(table, carried), separators=(",", ":"))
             member.write(line.encode("utf-8") + b"\n")
             count += 1
@@ -778,6 +782,8 @@ async def _insert_table(
     chunk: list[dict[str, Any]] = []
     total = 0
     for raw in iter_rows(archive, table.name) if rows is None else rows:
+        if not carries_row(table.name, raw):
+            continue
         chunk.append(_translate(table, raw, remap, plan))
         if len(chunk) >= IMPORT_CHUNK:
             await session.execute(insert(table), chunk)

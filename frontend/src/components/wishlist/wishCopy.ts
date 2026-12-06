@@ -1,4 +1,11 @@
-import type { PriceSeen, Wish, WishCooling, WishEnding, WishlistFigures } from '../../api/wishlist'
+import type {
+  PageReading,
+  PriceSeen,
+  Wish,
+  WishCooling,
+  WishEnding,
+  WishlistFigures,
+} from '../../api/wishlist'
 import { toISODate } from '../../utils/dates'
 
 /**
@@ -362,4 +369,51 @@ export function linkText(url: string): string {
     shown = url
   }
   return shown.length > 48 ? `${shown.slice(0, 47)}…` : shown
+}
+
+/**
+ * What a card (or a row) says when it is at your mark — "At your mark ·
+ * $275.00", with the price that reached it when that is not the item's own
+ * price on the line beside it — or null when it says nothing. The server decides both
+ * halves — the mark is reached, price and envelope both (`mark.reached`), and
+ * the person looking is someone it is for (`mark.for_viewer`: the owner, or
+ * any member for a household item) — and this only puts them together.
+ *
+ * Only for them: the wishlist curbs impulse spending, and nothing in it
+ * calls attention to an item because it became affordable beyond what its
+ * owner asked to be told. Sam sees the household's Dutch oven at its mark;
+ * he does not see Jane's camera at hers. The same people the dot beside
+ * Wishlist is for.
+ */
+export function atYourMark(
+  wish: Pick<Wish, 'status' | 'mark' | 'price' | 'price_seen'>,
+  money: Money
+): string | null {
+  if (wish.status !== 'wanted' || !wish.mark.reached || !wish.mark.for_viewer) return null
+  const seen = wish.price_seen
+  return seen && seen.price !== wish.price ? `At your mark · ${money(seen.price)}` : 'At your mark'
+}
+
+/** The day its page was last read, by a check or in a chat — never a price
+ *  entered by hand, which is not a check. Null until it has been read.
+ *  `readings` newest first, as served. */
+export function lastCheckedOn(readings: PageReading[]): string | null {
+  const read = readings.find((r) => r.source !== 'hand')
+  return read ? seenDay(read) : null
+}
+
+/** In the item's Price watch: "Checked Dec 2 · next check Dec 9", "Not
+ *  checked yet · first check Dec 7", "Checked Dec 2" with the cadence off;
+ *  null when there is nothing to say. `nextOn` is served (`next_check_on`). */
+export function watchStatusLine(
+  checkedOn: string | null,
+  cadence: Wish['check_cadence'],
+  nextOn: string | null,
+  dayMonth: DayMonth
+): string | null {
+  const checked = checkedOn ? `Checked ${dayMonth(checkedOn)}` : null
+  if (cadence === 'off' || !nextOn) return checked
+  return checked
+    ? `${checked} · next check ${dayMonth(nextOn)}`
+    : `Not checked yet · first check ${dayMonth(nextOn)}`
 }

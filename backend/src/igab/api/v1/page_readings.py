@@ -9,7 +9,6 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import FileResponse
 from sqlalchemy import select
 
-from igab.ai import web
 from igab.ai.people import person_name
 from igab.api.route import CommitRoute
 from igab.api.v1.schemas.wishlist import HandPriceIn, PageSnapshotOut, RemovedPrice
@@ -23,12 +22,12 @@ from igab.dependencies import (
 )
 from igab.domain.exceptions import InvariantViolation, NotFoundError
 from igab.guide.wishlist_service import WishlistService
-from igab.services import web_reader
 from igab.services.change_log import ChangeRecorder
 from igab.services.change_log import snapshot as change_snapshot
 from igab.services.page_snapshots import PageSnapshotService, media_type
+from igab.services.price_checks import check_price
 from igab.services.settings_service import SettingsService
-from igab.utils.clock import client_day
+from igab.utils.clock import client_day, today_server_local
 
 router = APIRouter(route_class=CommitRoute)
 
@@ -68,13 +67,6 @@ async def _wish(service: WishlistService, budget_id: uuid.UUID, item_id: uuid.UU
         return await service.get_item(budget_id, item_id)
     except NotFoundError as e:
         raise HTTPException(status.HTTP_404_NOT_FOUND, str(e)) from e
-
-
-async def _wish_url(service: WishlistService, budget_id: uuid.UUID, item_id: uuid.UUID) -> str:
-    wish = await _wish(service, budget_id, item_id)
-    if not wish.url:
-        raise HTTPException(status.HTTP_409_CONFLICT, "This wish has no link to read.")
-    return wish.url
 
 
 @router.get("/{budget_id}/wishlist/{item_id}/readings", response_model=list[PageSnapshotOut])
@@ -171,24 +163,21 @@ async def check_now(
     service: WishlistDep,
     settings: SettingsDep,
 ) -> PageSnapshotOut:
-    """Read the wish's page now and keep what it said. Refused, with the
-    reason, while link reading is off or when the page cannot be read."""
-    url = await _wish_url(service, budget_id, item_id)
-    reader = await web_reader.reader_of_saved(settings, url)
-    if reader is None:
-        raise HTTPException(
-            status.HTTP_409_CONFLICT, "Reading links is switched off in System → AI."
-        )
-    # Nothing is held while the page loads, which can take half a minute.
-    await service.session.commit()
+    """Read the wish's page now and keep what it said — the same check the
+    daily price watch makes (`price_checks.check_price`). Refused, with the
+    reason, while link reading is off or when the page cannot be read; a
+    page that could not be read is kept on the item as its last error, and
+    a reading clears it."""
+    wish = await _wish(service, budget_id, item_id)
     try:
-        page, loaded = await reader.visit(url)
-    except web.Refused as e:
+        result = await check_price(
+            service.session, settings, wish, today=today_server_local(), user_id=current_user.id
+        )
+    except InvariantViolation as e:
         raise HTTPException(status.HTTP_409_CONFLICT, str(e)) from e
-    snapshot = await PageSnapshotService(service.session).record(
-        budget_id, url, page, loaded, source="check", user_id=current_user.id
-    )
-    return _out(snapshot)
+    if result.reading is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, result.error)
+    return _out(result.reading)
 
 
 @router.get("/{budget_id}/page-snapshots/{snapshot_id}/screenshot")

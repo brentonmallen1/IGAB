@@ -2,6 +2,7 @@ import { userLabel } from '../../../utils/userLabel'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { NavBadge } from '../NavBadge'
+import { WISHLIST_DOT_LABEL, navLabel, useWishlistDot } from '../wishlistDot'
 import {
   UserCircle2,
   ChevronLeft,
@@ -72,6 +73,7 @@ export function MoreSheet() {
   // Optimistic while loading, like the sidebar: the wishlist ships on.
   const { data: guideOverview } = useGuideOverview(budgetId)
   const wishlistOn = guideOverview ? guideOverview.preferences.wishlist : true
+  const wishlistDot = useWishlistDot()
 
   function go(path: string) {
     closeMoreSheet()
@@ -118,6 +120,11 @@ export function MoreSheet() {
             key={dest.id}
             className="more-sheet__item press-scale"
             data-raw-control="option"
+            // Named like the sidebar's link: "Wishlist, a price you're…".
+            aria-label={navLabel(
+              dest.label,
+              dest.id === 'wishlist' && wishlistDot ? WISHLIST_DOT_LABEL : null
+            )}
             onClick={() => go(dest.path)}
           >
             <dest.icon size={18} />

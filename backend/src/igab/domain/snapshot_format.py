@@ -56,6 +56,7 @@ from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 
 from igab.db.budget_scope import budget_tables
 from igab.db.models import Base
+from igab.domain.price_seen import HAND
 
 FORMAT = "igab.budget-snapshot"
 VERSION = 1
@@ -112,9 +113,6 @@ SNAPSHOT_OMITTED: Mapping[str, str] = MappingProxyType(
         "budget_snapshot_meta": "The validity flag for that cache. Carrying it "
         "would declare a freshly imported budget's cache valid when no cache "
         "has been computed.",
-        "page_snapshots": "Readings of product pages. A reading's picture is a "
-        "file the snapshot does not carry, and a price a page stated last month "
-        "is read again in a second; kept out of clones for the same reason.",
         "transaction_attachments": "The bytes are not in the file, and "
         "storage_path embeds the source transaction id.",
         "ai_conversations": "Chat transcripts. Free prose the user typed about "
@@ -209,8 +207,39 @@ NOT_CARRIED_COLUMNS: Mapping[tuple[str, str], str] = MappingProxyType(
     {
         ("wishlist_items", "picture_path"): "The picture's bytes are not in the "
         "file, and the path names the source item's own folder.",
+        # A price entered by hand never has a picture; a file that says one
+        # does could otherwise point the column at any file it liked.
+        ("page_snapshots", "screenshot_path"): "Only a page's reading has a "
+        "picture, and those are not carried (PARTLY_CARRIED).",
     }
 )
+
+
+#: Carried tables of which only some rows travel, each with the reason. The
+#: rule itself is `carries_row`, asked of every row on the way out and again
+#: on the way in, so a hand-assembled file cannot bring back what an export
+#: never writes.
+#:
+#: A price someone entered by hand is the household's own record — they saw
+#: it in a shop or a flyer, and nothing can read it again — so it travels,
+#: and lands on its item by the item's new id like any other reference. A
+#: page's reading does not: its picture is a file the snapshot does not
+#: carry, a page is read again in a second, and the readings are kept by link
+#: rather than by item, as this installation's record of what pages said.
+PARTLY_CARRIED: Mapping[str, str] = MappingProxyType(
+    {
+        "page_snapshots": "Only prices entered by hand travel. A page's "
+        "reading stays behind: its picture is a file the snapshot does not "
+        "carry, and the page can be read again in a second.",
+    }
+)
+
+
+def carries_row(table_name: str, row: Mapping[str, Any]) -> bool:
+    """Whether one row of a carried table travels (`PARTLY_CARRIED`)."""
+    if table_name == "page_snapshots":
+        return row.get("source") == HAND
+    return True
 
 
 def blank_not_carried(table_name: str, row: dict[str, Any]) -> dict[str, Any]:

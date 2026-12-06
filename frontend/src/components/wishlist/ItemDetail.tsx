@@ -31,17 +31,19 @@ import { Button, Field, Input, Meter, Select } from '../ui'
 import { EnvelopePicker } from './EnvelopePicker'
 import { NotesEditor } from './NotesEditor'
 import { PriceSparkline } from './PriceSparkline'
-import { PriceWatchFields } from './PriceWatchFields'
+import { PriceWatchFields, ReadingOffNote } from './PriceWatchFields'
 import { WishPicture } from './WishPicture'
 import { WishTagsField } from './WishTagsField'
 import {
   coolingProgress,
   coolingShort,
+  lastCheckedOn,
   linkText,
   priceSeenLine,
   waitHelp,
   waitLine,
   waitedText,
+  watchStatusLine,
 } from './wishCopy'
 import { checkMark, markInput, possessive, tookOverText } from './wishForm'
 import { HOUSEHOLD, ownerLabel } from './wishOwner'
@@ -205,6 +207,14 @@ export function ItemDetail({
     })
   }
 
+  const readsLinks = wishlist.reads_links
+  const watchLine = watchStatusLine(
+    lastCheckedOn(readings),
+    wish.check_cadence,
+    wish.next_check_on,
+    formatDayMonth
+  )
+
   const share = wish.priority_share
   const shareOwner = share ? wishlist.items.find((w) => w.id === share.item_id) : undefined
   const progress = coolingProgress(wish)
@@ -347,12 +357,34 @@ export function ItemDetail({
             {wanted && (
               <DialogSection title="Price watch">
                 <div className="flex flex-col gap-md">
+                  {watchLine && <p className="m-0 text-sm text-fg-secondary">{watchLine}</p>}
+                  {wish.last_check_error && (
+                    // Quiet: a shop's page that would not load is not news,
+                    // and the next check may well read it.
+                    <div className="flex flex-col items-start gap-2xs">
+                      <p className="m-0 text-xs text-fg-secondary">
+                        The last check couldn’t read its page: {wish.last_check_error}
+                      </p>
+                      {wish.url && readsLinks && (
+                        <Button size="sm" variant="ghost" busy={check.isPending} onClick={checkNow}>
+                          Try again
+                        </Button>
+                      )}
+                    </div>
+                  )}
+                  {!readsLinks && <ReadingOffNote />}
                   <div className="flex flex-wrap gap-xs">
                     <Button
                       size="sm"
                       busy={check.isPending}
-                      disabled={!wish.url}
-                      title={wish.url ? undefined : 'Add a link to read its page'}
+                      disabled={!wish.url || !readsLinks}
+                      title={
+                        !wish.url
+                          ? 'Add a link to read its page'
+                          : !readsLinks
+                            ? 'Reading links is switched off'
+                            : undefined
+                      }
                       onClick={checkNow}
                     >
                       <RefreshCw aria-hidden />
@@ -413,7 +445,7 @@ export function ItemDetail({
                     onCadence={(c) =>
                       apply(
                         { check_cadence: c },
-                        c === 'off' ? 'Price checks off' : `Checked ${c} from now`
+                        c === 'off' ? 'Price checks off' : `Checked ${c}, first tomorrow`
                       )
                     }
                     markKind={hasEnvelope ? markKind : 'none'}
@@ -425,11 +457,6 @@ export function ItemDetail({
                     hasEnvelope={hasEnvelope}
                     help={`Only when both are true: the price reaches this mark and ${wish.envelope?.name ?? 'the envelope'} holds enough. Then a dot shows beside Wishlist, ${ownerName === null ? 'for everyone' : `for ${ownerName} only`}.`}
                   />
-                  {wish.last_check_error && (
-                    <p className="m-0 text-xs text-fg-secondary">
-                      The last check could not read its page: {wish.last_check_error}
-                    </p>
-                  )}
                 </div>
               </DialogSection>
             )}

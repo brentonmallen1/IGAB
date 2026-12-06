@@ -209,6 +209,7 @@ export function makeWish(over: Partial<Wish> = {}): Wish {
     cooling: { until: '2026-12-26', days_left: 20, days_past: null },
     price_seen: null,
     ending: null,
+    mark: { reached: false, reached_at: null, for_viewer: true },
     ...over,
   }
 }

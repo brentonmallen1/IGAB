@@ -5,7 +5,7 @@ and pictures kept where the household asked for them."""
 import os
 import time
 import uuid
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 import httpx
@@ -20,6 +20,7 @@ from igab.db.models import PageSnapshot
 from igab.services.page_loaders import Loaded
 from igab.services.page_snapshots import PageSnapshotService
 from igab.tasks.attachment_sweep import sweep_orphaned_attachment_files
+from igab.utils.clock import today_server_local
 
 from .factories import create_budget
 from .test_ai_actions_api import _say, _tool
@@ -191,6 +192,53 @@ class TestCheckNow:
         assert r.json()["price"] is None
         (item,) = await _items(api_client, budget)
         assert item["price_seen"] is None
+
+
+class TestCheckNowIsTheWatchsCheck:
+    """Check now and the daily watch read through one function
+    (`price_checks.check_price`): what one leaves on the item, so does the
+    other."""
+
+    async def test_a_page_that_cannot_be_read_is_kept_on_the_item(
+        self, api_client, db_session, net
+    ):
+        budget = await create_budget(db_session, api_client.test_user)
+        await _switch_on(api_client)
+        wish = await _wish(api_client, budget, check_cadence="weekly")
+
+        def down(request):
+            raise httpx.ConnectError("refused")
+
+        net.answer = down
+        r = await _check(api_client, budget, wish)
+        assert r.status_code == 409
+        (item,) = await _items(api_client, budget)
+        assert item["last_check_error"] == r.json()["detail"]
+        week = (today_server_local() + timedelta(days=7)).isoformat()
+        assert item["next_check_on"] == week
+
+        answering(net, priced("349.00"))
+        assert (await _check(api_client, budget, wish)).status_code == 200
+        (item,) = await _items(api_client, budget)
+        assert item["last_check_error"] is None
+
+    async def test_with_no_cadence_there_is_no_next_check(self, api_client, db_session, net):
+        budget = await create_budget(db_session, api_client.test_user)
+        await _switch_on(api_client)
+        wish = await _wish(api_client, budget)
+        answering(net, priced("349.00"))
+        await _check(api_client, budget, wish)
+        (item,) = await _items(api_client, budget)
+        assert item["next_check_on"] is None
+
+    async def test_link_reading_off_leaves_the_item_alone(self, api_client, db_session, net):
+        budget = await create_budget(db_session, api_client.test_user)
+        wish = await _wish(api_client, budget, check_cadence="daily")
+        r = await _check(api_client, budget, wish)
+        assert r.status_code == 409
+        (item,) = await _items(api_client, budget)
+        assert item["last_check_error"] is None
+        assert item["next_check_on"] == wish["next_check_on"]
 
 
 class TestANewLinkIsReadOnce:

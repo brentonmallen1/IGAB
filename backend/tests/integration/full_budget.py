@@ -293,6 +293,21 @@ async def build_full_budget(session: AsyncSession, owner: User) -> FullBudget:
     session.add(attachment)
     await session.flush()
     await session.execute(wishlist_item_tags.insert().values(wish_id=wish.id, tag_id=wish_tag.id))
+    # A price someone saw and entered by hand: the household's own record,
+    # carried by a snapshot onto the item's new id. (The page's reading
+    # below is not: `PARTLY_CARRIED`.)
+    session.add(
+        PageSnapshot(
+            budget_id=budget.id,
+            wish_id=wish.id,
+            price=Decimal("319.00"),
+            currency="USD",
+            source="hand",
+            note="In store",
+            seen_on=date(2026, 8, 20),
+            seen_at=datetime(2026, 8, 20, 23, 0, tzinfo=UTC),
+        )
+    )
     await session.execute(
         wishlist_mark_seen.insert().values(wish_id=wish.id, user_id=owner.id, seen_at=func.now())
     )
@@ -549,7 +564,8 @@ async def build_full_budget(session: AsyncSession, owner: User) -> FullBudget:
                 note="After the move.",
             ),
             # What a product page said when someone read it. Leaves with the
-            # budget; stays out of snapshots, as its picture's bytes would.
+            # budget; stays out of snapshots (`PARTLY_CARRIED`), as its
+            # picture's bytes would.
             PageSnapshot(
                 budget_id=budget.id,
                 url="https://shop.example.com/desks/oak",

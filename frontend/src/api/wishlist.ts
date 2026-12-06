@@ -116,6 +116,18 @@ export interface WishEnding {
   waited_out: boolean
 }
 
+/** Whether an item's price mark is reached (`guide.wishlist.mark_state`):
+ *  the price meets it AND the envelope it would come out of holds enough.
+ *  Served; the client never works it out. */
+export interface WishMark {
+  reached: boolean
+  /** When the reading that reached it was taken; null while not reached. */
+  reached_at: string | null
+  /** Whether the person looking is someone the mark is for: its owner, or
+   *  any member for a household item (`mark_is_for`). */
+  for_viewer: boolean
+}
+
 export interface Wish {
   id: string
   name: string
@@ -148,10 +160,13 @@ export interface Wish {
    *  new key, so a cached picture is never a stale one. */
   picture_key: string | null
   check_cadence: CheckCadence
+  /** When the price watch next reads its page (the server's day); null while
+   *  the cadence is off. */
   next_check_on: string | null
   mark_kind: MarkKind
   mark_value: number | null
   mark_from: number | null
+  /** Why the last check could not read its page; cleared by a reading. */
   last_check_error: string | null
   created_at: string
   /** Null with none, or one since deleted ("No envelope"). */
@@ -162,6 +177,7 @@ export interface Wish {
   price_seen: PriceSeen | null
   /** How it ended; null while it is wanted. */
   ending: WishEnding | null
+  mark: WishMark
   /** On a save's answer only: the item has a new link to read now. */
   read_link?: boolean
   /** On a save's answer only: why the picture from its link was not kept. */
@@ -205,6 +221,9 @@ export interface Wishlist {
   figures: WishlistFigures
   settings: WishlistSettings
   limits: WishlistLimits
+  /** Whether pages are read at all (System → AI). Off, a check cadence reads
+   *  nothing. */
+  reads_links: boolean
 }
 
 /** What the add and edit forms both send. */
@@ -312,7 +331,14 @@ export function useWishlist(
   })
 }
 
-/** Whether the menu shows a dot beside Wishlist for the viewer. */
+/** Whether the menu shows a dot beside Wishlist for the viewer
+ *  (`guide.wishlist.dot_visible_to`).
+ *
+ *  Under the wishlist's key, so every wishlist write and every price check
+ *  refetches it with the list (`useWishlistMutation`, `invalidatePrices`).
+ *  The daily price watch writes with nobody looking, so it is also asked
+ *  again when the window comes back into focus — the app's default is not
+ *  to — and is otherwise good for a few minutes. */
 export function useWishlistAttention(budgetId: string | null, enabled = true) {
   return useQuery({
     queryKey: [ROOT.wishlist, budgetId, 'attention'],
@@ -321,7 +347,8 @@ export function useWishlistAttention(budgetId: string | null, enabled = true) {
         .get<{ dot: boolean }>(`/${budgetId}/wishlist/attention`, { params: { today: today() } })
         .then((r) => r.data),
     enabled: !!budgetId && enabled,
-    staleTime: 60_000,
+    staleTime: 5 * 60_000,
+    refetchOnWindowFocus: true,
   })
 }
 
@@ -610,14 +637,17 @@ export function useWishReadings(budgetId: string, wishId: string | null) {
   })
 }
 
-/** Read the wish's page now. Quiet: the caller says how it went, in the
- *  server's words when it could not. */
+/** Read the wish's page now — the daily price watch's own check. Quiet: the
+ *  caller says how it went, in the server's words when it could not. Either
+ *  way the item is refetched: a failure is kept on it (`last_check_error`),
+ *  a reading clears that, and both move its next check — and a reading may
+ *  reach a mark, which the menu dot answers to. */
 export function useCheckWishPrice(budgetId: string) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (wishId: string) =>
       apiClient.post<PageReading>(`/${budgetId}/wishlist/${wishId}/readings`).then((r) => r.data),
-    onSuccess: (_, wishId) => {
+    onSettled: (_, __, wishId) => {
       invalidatePrices(qc, budgetId, wishId)
     },
   })

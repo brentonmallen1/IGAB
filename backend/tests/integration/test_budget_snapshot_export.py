@@ -27,7 +27,7 @@ from igab.domain.snapshot_format import (
 )
 from igab.services import budget_snapshot
 
-from .budget_rows import assert_fully_populated, row_counts
+from .budget_rows import assert_fully_populated, carried_counts, row_counts
 from .factories import add_budget_member, create_user
 from .full_budget import build_full_budget, mark_snapshot_cache_valid
 
@@ -64,8 +64,9 @@ class TestTheFileHoldsTheBudget:
     async def test_every_carried_table_is_a_member_with_its_rows(self, api_client, db_session):
         full = await build_full_budget(db_session, api_client.test_user)
         await mark_snapshot_cache_valid(db_session, full.id)
-        counts = await row_counts(db_session, full.id)
-        assert_fully_populated(counts)
+        assert_fully_populated(await row_counts(db_session, full.id))
+        # Of a partly carried table, the rows it carries (`PARTLY_CARRIED`).
+        counts = await carried_counts(db_session, full.id)
 
         body = await _download(api_client, full.id)
         manifest = _manifest(body)

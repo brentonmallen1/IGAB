@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { Landmark } from 'lucide-react'
+import { Heart, Landmark } from 'lucide-react'
+import { AttentionDot } from '../common/AttentionDot/AttentionDot'
 import { Badge } from './Badge'
 import { Banner } from './Banner'
 import { Button } from './Button'
@@ -62,6 +63,35 @@ export const Badges: Story = {
       <Badge tone="info" icon={<Landmark />}>
         Bank-pending
       </Badge>
+    </div>
+  ),
+}
+
+const clear = { uncategorized_count: 0, unapproved_count: 0, pending_count: 0 }
+
+/** The attention dot (`common/AttentionDot`): never a count, named for what
+ *  is waiting. An account's, by what waits on it — rows to file, to approve,
+ *  still pending; a clear one draws nothing. Or one named by its caller,
+ *  like the wishlist's when a watched price reached its mark. */
+export const AttentionDots: Story = {
+  render: () => (
+    <div className="flex flex-col gap-sm text-sm text-fg">
+      {[
+        { name: 'Harborstone Checking', counts: { ...clear, uncategorized_count: 3 } },
+        { name: 'Sapphire Visa', counts: { ...clear, unapproved_count: 5 } },
+        { name: 'Cascade Point HYSA', counts: { ...clear, pending_count: 1 } },
+        { name: 'Cash', counts: clear },
+      ].map((a) => (
+        <span key={a.name} className="flex items-center gap-sm">
+          {a.name}
+          <AttentionDot counts={a.counts} />
+        </span>
+      ))}
+      <span className="flex items-center gap-sm">
+        <Heart size={16} aria-hidden />
+        Wishlist
+        <AttentionDot tone="info" label="A price you’re watching reached your mark" />
+      </span>
     </div>
   ),
 }

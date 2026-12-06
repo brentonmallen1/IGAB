@@ -63,6 +63,7 @@ import './Sidebar.css'
 import { useSidebarResize } from './useSidebarResize'
 import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH } from './sidebarWidth'
 import { NavBadge } from '../NavBadge'
+import { WISHLIST_DOT_LABEL, navLabel, useWishlistDot } from '../wishlistDot'
 import { SidebarAccountRow } from './SidebarAccountRow'
 import { SidebarGroupHeader } from './SidebarGroupHeader'
 import { AttentionDot } from '../../common/AttentionDot/AttentionDot'
@@ -193,6 +194,7 @@ export function Sidebar() {
   const isFolded = (groupId: string) => collapsedGroups.has(groupId)
 
   const destinations = navDestinations(SIDEBAR_NAV, { wishlist: wishlistOn })
+  const wishlistDot = useWishlistDot()
   // The top row is pinned; once the nav has gone under it, the row stands in
   // for the nav. The row is measured, so "gone" means hidden behind it rather
   // than merely past the scroller's edge — and its height has one home, the
@@ -259,7 +261,10 @@ export function Sidebar() {
               to={dest.path}
               className={({ isActive }) => `sidebar__nav-item ${isActive ? 'active' : ''}`}
               title={dest.label}
-              aria-label={dest.label}
+              aria-label={navLabel(
+                dest.label,
+                dest.id === 'wishlist' && wishlistDot ? WISHLIST_DOT_LABEL : null
+              )}
             >
               <dest.icon size={16} />
               {!collapsed && <span>{dest.label}</span>}

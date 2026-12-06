@@ -5,6 +5,7 @@ import { wishHref } from '../../utils/wishLink'
 import { WishPicture } from './WishPicture'
 import { Surface } from '../common/Surface'
 import { Badge, Meter } from '../ui'
+import { AtYourMark } from './AtYourMark'
 import { coolingProgress, coolingShort, coolingText, trendText } from './wishCopy'
 
 interface Props {
@@ -20,6 +21,7 @@ interface Props {
  * and which way it moved, why it is being waited on, and how far the
  * cool-off has run. The whole card opens the item (its name is a link
  * stretched over the card), and a priority wears the accent edge and says so.
+ * "At your mark" only to someone the mark is for (`atYourMark`).
  */
 export function WishCard({ wish, ownerName, current, money }: Props) {
   const progress = coolingProgress(wish)
@@ -57,6 +59,7 @@ export function WishCard({ wish, ownerName, current, money }: Props) {
         <p className="m-0 flex flex-wrap items-baseline gap-x-sm">
           <span className="text-base text-fg tabular-nums">{money(wish.price)}</span>
           {trend && <span className="text-xs text-fg-muted">{trend}</span>}
+          <AtYourMark wish={wish} money={money} className="self-center" />
         </p>
         {wish.wait_reason && (
           <p className="m-0 truncate text-xs text-fg-secondary" title={wish.wait_reason}>

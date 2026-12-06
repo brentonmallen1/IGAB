@@ -12,6 +12,8 @@ scheduler = AsyncIOScheduler()
 #: catch-up at startup.
 SCHEDULED_TRANSACTIONS_JOB = "process_scheduled_transactions"
 SCHEDULED_TRANSACTIONS_STARTUP_JOB = "process_scheduled_transactions_startup"
+#: The daily read of wishes' pages whose price is watched on a schedule.
+PRICE_WATCH_JOB = "wishlist_price_watch"
 
 
 async def _schema_behind_code(session) -> str | None:
@@ -208,6 +210,18 @@ async def _run_scheduled_snapshots() -> None:
     await run_scheduled_snapshots()
 
 
+async def run_price_watch() -> None:
+    """Daily: read the pages of wishes whose price is checked on a schedule
+    (`tasks/price_watch.py`). A failure is logged, never raised: the next
+    day's run picks up whatever is still due."""
+    from igab.tasks.price_watch import run_scheduled_price_watch
+
+    try:
+        await run_scheduled_price_watch()
+    except Exception:
+        logger.exception("Wishlist price watch failed")
+
+
 async def _sweep_attachments() -> None:
     from igab.tasks.attachment_sweep import sweep_attachments
 
@@ -278,6 +292,19 @@ def start_scheduler() -> None:
         minute=20,
         id="scheduled_budget_snapshots",
         replace_existing=True,
+    )
+    # Mid-morning in the household's zone, not at midnight beside the bills:
+    # nothing here is owed on a date, a shop's site is likelier to be up and
+    # unhurried, and a day the server missed is simply read the next day.
+    scheduler.add_job(
+        run_price_watch,
+        trigger="cron",
+        hour=9,
+        minute=40,
+        id=PRICE_WATCH_JOB,
+        replace_existing=True,
+        coalesce=True,
+        misfire_grace_time=3600,
     )
     scheduler.add_job(
         _cleanup_sync_logs,

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { wishHref } from '../../utils/wishLink'
 import { WishPicture } from './WishPicture'
 import { cn } from '../ui'
+import { AtYourMark } from './AtYourMark'
 import { coolingShort } from './wishCopy'
 import type { WishGroup } from './wishlistView'
 
@@ -60,7 +61,10 @@ function PhoneGroup({ group, money }: { group: WishGroup; money: Props['money'] 
                   {[wish.vendor, coolingShort(wish.cooling)].filter(Boolean).join(' · ')}
                 </span>
               </span>
-              <span className="shrink-0 tabular-nums">{money(wish.price)}</span>
+              <span className="flex shrink-0 flex-col items-end gap-2xs">
+                <span className="tabular-nums">{money(wish.price)}</span>
+                <AtYourMark wish={wish} money={money} />
+              </span>
             </Link>
           </li>
         ))}

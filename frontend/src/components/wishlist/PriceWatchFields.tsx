@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import type { CheckCadence, MarkKind } from '../../api/wishlist'
+import { aiSettingsHref } from '../../pages/SettingsPage/settingsSections'
 import { AmountInput } from '../common/AmountInput/AmountInput'
 import { Field, Input, RadioGroup, SegmentedControl, type SegmentedOption } from '../ui'
 
@@ -27,6 +29,23 @@ interface Props {
   hasEnvelope: boolean
   /** What a reached mark does, said for this item. */
   help: ReactNode
+  /** Served (`reads_links`). False, a cadence reads nothing, and the fields
+   *  say so once one is chosen. Left out where the caller says it itself. */
+  readsLinks?: boolean
+}
+
+/**
+ * Why no page is read: link reading is switched off for the household, and
+ * where to switch it on. The one switch behind Check now, the daily checks
+ * and Fill from link (`ai_web_enabled`, System → AI → Assistant).
+ */
+export function ReadingOffNote() {
+  return (
+    <p className="m-0 text-xs text-fg-secondary">
+      Checking a price reads its page, and reading links is switched off. Turn on “Let the assistant
+      read a pasted link” in <Link to={aiSettingsHref('assistant')}>System → AI</Link>.
+    </p>
+  )
 }
 
 /**
@@ -68,6 +87,7 @@ export function PriceWatchFields(props: Props) {
           options={CADENCES}
         />
       </Field>
+      {props.readsLinks === false && props.cadence !== 'off' && <ReadingOffNote />}
       <RadioGroup
         label="Tell me when the price"
         value={hasEnvelope ? markKind : 'none'}

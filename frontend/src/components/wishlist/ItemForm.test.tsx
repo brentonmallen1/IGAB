@@ -80,6 +80,7 @@ const tent = makeWish({
 function wishlist(items: Wish[] = [tent]): Wishlist {
   return {
     enabled: true,
+    reads_links: true,
     items,
     tags: [],
     figures: makeWishlistFigures(),

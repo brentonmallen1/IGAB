@@ -50,13 +50,12 @@ from igab.domain.exceptions import InvariantViolation, NotFoundError
 from igab.guide.wishlist import fill_from_page
 from igab.guide.wishlist_service import WishlistService
 from igab.services import web_reader
+from igab.services.price_checks import READING_OFF
 from igab.services.settings_service import SettingsService
 from igab.services.wishlist_pictures import PICTURE_MEDIA_TYPE
 
 #: What a picture may be uploaded as: what a receipt may, less a PDF.
 PICTURE_TYPES = ALLOWED_CONTENT_TYPES - {"application/pdf"}
-#: Said when a link is to be read while the household has reading off.
-READING_OFF = "Reading links is switched off in System → AI."
 
 router = APIRouter(route_class=CommitRoute)
 

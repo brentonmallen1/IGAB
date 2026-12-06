@@ -21,6 +21,10 @@ vi.mock('../../ai/AIActivityNavBadge', () => ({ AIActivityNavBadge: () => null }
 vi.mock('../../../api/ai', () => ({ useAIStatus: () => ({ data: { enabled: true } }) }))
 vi.mock('../../../api/aiChat', () => ({ useConversations: () => ({ data: [] }) }))
 vi.mock('../../ai/chat/ChatThread', () => ({ ChatThread: () => null }))
+const wishlistDot = vi.hoisted(() => ({ on: false }))
+vi.mock('../../../api/wishlist', () => ({
+  useWishlistAttention: () => ({ data: { dot: wishlistDot.on } }),
+}))
 vi.mock('../../../hooks/useMediaQuery', () => ({ useIsMobile: () => true, useIsTouch: () => true }))
 
 /** A UI close defers history.back() a tick, and popstate is queued after it. */
@@ -49,6 +53,24 @@ describe('MoreSheet', () => {
     useUIStore.setState({ moreSheetOpen: true, chatPanelOpen: false })
     undo.mockClear()
     redo.mockClear()
+    wishlistDot.on = false
+  })
+
+  it('names Wishlist for its dot when a watched price reached its mark', () => {
+    wishlistDot.on = true
+    renderSheet()
+    expect(
+      screen.getByRole('button', {
+        name: 'Wishlist, a price you’re watching reached your mark',
+      })
+    ).toBeInTheDocument()
+    // A dot, never a count.
+    expect(screen.getByRole('button', { name: /^Wishlist/ })).not.toHaveTextContent(/\d/)
+  })
+
+  it('is plain Wishlist when nothing reached its mark', () => {
+    renderSheet()
+    expect(screen.getByRole('button', { name: 'Wishlist' })).toBeInTheDocument()
   })
 
   it('has a title and a visible close button', () => {

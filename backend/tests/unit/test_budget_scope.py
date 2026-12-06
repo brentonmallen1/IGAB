@@ -92,8 +92,9 @@ class TestEveryTableIsClassified:
         # assistant to keep. Cascades on budget delete; SNAPSHOT_OMITTED, as
         # personal prose, like the conversations.
         # 35: `page_snapshots` joined (2026-12-02) — what a wish's page said
-        # each time it was read. Cascades on budget delete; SNAPSHOT_OMITTED,
-        # as its pictures are files the snapshot does not carry.
+        # each time it was read, and prices entered by hand. Cascades on
+        # budget delete; PARTLY_CARRIED since 2026-12-06: the hand prices
+        # travel in a snapshot, a page's readings (and their pictures) not.
         # 36: `simplefin_connections` moved here from GLOBAL (2026-12-04) — a
         # bank connection serves a budget's accounts, so every member of the
         # budget may sync it. Cascades on budget delete; SNAPSHOT_OMITTED, as

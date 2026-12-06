@@ -501,6 +501,7 @@ export function ItemForm({ budgetId, wishlist, members, meId, editing, onClose, 
                   markError={errors.markValue}
                   hasEnvelope={draft.categoryId !== null}
                   help="A dot shows beside Wishlist only when the price reaches your mark and the envelope holds enough. Nothing else."
+                  readsLinks={wishlist.reads_links}
                 />
               ) : undefined}
             </DialogSection>

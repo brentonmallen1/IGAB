@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { EndingPreview, Wish, Wishlist } from '../../api/wishlist'
 import { makeWish, makeWishlistFigures } from '../../test-utils/factories'
@@ -9,6 +10,7 @@ import { today, yesterday } from '../../utils/dates'
 
 const api = vi.hoisted(() => ({
   preview: { data: undefined as unknown, error: null as unknown },
+  readings: [] as unknown[],
   previewArgs: [] as unknown[][],
   markBought: vi.fn(),
   letGo: vi.fn(),
@@ -40,7 +42,7 @@ vi.mock('../../api/wishlist', () => ({
   useNoticeWish: () => m(api.notice),
   useCheckWishPrice: () => m(api.check),
   useAddWishPrice: () => m(api.addPrice),
-  useWishReadings: () => ({ data: [] }),
+  useWishReadings: () => ({ data: api.readings }),
   useWishPicture: () => ({ data: undefined }),
   useCreateWishTag: () => m(api.createTag),
   useRenameWishTag: () => m(api.renameTag),
@@ -101,6 +103,7 @@ const poles = makeWish({
 function wishlist(items: Wish[] = [poles]): Wishlist {
   return {
     enabled: true,
+    reads_links: true,
     items,
     tags: [{ id: 't-out', name: 'Outdoors', wanted: 2, bought: 3, let_go: 0 }],
     figures: makeWishlistFigures(),
@@ -137,6 +140,7 @@ beforeEach(() => {
     if (typeof f === 'function') (f as ReturnType<typeof vi.fn>).mockReset()
   api.preview = { data: preview(), error: null }
   api.previewArgs = []
+  api.readings = []
   notify.mockReset()
   confirm.mockReset()
 })
@@ -258,7 +262,7 @@ describe('the item, opened', () => {
     openItem()
     fireEvent.click(screen.getByRole('radio', { name: 'Weekly' }))
     expect(api.update.mock.calls[0][0]).toEqual({ id: 'poles', check_cadence: 'weekly' })
-    expect(notify).toHaveBeenCalledWith('Checked weekly from now', 'latest')
+    expect(notify).toHaveBeenCalledWith('Checked weekly, first tomorrow', 'latest')
   })
 
   it('choosing a mark saves it with a value to start from', () => {
@@ -333,6 +337,68 @@ describe('the item, opened', () => {
     expect(screen.queryByRole('button', { name: 'I bought it' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Put it back' }))
     expect(onPutBack).toHaveBeenCalled()
+  })
+
+  describe('its price watch', () => {
+    const watched = makeWish({
+      ...poles,
+      url: 'https://trailhead.example/poles',
+      check_cadence: 'weekly',
+      next_check_on: '2026-12-09',
+    })
+    const reading = (source: string, seen_at: string) => ({
+      id: `r-${source}`,
+      source,
+      seen_at,
+      seen_on: null,
+      price: 119,
+      currency: 'USD',
+      title: null,
+      note: null,
+      via: 'direct',
+      has_picture: false,
+      user_id: null,
+    })
+
+    it('says when it was last read and when it is read next', () => {
+      // A price typed by hand is not a check: the line counts page readings only.
+      api.readings = [
+        reading('hand', '2026-12-04T10:00:00Z'),
+        reading('check', '2026-12-02T09:40:00Z'),
+      ]
+      openItem(watched)
+      expect(screen.getByText('Checked 12-02 · next check 12-09')).toBeInTheDocument()
+    })
+
+    it('a check that could not read the page says so quietly, with Try again', () => {
+      openItem({ ...watched, last_check_error: 'That page could not be loaded.' })
+      expect(
+        screen.getByText('The last check couldn’t read its page: That page could not be loaded.')
+      ).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+      expect(api.check).toHaveBeenCalledWith('poles', expect.anything())
+    })
+
+    it('with link reading off, says where to turn it on and reads nothing', () => {
+      render(
+        <MemoryRouter>
+          <ItemDetail
+            budgetId="b1"
+            wish={{ ...watched, last_check_error: 'It did not answer.' }}
+            wishlist={{ ...wishlist([watched]), reads_links: false }}
+            members={MEMBERS}
+            onClose={vi.fn()}
+            onEdit={vi.fn()}
+            onBought={vi.fn()}
+            onLetGo={vi.fn()}
+            onPutBack={vi.fn()}
+          />
+        </MemoryRouter>
+      )
+      expect(screen.getByRole('link', { name: 'System → AI' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /Check now/ })).toBeDisabled()
+      expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
+    })
   })
 
   // The detail offered Put it back on a bought item too, and the server

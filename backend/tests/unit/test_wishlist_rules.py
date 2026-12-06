@@ -22,8 +22,12 @@ from igab.guide.wishlist import (
     ending_of,
     ending_preview,
     fill_from_page,
+    first_check_on,
     is_cooling,
+    mark_is_for,
     mark_reached,
+    mark_state,
+    next_check_on,
     outcome_of,
     priority_share,
     put_back_cooling,
@@ -274,6 +278,95 @@ class TestMarkReached:
 AT = datetime(2026, 9, 14, 12, tzinfo=UTC)
 
 
+def _state(readings, *, available=D("500"), status="wanted", kind="at_or_under", value=D("80")):
+    """`readings` oldest first, as (days after AT, price); handed newest first."""
+    newest_first = [(AT + timedelta(days=d), p) for d, p in reversed(readings)]
+    return mark_state(
+        status=status,
+        kind=kind,
+        value=value,
+        mark_from=D("100"),
+        readings=newest_first,
+        available=available,
+    )
+
+
+class TestMarkState:
+    def test_reached_by_the_first_of_the_latest_run_at_the_mark(self):
+        """A daily check finding the same low price is the same news: the
+        mark was reached by the first reading of the run, so a dot cleared by
+        opening the item does not come back for it."""
+        state = _state([(0, D("95")), (1, D("79")), (2, D("79")), (3, D("75"))])
+        assert (state.reached, state.reached_at) == (True, AT + timedelta(days=1))
+
+    def test_back_above_the_mark_then_down_again_is_new_news(self):
+        state = _state([(0, D("79")), (1, D("90")), (2, D("80"))])
+        assert state.reached_at == AT + timedelta(days=2)
+
+    def test_the_latest_price_above_the_mark_is_not_reached(self):
+        assert _state([(0, D("70")), (1, D("81"))]) == _state([])
+        assert not _state([(0, D("70")), (1, D("81"))]).reached
+
+    def test_a_reading_with_no_price_neither_breaks_nor_joins_the_run(self):
+        state = _state([(0, D("79")), (1, None), (2, D("78"))])
+        assert state.reached_at == AT
+
+    def test_the_envelope_must_hold_the_price(self):
+        assert not _state([(0, D("75"))], available=D("74.99")).reached
+        assert _state([(0, D("75"))], available=D("75")).reached
+
+    def test_only_an_item_still_wanted(self):
+        assert not _state([(0, D("10"))], status="bought").reached
+        assert not _state([(0, D("10"))], status="let_go").reached
+
+    def test_no_mark_or_no_reading(self):
+        assert not _state([(0, D("10"))], kind="none").reached
+        assert not _state([]).reached
+
+    def test_a_percent_mark_counts_from_where_it_was_set(self):
+        # Down 20% from 100: 80 reaches it, 80.01 does not.
+        assert _state([(0, D("80"))], kind="drop_pct", value=D("20")).reached
+        assert not _state([(0, D("80.01"))], kind="drop_pct", value=D("20")).reached
+
+
+class TestWhoseMarkItIs:
+    def test_the_owner_and_for_a_household_item_everyone(self):
+        assert mark_is_for(JANE, JANE)
+        assert not mark_is_for(SAM, JANE)
+        assert mark_is_for(SAM, None) and mark_is_for(JANE, None)
+
+    def test_nobody_when_nobody_is_looking(self):
+        assert not mark_is_for(None, None)
+        assert not mark_is_for(None, JANE)
+
+
+class TestTheSchedule:
+    @pytest.mark.parametrize(
+        ("cadence", "on", "next_on"),
+        [
+            ("daily", date(2026, 12, 31), date(2027, 1, 1)),
+            ("weekly", date(2026, 12, 28), date(2027, 1, 4)),
+            ("monthly", date(2026, 12, 6), date(2027, 1, 6)),
+            # The same day next month, clamped to the month's length.
+            ("monthly", date(2027, 1, 31), date(2027, 2, 28)),
+            ("monthly", date(2028, 1, 31), date(2028, 2, 29)),
+            ("monthly", date(2026, 3, 31), date(2026, 4, 30)),
+            ("off", date(2026, 12, 6), None),
+        ],
+    )
+    def test_the_next_check_counts_from_the_day_it_ran(self, cadence, on, next_on):
+        assert next_check_on(cadence, on) == next_on
+
+    @pytest.mark.parametrize("cadence", ["daily", "weekly", "monthly"])
+    def test_a_cadence_just_set_is_first_due_tomorrow(self, cadence):
+        """Never today: saving the form must not send a request to a shop.
+        Check now is there for a reading this minute."""
+        assert first_check_on(cadence, date(2026, 12, 31)) == date(2027, 1, 1)
+
+    def test_off_is_never_due(self):
+        assert first_check_on("off", TODAY) is None
+
+
 def _dot(owner, *, reached=True, noticed=None, status="wanted"):
     return DotInput(
         status=status, owner_user_id=owner, reached=reached, reached_at=AT, seen_at=noticed
@@ -296,6 +389,15 @@ class TestTheDot:
     def test_unreached_or_ended_items_never_show_it(self):
         assert not dot_visible_to(JANE, [_dot(JANE, reached=False)])
         assert not dot_visible_to(JANE, [_dot(JANE, status="bought")])
+
+    def test_never_opened_shows_it(self):
+        assert dot_visible_to(JANE, [_dot(JANE, noticed=None)])
+
+    def test_one_of_several_is_enough(self):
+        assert dot_visible_to(
+            SAM, [_dot(JANE), _dot(SAM, reached=False), _dot(None, noticed=AT - timedelta(1))]
+        )
+        assert not dot_visible_to(SAM, [_dot(JANE), _dot(SAM, reached=False)])
 
 
 # ── similar items ────────────────────────────────────────────────────────────
