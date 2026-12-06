@@ -164,9 +164,3 @@
   align-items: center;
   flex-shrink: 0;
 }
-
-.palette__help .info-pop__btn {
-  border: none;
-  width: 20px;
-  height: 20px;
-}

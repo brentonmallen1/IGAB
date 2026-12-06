@@ -130,10 +130,3 @@
   border-bottom: none;
   background: none;
 }
-
-@media (max-width: 768px) {
-  .account-sheet .liability-terms__btn,
-  .account-sheet .liability-terms__link {
-    min-height: var(--tap-min);
-  }
-}
