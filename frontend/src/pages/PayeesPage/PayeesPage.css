@@ -229,13 +229,9 @@
 
 /* AI Cleanup Wizard */
 /* The overlay, panel, header and footer come from common/Dialog — which also
-   brings the focus trap and Escape these two never had. 0,2,0 so the width
-   beats `.dialog--md`'s 520 regardless of which stylesheet loads last. */
-.dialog.payees-wizard {
-  --dialog-w: 440px;
-}
-
-/* Dialog's scroll region is the scroller; this is layout only. */
+   brings the focus trap and Escape these two never had. Dialog's scroll
+   region is the one scroller (the candidates used to scroll in a box of
+   their own inside it); this is layout only. */
 .payees-wizard__body {
   display: flex;
   flex-direction: column;

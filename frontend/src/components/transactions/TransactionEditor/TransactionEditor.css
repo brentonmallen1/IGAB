@@ -3,7 +3,11 @@
   border: 1px solid var(--border-color);
   border-radius: var(--border-radius);
   box-shadow: var(--shadow-lg);
-  width: 520px;
+  /* --dialog-w comes from the `dialog--md|lg|xl` class the editor carries
+     (Dialog.css), so this panel is sized by the same tokens as every Dialog:
+     md for an entry, lg for an edit with its details, xl for a review with
+     the receipt beside it. */
+  width: var(--dialog-w);
   max-width: calc(100vw - 32px);
   max-height: calc(var(--app-h) - 120px);
   display: flex;
@@ -17,12 +21,6 @@
   padding: var(--spacing-md) var(--spacing-lg);
   border-bottom: 1px solid var(--border-color);
   flex-shrink: 0;
-}
-
-.txn-editor__title {
-  font-size: var(--font-size-base);
-  font-weight: 600;
-  color: var(--text-primary);
 }
 
 .txn-editor__main {
@@ -40,13 +38,21 @@
   flex-direction: column;
   gap: var(--spacing-md);
   flex: 1;
+  /* DialogColumns sit side by side by this body's width (its container
+     query names `dialog`), so beside a receipt, or in a narrow window, an
+     edit's details stack under the fields instead of squeezing them. */
+  container: dialog / inline-size;
+}
+
+/* The fields of an edit, in the main column beside its details. */
+.txn-editor__fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-md);
+  min-width: 0;
 }
 
 /* ── AI review mode: receipt beside the form ─────────────────────────────── */
-
-.txn-editor--review {
-  width: 900px;
-}
 
 .txn-editor--review .txn-editor__main {
   flex-direction: row;
@@ -135,8 +141,9 @@
   gap: var(--spacing-sm);
 }
 
-/* A disclosure under the form ("3 similar transactions found"): the whole
-   width, its chevron at the end. Amber only where it may be a duplicate. */
+/* A disclosure ("3 similar transactions found", "Receipts & attachments"),
+   under an entry or in an edit's side panel: the whole width, its chevron at
+   the end. Amber only where it may be a duplicate. */
 .txn-editor__disclosure {
   /* Out into the gutter by its own padding, so its icon lines up with the
      fields' edge above it. */
@@ -267,23 +274,9 @@
   color: var(--color-positive);
 }
 
-.txn-editor__bank-meta {
-  border-top: 1px solid var(--border-color);
-  padding: var(--spacing-sm) var(--spacing-lg);
+.txn-editor__bank-meta-fields {
   font-size: var(--font-size-xs);
   color: var(--text-secondary);
-  flex-shrink: 0;
-}
-
-.txn-editor__bank-meta-label {
-  display: block;
-  color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  margin-bottom: var(--spacing-xs);
-}
-
-.txn-editor__bank-meta-fields {
   display: flex;
   flex-wrap: wrap;
   gap: var(--spacing-xs) var(--spacing-lg);
@@ -319,6 +312,8 @@
   flex: 1 1 100%;
 }
 
+/* A new entry's duplicate warning, pinned between the body and the footer.
+   An edit's sits in the side panel instead. */
 .txn-editor__similar {
   border-top: 1px solid var(--border-color);
   padding: var(--spacing-sm) var(--spacing-lg);
@@ -400,17 +395,10 @@
   }
 }
 
-.txn-editor__attachments {
-  border-top: 1px solid var(--border-subtle);
-  padding: var(--spacing-sm) var(--spacing-lg);
-}
-
 /* Why this row counts the way it does in reports. Quiet by default — it is
    reassurance when a number looks wrong, not something to read every time. */
 .txn-editor__classification {
-  /* In the body's gutter: it sits between the attachments and the footer,
-     outside the padded body, and used to run to the panel's edge. */
-  margin: 0 var(--spacing-lg) var(--spacing-sm);
+  margin: 0;
   color: var(--text-muted);
   font-size: var(--font-size-xs);
   line-height: 1.5;

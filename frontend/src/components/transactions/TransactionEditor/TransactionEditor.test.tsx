@@ -451,6 +451,42 @@ describe('TransactionEditor classification note', () => {
 })
 
 /**
+ * The editor's size and layout come from the dialog tokens. It was a fixed
+ * 520px column with the bank record, attachments and report note pinned
+ * under the fields, so an edit scrolled on a screen with room to spare.
+ */
+describe('TransactionEditor layout', () => {
+  const savedTxn = makeTransaction({ id: 't-1', account_id: 'acc-1', amount: -500 })
+  const form = () => screen.getByRole('dialog')
+
+  beforeEach(() => {
+    classificationData = undefined
+  })
+
+  it('sizes a new entry md, its fields in one column in keyboard order', () => {
+    renderEditor({ transaction: null })
+    expect(form()).toHaveClass('dialog--md')
+    expect(document.querySelector('.dialog-columns')).toBeNull()
+  })
+
+  it('sizes an edit lg, with what is known about the row beside the fields', () => {
+    classificationData = {
+      activity_class: 'spending',
+      label: 'Spending',
+      reason: 'category',
+      explanation: 'it is filed to a spending category',
+    }
+    renderEditor({ transaction: savedTxn })
+    expect(form()).toHaveClass('dialog--lg')
+    const aside = screen.getByRole('complementary', { name: 'Details' })
+    expect(aside).toContainElement(screen.getByRole('button', { name: /Receipts & attachments/ }))
+    expect(aside).toContainElement(document.querySelector('.txn-editor__classification'))
+    // The fields stay in the main column, ahead of the details.
+    expect(aside).not.toContainElement(screen.getByLabelText('Memo'))
+  })
+})
+
+/**
  * Repairing a transfer by hand. This control existed but did nothing: the
  * server dropped the field, and the editor never showed an existing
  * transfer's destination — so the one manual fix for an unpaired leg was

@@ -1,7 +1,7 @@
 /* The overlay, panel, header and footer come from common/Dialog — which also
    brings a scroll region. This modal had `overflow: hidden` and no max-height,
    so a tall match card was clipped outright with no way to reach the rest.
-   The width is MergePair's (`.merge-pair-dialog`). */
+   Its width is `lg`, like every dialog drawing a MergePair. */
 
 .match-modal__card {
   display: flex;

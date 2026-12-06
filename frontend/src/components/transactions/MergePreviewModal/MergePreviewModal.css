@@ -1,4 +1,0 @@
-/* The overlay, panel, header and footer come from common/Dialog — which also
-   brings the scroll region this modal never had: it capped nothing, so a tall
-   two-column diff ran off the viewport with the buttons out of reach.
-   The body and the width are MergePair's (`.merge-pair-dialog`). */

@@ -16,6 +16,7 @@ import { PatternCandidates, PatternMatchPreview } from '../PatternSuggest/Patter
 import { patternCandidates } from '../PatternSuggest/patternCandidates'
 import { usePatternSuggestion } from '../PatternSuggest/usePatternSuggestion'
 import { Dialog } from '../../common/Dialog/Dialog'
+import { DialogColumns, DialogSection } from '../../common/Dialog/DialogLayout'
 import { Banner, Button, CheckboxField, Input, RadioGroup } from '../../ui'
 import './PayeeMergeModal.css'
 import { choosablePayees } from '../../../utils/payees'
@@ -247,7 +248,7 @@ export function PayeeMergeModal({ payees, allPayees, onConfirm, onCancel, isPend
       title={`Merge ${payees.length} payees`}
       onClose={onCancel}
       historyKey="payee-merge"
-      className="pmerge-modal"
+      width="lg"
       footer={
         <div className="dialog-actions">
           {attempted && (blocker ?? confirmError) && (
@@ -266,220 +267,231 @@ export function PayeeMergeModal({ payees, allPayees, onConfirm, onCancel, isPend
         </div>
       }
     >
-      <div className="pmerge-modal__body">
-        <p id="pmerge-keep-label" className="pmerge-section-label">
-          Keep this name
-        </p>
-        <div className="pmerge-options" role="radiogroup" aria-labelledby="pmerge-keep-label">
-          {/* Only the candidate names scroll; the "existing payee" and
+      <DialogColumns
+        aside={
+          <>
+            <DialogSection
+              title="Fuzzy matching"
+              description="Names future imports recognise as this payee."
+            >
+              <CheckboxField
+                label="Add absorbed names to fuzzy match list"
+                hint="Future imports with these names will automatically match the surviving payee."
+                checked={addToMappingSamples}
+                onCheckedChange={setAddToMappingSamples}
+              />
+
+              {addToMappingSamples && (
+                <div className="pmerge-preview scroll-list">
+                  <span className="pmerge-preview__label">Match samples after merge:</span>
+                  <span className="pmerge-preview__value">
+                    {previewMappings.length > 0 ? previewMappings.join(' · ') : <em>none</em>}
+                  </span>
+                </div>
+              )}
+            </DialogSection>
+            <DialogSection
+              title="Pattern matching"
+              description="A regex for bank strings that change every time."
+            >
+              {hasExistingPattern ? (
+                <>
+                  <p className="dialog-form__hint">
+                    <strong>{effectiveTarget?.name}</strong> already has a pattern:{' '}
+                    <code className="pmerge-existing-pattern">{existingPattern}</code>
+                  </p>
+                  <RadioGroup
+                    label="With the existing pattern"
+                    value={patternAction}
+                    onValueChange={choosePatternAction}
+                    options={[
+                      { value: 'keep', label: 'Keep it' },
+                      {
+                        value: 'extend',
+                        label: 'Extend it',
+                        hint: existingPatternValid
+                          ? 'The new pattern is combined with the existing one — names matching either will map to the surviving payee.'
+                          : 'The stored pattern isn’t a valid regex, so it can’t be extended — keep it or replace it.',
+                        disabled: !existingPatternValid,
+                      },
+                      { value: 'replace', label: 'Replace it' },
+                    ]}
+                  />
+                </>
+              ) : (
+                <>
+                  <CheckboxField
+                    label={
+                      <span className="pmerge-checkbox-row__text">
+                        <Regex size={13} aria-hidden />
+                        Set a match pattern (regex)
+                      </span>
+                    }
+                    hint="Incoming transactions whose payee matches this pattern map to the surviving payee — useful when banks append random codes. Case-insensitive."
+                    checked={usePattern}
+                    onCheckedChange={togglePattern}
+                  />
+                </>
+              )}
+
+              {(patternEditing || (hasExistingPattern && existingPatternValid)) && (
+                <div className="pmerge-pattern">
+                  {patternEditing && (
+                    <div className="pmerge-pattern__input-row">
+                      <Input
+                        className="pmerge-pattern__input"
+                        type="text"
+                        value={pattern}
+                        onChange={(e) => setPattern(e.target.value)}
+                        placeholder={'e.g. ^ACH DEPOSIT PAYROLL'}
+                        spellCheck={false}
+                        aria-label={
+                          patternAction === 'extend' && hasExistingPattern
+                            ? 'Pattern to add'
+                            : 'Match pattern'
+                        }
+                        aria-invalid={patternInvalid}
+                      />
+                      {aiAvailable && (
+                        <Button
+                          onClick={() => void patternSuggestion.suggest(rawNames)}
+                          busy={patternSuggestion.isPending}
+                          title="Ask the AI for patterns generalizing these names"
+                        >
+                          <Sparkles aria-hidden />
+                          AI
+                        </Button>
+                      )}
+                    </div>
+                  )}
+                  {patternEditing && (
+                    <PatternCandidates
+                      candidates={candidates}
+                      value={trimmedPattern}
+                      names={rawNames}
+                      others={others}
+                      onPick={setPattern}
+                    />
+                  )}
+                  {patternInvalid ? (
+                    <p className="dialog-form__error">Invalid regular expression</p>
+                  ) : patternEditing && candidates.length === 0 && !trimmedPattern ? (
+                    <p className="dialog-form__hint">
+                      These names share no obvious structure — write a pattern by hand
+                      {aiAvailable ? ', or ask the AI,' : ''} if you still want one.
+                    </p>
+                  ) : (
+                    previewPattern && (
+                      <PatternMatchPreview pattern={previewPattern} names={rawNames} />
+                    )
+                  )}
+                </div>
+              )}
+
+              {conflictWarnings.length > 0 && (
+                <Banner tone="warning">
+                  {conflictWarnings.length === 1 ? (
+                    conflictWarnings[0]
+                  ) : (
+                    <ul className="pmerge-warnings">
+                      {conflictWarnings.map((w) => (
+                        <li key={w}>{w}</li>
+                      ))}
+                    </ul>
+                  )}
+                </Banner>
+              )}
+            </DialogSection>
+          </>
+        }
+      >
+        <DialogSection
+          title="Keep this name"
+          description="The payee that survives; the others merge into it."
+        >
+          <div className="pmerge-options" role="radiogroup" aria-label="Keep this name">
+            {/* Only the candidate names scroll; the "existing payee" and
                 "custom name" choices stay in reach however many were selected. */}
-          <div className="pmerge-options__names scroll-list">
-            {sorted.map((p) => (
-              <label
-                key={p.id}
-                className={`pmerge-option ${mode === 'member' && targetId === p.id ? 'pmerge-option--selected' : ''}`}
-              >
-                <input
-                  type="radio"
-                  data-raw-control="option"
-                  name="target"
-                  value={p.id}
-                  checked={mode === 'member' && targetId === p.id}
-                  onChange={() => {
-                    setTargetId(p.id)
-                    setMode('member')
-                  }}
-                />
-                <span className="pmerge-option__name">{p.name}</span>
-                <span className="pmerge-option__count">{p.transaction_count} txn</span>
-              </label>
-            ))}
-          </div>
-          <label
-            className={`pmerge-option pmerge-option--custom ${mode === 'external' ? 'pmerge-option--selected' : ''}`}
-          >
-            <input
-              type="radio"
-              data-raw-control="option"
-              name="target"
-              value="__external__"
-              checked={mode === 'external'}
-              onChange={() => setMode('external')}
-            />
-            {mode === 'external' ? (
-              <Combobox
-                className="pmerge-external-combobox"
-                value={externalId}
-                options={externalOptions}
-                onChange={setExternalId}
-                placeholder="Search payees…"
-                autoFocus
-                aria-label="Merge into an existing payee"
-              />
-            ) : (
-              <span className="pmerge-option__name pmerge-option__name--placeholder">
-                Merge into an existing payee…
-              </span>
-            )}
-          </label>
-          <label
-            className={`pmerge-option pmerge-option--custom ${mode === 'custom' ? 'pmerge-option--selected' : ''}`}
-          >
-            <input
-              type="radio"
-              data-raw-control="option"
-              name="target"
-              value="__custom__"
-              checked={mode === 'custom'}
-              onChange={() => setMode('custom')}
-            />
-            {mode === 'custom' ? (
+            <div className="pmerge-options__names scroll-list">
+              {sorted.map((p) => (
+                <label
+                  key={p.id}
+                  className={`pmerge-option ${mode === 'member' && targetId === p.id ? 'pmerge-option--selected' : ''}`}
+                >
+                  <input
+                    type="radio"
+                    data-raw-control="option"
+                    name="target"
+                    value={p.id}
+                    checked={mode === 'member' && targetId === p.id}
+                    onChange={() => {
+                      setTargetId(p.id)
+                      setMode('member')
+                    }}
+                  />
+                  <span className="pmerge-option__name">{p.name}</span>
+                  <span className="pmerge-option__count">{p.transaction_count} txn</span>
+                </label>
+              ))}
+            </div>
+            <label
+              className={`pmerge-option pmerge-option--custom ${mode === 'external' ? 'pmerge-option--selected' : ''}`}
+            >
               <input
-                ref={customInputRef}
-                data-raw-control="in-place"
-                className="pmerge-custom-input"
-                type="text"
-                value={customName}
-                onChange={(e) => setCustomName(e.target.value)}
-                placeholder="Enter a new name…"
-                aria-label="New name"
-                onClick={(e) => e.stopPropagation()}
+                type="radio"
+                data-raw-control="option"
+                name="target"
+                value="__external__"
+                checked={mode === 'external'}
+                onChange={() => setMode('external')}
               />
-            ) : (
-              <span className="pmerge-option__name pmerge-option__name--placeholder">
-                Enter a custom name…
-              </span>
-            )}
-          </label>
-        </div>
-
-        <div className="pmerge-divider" />
-
-        <CheckboxField
-          label="Add absorbed names to fuzzy match list"
-          hint="Future imports with these names will automatically match the surviving payee."
-          checked={addToMappingSamples}
-          onCheckedChange={setAddToMappingSamples}
-        />
-
-        {addToMappingSamples && (
-          <div className="pmerge-preview scroll-list">
-            <span className="pmerge-preview__label">Match samples after merge:</span>
-            <span className="pmerge-preview__value">
-              {previewMappings.length > 0 ? previewMappings.join(' · ') : <em>none</em>}
-            </span>
-          </div>
-        )}
-
-        {hasExistingPattern ? (
-          <>
-            <span className="pmerge-checkbox-row__text pmerge-pattern-heading">
-              <Regex size={13} aria-hidden />
-              Match pattern (regex)
-            </span>
-            <p className="dialog-form__hint">
-              <strong>{effectiveTarget?.name}</strong> already has a pattern:{' '}
-              <code className="pmerge-existing-pattern">{existingPattern}</code>
-            </p>
-            <RadioGroup
-              label="With the existing pattern"
-              value={patternAction}
-              onValueChange={choosePatternAction}
-              options={[
-                { value: 'keep', label: 'Keep it' },
-                {
-                  value: 'extend',
-                  label: 'Extend it',
-                  hint: existingPatternValid
-                    ? 'The new pattern is combined with the existing one — names matching either will map to the surviving payee.'
-                    : 'The stored pattern isn’t a valid regex, so it can’t be extended — keep it or replace it.',
-                  disabled: !existingPatternValid,
-                },
-                { value: 'replace', label: 'Replace it' },
-              ]}
-            />
-          </>
-        ) : (
-          <>
-            <CheckboxField
-              label={
-                <span className="pmerge-checkbox-row__text">
-                  <Regex size={13} aria-hidden />
-                  Set a match pattern (regex)
-                </span>
-              }
-              hint="Incoming transactions whose payee matches this pattern map to the surviving payee — useful when banks append random codes. Case-insensitive."
-              checked={usePattern}
-              onCheckedChange={togglePattern}
-            />
-          </>
-        )}
-
-        {(patternEditing || (hasExistingPattern && existingPatternValid)) && (
-          <div className="pmerge-pattern">
-            {patternEditing && (
-              <div className="pmerge-pattern__input-row">
-                <Input
-                  className="pmerge-pattern__input"
-                  type="text"
-                  value={pattern}
-                  onChange={(e) => setPattern(e.target.value)}
-                  placeholder={'e.g. ^ACH DEPOSIT PAYROLL'}
-                  spellCheck={false}
-                  aria-label={
-                    patternAction === 'extend' && hasExistingPattern
-                      ? 'Pattern to add'
-                      : 'Match pattern'
-                  }
-                  aria-invalid={patternInvalid}
+              {mode === 'external' ? (
+                <Combobox
+                  className="pmerge-external-combobox"
+                  value={externalId}
+                  options={externalOptions}
+                  onChange={setExternalId}
+                  placeholder="Search payees…"
+                  autoFocus
+                  aria-label="Merge into an existing payee"
                 />
-                {aiAvailable && (
-                  <Button
-                    onClick={() => void patternSuggestion.suggest(rawNames)}
-                    busy={patternSuggestion.isPending}
-                    title="Ask the AI for patterns generalizing these names"
-                  >
-                    <Sparkles aria-hidden />
-                    AI
-                  </Button>
-                )}
-              </div>
-            )}
-            {patternEditing && (
-              <PatternCandidates
-                candidates={candidates}
-                value={trimmedPattern}
-                names={rawNames}
-                others={others}
-                onPick={setPattern}
+              ) : (
+                <span className="pmerge-option__name pmerge-option__name--placeholder">
+                  Merge into an existing payee…
+                </span>
+              )}
+            </label>
+            <label
+              className={`pmerge-option pmerge-option--custom ${mode === 'custom' ? 'pmerge-option--selected' : ''}`}
+            >
+              <input
+                type="radio"
+                data-raw-control="option"
+                name="target"
+                value="__custom__"
+                checked={mode === 'custom'}
+                onChange={() => setMode('custom')}
               />
-            )}
-            {patternInvalid ? (
-              <p className="dialog-form__error">Invalid regular expression</p>
-            ) : patternEditing && candidates.length === 0 && !trimmedPattern ? (
-              <p className="dialog-form__hint">
-                These names share no obvious structure — write a pattern by hand
-                {aiAvailable ? ', or ask the AI,' : ''} if you still want one.
-              </p>
-            ) : (
-              previewPattern && <PatternMatchPreview pattern={previewPattern} names={rawNames} />
-            )}
+              {mode === 'custom' ? (
+                <input
+                  ref={customInputRef}
+                  data-raw-control="in-place"
+                  className="pmerge-custom-input"
+                  type="text"
+                  value={customName}
+                  onChange={(e) => setCustomName(e.target.value)}
+                  placeholder="Enter a new name…"
+                  aria-label="New name"
+                  onClick={(e) => e.stopPropagation()}
+                />
+              ) : (
+                <span className="pmerge-option__name pmerge-option__name--placeholder">
+                  Enter a custom name…
+                </span>
+              )}
+            </label>
           </div>
-        )}
-
-        {conflictWarnings.length > 0 && (
-          <Banner tone="warning">
-            {conflictWarnings.length === 1 ? (
-              conflictWarnings[0]
-            ) : (
-              <ul className="pmerge-warnings">
-                {conflictWarnings.map((w) => (
-                  <li key={w}>{w}</li>
-                ))}
-              </ul>
-            )}
-          </Banner>
-        )}
+        </DialogSection>
 
         <div className="pmerge-summary">
           <span className="pmerge-summary__surviving">
@@ -500,7 +512,7 @@ export function PayeeMergeModal({ payees, allPayees, onConfirm, onCancel, isPend
             transaction{reassignedCount !== 1 ? 's' : ''} reassigned
           </span>
         </div>
-      </div>
+      </DialogColumns>
     </Dialog>
   )
 }

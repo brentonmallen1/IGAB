@@ -54,6 +54,7 @@ export function TagMembershipDialog({ budgetId, tagId, tagName, onClose }: Props
       title={title}
       onClose={onClose}
       historyKey="tag-membership"
+      width="md"
       className="tag-membership"
       footer={
         <div className="dialog-actions">

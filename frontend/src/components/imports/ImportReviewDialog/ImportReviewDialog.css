@@ -126,11 +126,10 @@
   margin-left: var(--spacing-xs);
 }
 
+/* No height cap of its own: the dialog body is the one scroller. A 340px box
+   inside it was a second scroller, and the wheel stopped at its edge. */
 .import-review__rows {
   padding: 0;
-  max-height: 340px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
 }
 
 .import-review__row {
@@ -210,9 +209,6 @@
   .import-review__row {
     grid-template-columns: 1fr;
     gap: var(--spacing-xs);
-  }
-  .import-review__rows {
-    max-height: none;
   }
 }
 

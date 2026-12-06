@@ -88,6 +88,7 @@ export function RoadmapPanel() {
           title="Where this comes from"
           onClose={() => setDialog(null)}
           historyKey="guide-source"
+          width="md"
         >
           <p className="dialog__body">
             The order of these steps is adapted from the r/personalfinance{' '}
