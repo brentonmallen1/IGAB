@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useAccounts, useUpdateAccount } from '../../api/accounts'
 import { apiErrorMessage } from '../../api/client'
-import { refetchLabel, useRefetchAccountWindow } from '../../hooks/useRefetchAccountWindow'
+import { REFETCH_LABEL, useRefetchAccountWindow } from '../../hooks/useRefetchAccountWindow'
 import {
   useLinkSimpleFINAccount,
   useUnlinkSimpleFINAccount,
@@ -335,9 +335,9 @@ export function AccountSettingsModal({ accountId, onClose }: Props) {
                   <Button
                     className="acct-modal__start"
                     onClick={refetch.run}
-                    disabled={refetch.isPending}
+                    busy={refetch.isPending}
                   >
-                    {refetchLabel(refetch.isPending)}
+                    {REFETCH_LABEL}
                   </Button>
                   <p className="dialog-form__hint">
                     For after your bank re-linked this account, or when the balance here is off from

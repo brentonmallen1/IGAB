@@ -12,7 +12,7 @@ import { BUDGET_START_NOTE } from '../../components/accounts/budgetStartNote'
 import { Pill } from '../../components/common/Pill/Pill'
 import { ageLabel } from '../../utils/age'
 import type { DriftNotice } from './bankDriftNotice'
-import { refetchLabel, type RefetchHandle } from '../../hooks/useRefetchAccountWindow'
+import { REFETCH_LABEL, type RefetchHandle } from '../../hooks/useRefetchAccountWindow'
 import { ActionChip, Button } from '../../components/ui'
 
 /**
@@ -139,9 +139,9 @@ export function BankDriftLine({
               size="sm"
               className="account-page__bank-refetch"
               onClick={refetch.run}
-              disabled={refetch.isPending}
+              busy={refetch.isPending}
             >
-              {refetchLabel(refetch.isPending)}
+              {REFETCH_LABEL}
             </Button>
           </>
         )}
