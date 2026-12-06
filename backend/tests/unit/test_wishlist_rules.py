@@ -1,7 +1,9 @@
 """The wishlist's pure rules (`guide.wishlist`), one edge at a time."""
 
+import json
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+from pathlib import Path
 from uuid import UUID, uuid4
 
 import pytest
@@ -36,6 +38,17 @@ TODAY = date(2026, 9, 15)
 JANE = UUID("11111111-1111-1111-1111-111111111111")
 SAM = UUID("22222222-2222-2222-2222-222222222222")
 HOBBIES = uuid4()
+
+COOLING_CASES = json.loads(
+    (Path(__file__).resolve().parents[3] / "shared" / "cooling_cases.json").read_text()
+)["cases"]
+
+
+@pytest.mark.parametrize("case", COOLING_CASES, ids=[c["note"] for c in COOLING_CASES])
+def test_a_cool_off_ends_where_the_form_says(case):
+    """The same cases the add form's preview runs (`coolingEnds`)."""
+    added = date.fromisoformat(case["added_on"])
+    assert cooling_until_for(added, case["days"]).isoformat() == case["cooling_until"]
 
 
 # ── cool-off ─────────────────────────────────────────────────────────────────

@@ -48,6 +48,9 @@ class _ItemFields(ClientDated):
     #: link-reading rules; one that cannot be fetched leaves the item saved
     #: without it, and `picture_note` says why.
     picture_url: str | None = Field(default=None, max_length=WISH_URL_MAX)
+    #: Make it its owner's priority (taking over from theirs), or stop, in
+    #: the same undo as the rest of the save. Left out, unchanged.
+    is_priority: bool | None = None
 
     @model_validator(mode="after")
     def mark_in_range(self) -> "_ItemFields":
@@ -283,6 +286,10 @@ class WishOut(ApiModel):
     #: On a save that asked for a picture from a link only: why it could not
     #: be fetched. The item is saved all the same.
     picture_note: str | None = None
+    #: On an add only: the add's undo batch. A picture chosen in the add form
+    #: is sent once the item exists and joins it (`PUT …/picture`, `batch`),
+    #: so one undo takes back the add and its picture.
+    change_batch: uuid.UUID | None = None
 
 
 class PriorityOut(ApiModel):

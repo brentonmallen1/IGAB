@@ -409,9 +409,11 @@ async def upload_picture(
     service: WishlistDep,
     file: UploadFile = File(...),
     client_today: str | None = Form(None),
+    batch: uuid.UUID | None = Form(None),
 ) -> WishOut:
     """Give the item a picture, replacing any it had. Kept as a receipt is
-    (`utils/images.py`): upright, shrunk, WebP."""
+    (`utils/images.py`): upright, shrunk, WebP. `batch` — the add's own
+    `change_batch` — makes it part of that add's undo."""
     if file.content_type not in PICTURE_TYPES:
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST, f"File type {file.content_type} is not a picture"
@@ -422,7 +424,11 @@ async def upload_picture(
     try:
         return WishOut.model_validate(
             await service.set_picture(
-                budget_id, item_id, content, parse_form_client_today(client_today)
+                budget_id,
+                item_id,
+                content,
+                parse_form_client_today(client_today),
+                join_batch=batch,
             )
         )
     except NotFoundError as e:

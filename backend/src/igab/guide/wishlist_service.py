@@ -16,6 +16,7 @@ must undo the person's last edit, not un-open the item.
 
 import uuid
 from collections.abc import Iterable
+from contextlib import nullcontext
 from dataclasses import asdict
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -30,6 +31,7 @@ from igab.db.models import (
     BudgetMember,
     Category,
     CategoryGroup,
+    ChangeLog,
     WishlistItem,
     WishlistTag,
     wishlist_item_tags,
@@ -378,7 +380,7 @@ class WishlistService:
         picture_path = (
             await self.pictures.store(budget_id, item_id, picture) if picture is not None else None
         )
-        with self.changes.batch():
+        with self.changes.batch() as batch_id:
             item = WishlistItem(
                 id=item_id,
                 budget_id=budget_id,
@@ -411,7 +413,13 @@ class WishlistService:
             )
             if tag_ids:
                 await self._set_tags(budget_id, item, tag_ids)
-        return await self.item_out(budget_id, item.id, added)
+            if data.get("is_priority"):
+                await self._prioritise(budget_id, item, True)
+        out = await self.item_out(budget_id, item.id, added)
+        # For a picture chosen in the add form, sent once the item exists:
+        # it joins this batch, so the add undoes as one (`set_picture`).
+        out["change_batch"] = batch_id
+        return out
 
     async def update(
         self,
@@ -422,8 +430,8 @@ class WishlistService:
         picture: bytes | None = None,
     ) -> dict[str, Any]:
         """Edit what the form edits. Status moves through its own endpoints
-        (bought, let go, put back) and the priority through its own, so an
-        edit never ends an item or takes a priority by accident. A new
+        (bought, let go, put back), so an edit never ends an item. The
+        priority moves only when `is_priority` is sent, in the same batch. A new
         ``picture`` replaces the old in the same recorded change."""
         await self._require_enabled(budget_id)
         item = await self.get_item(budget_id, item_id)
@@ -453,6 +461,9 @@ class WishlistService:
                 await self._set_tags(
                     budget_id, item, await self._checked_tags(budget_id, data["tag_ids"])
                 )
+            if data.get("is_priority") is not None:
+                # After the owner: a priority is taken among its new owner's.
+                await self._prioritise(budget_id, item, data["is_priority"])
         return await self.item_out(budget_id, item.id, day)
 
     async def _record_update(
@@ -571,6 +582,21 @@ class WishlistService:
         await self._require_enabled(budget_id)
         item = await self.get_item(budget_id, item_id)
         day = recorded_on(None, today)
+        replaced = await self._prioritise(budget_id, item, on)
+        return {
+            "item": await self.item_out(budget_id, item.id, day),
+            "replaced": (
+                await self.item_out(budget_id, replaced.id, day) if replaced is not None else None
+            ),
+        }
+
+    async def _prioritise(
+        self, budget_id: uuid.UUID, item: WishlistItem, on: bool
+    ) -> WishlistItem | None:
+        """Make `item` its owner's priority, or stop it being one, in one
+        batch — joining the caller's when it has one, so an add or an edit
+        that also takes the priority undoes as one. Returns the item it took
+        over from."""
         replaced: WishlistItem | None = None
         with self.changes.batch():
             if on and not item.is_priority:
@@ -604,12 +630,7 @@ class WishlistService:
                 item.is_priority = on
                 await self.session.flush()
                 await self._record_update(budget_id, item, before)
-        return {
-            "item": await self.item_out(budget_id, item.id, day),
-            "replaced": (
-                await self.item_out(budget_id, replaced.id, day) if replaced is not None else None
-            ),
-        }
+        return replaced
 
     async def set_picture(
         self,
@@ -617,12 +638,21 @@ class WishlistService:
         item_id: uuid.UUID,
         content: bytes | None,
         today: date | None = None,
+        *,
+        join_batch: uuid.UUID | None = None,
     ) -> dict[str, Any]:
         """Give the item this picture, or none. Recorded like any edit: the
         old file stays on disk (`WishlistPictures.retire`), so ⌘Z puts it
-        back by name."""
+        back by name.
+
+        `join_batch` is the add's own batch (`create`'s `change_batch`): a
+        picture chosen in the add form is sent once the item exists, and
+        joining keeps "add it, with this picture" one undo. Only that item's
+        add can be joined."""
         await self._require_enabled(budget_id)
         item = await self.get_item(budget_id, item_id)
+        if join_batch is not None:
+            await self._check_own_add(budget_id, item_id, join_batch)
         if content is None and item.picture_path is None:
             return await self.item_out(budget_id, item.id, today)
         before = snapshot("wishlist_item", item)
@@ -631,9 +661,28 @@ class WishlistService:
             await self.pictures.store(budget_id, item.id, content) if content is not None else None
         )
         self.pictures.retire(replaced)
-        await self.session.flush()
-        await self._record_update(budget_id, item, before)
+        with self.changes.batch(join_batch) if join_batch else nullcontext():
+            await self.session.flush()
+            await self._record_update(budget_id, item, before)
         return await self.item_out(budget_id, item.id, today)
+
+    async def _check_own_add(
+        self, budget_id: uuid.UUID, item_id: uuid.UUID, batch_id: uuid.UUID
+    ) -> None:
+        added = await self.session.scalar(
+            select(func.count())
+            .select_from(ChangeLog)
+            .where(
+                ChangeLog.budget_id == budget_id,
+                ChangeLog.batch_id == batch_id,
+                ChangeLog.entity_type == "wishlist_item",
+                ChangeLog.entity_id == item_id,
+                ChangeLog.action == "create",
+                ChangeLog.undone_at.is_(None),
+            )
+        )
+        if not added:
+            raise InvariantViolation("A picture can only join the add of its own item.")
 
     async def ending_preview(
         self,

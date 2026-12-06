@@ -71,11 +71,16 @@ async def _add(api_client, budget, **body):
     return r.json()
 
 
-async def _upload(api_client, budget, item, content: bytes, kind: str = "image/png"):
+async def _upload(
+    api_client, budget, item, content: bytes, kind: str = "image/png", batch: str | None = None
+):
+    data = {"client_today": TODAY.isoformat()}
+    if batch is not None:
+        data["batch"] = batch
     return await api_client.put(
         f"{_url(budget)}/{item['id']}/picture",
         files={"file": ("photo.png", content, kind)},
-        data={"client_today": TODAY.isoformat()},
+        data=data,
     )
 
 
@@ -131,6 +136,24 @@ class TestUploading:
         pdf = await _upload(api_client, budget, item, b"%PDF-1.4", kind="application/pdf")
         assert pdf.status_code == 400
         assert (await _item(api_client, budget, item["id"]))["picture_key"] is None
+
+    async def test_a_picture_chosen_while_adding_undoes_with_the_add(self, api_client, budget):
+        """The add form sends its picture once the item exists, joined to
+        the add's batch: one undo takes back the item and its picture."""
+        item = await _add(api_client, budget)
+        assert item["change_batch"]
+        r = await _upload(api_client, budget, item, _png(), batch=item["change_batch"])
+        assert r.status_code == 200, r.text
+        await _undo(api_client, budget)
+        items = (await api_client.get(_url(budget), params={"today": TODAY.isoformat()})).json()
+        assert items["items"] == []
+
+    async def test_only_its_own_add_can_be_joined(self, api_client, budget):
+        tent = await _add(api_client, budget, name="Tent")
+        poles = await _add(api_client, budget)
+        r = await _upload(api_client, budget, poles, _png(), batch=tent["change_batch"])
+        assert r.status_code == 400
+        assert (await _item(api_client, budget, poles["id"]))["picture_key"] is None
 
     async def test_replacing_it_is_undone_back_to_the_first(self, api_client, budget, db_session):
         item = await _add(api_client, budget)
