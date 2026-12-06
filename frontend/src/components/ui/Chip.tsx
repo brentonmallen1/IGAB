@@ -1,4 +1,4 @@
-import { ChevronDown, type LucideIcon } from 'lucide-react'
+import { ChevronDown, X, type LucideIcon } from 'lucide-react'
 import { forwardRef, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { CHIP_BASE, CHIP_ON, CHIP_REST, CHIP_REST_PLAIN, CHIP_TEXT } from './chipStyles'
 import { cn } from './cn'
@@ -10,8 +10,10 @@ import type { Tone } from './tones'
  *   ToggleChip  one filter, on or off ("Overspent 8")
  *   SelectChip  one of a list, behind a native select ("More filters")
  *   ActionChip  a figure that opens what it counts ("$120 overspent")
+ *   DateChip    any other day, beside ToggleChips for the common ones
+ *   ChipRemove  the ✕ inside a chip that takes it away
  *
- * Both share one face (chipStyles.ts), so a row of them reads as one set of
+ * The chips share one face (chipStyles.ts), so a row of them reads as one set of
  * controls. A choice the person makes once and leaves (a view mode) is a
  * SegmentedControl; an action is a Button.
  */
@@ -43,11 +45,11 @@ export const ToggleChip = forwardRef<HTMLButtonElement, ToggleChipProps>(functio
 })
 
 export interface ActionChipProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  /** What the figure says. Negative sits on its tone's wash, because the
-   *  figure is a state ("$120 overspent"); neutral is the calm grey chip,
-   *  for a figure that is settled and only opens a list. Only the tones in
-   *  use: each needs its own literal hover class. */
-  tone?: 'neutral' | 'negative'
+  /** What the figure says. A toned chip sits on its tone's wash, because the
+   *  figure is a state ("$120 overspent", "2 notices to read"); neutral is
+   *  the calm grey chip, for a figure that is settled and only opens a list.
+   *  Only the tones in use: each needs its own literal hover class. */
+  tone?: 'neutral' | 'negative' | 'warning' | 'info'
 }
 
 const ACTION_CHIP_TONE = {
@@ -57,11 +59,14 @@ const ACTION_CHIP_TONE = {
     CHIP_ON.negative,
     'font-semibold hover:not-disabled:bg-negative/20'
   ),
+  warning: cn(CHIP_TEXT.warning, CHIP_ON.warning, 'font-semibold hover:not-disabled:bg-warning/20'),
+  info: cn(CHIP_TEXT.info, CHIP_ON.info, 'font-semibold hover:not-disabled:bg-info/20'),
 } as const
 
 /**
  * A figure you can press to open what it counts: the budget header's
- * "overspent" (opens Cover) and "overspent last month" (opens the list).
+ * "overspent" (opens Cover) and "overspent last month" (opens the list),
+ * the phone account header's notice count (opens the notices).
  * The filter chips' face, so a row of them reads as one family, but it
  * narrows nothing, so it is never pressed and never "on".
  *
@@ -76,11 +81,114 @@ export const ActionChip = forwardRef<HTMLButtonElement, ActionChipProps>(functio
     <button
       ref={ref}
       type={type ?? 'button'}
+      data-tone={tone}
       className={cn(CHIP_BASE, 'tabular-nums', ACTION_CHIP_TONE[tone], className)}
       {...props}
     />
   )
 })
+
+export interface ChipRemoveProps extends Omit<
+  ButtonHTMLAttributes<HTMLButtonElement>,
+  'children' | 'aria-label'
+> {
+  /** What it takes away, in words ("Remove Groceries"). Required: the ✕ is
+   *  not a label. */
+  label: string
+}
+
+/**
+ * The ✕ inside a chip that takes the chip away: a tag on a row, a search
+ * filter, a picker's "clear". Drawn in the chip's own colour, so it belongs
+ * to the chip it sits in whatever that chip's tone; hover lays that colour's
+ * wash behind it rather than fading it in.
+ *
+ * Chip-sized, because a full IconButton would make every chip a control
+ * tall. On a phone its hit area reaches past its face to the tap floor.
+ *
+ * Three chips drew this three ways (12px at 70% opacity, a 2px-padded
+ * circle, a muted glyph with no hover), and the tag chip's had no touch
+ * reach at all.
+ */
+export const ChipRemove = forwardRef<HTMLButtonElement, ChipRemoveProps>(function ChipRemove(
+  { label, className, type, ...props },
+  ref
+) {
+  return (
+    <button
+      ref={ref}
+      type={type ?? 'button'}
+      aria-label={label}
+      className={cn(
+        'relative inline-flex size-[16px] shrink-0 cursor-pointer items-center justify-center',
+        'rounded-full border-0 bg-transparent p-0 text-current',
+        'transition-colors duration-150 hover:not-disabled:bg-current/20',
+        '[&_svg]:size-[12px]',
+        'disabled:cursor-not-allowed disabled:opacity-50',
+        // The tap floor without the size: an invisible reach around the face.
+        "phone:after:absolute phone:after:-inset-[14px] phone:after:content-['']",
+        className
+      )}
+      {...props}
+    >
+      <X aria-hidden />
+    </button>
+  )
+})
+
+export interface DateChipProps {
+  /** ISO day (yyyy-mm-dd). */
+  value: string
+  onChange: (value: string) => void
+  /** The day shown is this chip's own choice, not a neighbour's ("Today"). */
+  pressed: boolean
+  /** What the chip reads: "Other", or the day once one is picked. */
+  children: ReactNode
+  'aria-label': string
+  /** Placement only. */
+  className?: string
+}
+
+/**
+ * A chip that picks any day, beside ToggleChips for the common ones
+ * ("Today", "Yesterday", then this). The native date input covers the face,
+ * invisible, so a tap is the input's own and the phone opens its date
+ * wheel; the chip does the drawing. A visible date input squeezed in beside
+ * the chips clipped to "09/29/".
+ */
+export function DateChip({
+  value,
+  onChange,
+  pressed,
+  children,
+  className,
+  'aria-label': ariaLabel,
+}: DateChipProps) {
+  return (
+    <label
+      data-slot="date-chip"
+      data-pressed={pressed || undefined}
+      className={cn(
+        CHIP_BASE,
+        CHIP_TEXT.neutral,
+        pressed ? CHIP_ON.neutral : CHIP_REST_PLAIN,
+        // The input is invisible, so its ring would be too.
+        'has-[input:focus-visible]:shadow-focus',
+        className
+      )}
+    >
+      {children}
+      <input
+        type="date"
+        value={value}
+        aria-label={ariaLabel}
+        onChange={(e) => e.target.value && onChange(e.target.value)}
+        onClick={(e) => e.currentTarget.showPicker?.()}
+        className="absolute inset-0 size-full cursor-pointer appearance-none border-0 opacity-0"
+      />
+    </label>
+  )
+}
 
 export interface SelectChipOption {
   value: string

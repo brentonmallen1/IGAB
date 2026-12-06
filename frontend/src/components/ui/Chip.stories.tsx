@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { Funnel, Layers } from 'lucide-react'
 import { useState } from 'react'
-import { ActionChip, SelectChip, ToggleChip } from './Chip'
+import { ActionChip, ChipRemove, DateChip, SelectChip, ToggleChip } from './Chip'
 import type { Tone } from './tones'
 
 const meta: Meta = { title: 'Primitives/Chip' }
@@ -65,6 +65,56 @@ export const ActionChips: Story = {
       <ActionChip title="-$50.00 overspent last month">
         -$50.00 <span>overspent last month</span>
       </ActionChip>
+      <ActionChip tone="warning" aria-label="2 things need a look">
+        2
+      </ActionChip>
+      <ActionChip tone="info" aria-label="1 thing needs a look">
+        1
+      </ActionChip>
+    </div>
+  ),
+}
+
+/** The quick-add date row: the common days, then any other. */
+export const DateChips: Story = {
+  render: function Render() {
+    const [date, setDate] = useState('2026-09-29')
+    const today = '2026-09-29'
+    const yesterday = '2026-09-28'
+    return (
+      <div className="flex gap-xs">
+        <ToggleChip pressed={date === today} onClick={() => setDate(today)}>
+          Today
+        </ToggleChip>
+        <ToggleChip pressed={date === yesterday} onClick={() => setDate(yesterday)}>
+          Yesterday
+        </ToggleChip>
+        <DateChip
+          value={date}
+          onChange={setDate}
+          pressed={date !== today && date !== yesterday}
+          aria-label="Date"
+        >
+          {date !== today && date !== yesterday ? date.slice(5) : 'Other'}
+        </DateChip>
+      </div>
+    )
+  },
+}
+
+/** The ✕ that takes a chip away, in the chip's own colour. */
+export const RemovableChips: Story = {
+  render: () => (
+    <div className="flex gap-xs">
+      {['text-accent', 'text-positive', 'text-negative'].map((tone) => (
+        <span
+          key={tone}
+          className={`inline-flex items-center gap-2xs rounded-full border border-edge-strong px-sm text-sm ${tone}`}
+        >
+          Groceries
+          <ChipRemove label="Remove Groceries" />
+        </span>
+      ))}
     </div>
   ),
 }

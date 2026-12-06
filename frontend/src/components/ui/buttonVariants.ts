@@ -19,6 +19,7 @@ import { TONE_WASH } from './tones'
  * icons read as labels.
  *   bar        an action on a solid accent bar (selection, reconcile);
  *              barPrimary for that bar's one finishing action
+ *   media      an action drawn on a photo (the receipt viewer)
  *
  * Hover changes the BACKGROUND, never opacity. `dialog-btn` faded to 0.8 on
  * hover, which drops accent-on-inverse text below AA in the lighter palettes
@@ -70,6 +71,12 @@ export const buttonVariants = cva(
         // is the brightest thing on the bar.
         barPrimary:
           'border-0 bg-[var(--bg-primary)] font-semibold text-accent hover:not-disabled:bg-[color-mix(in_srgb,var(--bg-primary)_85%,var(--color-accent))]',
+        // On a photo (the receipt viewer, a thumbnail). The ground is the
+        // picture, not the theme, so the colours are fixed: a dark scrim
+        // and white, which read on any receipt. Lightbox and the thumbnail
+        // each mixed their own (0.5/0.6/0.7 scrims, one with none at all).
+        media:
+          'border-0 bg-[rgba(0,0,0,0.55)] text-[var(--overlay-text)] hover:not-disabled:bg-[rgba(0,0,0,0.75)]',
       },
       size: {
         sm: 'h-control-sm px-sm text-xs',

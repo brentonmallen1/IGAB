@@ -6,6 +6,9 @@ import {
   Banner,
   Button,
   CheckboxField,
+  ChipRemove,
+  DateChip,
+  Fab,
   Field,
   IconButton,
   Input,
@@ -533,5 +536,92 @@ describe('colour: pressable things in the accent, "on" filled', () => {
     // Settled, so calm: grey, not an alarm and not an invitation.
     expect(last).toHaveClass('text-fg-secondary', 'border-edge-strong')
     expect(last).not.toHaveClass('text-accent', 'text-negative')
+  })
+
+  // The phone account header's notice pill was a fourth hand-made pill.
+  it('an action chip says its tone, on that tone’s wash', () => {
+    render(
+      <>
+        <ActionChip tone="warning">2</ActionChip>
+        <ActionChip tone="info">1</ActionChip>
+      </>
+    )
+    const [warning, info] = screen.getAllByRole('button')
+    expect(warning).toHaveAttribute('data-tone', 'warning')
+    expect(warning).toHaveClass('text-warning', 'bg-warning/12')
+    expect(info).toHaveAttribute('data-tone', 'info')
+    expect(info).toHaveClass('text-info', 'bg-info/12')
+  })
+
+  // TagChip, the search chips and the report picker drew this ✕ three ways;
+  // the tag chip's was a 12px target with no reach on a phone.
+  it('a chip’s ✕ is named, in the chip’s colour, and reaches the tap floor', () => {
+    const onClick = vi.fn()
+    render(<ChipRemove label="Remove Groceries" onClick={onClick} />)
+    const x = screen.getByRole('button', { name: 'Remove Groceries' })
+    expect(x).toHaveAttribute('type', 'button')
+    expect(x).toHaveClass('text-current', 'phone:after:-inset-[14px]')
+    fireEvent.click(x)
+    expect(onClick).toHaveBeenCalledOnce()
+  })
+
+  it('a date chip sets the day picked, and ignores a cleared picker', () => {
+    const onChange = vi.fn()
+    const { rerender } = render(
+      <DateChip value="2026-09-29" onChange={onChange} pressed={false} aria-label="Date">
+        Other
+      </DateChip>
+    )
+    const input = screen.getByLabelText('Date')
+    fireEvent.change(input, { target: { value: '2026-09-21' } })
+    expect(onChange).toHaveBeenCalledWith('2026-09-21')
+    // iOS's picker has a Clear; an empty day is not a day.
+    onChange.mockClear()
+    fireEvent.change(input, { target: { value: '' } })
+    expect(onChange).not.toHaveBeenCalled()
+    const face = input.closest('[data-slot="date-chip"]')
+    expect(face).not.toHaveAttribute('data-pressed')
+    expect(face).toHaveClass('text-accent')
+    rerender(
+      <DateChip value="2026-09-21" onChange={onChange} pressed aria-label="Date">
+        21 Sep
+      </DateChip>
+    )
+    expect(face).toHaveAttribute('data-pressed')
+    expect(face).toHaveClass('bg-accent', 'text-fg-inverse')
+  })
+})
+
+describe('Fab and the media look', () => {
+  it('the floating + is a round primary, named by its label', () => {
+    render(<Fab label="Add transaction" icon={<svg />} />)
+    const fab = screen.getByRole('button', { name: 'Add transaction' })
+    expect(fab).toHaveAttribute('data-variant', 'primary')
+    expect(fab).toHaveAttribute('type', 'button')
+    expect(fab).toHaveClass('bg-accent', 'rounded-full', 'size-[48px]')
+  })
+
+  // On a photo the theme is not the ground: a dark scrim and white, in every
+  // theme, or a light theme's dark icon vanishes on a dark receipt.
+  it('a button on a photo keeps its scrim in every theme', () => {
+    render(<IconButton variant="media" label="Rotate" icon={<svg />} noTooltip />)
+    const b = screen.getByRole('button', { name: 'Rotate' })
+    expect(b).toHaveClass('bg-[rgba(0,0,0,0.55)]', 'text-[var(--overlay-text)]')
+    expect(b).not.toHaveClass('text-accent')
+  })
+})
+
+describe('Input look', () => {
+  it('a bare input draws no box of its own, for a row that is the field', () => {
+    render(
+      <>
+        <Input aria-label="Memo" look="bare" />
+        <Input aria-label="Payee" />
+      </>
+    )
+    const bare = screen.getByRole('textbox', { name: 'Memo' })
+    expect(bare).toHaveClass('border-0', 'bg-transparent')
+    expect(bare).not.toHaveClass('border-input-border', 'bg-input', 'h-control')
+    expect(screen.getByRole('textbox', { name: 'Payee' })).toHaveClass('border-input-border')
   })
 })

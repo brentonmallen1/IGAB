@@ -8,8 +8,12 @@ export { Button, type ButtonProps } from './Button'
 export { buttonVariants } from './buttonVariants'
 export {
   ActionChip,
+  ChipRemove,
+  DateChip,
   SelectChip,
   type ActionChipProps,
+  type ChipRemoveProps,
+  type DateChipProps,
   ToggleChip,
   type SelectChipGroup,
   type SelectChipOption,
@@ -31,7 +35,7 @@ export {
 export { cn } from './cn'
 export { Field, type FieldProps } from './Field'
 export { useField } from './fieldContext'
-export { IconButton, type IconButtonProps } from './IconButton'
+export { Fab, IconButton, type FabProps, type IconButtonProps } from './IconButton'
 export { Input, LockedValue, Select, Textarea, type InputProps, type SelectProps } from './Input'
 export { fieldAria, inputLook } from './inputLook'
 export { PAGE_HEADER_SLOT_ID, PageHeader, type PageHeaderProps } from './PageHeader'

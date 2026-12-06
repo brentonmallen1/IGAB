@@ -25,17 +25,31 @@ import { fieldAria, fieldBase, inputLook } from './inputLook'
  */
 export interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'size'> {
   size?: 'sm' | 'md'
+  /**
+   * `bare`: no box of its own, for an input inside something that already
+   * draws the field — a phone sheet's labelled row ("Memo  Optional note…"),
+   * where a second border inside the row's would be a box in a box. The
+   * container owns the edge and the height; the input only the text.
+   */
+  look?: 'field' | 'bare'
 }
 
+/** The bare look: text, placeholder and disabled state, and nothing else. */
+const BARE = cn(
+  'w-full min-w-0 border-0 bg-transparent p-0 text-fg',
+  'placeholder:text-fg-muted disabled:cursor-not-allowed disabled:opacity-50'
+)
+
 export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
-  { className, size = 'md', ...props },
+  { className, size = 'md', look = 'field', ...props },
   ref
 ) {
   const field = useField()
   return (
     <input
       ref={ref}
-      className={inputLook(size, className)}
+      data-look={look === 'bare' ? 'bare' : undefined}
+      className={look === 'bare' ? cn(BARE, className) : inputLook(size, className)}
       {...props}
       {...fieldAria(field, props)}
     />

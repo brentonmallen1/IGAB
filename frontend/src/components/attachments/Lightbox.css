@@ -9,24 +9,13 @@
   cursor: pointer;
 }
 
+/* An IconButton in the `media` look; placed here, drawn there. */
 .lightbox__close {
   position: absolute;
   /* max(), not a plain inset: in a standalone PWA the status bar overlays
      the top of the viewport and a fixed --spacing-md puts this under it. */
   top: max(var(--spacing-md), var(--safe-top));
   right: var(--spacing-md);
-  background: none;
-  border: none;
-  color: var(--overlay-text);
-  cursor: pointer;
-  padding: var(--spacing-xs);
-  border-radius: var(--border-radius-sm);
-  opacity: 0.7;
-  transition: opacity 0.15s;
-}
-
-.lightbox__close:hover {
-  opacity: 1;
 }
 
 .lightbox-toolbar {
@@ -35,31 +24,6 @@
   left: var(--spacing-md);
   display: flex;
   gap: var(--spacing-xs);
-  cursor: default;
-}
-
-.lightbox-toolbar__btn {
-  background: rgba(0, 0, 0, 0.5);
-  border: none;
-  color: var(--overlay-text);
-  cursor: pointer;
-  padding: var(--spacing-sm);
-  border-radius: var(--border-radius-sm);
-  opacity: 0.7;
-  transition:
-    opacity 0.15s,
-    background 0.15s;
-  display: flex;
-  align-items: center;
-}
-
-.lightbox-toolbar__btn:hover {
-  opacity: 1;
-  background: rgba(0, 0, 0, 0.7);
-}
-
-.lightbox-toolbar__btn:disabled {
-  opacity: 0.4;
   cursor: default;
 }
 
@@ -87,21 +51,20 @@
   position: absolute;
   top: 50%;
   transform: translateY(-50%);
-  background: rgba(0, 0, 0, 0.5);
-  border: none;
-  color: var(--overlay-text);
-  cursor: pointer;
-  padding: var(--spacing-sm);
-  border-radius: var(--border-radius-sm);
-  opacity: 0.7;
-  transition:
-    opacity 0.15s,
-    background 0.15s;
 }
 
-.lightbox-nav:hover {
-  opacity: 1;
-  background: rgba(0, 0, 0, 0.7);
+/* Larger than a toolbar button: the arrows are the way through a stack of
+   receipts with a mouse, and sit alone at the edges. Size only. */
+.lightbox-nav,
+.lightbox__close {
+  width: var(--tap-min);
+  height: var(--tap-min);
+}
+
+.lightbox-nav svg,
+.lightbox__close svg {
+  width: 24px;
+  height: 24px;
 }
 
 .lightbox-nav--prev {
@@ -110,16 +73,4 @@
 
 .lightbox-nav--next {
   right: var(--spacing-md);
-}
-
-@media (max-width: 768px) {
-  .lightbox__close,
-  .lightbox-toolbar__btn,
-  .lightbox-nav {
-    min-width: var(--tap-min);
-    min-height: var(--tap-min);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
 }

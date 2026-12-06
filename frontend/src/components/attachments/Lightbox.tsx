@@ -1,6 +1,6 @@
 import { useEffect, useCallback, useRef } from 'react'
 import { createPortal } from 'react-dom'
-import { X, ChevronLeft, ChevronRight, RotateCw, Download, Printer, Loader2 } from 'lucide-react'
+import { X, ChevronLeft, ChevronRight, RotateCw, Download, Printer } from 'lucide-react'
 import { usePinchZoom } from '../../hooks/usePinchZoom'
 import { useSwipeNavigation } from '../../hooks/useSwipeNavigation'
 import { lockBodyScroll, unlockBodyScroll } from '../../utils/scrollLock'
@@ -13,6 +13,7 @@ import {
   useRotateAttachment,
   type Attachment,
 } from '../../api/attachments'
+import { IconButton } from '../ui'
 import './Lightbox.css'
 
 interface Props {
@@ -111,53 +112,59 @@ export function Lightbox({
     <div className="lightbox-overlay" onClick={onClose} {...swipe}>
       {/* `__close`, so base.css's one rule for every overlay's dismiss button
           gives it the tap floor on a phone — `lightbox-close` escaped it. */}
-      <button className="lightbox__close" onClick={onClose} aria-label="Close">
-        <X size={24} />
-      </button>
+      <IconButton
+        variant="media"
+        className="lightbox__close"
+        label="Close"
+        noTooltip
+        icon={<X />}
+        onClick={onClose}
+      />
 
       {attachment && (
         <div className="lightbox-toolbar" onClick={(e) => e.stopPropagation()}>
           {canRotate && (
-            <button
-              className="lightbox-toolbar__btn"
-              onClick={() => rotate.mutate({ attachmentId: attachment.id, degrees: 90 })}
-              disabled={rotate.isPending}
-              aria-label="Rotate 90° clockwise"
+            <IconButton
+              variant="media"
+              label="Rotate 90° clockwise"
               title="Rotate 90° clockwise (saved)"
-            >
-              {rotate.isPending ? <Loader2 size={18} className="spin" /> : <RotateCw size={18} />}
-            </button>
+              noTooltip
+              icon={<RotateCw />}
+              busy={rotate.isPending}
+              onClick={() => rotate.mutate({ attachmentId: attachment.id, degrees: 90 })}
+            />
           )}
-          <button
-            className="lightbox-toolbar__btn"
-            onClick={() => void downloadAttachment(attachment)}
-            aria-label="Download"
+          <IconButton
+            variant="media"
+            label="Download"
             title="Download"
-          >
-            <Download size={18} />
-          </button>
-          <button
-            className="lightbox-toolbar__btn"
-            onClick={handlePrint}
-            aria-label="Print"
+            noTooltip
+            icon={<Download />}
+            onClick={() => void downloadAttachment(attachment)}
+          />
+          <IconButton
+            variant="media"
+            label="Print"
             title="Print"
-          >
-            <Printer size={18} />
-          </button>
+            noTooltip
+            icon={<Printer />}
+            onClick={handlePrint}
+          />
         </div>
       )}
 
       {hasPrev && onPrev && (
-        <button
+        <IconButton
+          variant="media"
           className="lightbox-nav lightbox-nav--prev"
+          label="Previous"
+          noTooltip
+          icon={<ChevronLeft />}
           onClick={(e) => {
             e.stopPropagation()
             onPrev()
           }}
-          aria-label="Previous"
-        >
-          <ChevronLeft size={32} />
-        </button>
+        />
       )}
 
       <img
@@ -176,16 +183,17 @@ export function Lightbox({
       />
 
       {hasNext && onNext && (
-        <button
+        <IconButton
+          variant="media"
           className="lightbox-nav lightbox-nav--next"
+          label="Next"
+          noTooltip
+          icon={<ChevronRight />}
           onClick={(e) => {
             e.stopPropagation()
             onNext()
           }}
-          aria-label="Next"
-        >
-          <ChevronRight size={32} />
-        </button>
+        />
       )}
     </div>,
     document.body

@@ -206,8 +206,9 @@ export function ActivityPage() {
                   never a question of whether the one you clicked is included:
                   everything above the line goes, everything below stays. */}
                 {i < grouped.length - 1 && (
-                  <button
-                    type="button"
+                  <Button
+                    variant="remove"
+                    size="sm"
                     className="activity-revert-line"
                     onMouseEnter={() => setHoveredLine(i)}
                     onMouseLeave={() => setHoveredLine(null)}
@@ -223,7 +224,7 @@ export function ActivityPage() {
                       Revert to here
                     </span>
                     <span className="activity-revert-line__rule" />
-                  </button>
+                  </Button>
                 )}
               </Fragment>
             )

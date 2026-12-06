@@ -1,12 +1,13 @@
 import { useState, useRef, useEffect } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronDown, X } from 'lucide-react'
+import { ChevronDown } from 'lucide-react'
 import { useAnchoredPosition } from '../../../hooks/useAnchoredPosition'
 import { DROPDOWN_MIN_WIDTH } from '../../../utils/anchoredPosition'
 import {
   GroupedMultiSelect,
   type MultiSelectOption,
 } from '../../common/GroupedMultiSelect/GroupedMultiSelect'
+import { ChipRemove } from '../../ui'
 import './MultiSelectCombobox.css'
 
 export type { MultiSelectOption }
@@ -126,18 +127,14 @@ export function MultiSelectCombobox({
       >
         <span className="msc__value">{displayLabel}</span>
         {count > 0 && (
-          <button
-            className="msc__remove"
+          <ChipRemove
+            label="Clear"
             onMouseDown={(e) => {
               e.stopPropagation()
               e.preventDefault()
               onChange([])
             }}
-            type="button"
-            aria-label="Clear"
-          >
-            <X size={11} />
-          </button>
+          />
         )}
         <ChevronDown size={12} className="msc__arrow" />
       </div>

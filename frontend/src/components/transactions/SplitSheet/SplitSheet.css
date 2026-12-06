@@ -183,8 +183,7 @@
   color: var(--text-muted);
 }
 
-.split-sheet__amount,
-.split-sheet__memo {
+.split-sheet__amount {
   flex: 1;
   min-width: 0;
   min-height: 48px;
@@ -192,6 +191,12 @@
   border: none;
   background: transparent;
   color: var(--text-primary);
+}
+
+/* A bare Input: the field box around it draws the edge. Size only. */
+.split-sheet__memo {
+  flex: 1;
+  min-height: 48px;
 }
 
 .split-sheet__amount {
@@ -204,12 +209,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.split-sheet__memo {
-  font-size: 16px;
-}
-
-.split-sheet__amount:focus,
-.split-sheet__memo:focus {
+.split-sheet__amount:focus {
   outline: none;
 }
 
@@ -217,8 +217,7 @@
   border-color: var(--color-accent);
 }
 
-.split-sheet__amount::placeholder,
-.split-sheet__memo::placeholder {
+.split-sheet__amount::placeholder {
   color: var(--text-muted);
 }
 

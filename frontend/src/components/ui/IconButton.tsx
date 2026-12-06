@@ -1,5 +1,5 @@
 import { Loader2 } from 'lucide-react'
-import { forwardRef, type ReactNode } from 'react'
+import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { Tooltip } from '../common/Tooltip/Tooltip'
 import type { ButtonProps } from './Button'
 import { buttonVariants } from './buttonVariants'
@@ -57,4 +57,44 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
     </button>
   )
   return noTooltip ? button : <Tooltip content={label}>{button}</Tooltip>
+})
+
+export interface FabProps extends Omit<
+  ButtonHTMLAttributes<HTMLButtonElement>,
+  'children' | 'aria-label'
+> {
+  /** What it does, in words; the accessible name. */
+  label: string
+  icon: ReactNode
+}
+
+/**
+ * The floating action button: the one round, raised primary that starts the
+ * thing a phone screen exists for (the bottom bar's +, add a transaction).
+ * One per screen at most. Larger than the tap floor on purpose: it is the
+ * thumb's home position.
+ *
+ * Primary, so it fills with the accent like every other primary; the bar
+ * holding it places it, and never repaints it.
+ */
+export const Fab = forwardRef<HTMLButtonElement, FabProps>(function Fab(
+  { label, icon, className, type, ...props },
+  ref
+) {
+  return (
+    <button
+      ref={ref}
+      type={type ?? 'button'}
+      aria-label={label}
+      data-variant="primary"
+      className={cn(
+        buttonVariants({ variant: 'primary' }),
+        'size-[48px] rounded-full px-0 shadow-overlay [&_svg]:size-[24px]',
+        className
+      )}
+      {...props}
+    >
+      {icon}
+    </button>
+  )
 })

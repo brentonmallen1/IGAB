@@ -1,4 +1,4 @@
-import { X } from 'lucide-react'
+import { ChipRemove } from '../../ui'
 import './TagChip.css'
 
 export type TagColorSlot =
@@ -19,17 +19,13 @@ export function TagChip({ name, colorSlot, onRemove, size }: TagChipProps) {
     <span className={`tag-chip ${colorClass} ${sizeClass}`.trim()}>
       {name}
       {onRemove && (
-        <button
-          type="button"
-          className="tag-chip__remove"
+        <ChipRemove
+          label={`Remove ${name}`}
           onClick={(e) => {
             e.stopPropagation()
             onRemove()
           }}
-          aria-label={`Remove ${name}`}
-        >
-          <X size={10} />
-        </button>
+        />
       )}
     </span>
   )

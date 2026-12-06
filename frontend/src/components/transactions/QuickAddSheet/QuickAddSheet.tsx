@@ -59,7 +59,7 @@ import type { SplitDraft } from '../../../stores/transactionEditStore'
 import { AmountInput } from '../../common/AmountInput/AmountInput'
 import { today, yesterday } from '../../../utils/dates'
 import { hapticTick } from '../../../utils/haptics'
-import { Banner, Button, IconButton, SegmentedControl } from '../../ui'
+import { Banner, Button, DateChip, IconButton, Input, SegmentedControl, ToggleChip } from '../../ui'
 import './QuickAddSheet.css'
 import { apiErrorMessage } from '../../../api/client'
 import { accountPicker, openAccounts, recentAccounts } from '../../../utils/accountLists'
@@ -788,44 +788,31 @@ export function QuickAddSheet() {
             <div className="quick-add__row quick-add__row--date">
               <span className="quick-add__row-label">Date</span>
               <div className="quick-add__date-chips" role="group" aria-label="Quick date">
-                <button
-                  className={`quick-add__date-chip ${date === today() ? 'quick-add__date-chip--active' : ''}`}
-                  onClick={() => setDate(today())}
-                >
+                <ToggleChip pressed={date === today()} onClick={() => setDate(today())}>
                   Today
-                </button>
-                <button
-                  className={`quick-add__date-chip ${date === yesterday() ? 'quick-add__date-chip--active' : ''}`}
-                  onClick={() => setDate(yesterday())}
-                >
+                </ToggleChip>
+                <ToggleChip pressed={date === yesterday()} onClick={() => setDate(yesterday())}>
                   Yesterday
-                </button>
+                </ToggleChip>
                 {/* Any other day: a chip like its neighbours, saying the day
-                    once one is picked. The native input covers it, invisible,
-                    so a tap opens the phone's own picker — squeezed in beside
-                    the chips it clipped to "09/29/". */}
-                <label
-                  className={`quick-add__date-chip quick-add__date-other ${
-                    date !== today() && date !== yesterday() ? 'quick-add__date-chip--active' : ''
-                  }`}
+                    once one is picked. */}
+                <DateChip
+                  value={date}
+                  onChange={setDate}
+                  pressed={date !== today() && date !== yesterday()}
+                  aria-label="Date"
                 >
-                  <CalendarDays size={14} aria-hidden />
+                  <CalendarDays aria-hidden />
                   {date !== today() && date !== yesterday() ? formatDayMonth(date) : 'Other'}
-                  <input
-                    type="date"
-                    value={date}
-                    onChange={(e) => e.target.value && setDate(e.target.value)}
-                    onClick={(e) => e.currentTarget.showPicker?.()}
-                    aria-label="Date"
-                  />
-                </label>
+                </DateChip>
               </div>
             </div>
 
             {memoOpen ? (
               <div className="quick-add__row quick-add__row--memo">
                 <span className="quick-add__row-label">Memo</span>
-                <input
+                <Input
+                  look="bare"
                   type="text"
                   value={memo}
                   onChange={(e) => setMemo(e.target.value)}

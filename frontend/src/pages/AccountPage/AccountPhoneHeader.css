@@ -49,36 +49,10 @@
   color: var(--color-negative);
 }
 
-/* One pill for everything waiting. The hue on a 12% wash of itself — the
-   badge recipe contrast.test.ts holds every theme to. */
-.account-phone-header__notice {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0 var(--spacing-sm);
-  border-radius: 999px;
-  font-size: var(--font-size-sm);
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.account-phone-header__notice--warning {
-  color: var(--color-warning);
-  background-color: color-mix(in srgb, var(--color-warning) 12%, transparent);
-  border: 1px solid color-mix(in srgb, var(--color-warning) 40%, transparent);
-}
-
-.account-phone-header__notice--info {
-  color: var(--color-info);
-  background-color: color-mix(in srgb, var(--color-info) 12%, transparent);
-  border: 1px solid color-mix(in srgb, var(--color-info) 40%, transparent);
-}
-
+/* One chip for everything waiting: an ActionChip in the notices' tone. */
 @media (max-width: 768px) {
-  .account-phone-header__notice {
-    min-height: var(--tap-min);
-  }
-
+  /* Square at least: a one-digit count would leave the chip narrower than
+     the tap floor the chip already meets in height. */
   .account-phone-header__notice {
     min-width: var(--tap-min);
     justify-content: center;

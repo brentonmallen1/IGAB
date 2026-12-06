@@ -50,21 +50,6 @@
   text-overflow: ellipsis;
 }
 
-.msc__remove {
-  display: flex;
-  align-items: center;
-  padding: 0;
-  background: none;
-  border: none;
-  color: var(--text-muted);
-  cursor: pointer;
-  line-height: 0;
-}
-
-.msc__remove:hover {
-  color: var(--text-primary);
-}
-
 .msc__arrow {
   color: var(--text-muted);
   flex-shrink: 0;

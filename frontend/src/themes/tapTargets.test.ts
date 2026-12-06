@@ -19,7 +19,6 @@ const CASES: Array<[file: string, selector: string, prop: string]> = [
   // primary, its tools button, the sheets' notice buttons and the liability
   // terms' Edit terms / Payoff detail are the shared Button and IconButton
   // now, which carry the floor themselves (primitives.test.tsx).
-  ['pages/AccountPage/AccountPhoneHeader.css', '.account-phone-header__notice', 'min-height'],
   ['pages/AccountPage/AccountPhoneHeader.css', '.account-phone-header__notice', 'min-width'],
   ['pages/AccountPage/AccountSheets.css', '.account-sheet__action', 'min-height'],
   // Every section fold — on a phone the register's Upcoming starts folded.

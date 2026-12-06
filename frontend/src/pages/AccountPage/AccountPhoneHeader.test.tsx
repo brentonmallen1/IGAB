@@ -68,15 +68,16 @@ describe('AccountPhoneHeader', () => {
       name: '2 things need a look: 2 possible duplicates, 15 transactions to review',
     })
     expect(pill).toHaveTextContent('2')
-    expect(pill).toHaveClass('account-phone-header__notice--warning')
+    expect(pill).toHaveAttribute('data-tone', 'warning')
     fireEvent.click(pill)
     expect(onOpenNotices).toHaveBeenCalledOnce()
   })
 
   it('is the calm colour when only rows to approve are waiting', () => {
     renderHeader([rows])
-    expect(screen.getByRole('button', { name: /1 thing needs a look/ })).toHaveClass(
-      'account-phone-header__notice--info'
+    expect(screen.getByRole('button', { name: /1 thing needs a look/ })).toHaveAttribute(
+      'data-tone',
+      'info'
     )
   })
 

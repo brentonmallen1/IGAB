@@ -632,7 +632,7 @@ textarea:focus-visible {
    always wins regardless of source order. `button[class*='btn--primary']`
    would be (0,1,1), tie, and silently eat focus rings.
 
-   Excluded deliberately: .fsb, .reconcile-bar and .bottom-nav__add already
+   Excluded deliberately: .fsb, .reconcile-bar and the Fab already
    carry var(--shadow-*) and bloom via the ramp instead — the two families must
    never fight over one box-shadow property; .more-sheet__theme-swatch--* sits
    inside the nested data-theme palette preview and would light every swatch;

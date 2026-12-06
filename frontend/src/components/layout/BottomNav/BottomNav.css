@@ -54,18 +54,9 @@
     justify-content: center;
   }
 
-  /* Same inverse-on-accent contrast recipe as the FloatingSelectionBar */
+  /* The Fab, lifted half out of the bar. */
   .bottom-nav__add {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 48px;
-    height: 48px;
     margin-top: -16px;
-    border-radius: 50%;
-    background: var(--color-accent);
-    color: var(--bg-primary);
-    box-shadow: var(--shadow-md, 0 4px 12px rgba(0, 0, 0, 0.3));
   }
 }
 

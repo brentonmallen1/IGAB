@@ -1,7 +1,4 @@
 {
-  "components/attachments/AttachmentPanel.tsx": 1,
-  "components/attachments/Lightbox.tsx": 6,
-  "components/common/TagChip/TagChip.tsx": 1,
   "components/guide/wishlist/ProjectForm.tsx": 2,
   "components/guide/wishlist/WishCard.tsx": 7,
   "components/guide/wishlist/WishDetailsSheet.tsx": 2,
@@ -9,12 +6,5 @@
   "components/guide/wishlist/WishlistPanel.tsx": 16,
   "components/guide/wishlist/WishlistProjectSection.tsx": 3,
   "components/guide/wishlist/WishPriceSeen.tsx": 4,
-  "components/guide/wishlist/WishTable.tsx": 8,
-  "components/layout/BottomNav/BottomNav.tsx": 1,
-  "components/reports/ReportFilters/MultiSelectCombobox.tsx": 1,
-  "components/transactions/QuickAddSheet/QuickAddSheet.tsx": 4,
-  "components/transactions/SearchFilterChips/SearchFilterChips.tsx": 1,
-  "components/transactions/SplitSheet/SplitSheet.tsx": 1,
-  "pages/AccountPage/AccountPhoneHeader.tsx": 1,
-  "pages/ActivityPage/ActivityPage.tsx": 1
+  "components/guide/wishlist/WishTable.tsx": 8
 }

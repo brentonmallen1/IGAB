@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { Download, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react'
+import { Download, Pencil, Plus, RefreshCw, RotateCw, Trash2, X } from 'lucide-react'
 import { Button } from './Button'
-import { IconButton } from './IconButton'
+import { Fab, IconButton } from './IconButton'
 
 const meta: Meta<typeof Button> = {
   title: 'Primitives/Button',
@@ -76,4 +76,24 @@ export const IconButtons: Story = {
       <IconButton label="Add" icon={<Plus />} size="sm" />
     </div>
   ),
+}
+
+/** On a photo: the receipt viewer's toolbar and a thumbnail's delete. The
+ *  colours are fixed, because the ground is the picture, not the theme. */
+export const OnMedia: Story = {
+  render: () => (
+    <div className="flex items-start justify-between gap-xs rounded-md bg-[linear-gradient(135deg,#f4f1ea,#9a8f7a)] p-sm">
+      <div className="flex gap-xs">
+        <IconButton variant="media" label="Rotate" icon={<RotateCw />} noTooltip />
+        <IconButton variant="media" label="Download" icon={<Download />} noTooltip />
+      </div>
+      <IconButton variant="media" size="sm" label="Delete" icon={<Trash2 />} noTooltip />
+      <IconButton variant="media" label="Close" icon={<X />} noTooltip />
+    </div>
+  ),
+}
+
+/** The phone bar's +: one per screen, at the thumb's home position. */
+export const FloatingAction: Story = {
+  render: () => <Fab label="Add transaction" icon={<Plus />} />,
 }

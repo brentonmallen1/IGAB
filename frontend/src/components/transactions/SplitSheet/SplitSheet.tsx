@@ -12,7 +12,7 @@ import { expressionToCents } from '../../../utils/amountExpression'
 import { randomUUID } from '../../../utils/uuid'
 import type { SplitDraft } from '../../../stores/transactionEditStore'
 import { splitProgress, splitStatus } from './splitSummary'
-import { Button } from '../../ui'
+import { Button, Input } from '../../ui'
 import './SplitSheet.css'
 
 /** Which picker is up: a line's category, or where the rest goes. One
@@ -250,7 +250,8 @@ export function SplitSheet({
                     <span className="split-sheet__field-label" aria-hidden>
                       Memo
                     </span>
-                    <input
+                    <Input
+                      look="bare"
                       type="text"
                       className="split-sheet__memo"
                       value={leg.memo}
