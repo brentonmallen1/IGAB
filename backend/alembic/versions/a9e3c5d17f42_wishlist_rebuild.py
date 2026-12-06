@@ -31,7 +31,9 @@ envelope of its own takes its project's. Then `wishlist_projects` goes.
 Also taken out: the `wishlist` key on its category group (the group stays, as
 an ordinary group), the derived `wishlist` category tag and its memberships,
 and the `review_after_days` setting. Change-log snapshots of items are
-rewritten to the new field names and statuses, so ⌘Z still reads them.
+rewritten to the new field names and statuses, so ⌘Z still reads them;
+change-log records of projects and of the queue order, which no longer have
+an inverse, are deleted (the downgrade does not bring them back).
 
 Revision ID: a9e3c5d17f42
 Revises: e4b7c1a9d256
@@ -254,6 +256,10 @@ def upgrade() -> None:
         ("project_id", "owns_envelope", "priority", "last_affirmed_at", "affirmed_on"),
         STATUS_UP,
     )
+    # Projects and the queue order have no inverse any more: a live record
+    # of either at the top of the log would stop ⌘Z there for good
+    # ("Unknown entity type"). Their history goes with them.
+    op.execute("DELETE FROM change_log WHERE entity_type IN ('wishlist_project', 'wishlist')")
 
 
 def downgrade() -> None:

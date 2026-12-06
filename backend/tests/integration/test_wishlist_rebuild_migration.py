@@ -187,6 +187,18 @@ def test_migration_rebuilds_the_wishlist(scratch_dbs):  # noqa: F811
                     after={"status": "done", "done_at": "2026-07-02", "cost": "100.0000"},
                 )
             )
+            # Records with no inverse any more: a project edit and a reorder.
+            for entity_type, entity_id in (("wishlist_project", camping), ("wishlist", budget_id)):
+                conn.execute(
+                    insert(_t("change_log")).values(
+                        budget_id=budget_id,
+                        entity_type=entity_type,
+                        entity_id=entity_id,
+                        action="update" if entity_type == "wishlist_project" else "reorder",
+                        before={"name": "Camping"},
+                        after={"name": "Camping trip"},
+                    )
+                )
 
         _run_migrations(database)
 
@@ -292,6 +304,15 @@ def test_migration_rebuilds_the_wishlist(scratch_dbs):  # noqa: F811
             ).one()
         assert before == {"status": "wanted", "price": "100.0000"}
         assert after == {"status": "bought", "bought_on": "2026-07-02", "price": "100.0000"}
+        with engine.connect() as conn:
+            assert (
+                _rows(
+                    conn,
+                    "SELECT 1 FROM change_log"
+                    " WHERE entity_type IN ('wishlist_project', 'wishlist')",
+                )
+                == []
+            ), "nothing ⌘Z would stop on"
 
         # A second Jane pin cannot be made now.
         with engine.connect() as conn:
