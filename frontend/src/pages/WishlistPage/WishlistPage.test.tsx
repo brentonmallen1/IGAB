@@ -16,6 +16,57 @@ const mobile = vi.hoisted(() => ({ current: false }))
 vi.mock('../../api/wishlist', () => ({
   useWishlist: () => query.current,
   usePutBack: () => ({ mutate: putBack.mutate, isPending: false, variables: undefined }),
+  useWishPicture: () => ({ data: undefined }),
+}))
+vi.mock('../../api/auth', () => ({ useCurrentUser: () => ({ data: { id: 'u-jane' } }) }))
+
+// The dialogs have their own tests; here they are stand-ins that show which
+// one is open and call back the way the real ones do.
+type Cb = () => void
+vi.mock('../../components/wishlist/ItemForm', () => ({
+  ItemForm: (p: { editing: { name: string } | null; onClose: Cb }) => (
+    <div role="dialog" aria-label={p.editing ? `Edit ${p.editing.name}` : 'Add to the wishlist'}>
+      <button onClick={p.onClose}>Cancel</button>
+    </div>
+  ),
+}))
+vi.mock('../../components/wishlist/ItemDetail', () => ({
+  ItemDetail: (p: {
+    wish: { name: string }
+    onClose: Cb
+    onEdit: Cb
+    onBought: Cb
+    onLetGo: Cb
+  }) => (
+    <div role="dialog" aria-label={p.wish.name}>
+      <button onClick={p.onEdit}>Edit</button>
+      <button onClick={p.onBought}>I bought it</button>
+      <button onClick={p.onLetGo}>Let it go</button>
+      <button onClick={p.onClose}>Close</button>
+    </div>
+  ),
+}))
+vi.mock('../../components/wishlist/BoughtDialog', () => ({
+  BoughtDialog: (p: { wish: { name: string }; onClose: Cb; onDone: Cb }) => (
+    <div role="dialog" aria-label={`You bought ${p.wish.name}`}>
+      <button onClick={p.onClose}>Cancel</button>
+      <button onClick={p.onDone}>Mark as bought</button>
+    </div>
+  ),
+}))
+vi.mock('../../components/wishlist/LetGoDialog', () => ({
+  LetGoDialog: (p: { wish: { name: string }; onClose: Cb }) => (
+    <div role="dialog" aria-label={`Let ${p.wish.name} go`}>
+      <button onClick={p.onClose}>Keep waiting</button>
+    </div>
+  ),
+}))
+vi.mock('../../components/wishlist/TagsDialog', () => ({
+  TagsDialog: (p: { onClose: Cb }) => (
+    <div role="dialog" aria-label="Wishlist tags">
+      <button onClick={p.onClose}>Done</button>
+    </div>
+  ),
 }))
 vi.mock('../../api/budgetMembers', () => ({
   useBudgetMembers: () => ({
@@ -47,8 +98,8 @@ vi.mock('../../utils/toastUndo', () => ({ useUndoToast: () => notify }))
 import { WishlistPage } from './WishlistPage'
 
 const tags = [
-  { id: 't-out', name: 'Outdoors', item_count: 2 },
-  { id: 't-home', name: 'Home office', item_count: 1 },
+  { id: 't-out', name: 'Outdoors', wanted: 2, bought: 0, let_go: 0 },
+  { id: 't-home', name: 'Home office', wanted: 1, bought: 0, let_go: 0 },
 ]
 
 const tent = makeWish({
@@ -247,10 +298,54 @@ describe('WishlistPage', () => {
     expect(notify).toHaveBeenCalledWith('Fitness watch is back on the list', 'latest')
   })
 
-  it('a link to a let-go item opens the Let go list', () => {
+  it('a link to a let-go item opens the Let go list, with the item open', () => {
     open('/wishlist?wish=watch')
     expect(useWishlistStore.getState().segment).toBe('let_go')
     expect(screen.getByRole('table', { name: 'Let go' })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Fitness watch' })).toBeInTheDocument()
+  })
+
+  it('a link to an item that is gone opens nothing', () => {
+    open('/wishlist?wish=nope')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('an item’s actions swap its dialog for theirs, and Cancel swaps back', () => {
+    open('/wishlist?wish=poles')
+    const item = () => screen.getByRole('dialog', { name: 'Trekking poles' })
+    fireEvent.click(within(item()).getByRole('button', { name: 'I bought it' }))
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
+    const bought = screen.getByRole('dialog', { name: 'You bought Trekking poles' })
+    fireEvent.click(within(bought).getByRole('button', { name: 'Cancel' }))
+    fireEvent.click(within(item()).getByRole('button', { name: 'Let it go' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Keep waiting' }))
+    fireEvent.click(within(item()).getByRole('button', { name: 'Edit' }))
+    expect(screen.getByRole('dialog', { name: 'Edit Trekking poles' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(item()).toBeInTheDocument()
+  })
+
+  it('marking it bought closes the item', () => {
+    open('/wishlist?wish=poles')
+    fireEvent.click(screen.getByRole('button', { name: 'I bought it' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Mark as bought' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('Add item and Manage tags open their dialogs', () => {
+    open()
+    fireEvent.click(screen.getByRole('button', { name: 'Add item' }))
+    expect(screen.getByRole('dialog', { name: 'Add to the wishlist' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Manage tags' }))
+    expect(screen.getByRole('dialog', { name: 'Wishlist tags' })).toBeInTheDocument()
+  })
+
+  it('on a phone, Add item and Tags sit in the header', () => {
+    mobile.current = true
+    open()
+    fireEvent.click(screen.getByRole('button', { name: 'Add item' }))
+    expect(screen.getByRole('dialog', { name: 'Add to the wishlist' })).toBeInTheDocument()
   })
 
   it('on a phone, the chips draw one compact list', () => {

@@ -1,4 +1,5 @@
 import type { PriceSeen, Wish, WishCooling, WishEnding, WishlistFigures } from '../../api/wishlist'
+import { toISODate } from '../../utils/dates'
 
 /**
  * The wishlist's words, from served facts alone. The server decides every
@@ -180,4 +181,185 @@ export function windowLabel(
 ): string {
   if (range === 'all') return 'All time'
   return `This year · ${formatDayMonth(`${today.slice(0, 4)}-01-01`)} – ${formatDayMonth(today)}`
+}
+
+/** The price watch folded to a line: "Off. The price is only checked when
+ *  you ask." / "Checked weekly. Tells you when it drops by 10%." */
+export function watchSummary(
+  cadence: Wish['check_cadence'],
+  mark: { kind: Wish['mark_kind']; value: number | null },
+  money: Money
+): string {
+  if (cadence === 'off') return 'Off. The price is only checked when you ask.'
+  const checked = `Checked ${cadenceText(cadence).toLowerCase()}.`
+  if (mark.kind === 'drop_pct' && mark.value !== null) {
+    return `${checked} Tells you when it drops by ${Number(mark.value.toFixed(2))}%.`
+  }
+  if (mark.kind === 'at_or_under' && mark.value !== null) {
+    return `${checked} Tells you when it is ${money(mark.value)} or less.`
+  }
+  return `${checked} Won’t tell you anything.`
+}
+
+/** One line naming an item that looks like the one being added: "Ultralight
+ *  tent · Trailhead Outfitters · $389 · cooling off, 12 days left". */
+export function similarLine(wish: Wish, money: Money): string {
+  const { cooling } = wish
+  const wait =
+    cooling.until === null
+      ? 'no cool-off'
+      : cooling.days_left > 0
+        ? `cooling off, ${days(cooling.days_left)} left`
+        : coolingText(cooling).toLowerCase()
+  return [wish.name, wish.vendor, money(wish.price), wait].filter(Boolean).join(' · ')
+}
+
+type DayMonth = (iso: string) => string
+
+/** The local day a reading was taken: a hand price's own day, or the day
+ *  of the moment the page was read. */
+export function seenDay(point: Pick<PriceSeen, 'seen_on' | 'seen_at'>): string {
+  return point.seen_on ?? toISODate(new Date(point.seen_at))
+}
+
+/** Under "Price now": "Checked Dec 2 · the same since you added it", "Seen
+ *  Dec 2 in store · was $129", or that it has not been checked. */
+export function priceSeenLine(seen: PriceSeen | null, money: Money, dayMonth: DayMonth): string {
+  if (!seen) return 'Not checked yet: this is the price you entered.'
+  const day = dayMonth(seenDay(seen))
+  const when =
+    seen.source === 'hand' ? `Seen ${day}${seen.note ? ` ${seen.note}` : ''}` : `Checked ${day}`
+  const trend = trendText(seen, money)
+  if (trend) return `${when} · ${trend}`
+  return seen.readings > 1 ? `${when} · the same since you added it` : when
+}
+
+/** The wait, in a line: "Added Oct 31 · 30-day cool-off ended Nov 30 · 5
+ *  days past it". */
+export function waitLine(
+  wish: Pick<Wish, 'added_on' | 'cooling' | 'cooling_days'>,
+  dayMonth: DayMonth
+): string {
+  const added = `Added ${dayMonth(wish.added_on)}`
+  const { cooling } = wish
+  if (cooling.until === null) return `${added} · no cool-off`
+  const length = wish.cooling_days ? `${wish.cooling_days}-day cool-off` : 'Cool-off'
+  if (cooling.days_left > 0) {
+    return `${added} · ${length} ends ${dayMonth(cooling.until)} · ${days(cooling.days_left)} left`
+  }
+  const past = cooling.days_past ? `${days(cooling.days_past)} past it` : 'it ended today'
+  return `${added} · ${length} ended ${dayMonth(cooling.until)} · ${past}`
+}
+
+/** Under the wait: what buying it now would count as. */
+export function waitHelp(cooling: WishCooling, dayMonth: DayMonth): string {
+  if (cooling.until === null) return 'With no cool-off, buying it counts as waited out.'
+  if (cooling.days_left > 0) {
+    return `Bought before ${dayMonth(cooling.until)}, it counts as bought early. Nothing more.`
+  }
+  return 'Bought from here, it counts as waited out.'
+}
+
+export interface OutcomeText {
+  title: string
+  body: string
+  waited: boolean
+}
+
+/** What marking it bought would read (the served preview): "Waited out, 5
+ *  days past the cool-off" / "Bought 8 days before the cool-off ended". */
+export function boughtOutcome(
+  preview: { ending: WishEnding; figures: WishlistFigures; in_window: boolean },
+  dayMonth: DayMonth
+): OutcomeText {
+  const { ending, figures, in_window: inWindow } = preview
+  const vs = ending.vs_cooling
+  const title =
+    vs === null
+      ? 'Bought, with no cool-off'
+      : vs > 0
+        ? `Waited out, ${days(vs)} past the cool-off`
+        : vs === 0
+          ? 'Waited out, on the cool-off’s last day'
+          : `Bought ${days(-vs)} before the cool-off ended`
+  const after =
+    ending.days === null
+      ? ''
+      : ending.days === 0
+        ? ', the day you added it'
+        : `, ${days(ending.days)} after you added it`
+  const tally = inWindow
+    ? ` ${ending.waited_out ? 'That makes' : 'It makes'} ${figures.bought_after_cooling} of ${figures.bought_count} ${windowWords(figures.range)} bought only after the cool-off.`
+    : ''
+  const lead = ending.waited_out
+    ? `Bought ${ending.on ? dayMonth(ending.on) : ''}${after}.`
+    : 'Counted as it happened, nothing more.'
+  return { title, body: `${lead}${tally}`, waited: ending.waited_out }
+}
+
+/** What letting it go would read: "$119 not spent" / "That brings this year
+ *  to $931 not spent, across 5 things you let go." */
+export function letGoOutcome(
+  price: number,
+  preview: { figures: WishlistFigures; in_window: boolean },
+  money: Money
+): { title: string; body: string } {
+  const f = preview.figures
+  const window = preview.in_window ? windowWords(f.range) : 'everything'
+  return {
+    title: `${money(price)} not spent`,
+    body: `That brings ${window} to ${money(f.not_spent_total)} not spent, across ${things(f.let_go_count)} you let go.`,
+  }
+}
+
+/** Beside a tag: "2 wanted · 3 bought", "1 wanted · 1 let go". */
+export function tagCounts(tag: { wanted: number; bought: number; let_go: number }): string {
+  return [
+    `${tag.wanted} wanted`,
+    tag.bought ? `${tag.bought} bought` : null,
+    tag.let_go ? `${tag.let_go} let go` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+
+/** Under a bought dialog's title: "Trailhead Outfitters · added Oct 31 ·
+ *  cool-off ended Nov 30". */
+export function boughtSubtitle(
+  wish: Pick<Wish, 'vendor' | 'added_on' | 'cooling'>,
+  dayMonth: DayMonth
+): string {
+  const { cooling } = wish
+  const wait =
+    cooling.until === null
+      ? 'no cool-off'
+      : cooling.days_left > 0
+        ? `cool-off ends ${dayMonth(cooling.until)}`
+        : `cool-off ended ${dayMonth(cooling.until)}`
+  return [wish.vendor, `added ${dayMonth(wish.added_on)}`, wait].filter(Boolean).join(' · ')
+}
+
+/** Under a let-go dialog's title: "Trailhead Outfitters · $119 · on the list
+ *  35 days". `onList` is served (`ending.days` of the preview). */
+export function letGoSubtitle(
+  wish: Pick<Wish, 'vendor' | 'price'>,
+  onList: number | null,
+  money: Money
+): string {
+  const since =
+    onList === null ? null : onList === 0 ? 'added today' : `on the list ${days(onList)}`
+  return [wish.vendor, money(wish.price), since].filter(Boolean).join(' · ')
+}
+
+/** A link as the item's header shows it: "trailhead.example/poles-carbon",
+ *  no scheme, no "www.", at most 48 characters. */
+export function linkText(url: string): string {
+  let shown: string
+  try {
+    const u = new URL(url)
+    shown = `${u.host.replace(/^www\./, '')}${u.pathname}`.replace(/\/$/, '')
+  } catch {
+    shown = url
+  }
+  return shown.length > 48 ? `${shown.slice(0, 47)}…` : shown
 }

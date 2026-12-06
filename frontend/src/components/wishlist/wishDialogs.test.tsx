@@ -1,0 +1,391 @@
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { EndingPreview, Wish, Wishlist } from '../../api/wishlist'
+import { makeWish, makeWishlistFigures } from '../../test-utils/factories'
+import { today, yesterday } from '../../utils/dates'
+
+/** The item's dialog and the three it hands over to: what each sends and
+ *  says. The words themselves are pinned in wishDialogCopy.test.ts. */
+
+const api = vi.hoisted(() => ({
+  preview: { data: undefined as unknown, error: null as unknown },
+  previewArgs: [] as unknown[][],
+  markBought: vi.fn(),
+  letGo: vi.fn(),
+  update: vi.fn(),
+  setPriority: vi.fn(),
+  del: vi.fn(),
+  notice: vi.fn(),
+  check: vi.fn(),
+  addPrice: vi.fn(),
+  createTag: vi.fn(),
+  renameTag: vi.fn(),
+  mergeTag: vi.fn(),
+  deleteTag: vi.fn(),
+}))
+const notify = vi.hoisted(() => vi.fn())
+const confirm = vi.hoisted(() => vi.fn())
+
+const m = (fn: unknown) => ({ mutate: fn, mutateAsync: fn, isPending: false, variables: undefined })
+vi.mock('../../api/wishlist', () => ({
+  useEndingPreview: (...args: unknown[]) => {
+    api.previewArgs.push(args)
+    return api.preview
+  },
+  useMarkBought: () => m(api.markBought),
+  useLetGo: () => m(api.letGo),
+  useUpdateWish: () => m(api.update),
+  useSetPriority: () => m(api.setPriority),
+  useDeleteWish: () => m(api.del),
+  useNoticeWish: () => m(api.notice),
+  useCheckWishPrice: () => m(api.check),
+  useAddWishPrice: () => m(api.addPrice),
+  useWishReadings: () => ({ data: [] }),
+  useWishPicture: () => ({ data: undefined }),
+  useCreateWishTag: () => m(api.createTag),
+  useRenameWishTag: () => m(api.renameTag),
+  useMergeWishTag: () => m(api.mergeTag),
+  useDeleteWishTag: () => m(api.deleteTag),
+}))
+vi.mock('../../api/categories', () => ({
+  useCategories: () => ({
+    data: [{ id: 'c-hobbies', name: 'Hobbies', category_group_id: 'g-fun', is_assignable: true }],
+  }),
+  useCategoryGroups: () => ({ data: [{ id: 'g-fun', name: 'Fun' }] }),
+}))
+vi.mock('../../hooks/useFormatters', () => ({
+  useFormatters: () => ({
+    formatMoney: (n: number) => `$${n.toFixed(0)}`,
+    formatDayMonth: (d: string) => d.slice(5),
+    formatDate: (d: string) => d,
+  }),
+}))
+vi.mock('../../hooks/useMediaQuery', () => ({
+  useIsMobile: () => false,
+  useIsTouch: () => false,
+  useMediaQuery: () => false,
+}))
+vi.mock('../../utils/toastUndo', () => ({ useUndoToast: () => notify }))
+vi.mock('../../stores/confirmStore', () => ({ confirmAsync: confirm }))
+
+import { BoughtDialog } from './BoughtDialog'
+import { ItemDetail } from './ItemDetail'
+import { LetGoDialog } from './LetGoDialog'
+import { TagsDialog } from './TagsDialog'
+
+const MEMBERS = [
+  {
+    user_id: 'u-jane',
+    email: 'jane.doe@example.com',
+    display_name: 'Jane',
+    role: 'owner' as const,
+  },
+  {
+    user_id: 'u-sam',
+    email: 'sam.rivera@example.com',
+    display_name: 'Sam',
+    role: 'member' as const,
+  },
+]
+
+const poles = makeWish({
+  id: 'poles',
+  owner_user_id: 'u-jane',
+  added_on: '2026-10-31',
+  cooling: { until: '2026-11-30', days_left: 0, days_past: 5 },
+  notes: '- **Carbon**, not aluminium',
+  wait_reason: 'Borrowing a pair first.',
+  envelope: { category_id: 'c-hobbies', name: 'Hobbies', available: 420 },
+})
+
+function wishlist(items: Wish[] = [poles]): Wishlist {
+  return {
+    enabled: true,
+    items,
+    tags: [{ id: 't-out', name: 'Outdoors', wanted: 2, bought: 3, let_go: 0 }],
+    figures: makeWishlistFigures(),
+    settings: { cooling_days: 30 },
+    limits: {
+      max_cooling_days: 365,
+      max_name: 200,
+      max_vendor: 120,
+      max_url: 2000,
+      max_notes: 10000,
+      max_wait_reason: 500,
+      max_let_go_reason: 500,
+      max_tag: 40,
+      max_price_note: 120,
+    },
+  }
+}
+
+const preview = (over: Partial<EndingPreview> = {}): EndingPreview => ({
+  ending: { on: today(), days: 35, vs_cooling: 5, waited_out: true },
+  figures: makeWishlistFigures({
+    bought_after_cooling: 8,
+    bought_count: 9,
+    not_spent_total: 931,
+    let_go_count: 5,
+  }),
+  in_window: true,
+  ...over,
+})
+
+beforeEach(() => {
+  window.history.replaceState(null, '', '/')
+  for (const f of Object.values(api))
+    if (typeof f === 'function') (f as ReturnType<typeof vi.fn>).mockReset()
+  api.preview = { data: preview(), error: null }
+  api.previewArgs = []
+  notify.mockReset()
+  confirm.mockReset()
+})
+
+describe('I bought it', () => {
+  it('asks the server what each day would count as', () => {
+    render(<BoughtDialog budgetId="b1" wish={poles} onClose={vi.fn()} onDone={vi.fn()} />)
+    expect(api.previewArgs.at(-1)).toEqual(['b1', 'poles', 'bought', today()])
+    expect(screen.getByText('Waited out, 5 days past the cool-off')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Yesterday' }))
+    expect(api.previewArgs.at(-1)).toEqual(['b1', 'poles', 'bought', yesterday()])
+  })
+
+  it('shows the server’s refusal of a day, not an outcome', () => {
+    api.preview = {
+      data: undefined,
+      error: {
+        response: { data: { detail: 'It was added on Oct 31; it was not bought before.' } },
+      },
+    }
+    render(<BoughtDialog budgetId="b1" wish={poles} onClose={vi.fn()} onDone={vi.fn()} />)
+    expect(
+      screen.getByText('It was added on Oct 31; it was not bought before.')
+    ).toBeInTheDocument()
+  })
+
+  it('records the day and what was paid, prefilled with the latest price', () => {
+    const onDone = vi.fn()
+    api.markBought.mockImplementation((_v, { onSuccess }) => onSuccess())
+    render(<BoughtDialog budgetId="b1" wish={poles} onClose={vi.fn()} onDone={onDone} />)
+    expect(screen.getByLabelText('Paid · optional')).toHaveValue('119.00')
+    fireEvent.change(screen.getByLabelText('Paid · optional'), { target: { value: '109' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Mark as bought' }))
+    expect(api.markBought.mock.calls[0][0]).toEqual({ id: 'poles', on: today(), paid: 109 })
+    expect(notify).toHaveBeenCalledWith('Marked Trekking poles bought', 'latest')
+    expect(onDone).toHaveBeenCalled()
+  })
+
+  it('an empty Paid is "not said", never zero; an unreadable one is refused', () => {
+    render(<BoughtDialog budgetId="b1" wish={poles} onClose={vi.fn()} onDone={vi.fn()} />)
+    fireEvent.change(screen.getByLabelText('Paid · optional'), { target: { value: 'abc' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Mark as bought' }))
+    expect(api.markBought).not.toHaveBeenCalled()
+    expect(screen.getByText('Enter what you paid, like 119.00')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Paid · optional'), { target: { value: '' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Mark as bought' }))
+    expect(api.markBought.mock.calls[0][0]).toMatchObject({ paid: null })
+  })
+})
+
+describe('Let it go', () => {
+  it('says what is not spent, and keeps the reason with it', () => {
+    api.preview = {
+      data: preview({ ending: { on: today(), days: 35, vs_cooling: 5, waited_out: true } }),
+      error: null,
+    }
+    api.letGo.mockImplementation((_v, { onSuccess }) => onSuccess())
+    const onDone = vi.fn()
+    render(
+      <LetGoDialog
+        budgetId="b1"
+        wish={poles}
+        limits={wishlist().limits}
+        onClose={vi.fn()}
+        onDone={onDone}
+      />
+    )
+    expect(
+      screen.getByText('Trailhead Outfitters · $119 · on the list 35 days')
+    ).toBeInTheDocument()
+    expect(screen.getByText('$119 not spent')).toBeInTheDocument()
+    expect(
+      screen.getByText('That brings this year to $931 not spent, across 5 things you let go.')
+    ).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('What changed your mind? · optional'), {
+      target: { value: ' Sam’s pair is fine. ' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Let it go' }))
+    expect(api.letGo.mock.calls[0][0]).toEqual({ id: 'poles', reason: 'Sam’s pair is fine.' })
+    expect(onDone).toHaveBeenCalled()
+  })
+})
+
+describe('the item, opened', () => {
+  function openItem(wish: Wish = poles, handlers: Partial<Record<string, () => void>> = {}) {
+    return render(
+      <ItemDetail
+        budgetId="b1"
+        wish={wish}
+        wishlist={wishlist([wish])}
+        members={MEMBERS}
+        onClose={handlers.onClose ?? vi.fn()}
+        onEdit={handlers.onEdit ?? vi.fn()}
+        onBought={handlers.onBought ?? vi.fn()}
+        onLetGo={handlers.onLetGo ?? vi.fn()}
+        onPutBack={handlers.onPutBack ?? vi.fn()}
+      />
+    )
+  }
+
+  it('marks it noticed when it opens', () => {
+    openItem()
+    expect(api.notice).toHaveBeenCalledWith('poles')
+  })
+
+  it('shows where it is from, the wait, the envelope and its notes', () => {
+    openItem()
+    expect(screen.getByRole('dialog', { name: 'Trekking poles' })).toBeInTheDocument()
+    expect(
+      screen.getByText('Added 10-31 · 30-day cool-off ended 11-30 · 5 days past it')
+    ).toBeInTheDocument()
+    expect(screen.getByText('Bought from here, it counts as waited out.')).toBeInTheDocument()
+    expect(screen.getByText('Borrowing a pair first.')).toBeInTheDocument()
+    expect(screen.getByText('Carbon').tagName).toBe('STRONG')
+  })
+
+  it('an edit beside it is saved at once, with an undo', () => {
+    api.update.mockImplementation((_v, { onSuccess }) => onSuccess())
+    openItem()
+    fireEvent.click(screen.getByRole('radio', { name: 'Weekly' }))
+    expect(api.update.mock.calls[0][0]).toEqual({ id: 'poles', check_cadence: 'weekly' })
+    expect(notify).toHaveBeenCalledWith('Checked weekly from now', 'latest')
+  })
+
+  it('choosing a mark saves it with a value to start from', () => {
+    openItem()
+    fireEvent.click(screen.getByRole('radio', { name: 'Drops by a percent or more' }))
+    expect(api.update.mock.calls[0][0]).toEqual({
+      id: 'poles',
+      mark_kind: 'drop_pct',
+      mark_value: 10,
+    })
+  })
+
+  it('notes are edited in place and saved on Done', () => {
+    openItem()
+    const notes = screen.getByRole('heading', { name: 'Notes' }).closest('section')!
+    fireEvent.click(within(notes).getByRole('button', { name: 'Edit' }))
+    fireEvent.change(within(notes).getByRole('textbox'), { target: { value: 'Flick locks' } })
+    fireEvent.click(within(notes).getByRole('button', { name: 'Done' }))
+    expect(api.update.mock.calls[0][0]).toEqual({ id: 'poles', notes: 'Flick locks' })
+  })
+
+  it('taking the priority says which one it took over from', () => {
+    const desk = makeWish({ id: 'desk', name: 'Standing desk frame' })
+    api.setPriority.mockImplementation((_v, { onSuccess }) =>
+      onSuccess({ item: { ...poles, is_priority: true }, replaced: desk })
+    )
+    const { rerender } = openItem()
+    fireEvent.click(screen.getByRole('button', { name: 'Make it Jane’s priority' }))
+    expect(api.setPriority.mock.calls[0][0]).toEqual({ id: 'poles', on: true })
+    const now = { ...poles, is_priority: true }
+    rerender(
+      <ItemDetail
+        budgetId="b1"
+        wish={now}
+        wishlist={wishlist([now])}
+        members={MEMBERS}
+        onClose={vi.fn()}
+        onEdit={vi.fn()}
+        onBought={vi.fn()}
+        onLetGo={vi.fn()}
+        onPutBack={vi.fn()}
+      />
+    )
+    expect(screen.getByRole('button', { name: 'Jane’s priority' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    )
+    expect(
+      screen.getByText(
+        'Took over from Standing desk frame. Jane, Sam and the household each have one.'
+      )
+    ).toBeInTheDocument()
+  })
+
+  it('delete asks first, then has an undo', async () => {
+    confirm.mockResolvedValue(true)
+    api.del.mockImplementation((_id, { onSuccess }) => onSuccess())
+    const onClose = vi.fn()
+    openItem(poles, { onClose })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    })
+    expect(confirm).toHaveBeenCalled()
+    expect(api.del).toHaveBeenCalledWith('poles', expect.anything())
+    expect(notify).toHaveBeenCalledWith('Deleted Trekking poles', 'latest')
+    expect(onClose).toHaveBeenCalled()
+  })
+
+  it('a bought item offers Put it back instead of the ways to end it', () => {
+    const onPutBack = vi.fn()
+    openItem(makeWish({ ...poles, status: 'bought', bought_on: '2026-12-05', paid: 109 }), {
+      onPutBack,
+    })
+    expect(screen.queryByRole('button', { name: 'I bought it' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Put it back' }))
+    expect(onPutBack).toHaveBeenCalled()
+  })
+})
+
+describe('Wishlist tags', () => {
+  const tags = [
+    { id: 't-out', name: 'Outdoors', wanted: 2, bought: 3, let_go: 0 },
+    { id: 't-camp', name: 'Camping trip', wanted: 1, bought: 0, let_go: 0 },
+  ]
+
+  function openTags() {
+    return render(<TagsDialog budgetId="b1" tags={tags} maxTag={40} onClose={vi.fn()} />)
+  }
+
+  it('lists each tag with what carries it', () => {
+    openTags()
+    expect(screen.getByText('2 wanted · 3 bought')).toBeInTheDocument()
+    expect(screen.getByText('1 wanted')).toBeInTheDocument()
+  })
+
+  it('renames, merges and deletes, each with an undo', () => {
+    api.renameTag.mockImplementation((_v, { onSuccess }) => onSuccess())
+    api.mergeTag.mockImplementation((_v, { onSuccess }) => onSuccess())
+    api.deleteTag.mockImplementation((_v, { onSuccess }) => onSuccess())
+    openTags()
+    const camping = screen.getByText('Camping trip').closest('li')!
+
+    fireEvent.click(within(camping).getByRole('button', { name: 'Rename' }))
+    fireEvent.change(within(camping).getByRole('textbox'), { target: { value: 'Camping' } })
+    fireEvent.click(within(camping).getByRole('button', { name: 'Rename' }))
+    expect(api.renameTag.mock.calls[0][0]).toEqual({ id: 't-camp', name: 'Camping' })
+    expect(notify).toHaveBeenLastCalledWith('Renamed Camping trip to Camping', 'latest')
+
+    fireEvent.click(within(camping).getByRole('button', { name: 'Merge' }))
+    expect(within(camping).getByLabelText('Move its items into')).toHaveValue('t-out')
+    fireEvent.click(within(camping).getAllByRole('button', { name: 'Merge' }).at(-1)!)
+    expect(api.mergeTag.mock.calls[0][0]).toEqual({ id: 't-camp', into: 't-out' })
+    expect(notify).toHaveBeenLastCalledWith('Merged Camping trip into Outdoors', 'latest')
+
+    fireEvent.click(within(camping).getByRole('button', { name: 'Delete' }))
+    expect(api.deleteTag.mock.calls[0][0]).toBe('t-camp')
+    expect(notify).toHaveBeenLastCalledWith('Deleted the tag Camping trip', 'latest')
+  })
+
+  it('adds a new tag', () => {
+    api.createTag.mockImplementation((_name, { onSuccess }) =>
+      onSuccess({ id: 't-new', name: 'Kitchen' })
+    )
+    openTags()
+    fireEvent.change(screen.getByLabelText('New tag'), { target: { value: 'Kitchen' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Add tag' }))
+    expect(api.createTag.mock.calls[0][0]).toBe('Kitchen')
+    expect(notify).toHaveBeenCalledWith('Added the tag Kitchen', 'latest')
+  })
+})
