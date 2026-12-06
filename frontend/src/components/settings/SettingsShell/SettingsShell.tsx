@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ChevronLeft, ChevronRight, Search } from 'lucide-react'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useIsMobile } from '../../../hooks/useMediaQuery'
 import {
@@ -13,6 +13,7 @@ import {
   type SettingsSectionId,
   type VisibleSection,
 } from '../../../pages/SettingsPage/settingsSections'
+import { SearchInput } from '../../ui'
 import './SettingsShell.css'
 
 /** What a page hands the shell for one section: its body, and anything that
@@ -124,21 +125,18 @@ export function SettingsShell({
     <div className={`settings-page settings-page--${mode}`}>
       <nav className="settings-nav" aria-label={navLabel}>
         {navHeader && <div className="settings-nav__pre">{navHeader}</div>}
-        <label className="settings-nav__search">
-          <Search size={13} aria-hidden="true" />
-          <input
-            id={`${page}-section-search`}
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => {
-              // Enter opens the first match: type "back", press Enter.
-              if (e.key === 'Enter' && matches[0]) navigate(sectionHref(matches[0]))
-            }}
-            placeholder="Search settings"
-            aria-label={`Search ${navLabel.toLowerCase()}`}
-          />
-        </label>
+        <SearchInput
+          id={`${page}-section-search`}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onClear={() => setQuery('')}
+          onKeyDown={(e) => {
+            // Enter opens the first match: type "back", press Enter.
+            if (e.key === 'Enter' && matches[0]) navigate(sectionHref(matches[0]))
+          }}
+          placeholder="Search settings"
+          aria-label={`Search ${navLabel.toLowerCase()}`}
+        />
 
         {groups.length === 0 && <div className="settings-nav__none">Nothing matches.</div>}
 

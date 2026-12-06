@@ -13,7 +13,6 @@ import { rulesWithContext, stripComments } from '../test-utils/cssRules'
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '..')
 
 const CASES: Array<[file: string, selector: string, prop: string]> = [
-  ['pages/PayeesPage/PayeesPage.css', '.payees-btn', 'min-height'],
   // The phone's account header: one row, and the two sheets behind it. The
   // desktop header (its fold control, its action buttons, the duplicates
   // banner) is not drawn on a phone, so it owes the floor nowhere. Its

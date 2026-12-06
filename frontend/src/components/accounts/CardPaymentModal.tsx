@@ -204,14 +204,9 @@ export function CardPaymentModal({ budgetId, accountId, onClose }: Props) {
         {presets.length > 0 && (
           <div className="card-payment__presets" role="group" aria-label="Suggested amounts">
             {presets.map((p) => (
-              <button
-                key={p.label}
-                type="button"
-                className="card-payment__preset"
-                onClick={() => setAmount(toAmountInput(p.value))}
-              >
+              <Button key={p.label} size="sm" onClick={() => setAmount(toAmountInput(p.value))}>
                 {p.label} · {formatMoney(p.value)}
-              </button>
+              </Button>
             ))}
           </div>
         )}

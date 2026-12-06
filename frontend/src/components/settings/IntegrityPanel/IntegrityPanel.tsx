@@ -6,6 +6,7 @@ import { useRepairOrphanedCategories } from '../../../api/categories'
 import { useAppStore } from '../../../stores/appStore'
 import { useFormatters } from '../../../hooks/useFormatters'
 import { parseApiDecimal } from '../../../utils/money'
+import { Button } from '../../ui'
 import './IntegrityPanel.css'
 
 interface IntegrityCheck {
@@ -96,10 +97,10 @@ export function IntegrityPanel({ budgetId }: Props) {
           transfer pairs balance to zero, account balances and category activity see the same money,
           and no stale bank authorizations or orphaned review matches linger.
         </p>
-        <button className="integrity-panel__run-btn" onClick={runChecks} disabled={running}>
-          <ShieldCheck size={14} />
-          {running ? 'Checking…' : 'Run integrity check'}
-        </button>
+        <Button variant="primary" onClick={runChecks} busy={running}>
+          <ShieldCheck aria-hidden />
+          Run integrity check
+        </Button>
       </div>
 
       {error && <div className="integrity-panel__error">{error}</div>}
@@ -142,15 +143,15 @@ export function IntegrityPanel({ budgetId }: Props) {
                         ))}
                       </ul>
                       {check.name === 'orphaned_categories' && (
-                        <button
-                          type="button"
+                        <Button
+                          size="sm"
                           className="integrity-panel__fix-btn"
                           onClick={repair}
-                          disabled={repairOrphans.isPending}
+                          busy={repairOrphans.isPending}
                         >
-                          <Wrench size={13} />
-                          {repairOrphans.isPending ? 'Tidying…' : 'Tidy these up'}
-                        </button>
+                          <Wrench aria-hidden />
+                          Tidy these up
+                        </Button>
                       )}
                     </>
                   )}

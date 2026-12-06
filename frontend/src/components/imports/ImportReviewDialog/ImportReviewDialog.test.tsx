@@ -241,14 +241,14 @@ describe('the report', () => {
     open(null)
     // Straight to what can still be changed — the case that fixes a budget
     // imported before any of this existed.
-    expect(screen.queryByRole('button', { name: /What arrived/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: /What arrived/ })).not.toBeInTheDocument()
     expect(screen.getByText('Amazon Prime')).toBeInTheDocument()
   })
 })
 
 describe('the tag step', () => {
   async function goToTags(user: ReturnType<typeof userEvent.setup>) {
-    await user.click(screen.getByRole('button', { name: /Categories & tags/ }))
+    await user.click(screen.getByRole('tab', { name: /Categories & tags/ }))
   }
 
   it('opens on the categories the import tagged, and says why', async () => {
@@ -321,7 +321,7 @@ describe('the tag step', () => {
     open()
     await goToTags(user)
     await user.click(screen.getByRole('checkbox', { name: /Subscription/ }))
-    await user.click(screen.getByRole('button', { name: /Accounts/ }))
+    await user.click(screen.getByRole('tab', { name: /Accounts/ }))
     await user.click(screen.getByRole('button', { name: /Save and close/ }))
 
     await waitFor(() => expect(bulkSet).toHaveBeenCalledTimes(1))
@@ -336,7 +336,7 @@ describe('the tag step', () => {
   it('marks the review seen even when nothing was changed', async () => {
     const user = userEvent.setup()
     open()
-    await user.click(screen.getByRole('button', { name: /Accounts/ }))
+    await user.click(screen.getByRole('tab', { name: /Accounts/ }))
     await user.click(screen.getByRole('button', { name: /^Done$/ }))
 
     await waitFor(() => expect(markReviewed).toHaveBeenCalled())
@@ -348,7 +348,7 @@ describe('the tag step', () => {
     open()
     await goToTags(user)
     await user.click(screen.getByRole('button', { name: 'Remove Long-term expense' }))
-    await user.click(screen.getByRole('button', { name: /Accounts/ }))
+    await user.click(screen.getByRole('tab', { name: /Accounts/ }))
     await user.click(screen.getByRole('button', { name: /Save and close/ }))
 
     await waitFor(() =>
@@ -370,7 +370,7 @@ describe('the accounts step', () => {
     // The one decision the import made that nothing else offers to undo.
     const user = userEvent.setup()
     open({ accounts_closed: 1 })
-    await user.click(screen.getByRole('button', { name: /Accounts/ }))
+    await user.click(screen.getByRole('tab', { name: /Accounts/ }))
 
     await user.click(screen.getByRole('button', { name: 'Reopen Old Savings' }))
     expect(updateAccount).toHaveBeenCalledWith({ id: 'a1', is_closed: false })
@@ -381,7 +381,7 @@ describe('the accounts step', () => {
 
 describe('adding a tag the hints never thought of', () => {
   async function allRows(user: ReturnType<typeof userEvent.setup>) {
-    await user.click(screen.getByRole('button', { name: /Categories & tags/ }))
+    await user.click(screen.getByRole('tab', { name: /Categories & tags/ }))
     await user.click(screen.getByRole('button', { name: /^All/ }))
   }
 
@@ -405,7 +405,7 @@ describe('adding a tag the hints never thought of', () => {
     await user.click(within(row('Odds and Ends')).getByRole('button', { name: '+ Tag' }))
     await user.click(screen.getByText('Essential'))
 
-    await user.click(screen.getByRole('button', { name: /Accounts/ }))
+    await user.click(screen.getByRole('tab', { name: /Accounts/ }))
     await user.click(screen.getByRole('button', { name: /Save and close/ }))
     await waitFor(() =>
       expect(bulkSet).toHaveBeenCalledWith([{ category_id: 'odds', tag_ids: ['t-ess'] }])
@@ -422,7 +422,7 @@ describe('adding a tag the hints never thought of', () => {
     await user.click(screen.getByText('Essential'))
     await user.click(screen.getByText('Subscription'))
 
-    await user.click(screen.getByRole('button', { name: /Accounts/ }))
+    await user.click(screen.getByRole('tab', { name: /Accounts/ }))
     await user.click(screen.getByRole('button', { name: /Save and close/ }))
     await waitFor(() =>
       expect(bulkSet).toHaveBeenCalledWith([{ category_id: 'odds', tag_ids: ['t-ess', 't-sub'] }])
@@ -434,7 +434,7 @@ describe('adding a tag the hints never thought of', () => {
     // the row left the Suggested list before it could be added.
     const user = userEvent.setup()
     open({ categories_tagged: 0, tagged_categories: [] })
-    await user.click(screen.getByRole('button', { name: /Categories/ }))
+    await user.click(screen.getByRole('tab', { name: /Categories/ }))
 
     const offer = within(row('Rent')).getByRole('checkbox', { name: /Essential/ })
     await user.click(offer)
@@ -448,7 +448,7 @@ describe('adding a tag the hints never thought of', () => {
     await user.click(screen.getByText('Subscription'))
     await user.click(within(row('Rent')).getByRole('checkbox', { name: /Essential/ }))
 
-    await user.click(screen.getByRole('button', { name: /Accounts/ }))
+    await user.click(screen.getByRole('tab', { name: /Accounts/ }))
     await user.click(screen.getByRole('button', { name: /Save and close/ }))
     await waitFor(() =>
       expect(bulkSet).toHaveBeenCalledWith([{ category_id: 'rent', tag_ids: ['t-sub'] }])
@@ -548,7 +548,7 @@ describe('the upcoming step', () => {
         />
       </MemoryRouter>
     )
-    await user.click(screen.getByRole('button', { name: /upcoming/i }))
+    await user.click(screen.getByRole('tab', { name: /upcoming/i }))
     expect(screen.getByText(/each posts itself on its date/i)).toBeInTheDocument()
   })
 
@@ -563,7 +563,7 @@ describe('the upcoming step', () => {
         />
       </MemoryRouter>
     )
-    await user.click(screen.getByRole('button', { name: /upcoming/i }))
+    await user.click(screen.getByRole('tab', { name: /upcoming/i }))
     const select = screen.getByRole('combobox', {
       name: /how often oakwood property mgmt repeats/i,
     })
@@ -590,7 +590,7 @@ describe('the upcoming step', () => {
         />
       </MemoryRouter>
     )
-    await user.click(screen.getByRole('button', { name: /upcoming/i }))
+    await user.click(screen.getByRole('tab', { name: /upcoming/i }))
     const select = screen.getByRole('combobox', {
       name: /how often oakwood property mgmt repeats/i,
     })
@@ -630,7 +630,7 @@ describe('the terms step', () => {
     // opened, and Back landed on the liabilities list instead of the review.
     const user = userEvent.setup()
     openWithLoans([card, auto])
-    await user.click(screen.getByRole('button', { name: /Terms$/ }))
+    await user.click(screen.getByRole('tab', { name: /Terms$/ }))
 
     await user.click(screen.getByRole('button', { name: 'Add the terms for Harborstone Auto' }))
     expect(
@@ -650,7 +650,7 @@ describe('the terms step', () => {
   it('calls a card a card, and keeps the loan-interest explanation for loans', async () => {
     const user = userEvent.setup()
     openWithLoans([card])
-    await user.click(screen.getByRole('button', { name: /Terms$/ }))
+    await user.click(screen.getByRole('tab', { name: /Terms$/ }))
 
     expect(screen.getByText('Cards with no terms yet')).toBeInTheDocument()
     expect(screen.getByText(/what it costs to carry/)).toBeInTheDocument()
@@ -660,7 +660,7 @@ describe('the terms step', () => {
   it('a loan alone keeps the loan wording', async () => {
     const user = userEvent.setup()
     openWithLoans([auto])
-    await user.click(screen.getByRole('button', { name: /Terms$/ }))
+    await user.click(screen.getByRole('tab', { name: /Terms$/ }))
 
     expect(screen.getByText('Loans with no terms yet')).toBeInTheDocument()
     expect(screen.getByText(/payoff date, and what closes the gap/)).toBeInTheDocument()
@@ -669,7 +669,7 @@ describe('the terms step', () => {
   it('keeps the step once its last account has terms, rather than vanishing', async () => {
     const user = userEvent.setup()
     const { rerender } = openWithLoans([card])
-    await user.click(screen.getByRole('button', { name: /Terms$/ }))
+    await user.click(screen.getByRole('tab', { name: /Terms$/ }))
 
     // What saving does: the summary refetches without the row.
     rerender(

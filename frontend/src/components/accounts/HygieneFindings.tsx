@@ -323,7 +323,12 @@ function FindingItems({
           <li key={`${item.label}-${i}`} className="hygiene__row">
             <span className="hygiene__row-main">
               {to ? (
-                <button type="button" className="hygiene__row-label" onClick={() => onGo(to)}>
+                <button
+                  type="button"
+                  className="hygiene__row-label"
+                  data-raw-control="row"
+                  onClick={() => onGo(to)}
+                >
                   {item.label}
                 </button>
               ) : (

@@ -14,6 +14,7 @@ import {
   useAttachmentUrl,
   type Attachment,
 } from '../../api/attachments'
+import { Button } from '../ui'
 import { AttachmentLightbox } from './Lightbox'
 import './AttachmentPanel.css'
 
@@ -136,14 +137,13 @@ export function AttachmentPanel({ transactionId }: Props) {
         />
       </div>
 
-      <button
-        type="button"
+      <Button
         className="attachment-panel__camera-btn"
         onClick={() => cameraInputRef.current?.click()}
       >
-        <Camera size={15} />
+        <Camera aria-hidden />
         Take photo
-      </button>
+      </Button>
       <input
         ref={cameraInputRef}
         type="file"

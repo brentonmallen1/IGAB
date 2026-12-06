@@ -2,36 +2,14 @@
    panel is --surface-overlay and every block inside it is a sunken well, so
    the sections separate visibly instead of merging into one flat field. */
 
+/* Five steps outgrow a phone: the row scrolls sideways rather than
+   widening the dialog. */
 .import-review__rail {
-  display: flex;
-  gap: var(--spacing-xs);
-  padding-bottom: var(--spacing-sm);
-  border-bottom: 1px solid var(--edge);
+  max-width: 100%;
+  overflow-x: auto;
 }
 
-.import-review__step {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-xs);
-  padding: 4px var(--spacing-sm);
-  border: none;
-  border-radius: var(--border-radius);
-  background: none;
-  font-size: var(--font-size-xs);
-  color: var(--text-muted);
-  cursor: pointer;
-}
-
-.import-review__step:hover {
-  color: var(--text-primary);
-}
-
-.import-review__step--on {
-  background: var(--surface-sunken);
-  color: var(--text-primary);
-  font-weight: var(--font-weight-semibold);
-}
-
+/* The step's number, ringed in the tab's own colour. */
 .import-review__step-n {
   display: inline-flex;
   align-items: center;
@@ -39,13 +17,8 @@
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  border: 1px solid var(--edge-strong);
+  border: 1px solid currentColor;
   font-size: 10px;
-}
-
-.import-review__step--on .import-review__step-n {
-  border-color: var(--color-accent);
-  color: var(--color-accent);
 }
 
 /* ── blocks ─────────────────────────────────────────────────────────────── */
@@ -143,32 +116,13 @@
   gap: var(--spacing-xs);
 }
 
-.import-review__chip {
-  padding: 3px var(--spacing-sm);
-  border: 1px solid var(--edge-strong);
-  border-radius: 999px;
-  background: none;
-  font-size: var(--font-size-xs);
-  color: var(--text-secondary);
-  cursor: pointer;
-}
-
-.import-review__chip:hover {
-  color: var(--text-primary);
-}
-
-.import-review__chip--on {
-  border-color: var(--color-accent);
-  color: var(--color-accent);
-}
-
 .import-review__bulk {
   margin: 0;
   font-size: var(--font-size-xs);
   color: var(--text-muted);
 }
 
-.import-review__bulk .dialog__link {
+.import-review__accept-all {
   margin-left: var(--spacing-xs);
 }
 
@@ -238,43 +192,11 @@
   color: var(--text-primary);
 }
 
-.import-review__offer input {
-  margin: 0;
-}
-
 .import-review__empty {
   margin: 0;
   padding: var(--spacing-md);
   font-size: var(--font-size-sm);
   color: var(--text-muted);
-}
-
-/* ── buttons ────────────────────────────────────────────────────────────── */
-
-/* The button that opens the review, on the page (ImportReviewButton). The
-   dialog's own buttons are the shared Button. */
-.import-review__btn {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--spacing-xs);
-  padding: var(--spacing-sm) var(--spacing-md);
-  border: 1px solid var(--edge-strong);
-  border-radius: var(--border-radius);
-  background: none;
-  font-size: var(--font-size-sm);
-  font-weight: 500;
-  color: var(--text-secondary);
-  cursor: pointer;
-  min-height: var(--tap-min, 32px);
-}
-
-.import-review__btn:hover:not(:disabled) {
-  color: var(--text-primary);
-}
-
-.import-review__btn:disabled {
-  opacity: 0.6;
-  cursor: default;
 }
 
 /* ── footer ─────────────────────────────────────────────────────────────── */
@@ -291,12 +213,6 @@
   }
   .import-review__rows {
     max-height: none;
-  }
-  .import-review__rail {
-    overflow-x: auto;
-  }
-  .import-review__step {
-    white-space: nowrap;
   }
 }
 
@@ -321,25 +237,11 @@
   justify-content: flex-end;
 }
 
-.import-review__select {
-  padding: 4px var(--spacing-xs);
-  border: 1px solid var(--edge-strong);
-  border-radius: var(--border-radius);
-  background: var(--surface-raised);
-  color: var(--text-primary);
-  font-size: var(--font-size-xs);
+/* As wide as the longest frequency, not the column. */
+.import-review__frequency {
+  width: auto;
 }
 
 .import-review__day {
   width: 5.5em;
-}
-
-.import-review__link {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--color-accent);
-  font: inherit;
-  text-decoration: underline;
-  cursor: pointer;
 }

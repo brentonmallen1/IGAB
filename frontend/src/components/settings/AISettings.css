@@ -22,20 +22,18 @@
   gap: var(--spacing-xs);
 }
 
+/* JSON and prompts are read as code: a monospace face on the Textarea.
+   Its box, size and invalid border are the primitive's. */
 .ai-settings__json {
-  width: 100%;
   font-family: var(--font-mono, monospace);
-  font-size: var(--font-size-xs);
-  background: var(--input-bg);
-  border: 1px solid var(--input-border);
-  border-radius: var(--border-radius-sm);
-  color: var(--text-primary);
-  padding: var(--spacing-sm);
   resize: vertical;
 }
 
-.ai-settings__json--invalid {
-  border-color: var(--color-negative);
+/* An options box and its Save under it. */
+.ai-settings__json-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-xs);
 }
 
 .ai-settings__json-actions {
@@ -43,12 +41,6 @@
   align-items: center;
   justify-content: flex-end;
   gap: var(--spacing-sm);
-}
-
-.ai-settings__json-error {
-  font-size: var(--font-size-xs);
-  color: var(--color-negative);
-  margin-right: auto;
 }
 
 .ai-settings__timeout {

@@ -3,7 +3,7 @@ import { ChevronDown, ChevronUp, RotateCcw } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useResetSetting, useSettings, useUpdateSetting } from '../../api/settings'
 import './AISettings.css'
-import { Button } from '../ui'
+import { Button, Field, Textarea } from '../ui'
 
 // Labels and where each prompt runs — copy about the UI, so it lives with the
 // UI. Which placeholders a prompt takes is served with the setting, from the
@@ -102,7 +102,9 @@ function PromptCard({ taskKey, label, usage }: { taskKey: string; label: string;
   return (
     <div className="ai-prompt-card">
       <button
+        type="button"
         className="ai-prompt-card__header"
+        data-raw-control="row"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
       >
@@ -125,13 +127,16 @@ function PromptCard({ taskKey, label, usage }: { taskKey: string; label: string;
               placeholders.map((p) => <code key={p}>{p}</code>)
             )}
           </div>
-          <textarea
-            className="ai-settings__json ai-prompt-card__textarea"
-            value={value}
-            onChange={(e) => setDraft(e.target.value)}
-            rows={10}
-            spellCheck={false}
-          />
+          {/* The card's header already names it. */}
+          <Field label={label} hideLabel>
+            <Textarea
+              className="ai-settings__json ai-prompt-card__textarea"
+              value={value}
+              onChange={(e) => setDraft(e.target.value)}
+              rows={10}
+              spellCheck={false}
+            />
+          </Field>
           <div className="ai-settings__json-actions">
             <Button
               onClick={() => void handleRevert()}

@@ -11,7 +11,7 @@ import {
 } from '../../../api/tags'
 import { TagChip, type TagColorSlot } from '../../common/TagChip'
 import { Tooltip } from '../../common/Tooltip/Tooltip'
-import { Banner, Button } from '../../ui'
+import { ActionChip, Banner, Button, Input } from '../../ui'
 import { noticeOpensPicker, noticeText } from './tagNotices'
 import { TagMembershipDialog } from '../../tags/TagMembershipDialog'
 import { EmergencyFundPicker } from '../../emergencyFund/EmergencyFundPicker'
@@ -143,12 +143,13 @@ export function TagsPanel({ budgetId }: TagsPanelProps) {
                         </span>
                       </Tooltip>
                     ) : (
-                      <input
-                        type="text"
+                      <Input
+                        size="sm"
                         className="tags-panel__input"
                         value={editName}
                         onChange={(e) => setEditName(e.target.value)}
                         placeholder="Tag name"
+                        aria-label="Tag name"
                         autoFocus
                       />
                     )}
@@ -157,22 +158,19 @@ export function TagsPanel({ budgetId }: TagsPanelProps) {
                         <button
                           key={slot}
                           type="button"
+                          data-raw-control="option"
                           className={`tags-panel__color-btn tags-panel__color-btn--${slot} ${editColor === slot ? 'tags-panel__color-btn--selected' : ''}`}
                           onClick={() => setEditColor(slot)}
                           title={slot}
                         />
                       ))}
                     </div>
-                    <button
-                      type="button"
-                      className="tags-panel__btn tags-panel__btn--primary"
-                      onClick={saveEdit}
-                    >
+                    <Button size="sm" variant="primary" onClick={saveEdit}>
                       Save
-                    </button>
-                    <button type="button" className="tags-panel__btn" onClick={cancelEdit}>
+                    </Button>
+                    <Button size="sm" onClick={cancelEdit}>
                       Cancel
-                    </button>
+                    </Button>
                   </div>
                 </>
               ) : (
@@ -181,9 +179,7 @@ export function TagsPanel({ budgetId }: TagsPanelProps) {
                     <TagChip name={tag.name} colorSlot={tag.color_slot} />
                   </div>
                   {tag.hand_settable ? (
-                    <button
-                      type="button"
-                      className="tags-panel__counts tags-panel__counts--button"
+                    <ActionChip
                       onClick={() =>
                         tag.system_key === 'emergency_fund'
                           ? setPickingFund(true)
@@ -192,18 +188,14 @@ export function TagsPanel({ budgetId }: TagsPanelProps) {
                       aria-label={`${countLabel(tag.category_count)} tagged ${tag.name} — choose`}
                     >
                       {countLabel(tag.category_count)}
-                    </button>
+                    </ActionChip>
                   ) : (
                     <span className="tags-panel__counts">{countLabel(tag.category_count)}</span>
                   )}
                   <div className="tags-panel__actions">
-                    <button
-                      type="button"
-                      className="tags-panel__btn"
-                      onClick={() => startEdit(tag)}
-                    >
+                    <Button size="sm" onClick={() => startEdit(tag)}>
                       Edit
-                    </button>
+                    </Button>
                     {tag.system_key ? (
                       <Tooltip content="System tag — changes how money is counted (see the ⓘ beside the section title). Colour can be changed; the name cannot.">
                         <span className="tags-panel__system">
@@ -212,13 +204,13 @@ export function TagsPanel({ budgetId }: TagsPanelProps) {
                         </span>
                       </Tooltip>
                     ) : (
-                      <button
-                        type="button"
-                        className="tags-panel__btn tags-panel__btn--danger"
+                      <Button
+                        size="sm"
+                        variant="danger"
                         onClick={() => handleDelete(tag.id, tag.name)}
                       >
                         Delete
-                      </button>
+                      </Button>
                     )}
                   </div>
                 </>
@@ -244,31 +236,29 @@ export function TagsPanel({ budgetId }: TagsPanelProps) {
       )}
 
       <form className="tags-panel__add-form" onSubmit={handleAdd}>
-        <input
-          type="text"
+        <Input
+          size="sm"
           className="tags-panel__input"
           value={newName}
           onChange={(e) => setNewName(e.target.value)}
           placeholder="New tag name…"
+          aria-label="New tag name"
         />
         <div className="tags-panel__colors">
           {COLOR_SLOTS.map((slot) => (
             <button
               key={slot}
               type="button"
+              data-raw-control="option"
               className={`tags-panel__color-btn tags-panel__color-btn--${slot} ${newColor === slot ? 'tags-panel__color-btn--selected' : ''}`}
               onClick={() => setNewColor(newColor === slot ? null : slot)}
               title={slot}
             />
           ))}
         </div>
-        <button
-          type="submit"
-          className="tags-panel__btn tags-panel__btn--primary"
-          disabled={!newName.trim()}
-        >
+        <Button type="submit" size="sm" disabled={!newName.trim()}>
           Add
-        </button>
+        </Button>
       </form>
     </div>
   )

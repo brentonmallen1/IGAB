@@ -43,6 +43,7 @@ export function BudgetColorsPicker({ value, onChange }: Props) {
           <span className="budget-colors__head">
             <input
               type="radio"
+              data-raw-control="option"
               name="budget-colors"
               value={mode}
               checked={value === mode}

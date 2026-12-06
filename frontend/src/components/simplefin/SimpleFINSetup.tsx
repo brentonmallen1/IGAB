@@ -4,6 +4,7 @@ import { AlertTriangle, Check, Copy, RefreshCw } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useCurrentUser } from '../../api/auth'
 import { useSetupSimpleFIN, useSimpleFINConfig } from '../../api/simplefin'
+import { Button, Field, IconButton, Input } from '../ui'
 import './SimpleFINSetup.css'
 
 interface Props {
@@ -58,15 +59,13 @@ function ConfigProblemPanel({
               Generate a key:
               <span className="sf-blocked__cmdrow">
                 <code className="sf-blocked__cmd">{command}</code>
-                <button
-                  type="button"
-                  className="sf-blocked__copy"
+                <IconButton
+                  variant="secondary"
+                  size="sm"
                   onClick={copyCommand}
-                  title="Copy command"
-                  aria-label="Copy command"
-                >
-                  {copied ? <Check size={13} /> : <Copy size={13} />}
-                </button>
+                  label="Copy command"
+                  icon={copied ? <Check /> : <Copy />}
+                />
               </span>
             </li>
             <li>
@@ -90,15 +89,10 @@ function ConfigProblemPanel({
         </p>
       )}
 
-      <button
-        type="button"
-        className="sf-blocked__recheck"
-        onClick={onRecheck}
-        disabled={rechecking}
-      >
-        <RefreshCw size={13} className={rechecking ? 'sf-blocked__spin' : undefined} />
-        {rechecking ? 'Checking…' : 'Check again'}
-      </button>
+      <Button size="sm" className="sf-blocked__recheck" onClick={onRecheck} busy={rechecking}>
+        <RefreshCw aria-hidden />
+        Check again
+      </Button>
     </div>
   )
 }
@@ -171,18 +165,20 @@ export function SimpleFINSetup({ onDone }: Props) {
         This is a one-time token — not your SimpleFIN password or any persistent API key. Tokens
         expire quickly, so paste and connect within a minute or two of generating it.
       </p>
-      <div style={{ display: 'flex', gap: '8px' }}>
-        <input
-          type="text"
-          className="sf-setup__input"
-          value={token}
-          onChange={(e) => setToken(e.target.value)}
-          placeholder="Paste setup token here…"
-          required
-        />
-        <button type="submit" className="sf-setup__btn" disabled={setup.isPending || !token.trim()}>
-          {setup.isPending ? 'Connecting…' : 'Connect'}
-        </button>
+      <div className="sf-setup__row">
+        {/* The steps above say what goes here; the label is for a screen
+            reader, which a placeholder never was. */}
+        <Field label="Setup token" hideLabel className="sf-setup__token">
+          <Input
+            value={token}
+            onChange={(e) => setToken(e.target.value)}
+            placeholder="Paste setup token here…"
+            required
+          />
+        </Field>
+        <Button type="submit" variant="primary" busy={setup.isPending} disabled={!token.trim()}>
+          Connect
+        </Button>
       </div>
       {error && (
         <div className="sf-setup__error">

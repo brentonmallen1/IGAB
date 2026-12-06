@@ -37,28 +37,6 @@
   color: var(--text-secondary);
 }
 
-.card-endings__icon-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 4px;
-  border: 1px solid var(--edge-strong);
-  border-radius: var(--border-radius-sm);
-  background: transparent;
-  color: var(--text-secondary);
-  cursor: pointer;
-}
-
-.card-endings__icon-btn:hover {
-  color: var(--text-primary);
-  background-color: var(--bg-hover);
-}
-
-.card-endings__icon-btn:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
-}
-
 .card-endings__add {
   align-self: flex-start;
 }
@@ -93,11 +71,4 @@
 .card-endings__actions {
   display: flex;
   gap: var(--spacing-sm);
-}
-
-@media (max-width: 768px) {
-  .card-endings__icon-btn {
-    min-width: var(--tap-min);
-    min-height: var(--tap-min);
-  }
 }

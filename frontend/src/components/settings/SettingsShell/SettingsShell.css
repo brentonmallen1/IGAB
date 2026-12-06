@@ -25,37 +25,6 @@
   background-color: var(--surface-chrome);
 }
 
-.settings-nav__search {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-xs);
-  padding: 0 var(--spacing-sm);
-  border: 1px solid var(--input-border);
-  border-radius: var(--border-radius-sm);
-  background-color: var(--input-bg);
-  color: var(--text-muted);
-}
-
-.settings-nav__search:focus-within {
-  border-color: var(--input-focus-ring);
-  box-shadow: var(--input-focus-shadow);
-}
-
-.settings-nav__search input {
-  flex: 1;
-  min-width: 0;
-  padding: 6px 0;
-  border: 0;
-  background: transparent;
-  color: var(--text-primary);
-  font-size: var(--font-size-sm);
-  outline: none;
-}
-
-.settings-nav__search input::placeholder {
-  color: var(--text-muted);
-}
-
 .settings-nav__none {
   font-size: var(--font-size-xs);
   color: var(--text-muted);

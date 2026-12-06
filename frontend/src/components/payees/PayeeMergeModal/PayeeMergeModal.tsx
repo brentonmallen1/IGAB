@@ -281,6 +281,7 @@ export function PayeeMergeModal({ payees, allPayees, onConfirm, onCancel, isPend
               >
                 <input
                   type="radio"
+                  data-raw-control="option"
                   name="target"
                   value={p.id}
                   checked={mode === 'member' && targetId === p.id}
@@ -299,6 +300,7 @@ export function PayeeMergeModal({ payees, allPayees, onConfirm, onCancel, isPend
           >
             <input
               type="radio"
+              data-raw-control="option"
               name="target"
               value="__external__"
               checked={mode === 'external'}
@@ -325,6 +327,7 @@ export function PayeeMergeModal({ payees, allPayees, onConfirm, onCancel, isPend
           >
             <input
               type="radio"
+              data-raw-control="option"
               name="target"
               value="__custom__"
               checked={mode === 'custom'}
@@ -333,6 +336,7 @@ export function PayeeMergeModal({ payees, allPayees, onConfirm, onCancel, isPend
             {mode === 'custom' ? (
               <input
                 ref={customInputRef}
+                data-raw-control="in-place"
                 className="pmerge-custom-input"
                 type="text"
                 value={customName}
@@ -430,16 +434,14 @@ export function PayeeMergeModal({ payees, allPayees, onConfirm, onCancel, isPend
                   aria-invalid={patternInvalid}
                 />
                 {aiAvailable && (
-                  <button
-                    type="button"
-                    className="pmerge-pattern__suggest pmerge-pattern__suggest--ai"
+                  <Button
                     onClick={() => void patternSuggestion.suggest(rawNames)}
-                    disabled={patternSuggestion.isPending}
+                    busy={patternSuggestion.isPending}
                     title="Ask the AI for patterns generalizing these names"
                   >
-                    <Sparkles size={12} aria-hidden />
-                    {patternSuggestion.isPending ? 'Asking…' : 'AI'}
-                  </button>
+                    <Sparkles aria-hidden />
+                    AI
+                  </Button>
                 )}
               </div>
             )}

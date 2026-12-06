@@ -1,5 +1,14 @@
-import { Button, Input, PageHeader } from '../../components/ui'
-import { useRef, useState, useMemo } from 'react'
+import {
+  Button,
+  Checkbox,
+  Field,
+  IconButton,
+  Input,
+  PageHeader,
+  RadioGroup,
+  Textarea,
+} from '../../components/ui'
+import { useState, useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ChevronDown, ChevronUp, GitMerge, Regex, Sparkles, Trash2 } from 'lucide-react'
 import { useAppStore } from '../../stores/appStore'
@@ -116,8 +125,6 @@ export function PayeesPage() {
     firstDescending: false,
   })
 
-  const headerCheckboxRef = useRef<HTMLInputElement>(null)
-
   const filtered = useMemo(() => {
     const term = search.toLowerCase()
     const matching = choosablePayees(payees).filter((p) => {
@@ -147,10 +154,6 @@ export function PayeesPage() {
   const selectedInFiltered = filteredIds.filter((id) => selectedPayeeIds.has(id))
   const allFilteredSelected = filtered.length > 0 && selectedInFiltered.length === filtered.length
   const someFilteredSelected = selectedInFiltered.length > 0
-
-  if (headerCheckboxRef.current) {
-    headerCheckboxRef.current.indeterminate = someFilteredSelected && !allFilteredSelected
-  }
 
   function handleSelectAllFiltered() {
     if (allFilteredSelected) {
@@ -435,39 +438,16 @@ export function PayeesPage() {
                 Names are compared with the bank's store numbers, reference codes and dates set
                 aside, so postings that differ only there read as one payee.
               </p>
-              <p id="payees-sensitivity" className="payees-wizard__group-label">
-                Sensitivity
-              </p>
-              <div
-                className="payees-wizard__options"
-                role="group"
-                aria-labelledby="payees-sensitivity"
-              >
-                <button
-                  type="button"
-                  className={`payees-wizard__option ${sensitivity === 'strict' ? 'payees-wizard__option--selected' : ''}`}
-                  aria-pressed={sensitivity === 'strict'}
-                  onClick={() => setSensitivity('strict')}
-                >
-                  <strong>Strict</strong> — Only very similar names
-                </button>
-                <button
-                  type="button"
-                  className={`payees-wizard__option ${sensitivity === 'balanced' ? 'payees-wizard__option--selected' : ''}`}
-                  aria-pressed={sensitivity === 'balanced'}
-                  onClick={() => setSensitivity('balanced')}
-                >
-                  <strong>Balanced</strong> — Recommended
-                </button>
-                <button
-                  type="button"
-                  className={`payees-wizard__option ${sensitivity === 'loose' ? 'payees-wizard__option--selected' : ''}`}
-                  aria-pressed={sensitivity === 'loose'}
-                  onClick={() => setSensitivity('loose')}
-                >
-                  <strong>Loose</strong> — More suggestions, some may be wrong
-                </button>
-              </div>
+              <RadioGroup
+                label="Sensitivity"
+                value={sensitivity}
+                onValueChange={setSensitivity}
+                options={[
+                  { value: 'strict', label: 'Strict', hint: 'Only very similar names' },
+                  { value: 'balanced', label: 'Balanced', hint: 'Recommended' },
+                  { value: 'loose', label: 'Loose', hint: 'More suggestions, some may be wrong' },
+                ]}
+              />
             </div>
           </Dialog>
         )}
@@ -518,11 +498,9 @@ export function PayeesPage() {
                       <label
                         className={`payees-wizard__option payees-wizard__option--check ${isChecked ? 'payees-wizard__option--selected' : ''}`}
                       >
-                        <input
-                          type="checkbox"
-                          className="payees-checkbox"
+                        <Checkbox
                           checked={isChecked}
-                          onChange={() => {
+                          onCheckedChange={() => {
                             setWizardError(null)
                             setWizardChecked((prev) => {
                               const next = new Set(prev)
@@ -540,20 +518,19 @@ export function PayeesPage() {
                             </span>
                           )}
                         </span>
-                        <button
-                          type="button"
-                          className={`payees-wizard__peek-btn ${isPeeking ? 'payees-wizard__peek-btn--open' : ''}`}
+                        <IconButton
+                          size="sm"
+                          className="payees-wizard__peek-btn"
                           onClick={(e) => {
                             // Inside a <label>: without preventDefault the click
                             // would also toggle the checkbox.
                             e.preventDefault()
                             setWizardPeekId(isPeeking ? null : p.id)
                           }}
-                          title={isPeeking ? 'Hide transactions' : 'Show recent transactions'}
+                          label={isPeeking ? 'Hide transactions' : 'Show recent transactions'}
                           aria-expanded={isPeeking}
-                        >
-                          {isPeeking ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-                        </button>
+                          icon={isPeeking ? <ChevronUp /> : <ChevronDown />}
+                        />
                       </label>
                       {isPeeking && budgetId && (
                         <PayeeTransactionPeek budgetId={budgetId} payeeId={p.id} />
@@ -594,12 +571,11 @@ export function PayeesPage() {
           <div className="payees-table surface">
             <div className="payees-table__head">
               <div className="payees-table__checkbox-cell">
-                <input
-                  ref={headerCheckboxRef}
-                  type="checkbox"
-                  className="payees-checkbox"
-                  checked={allFilteredSelected}
-                  onChange={handleSelectAllFiltered}
+                <Checkbox
+                  checked={
+                    allFilteredSelected ? true : someFilteredSelected ? 'indeterminate' : false
+                  }
+                  onCheckedChange={handleSelectAllFiltered}
                   aria-label="Select all visible payees"
                 />
               </div>
@@ -626,84 +602,86 @@ export function PayeesPage() {
                   className={`payees-table__row ${editingId === p.id ? 'payees-table__row--editing' : ''} ${isSelected ? 'payees-table__row--selected' : ''}`}
                 >
                   <div className="payees-table__checkbox-cell">
-                    <input
-                      type="checkbox"
-                      className="payees-checkbox"
+                    {/* The click, not onCheckedChange: a shift-click selects the
+                        run from the last payee picked, and only the click
+                        carries the key. */}
+                    <Checkbox
                       checked={isSelected}
-                      onChange={(e) =>
-                        togglePayeeSelection(
-                          p.id,
-                          (e.nativeEvent as MouseEvent).shiftKey,
-                          allOrderedIds
-                        )
-                      }
+                      onClick={(e) => togglePayeeSelection(p.id, e.shiftKey, allOrderedIds)}
                       aria-label={`Select ${p.name}`}
                     />
                   </div>
                   <span className="payees-table__name">
                     {editingId === p.id ? (
                       <div className="payees-edit-fields">
-                        <input
-                          className="payees-edit-input"
-                          value={editName}
-                          autoFocus
-                          onChange={(e) => {
-                            setEditName(e.target.value)
-                            setEditError(null)
-                          }}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') void saveEdit(p.id)
-                            if (e.key === 'Escape') setEditingId(null)
-                          }}
-                          placeholder="Payee name"
-                        />
-                        <textarea
-                          className="payees-edit-input payees-edit-input--mappings"
-                          value={editMappings}
-                          rows={2}
-                          onChange={(e) => setEditMappings(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Escape') setEditingId(null)
-                          }}
-                          placeholder={
-                            'Match samples (optional), one per line:\nNORTHWIND PAYSERV PAYROLL 250915 …'
-                          }
-                          aria-label="Match samples, one per line"
-                        />
-                        <span className="payees-edit-hint">
-                          Bank names that should match this payee, one per line
-                        </span>
-                        <div className="payees-edit-pattern-row">
-                          <input
-                            className="payees-edit-input payees-edit-input--pattern"
-                            value={editPattern}
+                        <Field label="Payee name" hideLabel>
+                          <Input
+                            size="sm"
+                            value={editName}
+                            autoFocus
                             onChange={(e) => {
-                              setEditPattern(e.target.value)
+                              setEditName(e.target.value)
                               setEditError(null)
                             }}
                             onKeyDown={(e) => {
                               if (e.key === 'Enter') void saveEdit(p.id)
                               if (e.key === 'Escape') setEditingId(null)
                             }}
-                            placeholder="Match pattern (optional regex): ^ACH DEPOSIT PAYROLL"
-                            spellCheck={false}
+                            placeholder="Payee name"
                           />
+                        </Field>
+                        <Field
+                          label="Match samples, one per line"
+                          hideLabel
+                          hint="Bank names that should match this payee, one per line"
+                        >
+                          <Textarea
+                            value={editMappings}
+                            rows={2}
+                            onChange={(e) => setEditMappings(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Escape') setEditingId(null)
+                            }}
+                            placeholder={
+                              'Match samples (optional), one per line:\nNORTHWIND PAYSERV PAYROLL 250915 …'
+                            }
+                          />
+                        </Field>
+                        <div className="payees-edit-pattern-row">
+                          <Field
+                            label="Match pattern"
+                            hideLabel
+                            hint="Incoming names matching this regex map here, case-insensitive"
+                            className="payees-edit-pattern"
+                          >
+                            <Input
+                              size="sm"
+                              className="payees-edit-input--pattern"
+                              value={editPattern}
+                              onChange={(e) => {
+                                setEditPattern(e.target.value)
+                                setEditError(null)
+                              }}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') void saveEdit(p.id)
+                                if (e.key === 'Escape') setEditingId(null)
+                              }}
+                              placeholder="Match pattern (optional regex): ^ACH DEPOSIT PAYROLL"
+                              spellCheck={false}
+                            />
+                          </Field>
                           {aiStatus.data?.available === true && (
-                            <button
-                              type="button"
-                              className="payees-btn payees-btn--sm payees-edit-ai-suggest"
+                            <Button
+                              size="sm"
                               onClick={() => void patternSuggestion.suggest(editNames)}
-                              disabled={patternSuggestion.isPending}
+                              busy={patternSuggestion.isPending}
                               title="Ask the AI for patterns generalizing this payee's names"
                             >
-                              <Sparkles size={12} aria-hidden />
-                              {patternSuggestion.isPending ? 'Asking…' : 'AI'}
-                            </button>
+                              <Sparkles aria-hidden />
+                              AI
+                            </Button>
                           )}
                         </div>
-                        <span className="payees-edit-hint">
-                          Incoming names matching this regex map here, case-insensitive
-                        </span>
                         <PatternCandidates
                           candidates={editCandidates}
                           value={editPattern.trim()}
@@ -718,19 +696,17 @@ export function PayeesPage() {
                           </span>
                         )}
                         <div className="payees-edit-btns">
-                          <button
-                            className="payees-btn payees-btn--sm payees-btn--primary"
+                          <Button
+                            size="sm"
+                            variant="primary"
                             onClick={() => void saveEdit(p.id)}
-                            disabled={updatePayee.isPending}
+                            busy={updatePayee.isPending}
                           >
-                            {updatePayee.isPending ? 'Saving…' : 'Save'}
-                          </button>
-                          <button
-                            className="payees-btn payees-btn--sm"
-                            onClick={() => setEditingId(null)}
-                          >
+                            Save
+                          </Button>
+                          <Button size="sm" onClick={() => setEditingId(null)}>
                             Cancel
-                          </button>
+                          </Button>
                         </div>
                       </div>
                     ) : (
@@ -771,21 +747,22 @@ export function PayeesPage() {
                   <span className="payees-table__actions">
                     {editingId === p.id ? null : (
                       <>
-                        <button
-                          className="payees-btn payees-btn--sm"
+                        <Button
+                          size="sm"
                           onClick={() =>
                             startEdit(p.id, p.name, p.mapping_samples, p.match_pattern)
                           }
                         >
                           Edit
-                        </button>
-                        <button
-                          className="payees-btn payees-btn--sm payees-btn--danger"
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="danger"
                           onClick={() => void deletePayees([p])}
                           disabled={bulkDeletePayees.isPending}
                         >
                           Delete
-                        </button>
+                        </Button>
                       </>
                     )}
                   </span>

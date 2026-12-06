@@ -50,7 +50,7 @@ export function AccountSettingsModal({ accountId, onClose }: Props) {
 
   const [showLinkPicker, setShowLinkPicker] = useState(false)
   // Fetched from the moment the modal opens, not when the picker does: the
-  // list is a live round trip to the SimpleFIN bridge, and a native <select>
+  // list is a live round trip to the SimpleFIN bridge, and a native select
   // whose options arrive while it is open closes itself — the picker used to
   // open empty, snap shut, and only show accounts on the second try.
   const {

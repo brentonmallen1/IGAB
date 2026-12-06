@@ -165,8 +165,8 @@ export function UsersPanel() {
             </div>
             <div className="users-panel__actions">
               {u.id !== me?.id && u.is_active && owned.length > 0 && (
-                <button
-                  className="users-panel__btn"
+                <Button
+                  size="sm"
                   onClick={() => setAccessTarget(u)}
                   disabled={!accessReady}
                   title={
@@ -177,21 +177,21 @@ export function UsersPanel() {
                         : 'Reading who is on each budget…'
                   }
                 >
-                  <Wallet size={13} />
+                  <Wallet aria-hidden />
                   Budget access
-                </button>
+                </Button>
               )}
               {/* Everyone, the bootstrap admin and yourself included: the name
                   is what the assistant calls a person and how it tells whose
                   envelopes are whose, and it is not part of any credential. */}
-              <button
-                className="users-panel__btn"
+              <Button
+                size="sm"
                 onClick={() => setRenameTarget(u)}
                 title={`Change what ${userLabel(u)} is called`}
               >
-                <Pencil size={13} />
+                <Pencil aria-hidden />
                 Rename
-              </button>
+              </Button>
               {u.is_env_admin ? (
                 <span
                   className="users-panel__env-note"
@@ -200,30 +200,31 @@ export function UsersPanel() {
                   managed by ADMIN_PASSWORD
                 </span>
               ) : (
-                <button
-                  className="users-panel__btn"
+                <Button
+                  size="sm"
                   onClick={() => setResetTarget(u)}
                   title={`Reset ${u.email}'s password`}
                 >
-                  <KeyRound size={13} />
+                  <KeyRound aria-hidden />
                   Reset password
-                </button>
+                </Button>
               )}
               {/* Offered exactly where the server will accept it. */}
               {u.can_change_admin && (
-                <button className="users-panel__btn" onClick={() => void handleToggleAdmin(u)}>
-                  {u.is_admin ? <ShieldOff size={13} /> : <ShieldCheck size={13} />}
+                <Button size="sm" onClick={() => void handleToggleAdmin(u)}>
+                  {u.is_admin ? <ShieldOff aria-hidden /> : <ShieldCheck aria-hidden />}
                   {u.is_admin ? 'Remove admin' : 'Make admin'}
-                </button>
+                </Button>
               )}
               {u.id !== me?.id && (
-                <button
-                  className={`users-panel__btn ${u.is_active ? 'users-panel__btn--danger' : ''}`}
+                <Button
+                  size="sm"
+                  variant={u.is_active ? 'danger' : 'secondary'}
                   onClick={() => void handleToggleActive(u)}
                 >
-                  <UserX size={13} />
+                  <UserX aria-hidden />
                   {u.is_active ? 'Deactivate' : 'Reactivate'}
-                </button>
+                </Button>
               )}
             </div>
           </div>

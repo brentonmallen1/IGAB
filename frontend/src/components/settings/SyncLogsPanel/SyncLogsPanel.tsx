@@ -74,6 +74,7 @@ function RunRow({ run, budgetId }: { run: SyncRun; budgetId: string }) {
       <button
         type="button"
         className="sync-run__head"
+        data-raw-control="row"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
       >

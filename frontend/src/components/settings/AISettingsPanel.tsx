@@ -14,7 +14,7 @@ import { AICoachSettings } from './AICoachSettings'
 import { AI_SETTINGS_TABS, resolveAITab, type AISettingsTab } from './aiSettingsTabs'
 import './AISettingsPanel.css'
 import { SettingsToggle } from './SettingsToggle/SettingsToggle'
-import { Button, Input } from '../ui'
+import { Button, Input, Tabs } from '../ui'
 
 /**
  * The AI section's body, in the order a person sets it up: switch it on, point it
@@ -113,19 +113,13 @@ export function AISettingsPanel() {
 
       {aiEnabled && (
         <>
-          <nav className="ai-tabs" aria-label="AI settings">
-            {AI_SETTINGS_TABS.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                className={`ai-tabs__tab ${t.id === tab ? 'ai-tabs__tab--active' : ''}`}
-                aria-current={t.id === tab ? 'page' : undefined}
-                onClick={() => setTab(t.id)}
-              >
-                {t.label}
-              </button>
-            ))}
-          </nav>
+          <Tabs
+            label="AI settings"
+            className="ai-tabs"
+            value={tab}
+            onValueChange={setTab}
+            options={AI_SETTINGS_TABS.map((t) => ({ value: t.id, label: t.label }))}
+          />
           <p className="ai-tabs__blurb">{active.blurb}</p>
 
           {/* Every tab stays mounted, the inactive ones hidden: a prompt being

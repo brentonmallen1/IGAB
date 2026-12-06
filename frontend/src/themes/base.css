@@ -645,8 +645,6 @@ textarea:focus-visible {
    2-4px apart, so a later sibling paints over the glow on one side. The
    shared SegmentedControl and Tabs carry no glow at all. */
 [class*='btn--primary'],
-.integrity-panel__run-btn,
-.sf-setup__btn,
 .update-toast__button,
 .guide-checkup__run,
 .login-card__submit,

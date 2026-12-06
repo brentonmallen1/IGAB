@@ -10,7 +10,7 @@ import {
   utcHourToLocalHour,
 } from './hourSchedule'
 import './SyncSchedule.css'
-import { Field, Select } from '../../ui'
+import { Button, Field, Select } from '../../ui'
 
 type Mode = 'off' | 'interval' | 'times'
 
@@ -136,15 +136,14 @@ export function SyncSchedule({ connection }: { connection: SimpleFINConnection }
               const utc = localHourToUtcHour(localHour, offsetMinutes)
               const on = hours.includes(utc)
               return (
-                <button
+                <Button
                   key={localHour}
-                  type="button"
-                  className={`sync-schedule__hour ${on ? 'sync-schedule__hour--on' : ''}`}
+                  size="sm"
                   aria-pressed={on}
                   onClick={() => toggleHour(localHour)}
                 >
                   {formatTime(localHour, 0)}
-                </button>
+                </Button>
               )
             })}
           </div>

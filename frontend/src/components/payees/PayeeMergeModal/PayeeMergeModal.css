@@ -152,34 +152,6 @@
   font-family: var(--font-mono);
 }
 
-.pmerge-pattern__suggest {
-  padding: 0 var(--spacing-sm);
-  font-size: var(--font-size-xs);
-  font-weight: 500;
-  color: var(--color-accent);
-  background: none;
-  border: 1px solid var(--border-color);
-  border-radius: var(--border-radius-sm);
-  cursor: pointer;
-  flex-shrink: 0;
-}
-
-.pmerge-pattern__suggest:hover {
-  background: var(--bg-secondary);
-}
-
-.pmerge-pattern__suggest--ai {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  border-color: var(--color-accent);
-}
-
-.pmerge-pattern__suggest--ai:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
 .pmerge-preview {
   --scroll-list-max: 120px;
   display: flex;

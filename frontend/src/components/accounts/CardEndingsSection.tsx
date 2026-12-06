@@ -10,7 +10,7 @@ import {
 } from '../../api/cardEndings'
 import { apiErrorMessage } from '../../api/client'
 import './CardEndingsSection.css'
-import { Button, Input } from '../ui'
+import { Button, IconButton, Input } from '../ui'
 
 const FOUR_DIGITS = /^\d{4}$/
 
@@ -59,26 +59,24 @@ export function CardEndingsSection({
               <li key={ending.id} className="card-endings__row">
                 <code className="card-endings__digits">•••• {ending.last4}</code>
                 <span className="card-endings__label">{ending.label}</span>
-                <button
-                  type="button"
-                  className="card-endings__icon-btn"
+                <IconButton
+                  variant="secondary"
+                  size="sm"
                   onClick={() => setEditing(ending.id)}
-                  aria-label={`Edit card ending ${ending.last4}`}
-                >
-                  <Pencil size={13} />
-                </button>
-                <button
-                  type="button"
-                  className="card-endings__icon-btn"
+                  label={`Edit card ending ${ending.last4}`}
+                  icon={<Pencil />}
+                />
+                <IconButton
+                  variant="remove"
+                  size="sm"
                   onClick={() =>
                     remove.mutate(ending.id, {
                       onError: (err) => toast.error(apiErrorMessage(err, 'Could not remove it')),
                     })
                   }
-                  aria-label={`Remove card ending ${ending.last4}`}
-                >
-                  <Trash2 size={13} />
-                </button>
+                  label={`Remove card ending ${ending.last4}`}
+                  icon={<Trash2 />}
+                />
               </li>
             )
           )}

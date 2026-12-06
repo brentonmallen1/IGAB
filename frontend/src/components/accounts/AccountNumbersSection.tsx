@@ -5,7 +5,7 @@ import { useSimpleFINConfig } from '../../api/simplefin'
 import { fetchAccountSecrets, type AccountSecrets } from '../../api/accounts'
 import { apiErrorMessage } from '../../api/client'
 import type { Account } from '../../types'
-import { Button, Input } from '../ui'
+import { Button, IconButton, Input } from '../ui'
 
 interface Props {
   account: Account | undefined
@@ -138,14 +138,13 @@ export function AccountNumbersSection({ account, onSave }: Props) {
               {masked(revealed?.routing_number, !!account.has_routing_number)}
             </code>
             {revealed?.routing_number && (
-              <button
-                type="button"
-                className="acct-modal__icon-btn"
+              <IconButton
+                variant="secondary"
+                size="sm"
                 onClick={() => copy(revealed.routing_number, 'Routing number')}
-                aria-label="Copy routing number"
-              >
-                <Copy size={14} />
-              </button>
+                label="Copy routing number"
+                icon={<Copy />}
+              />
             )}
           </div>
           <div className="acct-modal__numbers-row">
@@ -158,26 +157,23 @@ export function AccountNumbersSection({ account, onSave }: Props) {
               )}
             </code>
             {revealed?.account_number && (
-              <button
-                type="button"
-                className="acct-modal__icon-btn"
+              <IconButton
+                variant="secondary"
+                size="sm"
                 onClick={() => copy(revealed.account_number, 'Account number')}
-                aria-label="Copy account number"
-              >
-                <Copy size={14} />
-              </button>
+                label="Copy account number"
+                icon={<Copy />}
+              />
             )}
           </div>
           <div className="acct-modal__numbers-actions">
-            <button
-              type="button"
-              className="acct-modal__icon-btn"
+            <IconButton
+              variant="secondary"
+              size="sm"
               onClick={() => (revealed ? setRevealed(null) : reveal())}
-              aria-label={revealed ? 'Hide numbers' : 'Show numbers'}
-              title={revealed ? 'Hide' : 'Show'}
-            >
-              {revealed ? <EyeOff size={14} /> : <Eye size={14} />}
-            </button>
+              label={revealed ? 'Hide numbers' : 'Show numbers'}
+              icon={revealed ? <EyeOff /> : <Eye />}
+            />
             <Button onClick={() => setEditing(true)}>Change</Button>
           </div>
         </div>

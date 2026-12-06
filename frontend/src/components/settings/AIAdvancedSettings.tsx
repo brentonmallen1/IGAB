@@ -3,7 +3,7 @@ import { ChevronDown, ChevronRight } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useSettings, useUpdateSetting } from '../../api/settings'
 import './AISettings.css'
-import { Button, Field, Input, Select } from '../ui'
+import { Button, Field, Input, Select, Textarea } from '../ui'
 
 function isJsonObject(value: string): boolean {
   try {
@@ -58,6 +58,7 @@ export function AIAdvancedSettings() {
       <button
         type="button"
         className="ai-settings__disclosure-toggle"
+        data-raw-control="row"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-controls="ai-advanced-body"
@@ -122,27 +123,27 @@ export function AIAdvancedSettings() {
             </div>
           </div>
 
-          <div className="settings-row settings-row--stacked">
-            <div>
-              <label className="settings-row__label" htmlFor="ai-options">
-                Ollama options (all tasks)
-              </label>
-              <div className="settings-row__desc">
-                JSON passed straight to Ollama's options — see your model's page for supported keys,
-                e.g. {'{"temperature": 0.2}'}. The assistant's context window is set above and wins
-                over a num_ctx here.
-              </div>
-            </div>
-            <textarea
-              id="ai-options"
-              className={`ai-settings__json ${optionsValid ? '' : 'ai-settings__json--invalid'}`}
-              value={editOptions}
-              onChange={(e) => setDraft('ollama_options', e.target.value)}
-              rows={3}
-              spellCheck={false}
-            />
+          <div className="settings-field ai-settings__json-row">
+            <Field
+              label="Ollama options (all tasks)"
+              hint={
+                <>
+                  JSON passed straight to Ollama's options — see your model's page for supported
+                  keys, e.g. {'{"temperature": 0.2}'}. The assistant's context window is set above
+                  and wins over a num_ctx here.
+                </>
+              }
+              error={optionsValid ? undefined : 'Enter a JSON object, like {"temperature": 0.2}'}
+            >
+              <Textarea
+                className="ai-settings__json"
+                value={editOptions}
+                onChange={(e) => setDraft('ollama_options', e.target.value)}
+                rows={3}
+                spellCheck={false}
+              />
+            </Field>
             <div className="ai-settings__json-actions">
-              {!optionsValid && <span className="ai-settings__json-error">Not a JSON object</span>}
               <Button
                 onClick={() => void save('ollama_options', editOptions.trim() || '{}')}
                 disabled={!optionsValid || updateSetting.isPending}
@@ -152,27 +153,21 @@ export function AIAdvancedSettings() {
             </div>
           </div>
 
-          <div className="settings-row settings-row--stacked">
-            <div>
-              <label className="settings-row__label" htmlFor="ai-vision-options">
-                Extra options for receipt scans
-              </label>
-              <div className="settings-row__desc">
-                Merged on top for receipt scans only — e.g. image-token settings.
-              </div>
-            </div>
-            <textarea
-              id="ai-vision-options"
-              className={`ai-settings__json ${visionOptionsValid ? '' : 'ai-settings__json--invalid'}`}
-              value={editVisionOptions}
-              onChange={(e) => setDraft('ollama_vision_options', e.target.value)}
-              rows={3}
-              spellCheck={false}
-            />
+          <div className="settings-field ai-settings__json-row">
+            <Field
+              label="Extra options for receipt scans"
+              hint="Merged on top for receipt scans only — e.g. image-token settings."
+              error={visionOptionsValid ? undefined : 'Enter a JSON object, or {} for none'}
+            >
+              <Textarea
+                className="ai-settings__json"
+                value={editVisionOptions}
+                onChange={(e) => setDraft('ollama_vision_options', e.target.value)}
+                rows={3}
+                spellCheck={false}
+              />
+            </Field>
             <div className="ai-settings__json-actions">
-              {!visionOptionsValid && (
-                <span className="ai-settings__json-error">Not a JSON object</span>
-              )}
               <Button
                 onClick={() => void save('ollama_vision_options', editVisionOptions.trim() || '{}')}
                 disabled={!visionOptionsValid || updateSetting.isPending}

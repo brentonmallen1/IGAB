@@ -39,82 +39,11 @@
   white-space: nowrap;
 }
 
-.tags-panel__counts--button {
-  padding: var(--spacing-xs) 0;
-  background: none;
-  border: 0;
-  color: var(--color-accent);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  cursor: pointer;
-}
-
-.tags-panel__counts--button:hover {
-  color: var(--text-primary);
-}
-
-.tags-panel__counts--button:focus-visible {
-  outline: 2px solid var(--input-focus-ring);
-  outline-offset: 2px;
-}
-
-@media (max-width: 768px) {
-  .tags-panel__counts--button {
-    min-height: var(--tap-min);
-  }
-}
-
 .tags-panel__actions {
   display: flex;
   align-items: center;
   gap: var(--spacing-xs);
   margin-left: auto;
-}
-
-/* A bordered button, so it reads as one. It was a --bg-tertiary fill a
-   shade off the card, with secondary text: grey on grey. */
-.tags-panel__btn {
-  padding: var(--spacing-xs) var(--spacing-sm);
-  background: transparent;
-  border: 1px solid var(--edge-strong);
-  border-radius: var(--border-radius-sm);
-  color: var(--text-primary);
-  font-size: var(--font-size-xs);
-  cursor: pointer;
-  transition:
-    background var(--transition-fast),
-    color var(--transition-fast);
-}
-
-.tags-panel__btn:hover {
-  background: var(--bg-hover);
-  color: var(--text-primary);
-}
-
-.tags-panel__btn--primary {
-  background: var(--color-accent);
-  border-color: var(--color-accent);
-  color: var(--text-inverse);
-}
-
-.tags-panel__btn--primary:hover {
-  background: var(--color-accent-hover);
-}
-
-.tags-panel__btn--danger {
-  border-color: var(--color-negative);
-  color: var(--color-negative);
-}
-
-@media (max-width: 768px) {
-  .tags-panel__btn {
-    min-height: var(--tap-min);
-    padding: var(--spacing-xs) var(--spacing-md);
-  }
-}
-
-.tags-panel__btn--danger:hover {
-  background: color-mix(in srgb, var(--color-negative) 15%, transparent);
 }
 
 /* Where a user tag has Delete, a system tag says why it has none — in
@@ -139,18 +68,7 @@
 
 .tags-panel__input {
   flex: 1;
-  padding: var(--spacing-xs) var(--spacing-sm);
-  background: var(--input-bg);
-  border: 1px solid var(--input-border);
-  border-radius: var(--border-radius-sm);
-  color: var(--text-primary);
-  font-size: var(--font-size-sm);
-}
-
-.tags-panel__input:focus {
-  outline: none;
-  border-color: var(--color-accent);
-  box-shadow: var(--input-focus-shadow);
+  width: auto;
 }
 
 .tags-panel__colors {

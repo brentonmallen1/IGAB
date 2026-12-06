@@ -53,7 +53,7 @@ import { closedAccounts } from '../../../utils/accountLists'
 import { buildCategoryLabels } from '../../../utils/categoryLabels'
 import { parseLocalDate } from '../../../utils/dates'
 import { useBudgetHistory } from '../../../api/budgets'
-import { Button } from '../../ui'
+import { Button, Checkbox, Input, Select, Tabs, ToggleChip } from '../../ui'
 
 /**
  * What the import decided, and a chance to change it.
@@ -323,15 +323,15 @@ function LoanTermsStep({ budgetId, loans }: { budgetId: string; loans: LoanNeedi
         {loans.map((loan) => (
           <li key={loan.id}>
             <span className="import-review__diff-n">{loan.name}</span>
-            <button
-              type="button"
-              className="dialog__link"
+            <Button
+              variant="link"
+              size="sm"
               disabled={!liabilities}
               aria-label={`Add the terms for ${loan.name}`}
               onClick={() => setEditingId(loan.id)}
             >
               Add the terms
-            </button>
+            </Button>
           </li>
         ))}
       </ul>
@@ -451,8 +451,9 @@ function UpcomingStep({
                   </span>
                 </div>
                 <div className="import-review__cadence">
-                  <select
-                    className="import-review__select"
+                  <Select
+                    size="sm"
+                    className="import-review__frequency"
                     aria-label={`How often ${row.held.payee} repeats`}
                     value={frequency}
                     disabled={row.schedule === null || update.isPending}
@@ -463,15 +464,16 @@ function UpcomingStep({
                         {f.label}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                   {frequency === 'twice_monthly' && (
-                    <input
+                    <Input
+                      size="sm"
                       type="number"
                       inputMode="numeric"
                       min="1"
                       max="31"
                       step="1"
-                      className="import-review__select import-review__day"
+                      className="import-review__day"
                       aria-label={`Second day of the month for ${row.held.payee}`}
                       placeholder="2nd day"
                       value={secondDay}
@@ -517,16 +519,15 @@ function UpcomingStep({
 
       <p className="dialog__body dialog__body--muted">
         Every upcoming transaction can be edited, entered or skipped from the{' '}
-        <button
-          type="button"
-          className="import-review__link"
+        <Button
+          variant="link"
           onClick={() => {
             onNavigate()
             navigate('/scheduled')
           }}
         >
           Scheduled page
-        </button>
+        </Button>
         .
       </p>
     </>
@@ -543,20 +544,21 @@ function StepRail({
   onPick: (i: number) => void
 }) {
   return (
-    <nav className="import-review__rail" aria-label="Review steps">
-      {steps.map((id, i) => (
-        <button
-          key={id}
-          type="button"
-          className={`import-review__step ${i === current ? 'import-review__step--on' : ''}`}
-          aria-current={i === current ? 'step' : undefined}
-          onClick={() => onPick(i)}
-        >
-          <span className="import-review__step-n">{i + 1}</span>
-          {STEP_LABELS[id]}
-        </button>
-      ))}
-    </nav>
+    <Tabs
+      label="Review steps"
+      className="import-review__rail"
+      value={String(current)}
+      onValueChange={(v) => onPick(Number(v))}
+      options={steps.map((id, i) => ({
+        value: String(i),
+        label: (
+          <>
+            <span className="import-review__step-n">{i + 1}</span>
+            {STEP_LABELS[id]}
+          </>
+        ),
+      }))}
+    />
   )
 }
 
@@ -875,15 +877,9 @@ function TagsStep({
             ['all', `All (${rows.length})`],
           ] as [RowFilter, string][]
         ).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            className={`import-review__chip ${filter === id ? 'import-review__chip--on' : ''}`}
-            aria-pressed={filter === id}
-            onClick={() => onFilter(id)}
-          >
+          <ToggleChip key={id} pressed={filter === id} onClick={() => onFilter(id)}>
             {label}
-          </button>
+          </ToggleChip>
         ))}
       </div>
 
@@ -892,9 +888,14 @@ function TagsStep({
       {openSuggestions > 0 && (
         <p className="import-review__bulk">
           {openSuggestions} suggestion{openSuggestions === 1 ? '' : 's'} in this list.
-          <button type="button" className="dialog__link" onClick={onAcceptAll}>
+          <Button
+            variant="link"
+            size="sm"
+            className="import-review__accept-all"
+            onClick={onAcceptAll}
+          >
             Accept them all
-          </button>
+          </Button>
         </p>
       )}
 
@@ -935,10 +936,9 @@ function TagsStep({
               ].map((s) =>
                 tagByKey[s.systemKey] ? (
                   <label key={s.systemKey} className="import-review__offer">
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       checked={s.checked}
-                      onChange={() => onToggle(row.category, tagByKey[s.systemKey].id)}
+                      onCheckedChange={() => onToggle(row.category, tagByKey[s.systemKey].id)}
                     />
                     <span>
                       {tagByKey[s.systemKey].name}

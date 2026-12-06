@@ -156,21 +156,8 @@
   border-top: 1px solid var(--border-color);
 }
 
+/* Full width under the drop zone: the one way in on a phone. */
 .attachment-panel__camera-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--spacing-xs);
   width: 100%;
-  min-height: 40px;
   margin-top: var(--spacing-sm);
-  border: 1px solid var(--border-color);
-  border-radius: var(--border-radius-md);
-  color: var(--text-secondary);
-  font-size: var(--font-size-sm);
-  background: var(--bg-primary);
-}
-
-.attachment-panel__camera-btn:active {
-  background: var(--bg-hover);
 }

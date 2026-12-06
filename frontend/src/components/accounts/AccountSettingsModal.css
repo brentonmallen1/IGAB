@@ -141,18 +141,3 @@
   align-items: center;
   gap: var(--spacing-sm);
 }
-
-.acct-modal__icon-btn {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 4px;
-  border: 1px solid var(--edge-strong);
-  border-radius: var(--border-radius);
-  background: transparent;
-  color: var(--text-secondary);
-  cursor: pointer;
-}
-
-.acct-modal__icon-btn:hover {
-  color: var(--text-primary);
-}
