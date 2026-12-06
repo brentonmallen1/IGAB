@@ -515,6 +515,25 @@ textarea:focus-visible {
   box-shadow: none;
 }
 
+/* A card that opens something: its edge firms up under the pointer. */
+.surface--pressable {
+  transition: border-color 150ms;
+}
+.surface--pressable:hover {
+  border-color: var(--edge-strong);
+}
+
+/* A card the person marked (a wishlist priority): the accent edge all round,
+   the second pixel drawn inside so it takes no room. After the hover rule,
+   at the same weight, so a marked card stays marked under the pointer. */
+.surface--edge-accent,
+.surface--edge-accent:hover {
+  border-color: var(--color-accent);
+  box-shadow:
+    inset 0 0 0 1px var(--color-accent),
+    var(--elevation-raised);
+}
+
 .surface__header {
   display: flex;
   align-items: center;

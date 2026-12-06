@@ -140,3 +140,12 @@
 /* The phone layout, and the one touch test (`useIsTouch()` asks the same). */
 @custom-variant phone (@media (max-width: 768px));
 @custom-variant touch (@media (hover: none));
+
+/* The accent edge at the start of a row or a card: a thing the person marked
+   (a wishlist priority). A 3px bar drawn inside the box, so marking one moves
+   nothing beside it. Colour marks state here (design rule 4), so it is the
+   accent, and it never stands alone: the row says it in words as well.
+   One definition for the table row (`TableRow marked`) and any list row. */
+@utility edge-mark {
+  box-shadow: inset 3px 0 0 var(--color-accent);
+}

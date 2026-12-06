@@ -447,6 +447,14 @@ function checksFor(theme: string): Check[] {
   add('approve dot on the accounts page', token(theme, 'color-info'), raised, AA_NON_TEXT)
   add('pending dot on the accounts page', token(theme, 'text-muted'), raised, AA_NON_TEXT)
 
+  // components/ui's display primitives. A Meter's fill (the wishlist's
+  // cool-off) is a painted mark with no text, on its sunken track; the accent
+  // edge marks a card or a row (a priority) on the raised surface. Neither
+  // was checked when the old wishlist drew them by hand.
+  const sunken = token(theme, 'surface-sunken') ?? token(theme, 'bg-primary')
+  add('Meter fill on its track', token(theme, 'text-muted'), sunken, AA_NON_TEXT)
+  add('accent edge on a raised card', token(theme, 'color-accent'), raised, AA_NON_TEXT)
+
   // The account balance chip. Its wash is derived from the sidebar's own text
   // colour, which means it moves the background TOWARD the text — so the
   // label loses a little contrast for the sake of the chip being visible at
