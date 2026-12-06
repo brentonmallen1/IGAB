@@ -338,6 +338,7 @@ export function TransactionEditor({
   // One rule (utils/rowCategoryRule): a category may not sit on an
   // off-budget row, so the field is not offered where the save would refuse.
   const rowAccount = accounts.find((a) => a.id === accountId)
+  const ownAccount = accounts.find((a) => a.id === transaction?.account_id)
   const canCategorize = rowMayCarryCategory(rowAccount?.on_budget ?? true)
   // What Save would file, shown before Save, never over the person's own pick
   // (hooks/useCategoryGuessFill). Empty boxes are no amount yet, not $0.
@@ -801,7 +802,11 @@ export function TransactionEditor({
         recent={isEdit ? [] : recent}
         value={pickedAccountId}
         onChange={setPickedAccountId}
-        current={rowAccount ?? null}
+        // The account the row is IN, not the one picked for it: picking
+        // another used to change "current" with it, so a row sitting in a
+        // closed account lost that account from the list the moment anything
+        // else was chosen, and could not be put back.
+        current={(isEdit ? ownAccount : rowAccount) ?? null}
         lockReason={accountLock}
         note={accountNote}
       />

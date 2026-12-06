@@ -1,6 +1,7 @@
 import {
   CheckCircle,
   Circle,
+  CircleDashed,
   Clock,
   Eye,
   Lock,
@@ -46,6 +47,7 @@ import { DatePicker } from '../../common/DatePicker/DatePicker'
 import { ContextMenu, type ContextMenuItem } from '../../common/ContextMenu/ContextMenu'
 import type { AnchorSource } from '../../../hooks/useAnchoredPosition'
 import { BankRecordIcon } from '../../simplefin/BankRecordIcon'
+import { CLEARED_CELL, clearedCellState } from './clearedCell'
 import { isUnmatchedManualEntry } from '../../../utils/bankRecord'
 import { keepsSelection } from '../../../utils/keepsSelection'
 import { Tooltip } from '../../common/Tooltip/Tooltip'
@@ -179,6 +181,9 @@ function txnPropsEqual(prev: Props, next: Props): boolean {
     a.counts_in_month !== b.counts_in_month ||
     a.predates_import !== b.predates_import ||
     a.bank_payee !== b.bank_payee ||
+    // Served; a hold's id arriving or its charge posting can move it with
+    // `cleared` standing still, and the cleared column draws from it.
+    a.bank_pending !== b.bank_pending ||
     a.has_sync_source !== b.has_sync_source ||
     a.sync_source !== b.sync_source
   )
@@ -269,6 +274,7 @@ export const TransactionRow = memo(function TransactionRow({
   const isReconciled = txn.cleared === 'reconciled'
   const accountLock = accountCellLock(txn, accountLabel !== undefined)
   const isPending = txn.cleared === 'pending'
+  const clearedState = clearedCellState(txn)
   /** The AI wrote this row and nobody has looked at it yet. Drives the row's
    *  accent edge AND the sparkle in the status cluster — one spelling, because
    *  an edge that outlives its glyph is a row that looks unfinished forever. */
@@ -637,6 +643,11 @@ export const TransactionRow = memo(function TransactionRow({
             <Lock size={12} />
           </span>
         )}
+        {isMobile && clearedState === 'bank_pending' && (
+          <span className="txn-status-icon" title={CLEARED_CELL.bank_pending.name}>
+            <CircleDashed size={12} />
+          </span>
+        )}
         {approveMenuOpen && (
           <ContextMenu
             items={APPROVE_MENU_ITEMS}
@@ -839,8 +850,8 @@ export const TransactionRow = memo(function TransactionRow({
 
       {/* Cleared */}
       <div className="txn-col txn-col--cleared">
-        {isReconciled ? (
-          <Tooltip content="Reconciled — locked. Click to unlock (unreconcile).">
+        {clearedState === 'reconciled' ? (
+          <Tooltip content={CLEARED_CELL.reconciled.tooltip}>
             <button
               data-raw-control="mark"
               className="txn-cleared-btn txn-cleared-btn--locked"
@@ -848,43 +859,41 @@ export const TransactionRow = memo(function TransactionRow({
                 e.stopPropagation()
                 handleUnreconcile()
               }}
-              aria-label="Reconciled transaction — click to unreconcile"
+              aria-label={CLEARED_CELL.reconciled.label}
             >
               <Lock size={12} />
             </button>
           </Tooltip>
-        ) : isPending ? (
-          <Tooltip content="Pending — the bank reports a hold that has not posted. Not counted in balances until it does.">
+        ) : clearedState === 'pending' ? (
+          <Tooltip content={CLEARED_CELL.pending.tooltip}>
             <span
               className="txn-cleared-btn txn-cleared-btn--pending"
               role="img"
-              aria-label="Pending"
+              aria-label={CLEARED_CELL.pending.label}
             >
               <Clock size={14} />
             </span>
           </Tooltip>
         ) : (
-          <Tooltip
-            content={
-              txn.cleared === 'uncleared'
-                ? 'Uncleared — entered by you, not yet confirmed by the bank. Click to mark cleared.'
-                : 'Cleared — confirmed by the bank. Click to mark uncleared.'
-            }
-          >
+          <Tooltip content={CLEARED_CELL[clearedState].tooltip}>
             <button
               data-raw-control="mark"
-              className={`txn-cleared-btn ${txn.cleared !== 'uncleared' ? 'cleared' : ''}`}
+              className={`txn-cleared-btn ${clearedState === 'cleared' ? 'cleared' : ''}`}
               onClick={(e) => {
                 e.stopPropagation()
                 toggleCleared()
               }}
-              aria-label={
-                txn.cleared === 'uncleared'
-                  ? 'Uncleared — mark cleared'
-                  : 'Cleared — mark uncleared'
-              }
+              aria-label={CLEARED_CELL[clearedState].label}
             >
-              {txn.cleared !== 'uncleared' ? <CheckCircle size={14} /> : <Circle size={14} />}
+              {clearedState === 'cleared' ? (
+                <CheckCircle size={14} />
+              ) : clearedState === 'bank_pending' ? (
+                // Dashed, not a colour: the state is told apart by shape, so
+                // it costs no contrast in any of the forty themes.
+                <CircleDashed size={14} />
+              ) : (
+                <Circle size={14} />
+              )}
             </button>
           </Tooltip>
         )}

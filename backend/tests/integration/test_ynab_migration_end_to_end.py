@@ -251,7 +251,7 @@ async def _migrate_from_ynab(db_session, api_client) -> Household:
     assert await services.account_repo.get_balance(checking.id) == Decimal("8295.00")
     assert await services.account_repo.get_balance(card.id) == Decimal("-341.00")
 
-    connection = await create_simplefin_connection(db_session, api_client.test_user)
+    connection = await create_simplefin_connection(db_session, api_client.test_user, budget)
     await db_session.commit()
     return Household(services, budget, checking, card, connection, today)
 
@@ -262,7 +262,7 @@ async def _link_and_sync_checking(db_session, home: Household) -> dict:
     await db_session.flush()
     svc = _service(home.services, _checking_feed(home.today), {SF_ACCT: CHECKING_REPORTED})
     with PATCH_DECRYPT:
-        result = await svc.sync(home.connection.id, home.budget.id)
+        result = await svc.sync(home.connection.id)
     assert result.get("error") is None, result
     return result
 

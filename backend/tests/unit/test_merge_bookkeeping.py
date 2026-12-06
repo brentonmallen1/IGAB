@@ -187,10 +187,12 @@ class TestClearedStatus:
             ("cleared", "reconciled", "reconciled"),
             ("reconciled", "cleared", "reconciled"),
             ("uncleared", "reconciled", "reconciled"),
-            # A hold has not posted: it stands where an uncleared row does,
-            # and a tie is the survivor's.
+            # A hold is behind an entry a person made, whichever survives.
+            # The second row used to read `pending`: the hold was the split,
+            # so it survived, and the person's entry left the balance with it.
             ("uncleared", "pending", "uncleared"),
-            ("pending", "uncleared", "pending"),
+            ("pending", "uncleared", "uncleared"),
+            ("pending", "pending", "pending"),
             ("pending", "cleared", "cleared"),
             ("cleared", "pending", "cleared"),
         ],

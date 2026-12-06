@@ -1,10 +1,11 @@
 """The Guide's HTTP surface, and the boundaries it must not cross."""
 
-from datetime import date, timedelta
+from datetime import date
 from decimal import Decimal
 
 from igab.domain.dates import add_months
 
+from .complete_months import one_day_in_each
 from .factories import (
     create_account,
     create_budget,
@@ -103,13 +104,13 @@ class TestSignals:
         account = await create_account(db_session, budget, account_type="checking")
         bills = await create_category_group(db_session, budget, "Bills")
         rent = await create_category(db_session, budget, bills, "Rent")
-        for offset in (5, 35, 65):
+        for day in one_day_in_each(3):
             await create_transaction(
                 db_session,
                 budget,
                 account,
                 "-1200.00",
-                TODAY - timedelta(days=offset),
+                day,
                 category=rent,
             )
         savings = await create_category_group(db_session, budget, "Savings")

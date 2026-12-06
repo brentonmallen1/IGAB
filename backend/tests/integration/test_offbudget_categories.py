@@ -259,6 +259,8 @@ class TestTheServedFlagIsTheOnlyRule:
 
         for row in [*by_account, *by_budget, one, *lines]:
             assert isinstance(row.needs_category, bool), f"{row.id} came back unpopulated"
+            # Served by the same loader, required for the same reason.
+            assert isinstance(row.bank_pending, bool), f"{row.id} came back unpopulated"
 
     async def test_the_flag_survives_a_service_update(self, db_session):
         """The sharp edge of computing this in the query: `Session.refresh()`
@@ -276,6 +278,7 @@ class TestTheServedFlagIsTheOnlyRule:
         )
 
         assert updated.needs_category is True
+        assert updated.bank_pending is False
 
     async def test_every_mutating_path_returns_a_serializable_row(self, db_session):
         """The blunt guard. `TransactionResponse` requires `needs_category`, so

@@ -522,6 +522,8 @@ async def _load(
 
     remap = _build_remap(archive, plan, target_budget_id=target_budget_id, source=source)
     budget_id = remap["budgets"][str(source["id"])]
+    if target_budget_id is not None:
+        remap.update(await _standing_rows(session, target_budget_id))
 
     row = decode_row(budgets, source)
     if target_budget_id is None:
@@ -616,6 +618,26 @@ def _build_remap(
     return remap
 
 
+async def _standing_rows(session: AsyncSession, budget_id: UUID) -> dict[str, dict[str, UUID]]:
+    """The rows a restore leaves standing in this budget, as an id map onto
+    themselves — so a carried row that points at one keeps pointing at it.
+
+    `accounts.simplefin_connection_id` is the case: the connection is not in
+    the file (it is a credential) and is not deleted by the restore, so an
+    account restored in place should go on naming it. Tables with no single
+    `id` key (budget_members) have nothing that could be pointed at.
+    """
+    standing: dict[str, dict[str, UUID]] = {}
+    for name in PRESERVED_ON_RESTORE:
+        table = Base.metadata.tables[name]
+        primary = list(table.primary_key.columns)
+        if len(primary) != 1 or primary[0].name != "id":
+            continue
+        ids = await session.execute(select(table.c.id).where(budget_predicate(table, budget_id)))
+        standing[name] = {str(i): i for i in ids.scalars()}
+    return standing
+
+
 def _reference_target(table: Any, column: Any, raw: Mapping[str, Any]) -> str | None:
     """Which table this column's value addresses, if any.
 
@@ -665,6 +687,13 @@ def _translate(
             continue
         target = _reference_target(table, column, raw)
         if target is None:
+            continue
+        if target in PRESERVED_ON_RESTORE:
+            # A pointer at a row the file does not carry and a restore does
+            # not delete (`_standing_rows`). Kept while that row is still
+            # there; dropped when it is not — removed since the snapshot was
+            # taken, or this is a different budget, which has its own.
+            row[column.name] = (remap.get(target) or {}).get(str(row[column.name]))
             continue
         row[column.name] = _resolve(table, column, target, row[column.name], remap)
 
@@ -776,6 +805,11 @@ PRESERVED_ON_RESTORE: Mapping[str, str] = MappingProxyType(
     {
         "budget_members": "Membership is authorization. Restoring last month's "
         "file must not un-share a shared budget or remove the person doing it.",
+        "simplefin_connections": "The bank connections are not in the file "
+        "(SNAPSHOT_OMITTED: each is a credential), so deleting them here would "
+        "be deleting them for good -- every restore would end with the bank "
+        "disconnected and a new setup token to fetch. Restored accounts that "
+        "named one go on naming it (_standing_rows).",
     }
 )
 

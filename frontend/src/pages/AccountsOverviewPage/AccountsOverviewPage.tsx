@@ -25,11 +25,8 @@ import {
   orderedOnBudgetKeys,
   partitionAccounts,
 } from '../../components/layout/Sidebar/sidebarGroups'
-import {
-  usePrimaryConnection,
-  useSyncSimpleFIN,
-  useSimpleFINRateLimitStatus,
-} from '../../api/simplefin'
+import { useSimpleFINConnections, useSimpleFINRateLimitStatus } from '../../api/simplefin'
+import { useSyncAccount } from '../../hooks/useSyncAccount'
 import {
   SyncStatusIcon,
   getSyncState,
@@ -173,44 +170,17 @@ export function AccountsOverviewPage() {
   const updateAccount = useUpdateAccount(budgetId ?? '')
   const { data: liabilities = [] } = useLiabilities(budgetId)
 
-  const primaryConnection = usePrimaryConnection()
-  const { data: rateLimitStatus } = useSimpleFINRateLimitStatus(primaryConnection?.id ?? null)
-  const syncMutation = useSyncSimpleFIN(budgetId)
-
-  const syncingAccountId = syncMutation.isPending
-    ? (syncMutation.variables as { accountSimplefinId?: string })?.accountSimplefinId
-    : undefined
+  const { data: connections } = useSimpleFINConnections(budgetId)
+  // The Sync All badge counts one bank's allowance, so it shows only when
+  // there is one bank: each connection has its own, and a sum or a pick of
+  // one would misstate the rest. The SimpleFIN settings list them all.
+  const soleConnectionId = connections?.length === 1 ? connections[0].id : null
+  const { data: rateLimitStatus } = useSimpleFINRateLimitStatus(soleConnectionId)
+  const syncAccount = useSyncAccount(budgetId)
 
   // Every connection, not connections[0] — and the same call the sidebar and
   // the command palette make, so the three cannot behave differently.
   const syncAllAccounts = useSyncAllAccounts()
-
-  function handleAccountSync(account: Account, e: React.MouseEvent) {
-    e.stopPropagation()
-    if (!primaryConnection || !budgetId || !account.simplefin_account_id || syncMutation.isPending)
-      return
-    if (rateLimitStatus && !rateLimitStatus.can_sync_account) {
-      toast.error('Daily sync limit reached. Resets at midnight UTC.')
-      return
-    }
-    syncMutation.mutate(
-      { connectionId: primaryConnection.id, accountSimplefinId: account.simplefin_account_id },
-      {
-        onSuccess: (result) => {
-          if (result.error) {
-            toast.error(result.error)
-          } else {
-            toast.success(
-              result.review_queued
-                ? `Synced ${account.name} — ${result.review_queued} need review`
-                : `Synced ${account.name}`
-            )
-          }
-        },
-        onError: () => toast.error(`Failed to sync ${account.name}`),
-      }
-    )
-  }
 
   function handleEdit(account: Account, e: React.MouseEvent) {
     e.stopPropagation()
@@ -325,10 +295,11 @@ export function AccountsOverviewPage() {
                     <AccountRow
                       key={acc.id}
                       account={acc}
-                      isSyncing={
-                        syncMutation.isPending && syncingAccountId === acc.simplefin_account_id
-                      }
-                      onSyncClick={(e) => handleAccountSync(acc, e)}
+                      isSyncing={syncAccount.syncingAccountId === acc.id}
+                      onSyncClick={(e) => {
+                        e.stopPropagation()
+                        void syncAccount.run(acc)
+                      }}
                       onEdit={(e) => handleEdit(acc, e)}
                       onDelete={(e) => handleDelete(acc, e)}
                       onReopen={(e) => handleReopen(acc, e)}

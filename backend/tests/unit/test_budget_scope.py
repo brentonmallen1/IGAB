@@ -94,7 +94,12 @@ class TestEveryTableIsClassified:
         # 35: `page_snapshots` joined (2026-12-02) — what a wish's page said
         # each time it was read. Cascades on budget delete; SNAPSHOT_OMITTED,
         # as its pictures are files the snapshot does not carry.
-        assert counted[Scope.OWNED] == 35
+        # 36: `simplefin_connections` moved here from GLOBAL (2026-12-04) — a
+        # bank connection serves a budget's accounts, so every member of the
+        # budget may sync it. Cascades on budget delete; SNAPSHOT_OMITTED, as
+        # a credential, and PRESERVED_ON_RESTORE so a restore in place does
+        # not disconnect the bank.
+        assert counted[Scope.OWNED] == 36
         # 12: `asset_value_snapshots` rides in as its child, and
         # `budget_filter_tags` joined (2026-09-06) — a filter's tag axis,
         # scoped through its filter like `budget_filter_categories`.
@@ -118,7 +123,9 @@ class TestEveryTableIsClassified:
         # credential belonging to a USER. It outlives any one budget and may
         # reach several; the budgets it reaches are `api_key_budgets`, which
         # IS budget-scoped and cascades.
-        assert counted[Scope.GLOBAL] == 5
+        # 4: `simplefin_connections` left for OWNED (2026-12-04). As a row per
+        # user it could be synced only by whoever pasted the setup token.
+        assert counted[Scope.GLOBAL] == 4
         assert counted[Scope.EXCLUDED] == 0
 
     def test_the_fixpoint_reaches_grandchildren(self):

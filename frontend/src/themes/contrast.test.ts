@@ -496,6 +496,9 @@ function checksFor(theme: string): Check[] {
   }
   const wishWell = token(theme, 'surface-sunken') ?? token(theme, 'bg-secondary')
   add('wishlist "reachable now" on the well', positive, wishWell, AA_TEXT)
+  // The chat's action card is a sunken well too, and its "See it in the
+  // wishlist" link is the accent at 12px on it (ActionCard.css).
+  add('chat action link on the well', token(theme, 'color-accent'), wishWell, AA_TEXT)
   add(
     'wishlist "still in Bike" prompt on the well',
     token(theme, 'color-warning'),

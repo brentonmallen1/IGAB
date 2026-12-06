@@ -17,8 +17,11 @@ const account = vi.hoisted(() => ({
   current: {} as Partial<Account>,
 }))
 const sf = vi.hoisted(() => ({
-  connections: [] as { id: string }[],
+  connections: [] as { id: string; can_manage: boolean }[],
   remote: { data: [] as unknown[], isFetching: false, error: null as unknown },
+  /** The connection the picker listed accounts from, as last asked. */
+  listedFrom: undefined as string | null | undefined,
+  link: vi.fn((_: unknown) => Promise.resolve()),
 }))
 
 vi.mock('../../api/accounts', () => ({
@@ -29,10 +32,13 @@ vi.mock('../../api/simplefin', () => {
   const idle = () => ({ mutateAsync: vi.fn(), isPending: false })
   return {
     useSimpleFINConnections: () => ({ data: sf.connections }),
-    usePrimaryConnection: () => sf.connections[0] ?? null,
-    useSimpleFINRemoteAccounts: () => sf.remote,
+    connectionLabel: (i: number) => `Bank connection ${i + 1}`,
+    useSimpleFINRemoteAccounts: (id: string | null) => {
+      sf.listedFrom = id
+      return sf.remote
+    },
     useSimpleFINConfig: () => ({ data: undefined }),
-    useLinkSimpleFINAccount: idle,
+    useLinkSimpleFINAccount: () => ({ mutateAsync: sf.link, isPending: false }),
     useUnlinkSimpleFINAccount: idle,
     useRefetchSimpleFINAccount: idle,
     useUpdateAccountSimpleFINSettings: idle,
@@ -74,6 +80,8 @@ beforeEach(async () => {
   updateMutate.mockClear()
   sf.connections = []
   sf.remote = { data: [], isFetching: false, error: null }
+  sf.listedFrom = undefined
+  sf.link.mockClear()
   useAppStore.setState({ currentBudgetId: 'b1' })
   account.current = {
     id: 'car',
@@ -220,7 +228,7 @@ describe('AccountSettingsModal budget start', () => {
  */
 describe('AccountSettingsModal link picker', () => {
   beforeEach(() => {
-    sf.connections = [{ id: 'conn-1' }]
+    sf.connections = [{ id: 'conn-1', can_manage: true }]
   })
 
   it("shows the server's message when the listing is refused", async () => {
@@ -247,5 +255,57 @@ describe('AccountSettingsModal link picker', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Link account…' }))
     expect(screen.getByRole('option', { name: 'Sapphire Visa' })).toBeInTheDocument()
     expect(document.querySelector('.acct-modal__sf-error')).toBeNull()
+  })
+
+  it('links to the connection whose accounts it listed', async () => {
+    sf.remote = {
+      data: [{ id: 'ACT-sapphire', name: 'Sapphire Visa' }],
+      isFetching: false,
+      error: null,
+    }
+    render(<AccountSettingsModal accountId="car" onClose={vi.fn()} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Link account…' }))
+    await userEvent.selectOptions(screen.getByLabelText('Bank account'), 'ACT-sapphire')
+    expect(sf.link).toHaveBeenCalledWith({
+      id: 'ACT-sapphire',
+      name: 'Sapphire Visa',
+      connectionId: 'conn-1',
+    })
+  })
+})
+
+/**
+ * Listing a bank's accounts shows every one it offers, including ones never
+ * brought into this budget — so it is for whoever connected the bank, or a
+ * budget owner. The picker used to list the budget's FIRST connection's,
+ * whoever was asking.
+ */
+describe('AccountSettingsModal link picker, two members', () => {
+  it('lists from a connection the viewer may manage, not the first one', async () => {
+    sf.connections = [
+      { id: 'janes', can_manage: false },
+      { id: 'sams', can_manage: true },
+    ]
+    render(<AccountSettingsModal accountId="car" onClose={vi.fn()} />)
+    expect(sf.listedFrom).toBe('sams')
+  })
+
+  it('with two to choose from, asks which bank', async () => {
+    sf.connections = [
+      { id: 'first', can_manage: true },
+      { id: 'second', can_manage: true },
+    ]
+    render(<AccountSettingsModal accountId="car" onClose={vi.fn()} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Link account…' }))
+    await userEvent.selectOptions(screen.getByLabelText('Bank connection'), 'second')
+    expect(sf.listedFrom).toBe('second')
+  })
+
+  it('says who can link when the viewer may not', () => {
+    sf.connections = [{ id: 'janes', can_manage: false }]
+    render(<AccountSettingsModal accountId="car" onClose={vi.fn()} />)
+    expect(screen.queryByRole('button', { name: 'Link account…' })).not.toBeInTheDocument()
+    expect(screen.getByText(/Only the person who connected the bank/)).toBeInTheDocument()
+    expect(sf.listedFrom).toBeNull()
   })
 })

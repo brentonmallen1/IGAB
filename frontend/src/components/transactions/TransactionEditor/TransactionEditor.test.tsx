@@ -61,6 +61,8 @@ const ACCOUNTS = vi.hoisted(() => [
   { id: 'acc-2', name: 'Savings', on_budget: true, is_closed: false },
   { id: 'acc-3', name: 'Vacation Fund', on_budget: true, is_closed: false },
   { id: 'acc-4', name: 'Cascade Point Brokerage', on_budget: false, is_closed: false },
+  // Closed: offered by no picker, except to a row that already sits in it.
+  { id: 'acc-9', name: 'Old Savings', on_budget: true, is_closed: true },
 ])
 
 let classificationData: unknown = undefined
@@ -926,6 +928,19 @@ describe('TransactionEditor account picker', () => {
     expect(updateMutate).toHaveBeenCalledWith(
       expect.objectContaining({ id: 't10', account_id: 'acc-2' })
     )
+  })
+
+  it('keeps the closed account a row sits in on offer after another is picked', () => {
+    // "Current" used to be the account PICKED, so choosing anything else
+    // dropped the closed account from the list and the row could not be put
+    // back where it was.
+    renderEditor({ transaction: { ...row, account_id: 'acc-9' }, accountId: 'acc-9' })
+    expect((accountSelect() as HTMLInputElement).value).toBe('Old Savings (closed)')
+
+    pickOption('Savings', 'Account')
+    fireEvent.focus(accountSelect())
+
+    expect(screen.getByRole('option', { name: 'Old Savings (closed)' })).toBeInTheDocument()
   })
 
   it('picks no account for a new row added from the budget view', () => {

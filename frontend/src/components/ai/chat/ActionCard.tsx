@@ -1,7 +1,11 @@
 import { Check, X } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { useDecideAction, type ChatAction } from '../../../api/aiChat'
 import { apiErrorMessage } from '../../../api/client'
 import { useFormatters } from '../../../hooks/useFormatters'
+import { useIsMobile } from '../../../hooks/useMediaQuery'
+import { useUIStore } from '../../../stores/uiStore'
+import { wishHref } from '../../../utils/wishLink'
 import { useUndoToast } from '../../../utils/toastUndo'
 import { actionWording, awaitsDecision } from './actionWording'
 import './ActionCard.css'
@@ -22,6 +26,8 @@ function isConflict(error: unknown): boolean {
 export function ActionCard({ budgetId, action }: { budgetId: string; action: ChatAction }) {
   const { formatMoney, formatMonth } = useFormatters()
   const notify = useUndoToast()
+  const isMobile = useIsMobile()
+  const setChatOpen = useUIStore((s) => s.setChatPanelOpen)
   const formats = { money: formatMoney, month: formatMonth }
   const decide = useDecideAction(budgetId, (applied) =>
     notify(
@@ -39,6 +45,10 @@ export function ActionCard({ budgetId, action }: { budgetId: string; action: Cha
   // thing known is that these buttons no longer do anything.
   const decidedElsewhere = decide.isError && isConflict(decide.error)
   const open = awaitsDecision(current) && !decidedElsewhere
+  // The wish this became, once it is one. On a phone the chat is a sheet
+  // over the page, so following the link puts the sheet away; on a desktop
+  // it sits beside the wishlist and stays.
+  const wishId = current.status === 'applied' ? current.wish_id : null
 
   const send = (verdict: 'confirm' | 'cancel') => decide.mutate({ id: action.id, verdict })
 
@@ -83,6 +93,15 @@ export function ActionCard({ budgetId, action }: { budgetId: string; action: Cha
       ) : (
         <p className="chat-action__outcome">
           {decidedElsewhere ? 'Already decided by someone else.' : words.outcome}
+          {wishId && (
+            <Link
+              to={wishHref(wishId)}
+              className="chat-action__link"
+              onClick={() => isMobile && setChatOpen(false)}
+            >
+              See it in the wishlist
+            </Link>
+          )}
         </p>
       )}
 

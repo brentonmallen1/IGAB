@@ -41,9 +41,10 @@ from igab.domain.csv_import import ParsedRow
 from igab.domain.import_identity import disambiguate_in_batch, generate_import_id
 from igab.domain.matching import (
     DEDUP_DATE_WINDOW_DAYS,
+    MATCH_PASS_REACH,
     MatchCandidate,
     decide_match,
-    settles_in_strict_pass,
+    settles_within,
 )
 from igab.domain.merging import MergeSide
 from igab.repositories.transaction_repo import TransactionRepository
@@ -122,9 +123,9 @@ async def plan_csv_import(
 ) -> list[CsvRowPlan]:
     """Decide every line's outcome. Reads only.
 
-    In two passes, as the sync posts: every line that auto-matches a row on
-    its own day claims it first, then the rest look wider
-    (`settles_in_strict_pass`). An existing row is claimed at most once — by
+    In passes of widening reach, as the sync posts: every line that
+    auto-matches a row on its own day claims it first, then a day away, then
+    the rest look wider (`settles_within`). An existing row is claimed at most once — by
     a match, a review, or by being the row a line is already imported as —
     so two identical charges on one day against one row are one match and
     one new row, never two matches.
@@ -141,7 +142,7 @@ async def plan_csv_import(
         for row, iid in zip(rows, import_ids, strict=True)
     ]
 
-    for strict in (True, False):
+    for reach in MATCH_PASS_REACH:
         for index, row in enumerate(rows):
             if plans[index] is not None:
                 continue
@@ -160,7 +161,7 @@ async def plan_csv_import(
                 True,
                 [MatchCandidate.from_row(txn, payee_name) for txn, payee_name in found],
             )
-            if strict and not settles_in_strict_pass(decision):
+            if not settles_within(decision, reach):
                 continue
             candidate = by_id.get(decision.candidate_id) if decision.candidate_id else None
             iid = import_ids[index]

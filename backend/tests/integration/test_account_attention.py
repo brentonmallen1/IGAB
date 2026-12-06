@@ -9,7 +9,12 @@ now read AWAITING_CATEGORY / AWAITING_APPROVAL, and this file pins that they
 agree — case by case, so the case that used to differ is named.
 """
 
-from datetime import date
+from datetime import date, timedelta
+
+from sqlalchemy import func, select
+
+from igab.db.models import Transaction
+from igab.repositories.txn_filters import NOT_DELETED, NOT_RECONCILED, PARENT_ROW
 
 from .factories import (
     create_account,
@@ -132,7 +137,7 @@ async def test_a_clear_account_reads_zero_without_a_row(db_session):
     the default is zeros rather than a missing key."""
     _, checking, _ = await _setup(db_session)
     services = make_services(db_session)
-    counts = await services.account_repo.attention_counts_for([checking.id])
+    counts = await services.account_repo.attention_counts_for([checking.id], TODAY)
     assert counts[checking.id].uncategorized == 0
     assert counts[checking.id].pending == 0
 
@@ -228,3 +233,138 @@ async def test_enter_now_enters_and_approves_in_one_request(api_client, db_sessi
         True,
         False,
     )
+
+
+class TestWhatReconcileHasLeft:
+    """`unreconciled_count` — what the header reads to decide whether the
+    Reconcile button has any work. Reported from a budget where every row on
+    an account was reconciled and the button still invited another pass."""
+
+    async def _count(self, db_session, account):
+        services = make_services(db_session)
+        return (await services.account_repo.get_attention(account.id)).unreconciled
+
+    async def test_cleared_and_uncleared_rows_count_and_reconciled_ones_do_not(self, db_session):
+        budget, checking, groceries = await _setup(db_session)
+        for status in ("cleared", "uncleared", "reconciled", "reconciled"):
+            await create_transaction(
+                db_session, budget, checking, "-25.00", TODAY, category=groceries, cleared=status
+            )
+        await db_session.flush()
+        assert await self._count(db_session, checking) == 2
+
+    async def test_a_fully_reconciled_account_reads_zero(self, db_session):
+        budget, checking, groceries = await _setup(db_session)
+        for _ in range(3):
+            await create_transaction(
+                db_session,
+                budget,
+                checking,
+                "-25.00",
+                TODAY,
+                category=groceries,
+                cleared="reconciled",
+            )
+        await db_session.flush()
+        assert await self._count(db_session, checking) == 0
+
+    async def test_split_lines_and_deleted_rows_do_not_count(self, db_session):
+        """A split is reconciled as its parent; a deleted row is not there."""
+        budget, checking, groceries = await _setup(db_session)
+        parent = await create_transaction(
+            db_session, budget, checking, "-90.00", TODAY, is_split=True
+        )
+        for part in ("-60.00", "-30.00"):
+            await create_transaction(
+                db_session,
+                budget,
+                checking,
+                part,
+                TODAY,
+                category=groceries,
+                parent_transaction_id=parent.id,
+            )
+        await create_transaction(db_session, budget, checking, "-40.00", TODAY, is_deleted=True)
+        await db_session.flush()
+        assert await self._count(db_session, checking) == 1
+
+    async def test_pending_and_future_rows_are_the_gap_from_the_register_filter(self, db_session):
+        """The deliberate divergence, bounded: `is: unreconciled` lists a hold
+        and a row dated tomorrow, and a reconcile can touch neither. The two
+        numbers differ by exactly those rows and by nothing else."""
+        budget, checking, groceries = await _setup(db_session)
+        await create_transaction(db_session, budget, checking, "-25.00", TODAY, category=groceries)
+        await create_transaction(db_session, budget, checking, "-40.00", TODAY, cleared="pending")
+        await create_transaction(
+            db_session, budget, checking, "-15.00", TODAY + timedelta(days=3), cleared="uncleared"
+        )
+        await db_session.flush()
+
+        register = (
+            await db_session.execute(
+                select(func.count(Transaction.id)).where(
+                    Transaction.account_id == checking.id, NOT_DELETED, PARENT_ROW, NOT_RECONCILED
+                )
+            )
+        ).scalar_one()
+        header = await self._count(db_session, checking)
+        assert (register, header) == (3, 1)
+        assert register - header == 2  # the hold and the future-dated row
+
+    async def test_the_count_is_the_reconcile_screens_own_partition(self, db_session):
+        """The header and the reconcile screen count one set: what the screen
+        calls uncleared, plus the cleared rows it is about to sign off."""
+        budget, checking, groceries = await _setup(db_session)
+        for status in ("cleared", "cleared", "uncleared", "reconciled", "pending"):
+            await create_transaction(
+                db_session, budget, checking, "-25.00", TODAY, category=groceries, cleared=status
+            )
+        await db_session.flush()
+        services = make_services(db_session)
+        status = await services.reconciliation.get_status(checking.id)
+        cleared_awaiting = 2
+        assert (
+            await self._count(db_session, checking) == status["uncleared_count"] + cleared_awaiting
+        )
+        assert (status["uncleared_count"], status["pending_count"]) == (1, 1)
+
+    async def test_every_account_response_path_serves_the_counts(self, api_client, db_session):
+        """List, get, create and update. The last two used to return the
+        schema's default zeros — "nothing waiting" about an account with rows
+        waiting — which would have disabled Reconcile on the row an edit
+        returned until the list was refetched."""
+        budget = await create_budget(db_session, api_client.test_user)
+        checking = await create_account(db_session, budget, "Harborstone Checking")
+        await create_transaction(db_session, budget, checking, "-12.00", TODAY, approved=False)
+        await create_transaction(db_session, budget, checking, "-40.00", TODAY, cleared="pending")
+        await db_session.commit()
+        expected = {
+            "uncategorized_count": 1,
+            "unapproved_count": 1,
+            "pending_count": 1,
+            "unreconciled_count": 1,
+        }
+
+        def served(row):
+            return {k: row[k] for k in expected}
+
+        listed = await api_client.get(f"/api/v1/{budget.id}/accounts")
+        assert listed.status_code == 200, listed.text
+        assert served(listed.json()[0]) == expected
+
+        got = await api_client.get(f"/api/v1/accounts/{checking.id}")
+        assert got.status_code == 200, got.text
+        assert served(got.json()) == expected
+
+        patched = await api_client.patch(
+            f"/api/v1/accounts/{checking.id}", json={"note": "Joint account"}
+        )
+        assert patched.status_code == 200, patched.text
+        assert served(patched.json()) == expected
+
+        created = await api_client.post(
+            f"/api/v1/{budget.id}/accounts",
+            json={"name": "Cascade Point HYSA", "account_type": "savings"},
+        )
+        assert created.status_code == 201, created.text
+        assert served(created.json()) == dict.fromkeys(expected, 0)

@@ -43,6 +43,7 @@ import type { BudgetTransactionsResponse } from '../../../types'
 import './CommandPalette.css'
 import { ROOT } from '../../../api/queryKeys'
 import { choosablePayees } from '../../../utils/payees'
+import { transactionHref } from '../../../utils/transactionHref'
 
 /**
  * ⌘K command palette: navigation, budget actions, theme switching, and live
@@ -432,9 +433,7 @@ export function CommandPalette() {
                     transactionDisplayPayee(t, payeeNameById, accountMap),
                     t.memo ?? '',
                   ]}
-                  onSelect={() =>
-                    run(() => navigate(`/accounts/${t.account_id}?highlight=${t.id}`))
-                  }
+                  onSelect={() => run(() => navigate(transactionHref(t)))}
                 >
                   <Receipt size={14} className="palette__item-icon" />
                   <span className="palette__txn-payee">

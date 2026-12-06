@@ -367,6 +367,26 @@ async def test_a_low_confidence_pair_imports_and_queues_a_review(db_session, api
     assert payment.cleared == "uncleared"
 
 
+async def test_a_file_line_days_after_a_lone_entry_matches_it(db_session, api_client):
+    """The ladder is the sync's, so its settlement-lag rung is the file's
+    too: a lone entry typed three days before the statement line, under a
+    name that loosely agrees, is the line — matched, and not written again."""
+    budget = await create_budget(db_session, api_client.test_user)
+    account = await create_account(db_session, budget, "Harborstone Checking")
+    (bakery,) = await _history(
+        db_session, budget, account, [(date(2026, 1, 9), "-23.40", "Corner Bakery")]
+    )
+    await db_session.commit()
+    csv = HEADER + "2026-01-12,SQ *CORNER BKRY 0412,23.40,\n"
+
+    preview = await _preview(api_client, budget, account, csv)
+    assert preview["sample"][0]["outcome"] == "matched"
+
+    result = await _import(api_client, budget, account, csv)
+    assert (result["imported"], result["review"], result["matched"]) == (0, 0, 1)
+    assert [row.id for row in await _live(db_session, account)] == [bakery.id]
+
+
 async def test_the_preview_and_the_import_agree_line_by_line(db_session, api_client):
     """Every outcome, including twins inside the file. The preview used to
     skip the in-file suffixing the import does, so one twin already imported

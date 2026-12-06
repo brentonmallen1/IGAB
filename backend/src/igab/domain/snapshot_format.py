@@ -141,6 +141,13 @@ SNAPSHOT_OMITTED: Mapping[str, str] = MappingProxyType(
         "fixed long ago.",
         "sync_run_accounts": "Rides out with its run, and names the bank's own "
         "account strings besides.",
+        "simplefin_connections": "The budget's bank connections. Each holds "
+        "an encrypted access URL: a credential, and the file is something the "
+        "person hands to someone else. It could not be used elsewhere anyway "
+        "-- it is encrypted with this installation's key -- and a duplicate "
+        "budget syncing through its source's connection would have one feed "
+        "writing the same rows into both. A restore leaves the budget's own "
+        "connections standing (PRESERVED_ON_RESTORE).",
         "api_key_budgets": "Which read-only keys may reach this budget. "
         "Authorization, like budget_members: carrying it would point the "
         "exporter's assistant keys at the importer's budget. The key itself "
@@ -165,6 +172,8 @@ REDACT_ON_NEW_BUDGET: Mapping[tuple[str, str], Any] = MappingProxyType(
     {
         ("accounts", "simplefin_account_id"): None,
         ("accounts", "simplefin_account_name"): None,
+        # Which connection served it. The copy has no connections at all.
+        ("accounts", "simplefin_connection_id"): None,
         ("accounts", "simplefin_balance"): None,
         ("accounts", "simplefin_balance_date"): None,
         # The remembered sign frame is a fact about an institution reached

@@ -92,7 +92,7 @@ async def process_auto_simplefin_sync() -> None:
     """
     from sqlalchemy import select
 
-    from igab.db.models import Budget, BudgetMember, SimpleFINConnection
+    from igab.db.models import SimpleFINConnection
     from igab.db.session import AsyncSessionLocal
     from igab.repositories.account_repo import AccountRepository
     from igab.repositories.simplefin_repo import SimpleFINRepository
@@ -106,29 +106,20 @@ async def process_auto_simplefin_sync() -> None:
     async with AsyncSessionLocal() as session:
         try:
             result = await session.execute(
-                select(SimpleFINConnection).where(
-                    SimpleFINConnection.sync_enabled == True,  # noqa: E712
-                )
+                select(SimpleFINConnection)
+                .where(SimpleFINConnection.sync_enabled == True)  # noqa: E712
+                .order_by(SimpleFINConnection.created_at, SimpleFINConnection.id)
             )
-            connections = list(result.scalars().all())
+            # Plain values, read once: a failed run rolls the session back,
+            # which expires every row it loaded, and the next connection's
+            # schedule would then be a lazy load this session cannot make.
+            due = [
+                (conn.id, conn.budget_id)
+                for conn in result.scalars().all()
+                if current_hour in (conn.sync_hours or [])
+            ]
 
-            for conn in connections:
-                if current_hour not in (conn.sync_hours or []):
-                    continue
-
-                # Budgets the connection's OWNER is a member of — the query
-                # used to be an unfiltered select(Budget) that synced every
-                # connection into every budget in the database, which becomes
-                # a cross-user data leak the moment a second user exists.
-                budgets_result = await session.execute(
-                    select(Budget).join(
-                        BudgetMember,
-                        (BudgetMember.budget_id == Budget.id)
-                        & (BudgetMember.user_id == conn.user_id),
-                    )
-                )
-                budgets = list(budgets_result.scalars().all())
-
+            for connection_id, budget_id in due:
                 txn_svc = build_transaction_service(session)
                 svc = SimpleFINService(
                     session,
@@ -139,29 +130,31 @@ async def process_auto_simplefin_sync() -> None:
                     build_transaction_matching_service(session, txn_svc),
                 )
 
-                # Per budget, committed as it goes — the same shape as the
-                # scheduled-transactions job above, and for the same reason:
-                # one bad run must not roll back every other connection's
-                # imports for the hour, and a failure must say whose it was.
-                for budget in budgets:
-                    try:
-                        result = await svc.sync(conn.id, budget.id)
-                        await session.commit()
-                    except Exception:
-                        await session.rollback()
-                        logger.exception(
-                            "Automatic SimpleFIN sync failed for connection %s budget %s",
-                            conn.id,
-                            budget.id,
-                        )
-                        continue
-                    if result.get("error"):
-                        logger.warning(
-                            "simplefin: scheduled sync connection=%s budget=%s: %s",
-                            conn.id,
-                            budget.id,
-                            result["error"],
-                        )
+                # Once per connection, into its own budget, committed as it
+                # goes — the same shape as the scheduled-transactions job
+                # above, and for the same reason: one bad run must not roll
+                # back every other connection's imports for the hour, and a
+                # failure must say whose it was. A connection used to be run
+                # once for EVERY budget its owner belonged to, each run a
+                # request against the one daily quota.
+                try:
+                    result = await svc.sync(connection_id)
+                    await session.commit()
+                except Exception:
+                    await session.rollback()
+                    logger.exception(
+                        "Automatic SimpleFIN sync failed for connection %s budget %s",
+                        connection_id,
+                        budget_id,
+                    )
+                    continue
+                if result.get("error"):
+                    logger.warning(
+                        "simplefin: scheduled sync connection=%s budget=%s: %s",
+                        connection_id,
+                        budget_id,
+                        result["error"],
+                    )
         except Exception:
             logger.exception("Automatic SimpleFIN sync failed")
             await session.rollback()

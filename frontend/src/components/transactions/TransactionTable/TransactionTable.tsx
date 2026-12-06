@@ -50,19 +50,14 @@ import { parseTransactionSearch } from '../../../utils/searchParser'
 /** Stable empty map: a fresh `new Map()` per render would defeat the memo. */
 const EMPTY_ACCOUNT_MAP = new Map<string, string>()
 import { useUndoToast } from '../../../utils/toastUndo'
-import { usePendingMatchesForAccount, useRejectMatch } from '../../../api/simplefin'
+import { usePendingMatchesForRegister, useRejectMatch } from '../../../api/simplefin'
+import { buildRowItems, indexMatches, type RowItem } from './matchPairs'
 import { useShortcut } from '../../../hooks/useShortcut'
 import { SHORTCUTS } from '../../../keyboard/shortcuts'
 import { today } from '../../../utils/dates'
 import { sumAmounts } from '../../../utils/money'
 import { transactionDisplayPayee } from '../../../utils/transferDisplay'
-import type {
-  ClearedStatus,
-  MergeKeep,
-  ScheduledTransaction,
-  Transaction,
-  TransactionMatch,
-} from '../../../types'
+import type { ClearedStatus, MergeKeep, ScheduledTransaction, Transaction } from '../../../types'
 import { filingCategoryOptions } from '../../../utils/categoryPickers'
 import { categoryDisplay, categoryNames } from '../../../utils/categoryLabels'
 import { useCategoryLabels } from '../../../hooks/useCategoryLabels'
@@ -83,6 +78,7 @@ import {
   sectionOpen,
   shouldDropSearch,
   shouldPageForHighlight,
+  shouldScrollToHighlight,
   shouldSelectOnArrival,
   upcomingOpen,
 } from './highlightReveal'
@@ -117,16 +113,6 @@ const ALL_ACCOUNTS_HEADER_COLS: { key: SortColumn; label: string }[] = [
   { key: 'category', label: 'Category' },
   { key: 'memo', label: 'Memo' },
 ]
-
-type RowItem =
-  | { kind: 'single'; key: string; txn: Transaction }
-  | {
-      kind: 'duplicate'
-      key: string
-      txn: Transaction
-      partner: Transaction
-      match: TransactionMatch
-    }
 
 interface SortableHeaderProps {
   col: SortColumn
@@ -259,7 +245,7 @@ export function TransactionTable({ accountId, budgetId, highlightId, onInteracti
       }
     }
   }, [selectedTransactionIds, showAttachmentPanel, attachmentTxnId])
-  const { data: pendingMatches = [] } = usePendingMatchesForAccount(accountId)
+  const { data: pendingMatches = [] } = usePendingMatchesForRegister(budgetId, accountId)
   const rejectMatch = useRejectMatch()
   const createTxn = useCreateTransaction(budgetId)
   const [makeRepeatingTxn, setMakeRepeatingTxn] = useState<Transaction | null>(null)
@@ -453,15 +439,8 @@ export function TransactionTable({ accountId, budgetId, highlightId, onInteracti
     if (ledger && !isFetching && ledgerNeedsMore(transactions, !!hasNextPage)) fetchNextPage()
   }, [ledger, isFetching, transactions, hasNextPage, fetchNextPage])
 
-  // Build map: txn_id → TransactionMatch for pending duplicate pairs
-  const pendingMatchMap = useMemo(() => {
-    const map = new Map<string, TransactionMatch>()
-    for (const m of pendingMatches) {
-      map.set(m.synced_transaction_id, m)
-      map.set(m.manual_transaction_id, m)
-    }
-    return map
-  }, [pendingMatches])
+  // Every open duplicate pair each row belongs to — see matchPairs.ts.
+  const matchIndex = useMemo(() => indexMatches(pendingMatches), [pendingMatches])
 
   const allOrderedIds = useMemo(() => sorted.map((t) => t.id), [sorted])
   const allSelected = sorted.length > 0 && sorted.every((t) => selectedTransactionIds.has(t.id))
@@ -811,38 +790,10 @@ export function TransactionTable({ accountId, budgetId, highlightId, onInteracti
 
   // Group transactions into renderable units (single rows, or duplicate pairs
   // sharing one match bar) so both the small sections and the virtualized
-  // main list render from the same structure.
-  const buildRowItems = useCallback(
-    (txns: Transaction[]): RowItem[] => {
-      const rendered = new Set<string>()
-      const items: RowItem[] = []
-
-      for (const txn of txns) {
-        if (rendered.has(txn.id)) continue
-
-        const match = pendingMatchMap.get(txn.id)
-        if (match) {
-          const partnerId =
-            match.synced_transaction_id === txn.id
-              ? match.manual_transaction_id
-              : match.synced_transaction_id
-          const partnerTxn = txns.find((t) => t.id === partnerId)
-
-          if (partnerTxn && !rendered.has(partnerId)) {
-            rendered.add(txn.id)
-            rendered.add(partnerId)
-            items.push({ kind: 'duplicate', key: match.id, txn, partner: partnerTxn, match })
-            continue
-          }
-        }
-
-        rendered.add(txn.id)
-        items.push({ kind: 'single', key: txn.id, txn })
-      }
-
-      return items
-    },
-    [pendingMatchMap]
+  // main list render from the same structure. The rule is matchPairs.ts's.
+  const toRowItems = useCallback(
+    (txns: Transaction[]): RowItem[] => buildRowItems(txns, matchIndex),
+    [matchIndex]
   )
 
   function renderItem(item: RowItem) {
@@ -876,18 +827,49 @@ export function TransactionTable({ accountId, budgetId, highlightId, onInteracti
         </div>
       )
     }
+    if (item.match) {
+      // Its pair is in another section of this page, or on a page not
+      // loaded: the same bar, under the one row that is here.
+      const { match } = item
+      return (
+        <div className="txn-duplicate-group">
+          {renderTxnRow(item.txn)}
+          <div className="txn-duplicate-group__bar" {...keepsSelection}>
+            <span className="txn-duplicate-group__label">
+              <Link2 size={11} />
+              Potential duplicate of another row
+            </span>
+            <div className="txn-duplicate-group__actions">
+              <Button size="sm" onClick={() => setMatchModalInitialId(match.id)}>
+                <GitMerge aria-hidden />
+                Review
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => rejectMatch.mutate(match.id)}
+                busy={rejectMatch.isPending}
+              >
+                <X aria-hidden />
+                Dismiss
+              </Button>
+            </div>
+          </div>
+        </div>
+      )
+    }
     return renderTxnRow(item.txn)
   }
 
   function renderRows(txns: Transaction[]) {
-    return buildRowItems(txns).map((item) => <div key={item.key}>{renderItem(item)}</div>)
+    return toRowItems(txns).map((item) => <div key={item.key}>{renderItem(item)}</div>)
   }
 
   // The main list is virtualized: only rows near the viewport hit the DOM, so
   // accounts with thousands of transactions stay smooth. Row heights vary
   // (duplicate groups, inline split editor, split lines, mobile cards) so items are
   // measured dynamically.
-  const regularItems = useMemo(() => buildRowItems(regularTxns), [buildRowItems, regularTxns])
+  const regularItems = useMemo(() => toRowItems(regularTxns), [toRowItems, regularTxns])
 
   const bodyRef = useRef<HTMLDivElement | null>(null)
   const [scrollEl, setScrollEl] = useState<HTMLElement | null>(null)
@@ -1005,22 +987,46 @@ export function TransactionTable({ accountId, budgetId, highlightId, onInteracti
   // Scroll to the highlighted transaction when it loads. Rows in the
   // virtualized main list may not be in the DOM yet, so those scroll by
   // index; rows in the small sections scroll via the DOM node.
+  //
+  // Once per arrival — see shouldScrollToHighlight. This effect re-runs every
+  // time the list is rebuilt, and without the ref it re-centred the row each
+  // time: scroll away, the next page loads, and the register snaps back.
+  const scrolledFor = useRef<string | null>(null)
   useEffect(() => {
-    if (!highlightId) return
+    if (!highlightId) {
+      // The arrival is over; the same row may be linked to again.
+      scrolledFor.current = null
+      return
+    }
     const idx = regularItems.findIndex((it) =>
       it.kind === 'duplicate'
         ? it.txn.id === highlightId || it.partner.id === highlightId
         : it.txn.id === highlightId
     )
-    if (idx >= 0) {
-      virtualizer.scrollToIndex(idx, { align: 'center' })
+    const el = idx >= 0 ? null : document.querySelector(`[data-txn-id="${highlightId}"]`)
+    if (
+      !shouldScrollToHighlight({
+        highlightId,
+        isLocated: idx >= 0 || el != null,
+        alreadyScrolledFor: scrolledFor.current,
+      })
+    ) {
       return
     }
-    const el = document.querySelector(`[data-txn-id="${highlightId}"]`)
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    scrolledFor.current = highlightId
+    if (idx >= 0) {
+      virtualizer.scrollToIndex(idx, { align: 'center' })
+    } else {
+      el?.scrollIntoView({ behavior: 'smooth', block: 'center' })
     }
   }, [highlightId, regularItems, virtualizer])
+  // StrictMode unmounts once on purpose and the scroll position goes with
+  // it: forget the arrival too, as the selection above does.
+  useEffect(() => {
+    return () => {
+      scrolledFor.current = null
+    }
+  }, [])
 
   // Load the next page as the user approaches the bottom of the loaded list
   useEffect(() => {

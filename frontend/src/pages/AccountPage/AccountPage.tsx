@@ -29,14 +29,9 @@ import { confirmAsync } from '../../stores/confirmStore'
 import { useAccounts, useScanDuplicates } from '../../api/accounts'
 import { useLiabilities } from '../../api/liabilities'
 import { usePendingReviewCountForAccount } from '../../api/transactions'
-import {
-  formatSyncSummary,
-  usePrimaryConnection,
-  useSyncSimpleFIN,
-  usePendingMatchesForAccount,
-  useRejectAllMatches,
-} from '../../api/simplefin'
+import { usePendingMatchesForAccount, useRejectAllMatches } from '../../api/simplefin'
 import { useAppStore } from '../../stores/appStore'
+import { useSyncAccount } from '../../hooks/useSyncAccount'
 import { useUIStore } from '../../stores/uiStore'
 import { useFormatters } from '../../hooks/useFormatters'
 import { resolveHeaderCollapsed } from './headerCollapse'
@@ -51,6 +46,7 @@ import './AccountPage.css'
 import { Banner, Button, IconButton, PageHeader } from '../../components/ui'
 import { useIsMobile } from '../../hooks/useMediaQuery'
 import { useRefetchAccountWindow } from '../../hooks/useRefetchAccountWindow'
+import { reconcileAvailability } from '../../utils/reconcileAvailability'
 
 export function AccountPage() {
   const { formatMoney, formatDate, formatDateTime } = useFormatters()
@@ -82,8 +78,7 @@ export function AccountPage() {
     cancelReconciliation,
     setTransactionSearch,
   } = useUIStore()
-  const firstConnection = usePrimaryConnection()
-  const sync = useSyncSimpleFIN(budgetId)
+  const sync = useSyncAccount(budgetId)
   const refetchWindow = useRefetchAccountWindow(accountId, budgetId)
   const [syncMsg, setSyncMsg] = useState<string | null>(null)
   const activeModal = useUIStore((s) => s.activeModal)
@@ -168,32 +163,11 @@ export function AccountPage() {
   const headerCollapsed = resolveHeaderCollapsed(storedHeaderCollapsed, isReconcilingHere)
 
   async function handleSync() {
-    if (!firstConnection || !account?.simplefin_account_id) return
+    if (!account) return
     setSyncMsg(null)
-    try {
-      const result = await sync.mutateAsync({
-        connectionId: firstConnection.id,
-        accountSimplefinId: account.simplefin_account_id,
-      })
-      if (result.error) {
-        toast.error(result.error)
-        setSyncMsg(null)
-      } else {
-        // The same line the sidebar's sync shows — this page used to compose
-        // its own, which went on saying "Imported 0, skipped 586" after the
-        // shared one had learned to name a broken link.
-        const msg = formatSyncSummary(result)
-        setSyncMsg(msg)
-        if (result.orphaned_links.length > 0 || result.balance_drift.length > 0) {
-          toast.error(msg)
-        } else {
-          toast.success(msg)
-        }
-      }
-    } catch {
-      toast.error('Sync failed — check your connection')
-      setSyncMsg(null)
-    }
+    // The same line, and the same toast, as the sidebar's and the Accounts
+    // page's sync: one hook (useSyncAccount).
+    setSyncMsg(await sync.run(account))
   }
 
   if (!budgetId || !accountId) {
@@ -211,6 +185,8 @@ export function AccountPage() {
   const isConnected = Boolean(account.simplefin_account_id && account.simplefin_sync_enabled)
   const payAction = registerPayAction(accounts ?? [], accountId)
   const showUnreconciled = () => setTransactionSearch('is: unreconciled')
+  // One answer for the header button, the phone button and the Tools row.
+  const reconcile = reconcileAvailability(account)
 
   // The bank's own figure, written every sync. Said only when it disagrees
   // with the cleared balance — agreement is the normal state and needs no
@@ -294,7 +270,7 @@ export function AccountPage() {
                 : {
                     label: 'Reconcile',
                     onClick: () => startReconciliation(accountId),
-                    disabled: isReconcilingHere,
+                    disabled: isReconcilingHere || !reconcile.available,
                   }
             }
             onOpenTools={() => setToolsOpen(true)}
@@ -311,14 +287,16 @@ export function AccountPage() {
             refetch={bankRefetch}
             terms={terms}
             onShowUnreconciled={showUnreconciled}
-            onSync={isConnected && firstConnection ? () => void handleSync() : null}
+            onSync={isConnected ? () => void handleSync() : null}
             syncing={sync.isPending}
             onImport={() => setShowCsvImport(true)}
             onScanDuplicates={() => setShowScanDialog(true)}
             scanning={scanDuplicates.isPending}
             onEdit={() => openModal('account', accountId)}
             onReconcile={
-              payAction && !isReconcilingHere ? () => startReconciliation(accountId) : null
+              payAction && !isReconcilingHere && reconcile.available
+                ? () => startReconciliation(accountId)
+                : null
             }
             toggles={registerToggles(registerToggleState, false)}
           />
@@ -382,20 +360,21 @@ export function AccountPage() {
                 onClick={() => setShowScanDialog(true)}
               />
               {isConnected && (
-                <Button
-                  onClick={handleSync}
-                  busy={sync.isPending}
-                  disabled={!firstConnection}
-                  title={firstConnection ? undefined : 'No bank connection to sync with'}
-                >
+                <Button onClick={handleSync} busy={sync.isPending}>
                   {sync.isPending ? 'Syncing…' : 'Sync'}
                 </Button>
               )}
               <Button
                 variant="primary"
                 onClick={() => startReconciliation(accountId)}
-                disabled={isReconcilingHere}
-                title={isReconcilingHere ? 'Reconciling now: finish or cancel below' : undefined}
+                disabled={isReconcilingHere || !reconcile.available}
+                title={
+                  isReconcilingHere
+                    ? 'Reconciling now: finish or cancel below'
+                    : reconcile.available
+                      ? undefined
+                      : reconcile.reason
+                }
               >
                 Reconcile
               </Button>

@@ -6,7 +6,14 @@
 
 export interface SimpleFINConnection {
   id: string
-  user_id: string
+  /** The budget it serves. Every member of that budget can sync it. */
+  budget_id: string
+  /** Who connected it; null once they are removed from the install. */
+  user_id: string | null
+  /** Whether the viewer may remove it or list every account the bank offers:
+   *  whoever connected it, or a budget owner. Served per viewer — home:
+   *  services/budget_membership.may_manage_connection. */
+  can_manage: boolean
   last_sync_at: string | null
   sync_enabled: boolean
   /** UTC hours (0-23) this connection syncs itself at; [] is never. The
