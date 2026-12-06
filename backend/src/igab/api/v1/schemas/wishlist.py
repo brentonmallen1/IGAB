@@ -232,7 +232,6 @@ class WishOut(ApiModel):
     mark_kind: MarkKind
     mark_value: Decimal | None
     mark_from: Decimal | None
-    mark_noticed_at: datetime | None
     last_check_error: str | None
     created_at: datetime
     #: The four served facts below are required, nullable where they say

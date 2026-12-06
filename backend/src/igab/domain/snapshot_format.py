@@ -126,6 +126,10 @@ SNAPSHOT_OMITTED: Mapping[str, str] = MappingProxyType(
         "verbatim prompts and model answers besides.",
         "ai_actions": "Rides out with its conversation: what the assistant "
         "proposed changing there, and what became of each proposal.",
+        "wishlist_mark_seen": "When each person last opened a wishlist item, "
+        "which only clears their menu dot. A read receipt naming people who may "
+        "not be on the installation it lands in; without it a reached mark "
+        "shows its dot again once, which is the honest default.",
         "ai_memories": "What the household told the assistant to keep: their "
         "plans and the purchases they weighed, in their own words. Personal "
         "prose, kept out of a snapshot and of a clone for the reason the "

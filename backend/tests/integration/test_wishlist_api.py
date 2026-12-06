@@ -11,7 +11,7 @@ from decimal import Decimal
 import pytest
 from sqlalchemy import func, select
 
-from igab.db.models import ChangeLog, WishlistItem
+from igab.db.models import ChangeLog, wishlist_mark_seen
 
 from .factories import (
     add_budget_member,
@@ -47,6 +47,14 @@ async def _list(api_client, budget, **params):
     r = await api_client.get(_url(budget), params=params)
     assert r.status_code == 200, r.text
     return r.json()
+
+
+async def _seen_by(db_session, item) -> set:
+    """Who has opened `item` since its mark was reached (`wishlist_mark_seen`)."""
+    rows = await db_session.execute(
+        select(wishlist_mark_seen.c.user_id).where(wishlist_mark_seen.c.wish_id == item["id"])
+    )
+    return set(rows.scalars())
 
 
 async def _post(api_client, budget, item, action, **body):
@@ -558,7 +566,7 @@ class TestAttention:
         r = await api_client.get(f"{_url(budget)}/attention", params={"today": TODAY.isoformat()})
         assert r.json() == {"dot": False}
 
-    async def test_noticed_stamps_the_item_and_records_nothing(
+    async def test_noticed_stamps_the_opener_and_records_nothing(
         self, api_client, db_session, budget
     ):
         made = await _add(api_client, budget)
@@ -567,9 +575,23 @@ class TestAttention:
         r = await api_client.post(f"{_url(budget)}/{made['id']}/noticed")
         assert r.status_code == 204
         assert await db_session.scalar(count) == before
-        row = await db_session.get(WishlistItem, made["id"])
-        await db_session.refresh(row)
-        assert row.mark_noticed_at is not None
+        assert await _seen_by(db_session, made) == {api_client.test_user.id}
+
+    async def test_only_the_people_an_item_is_for_mark_it_seen(
+        self, api_client, db_session, budget
+    ):
+        """Opening Sam's item must not clear Sam's dot; opening a household
+        item clears only the opener's — Sam still has his."""
+        sam = await create_user(db_session)
+        await add_budget_member(db_session, budget, sam)
+        await db_session.flush()
+        sams = await _add(api_client, budget, name="Headphones", owner_user_id=str(sam.id))
+        ours = await _add(api_client, budget, name="Pan", owner_user_id=None)
+        for item in (sams, ours):
+            r = await api_client.post(f"{_url(budget)}/{item['id']}/noticed")
+            assert r.status_code == 204
+        assert await _seen_by(db_session, sams) == set()
+        assert await _seen_by(db_session, ours) == {api_client.test_user.id}
 
 
 class TestDeleting:
