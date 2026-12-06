@@ -200,6 +200,18 @@ class CoolingOut(ApiModel):
     days_past: int | None
 
 
+class EndingOut(ApiModel):
+    """How a bought or let-go item ended (`guide.wishlist.ending_of`) — what
+    its History row says, counted as the figures count it."""
+
+    on: date | None
+    #: Days from adding to the ending; null for an old row with no date.
+    days: int | None
+    #: Days after (+) or before (−) the cool-off ended; null with none.
+    vs_cooling: int | None
+    waited_out: bool
+
+
 class WishOut(ApiModel):
     id: uuid.UUID
     name: str
@@ -235,7 +247,7 @@ class WishOut(ApiModel):
     mark_noticed_at: datetime | None
     last_check_error: str | None
     created_at: datetime
-    #: The four served facts below are required, nullable where they say
+    #: The five served facts below are required, nullable where they say
     #: so: a path that forgets one must fail at serialization rather than
     #: report a fact as absent.
     #: The envelope it would come out of; null with none, or one since
@@ -246,6 +258,8 @@ class WishOut(ApiModel):
     #: What its page said when read, or a price entered by hand; null until
     #: a reading stated a price.
     price_seen: PriceSeen | None
+    #: How it ended; null while it is wanted.
+    ending: EndingOut | None
     #: On a save only: the item has a link it did not have, and link reading
     #: is on, so its page is to be read now (POST …/readings). The server's
     #: decision; the client only carries it out, so it can say what it found.

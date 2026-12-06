@@ -442,6 +442,43 @@ def waited_out(item: FigureInput) -> bool:
 
 
 @dataclass(frozen=True)
+class Ending:
+    """How an item that was bought or let go ended, as served on the item.
+
+    The History tables say this per row ("44 days · 14 past", "let go after
+    12 days") and the figures count it, so both read it from here: a row
+    that said 14 past beside a figure that counted it as rushed would be the
+    list contradicting itself.
+    """
+
+    on: date | None
+    #: Days from adding to the ending; None for an old row with no date.
+    days: int | None
+    #: Days after (+) or before (−) the cool-off ended; 0 on its last day.
+    #: None with no cool-off, or no date.
+    vs_cooling: int | None
+    #: Whether it ended only once the cool-off was over (`waited_out`).
+    waited_out: bool
+
+
+def ending_of(item: FigureInput) -> Ending | None:
+    """The ending of an item that was bought or let go; None while wanted."""
+    if item.status not in ("bought", "let_go"):
+        return None
+    ended = ended_on(item)
+    return Ending(
+        on=ended,
+        days=None if ended is None else (ended - item.added_on).days,
+        vs_cooling=(
+            None
+            if ended is None or item.cooling_until is None
+            else (ended - item.cooling_until).days
+        ),
+        waited_out=waited_out(item),
+    )
+
+
+@dataclass(frozen=True)
 class DaysToBuy:
     days: int
     item_id: UUID
@@ -483,10 +520,11 @@ def wishlist_figures(items: Iterable[FigureInput], window: Range, today: date) -
     bought = [i for i in ended if i.status == "bought"]
     let_go = [i for i in ended if i.status == "let_go"]
 
+    # The same days each row's `ending` serves, so a figure and the History
+    # table can never count one item two ways.
+    endings = [(i, ending_of(i)) for i in bought]
     timed = [
-        DaysToBuy((i.bought_on - i.added_on).days, i.id, i.name)
-        for i in bought
-        if i.bought_on is not None
+        DaysToBuy(e.days, i.id, i.name) for i, e in endings if e is not None and e.days is not None
     ]
     by_days = sorted(timed, key=lambda d: (d.days, d.name, str(d.item_id)))
     return Figures(

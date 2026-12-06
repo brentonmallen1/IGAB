@@ -102,6 +102,18 @@ export interface WishCooling {
   days_past: number | null
 }
 
+/** How a bought or let-go item ended (`guide.wishlist.ending_of`), counted
+ *  the way the figures count it — so a History row and the figure above it
+ *  cannot disagree about one item. */
+export interface WishEnding {
+  on: string | null
+  /** Days from adding to the ending; null for an old row with no date. */
+  days: number | null
+  /** Days after (+) or before (−) the cool-off ended; null with none. */
+  vs_cooling: number | null
+  waited_out: boolean
+}
+
 export interface Wish {
   id: string
   name: string
@@ -145,6 +157,8 @@ export interface Wish {
   cooling: WishCooling
   /** What its page said when read, or a price entered by hand. */
   price_seen: PriceSeen | null
+  /** How it ended; null while it is wanted. */
+  ending: WishEnding | null
   /** On a save's answer only: the item has a new link to read now. */
   read_link?: boolean
 }
