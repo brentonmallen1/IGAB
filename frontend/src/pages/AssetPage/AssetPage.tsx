@@ -297,6 +297,8 @@ export function AssetPage() {
                         {editingId === v.id ? (
                           <input
                             className="asset-page__edit-input"
+                            data-raw-control="in-place"
+                            aria-label={`Value on ${formatDate(v.date)}`}
                             type="number"
                             min="0"
                             step="0.01"
@@ -318,23 +320,22 @@ export function AssetPage() {
                         {delta === null ? '—' : `${delta >= 0 ? '+' : ''}${formatMoney(delta)}`}
                       </td>
                       <td className="asset-page__row-actions">
-                        <button
-                          title="Correct this value"
-                          aria-label={`Correct the ${v.date} value`}
+                        <IconButton
+                          size="sm"
+                          label={`Correct the ${v.date} value`}
+                          icon={<Pencil />}
                           onClick={() => {
                             setEditingId(v.id)
                             setEditValue(String(v.value))
                           }}
-                        >
-                          <Pencil size={13} />
-                        </button>
-                        <button
-                          title="Remove this point"
-                          aria-label={`Remove the ${v.date} value`}
+                        />
+                        <IconButton
+                          size="sm"
+                          variant="remove"
+                          label={`Remove the ${v.date} value`}
+                          icon={<Trash2 />}
                           onClick={() => handleDeletePoint(v.id, formatDate(v.date))}
-                        >
-                          <Trash2 size={13} />
-                        </button>
+                        />
                       </td>
                     </tr>
                   )

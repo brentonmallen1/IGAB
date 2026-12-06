@@ -29,7 +29,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useFormatters } from '../../hooks/useFormatters'
 import { confirmAsync } from '../../stores/confirmStore'
 import toast from 'react-hot-toast'
-import { PageHeader } from '../../components/ui/PageHeader'
+import { Button, IconButton, PageHeader } from '../../components/ui'
 import { groupChanges, redoHeadId, summarizeBatch } from './groupChanges'
 import { useUndoRedo } from '../../hooks/useUndoRedo'
 import { actionTypeLabel, entityTypeLabel } from './changeLabels'
@@ -232,23 +232,19 @@ export function ActivityPage() {
 
         {(offset > 0 || hasMore) && (
           <div className="activity-page__pagination">
-            <button
-              className="activity-page__page-btn"
+            <Button
+              size="sm"
               disabled={offset === 0}
               onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
             >
               ← Newer
-            </button>
+            </Button>
             <span className="activity-page__page-info">
               {offset + 1}–{Math.min(offset + changes.length, total)} of {total}
             </span>
-            <button
-              className="activity-page__page-btn"
-              disabled={!hasMore}
-              onClick={() => setOffset(offset + PAGE_SIZE)}
-            >
+            <Button size="sm" disabled={!hasMore} onClick={() => setOffset(offset + PAGE_SIZE)}>
               Older →
-            </button>
+            </Button>
           </div>
         )}
       </div>
@@ -291,9 +287,11 @@ function BatchHeader({
 
   return (
     <div className={`batch-header ${allUndone ? 'batch-header--undone' : ''}`}>
+      {/* The batch's own line, folding open the changes it holds. */}
       <button
         type="button"
         className="batch-header__toggle"
+        data-raw-control="row"
         onClick={onToggle}
         aria-expanded={isOpen}
       >
@@ -310,26 +308,17 @@ function BatchHeader({
         <>
           <span className="batch-header__badge">Undone</span>
           {showRedo && (
-            <button
-              type="button"
-              className="change-card__undo"
-              onClick={onRedo}
-              title="Redo this whole batch"
-            >
-              <Redo2 size={14} />
-            </button>
+            <IconButton size="sm" onClick={onRedo} label="Redo this whole batch" icon={<Redo2 />} />
           )}
         </>
       ) : (
-        <button
-          type="button"
-          className="change-card__undo"
+        <IconButton
+          size="sm"
           onClick={onUndo}
           disabled={isUndoing}
-          title="Undo this whole batch"
-        >
-          <Undo2 size={14} />
-        </button>
+          label="Undo this whole batch"
+          icon={<Undo2 />}
+        />
       )}
     </div>
   )
@@ -369,9 +358,11 @@ function ChangeCard({
     <div className={`change-card ${isUndone ? 'change-card--undone' : ''}`}>
       <div className="change-card__icon">{icon}</div>
       <div className="change-card__content">
+        {/* The entry itself, opening its before → after detail. */}
         <button
           type="button"
           className="change-card__reveal"
+          data-raw-control="row"
           onClick={() => setOpen((o) => !o)}
           disabled={rows.length === 0}
           aria-expanded={open}
@@ -416,19 +407,16 @@ function ChangeCard({
         {isUndone && <div className="change-card__undone-badge">Undone</div>}
       </div>
       {!isUndone && (
-        <button
-          className="change-card__undo"
+        <IconButton
+          size="sm"
           onClick={onUndo}
           disabled={isUndoing}
-          title="Undo this change"
-        >
-          <Undo2 size={14} />
-        </button>
+          label="Undo this change"
+          icon={<Undo2 />}
+        />
       )}
       {isUndone && showRedo && (
-        <button className="change-card__undo" onClick={onRedo} title="Redo this change">
-          <Redo2 size={14} />
-        </button>
+        <IconButton size="sm" onClick={onRedo} label="Redo this change" icon={<Redo2 />} />
       )}
     </div>
   )

@@ -16,18 +16,14 @@ const CASES: Array<[file: string, selector: string, prop: string]> = [
   // The phone's account header: one row, and the two sheets behind it. The
   // desktop header (its fold control, its action buttons, the duplicates
   // banner) is not drawn on a phone, so it owes the floor nowhere. Its
-  // primary, its tools button and the sheets' notice buttons are the shared
-  // Button and IconButton now, which carry the floor themselves
-  // (primitives.test.tsx).
+  // primary, its tools button, the sheets' notice buttons and the liability
+  // terms' Edit terms / Payoff detail are the shared Button and IconButton
+  // now, which carry the floor themselves (primitives.test.tsx).
   ['pages/AccountPage/AccountPhoneHeader.css', '.account-phone-header__notice', 'min-height'],
   ['pages/AccountPage/AccountPhoneHeader.css', '.account-phone-header__notice', 'min-width'],
   ['pages/AccountPage/AccountSheets.css', '.account-sheet__action', 'min-height'],
-  ['pages/AccountPage/AccountSheets.css', '.account-sheet .liability-terms__btn', 'min-height'],
-  ['pages/AccountPage/AccountSheets.css', '.account-sheet .liability-terms__link', 'min-height'],
   // Every section fold — on a phone the register's Upcoming starts folded.
   ['components/common/Collapsible/Collapsible.css', '.collapsible__header', 'min-height'],
-  ['pages/BudgetSelectorPage/BudgetSelectorPage.css', '.ynab-mapping__disposition', 'min-height'],
-  ['pages/BudgetSelectorPage/BudgetSelectorPage.css', '.ynab-mapping__type', 'min-height'],
   // The phone's budget header (M2): one row, and the Tools sheet behind it.
   // Its Assign, chips and Tools button are the shared Button, ActionChip and
   // IconButton, which carry the floor themselves; so do the Tools sheet's

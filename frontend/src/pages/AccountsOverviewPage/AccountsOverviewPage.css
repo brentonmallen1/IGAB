@@ -166,32 +166,6 @@
   opacity: 1;
 }
 
-.accounts-overview__action-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  border-radius: var(--border-radius-sm);
-  border: none;
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-  transition:
-    background var(--transition-fast),
-    color var(--transition-fast);
-}
-
-.accounts-overview__action-btn:hover {
-  background: var(--bg-secondary);
-  color: var(--text-primary);
-}
-
-.accounts-overview__action-btn--danger:hover {
-  background: color-mix(in srgb, var(--color-negative) 12%, transparent);
-  color: var(--color-negative);
-}
-
 .accounts-overview__row-balances {
   display: flex;
   flex-direction: column;
@@ -238,15 +212,10 @@
 }
 
 /* Hover-revealed row actions do not exist on a touch screen: edit, settings
-   and delete for every account were unreachable on a phone. Shown, at the
-   tap floor. */
+   and delete for every account were unreachable on a phone. Shown; the
+   IconButtons carry the tap floor themselves. */
 @media (hover: none) {
   .accounts-overview__row-actions {
     opacity: 1;
-  }
-
-  .accounts-overview__action-btn {
-    width: var(--tap-min);
-    height: var(--tap-min);
   }
 }

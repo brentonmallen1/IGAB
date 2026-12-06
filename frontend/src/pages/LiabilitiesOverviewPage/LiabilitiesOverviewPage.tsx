@@ -79,8 +79,10 @@ export function LiabilitiesOverviewPage() {
                 ? accounts?.find((a) => a.id === liability.linked_account_id)
                 : undefined
               return (
+                // A tile that opens the liability it shows.
                 <button
                   key={liability.id}
+                  data-raw-control="row"
                   className="liability-card surface"
                   onClick={() => navigate(`/liabilities/${liability.id}`)}
                 >

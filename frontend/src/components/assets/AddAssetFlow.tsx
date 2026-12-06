@@ -39,7 +39,13 @@ export function AddAssetFlow({ onClose }: Props) {
   return (
     <Dialog title="Add an asset" onClose={onClose} historyKey="add-asset">
       <div className="add-asset">
-        <button type="button" className="add-asset__option" onClick={() => setStep('balance')}>
+        {/* The two answers to one question, each opening its own form. */}
+        <button
+          type="button"
+          className="add-asset__option"
+          data-raw-control="option"
+          onClick={() => setStep('balance')}
+        >
           <TrendingUp size={18} aria-hidden className="add-asset__icon" />
           <span className="add-asset__text">
             <span className="add-asset__name">Track its balance</span>
@@ -52,6 +58,7 @@ export function AddAssetFlow({ onClose }: Props) {
         <button
           type="button"
           className="add-asset__option"
+          data-raw-control="option"
           onClick={() => setStep('value')}
           disabled={!budgetId}
         >

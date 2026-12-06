@@ -167,40 +167,6 @@
   flex-shrink: 0;
 }
 
-.budget-card__menu-btn {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  padding: 6px;
-  border-radius: var(--border-radius-sm);
-  color: var(--text-muted);
-  font-size: var(--font-size-sm);
-  transition:
-    color var(--transition-fast),
-    background-color var(--transition-fast);
-}
-
-.budget-card__menu-btn:hover {
-  color: var(--text-primary);
-  background-color: var(--bg-hover);
-}
-
-.budget-card__save-btn {
-  padding: 6px var(--spacing-md);
-  background-color: var(--color-accent);
-  color: var(--text-inverse);
-  border-radius: var(--border-radius-sm);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-medium);
-  white-space: nowrap;
-  flex-shrink: 0;
-  transition: opacity var(--transition-fast);
-}
-
-.budget-card__save-btn:hover {
-  opacity: 0.85;
-}
-
 .budget-card__rename-input {
   flex: 1;
   font-size: var(--font-size-sm);
@@ -283,14 +249,6 @@
   flex-shrink: 0;
 }
 
-.selector-card__link {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--spacing-xs);
-  text-decoration: none;
-  white-space: nowrap;
-}
-
 .selector-field {
   display: flex;
   flex-direction: column;
@@ -305,61 +263,11 @@
   color: var(--text-muted);
 }
 
-.selector-field__input {
-  font-size: var(--font-size-sm);
-  color: var(--text-primary);
-  background-color: var(--input-bg);
-  border: 1px solid var(--input-border);
-  border-radius: var(--border-radius-sm);
-  padding: 6px 10px;
-  width: 100%;
-  outline: none;
-}
-
-.selector-field__input:focus {
-  border-color: var(--input-focus-ring);
-}
-
 .selector-card__footer {
   display: flex;
   align-items: center;
   gap: var(--spacing-md);
   flex-wrap: wrap;
-}
-
-.selector-btn {
-  padding: 7px var(--spacing-lg);
-  background-color: var(--color-accent);
-  color: var(--text-inverse);
-  border-radius: var(--border-radius-sm);
-  font-size: var(--font-size-sm);
-  font-weight: 500;
-  transition: opacity var(--transition-fast);
-}
-
-.selector-btn:hover:not(:disabled) {
-  opacity: 0.85;
-}
-
-.selector-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-/* Demoted button for the throwaway sample budget (its card is a dashed Surface) */
-.selector-btn--secondary {
-  background-color: transparent;
-  color: var(--text-secondary);
-  border: 1px solid var(--border-color);
-  transition:
-    color var(--transition-fast),
-    border-color var(--transition-fast);
-}
-
-.selector-btn--secondary:hover:not(:disabled) {
-  opacity: 1;
-  color: var(--text-primary);
-  border-color: var(--color-accent);
 }
 
 .selector-result {
@@ -412,79 +320,9 @@
   padding: var(--spacing-sm);
 }
 
-.sample-tier {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-sm);
-  margin-bottom: var(--spacing-md);
-}
-
-/* The import preview's history choice: the sample-tier radios, in a fieldset
-   with its own small legend. */
+/* The import preview's history choice, under the verdict. */
 .history-choice {
-  margin: var(--spacing-sm) 0 0;
-  padding: 0;
-  border: none;
-}
-
-.history-choice__legend {
-  margin-bottom: var(--spacing-xs);
-  padding: 0;
-  font-size: var(--font-size-xs);
-  color: var(--text-secondary);
-}
-
-.sample-tier__option {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--spacing-sm);
-  padding: var(--spacing-sm) var(--spacing-md);
-  border: 1px solid var(--border-color);
-  border-radius: var(--border-radius);
-  cursor: pointer;
-  transition: border-color var(--transition-fast);
-}
-
-.sample-tier__option--active {
-  border-color: var(--color-accent);
-}
-
-.sample-tier__option input {
-  margin-top: 3px;
-}
-
-.sample-tier__option span {
-  display: flex;
-  flex-direction: column;
-}
-
-.sample-tier__option strong {
-  font-size: var(--font-size-sm);
-  color: var(--text-primary);
-  font-weight: var(--font-weight-semibold);
-}
-
-.sample-tier__option small {
-  font-size: var(--font-size-xs);
-  color: var(--text-muted);
-}
-
-.ynab-mapping__type-help {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0;
-  border: none;
-  background: none;
-  font-size: var(--font-size-xs);
-  font-weight: normal;
-  color: var(--color-accent);
-  cursor: pointer;
-  vertical-align: middle;
-}
-
-.ynab-mapping__type-help:hover {
-  text-decoration: underline;
+  margin-top: var(--spacing-sm);
 }
 
 .ynab-mapping__row {
@@ -498,13 +336,6 @@
   /* Uniform gutter so the review marker below can sit in it without
      shifting flagged rows out of alignment with the rest. */
   padding-left: var(--spacing-xs);
-}
-
-/* Disposition picker — import / import & close / leave out. Reuses the shared
-   input styling so it matches the type picker beside it. */
-.ynab-mapping__disposition {
-  padding: 4px var(--spacing-xs);
-  font-size: var(--font-size-xs);
 }
 
 /* An account we couldn't identify from its name. Marked rather than blocked:
@@ -603,19 +434,6 @@
   color: var(--text-muted);
 }
 
-.ynab-mapping__note-action {
-  padding: 0;
-  border: none;
-  background: none;
-  font: inherit;
-  color: var(--color-accent);
-  cursor: pointer;
-}
-
-.ynab-mapping__note-action:hover {
-  text-decoration: underline;
-}
-
 /* When an account last moved. A YNAB export has no closed-account marker, so
    this is the only thing distinguishing a live account from one dormant
    since 2019. */
@@ -624,8 +442,8 @@
   white-space: nowrap;
 }
 
+/* The type picker is disabled on a skipped row, which dims it already. */
 .ynab-mapping__row--skipped .ynab-mapping__name,
-.ynab-mapping__row--skipped .ynab-mapping__type,
 .ynab-mapping__row--skipped .ynab-mapping__budget-toggle {
   opacity: 0.45;
 }
@@ -646,10 +464,6 @@
   margin-left: var(--spacing-xs);
   color: var(--text-muted);
   font-size: var(--font-size-xs);
-}
-
-.ynab-mapping__type {
-  width: 100%;
 }
 
 .ynab-mapping__budget-toggle {
@@ -740,9 +554,9 @@
     padding: var(--spacing-sm) var(--spacing-xs);
   }
 
+  /* The two pickers are the shared Select, which carries the tap floor. */
   .ynab-mapping__disposition {
     grid-area: disposition;
-    min-height: var(--tap-min);
   }
 
   .ynab-mapping__name {
@@ -752,7 +566,6 @@
 
   .ynab-mapping__type {
     grid-area: type;
-    min-height: var(--tap-min);
   }
 
   .ynab-mapping__budget-toggle {

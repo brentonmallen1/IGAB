@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { WifiOff } from 'lucide-react'
+import { Button } from '../ui'
 import './OfflineBanner.css'
 
 /**
@@ -41,12 +42,9 @@ export function OfflineBanner() {
       <span className="offline-banner__text">
         Can&apos;t reach the server — changes won&apos;t save
       </span>
-      <button
-        className="offline-banner__retry"
-        onClick={() => queryClient.refetchQueries({ type: 'active' })}
-      >
+      <Button size="sm" onClick={() => queryClient.refetchQueries({ type: 'active' })}>
         Retry
-      </button>
+      </Button>
     </div>
   )
 }

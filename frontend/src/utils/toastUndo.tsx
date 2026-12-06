@@ -26,6 +26,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useAppStore } from '../stores/appStore'
 import { conflictMessage, fetchChangeHead, performUndo, type UndoTarget } from '../api/changes'
 import { undoneMessage } from './undoneMessage'
+import { Button } from '../components/ui'
 
 /** One id for every undoable toast: the newest replaces the rest. */
 export const UNDOABLE_TOAST_ID = 'undoable'
@@ -58,9 +59,9 @@ export function useUndoToast(accountId?: string | null): NotifyUndoable {
         (t) => (
           <span className="toast-undo-content">
             {message}
-            <button
-              type="button"
-              className="toast-undo-button"
+            <Button
+              variant="primary"
+              size="sm"
               onClick={async () => {
                 toast.dismiss(t.id)
                 try {
@@ -79,7 +80,7 @@ export function useUndoToast(accountId?: string | null): NotifyUndoable {
               }}
             >
               Undo
-            </button>
+            </Button>
           </span>
         ),
         { id: UNDOABLE_TOAST_ID, duration: UNDOABLE_TOAST_MS }

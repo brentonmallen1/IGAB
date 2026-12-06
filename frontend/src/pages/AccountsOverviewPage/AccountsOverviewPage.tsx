@@ -13,7 +13,7 @@ import {
   ArchiveRestore,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
-import { Badge, Button, PageHeader } from '../../components/ui'
+import { Badge, Button, IconButton, PageHeader } from '../../components/ui'
 import { useUndoToast } from '../../utils/toastUndo'
 import { useAccounts, useDeleteAccount, useUpdateAccount } from '../../api/accounts'
 import { useLiabilities } from '../../api/liabilities'
@@ -119,31 +119,21 @@ function AccountRow({
           {/* Closed accounts are only visible behind "Show closed"; the way
               back should not require opening the settings modal to find it. */}
           {account.is_closed && (
-            <button
-              className="accounts-overview__action-btn"
+            <IconButton
+              size="sm"
               onClick={onReopen}
-              title="Reopen account"
-              aria-label="Reopen account"
-            >
-              <ArchiveRestore size={13} />
-            </button>
+              label="Reopen account"
+              icon={<ArchiveRestore />}
+            />
           )}
-          <button
-            className="accounts-overview__action-btn"
-            onClick={onEdit}
-            title="Edit account"
-            aria-label="Edit account"
-          >
-            <Pencil size={13} />
-          </button>
-          <button
-            className="accounts-overview__action-btn accounts-overview__action-btn--danger"
+          <IconButton size="sm" onClick={onEdit} label="Edit account" icon={<Pencil />} />
+          <IconButton
+            size="sm"
+            variant="remove"
             onClick={onDelete}
-            title="Delete account"
-            aria-label="Delete account"
-          >
-            <Trash2 size={13} />
-          </button>
+            label="Delete account"
+            icon={<Trash2 />}
+          />
         </div>
 
         <div className="accounts-overview__row-balances">
@@ -351,10 +341,10 @@ export function AccountsOverviewPage() {
           {accounts?.length === 0 && (
             <div className="accounts-overview__empty-state">
               <p>No accounts yet.</p>
-              <button className="accounts-overview__add-btn" onClick={() => setIsAddOpen(true)}>
-                <Plus size={14} />
-                <span>Add your first account</span>
-              </button>
+              <Button onClick={() => setIsAddOpen(true)}>
+                <Plus aria-hidden />
+                Add your first account
+              </Button>
             </div>
           )}
         </div>

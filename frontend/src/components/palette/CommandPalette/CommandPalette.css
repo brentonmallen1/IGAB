@@ -129,19 +129,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Desktop: dismissal is Escape/backdrop; the button would be noise. */
-.palette__close {
-  display: none;
-  align-items: center;
-  justify-content: center;
-  min-width: var(--tap-min);
-  min-height: var(--tap-min);
-  background: none;
-  border: none;
-  color: var(--text-muted);
-  cursor: pointer;
-}
-
 /* Full-width top sheet under the notch. The input sits at the top of the
    screen — clear of the keyboard — and the list's existing --app-h-based
    max-height already shrinks when the keyboard is up. */
@@ -167,10 +154,6 @@
 
   .palette [cmdk-item] {
     min-height: var(--tap-min);
-  }
-
-  .palette__close {
-    display: flex;
   }
 }
 

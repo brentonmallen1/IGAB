@@ -67,6 +67,7 @@ import { NavBadge } from '../NavBadge'
 import { SidebarAccountRow } from './SidebarAccountRow'
 import { SidebarGroupHeader } from './SidebarGroupHeader'
 import { AttentionDot } from '../../common/AttentionDot/AttentionDot'
+import { IconButton } from '../../ui'
 
 export function Sidebar() {
   const budgetId = useAppStore((s) => s.currentBudgetId)
@@ -255,18 +256,22 @@ export function Sidebar() {
           ) : (
             !collapsed && <span className="sidebar__logo-text">IGAB</span>
           )}
-          <button
-            className="sidebar__collapse-btn"
+          <IconButton
             onClick={toggleSidebarCollapsed}
-            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          >
-            {collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
-          </button>
+            label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            icon={collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
+          />
         </div>
 
         {!collapsed && (
-          <button className="sidebar__budget-back" onClick={handleAllBudgets} title="Switch budget">
+          // The budget's name, opening the list of budgets: a link at the head
+          // of the nav, drawn as one.
+          <button
+            className="sidebar__budget-back"
+            data-raw-control="row"
+            onClick={handleAllBudgets}
+            title="Switch budget"
+          >
             <ChevronLeft size={14} />
             <span className="sidebar__budget-name">{currentBudgetName ?? 'All budgets'}</span>
           </button>
@@ -292,8 +297,10 @@ export function Sidebar() {
               {!collapsed && <span className="sidebar__whoami-name">{userLabel(me)}</span>}
             </div>
           )}
+          {/* The nav list's last entry, drawn as one of its links. */}
           <button
             className="sidebar__nav-item sidebar__nav-item--logout"
+            data-raw-control="row"
             onClick={logout}
             title="Sign out"
             aria-label="Sign out"
@@ -320,32 +327,29 @@ export function Sidebar() {
                     refreshes — and it covers every connection, which the
                     Accounts page's button did not. */}
                   {syncAll.available && (
-                    <button
+                    <IconButton
+                      size="sm"
                       className="sidebar__group-action"
                       onClick={syncAll.syncAll}
-                      disabled={syncAll.isPending}
-                      aria-label="Sync all accounts"
-                      title="Sync all accounts"
-                    >
-                      <RefreshCw size={12} className={syncAll.isPending ? 'spin' : undefined} />
-                    </button>
+                      busy={syncAll.isPending}
+                      label="Sync all accounts"
+                      icon={<RefreshCw />}
+                    />
                   )}
-                  <button
+                  <IconButton
+                    size="sm"
                     className="sidebar__group-action"
                     onClick={() => navigate('/accounts')}
-                    aria-label="Manage accounts"
-                    title="Manage accounts"
-                  >
-                    <Settings size={12} />
-                  </button>
-                  <button
+                    label="Manage accounts"
+                    icon={<Settings />}
+                  />
+                  <IconButton
+                    size="sm"
                     className="sidebar__group-action"
                     onClick={() => openModal('add-account')}
-                    aria-label="Add account"
-                    title="Add account"
-                  >
-                    <Plus size={12} />
-                  </button>
+                    label="Add account"
+                    icon={<Plus />}
+                  />
                 </>
               }
             />
@@ -417,14 +421,13 @@ export function Sidebar() {
               onLabelClick={() => navigate('/assets')}
               labelTitle={assetRows.length > 0 ? 'All assets' : 'Track an asset'}
               actions={
-                <button
+                <IconButton
+                  size="sm"
                   className="sidebar__group-action"
                   onClick={() => setAssetModalOpen(true)}
-                  aria-label="Add asset"
-                  title="Add asset"
-                >
-                  <Plus size={12} />
-                </button>
+                  label="Add asset"
+                  icon={<Plus />}
+                />
               }
             />
             {!isFolded(SIDEBAR_SECTION_IDS.assets) &&
@@ -469,17 +472,16 @@ export function Sidebar() {
               onLabelClick={() => navigate('/liabilities')}
               labelTitle={liabilityRows.length > 0 ? 'All liabilities' : 'Track a liability'}
               actions={
-                <button
+                <IconButton
+                  size="sm"
                   className="sidebar__group-action"
                   onClick={() => {
                     openModal('liability')
                     navigate('/liabilities')
                   }}
-                  aria-label="Add liability"
-                  title="Add liability"
-                >
-                  <Plus size={12} />
-                </button>
+                  label="Add liability"
+                  icon={<Plus />}
+                />
               }
             />
             {!isFolded(SIDEBAR_SECTION_IDS.liabilities) &&
@@ -515,8 +517,11 @@ export function Sidebar() {
                     <>
                       {syncIconFor(row.syncAccountId)}
                       {row.registerAccountId && (
+                        // A 16px mark inside the dense account row, revealed on
+                        // hover; a 28px button would make every debt row taller.
                         <button
                           className="sidebar__register-btn"
+                          data-raw-control="mark"
                           onClick={(e) => {
                             e.stopPropagation()
                             navigate(`/accounts/${row.registerAccountId}`)
@@ -544,8 +549,10 @@ export function Sidebar() {
             ].map((acc: Account) => {
               const active = isRowActive(accountTarget(acc.id), null, sidebarLocation)
               return (
+                // The collapsed rail's account tile: it opens the account.
                 <button
                   key={acc.id}
+                  data-raw-control="row"
                   className={`sidebar__account-mini ${active ? 'sidebar__account-mini--active' : ''}`}
                   aria-current={active ? 'page' : undefined}
                   onClick={() => handleAccountClick(acc)}

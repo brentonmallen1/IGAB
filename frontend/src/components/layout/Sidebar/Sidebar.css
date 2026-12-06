@@ -122,18 +122,30 @@
   color: var(--sidebar-text-primary);
 }
 
-/* Collapsed: one icon, under the expand button. */
+/* Collapsed: one IconButton, under the expand button, with no box around
+   it — and nothing clipping its focus ring. */
 .sidebar-switcher--rail {
   flex: none;
+  border: 0;
+  overflow: visible;
 }
 
-.sidebar-switcher--rail .sidebar-switcher__menu {
-  width: 34px;
-  border-left: 0;
-  color: var(--sidebar-text-primary);
+/* The icon tools in the band (collapse, the page menu, a section's sync,
+   manage and add) are IconButtons, drawn in the accent. The page's accent
+   fails on the dark sidebar in the light themes, so in the two places those
+   tools sit, "accent" is the sidebar's own: contrast.test.ts holds
+   --sidebar-accent to AA on --sidebar-bg and on its 12% wash, which is the
+   ghost button's hover. Scoped to these rows, not the whole sidebar: a count
+   badge on an accent fill (AI Activity) reads its text against the page's
+   accent and must keep it. */
+.sidebar__logo,
+.sidebar__group-actions {
+  --color-accent: var(--sidebar-accent);
 }
 
 .sidebar__logo-text {
+  /* Pushes the collapse button to the row's end. */
+  margin-right: auto;
   font-size: var(--font-size-lg);
   font-weight: 700;
   color: var(--sidebar-accent);
@@ -304,7 +316,9 @@ button.sidebar__group-label:hover {
 .sidebar__group-actions {
   display: flex;
   align-items: center;
-  gap: var(--spacing-xs);
+  /* The icon buttons' own square spaces them; a gap on top cost the label
+     its room in a 240px sidebar. */
+  gap: 0;
   margin-left: auto;
   padding-left: var(--spacing-sm);
   flex-shrink: 0;
@@ -325,23 +339,10 @@ button.sidebar__group-label:hover {
   color: var(--color-negative);
 }
 
+/* A section's icon buttons overhang the header's line rather than push it
+   taller (placement only; the look is IconButton's). */
 .sidebar__group-action {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  border-radius: var(--border-radius-sm);
-  color: var(--sidebar-text-muted);
-  flex-shrink: 0;
-  transition:
-    color var(--transition-fast),
-    background-color var(--transition-fast);
-}
-
-.sidebar__group-action:hover {
-  color: var(--sidebar-text-primary);
-  background-color: var(--sidebar-hover);
+  margin-block: -6px;
 }
 
 /* Mode icon: Link2 = managed (tracked from an account), PenLine = manual */
@@ -557,26 +558,6 @@ button.sidebar__group-label:hover {
   font-size: var(--font-size-sm);
 }
 
-.sidebar__collapse-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: var(--border-radius-sm);
-  color: var(--sidebar-text-muted);
-  flex-shrink: 0;
-  margin-left: auto;
-  transition:
-    background-color var(--transition-fast),
-    color var(--transition-fast);
-}
-
-.sidebar__collapse-btn:hover {
-  background-color: var(--sidebar-hover);
-  color: var(--sidebar-text-primary);
-}
-
 .sidebar__accounts-mini {
   display: flex;
   flex-direction: column;
@@ -694,10 +675,4 @@ button.sidebar__group-label:hover {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-/* In the collapsed rail the top row stacks, so the collapse button's
-   push-to-the-right margin would shove it off centre. */
-.sidebar--collapsed .sidebar__collapse-btn {
-  margin-left: 0;
 }

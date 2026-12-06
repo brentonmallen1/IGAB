@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useLogin } from '../../api/auth'
+import { Button, Field, Input } from '../../components/ui'
 import './LoginPage.css'
 
 export function LoginPage() {
@@ -28,14 +29,9 @@ export function LoginPage() {
         </div>
 
         <form className="login-card__form" onSubmit={handleSubmit}>
-          <div className="login-card__field">
-            <label className="login-card__label" htmlFor="email">
-              Email
-            </label>
-            <input
-              id="email"
+          <Field label="Email">
+            <Input
               type="email"
-              className="login-card__input"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="admin@example.com"
@@ -44,17 +40,12 @@ export function LoginPage() {
               aria-invalid={loginMutation.isError || undefined}
               aria-describedby={loginMutation.isError ? 'login-error' : undefined}
             />
-          </div>
+          </Field>
 
-          <div className="login-card__field">
-            <label className="login-card__label" htmlFor="password">
-              Password
-            </label>
-            <input
-              id="password"
+          <Field label="Password">
+            <Input
               type="password"
               enterKeyHint="go"
-              className="login-card__input"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
@@ -62,17 +53,24 @@ export function LoginPage() {
               aria-invalid={loginMutation.isError || undefined}
               aria-describedby={loginMutation.isError ? 'login-error' : undefined}
             />
-          </div>
+          </Field>
 
+          {/* One message for the pair: which of the two was wrong is not
+              something to tell a stranger. Both fields point at it. */}
           {loginMutation.isError && (
             <div id="login-error" role="alert" className="login-card__error">
               Invalid email or password.
             </div>
           )}
 
-          <button type="submit" className="login-card__submit" disabled={loginMutation.isPending}>
-            {loginMutation.isPending ? 'Signing in…' : 'Sign in'}
-          </button>
+          <Button
+            type="submit"
+            variant="primary"
+            className="login-card__submit"
+            busy={loginMutation.isPending}
+          >
+            Sign in
+          </Button>
         </form>
       </div>
     </div>

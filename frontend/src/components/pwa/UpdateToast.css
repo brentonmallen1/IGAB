@@ -8,40 +8,8 @@
   color: var(--text-primary);
 }
 
-.update-toast__button {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--spacing-xs);
-  padding: 4px 10px;
-  border: none;
-  border-radius: var(--border-radius-sm);
-  background: var(--color-accent);
-  color: var(--bg-primary);
-  font-size: var(--font-size-sm);
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.update-toast__button:hover {
-  opacity: 0.9;
-}
-
-.update-toast__dismiss {
-  padding: 4px 8px;
-  border: none;
-  border-radius: var(--border-radius-sm);
-  background: transparent;
-  color: var(--text-muted);
-  font-size: var(--font-size-sm);
-  cursor: pointer;
-}
-
-.update-toast__dismiss:hover {
-  color: var(--text-primary);
-}
-
-/* The update prompt is persistent (duration: Infinity) and its two actions are
-   the only way to dismiss it, so they have to be comfortably pressable. */
+/* On a phone the words take their own line and the two actions share the
+   next, Later at its end. (The buttons carry the tap floor themselves.) */
 @media (max-width: 768px) {
   .update-toast {
     flex-wrap: wrap;
@@ -50,13 +18,6 @@
 
   .update-toast__text {
     flex: 1 0 100%;
-  }
-
-  .update-toast__button,
-  .update-toast__dismiss {
-    min-height: var(--tap-min);
-    padding-left: var(--spacing-md);
-    padding-right: var(--spacing-md);
   }
 
   .update-toast__dismiss {

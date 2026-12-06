@@ -134,6 +134,7 @@ export function Header() {
       <div className="header__palette-wrap">
         <button
           className="header__palette-btn"
+          data-raw-control="field-look"
           onClick={openPalette}
           aria-label="Open command palette"
           aria-keyshortcuts={IS_MAC ? 'Meta+K' : 'Control+K'}
@@ -181,6 +182,7 @@ export function Header() {
                 {PALETTES.map((p) => (
                   <button
                     key={p.id}
+                    data-raw-control="option"
                     className={`header__theme-option ${
                       p.id === getPaletteForTheme(theme).id ? 'header__theme-option--active' : ''
                     }`}

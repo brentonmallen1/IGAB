@@ -25,9 +25,11 @@ export function SelectorSection({
 }) {
   return (
     <Surface as="section" className="selector-card" dashed={dashed}>
+      {/* The card's own header, folding open the form it heads. */}
       <button
         type="button"
         className="selector-card__header selector-card__header--toggle"
+        data-raw-control="row"
         onClick={onToggle}
         aria-expanded={open}
       >

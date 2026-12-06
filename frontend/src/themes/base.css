@@ -645,14 +645,8 @@ textarea:focus-visible {
    2-4px apart, so a later sibling paints over the glow on one side. The
    shared SegmentedControl and Tabs carry no glow at all. */
 [class*='btn--primary'],
-.update-toast__button,
 .guide-checkup__run,
-.login-card__submit,
-.import-btn,
 .budget-page__create-btn,
-.budget-card__save-btn,
-.selector-btn,
-.toast-undo-button,
 /* solid accent dots and badges */
 .sidebar__update-badge,
 .more-sheet__update-badge {
@@ -1166,26 +1160,11 @@ html[data-keyboard="open"] {
   font-size: 129%;
 }
 
-/* Toast with inline undo button (toastUndo.tsx) */
+/* Toast with its inline Undo Button (toastUndo.tsx) */
 .toast-undo-content {
   display: flex;
   align-items: center;
   gap: var(--spacing-md);
-}
-.toast-undo-button {
-  padding: var(--spacing-xs) var(--spacing-sm);
-  border-radius: var(--border-radius-sm);
-  background: var(--color-accent);
-  color: var(--bg-primary);
-  font-weight: var(--font-weight-semibold);
-  font-size: var(--font-size-xs);
-  cursor: pointer;
-  white-space: nowrap;
-  border: none;
-  transition: opacity var(--transition-fast);
-}
-.toast-undo-button:hover {
-  opacity: 0.85;
 }
 
 /* Count badges and status dots on nav items and rows.

@@ -1,5 +1,5 @@
 import { today } from '../../utils/dates'
-import { Button, IconButton, PageHeader } from '../../components/ui'
+import { Button, IconButton, PageHeader, SegmentedControl } from '../../components/ui'
 import { parseAmountInput } from '../../utils/money'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
@@ -277,13 +277,13 @@ export function LiabilityPage() {
               zero above is "not answered", not "paid off". Enter what you owe and it becomes the
               account's opening balance.
             </span>
-            <button
-              className="liability-page__action"
+            <Button
+              size="sm"
               onClick={() => setShowOpeningForm(true)}
               disabled={createTransaction.isPending}
             >
               Enter the current balance
-            </button>
+            </Button>
           </div>
         )}
 
@@ -294,15 +294,9 @@ export function LiabilityPage() {
               entry. Add an opening balance so payments and payoff dates track from real
               transactions.
             </span>
-            <button
-              className="liability-page__action"
-              onClick={handleSeedOpeningBalance}
-              disabled={createTransaction.isPending}
-            >
-              {createTransaction.isPending
-                ? 'Adding…'
-                : `Add ${formatMoney(-liability.current_balance)} opening balance`}
-            </button>
+            <Button size="sm" onClick={handleSeedOpeningBalance} busy={createTransaction.isPending}>
+              Add {formatMoney(-liability.current_balance)} opening balance
+            </Button>
           </div>
         )}
 
@@ -493,12 +487,9 @@ export function LiabilityPage() {
                   autoFocus
                   aria-label="Category to track payments from"
                 />
-                <button
-                  className="liability-page__hint-dismiss"
-                  onClick={() => setShowLinkPicker(false)}
-                >
+                <Button variant="ghost" size="sm" onClick={() => setShowLinkPicker(false)}>
                   Cancel
-                </button>
+                </Button>
               </div>
             ) : (
               <>
@@ -506,9 +497,9 @@ export function LiabilityPage() {
                   Link a budget category to track real payments — its spending becomes this
                   liability's payment history.
                 </span>
-                <button className="liability-page__action" onClick={() => setShowLinkPicker(true)}>
+                <Button size="sm" onClick={() => setShowLinkPicker(true)}>
                   Link a category
-                </button>
+                </Button>
               </>
             )}
           </div>
@@ -518,9 +509,9 @@ export function LiabilityPage() {
             <span>
               Payments tracked from <strong>{linkedCategory.name}</strong>
             </span>
-            <button className="liability-page__hint-dismiss" onClick={handleUnlinkCategory}>
+            <Button variant="ghost" size="sm" onClick={handleUnlinkCategory}>
               Unlink
-            </button>
+            </Button>
           </div>
         )}
 
@@ -545,12 +536,13 @@ export function LiabilityPage() {
                 </>
               )}
             </span>
-            <button
-              className="liability-page__hint-dismiss"
+            <Button
+              variant="ghost"
+              size="sm"
               onClick={() => linkAsset.mutate({ liabilityId: liability!.id, assetId: null })}
             >
               Unlink
-            </button>
+            </Button>
           </div>
         ) : (
           <div className="liability-page__hint">
@@ -568,12 +560,9 @@ export function LiabilityPage() {
                 <Link to="/assets" className="liability-page__link">
                   Track a new one
                 </Link>
-                <button
-                  className="liability-page__hint-dismiss"
-                  onClick={() => setShowAssetPicker(false)}
-                >
+                <Button variant="ghost" size="sm" onClick={() => setShowAssetPicker(false)}>
                   Cancel
-                </button>
+                </Button>
               </div>
             ) : (
               <>
@@ -581,9 +570,9 @@ export function LiabilityPage() {
                   Securing an asset — a home, a vehicle? Link it and this page shows the equity
                   between its value and what is owed.
                 </span>
-                <button className="liability-page__action" onClick={() => setShowAssetPicker(true)}>
+                <Button size="sm" onClick={() => setShowAssetPicker(true)}>
                   What is this securing?
-                </button>
+                </Button>
               </>
             )}
           </div>
@@ -606,20 +595,16 @@ export function LiabilityPage() {
             <div className="liability-page__section-header">
               <h2>Paydown</h2>
               <div className="liability-page__chart-controls">
-                <div className="liability-page__toggle">
-                  <button
-                    className={chartMode === 'now' ? 'active' : ''}
-                    onClick={() => setChartMode('now')}
-                  >
-                    Now
-                  </button>
-                  <button
-                    className={chartMode === 'beginning' ? 'active' : ''}
-                    onClick={() => setChartMode('beginning')}
-                  >
-                    Beginning
-                  </button>
-                </div>
+                <SegmentedControl
+                  size="sm"
+                  label="Where the chart starts"
+                  value={chartMode}
+                  onValueChange={setChartMode}
+                  options={[
+                    { value: 'now', label: 'Now' },
+                    { value: 'beginning', label: 'Beginning' },
+                  ]}
+                />
               </div>
             </div>
           }
@@ -656,14 +641,10 @@ export function LiabilityPage() {
                     A paydown curve needs the APR and minimum payment — they decide how much of each
                     payment is interest, and therefore when this is gone.
                   </p>
-                  <button
-                    type="button"
-                    className="liability-page__empty-action"
-                    onClick={() => openModal('liability', liability.id)}
-                  >
-                    <Settings size={13} />
+                  <Button size="sm" onClick={() => openModal('liability', liability.id)}>
+                    <Settings aria-hidden />
                     Add the terms
-                  </button>
+                  </Button>
                 </div>
               ) : (
                 <PaydownChart
@@ -686,26 +667,22 @@ export function LiabilityPage() {
             <div className="liability-page__section-header">
               <h2>Amortization schedule</h2>
               {amortization?.extra_schedule ? (
-                <div className="liability-page__toggle" role="group" aria-label="Which schedule">
-                  <button
-                    type="button"
-                    className={scheduleView === 'extra' ? 'active' : ''}
-                    aria-pressed={scheduleView === 'extra'}
-                    onClick={() => setScheduleView('extra')}
-                  >
-                    {extraPayment > 0 && extraPayment === storedPlan && curtailment === 0
-                      ? 'My plan'
-                      : 'With extra'}
-                  </button>
-                  <button
-                    type="button"
-                    className={scheduleView === 'minimum' ? 'active' : ''}
-                    aria-pressed={scheduleView === 'minimum'}
-                    onClick={() => setScheduleView('minimum')}
-                  >
-                    Minimum
-                  </button>
-                </div>
+                <SegmentedControl
+                  size="sm"
+                  label="Which schedule"
+                  value={scheduleView}
+                  onValueChange={setScheduleView}
+                  options={[
+                    {
+                      value: 'extra',
+                      label:
+                        extraPayment > 0 && extraPayment === storedPlan && curtailment === 0
+                          ? 'My plan'
+                          : 'With extra',
+                    },
+                    { value: 'minimum', label: 'Minimum' },
+                  ]}
+                />
               ) : (
                 <span className="liability-page__section-sub">At the minimum payment</span>
               )}
@@ -717,14 +694,10 @@ export function LiabilityPage() {
               !amortization.terms_complete ? (
                 <div className="liability-page__empty">
                   <p>Add this liability&apos;s APR and minimum payment to see its schedule.</p>
-                  <button
-                    type="button"
-                    className="liability-page__empty-action"
-                    onClick={() => openModal('liability', liability.id)}
-                  >
-                    <Settings size={13} />
+                  <Button size="sm" onClick={() => openModal('liability', liability.id)}>
+                    <Settings aria-hidden />
                     Add the terms
-                  </button>
+                  </Button>
                 </div>
               ) : amortization.baseline_never_pays_off &&
                 amortization.baseline_schedule.length === 0 ? (

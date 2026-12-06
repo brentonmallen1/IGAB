@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { ChevronDown, ChevronUp } from 'lucide-react'
 import { ContextMenu } from '../../common/ContextMenu/ContextMenu'
+import { IconButton } from '../../ui'
 import { switcherTarget, type NavDestination } from '../navDestinations'
 
 interface Props {
@@ -33,22 +34,21 @@ export function SidebarPageSwitcher({ destinations, pathname, collapsed, onNavig
       className={`sidebar-switcher ${open ? 'sidebar-switcher--open' : ''} ${collapsed ? 'sidebar-switcher--rail' : ''}`}
     >
       {collapsed ? (
-        <button
-          type="button"
-          className="sidebar-switcher__menu"
+        <IconButton
           onClick={() => setOpen(true)}
-          aria-label="Go to a page"
+          label="Go to a page"
           aria-haspopup="menu"
           aria-expanded={open}
-          title="Go to a page"
-        >
-          <target.icon size={16} />
-        </button>
+          icon={<target.icon />}
+        />
       ) : (
+        // Expanded, the row is a box drawn like a picker: the page's name, a
+        // link to it, and the chevron that opens the list of pages.
         <>
           <button
             type="button"
             className="sidebar-switcher__go"
+            data-raw-control="row"
             onClick={() => onNavigate(target.path)}
             title={`Go to ${target.label}`}
           >
@@ -58,6 +58,7 @@ export function SidebarPageSwitcher({ destinations, pathname, collapsed, onNavig
           <button
             type="button"
             className="sidebar-switcher__menu"
+            data-raw-control="field-look"
             onClick={() => setOpen(true)}
             aria-label="All pages"
             aria-haspopup="menu"

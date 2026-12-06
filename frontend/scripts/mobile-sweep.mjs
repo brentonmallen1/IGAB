@@ -82,7 +82,7 @@ const TRIGGERS = {
   '/transactions': [{ name: 'editor', open: '.transaction-row' }],
   '/reports': [{ name: 'report-picker', open: '.reports-nav__dropdown-trigger' }],
   '/scheduled': [{ name: 'editor', open: '.sched-btn--primary' }],
-  '/accounts': [{ name: 'account-settings', open: '.accounts-overview__action-btn' }],
+  '/accounts': [{ name: 'account-settings', open: 'button[aria-label="Edit account"]' }],
   '/liabilities/:id': [
     { name: 'balance', open: 'button[class*="balance"], button[class*="update"]' },
   ],

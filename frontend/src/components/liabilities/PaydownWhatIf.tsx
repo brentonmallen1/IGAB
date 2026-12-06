@@ -1,4 +1,5 @@
 import { Calculator } from 'lucide-react'
+import { Button, Field, Input } from '../ui'
 import './PaydownWhatIf.css'
 
 export interface WhatIfSavings {
@@ -79,9 +80,11 @@ export function PaydownWhatIf({
       </div>
 
       <div className="paydown-whatif__fields">
-        <label className="paydown-whatif__field">
-          <span className="paydown-whatif__label">Extra every month</span>
-          <input
+        <Field
+          label="Extra every month"
+          hint="On top of the minimum, every month, straight to principal."
+        >
+          <Input
             type="number"
             min="0"
             step="10"
@@ -91,13 +94,12 @@ export function PaydownWhatIf({
             onChange={(e) => onExtraChange(e.target.value)}
             disabled={disabled}
           />
-          <span className="paydown-whatif__hint">
-            On top of the minimum, every month, straight to principal.
-          </span>
-        </label>
-        <label className="paydown-whatif__field">
-          <span className="paydown-whatif__label">A one-off payment (curtailment)</span>
-          <input
+        </Field>
+        <Field
+          label="A one-off payment (curtailment)"
+          hint="A single lump sum against the balance today — a mortgage curtailment. Interest is charged on the balance, so every cent of it is principal."
+        >
+          <Input
             type="number"
             min="0"
             step="100"
@@ -107,11 +109,7 @@ export function PaydownWhatIf({
             onChange={(e) => onCurtailmentChange(e.target.value)}
             disabled={disabled}
           />
-          <span className="paydown-whatif__hint">
-            A single lump sum against the balance today — a mortgage curtailment. Interest is
-            charged on the balance, so every cent of it is principal.
-          </span>
-        </label>
+        </Field>
       </div>
 
       {disabled ? (
@@ -138,26 +136,16 @@ export function PaydownWhatIf({
               : 'no interest comparison: the minimum alone never pays it off'}
           </span>
           {extraPayment > 0 && !isSavedPlan && (
-            <button
-              type="button"
-              className="paydown-whatif__plan-btn"
-              onClick={onSavePlan}
-              disabled={saving}
-            >
+            <Button size="sm" onClick={onSavePlan} busy={saving}>
               Save as my plan
-            </button>
+            </Button>
           )}
           {isSavedPlan && (
             <span className="paydown-whatif__plan-note">
               This is your plan
-              <button
-                type="button"
-                className="paydown-whatif__plan-btn"
-                onClick={onClearPlan}
-                disabled={saving}
-              >
+              <Button size="sm" onClick={onClearPlan} busy={saving}>
                 Clear
-              </button>
+              </Button>
             </span>
           )}
         </div>

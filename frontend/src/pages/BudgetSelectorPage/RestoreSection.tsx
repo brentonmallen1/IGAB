@@ -1,6 +1,7 @@
 import { ArrowRight, DatabaseBackup } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Surface } from '../../components/common/Surface'
+import { Button } from '../../components/ui'
 import { sectionHref } from '../SettingsPage/settingsSections'
 
 /**
@@ -25,13 +26,12 @@ export function RestoreSection() {
             with updates, users and bank connections.
           </div>
         </div>
-        <Link
-          to={sectionHref({ id: 'data', page: 'system' })}
-          className="selector-btn selector-btn--secondary selector-card__link"
-        >
-          Server Backups
-          <ArrowRight size={13} aria-hidden="true" />
-        </Link>
+        <Button asChild>
+          <Link to={sectionHref({ id: 'data', page: 'system' })}>
+            Server Backups
+            <ArrowRight aria-hidden="true" />
+          </Link>
+        </Button>
       </div>
     </Surface>
   )

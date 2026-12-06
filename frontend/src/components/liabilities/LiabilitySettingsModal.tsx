@@ -580,14 +580,15 @@ export function LiabilitySettingsModal({ budgetId, liability, onClose, onDeleted
             />
             <small className="dialog-form__hint">
               The balance follows this account's register.{' '}
-              <button
-                type="button"
-                className="liability-modal__inline-action"
+              <Button
+                variant="link"
+                size="sm"
                 onClick={handleUnlink}
-                disabled={unlinking || isPending}
+                busy={unlinking}
+                disabled={isPending}
               >
-                {unlinking ? 'Unlinking…' : 'Manage it by hand instead'}
-              </button>
+                Manage it by hand instead
+              </Button>
             </small>
           </div>
         ) : (

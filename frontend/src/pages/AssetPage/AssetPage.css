@@ -85,17 +85,6 @@
   white-space: nowrap;
 }
 
-.asset-page__row-actions button {
-  color: var(--text-muted);
-  padding: 3px;
-  border-radius: var(--border-radius-sm);
-}
-
-.asset-page__row-actions button:hover {
-  color: var(--text-primary);
-  background: var(--bg-hover);
-}
-
 .asset-page__debts {
   list-style: none;
   display: flex;

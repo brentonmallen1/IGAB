@@ -44,7 +44,8 @@ export function BottomNav() {
         <BarChart2 size={20} />
         <span>Reports</span>
       </NavLink>
-      <button className="bottom-nav__item" onClick={openMoreSheet}>
+      {/* A tab of the bar, drawn as the links beside it. */}
+      <button className="bottom-nav__item" data-raw-control="row" onClick={openMoreSheet}>
         <span className="bottom-nav__icon-wrap">
           <Menu size={20} />
           {somethingInside && (

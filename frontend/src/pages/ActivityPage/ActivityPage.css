@@ -203,29 +203,6 @@
   letter-spacing: 0.03em;
 }
 
-.change-card__undo {
-  flex-shrink: 0;
-  padding: var(--spacing-xs);
-  border: none;
-  background: transparent;
-  color: var(--text-muted);
-  border-radius: var(--border-radius-sm);
-  cursor: pointer;
-  transition:
-    background var(--transition-fast),
-    color var(--transition-fast);
-}
-
-.change-card__undo:hover {
-  background: var(--bg-tertiary);
-  color: var(--color-accent);
-}
-
-.change-card__undo:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
 /* ─── Pagination ────────────────────────────────────────────────────────────── */
 
 .activity-page__pagination {
@@ -236,26 +213,6 @@
   margin-top: var(--spacing-lg);
   padding-top: var(--spacing-lg);
   border-top: 1px solid var(--border-color);
-}
-
-.activity-page__page-btn {
-  padding: var(--spacing-xs) var(--spacing-md);
-  background: var(--bg-secondary);
-  border: 1px solid var(--border-color);
-  border-radius: var(--border-radius-sm);
-  font-size: var(--font-size-sm);
-  color: var(--text-primary);
-  cursor: pointer;
-  transition: background var(--transition-fast);
-}
-
-.activity-page__page-btn:hover:not(:disabled) {
-  background: var(--bg-tertiary);
-}
-
-.activity-page__page-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
 }
 
 .activity-page__page-info {

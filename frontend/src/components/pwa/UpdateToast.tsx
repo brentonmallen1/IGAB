@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import toast from 'react-hot-toast'
 import { RefreshCw } from 'lucide-react'
 import { useRegisterSW } from 'virtual:pwa-register/react'
+import { Button } from '../ui'
 import './UpdateToast.css'
 
 const UPDATE_CHECK_MS = 60 * 60 * 1000 // hourly
@@ -49,11 +50,13 @@ export function UpdateToast() {
       () => (
         <div className="update-toast">
           <span className="update-toast__text">A new version of IGAB is ready.</span>
-          <button className="update-toast__button" onClick={() => updateServiceWorker(true)}>
-            <RefreshCw size={13} />
+          <Button variant="primary" size="sm" onClick={() => updateServiceWorker(true)}>
+            <RefreshCw aria-hidden />
             Update
-          </button>
-          <button
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
             className="update-toast__dismiss"
             onClick={() => {
               setNeedRefresh(false)
@@ -61,7 +64,7 @@ export function UpdateToast() {
             }}
           >
             Later
-          </button>
+          </Button>
         </div>
       ),
       { id: 'sw-update', duration: Infinity }

@@ -70,8 +70,10 @@ export function AssetsOverviewPage() {
               const equity = equityOf(asset.current_value, asset.id, liabilities)
               const stale = isStaleValue(asset.value_as_of)
               return (
+                // A tile that opens the asset it shows.
                 <button
                   key={asset.id}
+                  data-raw-control="row"
                   className="assets-page__card"
                   onClick={() => navigate(`/assets/${asset.id}`)}
                 >
