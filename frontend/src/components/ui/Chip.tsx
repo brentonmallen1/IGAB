@@ -9,6 +9,7 @@ import type { Tone } from './tones'
  *
  *   ToggleChip  one filter, on or off ("Overspent 8")
  *   SelectChip  one of a list, behind a native select ("More filters")
+ *   ActionChip  a figure that opens what it counts ("$120 overspent")
  *
  * Both share one face (chipStyles.ts), so a row of them reads as one set of
  * controls. A choice the person makes once and leaves (a view mode) is a
@@ -36,6 +37,46 @@ export const ToggleChip = forwardRef<HTMLButtonElement, ToggleChipProps>(functio
         pressed ? CHIP_ON[tone] : tone === 'neutral' ? CHIP_REST_PLAIN : CHIP_REST,
         className
       )}
+      {...props}
+    />
+  )
+})
+
+export interface ActionChipProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  /** What the figure says. Negative sits on its tone's wash, because the
+   *  figure is a state ("$120 overspent"); neutral is the calm grey chip,
+   *  for a figure that is settled and only opens a list. Only the tones in
+   *  use: each needs its own literal hover class. */
+  tone?: 'neutral' | 'negative'
+}
+
+const ACTION_CHIP_TONE = {
+  neutral: cn(CHIP_TEXT.neutral, CHIP_REST),
+  negative: cn(
+    CHIP_TEXT.negative,
+    CHIP_ON.negative,
+    'font-semibold hover:not-disabled:bg-negative/20'
+  ),
+} as const
+
+/**
+ * A figure you can press to open what it counts: the budget header's
+ * "overspent" (opens Cover) and "overspent last month" (opens the list).
+ * The filter chips' face, so a row of them reads as one family, but it
+ * narrows nothing, so it is never pressed and never "on".
+ *
+ * These two were hand-made pills (999px corners, their own padding) that
+ * drifted from every other chip on the page.
+ */
+export const ActionChip = forwardRef<HTMLButtonElement, ActionChipProps>(function ActionChip(
+  { tone = 'neutral', className, type, ...props },
+  ref
+) {
+  return (
+    <button
+      ref={ref}
+      type={type ?? 'button'}
+      className={cn(CHIP_BASE, 'tabular-nums', ACTION_CHIP_TONE[tone], className)}
       {...props}
     />
   )

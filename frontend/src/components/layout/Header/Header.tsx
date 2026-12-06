@@ -27,7 +27,7 @@ import { useIsMobile } from '../../../hooks/useMediaQuery'
 import { UndoRedoButtons } from './UndoRedoButtons'
 import { IS_MAC } from '../../../keyboard/shortcuts'
 import { addMonths, currentMonthStart } from '../../../utils/dates'
-import { PAGE_HEADER_SLOT_ID } from '../../ui/PageHeader'
+import { IconButton, PAGE_HEADER_SLOT_ID } from '../../ui'
 import './Header.css'
 
 export function Header() {
@@ -64,15 +64,12 @@ export function Header() {
   const chatLabel = chatPanelOpen ? 'Close the assistant' : 'Ask about your budget'
   const chatButton =
     aiStatus?.enabled === true ? (
-      <button
-        className={`header__icon-btn ${chatPanelOpen ? 'header__icon-btn--active' : ''}`}
+      <IconButton
         onClick={toggleChatPanel}
         aria-pressed={chatPanelOpen}
-        aria-label={chatLabel}
-        title={chatLabel}
-      >
-        <Bot size={16} />
-      </button>
+        label={chatLabel}
+        icon={<Bot />}
+      />
     ) : null
 
   const canToggleMode = hasBothModes(theme)
@@ -98,37 +95,33 @@ export function Header() {
     <header className="header">
       {onBudgetPage && (
         <div className="header__month-nav">
-          <button
-            className="header__month-btn"
+          <IconButton
             onClick={() => setSelectedMonth(addMonths(selectedMonth, -1))}
-            aria-label="Previous month"
+            label="Previous month"
+            icon={<ChevronLeft />}
+            // A disabled button gets no pointer events, so no tooltip: the
+            // reason rides on the title, which the browser still shows.
+            noTooltip
             // The store clamps anyway (one rule, `monthFloor`); disabling says so.
             disabled={!!floor && selectedMonth <= floor}
             title={
               floor && selectedMonth <= floor
                 ? 'Your budget\u2019s history starts here. Earlier months are in each account\u2019s register and in Reports.'
-                : undefined
+                : 'Previous month'
             }
-          >
-            <ChevronLeft size={16} />
-          </button>
+          />
           <span className="header__month-label">{formatMonth(selectedMonth)}</span>
-          <button
-            className="header__month-btn"
+          <IconButton
             onClick={() => setSelectedMonth(addMonths(selectedMonth, 1))}
-            aria-label="Next month"
-          >
-            <ChevronRight size={16} />
-          </button>
+            label="Next month"
+            icon={<ChevronRight />}
+          />
           {selectedMonth !== currentMonthStart() && (
-            <button
-              className="header__today-btn"
+            <IconButton
               onClick={() => setSelectedMonth(currentMonthStart())}
-              title="Go to current month"
-              aria-label="Go to current month"
-            >
-              <CalendarDays size={14} />
-            </button>
+              label="Go to current month"
+              icon={<CalendarDays />}
+            />
           )}
         </div>
       )}
@@ -159,35 +152,30 @@ export function Header() {
 
           {chatButton}
 
-          <button
-            className={`header__icon-btn ${privacyMode ? 'header__icon-btn--active' : ''}`}
+          <IconButton
             onClick={togglePrivacyMode}
             aria-pressed={privacyMode}
-            aria-label={privacyMode ? 'Show amounts' : 'Hide amounts (privacy mode)'}
-            title={privacyMode ? 'Show amounts' : 'Hide amounts (privacy mode)'}
-          >
-            {privacyMode ? <EyeOff size={16} /> : <Eye size={16} />}
-          </button>
+            label={privacyMode ? 'Show amounts' : 'Hide amounts (privacy mode)'}
+            icon={privacyMode ? <EyeOff /> : <Eye />}
+          />
 
-          <button
-            className="header__icon-btn"
+          <IconButton
             onClick={toggleThemeMode}
             disabled={!canToggleMode}
-            aria-label={modeLabel}
+            label={modeLabel}
+            // Disabled, it says why; a tooltip can't, a title can.
+            noTooltip
             title={modeLabel}
-          >
-            {isLight ? <Moon size={16} /> : <Sun size={16} />}
-          </button>
+            icon={isLight ? <Moon /> : <Sun />}
+          />
 
           <div className="header__theme-picker" ref={themeRef}>
-            <button
-              className="header__icon-btn"
+            <IconButton
               onClick={() => setThemeOpen((o) => !o)}
-              aria-label="Change theme"
-              title="Change theme"
-            >
-              <Palette size={16} />
-            </button>
+              aria-expanded={themeOpen}
+              label="Change theme"
+              icon={<Palette />}
+            />
             {themeOpen && (
               <div className="header__theme-dropdown">
                 {PALETTES.map((p) => (

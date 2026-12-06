@@ -186,8 +186,8 @@ export function ScheduledTransactionEditor({ budgetId, existing, initial, onClos
             <Button onClick={onClose}>Cancel</Button>
             {/* The footer is pinned outside the form, so the submit button
                 reaches it by id rather than by containment. */}
-            <Button type="submit" form={FORM_ID} variant="primary" disabled={isPending}>
-              {isPending ? 'Saving…' : existing ? 'Save' : 'Create'}
+            <Button busy={isPending} type="submit" form={FORM_ID} variant="primary">
+              {existing ? 'Save' : 'Create'}
             </Button>
           </div>
         </div>

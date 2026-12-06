@@ -265,11 +265,11 @@ function NewKeyDialog({
           {error && <span className="dialog-form__error">{error}</span>}
           <Button onClick={onClose}>Cancel</Button>
           <Button
+            busy={create.isPending}
             variant="primary"
             onClick={() => (ready ? submit() : setError('Give the key a name and pick a budget.'))}
-            disabled={create.isPending}
           >
-            {create.isPending ? 'Creating…' : 'Create key'}
+            Create key
           </Button>
         </div>
       }

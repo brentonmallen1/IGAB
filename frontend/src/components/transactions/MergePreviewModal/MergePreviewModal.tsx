@@ -70,13 +70,14 @@ export function MergePreviewModal({
               Cancel
             </Button>
             <Button
+              busy={isPending}
               variant="primary"
               onClick={() => onConfirm(keep)}
               // Nothing to merge into until the server has said what the
               // result is, and nothing at all when it has said no.
-              disabled={isPending || !result.ready}
+              disabled={!result.ready}
             >
-              {isPending ? 'Merging…' : 'Merge'}
+              Merge
             </Button>
           </div>
         </div>

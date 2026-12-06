@@ -170,12 +170,12 @@ export function CardPaymentModal({ budgetId, accountId, onClose }: Props) {
           <div className="dialog-actions__end">
             <Button onClick={onClose}>Cancel</Button>
             <Button
+              busy={createTxn.isPending}
               type="submit"
               form="card-payment-form"
               variant="primary"
-              disabled={createTxn.isPending}
             >
-              {createTxn.isPending ? 'Recording…' : 'Record payment'}
+              Record payment
             </Button>
           </div>
         </div>

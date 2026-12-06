@@ -98,8 +98,8 @@ export function AssetSettingsModal({ budgetId, asset, onClose, onDeleted }: Prop
             <Button onClick={onClose}>Cancel</Button>
             {/* The footer is pinned outside the form, so the submit button
                 reaches it by id rather than by containment. */}
-            <Button type="submit" form={FORM_ID} variant="primary" disabled={pending}>
-              {pending ? 'Saving…' : 'Save'}
+            <Button busy={pending} type="submit" form={FORM_ID} variant="primary">
+              Save
             </Button>
           </div>
         </div>

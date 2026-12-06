@@ -31,13 +31,8 @@ export function FindDuplicatesDialog({ accountName, initial, onScan, onClose, is
             <Button onClick={onClose} disabled={isPending}>
               Cancel
             </Button>
-            <Button
-              type="submit"
-              form="find-duplicates-form"
-              variant="primary"
-              disabled={isPending}
-            >
-              {isPending ? 'Looking…' : 'Find'}
+            <Button busy={isPending} type="submit" form="find-duplicates-form" variant="primary">
+              Find
             </Button>
           </div>
         </div>

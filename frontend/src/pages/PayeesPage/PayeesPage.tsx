@@ -422,12 +422,8 @@ export function PayeesPage() {
               <div className="dialog-actions">
                 <div className="dialog-actions__end">
                   <Button onClick={() => setShowCleanupModal(false)}>Cancel</Button>
-                  <Button
-                    variant="primary"
-                    onClick={runCleanup}
-                    disabled={fetchDuplicates.isPending}
-                  >
-                    {fetchDuplicates.isPending ? 'Scanning…' : 'Find duplicates'}
+                  <Button busy={fetchDuplicates.isPending} variant="primary" onClick={runCleanup}>
+                    Find duplicates
                   </Button>
                 </div>
               </div>

@@ -82,8 +82,14 @@ export function TargetEditor({ categoryId, categoryName, existing, onClose }: Pr
             <Button onClick={onClose} disabled={isPending}>
               Cancel
             </Button>
-            <Button type="submit" form={FORM_ID} variant="primary" disabled={isPending}>
-              {upsert.isPending ? 'Saving…' : 'Save'}
+            <Button
+              busy={upsert.isPending}
+              type="submit"
+              form={FORM_ID}
+              variant="primary"
+              disabled={del.isPending}
+            >
+              Save
             </Button>
           </div>
         </div>

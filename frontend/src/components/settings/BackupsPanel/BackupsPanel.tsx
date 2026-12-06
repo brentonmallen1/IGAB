@@ -118,8 +118,8 @@ function RestoreModal({ file, onConfirm, onCancel, isPending, error }: RestoreMo
           {error && <span className="dialog-form__error">{error}</span>}
           <div className="dialog-actions__end">
             <Button onClick={onCancel}>Cancel</Button>
-            <Button variant="danger" onClick={() => onConfirm(preBackup)} disabled={isPending}>
-              {isPending ? 'Starting…' : 'Restore'}
+            <Button busy={isPending} variant="danger" onClick={() => onConfirm(preBackup)}>
+              Restore
             </Button>
           </div>
         </div>
@@ -312,16 +312,13 @@ export function BackupsPanel() {
           </div>
         </div>
         <Button
+          busy={busy}
           variant="primary"
           onClick={() => runBackup.mutate()}
-          disabled={!agentOnline || busy}
+          disabled={!agentOnline}
         >
           <HardDriveDownload size={14} />
-          {jobRunning && job?.action === 'backup'
-            ? 'Backing up…'
-            : queued
-              ? 'Queued…'
-              : 'Back up now'}
+          {queued ? 'Queued…' : 'Back up now'}
         </Button>
       </div>
 

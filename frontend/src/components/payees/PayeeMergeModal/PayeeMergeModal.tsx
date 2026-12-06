@@ -259,8 +259,8 @@ export function PayeeMergeModal({ payees, allPayees, onConfirm, onCancel, isPend
             <Button onClick={onCancel} disabled={isPending}>
               Cancel
             </Button>
-            <Button variant="primary" onClick={() => void handleConfirm()} disabled={isPending}>
-              {isPending ? 'Merging…' : `Merge ${payees.length} payees`}
+            <Button busy={isPending} variant="primary" onClick={() => void handleConfirm()}>
+              {`Merge ${payees.length} payees`}
             </Button>
           </div>
         </div>

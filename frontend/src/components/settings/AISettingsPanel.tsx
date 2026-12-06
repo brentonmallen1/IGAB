@@ -160,8 +160,8 @@ export function AISettingsPanel() {
                   >
                     Edit
                   </Button>
-                  <Button onClick={handleTestConnection} disabled={testConnection.isPending}>
-                    {testConnection.isPending ? 'Testing…' : 'Test connection'}
+                  <Button busy={testConnection.isPending} onClick={handleTestConnection}>
+                    Test connection
                   </Button>
                 </div>
               ) : (

@@ -837,11 +837,12 @@ function ChangePasswordRow() {
         <div className="settings-password-actions">
           {error && <span className="settings-password-error">{error}</span>}
           <Button
+            busy={saving}
             type="submit"
             variant="primary"
-            disabled={saving || !current || next.length < 8 || confirm.length < 8}
+            disabled={!current || next.length < 8 || confirm.length < 8}
           >
-            {saving ? 'Saving…' : 'Change password'}
+            Change password
           </Button>
         </div>
       </form>

@@ -68,10 +68,10 @@ function LoaderTest({
   return (
     <div className="ai-web-loaders__test">
       <Button
+        busy={check.isPending}
         onClick={() => void before().then((saved) => saved && check.mutate(via))}
-        disabled={check.isPending}
       >
-        {check.isPending ? 'Testing…' : 'Test'}
+        Test
       </Button>
       <span role="status">
         {check.isError && (

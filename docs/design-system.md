@@ -34,7 +34,7 @@ that stops a second one from growing back.
 |---|---|---|
 | Tokens | `src/themes/base.css`, one file per palette | Every colour, size and radius is a CSS custom property. Themes set them; nothing else invents one. |
 | Tailwind | `src/themes/tailwind.css` | Utilities bound to those tokens and nothing else: `bg-raised`, `text-fg-muted`, `p-md`, `rounded-sm`. The default palette is gone; `bg-red-500` does not exist. No preflight reset. |
-| Primitives | `src/components/ui` | Button, IconButton, Field, Input, Textarea, Select, Checkbox, CheckboxField, RadioGroup, Switch, SegmentedControl, ToggleChip, SelectChip, Banner, Badge, PageHeader. Radix underneath for keyboard and ARIA; the look is ours. |
+| Primitives | `src/components/ui` | Button, IconButton, Field, Input, Textarea, Select, Checkbox, CheckboxField, RadioGroup, Switch, SegmentedControl, ToggleChip, SelectChip, ActionChip, Banner, Badge, PageHeader. Radix underneath for keyboard and ARIA; the look is ours. |
 | House components | `src/components/common` | Dialog, BottomSheet, SideDrawer, Tooltip, Combobox, ContextMenu, Surface. Kept as they are (see [Overlays](#overlays)). |
 | Legacy CSS | `*.css` beside each component | Stays until its area migrates, then is deleted in that PR. |
 
@@ -248,6 +248,7 @@ use the house `Combobox`.
 |---|---|
 | `ToggleChip` | One filter, on or off: "Overspent 8". `tone` says what it is about; on, it fills with that tone's wash. A plain (neutral) chip is accent at rest and filled solid when on. |
 | `SelectChip` | One of a list behind a native select: "More filters", the views picker. `fill` for full width in a sheet. `disabled` dims a filter the current mode ignores, with a `title` saying so; it stays drawn so a choice made in another mode doesn't look cleared. |
+| `ActionChip` | A figure you press to open what it counts: the budget header's "$120 overspent" (opens Cover) and "overspent last month" (opens the list). The chip face, never pressed or on. `tone="negative"` sits on the red wash, because the figure is a problem; neutral is grey, for a figure that is settled. |
 
 Both are bordered, `h-control-sm`, with the button's corners, so a row of
 them reads as controls. The budget's statuses and More filters were coloured
@@ -406,7 +407,7 @@ A page joins that list in the PR that migrates it, so an old class such as
    filters onto ToggleChip and SelectChip; Sign out on the budgets page.
    **Done.** The rest of the raw buttons (about 630, in some 130 smaller
    styles) move with their areas below. Buttons that disable themselves
-   with a "Saving…" label while they work still need moving to `busy`.
+   with a "Saving…" label while they work moved to `busy` in step 9.
 4. Settings: SettingsToggle onto `Switch`, settings inputs onto `Field`.
    **Done.** Every settings select and number box is in a Field, so each
    has a label a screen reader finds; the add-user and change-password
@@ -485,6 +486,19 @@ A page joins that list in the PR that migrates it, so an old class such as
    so an upcoming row is shorter, not taller). The light themes' sidebar
    accent was fixed and is tested. Still hand-made: Assign and the two
    overspent pills in the budget header, and the app bar's icons.
+9. The last hand-made controls on the budget page. **Done.** Assign is the
+   primary Button. The two overspent pills are `ActionChip`s: red for now,
+   grey for last month, which is settled. The phone's Tools button and the
+   move history's close are IconButtons. The top bar's month arrows, today,
+   undo, redo, assistant, privacy, light/dark and theme are IconButtons, so
+   they are drawn in the accent, and a toggle that is on (privacy, the
+   assistant) is filled. 46 Buttons that swapped their label for
+   "Saving…" and disabled themselves are `busy` now. Left raw on purpose:
+   the top bar's search box (a field, not a button) and the theme list's
+   options. Fifteen working labels remain on hand-made buttons in areas
+   never migrated (Payees, sign-in, the budget picker, import, SimpleFIN
+   setup, the integrity check, the Assign and Move Money popovers, the
+   liability page, account types); they move with those areas.
 
 The wishlist is not migrated control by control. It is being redesigned as a
 whole (what it does as well as how it looks), and moves onto the primitives

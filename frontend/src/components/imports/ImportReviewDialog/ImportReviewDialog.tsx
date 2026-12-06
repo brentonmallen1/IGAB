@@ -181,8 +181,8 @@ export function ImportReviewDialog({
           )}
           <div className="dialog-actions__end">
             {last ? (
-              <Button variant="primary" onClick={finish} disabled={saving}>
-                {saving ? 'Saving…' : updates.length > 0 ? 'Save and close' : 'Done'}
+              <Button busy={saving} variant="primary" onClick={finish}>
+                {updates.length > 0 ? 'Save and close' : 'Done'}
               </Button>
             ) : (
               <Button

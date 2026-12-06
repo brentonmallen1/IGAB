@@ -1,6 +1,7 @@
 import { Redo2, Undo2 } from 'lucide-react'
 import { useUndoRedo } from '../../../hooks/useUndoRedo'
 import { SHORTCUTS, formatCombo } from '../../../keyboard/shortcuts'
+import { IconButton } from '../../ui'
 
 /**
  * Undo and redo, visible.
@@ -19,24 +20,24 @@ export function UndoRedoButtons() {
 
   return (
     <div className="header__undo-group">
-      <button
-        className="header__icon-btn"
+      {/* The title, not the tooltip: it carries the shortcut, which the
+          accessible name already gives as aria-keyshortcuts. */}
+      <IconButton
         onClick={undo}
-        aria-label="Undo last change"
+        label="Undo last change"
+        noTooltip
         aria-keyshortcuts={SHORTCUTS.undo.combo.replace('mod', 'Meta')}
         title={`Undo last change (${formatCombo(SHORTCUTS.undo.combo)})`}
-      >
-        <Undo2 size={16} />
-      </button>
-      <button
-        className="header__icon-btn"
+        icon={<Undo2 />}
+      />
+      <IconButton
         onClick={redo}
-        aria-label="Redo"
+        label="Redo"
+        noTooltip
         aria-keyshortcuts={SHORTCUTS.redo.combo.replace('mod', 'Meta')}
         title={`Redo (${formatCombo(SHORTCUTS.redo.combo)})`}
-      >
-        <Redo2 size={16} />
-      </button>
+        icon={<Redo2 />}
+      />
     </div>
   )
 }

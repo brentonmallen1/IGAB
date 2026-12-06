@@ -58,13 +58,8 @@ export function CloneBudgetModal({ budgetId, budgetName, onClose, onCloned }: Pr
           {error && <span className="dialog-form__error">{error}</span>}
           <div className="dialog-actions__end">
             <Button onClick={onClose}>Cancel</Button>
-            <Button
-              type="submit"
-              form="clone-budget-form"
-              variant="primary"
-              disabled={clone.isPending}
-            >
-              {clone.isPending ? 'Copying…' : 'Copy budget'}
+            <Button busy={clone.isPending} type="submit" form="clone-budget-form" variant="primary">
+              Copy budget
             </Button>
           </div>
         </div>

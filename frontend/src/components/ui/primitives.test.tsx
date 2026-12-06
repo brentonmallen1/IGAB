@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { useState } from 'react'
 import {
+  ActionChip,
   Banner,
   Button,
   CheckboxField,
@@ -514,5 +515,23 @@ describe('colour: pressable things in the accent, "on" filled', () => {
     )
     expect(chip).toHaveClass('text-negative', 'bg-negative/12')
     expect(chip).not.toHaveClass('bg-accent')
+  })
+
+  // The budget header's two overspent pills were hand-made (999px corners,
+  // their own padding) beside chips drawn by the shared face.
+  it('an action chip is a figure on the chip face, never pressed', () => {
+    render(
+      <>
+        <ActionChip tone="negative">-$120.00 overspent</ActionChip>
+        <ActionChip>-$50.00 overspent last month</ActionChip>
+      </>
+    )
+    const now = screen.getByRole('button', { name: '-$120.00 overspent' })
+    expect(now).toHaveClass('rounded-control', 'h-control-sm', 'text-negative', 'bg-negative/12')
+    expect(now).not.toHaveAttribute('aria-pressed')
+    const last = screen.getByRole('button', { name: '-$50.00 overspent last month' })
+    // Settled, so calm: grey, not an alarm and not an invitation.
+    expect(last).toHaveClass('text-fg-secondary', 'border-edge-strong')
+    expect(last).not.toHaveClass('text-accent', 'text-negative')
   })
 })

@@ -57,34 +57,6 @@
   white-space: nowrap;
 }
 
-/* What the 1st took out of Ready to Assign. The overspent chip's shape, so
-   the two read as one family, but calm: last month is settled and there is
-   nothing to act on, and two red pills side by side both read as alarms.
-   Opens the envelope-by-envelope list. */
-.tba-hero__last-month {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25em;
-  padding: 4px 10px;
-  font-size: var(--font-size-sm);
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-secondary);
-  background-color: var(--surface-sunken);
-  border: 1px solid var(--edge);
-  border-radius: 999px;
-  white-space: nowrap;
-  cursor: pointer;
-  transition:
-    color var(--transition-fast),
-    background-color var(--transition-fast);
-}
-
-.tba-hero__last-month:hover {
-  color: var(--text-primary);
-  background-color: var(--row-hover-bg);
-}
-
 .tba-hero__actions {
   display: flex;
   flex-wrap: wrap;
@@ -93,54 +65,11 @@
   gap: var(--spacing-sm);
 }
 
-/* Split assign button */
+/* The Assign menu's anchor: no box of its own around the button. */
 .tba-hero__assign {
   display: inline-flex;
 }
 
-.tba-hero__assign-main {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 6px 12px;
-  background-color: var(--color-accent);
-  color: var(--text-inverse);
-  font-size: var(--font-size-sm);
-  font-weight: 600;
-  border-radius: var(--border-radius-sm);
-  transition: background-color var(--transition-fast);
-}
-
-.tba-hero__assign-main:hover {
-  background-color: var(--color-accent-hover);
-}
-
-/* Overspent chip */
-.tba-hero__overspent-chip {
-  display: inline-flex;
-  align-items: center;
-  /* The separator between the amount and the word. These chips are flex
-     containers, so the amount and the word are separate flex items and a
-     literal space in the JSX is stripped — it rendered "$120.00overspent".
-     `em` so it tracks .tba-hero__chip-word shrinking at the mobile
-     breakpoint. One home for the spacing, and it is this one. */
-  gap: 0.25em;
-  padding: 4px 10px;
-  font-size: var(--font-size-sm);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--color-negative);
-  background-color: color-mix(in srgb, var(--color-negative) 12%, transparent);
-  border-radius: 999px;
-  transition: background-color var(--transition-fast);
-  white-space: nowrap;
-}
-
-.tba-hero__overspent-chip:hover {
-  background-color: color-mix(in srgb, var(--color-negative) 20%, transparent);
-}
-
-/* History button — opens the month's move log in a modal */
 /* ── Move history modal ─────────────────────────────────────────────────── */
 
 .tba-history-modal {
@@ -171,18 +100,6 @@
   font-size: var(--font-size-md);
   font-weight: 600;
   color: var(--text-primary);
-}
-
-.tba-history-modal__close {
-  display: inline-flex;
-  padding: 4px;
-  color: var(--text-muted);
-  border-radius: var(--border-radius-sm);
-}
-
-.tba-history-modal__close:hover {
-  color: var(--text-primary);
-  background-color: var(--bg-hover);
 }
 
 .tba-history-modal__body {
@@ -371,23 +288,9 @@
     margin-left: auto;
   }
 
-  /* The chips are actions here: hold them to the tap floor. */
-  .tba-hero__overspent-chip,
-  .tba-hero__last-month {
-    min-height: var(--tap-min);
-  }
-
+  /* The dot below sits on the button's corner. */
   .tba-hero__tools-btn {
     position: relative;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: var(--tap-min);
-    min-height: var(--tap-min);
-    border: 1px solid var(--border-color);
-    border-radius: var(--border-radius-sm);
-    background-color: var(--surface-raised);
-    color: var(--text-primary);
   }
 
   /* "A filter is on": the grid below is not the whole budget. */
@@ -400,20 +303,5 @@
   /* Keep the word — a bare red amount next to the TBA number is ambiguous */
   .tba-hero__chip-word {
     font-size: var(--font-size-xs);
-  }
-
-  .tba-hero__caret {
-    min-width: 44px;
-    min-height: 44px;
-    justify-content: center;
-  }
-
-  .tba-hero__assign-main {
-    min-height: 44px;
-  }
-
-  /* Drawer renders in a BottomSheet on mobile; remove inline chrome */
-  .tba-hero__drawer {
-    display: none;
   }
 }

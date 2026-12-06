@@ -63,8 +63,8 @@ export function DatedAmountForm({
           )}
           <div className="dialog-actions__end">
             <Button onClick={onClose}>Cancel</Button>
-            <Button type="submit" form={FORM_ID} variant="primary" disabled={pending}>
-              {pending ? 'Saving…' : 'Save'}
+            <Button busy={pending} type="submit" form={FORM_ID} variant="primary">
+              Save
             </Button>
           </div>
         </div>

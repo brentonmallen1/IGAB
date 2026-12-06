@@ -64,11 +64,11 @@ export function AIModelSettings() {
             onChange={(name) => void save('ollama_model', name, 'Main model')}
           />
           <Button
+            busy={isFetching}
             onClick={() => void refetch()}
-            disabled={isFetching}
             title="Ask Ollama for its model list again"
           >
-            {isFetching ? 'Loading…' : 'Refresh'}
+            Refresh
           </Button>
         </div>
       </div>

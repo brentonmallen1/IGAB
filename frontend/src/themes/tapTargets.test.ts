@@ -40,8 +40,8 @@ const CASES: Array<[file: string, selector: string, prop: string]> = [
     'min-height',
   ],
   // The phone's budget header (M2): one row, and the Tools sheet behind it.
-  ['components/budget/TbaHero/TbaHero.css', '.tba-hero__tools-btn', 'min-height'],
-  ['components/budget/TbaHero/TbaHero.css', '.tba-hero__tools-btn', 'min-width'],
+  // Its Assign, chips and Tools button are the shared Button, ActionChip and
+  // IconButton, which carry the floor themselves.
   ['components/budget/BudgetFilterBar/BudgetToolsSheet.css', '.budget-tools__row', 'min-height'],
   ['components/budget/BudgetFilterBar/BudgetToolsSheet.css', '.budget-tools__link', 'min-height'],
   [

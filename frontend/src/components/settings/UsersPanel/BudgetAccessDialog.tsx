@@ -77,8 +77,8 @@ export function BudgetAccessDialog({
         <div className="dialog-actions">
           <div className="dialog-actions__end">
             <Button onClick={onClose}>Cancel</Button>
-            <Button variant="primary" onClick={() => void save()} disabled={change.isPending}>
-              {change.isPending ? 'Saving…' : 'Save'}
+            <Button busy={change.isPending} variant="primary" onClick={() => void save()}>
+              Save
             </Button>
           </div>
         </div>

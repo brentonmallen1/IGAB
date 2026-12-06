@@ -211,37 +211,37 @@ export function HygieneFindings({
                 <span className="hygiene__action-label">What to do</span> {f.action}
                 {f.kind === 'unlinked_card_payments' && f.items.length > 0 && (
                   <Button
+                    busy={linkPayments.isPending}
                     variant="link"
                     size="sm"
                     className="hygiene__link"
                     onClick={() => linkCardPayments(f)}
-                    disabled={linkPayments.isPending}
                   >
-                    {linkPayments.isPending ? 'Linking…' : `Link all ${f.items.length}`}
+                    {`Link all ${f.items.length}`}
                     <ChevronRight aria-hidden />
                   </Button>
                 )}
                 {f.kind === 'categorized_tracking_rows' && (
                   <Button
+                    busy={stripCategories.isPending}
                     variant="link"
                     size="sm"
                     className="hygiene__link"
                     onClick={repairTrackingCategories}
-                    disabled={stripCategories.isPending}
                   >
-                    {stripCategories.isPending ? 'Removing…' : 'Remove the categories'}
+                    Remove the categories
                     <ChevronRight aria-hidden />
                   </Button>
                 )}
                 {f.kind === 'unpaired_transfer_legs' && (
                   <Button
+                    busy={repair.isPending}
                     variant="link"
                     size="sm"
                     className="hygiene__link"
                     onClick={repairTransfers}
-                    disabled={repair.isPending}
                   >
-                    {repair.isPending ? 'Matching…' : 'Match them up'}
+                    Match them up
                     <ChevronRight aria-hidden />
                   </Button>
                 )}

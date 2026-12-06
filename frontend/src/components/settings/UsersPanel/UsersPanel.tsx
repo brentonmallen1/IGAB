@@ -273,13 +273,14 @@ export function UsersPanel() {
           </fieldset>
         )}
         <Button
+          busy={createUser.isPending}
           type="submit"
           variant="primary"
           className="users-panel__add-btn"
-          disabled={createUser.isPending || !newEmail.trim() || newPassword.length < 8}
+          disabled={!newEmail.trim() || newPassword.length < 8}
         >
           <UserPlus size={14} />
-          {createUser.isPending ? 'Adding…' : 'Add user'}
+          Add user
         </Button>
       </form>
 
@@ -377,8 +378,8 @@ function RenameDialog({
         <div className="dialog-actions">
           <div className="dialog-actions__end">
             <Button onClick={onClose}>Cancel</Button>
-            <Button type="submit" form="rename-user-form" variant="primary" disabled={pending}>
-              {pending ? 'Saving…' : 'Save'}
+            <Button busy={pending} type="submit" form="rename-user-form" variant="primary">
+              Save
             </Button>
           </div>
         </div>
@@ -435,8 +436,8 @@ function ResetPasswordDialog({
           {error && <span className="dialog-form__error">{error}</span>}
           <div className="dialog-actions__end">
             <Button onClick={onClose}>Cancel</Button>
-            <Button type="submit" form="reset-password-form" variant="primary" disabled={pending}>
-              {pending ? 'Saving…' : 'Set password'}
+            <Button busy={pending} type="submit" form="reset-password-form" variant="primary">
+              Set password
             </Button>
           </div>
         </div>

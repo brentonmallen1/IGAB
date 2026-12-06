@@ -104,12 +104,12 @@ export function AddAccountModal({ onClose, initialTypeKey }: Props) {
             <div className="dialog-actions__end">
               <Button onClick={onClose}>Cancel</Button>
               <Button
+                busy={createAccount.isPending}
                 type="submit"
                 form="add-account-form"
                 variant="primary"
-                disabled={createAccount.isPending}
               >
-                {createAccount.isPending ? 'Creating…' : 'Create Account'}
+                Create Account
               </Button>
             </div>
           </div>

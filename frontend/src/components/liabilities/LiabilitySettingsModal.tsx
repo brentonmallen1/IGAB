@@ -361,8 +361,8 @@ export function LiabilitySettingsModal({ budgetId, liability, onClose, onDeleted
             </Button>
             {/* The footer is pinned outside the form, so the submit button
                 reaches it by id rather than by containment. */}
-            <Button type="submit" form={FORM_ID} variant="primary" disabled={isPending}>
-              {isPending ? 'Saving…' : liability ? 'Save' : 'Start tracking'}
+            <Button busy={isPending} type="submit" form={FORM_ID} variant="primary">
+              {liability ? 'Save' : 'Start tracking'}
             </Button>
           </div>
         </div>

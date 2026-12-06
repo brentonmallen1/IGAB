@@ -99,8 +99,8 @@ export function MakeTransferDialog({
           {error && <span className="dialog-form__error">{error}</span>}
           <div className="dialog-actions__end">
             <Button onClick={onClose}>Cancel</Button>
-            <Button variant="primary" onClick={attempt} disabled={updateTxn.isPending}>
-              {updateTxn.isPending ? 'Linking…' : 'Make transfer'}
+            <Button busy={updateTxn.isPending} variant="primary" onClick={attempt}>
+              Make transfer
             </Button>
           </div>
         </div>

@@ -320,6 +320,7 @@ export function DeleteCategoryModal({ budgetId, target, month, onClose, onDelete
               reading the delete's answer here offered the button on an
               envelope the archive would then refuse over its balance. */}
           <Button
+            busy={archiveCategories.isPending || archiveGroup.isPending}
             onClick={handleArchive}
             // `may_archive` alone. This used to wave `groupAllArchived`
             // through the gate, because the server refused a group whose
@@ -328,9 +329,7 @@ export function DeleteCategoryModal({ budgetId, target, month, onClose, onDelete
             // answer and then failed when pressed. The server no longer asks
             // that question of an envelope it is not moving, which makes the
             // bypass a second, quieter copy of the same rule.
-            disabled={
-              !preview || !mayArchive || archiveCategories.isPending || archiveGroup.isPending
-            }
+            disabled={!preview || !mayArchive}
             title={
               groupAllArchived
                 ? 'Take the group off the budget page and keep its history'
@@ -339,11 +338,7 @@ export function DeleteCategoryModal({ budgetId, target, month, onClose, onDelete
                   : 'Keep its history and stop new use, instead of deleting'
             }
           >
-            {archiveCategories.isPending || archiveGroup.isPending
-              ? 'Archiving…'
-              : groupAllArchived
-                ? 'Archive group instead'
-                : 'Archive instead'}
+            {groupAllArchived ? 'Archive group instead' : 'Archive instead'}
           </Button>
           {formError && (
             <span className="dialog-form__error" role="alert">
@@ -356,11 +351,12 @@ export function DeleteCategoryModal({ budgetId, target, month, onClose, onDelete
                 preview, or a server refusal already stated above. A missing
                 destination is asked for on click, like any form's primary. */}
             <Button
+              busy={deleteCategories.isPending}
               variant="danger"
               onClick={handleDelete}
-              disabled={!preview || blocked || deleteCategories.isPending}
+              disabled={!preview || blocked}
             >
-              {deleteCategories.isPending ? 'Deleting…' : 'Delete'}
+              Delete
             </Button>
           </div>
         </div>

@@ -100,13 +100,8 @@ function RestoreModal({
           {shown && <span className="dialog-form__error">{shown}</span>}
           <div className="dialog-actions__end">
             <Button onClick={onCancel}>Cancel</Button>
-            <Button
-              type="submit"
-              form="snapshot-restore-form"
-              variant="danger"
-              disabled={isPending}
-            >
-              {isPending ? 'Restoring…' : 'Replace this budget'}
+            <Button busy={isPending} type="submit" form="snapshot-restore-form" variant="danger">
+              Replace this budget
             </Button>
           </div>
         </div>
@@ -289,9 +284,9 @@ export function BudgetSnapshotsPanel({ budgetId, budgetName }: Props) {
             </div>
           </div>
           <div className="snap-actions">
-            <Button variant="primary" onClick={() => create.mutate()} disabled={create.isPending}>
+            <Button busy={create.isPending} variant="primary" onClick={() => create.mutate()}>
               <HardDriveDownload size={14} aria-hidden="true" />
-              {create.isPending ? 'Saving…' : 'Keep on server'}
+              Keep on server
             </Button>
           </div>
         </div>
@@ -442,14 +437,15 @@ export function BudgetSnapshotsPanel({ budgetId, budgetName }: Props) {
             {inspection.ok && (
               <div className="snap-actions">
                 <Button
+                  busy={importSnapshot.isPending}
                   variant="primary"
-                  disabled={importSnapshot.isPending || !chosen}
+                  disabled={!chosen}
                   onClick={() => {
                     if (!chosen) return
                     importSnapshot.mutate({ file: chosen }, { onSuccess: clearFile })
                   }}
                 >
-                  {importSnapshot.isPending ? 'Importing…' : 'Import as a new budget'}
+                  Import as a new budget
                 </Button>
                 <Button
                   variant="danger"

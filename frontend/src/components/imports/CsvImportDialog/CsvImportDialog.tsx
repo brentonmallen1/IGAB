@@ -148,8 +148,8 @@ export function CsvImportDialog({ budgetId, accountId, accountName, onClose }: P
           )}
           <div className="dialog-actions__end">
             <Button onClick={onClose}>Cancel</Button>
-            <Button variant="primary" disabled={busy} onClick={commit}>
-              {busy ? 'Working…' : primaryLabel(preview)}
+            <Button busy={busy} variant="primary" onClick={commit}>
+              {primaryLabel(preview)}
             </Button>
           </div>
         </div>

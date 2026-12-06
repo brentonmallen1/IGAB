@@ -84,8 +84,8 @@ export function CoverOverspentModal({ budgetId, month, onClose }: Props) {
           <Button onClick={onClose} disabled={apply.isPending}>
             Cancel
           </Button>
-          <Button variant="primary" onClick={handleApply} disabled={apply.isPending}>
-            {apply.isPending ? 'Covering…' : `Cover — ${formatMoney(preview.total_addition)}`}
+          <Button busy={apply.isPending} variant="primary" onClick={handleApply}>
+            {`Cover — ${formatMoney(preview.total_addition)}`}
           </Button>
         </div>
       </div>

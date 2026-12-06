@@ -7,7 +7,9 @@ export { Banner, type BannerProps } from './Banner'
 export { Button, type ButtonProps } from './Button'
 export { buttonVariants } from './buttonVariants'
 export {
+  ActionChip,
   SelectChip,
+  type ActionChipProps,
   ToggleChip,
   type SelectChipGroup,
   type SelectChipOption,

@@ -25,7 +25,7 @@ import { TbaDrawer } from './TbaDrawer'
 import { useGridNarrowing } from '../gridNarrowing'
 import type { AssignStrategy } from '../../../types'
 import { figureClass, signTone } from '../../../utils/figureTone'
-import { Button, IconButton } from '../../ui'
+import { ActionChip, Button, IconButton } from '../../ui'
 import './TbaHero.css'
 
 interface Props {
@@ -131,17 +131,17 @@ export function TbaHero({ budgetId, month }: Props) {
 
         <div className="tba-hero__actions">
           <div className="tba-hero__assign" ref={assignRef}>
-            <button
-              className="tba-hero__assign-main"
+            <Button
+              variant="primary"
               onClick={() => setAssignOpen(!assignOpen)}
               aria-expanded={assignOpen}
               aria-haspopup="menu"
               title="Assign money"
             >
-              {!isMobile && <Wand2 size={13} />}
+              {!isMobile && <Wand2 aria-hidden />}
               Assign
-              <ChevronDown size={13} />
-            </button>
+              <ChevronDown aria-hidden />
+            </Button>
           </div>
 
           {/* Compact, Months is the Assign menu's last row instead. */}
@@ -153,8 +153,8 @@ export function TbaHero({ budgetId, month }: Props) {
           )}
 
           {overspent > 0 && (
-            <button
-              className="tba-hero__overspent-chip"
+            <ActionChip
+              tone="negative"
               onClick={() => setShowCover(true)}
               title="Cover overspending"
             >
@@ -164,7 +164,7 @@ export function TbaHero({ budgetId, month }: Props) {
               <span className="tba-hero__chip-word">
                 {isMobile || compact ? 'over' : 'overspent'}
               </span>
-            </button>
+            </ActionChip>
           )}
 
           {/* What the 1st took, as a pill like the one beside it. It was a
@@ -173,9 +173,7 @@ export function TbaHero({ budgetId, month }: Props) {
           {/* On a phone these two live in the Tools sheet: they are things to
               look at, and the row is for the figure and what acts on it. */}
           {lastMonth && !isMobile && (
-            <button
-              type="button"
-              className="tba-hero__last-month"
+            <ActionChip
               onClick={() => setShowLastMonth(true)}
               aria-haspopup="dialog"
               aria-label={`${formatMoney(-lastMonth.total)} overspent last month`}
@@ -183,10 +181,10 @@ export function TbaHero({ budgetId, month }: Props) {
             >
               {/* Compact, a calendar stands in for the words; the name and
                   tooltip still say them, and the list is one click away. */}
-              {compact && <CalendarMinus size={13} aria-hidden />}
+              {compact && <CalendarMinus aria-hidden />}
               {formatMoney(-lastMonth.total)}
               {!compact && <span className="tba-hero__chip-word">overspent last month</span>}
-            </button>
+            </ActionChip>
           )}
 
           {!isMobile && (
@@ -199,18 +197,22 @@ export function TbaHero({ budgetId, month }: Props) {
           )}
 
           {isMobile && (
-            <button
-              type="button"
+            <IconButton
+              variant="secondary"
               className="tba-hero__tools-btn"
               onClick={() => setToolsOpen(true)}
               aria-haspopup="dialog"
-              aria-label={narrowed ? 'Budget tools, a filter is on' : 'Budget tools'}
-            >
-              <SlidersHorizontal size={18} />
-              {narrowed && (
-                <span className="count-badge count-badge--dot count-badge--accent tba-hero__tools-dot" />
-              )}
-            </button>
+              label={narrowed ? 'Budget tools, a filter is on' : 'Budget tools'}
+              noTooltip
+              icon={
+                <>
+                  <SlidersHorizontal aria-hidden />
+                  {narrowed && (
+                    <span className="count-badge count-badge--dot count-badge--accent tba-hero__tools-dot" />
+                  )}
+                </>
+              }
+            />
           )}
         </div>
       </div>
@@ -228,13 +230,12 @@ export function TbaHero({ budgetId, month }: Props) {
                 <History size={14} />
                 Money moved this month
               </span>
-              <button
-                className="tba-history-modal__close"
+              <IconButton
+                label="Close"
+                noTooltip
+                icon={<X />}
                 onClick={() => setDrawerOpen(false)}
-                aria-label="Close"
-              >
-                <X size={16} />
-              </button>
+              />
             </div>
             <div className="tba-history-modal__body scroll-fill">{history}</div>
           </div>

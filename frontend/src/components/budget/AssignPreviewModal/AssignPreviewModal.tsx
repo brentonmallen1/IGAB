@@ -122,14 +122,17 @@ export function AssignPreviewModal({ budgetId, month, strategy, onClose }: Props
           <Button onClick={onClose} disabled={apply.isPending}>
             Cancel
           </Button>
-          <Button variant="primary" onClick={handleApply} disabled={apply.isPending || updating}>
-            {apply.isPending
-              ? 'Applying…'
-              : toAssign > 0 && toReturn > 0
-                ? `Apply — ${formatMoney(toAssign)} in, ${formatMoney(toReturn)} back`
-                : toReturn > 0
-                  ? `Apply — return ${formatMoney(toReturn)}`
-                  : `Apply — ${formatMoney(toAssign)}`}
+          <Button
+            busy={apply.isPending}
+            variant="primary"
+            onClick={handleApply}
+            disabled={updating}
+          >
+            {toAssign > 0 && toReturn > 0
+              ? `Apply — ${formatMoney(toAssign)} in, ${formatMoney(toReturn)} back`
+              : toReturn > 0
+                ? `Apply — return ${formatMoney(toReturn)}`
+                : `Apply — ${formatMoney(toAssign)}`}
           </Button>
         </div>
       </div>

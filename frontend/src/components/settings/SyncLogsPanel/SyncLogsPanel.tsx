@@ -218,8 +218,8 @@ function RunDetail({ runId, budgetId }: { runId: string; budgetId: string }) {
 
       {canUndo && (
         <div className="sync-run__actions">
-          <Button onClick={() => void handleUndo()} disabled={undo.isPending}>
-            {undo.isPending ? 'Undoing…' : 'Undo this run'}
+          <Button busy={undo.isPending} onClick={() => void handleUndo()}>
+            Undo this run
           </Button>
           <span className="sync-run__hint">
             Takes back every row this run imported, re-linked or removed. Rows you edited since

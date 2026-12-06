@@ -74,8 +74,8 @@ export function TargetCoverDialog({
             <Button onClick={onClose} disabled={pending}>
               Cancel
             </Button>
-            <Button variant="primary" onClick={() => void confirm()} disabled={pending}>
-              {pending ? 'Assigning…' : 'Assign targets'}
+            <Button busy={pending} variant="primary" onClick={() => void confirm()}>
+              Assign targets
             </Button>
           </div>
         </div>

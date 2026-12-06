@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { Funnel, Layers } from 'lucide-react'
 import { useState } from 'react'
-import { SelectChip, ToggleChip } from './Chip'
+import { ActionChip, SelectChip, ToggleChip } from './Chip'
 import type { Tone } from './tones'
 
 const meta: Meta = { title: 'Primitives/Chip' }
@@ -52,6 +52,21 @@ export const FilterBar: Story = {
       </div>
     )
   },
+}
+
+/** Figures that open what they count: the budget header's overspent pair.
+ *  Overspent now is a state, so it sits on red; last month is settled. */
+export const ActionChips: Story = {
+  render: () => (
+    <div className="flex flex-wrap items-center gap-sm bg-chrome p-sm">
+      <ActionChip tone="negative" title="Cover overspending">
+        -$120.00 <span>overspent</span>
+      </ActionChip>
+      <ActionChip title="-$50.00 overspent last month">
+        -$50.00 <span>overspent last month</span>
+      </ActionChip>
+    </div>
+  ),
 }
 
 /** In a sheet: full width, the label taking what is left. */

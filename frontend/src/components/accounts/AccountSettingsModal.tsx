@@ -206,12 +206,12 @@ export function AccountSettingsModal({ accountId, onClose }: Props) {
             <div className="dialog-actions__end">
               <Button onClick={onClose}>Cancel</Button>
               <Button
+                busy={updateAccount.isPending}
                 type="submit"
                 form="acct-settings-form"
                 variant="primary"
-                disabled={updateAccount.isPending}
               >
-                {updateAccount.isPending ? 'Saving…' : 'Save'}
+                Save
               </Button>
             </div>
           </div>
@@ -304,12 +304,10 @@ export function AccountSettingsModal({ accountId, onClose }: Props) {
                           <>
                             {' '}
                             <Button
-                              disabled={link.isPending}
+                              busy={link.isPending}
                               onClick={() => handleLink(orphan.suggested_feed_id as string)}
                             >
-                              {link.isPending
-                                ? 'Relinking…'
-                                : `Relink to ${orphan.suggested_feed_name ?? orphan.suggested_feed_id}`}
+                              {`Relink to ${orphan.suggested_feed_name ?? orphan.suggested_feed_id}`}
                             </Button>
                           </>
                         )}

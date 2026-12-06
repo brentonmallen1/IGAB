@@ -140,9 +140,9 @@ export function SharingModal({
                     </option>
                   ))}
                 </Select>
-                <Button type="submit" variant="primary" disabled={addMember.isPending}>
+                <Button busy={addMember.isPending} type="submit" variant="primary">
                   <UserPlus size={13} aria-hidden="true" />
-                  {addMember.isPending ? 'Sharing…' : 'Share'}
+                  Share
                 </Button>
               </div>
               {addError && <p className="dialog-form__error">{addError}</p>}

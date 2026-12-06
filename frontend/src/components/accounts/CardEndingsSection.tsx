@@ -174,8 +174,8 @@ function EndingEditor({
       </div>
       {error && <p className="dialog-form__error">{error}</p>}
       <div className="card-endings__actions">
-        <Button disabled={busy} onClick={save}>
-          {busy ? 'Saving…' : ending ? 'Save' : 'Add'}
+        <Button busy={busy} onClick={save}>
+          {ending ? 'Save' : 'Add'}
         </Button>
         <Button onClick={onDone}>Cancel</Button>
       </div>

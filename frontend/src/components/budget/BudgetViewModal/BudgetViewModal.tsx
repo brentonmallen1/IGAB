@@ -271,8 +271,8 @@ function ViewEditor({
               Cancel
             </Button>
             {/* The footer is pinned outside the form; `form=` joins them. */}
-            <Button type="submit" form={FORM_ID} variant="primary" disabled={isPending}>
-              {isPending ? 'Saving…' : isEdit ? 'Save' : 'Create'}
+            <Button busy={isPending} type="submit" form={FORM_ID} variant="primary">
+              {isEdit ? 'Save' : 'Create'}
             </Button>
           </div>
         </div>

@@ -120,8 +120,8 @@ export function AccountNumbersSection({ account, onSave }: Props) {
             autoComplete="off"
           />
           <div className="acct-modal__numbers-actions">
-            <Button disabled={busy} onClick={save}>
-              {busy ? 'Saving…' : 'Save numbers'}
+            <Button busy={busy} onClick={save}>
+              Save numbers
             </Button>
             <Button onClick={() => setEditing(false)}>Cancel</Button>
           </div>

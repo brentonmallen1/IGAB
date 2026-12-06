@@ -61,7 +61,11 @@ describe('FindDuplicatesDialog', () => {
   })
 
   it('cannot be sent twice while it is looking', () => {
-    renderDialog({ isPending: true })
-    expect(screen.getByRole('button', { name: 'Looking…' })).toBeDisabled()
+    // Busy, not disabled: it keeps its name and its focus, and ignores presses.
+    const onScan = renderDialog({ isPending: true })
+    const find = screen.getByRole('button', { name: 'Find' })
+    expect(find).toHaveAttribute('aria-busy', 'true')
+    fireEvent.click(find)
+    expect(onScan).not.toHaveBeenCalled()
   })
 })

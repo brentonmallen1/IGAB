@@ -182,14 +182,15 @@ export function ReconcileModal({ accountId, accountName, onReviewDuplicates }: P
                   No
                 </Button>
                 <Button
+                  busy={finishing}
                   variant="primary"
                   className="reconcile-modal__btn"
                   onClick={handleYes}
                   // Until the balance has loaded there is nothing to agree to:
                   // the figure above reads 0 and Yes would reconcile to it.
-                  disabled={finishing || !status}
+                  disabled={!status}
                 >
-                  {finishing ? 'Finishing…' : 'Yes'}
+                  Yes
                 </Button>
               </>
             )}

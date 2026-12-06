@@ -71,8 +71,8 @@ const TRIGGERS = {
   '/budget': [
     { name: 'quick-add', open: 'button[aria-label="Add transaction"]' },
     { name: 'more', open: '.bottom-nav button:last-child' },
-    { name: 'assign', open: '.tba-hero__assign-main' },
-    { name: 'tools', open: '.tba-hero__tools-btn' },
+    { name: 'assign', open: 'button[aria-haspopup="menu"][title="Assign money"]' },
+    { name: 'tools', open: 'button[aria-label^="Budget tools"]' },
   ],
   '/accounts/:id': [
     { name: 'tools', open: '.account-phone-header__tools' },
