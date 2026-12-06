@@ -36,8 +36,10 @@ from igab.guide.wishlist import (
     range_start,
     report_series,
     similar_items,
+    tags_named,
     waiting_now,
     wishlist_figures,
+    words_error,
 )
 
 D = Decimal
@@ -467,6 +469,57 @@ class TestSimilarItems:
             name="Tent", vendor=None, link_key="x.example/a", items=[by_name, by_link]
         )
         assert [m.id for m in found] == [by_link.id, by_name.id]
+
+
+class TestTagsNamed:
+    """Tags given in words, by the chat or an MCP caller."""
+
+    OUTDOORS = uuid4()
+    KITCHEN = uuid4()
+    TAGS = [(OUTDOORS, "Outdoors"), (KITCHEN, "Kitchen")]
+
+    def test_matched_by_name_case_and_spaces_ignored(self):
+        named = tags_named(["  outdoors ", "KITCHEN"], self.TAGS)
+        assert named.ids == [self.OUTDOORS, self.KITCHEN]
+        # The household's spelling, not the caller's.
+        assert named.names == ["Outdoors", "Kitchen"]
+        assert named.unknown == []
+
+    def test_an_unknown_name_is_left_off_and_reported_never_made(self):
+        named = tags_named(["Outdoors", "Camping"], self.TAGS)
+        assert named.ids == [self.OUTDOORS]
+        assert named.unknown == ["Camping"]
+
+    def test_blank_and_repeated_names_are_dropped(self):
+        named = tags_named(["", None, "Outdoors", "outdoors", "  "], self.TAGS)
+        assert named.ids == [self.OUTDOORS] and named.unknown == []
+
+    def test_nothing_asked_is_nothing(self):
+        assert tags_named([], self.TAGS).ids == []
+
+
+class TestWordsError:
+    """What an item asked for in words is refused for, never cut to fit."""
+
+    def test_a_good_item_has_none(self):
+        assert words_error(name="Camping stove", vendor="Trailhead", wait_reason="Not yet") is None
+
+    @pytest.mark.parametrize(
+        ("words", "said"),
+        [
+            ({"name": "  "}, "Name the thing"),
+            ({"name": "x" * 201}, "That name is too long"),
+            ({"name": "Stove", "vendor": "v" * 121}, "Keep the vendor under 120"),
+            ({"name": "Stove", "wait_reason": "r" * 501}, "Keep the reason under 500"),
+            ({"name": "Stove", "url": "https://a.example/" + "p" * 2000}, "Keep the link under"),
+            ({"name": "Stove", "notes": "n" * 2001}, "Keep the description under 2000"),
+        ],
+    )
+    def test_too_long_is_refused(self, words, said):
+        assert said in (words_error(**words) or "")
+
+    def test_exactly_at_the_limit_is_fine(self):
+        assert words_error(name="x" * 200, vendor="v" * 120, notes="n" * 2000) is None
 
 
 class TestFromSameVendor:

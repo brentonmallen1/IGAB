@@ -514,6 +514,77 @@ def from_same_vendor(vendor: str | None, items: Iterable[SimilarInput]) -> list[
     return [i.id for i in items if i.status == "wanted" and _same_vendor(vendor, i.vendor)]
 
 
+# ── an item asked for in words ───────────────────────────────────────────────
+
+
+def words_error(
+    *,
+    name: str,
+    vendor: str | None = None,
+    wait_reason: str | None = None,
+    url: str | None = None,
+    notes: str | None = None,
+) -> str | None:
+    """Why an item asked for in words — by the chat or an MCP caller, which
+    the form's schema never sees — cannot be added as given, or None.
+    Refused, like the form refuses them, never cut to fit: a reason that
+    stops mid-sentence is not the reason the person gave."""
+    if not name.strip():
+        return "Name the thing to add to the wishlist."
+    if len(name) > WISH_NAME_MAX:
+        return "That name is too long. Shorten it."
+    if vendor and len(vendor) > WISH_VENDOR_MAX:
+        return f"Keep the vendor under {WISH_VENDOR_MAX} characters."
+    if wait_reason and len(wait_reason) > WAIT_REASON_MAX:
+        return f"Keep the reason under {WAIT_REASON_MAX} characters."
+    if url and len(url) > WISH_URL_MAX:
+        return f"Keep the link under {WISH_URL_MAX} characters."
+    if notes and len(notes) > WISH_NOTES_MAX:
+        return f"Keep the description under {WISH_NOTES_MAX} characters."
+    return None
+
+
+# ── tags named in words ──────────────────────────────────────────────────────
+
+
+@dataclass(frozen=True)
+class NamedTags:
+    """Tags asked for by name, as the household's list reads them."""
+
+    #: The matched tags' ids, in the order asked, each once.
+    ids: list[UUID]
+    #: Their names as the list spells them ("Outdoors", asked as "outdoors").
+    names: list[str]
+    #: Names asked for that are not on the list, as asked. Ignored, never
+    #: made: a tag is the household's vocabulary, and a chat or an MCP
+    #: caller inventing one would grow it behind their back.
+    unknown: list[str]
+
+
+def tags_named(asked: Iterable[Any], tags: Iterable[tuple[UUID, str]]) -> NamedTags:
+    """Match tag names, given in words by the chat or an MCP caller, to the
+    household's tags: trimmed, case ignored. Blank and repeated names are
+    dropped."""
+    by_key = {name.strip().casefold(): (tag_id, name) for tag_id, name in tags}
+    ids: list[UUID] = []
+    names: list[str] = []
+    unknown: list[str] = []
+    seen: set[str] = set()
+    for raw in asked:
+        word = " ".join(str(raw or "").split())
+        key = word.casefold()
+        if not word or key in seen:
+            continue
+        seen.add(key)
+        if key in by_key:
+            tag_id, name = by_key[key]
+            ids.append(tag_id)
+            names.append(name)
+        else:
+            unknown.append(word)
+    return NamedTags(ids=ids, names=names, unknown=unknown)
+
+
 # ── figures and the report ───────────────────────────────────────────────────
 
 

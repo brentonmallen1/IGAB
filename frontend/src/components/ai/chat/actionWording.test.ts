@@ -88,12 +88,24 @@ describe('a wish proposed from the chat', () => {
 
   it('names the site of the page it keeps', () => {
     expect(actionWording(wish({ url: 'https://shop.example.com/desks/oak' }), formats).detail).toBe(
-      '$349.00 · 14-day cooling-off · with the link to shop.example.com'
+      '$349.00 · 14-day cool-off · with the link to shop.example.com'
     )
   })
 
   it('says nothing of a link when there is none', () => {
-    expect(actionWording(wish(), formats).detail).toBe('$349.00 · 14-day cooling-off')
+    expect(actionWording(wish(), formats).detail).toBe('$349.00 · 14-day cool-off')
+  })
+
+  it('names the vendor and the tags the chat gave it', () => {
+    expect(
+      actionWording(wish({ vendor: 'Trailhead', tags: ['Outdoors', 'Gear'] }), formats).detail
+    ).toBe('$349.00 · from Trailhead · tagged Outdoors, Gear · 14-day cool-off')
+  })
+
+  it('reads a proposal made before vendor and tags existed', () => {
+    expect(actionWording(wish({ vendor: undefined, tags: undefined }), formats).detail).toBe(
+      '$349.00 · 14-day cool-off'
+    )
   })
 })
 

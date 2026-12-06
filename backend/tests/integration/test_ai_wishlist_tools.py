@@ -6,7 +6,8 @@ for a person like every other change, and undo as one step.
 """
 
 import json
-from datetime import date
+import uuid
+from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
@@ -121,10 +122,48 @@ class TestListingWishes:
         ).json()["items"][0]
         told = (await _run(db_session, budget, "list_wishes", {}))["wishes"][0]
         assert told["name"] == "Standing desk"
-        assert told["price"] == page["price"] == 350.0
+        assert told["price"] == page["price_now"] == 350.0
+        assert "price_when_added" not in told
         assert told["envelope"] == page["envelope"]["name"] == "Fun Money"
         assert told["cooling_until"] == page["cooling_until"]
+        assert told["cooling_days_left"] == page["cooling"]["days_left"] == 14
         assert told["wait_reason"] == "After the move."
+
+    async def test_the_price_is_the_price_now(self, api_client, db_session, budget):
+        """The latest price seen, as the card shows it — the typed price only
+        beside it, when it differs."""
+        desk = await _wish(api_client, budget, name="Standing desk", price="350")
+        r = await api_client.post(
+            f"/api/v1/{budget.id}/wishlist/{desk['id']}/prices",
+            json={"price": "315", "seen_on": TODAY.isoformat(), "client_today": TODAY.isoformat()},
+        )
+        assert r.status_code == 201, r.text
+        told = (await _run(db_session, budget, "list_wishes", {}))["wishes"][0]
+        assert (told["price"], told["price_when_added"]) == (315.0, 350.0)
+
+    async def test_vendor_tags_whose_and_priority(self, api_client, db_session, budget):
+        tag = (
+            await api_client.post(f"/api/v1/{budget.id}/wishlist/tags", json={"name": "Outdoors"})
+        ).json()
+        await _wish(
+            api_client,
+            budget,
+            name="Ultralight tent",
+            price="389",
+            vendor="Trailhead",
+            tag_ids=[tag["id"]],
+            owner_user_id=None,
+            is_priority=True,
+        )
+        listed = await _run(db_session, budget, "list_wishes", {})
+        told = listed["wishes"][0]
+        assert (told["vendor"], told["tags"], told["owner"], told["priority"]) == (
+            "Trailhead",
+            ["Outdoors"],
+            "household",
+            True,
+        )
+        assert listed["tags_on_the_list"] == ["Outdoors"]
 
     async def test_open_wishes_by_default_and_the_others_on_request(
         self, api_client, db_session, budget
@@ -154,9 +193,10 @@ class TestListingWishes:
         self, api_client, db_session, budget
     ):
         await _wish(api_client, budget, name="Kayak", price="600", cooling_days=0)
-        assert (
-            "cooling_until" not in (await _run(db_session, budget, "list_wishes", {}))["wishes"][0]
-        )
+        told = (await _run(db_session, budget, "list_wishes", {}))["wishes"][0]
+        assert "cooling_until" not in told and "cooling_days_left" not in told
+        # Over today, and only just.
+        assert told["days_past_cooling"] == 0
 
     async def test_a_wishlist_switched_off_says_so(self, api_client, db_session, budget):
         await _wish(api_client, budget, name="Kayak", price="600")
@@ -185,12 +225,8 @@ class TestWhatAPurchaseWouldDo:
             "would_overspend": False,
         }
         assert told["month"] == "2026-09-01"
-        assert told["open_wishes"][0] | {"price": 0} == {
-            "name": "Game",
-            "price": 0,
-            "this_purchase_as_percent_of_price": 86,
-            "funded_from_the_same_envelope": True,
-        }
+        # No queue of every open wish, sized against the purchase.
+        assert "open_wishes" not in told
 
     async def test_against_ready_to_assign_when_none_is(self, db_session, budget):
         told = await _run(db_session, budget, "purchase_impact", {"amount": 60})
@@ -208,9 +244,11 @@ class TestWhatAPurchaseWouldDo:
         told = await _run(db_session, budget, "purchase_impact", {"amount": 60, "envelope": blank})
         assert told["ready_to_assign_after"] == 340.0
 
-    async def test_same_envelope_is_by_identity_not_by_name(self, api_client, db_session, budget):
-        """Two groups each with a "Fun Money". A wish funded from the other
-        one does not draw on the money this purchase would."""
+    async def test_a_priority_on_the_same_envelope_is_by_identity_not_by_name(
+        self, api_client, db_session, budget
+    ):
+        """Two groups each with a "Fun Money". A priority waiting on the other
+        one does not wait on the money this purchase would come out of."""
         other_group = await create_category_group(db_session, budget, "Sam")
         other = await create_category(db_session, budget, other_group, "Fun Money")
         await db_session.flush()
@@ -220,6 +258,8 @@ class TestWhatAPurchaseWouldDo:
             name="Game",
             price="70",
             category_id=str(other.id),
+            owner_user_id=None,
+            is_priority=True,
         )
         told = await _run(
             db_session,
@@ -227,7 +267,11 @@ class TestWhatAPurchaseWouldDo:
             "purchase_impact",
             {"amount": 60, "envelope": "Everyday / Fun Money"},
         )
-        assert "funded_from_the_same_envelope" not in told["open_wishes"][0]
+        assert "priority_on_this_envelope" not in told
+        same = await _run(
+            db_session, budget, "purchase_impact", {"amount": 60, "envelope": "Sam / Fun Money"}
+        )
+        assert same["priority_on_this_envelope"]["name"] == "Game"
 
     async def test_it_matches_the_month_lookup(self, db_session, budget):
         grid = await _run(db_session, budget, "get_budget_month", {})
@@ -367,14 +411,127 @@ class TestWhatAPurchaseWouldDo:
         self, api_client, db_session, budget
     ):
         await api_client.put(f"/api/v1/{budget.id}/guide/preferences", json={"wishlist": False})
-        told = await _run(db_session, budget, "purchase_impact", {"amount": 60})
+        told = await _run(db_session, budget, "purchase_impact", {"amount": 60, "item": "Kayak"})
         assert told["ready_to_assign_after"] == 340.0
-        assert told["open_wishes"] == [] and "switched off" in told["note"]
+        assert "similar" not in told and "switched off" in told["note"]
+
+
+class TestTheChatBoardAnswer:
+    """ "Thinking about getting a camping stove from Trailhead, about $90."
+    The figures the Chat board's answer is made of, every one served."""
+
+    @pytest.fixture
+    async def gear(self, api_client, db_session, budget):
+        fun = await create_category_group(db_session, budget, "Fun")
+        hobbies = await create_category(db_session, budget, fun, "Hobbies")
+        await create_budget_assignment(db_session, budget, hobbies, MONTH, "420.00")
+        await db_session.flush()
+        outdoors = (
+            await api_client.post(f"/api/v1/{budget.id}/wishlist/tags", json={"name": "Outdoors"})
+        ).json()
+        await _wish(
+            api_client,
+            budget,
+            name="Ultralight tent, 2-person",
+            price="389",
+            vendor="Trailhead",
+            tag_ids=[outdoors["id"]],
+            category_id=str(hobbies.id),
+            owner_user_id=None,
+            is_priority=True,
+            cooling_days=12,
+        )
+        await _wish(
+            api_client,
+            budget,
+            name="Trekking poles",
+            price="119",
+            vendor="trailhead",
+            tag_ids=[outdoors["id"]],
+            cooling_days=30,
+            client_today=(TODAY - timedelta(days=35)).isoformat(),
+        )
+        return hobbies
+
+    async def test_what_is_already_on_the_list_from_that_vendor(self, db_session, budget, gear):
+        """The priority first, then the longest waiting; "trailhead" is the
+        same vendor as "Trailhead"."""
+        told = await _run(
+            db_session,
+            budget,
+            "purchase_impact",
+            {"amount": 90, "item": "camping stove", "vendor": "Trailhead"},
+        )
+        tent, poles = told["similar"]
+        assert (tent["name"], tent["price"], tent["owner"], tent["priority"]) == (
+            "Ultralight tent, 2-person",
+            389.0,
+            "household",
+            True,
+        )
+        assert tent["cooling_days_left"] == 12 and tent["like_it"] == "the same vendor"
+        assert (poles["name"], poles["price"], poles["days_past_cooling"]) == (
+            "Trekking poles",
+            119.0,
+            5,
+        )
+        assert told["similar_still_cooling"] == 1
+        assert told["together_with_similar"] == 598.0
+        assert told["tags_on_similar"] == ["Outdoors"]
+
+    async def test_the_priority_it_would_share_hobbies_with(self, db_session, budget, gear):
+        """No envelope named: the tent's, said so. Hobbies holds $420; the
+        stove would leave $330 of the tent's $389."""
+        told = await _run(
+            db_session,
+            budget,
+            "purchase_impact",
+            {"amount": 90, "item": "camping stove", "vendor": "Trailhead"},
+        )
+        assert told["envelope"] == {
+            "name": "Hobbies",
+            "available": 420.0,
+            "available_after": 330.0,
+            "would_overspend": False,
+            "named_by": "Ultralight tent, 2-person",
+        }
+        assert told["priority_on_this_envelope"] == {
+            "name": "Ultralight tent, 2-person",
+            "owner": "household",
+            "price": 389.0,
+            "envelope_holds": 420.0,
+            "left_toward_it_after": 330.0,
+        }
+        assert "ready_to_assign" not in told
+
+    async def test_a_close_name_is_found_without_a_vendor(self, db_session, budget, gear):
+        told = await _run(
+            db_session, budget, "purchase_impact", {"amount": 60, "item": "trekking poles"}
+        )
+        assert [(s["name"], s["like_it"]) for s in told["similar"]] == [
+            ("Trekking poles", "a close name")
+        ]
+
+    async def test_nothing_named_compares_nothing_and_says_so(self, db_session, budget, gear):
+        told = await _run(db_session, budget, "purchase_impact", {"amount": 90})
+        assert "similar" not in told and "priority_on_this_envelope" not in told
+        assert "No item or vendor was given" in told["note"]
+
+    async def test_it_never_says_they_can_afford_it(self, db_session, budget, gear):
+        told = await _run(
+            db_session,
+            budget,
+            "purchase_impact",
+            {"amount": 90, "item": "camping stove", "vendor": "Trailhead"},
+        )
+        text = json.dumps(told).casefold()
+        assert "never say or imply they can afford it" in text
+        assert "affordable" not in text
 
 
 ADD = _tool(
     "propose_add_wish",
-    {"name": "Standing desk", "cost": 350, "cooling_days": 14, "why": "See how the move goes."},
+    {"name": "Standing desk", "price": 350, "cooling_days": 14, "why": "See how the move goes."},
 )
 
 
@@ -401,8 +558,15 @@ class TestAddingAWishFromAChat:
         )
         assert await _wishes(db_session) == []
         assert _result(chat)["proposed"] == (
-            'add "Standing desk" (350.00) to the wishlist with a 14-day cooling-off'
+            'add "Standing desk" (350.00) to the wishlist with a 14-day cool-off'
         )
+
+    async def test_cost_is_still_read_from_a_model_that_says_it(self, chat):
+        """`price` was `cost`; a model that learned the old name means the same."""
+        await chat.allow()
+        legacy = _tool("propose_add_wish", {"name": "Kayak", "price": 600})
+        action = _action(await chat.ask("add it", legacy, _say("Proposed.")))
+        assert action["amount"] == "600.00"
 
     async def test_confirming_adds_it_with_its_reason_and_cooling_off(self, chat, db_session):
         await chat.allow()
@@ -463,7 +627,7 @@ class TestAddingAWishFromAChat:
             "propose_add_wish",
             {
                 "name": "Oak standing desk",
-                "cost": 349,
+                "price": 349,
                 "description": "For the new office.\nWaiting until  the move is done.",
             },
         )
@@ -480,7 +644,7 @@ class TestAddingAWishFromAChat:
         await chat.ask("thinking about https://shop.example.com/desks/oak", _say("ok"))
         described = _tool(
             "propose_add_wish",
-            {"name": "Oak desk", "cost": 349, "description": "For the new office."},
+            {"name": "Oak desk", "price": 349, "description": "For the new office."},
         )
         action = _action(await chat.ask("wishlist it", described, _say("Proposed.")))
         opened = await api_client.get(f"/api/v1/{chat.budget.id}/ai/conversations/{chat.cid}")
@@ -531,7 +695,7 @@ class TestAddingAWishFromAChat:
         await chat.allow()
         action = _action(
             await chat.ask(
-                "add it", _tool("propose_add_wish", {"name": "Kayak", "cost": 600}), _say("ok")
+                "add it", _tool("propose_add_wish", {"name": "Kayak", "price": 600}), _say("ok")
             )
         )
         assert action["cooling_days"] is None
@@ -543,9 +707,10 @@ class TestAddingAWishFromAChat:
     @pytest.mark.parametrize(
         ("args", "says"),
         [
-            ({"name": "   ", "cost": 10}, "Name the thing"),
-            ({"cost": 10}, "missing required argument"),
-            ({"name": "Kayak", "cost": -5}, "more than zero"),
+            ({"name": "   ", "price": 10}, "Name the thing"),
+            ({"price": 10}, "missing required argument"),
+            ({"name": "Kayak", "price": -5}, "more than zero"),
+            ({"name": "Kayak", "vendor": "v" * 121}, "Keep the vendor under 120"),
             ({"name": "Kayak", "cooling_days": 9999}, "between 0 and"),
             ({"name": "Kayak", "cooling_days": 14.5}, "whole number of days"),
             ({"name": "Kayak", "cooling_days": 10**400}, "whole number of days"),
@@ -581,3 +746,59 @@ class TestAddingAWishFromAChat:
         resp = await chat.decide(action["id"], "confirm")
         assert resp.status_code == 400
         assert await _wishes(db_session) == []
+
+
+class TestVendorAndTagsFromAChat:
+    async def _outdoors(self, api_client, budget):
+        r = await api_client.post(f"/api/v1/{budget.id}/wishlist/tags", json={"name": "Outdoors"})
+        assert r.status_code in (200, 201), r.text
+        return r.json()
+
+    async def test_they_are_proposed_and_kept(self, chat, api_client, db_session):
+        tag = await self._outdoors(api_client, chat.budget)
+        await chat.allow()
+        stove = _tool(
+            "propose_add_wish",
+            {"name": "Camping stove", "price": 90, "vendor": "Trailhead", "tags": ["outdoors"]},
+        )
+        action = _action(await chat.ask("add it, tagged outdoors", stove, _say("Proposed.")))
+        # The household's spelling, not the model's.
+        assert (action["vendor"], action["tags"]) == ("Trailhead", ["Outdoors"])
+        assert _result(chat)["proposed"] == (
+            'add "Camping stove" (90.00) from Trailhead to the wishlist, tagged Outdoors, '
+            "with the usual cool-off"
+        )
+        await chat.decide(action["id"], "confirm", today=TODAY.isoformat())
+        (wish,) = await _wishes(db_session)
+        assert wish.vendor == "Trailhead"
+        listed = (await api_client.get(f"/api/v1/{chat.budget.id}/wishlist")).json()
+        assert listed["items"][0]["tag_ids"] == [tag["id"]]
+
+    async def test_a_tag_not_on_the_list_is_left_off_and_said(self, chat, api_client, db_session):
+        await self._outdoors(api_client, chat.budget)
+        await chat.allow(add_wish="always")
+        stove = _tool(
+            "propose_add_wish",
+            {"name": "Camping stove", "price": 90, "tags": ["Outdoors", "Camping"]},
+        )
+        action = _action(await chat.ask("add it", stove, _say("Added.")))
+        told = _result(chat)
+        assert told["tags_not_on_the_list"] == ["Camping"]
+        assert "Camping" in told["note"] and "left off" in told["note"]
+        assert action["tags"] == ["Outdoors"]
+        # Never made: the household's tags are theirs.
+        tags = (await api_client.get(f"/api/v1/{chat.budget.id}/wishlist/tags")).json()
+        assert [t["name"] for t in tags] == ["Outdoors"]
+
+    async def test_a_proposal_stored_before_vendor_and_tags_still_applies(self, chat, db_session):
+        """Rows proposed before this change have neither key."""
+        await chat.allow()
+        action = _action(await chat.ask("add it", ADD, _say("Proposed.")))
+        row = await db_session.get(AIAction, uuid.UUID(action["id"]))
+        row.params = {k: v for k, v in row.params.items() if k not in ("vendor", "tags")}
+        await db_session.flush()
+        resp = await chat.decide(action["id"], "confirm")
+        assert resp.status_code == 200, resp.text
+        assert (resp.json()["vendor"], resp.json()["tags"]) == (None, [])
+        (wish,) = await _wishes(db_session)
+        assert (wish.name, wish.vendor) == ("Standing desk", None)

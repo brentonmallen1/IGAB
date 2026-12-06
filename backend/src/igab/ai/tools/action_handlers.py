@@ -169,45 +169,60 @@ async def propose_add_wish(ctx: ToolContext, args: dict) -> dict:
         return _NOT_HERE
     name = " ".join(str(args.get("name") or "").split())
     why = " ".join(str(args.get("why") or "").split())
-    if not name:
-        return {"status": "not_proposed", "error": "Name the thing to add to the wishlist."}
-    # Refused, like the form refuses them, never cut to fit: a reason that
-    # stops mid-sentence is not the reason the person gave.
-    if len(name) > wish_rules.WISH_NAME_MAX:
-        return {"status": "not_proposed", "error": "That name is too long. Shorten it."}
-    if len(why) > wish_rules.WAIT_REASON_MAX:
-        return {
-            "status": "not_proposed",
-            "error": f"Keep the reason under {wish_rules.WAIT_REASON_MAX} characters.",
-        }
+    vendor = " ".join(str(args.get("vendor") or "").split()) or None
     try:
-        cost = rules.parse_amount(args.get("cost", 0), allow_zero=True)
+        # `price`; `cost` is what this argument was called before, and a
+        # model that learned the old name still means the same thing.
+        price = rules.parse_amount(args.get("price", args.get("cost", 0)), allow_zero=True)
         days = wish_rules.cooling_days_arg(args.get("cooling_days"))
         notes = rules.wish_notes(args.get("description"))
     except ValueError as exc:
         return {"status": "not_proposed", "error": str(exc)}
+    problem = wish_rules.words_error(name=name, vendor=vendor, wait_reason=why, notes=notes)
+    if problem:
+        return {"status": "not_proposed", "error": problem}
     if not await ctx.wishlist.enabled(ctx.budget_id):
         return {
             "status": "not_proposed",
             "error": "The wishlist is switched off for this budget. It is turned on in Settings.",
         }
-    return await _propose(
+    asked = args.get("tags") or []
+    tags = wish_rules.tags_named(
+        asked if isinstance(asked, list) else [asked],
+        [(t["id"], t["name"]) for t in await ctx.wishlist.list_tags(ctx.budget_id)],
+    )
+    result = await _propose(
         ctx,
         "add_wish",
         {
             "to_name": name,
-            "amount": rules.cents(cost),
+            # Stored as `amount`, the key every kind shares, which the card
+            # and `served` read.
+            "amount": rules.cents(price),
             "month": ctx.today.replace(day=1).isoformat(),
             # Only what an unasked apply counts the cooling-off from. A
             # confirmed one counts from the day it is confirmed.
             "proposed_on": ctx.today.isoformat(),
             "cooling_days": days,
             "wait_reason": why or None,
+            "vendor": vendor,
+            # The household's own spellings; one not on its list is left off
+            # here, and said so below.
+            "tags": tags.names,
             # The page the conversation was about, when there was one.
             "url": rules.wish_link(args.get("url"), ctx.said),
             "notes": notes,
         },
     )
+    if tags.unknown:
+        result["tags_not_on_the_list"] = tags.unknown
+        result["note"] = (
+            result.get("note", "")
+            + " These tags are not on the household's list, so they were left off: "
+            + ", ".join(tags.unknown)
+            + ". Say so. Tags are made on the Wishlist page, never here."
+        ).strip()
+    return result
 
 
 async def propose_cover_overspending(ctx: ToolContext, args: dict) -> dict:

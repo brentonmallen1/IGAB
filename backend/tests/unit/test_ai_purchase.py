@@ -1,12 +1,14 @@
 """The figures around a purchase. Pure, and it is arithmetic on money, so
-every edge is stated: the cent that overspends, the zero-cost wish, the
-envelope the purchase and a wish would both draw on."""
+every edge is stated: the cent that overspends, the similar items it would
+join, the priority waiting on the same envelope."""
 
+import uuid
 from decimal import Decimal
 
 import pytest
 
-from igab.ai.purchase import WISHES_SHOWN, purchase_impact
+from igab.ai.purchase import purchase_impact
+from igab.guide.wishlist import PriorityShare
 
 D = Decimal
 
@@ -18,7 +20,7 @@ def wish(name: str, price: str, **extra) -> dict:
 def impact(amount: str, **kwargs):
     kwargs.setdefault("ready_to_assign", D("0"))
     kwargs.setdefault("envelope", None)
-    kwargs.setdefault("wishes", [])
+    kwargs.setdefault("similar", [])
     return purchase_impact(D(amount), **kwargs)
 
 
@@ -87,63 +89,93 @@ class TestAgainstReadyToAssign:
         assert out["ready_to_assign_after"] == -35.5
 
 
-class TestBesideTheWishes:
-    def test_the_purchase_as_a_share_of_each_wish(self):
-        out = impact("60", wishes=[wish("Standing desk", "350"), wish("Kayak", "600")])
-        assert [
-            (w["name"], w["this_purchase_as_percent_of_price"]) for w in out["open_wishes"]
-        ] == [
-            ("Standing desk", 17),
-            ("Kayak", 10),
-        ]
+class TestBesideWhatIsAlreadyWanted:
+    """The Chat board's answer: a $90 stove from Trailhead beside the tent
+    and the poles already on the list."""
 
-    def test_a_purchase_bigger_than_a_wish_is_more_than_all_of_it(self):
-        out = impact("700", wishes=[wish("Standing desk", "350")])
-        assert out["open_wishes"][0]["this_purchase_as_percent_of_price"] == 200
-
-    @pytest.mark.parametrize(
-        ("amount", "cost", "percent"),
-        [("12.5", "100", 13), ("12.4", "100", 12), ("0.5", "100", 1), ("0.4", "100", 0)],
+    TENT = wish(
+        "Ultralight tent, 2-person",
+        "389",
+        owner="household",
+        priority=True,
+        cooling_days_left=12,
+        tags=["Outdoors"],
+        like_it="the same vendor",
     )
-    def test_a_half_percent_rounds_up(self, amount, cost, percent):
-        """Stated, because the decimal context's default would make 12.5% a 12."""
-        out = impact(amount, wishes=[wish("W", cost)])
-        assert out["open_wishes"][0]["this_purchase_as_percent_of_price"] == percent
+    POLES = wish(
+        "Trekking poles",
+        "119",
+        owner="Jane Doe",
+        days_past_cooling=5,
+        tags=["Outdoors", "Hiking"],
+        like_it="the same vendor",
+    )
 
-    def test_a_wish_with_no_cost_has_no_share(self):
-        """Nothing to be a share of — not a division by zero, and not 0%."""
-        out = impact("60", wishes=[wish("Someday", "0")])
-        assert "this_purchase_as_percent_of_price" not in out["open_wishes"][0]
+    def test_what_it_would_join_and_what_they_come_to_together(self):
+        out = impact("90", similar=[self.TENT, self.POLES])
+        assert [s["name"] for s in out["similar"]] == [
+            "Ultralight tent, 2-person",
+            "Trekking poles",
+        ]
+        # 389 + 119 + 90, stated so the model never adds.
+        assert out["together_with_similar"] == 598.0
 
-    def test_it_says_when_a_wish_draws_on_the_same_envelope(self):
-        out = impact(
-            "60",
-            envelope={"name": "Fun Money", "available": 100.0},
-            wishes=[wish("Game", "70", same_envelope=True), wish("Desk", "350")],
+    def test_how_many_are_still_cooling_off(self):
+        """The tent has 12 days left; the poles are 5 days past theirs."""
+        assert impact("90", similar=[self.TENT, self.POLES])["similar_still_cooling"] == 1
+
+    def test_the_tags_they_carry_to_offer_for_the_add(self):
+        out = impact("90", similar=[self.TENT, self.POLES])
+        assert out["tags_on_similar"] == ["Hiking", "Outdoors"]
+
+    def test_a_similar_item_with_no_price_yet_adds_nothing(self):
+        out = impact("90", similar=[wish("Camp mug", "0", like_it="a close name")])
+        assert out["together_with_similar"] == 90.0
+
+    def test_the_cents_add_up(self):
+        out = impact("0.10", similar=[wish("A", "0.20"), wish("B", "33.33")])
+        assert out["together_with_similar"] == 33.63
+
+    def test_nothing_like_it_says_nothing(self):
+        out = impact("90")
+        assert not {"similar", "similar_still_cooling", "together_with_similar"} & set(out)
+
+    def test_the_priority_on_the_same_envelope_and_what_it_would_leave(self):
+        """Hobbies holds $420; the stove would leave $330 of the tent's $389."""
+        share = PriorityShare(
+            item_id=uuid.uuid4(),
+            name="Ultralight tent, 2-person",
+            price=D("389"),
+            available=D("420"),
+            left_after=D("330"),
         )
-        same = [w.get("funded_from_the_same_envelope", False) for w in out["open_wishes"]]
-        assert same == [True, False]
-
-    def test_no_envelope_named_claims_no_shared_envelope(self):
-        out = impact("60", wishes=[wish("Game", "70", same_envelope=True)])
-        assert "funded_from_the_same_envelope" not in out["open_wishes"][0]
-
-    def test_why_they_are_waiting_comes_along(self):
         out = impact(
-            "60",
-            wishes=[wish("Desk", "350", wait_reason="See if I still want it after the move")],
+            "90",
+            envelope={
+                "name": "Hobbies",
+                "group": "Fun",
+                "available": 420.0,
+                "from_similar": "Ultralight tent, 2-person",
+            },
+            similar=[self.TENT],
+            priority=share,
+            priority_owner="household",
         )
-        assert out["open_wishes"][0]["wait_reason"] == "See if I still want it after the move"
+        assert out["priority_on_this_envelope"] == {
+            "name": "Ultralight tent, 2-person",
+            "owner": "household",
+            "price": 389.0,
+            "envelope_holds": 420.0,
+            "left_toward_it_after": 330.0,
+        }
+        # Not named by them: the answer says whose envelope it borrowed.
+        assert out["envelope"]["named_by"] == "Ultralight tent, 2-person"
+        assert out["envelope"]["available_after"] == 330.0
 
-    def test_a_long_list_is_cut_and_counted(self):
-        wishes = [wish(f"Wish {i}", "10") for i in range(WISHES_SHOWN + 3)]
-        out = impact("5", wishes=wishes)
-        assert len(out["open_wishes"]) == WISHES_SHOWN
-        assert out["open_wishes_not_listed"] == 3
-
-    def test_no_wishes_at_all(self):
-        out = impact("5")
-        assert out["open_wishes"] == [] and "open_wishes_not_listed" not in out
+    def test_no_priority_no_priority_line(self):
+        out = impact("90", envelope={"name": "Hobbies", "available": 420.0})
+        assert "priority_on_this_envelope" not in out
+        assert "named_by" not in out["envelope"]
 
 
 class TestWhatItIsNot:
@@ -154,6 +186,16 @@ class TestWhatItIsNot:
     def test_it_never_says_whether_to_buy(self):
         out = impact("5000", envelope={"name": "E", "available": 1.0})
         assert not {"verdict", "recommendation", "should_buy", "affordable"} & set(out)
+
+    def test_it_tells_the_model_never_to_say_they_can_afford_it(self):
+        assert "Never say or imply they can afford it" in impact("5")["note"]
+
+    def test_no_queue_of_open_wishes_any_more(self):
+        """The old answer compared the purchase with every open wish as a
+        share of its price — a funding queue the wishlist no longer has."""
+        out = impact("60", similar=[wish("Desk", "350")])
+        assert not {"open_wishes", "open_wishes_not_listed"} & set(out)
+        assert "this_purchase_as_percent_of_price" not in out["similar"][0]
 
 
 def env(group: str, name: str, available: str, own: bool = False) -> dict:

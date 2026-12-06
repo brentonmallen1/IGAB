@@ -1,34 +1,24 @@
-"""What buying something would do to the budget and to the wishlist.
+"""What a purchase sits beside, on the wishlist and in the budget.
 
-"I'm thinking of buying this, what's the impact?" has an answer made of
-figures the app already serves: what the envelope has, what is unassigned,
-what each item still wanted costs. This arranges them around one amount. It decides
-nothing and recommends nothing — whether to buy is the person's, and the
-assistant is told as much.
+"Thinking of getting a camping stove from Trailhead, about $90" has an answer
+made of figures the app already serves: the things already on the list like
+it (`wishlist.similar_items`, `wishlist.from_same_vendor`) and how many are
+still cooling off; the priority waiting on the same envelope and what the
+purchase would leave toward it (`wishlist.priority_share`); what the envelope
+has, or what is unassigned. This arranges them around one amount. It decides
+nothing and recommends nothing — whether to buy is the person's — and it
+never says a purchase is affordable: the wishlist exists to curb impulse
+spending, and "you can afford it" is the opposite of a pause.
 
 Pure: figures in, figures out, so every case is a test with no database.
 """
 
 from collections.abc import Sequence
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import Decimal
 from typing import Any
 
 from igab.domain.money import quantize_cents
-
-#: How many wishes are compared: the first few in the household's own
-#: priority order, which is the order they arrive in. The rest are counted,
-#: not dropped silently.
-WISHES_SHOWN = 8
-
-
-def _share(amount: Decimal, of: Decimal) -> int | None:
-    """``amount`` as a whole percentage of ``of``, or None when there is
-    nothing to be a share of."""
-    if of <= 0:
-        return None
-    # Half up, stated: 12.5% reads as 13%, whatever the decimal context says.
-    return int((amount * 100 / of).to_integral_value(rounding=ROUND_HALF_UP))
-
+from igab.guide.wishlist import PriorityShare
 
 #: How many of the asker's own envelopes, and how many others that could pay
 #: in full, are offered. Enough to choose from; a budget's every envelope
@@ -149,22 +139,47 @@ def _ways(
     return out
 
 
+def _envelope(envelope: dict[str, Any], amount: Decimal) -> dict[str, Any]:
+    available = quantize_cents(Decimal(str(envelope["available"])))
+    after = available - amount
+    out: dict[str, Any] = {
+        "name": envelope["name"],
+        "available": float(available),
+        "available_after": float(after),
+        # Stated, not left to subtraction: this is the line that matters.
+        "would_overspend": after < 0,
+    }
+    if after < 0:
+        out["short_by"] = float(-after)
+    if envelope.get("from_similar"):
+        # Not named by the person: the envelope a similar item names.
+        out["named_by"] = envelope["from_similar"]
+    return out
+
+
 def purchase_impact(
     amount: Decimal,
     *,
     ready_to_assign: Decimal,
     envelope: dict[str, Any] | None,
-    wishes: list[dict[str, Any]],
+    similar: list[dict[str, Any]],
+    priority: PriorityShare | None = None,
+    priority_owner: str | None = None,
     candidates: Sequence[dict[str, Any]] = (),
 ) -> dict[str, Any]:
     """The figures around a purchase of ``amount``.
 
     ``envelope`` is the row the money would come from — ``{"name", "group",
-    "available"}`` — or None when no envelope was named, in which case the
-    comparison is with Ready to Assign. ``wishes`` are open wishes as
-    ``list_wishes`` shapes them; one that draws on that same envelope carries
-    ``same_envelope``, decided by the caller, who knows which envelope is
-    which — two groups can each have an envelope of one name.
+    "available"}``, with ``from_similar`` naming the item whose envelope it
+    is when the person named none — or None, when the comparison is with
+    Ready to Assign.
+
+    ``similar`` are the items still wanted that are like it, shaped as
+    `list_wishes` shapes them with ``price`` the price now (a float) and
+    ``like_it`` saying why (a close name, the same link, the same vendor).
+    ``priority`` is `wishlist.priority_share` for the purchase as if it were
+    an item of the asker's on that envelope — the same answer a card on the
+    wishlist gives — and ``priority_owner`` whose it is, in words.
 
     ``candidates`` are the month's spendable envelopes, ``{"name", "group",
     "available", "own"}``, ``own`` when it is the asker's. From them: the
@@ -175,19 +190,27 @@ def purchase_impact(
     """
     amount = quantize_cents(amount)
     out: dict[str, Any] = {"amount": float(amount)}
+    if similar:
+        out["similar"] = similar
+        out["similar_still_cooling"] = sum(1 for s in similar if s.get("cooling_days_left"))
+        together = amount + sum((_cents(s["price"]) for s in similar), Decimal(0))
+        # "Together with the stove that would be $598": stated, never summed
+        # by the model.
+        out["together_with_similar"] = float(together)
+        tags = sorted({t for s in similar for t in s.get("tags") or []}, key=str.casefold)
+        if tags:
+            out["tags_on_similar"] = tags
+    if priority is not None:
+        out["priority_on_this_envelope"] = {
+            "name": priority.name,
+            "owner": priority_owner,
+            "price": float(priority.price),
+            "envelope_holds": float(priority.available),
+            "left_toward_it_after": float(priority.left_after),
+        }
     out.update(_ways(amount, envelope, list(candidates), ready_to_assign))
     if envelope is not None:
-        available = quantize_cents(Decimal(str(envelope["available"])))
-        after = available - amount
-        out["envelope"] = {
-            "name": envelope["name"],
-            "available": float(available),
-            "available_after": float(after),
-            # Stated, not left to subtraction: this is the line that matters.
-            "would_overspend": after < 0,
-        }
-        if after < 0:
-            out["envelope"]["short_by"] = float(-after)
+        out["envelope"] = _envelope(envelope, amount)
     else:
         rta = quantize_cents(ready_to_assign)
         after = rta - amount
@@ -198,30 +221,20 @@ def purchase_impact(
         out["would_go_negative"] = after < 0
         if after < 0:
             out["short_by"] = float(-after)
-
-    compared = []
-    for wish in wishes:
-        cost = Decimal(str(wish.get("price") or 0))
-        row: dict[str, Any] = {"name": wish["name"], "price": float(cost)}
-        share = _share(amount, cost)
-        if share is not None:
-            row["this_purchase_as_percent_of_price"] = share
-        if envelope is not None and wish.get("same_envelope"):
-            # The purchase and this wish would draw on the same money.
-            row["funded_from_the_same_envelope"] = True
-        for key in ("cooling_until", "wait_reason"):
-            if wish.get(key):
-                row[key] = wish[key]
-        compared.append(row)
-    out["open_wishes"] = compared[:WISHES_SHOWN]
-    if len(compared) > WISHES_SHOWN:
-        out["open_wishes_not_listed"] = len(compared) - WISHES_SHOWN
     out["note"] = (
         "These are figures, not advice; whether to buy is theirs to decide. "
-        "Quote them as given and do no arithmetic of your own. could_pay lists "
-        "the asker's own envelopes (own) and others that could cover it: "
-        "suggest only those whose purpose fits this purchase, never a bill, a "
-        "savings goal or a debt payment unless they ask. split is the worked "
-        "way to use what one envelope has and take the rest from another."
+        "Never say or imply they can afford it. Quote the figures as given and do "
+        "no arithmetic of your own. Lead with similar: what is already on their "
+        "wishlist like this, whose priority each is, and its cool-off (days left, "
+        "or days past), then together_with_similar. If priority_on_this_envelope "
+        "is present, say the purchase would come out of the envelope that "
+        "priority waits on, what the envelope holds, and what it would leave "
+        "toward the priority's price. Then offer to put it on the wishlist so it "
+        "waits like the others (propose_add_wish, with tags_on_similar where they "
+        "fit). could_pay lists the asker's own envelopes (own) and others that "
+        "could cover it: suggest only those whose purpose fits this purchase, "
+        "never a bill, a savings goal or a debt payment unless they ask. split is "
+        "the worked way to use what one envelope has and take the rest from "
+        "another."
     )
     return out

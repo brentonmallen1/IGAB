@@ -22,7 +22,7 @@ the first check (`first_check_on`), and the checks move it on
 import uuid
 from collections.abc import Iterable
 from contextlib import nullcontext
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import PurePosixPath
@@ -82,7 +82,9 @@ from igab.guide.wishlist import (
     priority_share,
     put_back_cooling,
     similar_items,
+    tags_named,
     wishlist_figures,
+    words_error,
 )
 from igab.repositories.category_filters import IS_ASSIGNABLE
 from igab.repositories.settings_repo import SettingsRepository
@@ -205,6 +207,22 @@ async def live_items(session: AsyncSession, budget_id: uuid.UUID) -> list[Wishli
         .order_by(WishlistItem.created_at, WishlistItem.id)
     )
     return list(rows.scalars().all())
+
+
+@dataclass(frozen=True)
+class SaidWish:
+    """An item asked for in words, not through the form: by the chat's
+    `add_wish` once confirmed, or the MCP's `add_wishlist_item`. Tags are
+    names, as a person or a model says them."""
+
+    name: str
+    price: Decimal
+    vendor: str | None = None
+    tags: tuple[str, ...] = ()
+    cooling_days: int | None = None
+    wait_reason: str | None = None
+    url: str | None = None
+    notes: str | None = None
 
 
 class WishlistService:
@@ -522,6 +540,54 @@ class WishlistService:
         # it joins this batch, so the add undoes as one (`set_picture`).
         out["change_batch"] = batch_id
         return out
+
+    async def add_said(
+        self,
+        budget_id: uuid.UUID,
+        said: SaidWish,
+        *,
+        by: uuid.UUID | None,
+        today: date | None,
+    ) -> dict[str, Any]:
+        """Add an item asked for in words: the one path the chat and the MCP
+        both take, so neither is a copy of the other.
+
+        Through `create`, the form's own path: it is `by`'s, cooling off from
+        `today` (their day; the server's when None), recorded in the change
+        log as `by`'s, and nothing in the budget is touched. Tags are matched
+        by name (`tags_named`); a name not on the list is ignored, never
+        made, and returned in ``unknown_tags`` so the reply can say so.
+        Words too long are refused (`words_error`), never cut.
+        """
+        problem = words_error(
+            name=said.name,
+            vendor=said.vendor,
+            wait_reason=said.wait_reason,
+            url=said.url,
+            notes=said.notes,
+        )
+        if problem:
+            raise InvariantViolation(problem)
+        tags = tags_named(
+            said.tags, [(t["id"], t["name"]) for t in await self.list_tags(budget_id)]
+        )
+        self.changes.actor_user_id = by
+        item = await self.create(
+            budget_id,
+            {
+                "name": said.name,
+                "price": said.price,
+                "vendor": said.vendor,
+                "tag_ids": tags.ids,
+                "cooling_days": said.cooling_days,
+                "wait_reason": said.wait_reason,
+                "url": said.url,
+                "notes": said.notes,
+                "client_today": today,
+            },
+            added_by=by,
+        )
+        return {"item": item, "tags": tags.names, "unknown_tags": tags.unknown}
 
     async def update(
         self,

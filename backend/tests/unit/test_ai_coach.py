@@ -92,8 +92,18 @@ class TestWhatTheModelIsTold:
     @pytest.mark.parametrize("tone", coach.TONES)
     def test_the_facts_come_first_from_the_apps_own_figures(self, tone):
         text = render(tone)
-        assert "purchase_impact" in text and "list_wishes" in text
+        assert "purchase_impact" in text
         assert text.index("First, the facts") < text.index("Ideas for questions")
+
+    @pytest.mark.parametrize("tone", coach.TONES)
+    def test_it_leads_with_what_is_already_wanted_never_a_queue(self, tone):
+        """The wishlist holds no money and has no funding order: the facts
+        are the similar items, their cool-offs and the priority on the same
+        envelope, never what a purchase is "the size of" on the list."""
+        text = render(tone)
+        assert "similar" in text and "priority_on_this_envelope" in text
+        assert "never say an item is funded" in text
+        assert "the size of" not in text
 
     @pytest.mark.parametrize("tone", coach.TONES)
     def test_a_question_about_something_else_is_still_just_answered(self, tone):

@@ -225,6 +225,8 @@ class TestAProposalWaitsForAPerson:
             "to_name": "Groceries",
             "previous": None,
             "cooling_days": None,
+            "vendor": None,
+            "tags": [],
             "note": None,
             "url": None,
             "description": None,

@@ -71,6 +71,9 @@ class ToolContext:
     #: envelopes are "my own" follows from it (`people.owns`). None on the
     #: MCP endpoint, which speaks for nobody in particular.
     asker: str | None = None
+    #: The same person's user id, for a chat turn: whose priority a purchase
+    #: would be measured against (`wishlist.priority_share`). None on MCP.
+    asker_id: uuid.UUID | None = None
     #: What the person has said in the part of this chat still in play,
     #: oldest first: where a link they discussed is found. Empty on MCP.
     said: tuple[str, ...] = ()

@@ -31,7 +31,7 @@ const KIND_WORDING: Record<ActionKindId, { label: string; desc: string }> = {
   },
   add_wish: {
     label: 'Add to the wishlist',
-    desc: 'With a cooling-off period, instead of buying now.',
+    desc: 'With a cool-off, instead of buying now. It never touches the budget.',
   },
 }
 

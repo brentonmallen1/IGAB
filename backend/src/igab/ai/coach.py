@@ -2,8 +2,8 @@
 
 "Should I buy this?" has no answer the assistant is entitled to give. What it
 can do is what a good friend with the budget open would: say what is true —
-what the envelope has, what the wishlist is waiting on, what they decided the
-last time — and then ask the questions that let the person hear their own
+what the envelope has, what is already on the wishlist like it, what they
+decided the last time — and then ask the questions that let the person hear their own
 answer. The aim is an informed purchase, or them deciding for themselves not
 to make one. Either is a good ending. A verdict is never one.
 
@@ -146,7 +146,8 @@ QUESTION_BANK: tuple[tuple[str, tuple[str, ...]], ...] = (
             "if it is on sale, whether they would want it at full price: a "
             "saving only saves anything on something they would have bought anyway",
             "which envelope it would come out of, and what that envelope was for",
-            "what it would push back on their wishlist or their next goal",
+            "what it would leave toward a priority waiting on the same envelope, "
+            "or toward their next goal",
             "whether it is good quality for the price",
             "whether waiting two weeks would change how they feel about it",
         ),
@@ -165,8 +166,9 @@ COACH_INTRO = (
     "Once you have given the facts, offer two or three concrete ways it could "
     "work, each "
     "with its figures: from an envelope that fits, a split, and waiting. Say "
-    "what on their wishlist it is the size of. If you remember them "
-    "considering something like it before, say what they decided then."
+    "what is already on their wishlist like it, and whether those are still "
+    "cooling off. If you remember them considering something like it before, "
+    "say what they decided then."
 )
 
 #: Always said, whatever the opening says: no verdict, and the figures only
@@ -180,8 +182,15 @@ _RULES = (
     "and let them draw the line. If they ask you outright what you "
     "would do, say it is theirs to decide and offer the fact that bears "
     "on it most.",
-    "First, the facts: call purchase_impact with the price, and the "
-    "envelope if they named one, and list_wishes. could_pay lists every "
+    "First, the facts: call purchase_impact with the price, what it is "
+    "(item), the shop if they said (vendor), and the envelope if they named "
+    "one. Lead with what it lists under similar: each thing already on "
+    "their wishlist like it, whose priority it is, and its cool-off, then "
+    "together_with_similar. When priority_on_this_envelope is there, say "
+    "the purchase would come out of the envelope that priority waits on, "
+    "what the envelope holds, and what it would leave toward the "
+    "priority's price. The wishlist holds no money: never say an item is "
+    "funded, saved for or set aside. could_pay lists every "
     "envelope that could pay; choose from it. Show a small table (envelope, "
     "has, after) of at most three: their own, then the one or two whose "
     "purpose fits this kind of purchase (for headphones: electronics, "
@@ -253,11 +262,12 @@ def render_coach(
     ]
     if can_propose_wish:
         lines.append(
-            "If they would like to wait, offer to put it on their wishlist "
-            "with a cooling-off period and their reason, using "
-            "propose_add_wish, with a description written from this "
-            "conversation: why they want it, what was going on, and why they "
-            "are waiting. Offer once; do not press."
+            "If they would like to wait, offer to put it on their wishlist so "
+            "it waits like the others, with their reason, using "
+            "propose_add_wish: its price, the vendor, the tags its similar "
+            "items carry where they fit (tags_on_similar), and a description "
+            "written from this conversation: why they want it, what was going "
+            "on, and why they are waiting. Offer once; do not press."
         )
     if can_remember:
         lines.append(
