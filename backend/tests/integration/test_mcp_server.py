@@ -12,8 +12,10 @@ door.
 
 import json
 from contextlib import asynccontextmanager
+from decimal import Decimal
 from unittest.mock import patch
 
+import pytest
 from httpx import ASGITransport, AsyncClient
 
 from igab.ai.tools.registry import BY_NAME
@@ -182,7 +184,8 @@ class TestToolsList:
             names = {t["name"] for t in _result(listed)["tools"]}
 
             assert set(BY_NAME) <= names
-            assert names == set(BY_NAME) | {"list_budgets"}
+            # The registry's reads, the connection's own, and the one write.
+            assert names == set(BY_NAME) | {"list_budgets", "add_wishlist_item"}
 
     async def test_a_single_budget_key_is_asked_for_no_budget(self, db_session):
         """The common case asks the assistant for nothing."""
@@ -393,3 +396,208 @@ class TestTheNewToolsOverTheProtocol:
                 )
                 assert called.status_code == 200, f"{tool}: {called.text}"
                 assert "error" not in _result(called)
+
+
+async def _allow_wishes(db_session, mode: str = "ask", *, actions: str = "true") -> None:
+    """The household's own switches: the assistant's changes, and adding to
+    the wishlist among them (`ai_action_add_wish`)."""
+    from igab.repositories.settings_repo import SettingsRepository
+    from igab.services.settings_service import SettingsService
+
+    settings = SettingsService(SettingsRepository(db_session))
+    await settings.set("ai_actions_enabled", actions)
+    await settings.set("ai_action_add_wish", mode)
+    await db_session.flush()
+
+
+async def _wishlist_off(db_session, budget) -> None:
+    from igab.guide.service import GuideService
+
+    await GuideService(db_session).set_preferences(budget.id, {"wishlist": False})
+    await db_session.flush()
+
+
+async def _add(mcp, headers, arguments: dict, request_id: int = 7) -> dict:
+    called = await mcp.post(
+        MCP_URL,
+        headers=headers,
+        json=_rpc("tools/call", {"name": "add_wishlist_item", "arguments": arguments}, request_id),
+    )
+    return json.loads(_result(called)["content"][0]["text"])
+
+
+class TestAddingToTheWishlist:
+    """The one write, through the chat's own path (`WishlistService.add_said`)."""
+
+    async def _household(self, db_session):
+        user = await create_user(db_session)
+        budget = await create_budget(db_session, user, "Household")
+        await db_session.flush()
+        return user, budget
+
+    async def _items(self, db_session, budget):
+        from sqlalchemy import select
+
+        from igab.db.models import WishlistItem
+
+        rows = await db_session.execute(
+            select(WishlistItem).where(WishlistItem.budget_id == budget.id)
+        )
+        return list(rows.scalars().all())
+
+    async def test_it_is_listed_with_its_arguments(self, db_session):
+        async with mcp_client(db_session) as mcp:
+            _, budget = await self._household(db_session)
+            headers = await _session(mcp, await _key(db_session, [budget]))
+            listed = await mcp.post(MCP_URL, headers=headers, json=_rpc("tools/list"))
+            tools = {t["name"]: t for t in _result(listed)["tools"]}
+            props = tools["add_wishlist_item"]["inputSchema"]["properties"]
+            assert {"name", "price", "vendor", "tags", "cooling_days", "today"} <= set(props)
+            assert "budget" not in props
+
+    async def test_it_adds_one_owned_by_the_key_s_person_cooling_from_their_today(self, db_session):
+        from datetime import date
+
+        from igab.guide.wishlist_service import WishlistService
+
+        async with mcp_client(db_session) as mcp:
+            user, budget = await self._household(db_session)
+            await WishlistService(db_session).create_tag(budget.id, "Outdoors")
+            await _allow_wishes(db_session)
+            headers = await _session(mcp, await _key(db_session, [budget]))
+
+            told = await _add(
+                mcp,
+                headers,
+                {
+                    "name": "Camping stove",
+                    "price": 90,
+                    "vendor": "Trailhead",
+                    "tags": ["outdoors"],
+                    "cooling_days": 14,
+                    "why": "See if the tent comes first.",
+                    "today": "2026-09-15",
+                },
+            )
+            assert told["status"] == "added", told
+            assert (told["added_on"], told["cooling_until"], told["tags"]) == (
+                "2026-09-15",
+                "2026-09-29",
+                ["Outdoors"],
+            )
+            (item,) = await self._items(db_session, budget)
+            assert (item.name, item.price, item.vendor, item.owner_user_id) == (
+                "Camping stove",
+                Decimal("90.00"),
+                "Trailhead",
+                user.id,
+            )
+            assert (item.added_on, item.cooling_until) == (date(2026, 9, 15), date(2026, 9, 29))
+            assert item.wait_reason == "See if the tent comes first."
+
+    async def test_without_today_it_is_utc_s_day(self, db_session):
+        from datetime import UTC, datetime
+
+        async with mcp_client(db_session) as mcp:
+            _, budget = await self._household(db_session)
+            await _allow_wishes(db_session, "always")
+            headers = await _session(mcp, await _key(db_session, [budget]))
+            told = await _add(mcp, headers, {"name": "Camping stove", "price": 90})
+            assert told["added_on"] == datetime.now(tz=UTC).date().isoformat()
+
+    async def test_it_is_change_logged_as_the_key_s_person(self, db_session):
+        from sqlalchemy import select
+
+        from igab.db.models import ChangeLog
+
+        async with mcp_client(db_session) as mcp:
+            user, budget = await self._household(db_session)
+            await _allow_wishes(db_session)
+            headers = await _session(mcp, await _key(db_session, [budget]))
+            await _add(mcp, headers, {"name": "Camping stove", "price": 90})
+            (row,) = (
+                (
+                    await db_session.execute(
+                        select(ChangeLog).where(ChangeLog.entity_type == "wishlist_item")
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            assert (row.action, row.user_id) == ("create", user.id)
+
+    async def test_the_budget_is_never_touched(self, db_session):
+        from sqlalchemy import func, select
+
+        from igab.db.models import BudgetAssignment, Category
+
+        async with mcp_client(db_session) as mcp:
+            _, budget = await self._household(db_session)
+            await _allow_wishes(db_session)
+            headers = await _session(mcp, await _key(db_session, [budget]))
+
+            async def counts():
+                return (
+                    await db_session.scalar(select(func.count()).select_from(Category)),
+                    await db_session.scalar(select(func.count()).select_from(BudgetAssignment)),
+                )
+
+            before = await counts()
+            told = await _add(mcp, headers, {"name": "Camping stove", "price": 90})
+            assert told["status"] == "added"
+            assert await counts() == before
+
+    async def test_an_unknown_tag_is_left_off_and_said(self, db_session):
+        async with mcp_client(db_session) as mcp:
+            _, budget = await self._household(db_session)
+            await _allow_wishes(db_session)
+            headers = await _session(mcp, await _key(db_session, [budget]))
+            told = await _add(
+                mcp, headers, {"name": "Camping stove", "price": 90, "tags": ["Camping"]}
+            )
+            assert (told["status"], told["tags"]) == ("added", [])
+            assert told["tags_not_on_the_list"] == ["Camping"]
+            assert "Camping" in told["note"]
+
+    @pytest.mark.parametrize(
+        ("mode", "actions"),
+        [("never", "true"), ("ask", "false")],
+        ids=["add-to-wishlist-off", "assistant-changes-off"],
+    )
+    async def test_refused_when_the_household_has_not_allowed_it(self, db_session, mode, actions):
+        async with mcp_client(db_session) as mcp:
+            _, budget = await self._household(db_session)
+            await _allow_wishes(db_session, mode, actions=actions)
+            headers = await _session(mcp, await _key(db_session, [budget]))
+            told = await _add(mcp, headers, {"name": "Camping stove", "price": 90})
+            assert told["status"] == "not_added"
+            assert "switched off" in told["error"] and "Settings" in told["error"]
+            assert await self._items(db_session, budget) == []
+
+    @pytest.mark.parametrize(
+        ("arguments", "says"),
+        [
+            ({"name": "  "}, "Name the thing"),
+            ({"name": "Stove", "price": -5}, "more than zero"),
+            ({"name": "Stove", "cooling_days": 14.5}, "whole number of days"),
+            ({"name": "Stove", "today": "next tuesday"}, "YYYY-MM-DD"),
+            ({"name": "Stove", "vendor": "v" * 121}, "Keep the vendor under"),
+        ],
+    )
+    async def test_what_it_cannot_read_adds_nothing(self, db_session, arguments, says):
+        async with mcp_client(db_session) as mcp:
+            _, budget = await self._household(db_session)
+            await _allow_wishes(db_session)
+            headers = await _session(mcp, await _key(db_session, [budget]))
+            told = await _add(mcp, headers, arguments)
+            assert told["status"] == "not_added" and says in told["error"], told
+            assert await self._items(db_session, budget) == []
+
+    async def test_with_the_wishlist_off_it_adds_nothing(self, db_session):
+        async with mcp_client(db_session) as mcp:
+            _, budget = await self._household(db_session)
+            await _allow_wishes(db_session)
+            await _wishlist_off(db_session, budget)
+            headers = await _session(mcp, await _key(db_session, [budget]))
+            told = await _add(mcp, headers, {"name": "Camping stove", "price": 90})
+            assert told["status"] == "not_added" and "switched off" in told["error"]

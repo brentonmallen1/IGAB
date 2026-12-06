@@ -1,4 +1,4 @@
-"""The read-only MCP endpoint.
+"""The MCP endpoint: the chat's lookups, and one write.
 
 An assistant asking "what did we spend on groceries in August" should not need
 a screenshot. This exposes the answers the app already computes, over a
@@ -12,9 +12,12 @@ keep it that way. Nothing in this module computes a figure. A tool that
 disagreed with the app would be worse than no tool, and the way to guarantee
 it cannot is to have no second copy to disagree with.
 
-**Read-only is a property of the tool set, not a promise in a docstring.**
-There is no write tool to call, and a key's scope column says `read` so that
-adding one later is a deliberate change rather than an omission.
+**Reading is the rule, and the one write is named.** Every registry tool
+reads. The exception is `add_wishlist_item` (`mcp/writes.py`), which adds to
+the wishlist through the chat's own path, moves no money, and is refused
+unless the household allows an assistant to add to the wishlist. Nothing
+else here can change anything: a key's scope column still says `read`, and
+a second write would be a deliberate change rather than an omission.
 
 **The budget is never a tool argument.** It comes from the key. That is the
 registry's own invariant — a model that could name a budget could name one it
@@ -37,6 +40,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 from igab.ai.tools import executor
 from igab.ai.tools.context import build_tool_context
 from igab.ai.tools.registry import BY_NAME, TOOLS
+from igab.mcp import writes
 from igab.services.api_key_service import ApiKeyPrincipal, authenticate
 
 logger = logging.getLogger(__name__)
@@ -117,9 +121,9 @@ def _principal() -> ApiKeyPrincipal | None:
     )
 
 
-def _tool_schema(spec, multi_budget: bool) -> dict:
-    """The registry's own JSON Schema, plus a budget argument when needed."""
-    schema = dict(spec.parameters)
+def _tool_schema(parameters: dict, multi_budget: bool) -> dict:
+    """A tool's own JSON Schema, plus a budget argument when needed."""
+    schema = dict(parameters)
     if not multi_budget:
         return schema
     properties = dict(schema.get("properties") or {})
@@ -203,10 +207,11 @@ async def _on_list_tools(_ctx, _params) -> types.ListToolsResult:
         types.Tool(
             name=spec.name,
             description=spec.description,
-            input_schema=_tool_schema(spec, multi),
+            input_schema=_tool_schema(spec.parameters, multi),
         )
         for spec in TOOLS
     ]
+    tools.append(writes.tool(_tool_schema(writes.PARAMETERS, multi)))
     # Last: it is about the connection rather than about money, and an
     # assistant reads the list in order.
     tools.append(_list_budgets_tool())
@@ -229,13 +234,19 @@ async def _on_call_tool(_ctx, params: types.CallToolRequestParams) -> types.Call
         if name == "list_budgets":
             return _text(await _budgets_text(session, principal))
 
-        if name not in BY_NAME:
-            return _text(f"No tool named {name!r}. Available: {', '.join(sorted(BY_NAME))}.")
+        if name not in BY_NAME and name != writes.NAME:
+            known = ", ".join(sorted([*BY_NAME, writes.NAME]))
+            return _text(f"No tool named {name!r}. Available: {known}.")
 
         args = dict(params.arguments or {})
         budget_id, refusal = await _resolve_budget(session, principal, args)
         if budget_id is None:
             return _text(refusal or "Unavailable.")
+
+        if name == writes.NAME:
+            # The key's person adds it, as theirs (`WishlistService.add_said`).
+            added = await writes.add_wishlist_item(session, budget_id, principal.user_id, args)
+            return _text(json.dumps(added, default=str))
 
         ctx = await build_tool_context(session, budget_id, datetime.now(tz=UTC).date())
         invocation = await executor.run(ctx, name, args)
