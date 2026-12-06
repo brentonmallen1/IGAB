@@ -373,7 +373,9 @@ export function linkText(url: string): string {
 }
 
 /**
- * Whether a card (or a row) says "At your mark". The server decides both
+ * What a card (or a row) says when it is at your mark — "At your mark ·
+ * $275.00", with the price that reached it when that is not the item's own
+ * price on the line beside it — or null when it says nothing. The server decides both
  * halves — the mark is reached, price and envelope both (`mark.reached`), and
  * the person looking is someone it is for (`mark.for_viewer`: the owner, or
  * any member for a household item) — and this only puts them together.
@@ -384,8 +386,13 @@ export function linkText(url: string): string {
  * he does not see Jane's camera at hers. The same people the dot beside
  * Wishlist is for.
  */
-export function atYourMark(wish: Pick<Wish, 'status' | 'mark'>): boolean {
-  return wish.status === 'wanted' && wish.mark.reached && wish.mark.for_viewer
+export function atYourMark(
+  wish: Pick<Wish, 'status' | 'mark' | 'price' | 'price_seen'>,
+  money: Money
+): string | null {
+  if (wish.status !== 'wanted' || !wish.mark.reached || !wish.mark.for_viewer) return null
+  const seen = wish.price_seen
+  return seen && seen.price !== wish.price ? `At your mark · ${money(seen.price)}` : 'At your mark'
 }
 
 /** The day its page was last read, by a check or in a chat — never a price

@@ -245,20 +245,42 @@ describe('windowLabel', () => {
 
 describe('atYourMark', () => {
   const reached = { reached: true, reached_at: '2026-12-05T09:40:00Z', for_viewer: true }
+  const money = (n: number) => `$${n.toFixed(2)}`
+  const seen = (price: number) => ({
+    snapshot_id: 's1',
+    note: 'In store',
+    user_id: 'u-jane',
+    has_screenshot: false,
+    price,
+    currency: 'USD',
+    seen_at: '2026-12-05T09:40:00Z',
+    seen_on: null,
+    source: 'hand',
+    earlier: null,
+    readings: 1,
+  })
 
   it('shows for someone the mark is for, once it is reached', () => {
-    expect(atYourMark(makeWish({ mark: reached }))).toBe(true)
+    expect(atYourMark(makeWish({ mark: reached }), money)).toBe('At your mark')
+  })
+
+  it('names the price that reached it when the line beside it shows another', () => {
+    // A $300 Dutch oven marked at $280, seen in a shop at $275: the card's
+    // own price is still $300, so the badge says what met the mark.
+    const oven = makeWish({ mark: reached, price: 300, price_seen: seen(275) })
+    expect(atYourMark(oven, money)).toBe('At your mark · $275.00')
+    expect(atYourMark({ ...oven, price_seen: seen(300) }, money)).toBe('At your mark')
   })
 
   it('never for someone else’s item, though its mark is reached', () => {
     // Jane’s camera at her mark, seen by Sam: the wishlist does not point out
     // that someone else’s want became affordable.
-    expect(atYourMark(makeWish({ mark: { ...reached, for_viewer: false } }))).toBe(false)
+    expect(atYourMark(makeWish({ mark: { ...reached, for_viewer: false } }), money)).toBeNull()
   })
 
   it('not before it is reached, nor once the item has ended', () => {
-    expect(atYourMark(makeWish())).toBe(false)
-    expect(atYourMark(makeWish({ mark: reached, status: 'bought' }))).toBe(false)
+    expect(atYourMark(makeWish(), money)).toBeNull()
+    expect(atYourMark(makeWish({ mark: reached, status: 'bought' }), money)).toBeNull()
   })
 })
 

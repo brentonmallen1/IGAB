@@ -5,7 +5,8 @@ import { wishHref } from '../../utils/wishLink'
 import { WishPicture } from './WishPicture'
 import { Surface } from '../common/Surface'
 import { Badge, Meter } from '../ui'
-import { atYourMark, coolingProgress, coolingShort, coolingText, trendText } from './wishCopy'
+import { AtYourMark } from './AtYourMark'
+import { coolingProgress, coolingShort, coolingText, trendText } from './wishCopy'
 
 interface Props {
   wish: Wish
@@ -58,11 +59,7 @@ export function WishCard({ wish, ownerName, current, money }: Props) {
         <p className="m-0 flex flex-wrap items-baseline gap-x-sm">
           <span className="text-base text-fg tabular-nums">{money(wish.price)}</span>
           {trend && <span className="text-xs text-fg-muted">{trend}</span>}
-          {atYourMark(wish) && (
-            <Badge tone="info" className="self-center">
-              At your mark
-            </Badge>
-          )}
+          <AtYourMark wish={wish} money={money} className="self-center" />
         </p>
         {wish.wait_reason && (
           <p className="m-0 truncate text-xs text-fg-secondary" title={wish.wait_reason}>
