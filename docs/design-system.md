@@ -34,7 +34,7 @@ that stops a second one from growing back.
 |---|---|---|
 | Tokens | `src/themes/base.css`, one file per palette | Every colour, size and radius is a CSS custom property. Themes set them; nothing else invents one. |
 | Tailwind | `src/themes/tailwind.css` | Utilities bound to those tokens and nothing else: `bg-raised`, `text-fg-muted`, `p-md`, `rounded-sm`. The default palette is gone; `bg-red-500` does not exist. No preflight reset. |
-| Primitives | `src/components/ui` | Button, IconButton, Fab, Field, Input, Textarea, Select, Checkbox, CheckboxField, RadioGroup, Switch, SegmentedControl, ToggleChip, SelectChip, ActionChip, DateChip, ChipRemove, Banner, Badge, PageHeader. Radix underneath for keyboard and ARIA; the look is ours. |
+| Primitives | `src/components/ui` | Button, IconButton, Fab, Field, Input, Textarea, Select, Checkbox, CheckboxField, RadioGroup, Switch, SegmentedControl, ToggleChip, SelectChip, ActionChip, DateChip, ChipRemove, Banner, Badge, PageHeader, Table, Meter, MediaSlot. Radix underneath for keyboard and ARIA; the look is ours. |
 | House components | `src/components/common` | Dialog, BottomSheet, SideDrawer, Tooltip, Combobox, ContextMenu, Surface. Kept as they are (see [Overlays](#overlays)). |
 | Legacy CSS | `*.css` beside each component | Stays until its area migrates, then is deleted in that PR. |
 
@@ -319,6 +319,25 @@ A short, non-pressable label on a thing: its status ("Reconciled",
 "Bank-pending") or its kind ("Essential", "Loan"). The tone colour on a 12%
 wash of itself. A count in a corner stays `count-badge` (base.css). A chip
 you can press is a ToggleChip, a Button or a SegmentedControl option.
+
+### Cards, tables and meters
+
+Built for the wishlist, the first area rebuilt with no stylesheet of its own;
+each is in Storybook under "Cards, tables and meters".
+
+| | For |
+|---|---|
+| `Surface pressable` | A card the whole of which opens something (a link stretched over it). Its edge firms up under the pointer, the one hover a card has. |
+| `Surface edge="accent"` | A card the person marked (a priority): the accent edge all round, drawn inside so it takes no room. |
+| `edge-mark` | The same mark at the start of a row: a 3px accent bar inside it. A utility in `tailwind.css`, so a table row (`TableRow marked`) and a list row are one edge. |
+| `Table` | A table read across: a raised section, the header in muted small type, rows ruled by a hairline, scrolling sideways inside the section when it is wider than its room. `TableCell quiet` for supporting text, `align="end"` for figures, `clip` for a sentence in a column of short facts (one line, the whole text in its title). `TableGroupRow` heads a group inside the one table, on the sunken band, so a grouped list keeps its columns lined up all the way down instead of becoming a table per group. |
+| `Meter` | How far along something is (a cool-off): a thin grey bar, a native `<progress>`. Grey because how far a wait has run is a fact, not a state. |
+| `MediaSlot` | Where a thing's picture goes: `card` (a 5:2 band on top of a card), `row` (a phone list, the tap floor's size), `thumb` (a table row). Without a picture, a sunken well with a picture icon, the same in every theme. |
+
+- **A mark is never colour alone.** A marked card or row also says so in
+  words: a "Priority" badge on a card, hidden text in a row.
+- `contrast.test.ts` holds the Meter's fill on its track and the accent edge
+  on a raised card to the 3:1 non-text bar in every theme.
 
 ## Page anatomy
 

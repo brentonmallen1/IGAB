@@ -63,6 +63,7 @@ from igab.guide.wishlist import (
     cooling_state,
     cooling_until_for,
     dot_visible_to,
+    ending_of,
     mark_reached,
     priority_share,
     put_back_cooling,
@@ -221,6 +222,7 @@ class WishlistService:
                     "priority_share": share.__dict__ if share else None,
                     "cooling": cooling_state(item.cooling_until, today).__dict__,
                     "price_seen": trail_of(seen.get(item.id, [])),
+                    "ending": _ending(item),
                 }
             )
         return out
@@ -921,6 +923,12 @@ def _share_input(item: WishlistItem) -> ShareInput:
         owner_user_id=item.owner_user_id,
         added_on=added_on(item.added_on, item.created_at),
     )
+
+
+def _ending(item: WishlistItem) -> dict[str, Any] | None:
+    """How it ended, as the figures count it (`ending_of`); None while wanted."""
+    ending = ending_of(figure_input(item))
+    return None if ending is None else asdict(ending)
 
 
 def _fields(item: WishlistItem) -> dict[str, Any]:

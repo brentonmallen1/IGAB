@@ -38,7 +38,21 @@ export { useField } from './fieldContext'
 export { Fab, IconButton, type FabProps, type IconButtonProps } from './IconButton'
 export { Input, LockedValue, Select, Textarea, type InputProps, type SelectProps } from './Input'
 export { fieldAria, inputLook } from './inputLook'
+export { MediaSlot, type MediaSlotProps } from './MediaSlot'
+export { Meter, type MeterProps } from './Meter'
 export { PAGE_HEADER_SLOT_ID, PageHeader, type PageHeaderProps } from './PageHeader'
 export { SearchInput, type SearchInputProps } from './SearchInput'
+export {
+  Table,
+  TableCell,
+  TableGroupRow,
+  TableHeaderCell,
+  TableRow,
+  type TableCellProps,
+  type TableGroupRowProps,
+  type TableHeaderCellProps,
+  type TableProps,
+  type TableRowProps,
+} from './Table'
 export { Tabs, type TabOption, type TabsProps } from './Tabs'
 export { TONE_TINT, type Tone } from './tones'

@@ -17,6 +17,7 @@ from igab.guide.wishlist import (
     cooling_state,
     cooling_until_for,
     dot_visible_to,
+    ending_of,
     is_cooling,
     mark_reached,
     outcome_of,
@@ -368,6 +369,55 @@ class TestRange:
 
     def test_all_has_no_start(self):
         assert range_start("all", TODAY) is None
+
+
+class TestEnding:
+    """What a History row says about one item, counted as the figures count
+    it: days from adding, and how far either side of the cool-off's end."""
+
+    def test_a_wanted_item_has_not_ended(self):
+        assert ending_of(_fig("Still", "wanted")) is None
+
+    def test_bought_after_the_cool_off_says_how_far_past(self):
+        e = ending_of(_fig("Jacket", "bought", bought=date(2026, 7, 15)))
+        assert e is not None
+        assert (e.on, e.days, e.vs_cooling, e.waited_out) == (date(2026, 7, 15), 44, 14, True)
+
+    def test_bought_early_says_how_early(self):
+        e = ending_of(_fig("Headphones", "bought", bought=date(2026, 6, 25)))
+        assert e is not None
+        assert (e.days, e.vs_cooling, e.waited_out) == (24, -6, False)
+
+    def test_on_the_last_day_is_zero_and_waited(self):
+        e = ending_of(_fig("Lamp", "bought", bought=date(2026, 7, 1)))
+        assert e is not None
+        assert (e.vs_cooling, e.waited_out) == (0, True)
+
+    def test_let_go_counts_the_same_way(self):
+        e = ending_of(_fig("Kayak", "let_go", let_go=date(2026, 6, 13)))
+        assert e is not None
+        assert (e.days, e.vs_cooling, e.waited_out) == (12, -18, False)
+
+    def test_no_cool_off_has_nothing_to_compare(self):
+        e = ending_of(_fig("Pan", "bought", cooling=None, bought=date(2026, 6, 3)))
+        assert e is not None
+        assert (e.days, e.vs_cooling, e.waited_out) == (2, None, True)
+
+    def test_an_old_row_with_no_date_has_no_days(self):
+        e = ending_of(_fig("Old", "bought", bought=None))
+        assert e is not None
+        assert (e.on, e.days, e.vs_cooling) == (None, None, None)
+
+    def test_the_figures_count_the_rows_days(self):
+        """The shortest and longest are the rows' own `days`."""
+        items = [
+            _fig("A", "bought", bought=date(2026, 6, 11)),
+            _fig("B", "bought", bought=date(2026, 7, 31)),
+        ]
+        f = wishlist_figures(items, "year", TODAY)
+        days = sorted(e.days for e in map(ending_of, items) if e and e.days is not None)
+        assert f.shortest is not None and f.longest is not None
+        assert [f.shortest.days, f.longest.days] == days
 
 
 class TestFigures:

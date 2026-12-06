@@ -50,6 +50,7 @@ vi.mock('../../api/emergencyFund', () => ({
 import { useReportStore } from '../../stores/reportStore'
 import { useAppStore } from '../../stores/appStore'
 import { PRIVACY_MASK } from '../../utils/money'
+import { makeWishlistFigures } from '../../test-utils/factories'
 import { ifIncomeStopped, overviewRunway, runwayFigure } from '../../test-utils/runwayFixtures'
 import { IncomeSplitReport } from './charts/IncomeSplitReport'
 import { EssentialsReport } from './charts/EssentialsReport'
@@ -1291,17 +1292,7 @@ describe('DayPatternsReport', () => {
 })
 
 describe('WishlistReport', () => {
-  const figures = {
-    range: 'year',
-    bought_after_cooling: 0,
-    bought_count: 0,
-    shortest: null,
-    average_days: null,
-    longest: null,
-    not_spent_total: 0,
-    let_go_count: 0,
-    let_go_during_cooling: 0,
-  }
+  const figures = makeWishlistFigures()
   const report = { range: 'year', figures, cumulative: [], let_go: [], by_whose: [], outcomes: [] }
 
   it('leads with how many purchases waited out the cool-off', () => {

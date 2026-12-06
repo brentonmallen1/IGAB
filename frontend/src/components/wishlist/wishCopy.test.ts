@@ -1,0 +1,241 @@
+import { describe, expect, it } from 'vitest'
+import type { PriceSeen } from '../../api/wishlist'
+import { makeWish, makeWishlistFigures } from '../../test-utils/factories'
+import {
+  boughtFigure,
+  cadenceText,
+  coolingProgress,
+  coolingShort,
+  coolingText,
+  coolOffSetting,
+  days,
+  daysToBuyLabel,
+  groupMeta,
+  letGoAfterText,
+  letGoCountFigure,
+  letGoDuringFigure,
+  notSpentFigure,
+  phoneSummary,
+  summaryLine,
+  trendText,
+  waitedText,
+  windowLabel,
+} from './wishCopy'
+
+const money = (n: number) => `$${n.toLocaleString('en-US')}`
+
+const ending = (days: number | null, vs_cooling: number | null) => ({
+  on: '2026-11-01',
+  days,
+  vs_cooling,
+  waited_out: vs_cooling !== null && vs_cooling >= 0,
+})
+
+describe('days', () => {
+  it('says one day, and every other count in days', () => {
+    expect([days(0), days(1), days(12)]).toEqual(['0 days', '1 day', '12 days'])
+  })
+})
+
+describe('the cool-off, in words', () => {
+  const running = { until: '2026-12-18', days_left: 12, days_past: null }
+  const past = { until: '2026-12-01', days_left: 0, days_past: 5 }
+  const endsToday = { until: '2026-12-06', days_left: 0, days_past: 0 }
+  const none = { until: null, days_left: 0, days_past: null }
+
+  it('under a card', () => {
+    expect(coolingText(running)).toBe('Cooling off · 12 days left')
+    expect(coolingText(past)).toBe('5 days past its cool-off')
+    expect(coolingText(endsToday)).toBe('Cool-off ended today')
+    expect(coolingText(none)).toBe('No cool-off')
+  })
+
+  it('in a table cell or beside a vendor', () => {
+    expect(coolingShort(running)).toBe('12 days left')
+    expect(coolingShort({ ...past, days_past: 1 })).toBe('1 day past cool-off')
+    expect(coolingShort(endsToday)).toBe('Cool-off ends today')
+    expect(coolingShort(none)).toBe('No cool-off')
+  })
+})
+
+describe('coolingProgress', () => {
+  it('is how much of its own length has run', () => {
+    const wish = makeWish({
+      cooling_days: 30,
+      cooling: { until: 'x', days_left: 12, days_past: null },
+    })
+    expect(coolingProgress(wish)).toBeCloseTo(0.6)
+  })
+
+  it('is full once it has ended, and for a zero-day cool-off', () => {
+    expect(
+      coolingProgress({ cooling_days: 30, cooling: { until: 'x', days_left: 0, days_past: 3 } })
+    ).toBe(1)
+    expect(
+      coolingProgress({ cooling_days: 0, cooling: { until: 'x', days_left: 0, days_past: 0 } })
+    ).toBe(1)
+  })
+
+  it('is nothing to draw with no cool-off', () => {
+    expect(
+      coolingProgress({
+        cooling_days: null,
+        cooling: { until: null, days_left: 0, days_past: null },
+      })
+    ).toBeNull()
+  })
+
+  it('never runs below empty: days left beyond its length (a put back) is empty', () => {
+    expect(
+      coolingProgress({ cooling_days: 10, cooling: { until: 'x', days_left: 14, days_past: null } })
+    ).toBe(0)
+  })
+})
+
+describe('trendText', () => {
+  const point = (price: number, currency: string | null = 'USD') => ({
+    snapshot_id: 's',
+    price,
+    currency,
+    seen_at: '2026-11-01T00:00:00Z',
+    seen_on: null,
+    source: 'hand',
+    note: null,
+    user_id: null,
+    has_screenshot: false,
+  })
+  const seen = (now: number, before: number | null, beforeCurrency = 'USD'): PriceSeen => ({
+    ...point(now),
+    earlier: before === null ? null : point(before, beforeCurrency),
+    readings: 2,
+  })
+
+  it('"was" when it came down, "up from" when it went up', () => {
+    expect(trendText(seen(389, 429), money)).toBe('was $429')
+    expect(trendText(seen(699, 649), money)).toBe('up from $649')
+  })
+
+  it('says nothing when it never changed, or never had an earlier price', () => {
+    expect(trendText(null, money)).toBeNull()
+    expect(trendText(seen(389, null), money)).toBeNull()
+    expect(trendText(seen(389, 389), money)).toBeNull()
+  })
+
+  it('across two currencies it is only a change, not a direction', () => {
+    expect(trendText(seen(389, 429, 'EUR'), money)).toBeNull()
+  })
+})
+
+describe('waitedText', () => {
+  it('the days, and how they sat against the cool-off', () => {
+    expect(waitedText(ending(44, 14))).toBe('44 days · 14 past')
+    expect(waitedText(ending(24, -6))).toBe('24 days · 6 early')
+    expect(waitedText(ending(30, 0))).toBe('30 days · on the last day')
+  })
+
+  it('just the days with no cool-off, a dash with no date', () => {
+    expect(waitedText(ending(1, null))).toBe('1 day')
+    expect(waitedText(ending(null, null))).toBe('—')
+    expect(waitedText(null)).toBe('—')
+  })
+})
+
+describe('letGoAfterText', () => {
+  it('after how long, or the same day', () => {
+    expect(letGoAfterText(ending(12, -18))).toBe('after 12 days')
+    expect(letGoAfterText(ending(0, -30))).toBe('the day it was added')
+    expect(letGoAfterText(ending(null, null))).toBeNull()
+  })
+})
+
+describe('summaries', () => {
+  const cooling = makeWish()
+  const done = makeWish({ cooling: { until: '2026-12-01', days_left: 0, days_past: 5 } })
+
+  it('the page line counts what is still cooling off', () => {
+    expect(summaryLine([cooling, done], 2306, money)).toBe(
+      '2 things you want · 1 still cooling off · $2,306 altogether'
+    )
+    expect(summaryLine([cooling], 119, money)).toBe(
+      '1 thing you want · 1 still cooling off · $119 altogether'
+    )
+    expect(summaryLine([], 0, money)).toBe('Nothing on the list right now')
+  })
+
+  it('the phone header has the short form', () => {
+    expect(phoneSummary([cooling, done])).toBe('2 wanted · 1 cooling off')
+  })
+
+  it('a group heading counts items and their total', () => {
+    expect(groupMeta(2, 508, money)).toBe('2 items · $508')
+    expect(groupMeta(1, 119, money)).toBe('1 item · $119')
+  })
+})
+
+describe('the figures', () => {
+  const f = makeWishlistFigures({
+    bought_after_cooling: 7,
+    bought_count: 8,
+    not_spent_total: 812,
+    let_go_count: 4,
+    let_go_during_cooling: 3,
+  })
+
+  it('bought after the cool-off, with the window or without', () => {
+    expect(boughtFigure(f)).toEqual({
+      value: '7 of 8',
+      label: 'bought only after the cool-off this year',
+    })
+    expect(boughtFigure({ ...f, range: 'all' }).label).toBe(
+      'bought only after the cool-off all told'
+    )
+    expect(boughtFigure(f, { inWindow: false }).label).toBe('bought only after the cool-off')
+  })
+
+  it('nothing bought is None, not "0 of 0"', () => {
+    expect(boughtFigure(makeWishlistFigures())).toEqual({
+      value: 'None',
+      label: 'bought this year',
+    })
+  })
+
+  it('not spent, and how many were let go', () => {
+    expect(notSpentFigure(f, money)).toEqual({ value: '$812', label: 'not spent: 4 things let go' })
+    expect(notSpentFigure(makeWishlistFigures(), money).label).toBe('not spent: nothing let go yet')
+    expect(letGoCountFigure({ ...f, let_go_count: 1 })).toEqual({
+      value: '1 thing',
+      label: 'let go',
+    })
+  })
+
+  it('let go during the cool-off', () => {
+    expect(letGoDuringFigure(f)).toEqual({ value: '3 of 4', label: 'let go during the cool-off' })
+    expect(letGoDuringFigure(makeWishlistFigures()).value).toBe('None')
+  })
+
+  it('the days-to-buy labels and the setting beside them', () => {
+    expect(daysToBuyLabel('shortest', 'Desk lamp')).toBe('shortest · Desk lamp')
+    expect(coolOffSetting(30)).toBe('your cool-off is 30 days')
+    expect(coolOffSetting(1)).toBe('your cool-off is 1 day')
+    expect(coolOffSetting(0)).toBe('you have no cool-off')
+  })
+})
+
+describe('cadenceText', () => {
+  it('words each price-check cadence', () => {
+    expect(cadenceText('off')).toBe('Off')
+    expect(cadenceText('weekly')).toBe('Weekly')
+  })
+})
+
+describe('windowLabel', () => {
+  const dayMonth = (iso: string) => iso.slice(5)
+
+  it('this year runs from Jan 1 of the reader’s year to their today', () => {
+    expect(windowLabel('year', '2026-12-06', dayMonth)).toBe('This year · 01-01 – 12-06')
+  })
+
+  it('all time says so', () => {
+    expect(windowLabel('all', '2026-12-06', dayMonth)).toBe('All time')
+  })
+})

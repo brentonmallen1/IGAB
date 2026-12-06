@@ -16,8 +16,15 @@
 // TransactionEditor. Those run before imports are bound, so they cannot call
 // an imported factory at all. They still have to gain a served field by hand —
 // which is a limitation of the mock hoisting, not a copy anyone chose.
-import type { Category, CategoryBalance, CategoryGroup, Transaction } from '../types'
+import type {
+  Category,
+  CategoryBalance,
+  CategoryGroup,
+  Transaction,
+  WishlistFigures,
+} from '../types'
 import type { Signal } from '../api/guide'
+import type { Wish } from '../api/wishlist'
 import type { MembershipCategory } from '../api/tags'
 import type { SignalKey } from '../content/roadmap'
 
@@ -163,4 +170,61 @@ export function makeTransaction(over: Partial<Transaction> = {}): Transaction {
     predates_import: false,
     ...over,
   } as unknown as Transaction
+}
+
+/** A wanted item as the server serves one: the household's, added a week
+ *  before 2026-12-06, ten days into a thirty-day cool-off, nothing seen of its
+ *  price and no ending. A bought or let-go one overrides `status`, its date
+ *  and `ending` together, the way the server serves them. */
+export function makeWish(over: Partial<Wish> = {}): Wish {
+  return {
+    id: 'w1',
+    name: 'Trekking poles',
+    vendor: 'Trailhead Outfitters',
+    owner_user_id: null,
+    url: null,
+    notes: null,
+    wait_reason: null,
+    price: 119,
+    status: 'wanted',
+    is_priority: false,
+    tag_ids: [],
+    added_on: '2026-11-26',
+    cooling_until: '2026-12-26',
+    cooling_days: 30,
+    bought_on: null,
+    paid: null,
+    let_go_on: null,
+    let_go_reason: null,
+    has_picture: false,
+    check_cadence: 'off',
+    next_check_on: null,
+    mark_kind: 'none',
+    mark_value: null,
+    mark_from: null,
+    last_check_error: null,
+    created_at: '2026-11-26T12:00:00Z',
+    envelope: null,
+    priority_share: null,
+    cooling: { until: '2026-12-26', days_left: 20, days_past: null },
+    price_seen: null,
+    ending: null,
+    ...over,
+  }
+}
+
+/** The wishlist's figures with nothing ended yet. */
+export function makeWishlistFigures(over: Partial<WishlistFigures> = {}): WishlistFigures {
+  return {
+    range: 'year',
+    bought_after_cooling: 0,
+    bought_count: 0,
+    shortest: null,
+    average_days: null,
+    longest: null,
+    not_spent_total: 0,
+    let_go_count: 0,
+    let_go_during_cooling: 0,
+    ...over,
+  }
 }

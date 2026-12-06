@@ -28,6 +28,18 @@ export interface SurfaceProps extends Omit<HTMLAttributes<HTMLElement>, 'title'>
   stickyHeader?: boolean
   /** Dashed outline for a secondary affordance ("Try a sample budget"). */
   dashed?: boolean
+  /**
+   * The accent edge all round: a card the person marked (a wishlist
+   * priority). State, so the accent (design rule 4); say it in words on the
+   * card as well. Drawn inside the border box, so a marked card is the same
+   * size as its neighbours.
+   */
+  edge?: 'accent'
+  /**
+   * The whole card opens something (a link stretched over it). Its edge
+   * firms up under the pointer, the one hover a card has.
+   */
+  pressable?: boolean
   /** Renders a header row; `title` uses the shared section-label typography. */
   title?: ReactNode
   /** Right-aligned controls in the header row. Requires `title` or `header`. */
@@ -50,6 +62,8 @@ export function Surface({
   sticky = false,
   stickyHeader = false,
   dashed = false,
+  edge,
+  pressable = false,
   title,
   actions,
   header,
@@ -72,6 +86,8 @@ export function Surface({
     sticky ? 'surface--sticky' : '',
     sticky && stuck ? 'surface--stuck' : '',
     dashed ? 'surface--dashed' : '',
+    pressable ? 'surface--pressable' : '',
+    edge === 'accent' ? 'surface--edge-accent' : '',
     className ?? '',
   ]
     .filter(Boolean)

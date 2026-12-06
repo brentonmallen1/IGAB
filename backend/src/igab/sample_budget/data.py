@@ -21,6 +21,8 @@ from decimal import Decimal
 
 from igab.sample_budget.card_scenarios import ALL_SCENARIOS, STARTING_BALANCE_PAYEE, merge_into
 from igab.sample_budget.spec import (
+    OWNER,
+    PARTNER,
     AccountSpec,
     BudgetFilterSpec,
     CategorySpec,
@@ -39,6 +41,7 @@ from igab.sample_budget.spec import (
     TierConfig,
     TransferSpec,
     WeeklyTxn,
+    WishSpec,
 )
 
 
@@ -81,6 +84,249 @@ CAT_PROP_TAX = "Property Tax – ~$2,340/12"
 CAT_HOME_MAINT = "Home Maintenance – 1%/12"
 CAT_CHRISTMAS = "Christmas – $600/12"
 CAT_MORTGAGE = "Mortgage – $2,444/mo"
+
+
+# The wishlist, for two people and the household. Shaped so every part of the
+# page has something to show: a priority each (owner, partner, household), two
+# items past their cool-off, some naming an envelope and some not, prices that
+# moved both ways; bought items mostly after the wait and one early; let-go
+# items with their reasons, most during the cool-off.
+#
+# The figures land on round numbers checked by hand: 8 wanted, 5 still
+# cooling, $2,306 altogether; 7 of 8 bought only after the cool-off, waiting
+# 15 / 37 / 63 days (shortest, average, longest); $812 not spent on 4 let go,
+# 3 of them during the cool-off. The dates count back from the anchor, up to
+# about eight months: the page's figures are the calendar year's, so a demo
+# made before autumn shows the older endings only under "all time".
+_P, _J, _H = PARTNER, OWNER, None
+WISHES: tuple[WishSpec, ...] = (
+    # ── wanted ──
+    WishSpec(
+        "Ultralight tent, 2-person",
+        "Trailhead Outfitters",
+        _d("389"),
+        _H,
+        added_days_ago=18,
+        cooling_days=30,
+        tags=("Outdoors",),
+        envelope="Entertainment",
+        wait_reason="Want to see if we camp more than twice this summer.",
+        priority=True,
+        earlier_price=_d("429"),
+    ),
+    WishSpec(
+        "Trekking poles",
+        "Trailhead Outfitters",
+        _d("119"),
+        _J,
+        added_days_ago=35,
+        cooling_days=30,
+        tags=("Outdoors",),
+        envelope="Entertainment",
+        wait_reason="Borrowing a pair for the first trip.",
+    ),
+    WishSpec(
+        "Standing desk frame",
+        "Lumen Home",
+        _d("540"),
+        _J,
+        added_days_ago=26,
+        cooling_days=30,
+        tags=("Home office",),
+        envelope="Shopping",
+        wait_reason="Trying a box on the desk for a month.",
+        priority=True,
+    ),
+    WishSpec(
+        "Monitor arm",
+        "Bytewise",
+        _d("129"),
+        _J,
+        added_days_ago=1,
+        cooling_days=30,
+        tags=("Home office",),
+        wait_reason="Only if the desk happens.",
+    ),
+    WishSpec(
+        "Mechanical keyboard",
+        "Bytewise",
+        _d("175"),
+        _P,
+        added_days_ago=23,
+        cooling_days=14,
+        tags=("Home office", "Music"),
+        envelope="Shopping",
+        wait_reason="The old one still works.",
+        earlier_price=_d("189"),
+    ),
+    WishSpec(
+        "Acoustic guitar",
+        "Fretwork Music",
+        _d("699"),
+        _P,
+        added_days_ago=10,
+        cooling_days=30,
+        tags=("Music",),
+        envelope="Entertainment",
+        wait_reason="Lessons first, three months.",
+        priority=True,
+        earlier_price=_d("649"),
+    ),
+    WishSpec(
+        "Dutch oven, 5.5 qt",
+        "Copperpot Kitchen",
+        _d("95"),
+        _H,
+        added_days_ago=17,
+        cooling_days=14,
+        tags=("Kitchen",),
+        envelope="Household",
+        wait_reason="Waiting for a sale.",
+        earlier_price=_d("110"),
+    ),
+    WishSpec(
+        "Chef's knife, 8 in",
+        "Copperpot Kitchen",
+        _d("160"),
+        _H,
+        added_days_ago=12,
+        cooling_days=14,
+        tags=("Kitchen",),
+        envelope="Household",
+        wait_reason="The current one can be sharpened.",
+    ),
+    # ── bought: added, then bought this many days ago ──
+    WishSpec(
+        "Rain jacket",
+        "Trailhead Outfitters",
+        _d("180"),
+        _J,
+        added_days_ago=60,
+        cooling_days=30,
+        tags=("Outdoors",),
+        bought_days_ago=16,
+        paid=_d("180"),
+    ),
+    WishSpec(
+        "Over-ear headphones",
+        "Bytewise",
+        _d("249"),
+        _P,
+        added_days_ago=88,
+        cooling_days=30,
+        tags=("Music",),
+        bought_days_ago=64,
+        paid=_d("249"),
+    ),
+    WishSpec(
+        "Hiking boots",
+        "Trailhead Outfitters",
+        _d("175"),
+        _J,
+        added_days_ago=125,
+        cooling_days=30,
+        tags=("Outdoors",),
+        bought_days_ago=87,
+        paid=_d("165"),
+    ),
+    WishSpec(
+        "Bookshelf",
+        "Lumen Home",
+        _d("129"),
+        _H,
+        added_days_ago=160,
+        cooling_days=30,
+        tags=("Home office",),
+        bought_days_ago=108,
+        paid=_d("129"),
+    ),
+    WishSpec(
+        "Cast iron skillet",
+        "Copperpot Kitchen",
+        _d("42"),
+        _H,
+        added_days_ago=175,
+        cooling_days=14,
+        tags=("Kitchen",),
+        bought_days_ago=156,
+        paid=_d("38"),
+    ),
+    WishSpec(
+        "Running shoes",
+        "Trailhead Outfitters",
+        _d("120"),
+        _P,
+        added_days_ago=230,
+        cooling_days=30,
+        tags=("Outdoors",),
+        bought_days_ago=189,
+        paid=_d("120"),
+    ),
+    WishSpec(
+        "Desk lamp",
+        "Lumen Home",
+        _d("45"),
+        _J,
+        added_days_ago=253,
+        cooling_days=14,
+        tags=("Home office",),
+        bought_days_ago=238,
+        paid=_d("45"),
+    ),
+    WishSpec(
+        "Board game",
+        "Fretwork Music",
+        _d("55"),
+        _H,
+        added_days_ago=300,
+        cooling_days=14,
+        bought_days_ago=237,
+        paid=_d("55"),
+    ),
+    # ── let go: added, then let go this many days ago ──
+    WishSpec(
+        "Espresso machine",
+        "Copperpot Kitchen",
+        _d("449"),
+        _H,
+        added_days_ago=59,
+        cooling_days=30,
+        tags=("Kitchen",),
+        let_go_days_ago=47,
+        let_go_reason="The moka pot is fine. Wanted it after one good café visit.",
+    ),
+    WishSpec(
+        "Fitness watch",
+        "Bytewise",
+        _d("229"),
+        _P,
+        added_days_ago=103,
+        cooling_days=30,
+        let_go_days_ago=94,
+        let_go_reason="The phone already counts steps.",
+    ),
+    WishSpec(
+        "Bluetooth speaker",
+        "Bytewise",
+        _d("70"),
+        _J,
+        added_days_ago=215,
+        cooling_days=30,
+        tags=("Music",),
+        let_go_days_ago=175,
+        let_go_reason="Never thought about it once it was on the list.",
+    ),
+    WishSpec(
+        "Throw blanket",
+        "Lumen Home",
+        _d("64"),
+        _H,
+        added_days_ago=284,
+        cooling_days=14,
+        let_go_days_ago=279,
+        let_go_reason="Winter was over.",
+    ),
+)
 
 _HOUSEHOLD = SampleBudgetSpec(
     accounts=(
@@ -978,6 +1224,7 @@ _HOUSEHOLD = SampleBudgetSpec(
     # enough to read as a list someone built, few enough to still be a
     # shortlist.
     starred_reports=("overview", "essentials", "emergency-fund"),
+    wishes=WISHES,
     tier_overrides=(("full", TierConfig(months_of_history=30, tba_target=_d("150"))),),
 )
 

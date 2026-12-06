@@ -21,15 +21,30 @@ from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import ROUND_DOWN, Decimal
 
+from sqlalchemy import insert, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from igab.db.models import Account, BudgetAssignment, Category, CategoryGroup, Payee
+from igab.db.models import (
+    Account,
+    Budget,
+    BudgetAssignment,
+    BudgetMember,
+    Category,
+    CategoryGroup,
+    PageSnapshot,
+    Payee,
+    WishlistItem,
+    WishlistTag,
+    wishlist_item_tags,
+)
 from igab.domain.cards import card_funding, card_position, card_reserve
 from igab.domain.carryover import available_at, available_through, sum_through
 from igab.domain.dates import add_months, budget_month, month_start
 from igab.domain.import_identity import YNAB_ORIGIN
 from igab.domain.payment_due import validate_payment_due
+from igab.domain.price_seen import HAND
 from igab.domain.schedule import first_occurrence_after, validate_schedule
+from igab.guide.wishlist import cooling_until_for
 from igab.repositories.account_repo import AccountRepository
 from igab.repositories.category_repo import (
     BudgetAssignmentRepository,
@@ -50,6 +65,8 @@ from igab.sample_budget.card_scenarios import (
 )
 from igab.sample_budget.data import SAMPLE_BUDGET
 from igab.sample_budget.spec import (
+    OWNER,
+    PARTNER,
     RelDate,
     SampleBudgetSpec,
     shift_months,
@@ -86,6 +103,7 @@ class SampleResult:
     liabilities: int = 0
     filters: int = 0
     starred_reports: int = 0
+    wishlist_items: int = 0
 
 
 def _anchor_opening_month(spec, anchor: date) -> date | None:
@@ -151,6 +169,7 @@ class SampleBudgetGenerator:
         await self._create_liabilities(anchor, result)
         await self._create_filters(result)
         await self._create_starred_reports(result)
+        await self._create_wishlist(anchor, result)
 
         inserted, projected = self._build_transaction_rows(anchor)
         cap = TIER_ROW_CAPS.get(self.tier, MAX_TRANSACTION_ROWS)
@@ -369,6 +388,105 @@ class SampleBudgetGenerator:
             self.budget_id, list(self.spec.starred_reports)
         )
         result.starred_reports = len(kept)
+
+    async def _wish_owners(self) -> dict[str | None, uuid.UUID | None]:
+        """The spec's owners as accounts on this budget: the owner, the next
+        person sharing it, and the household (None).
+
+        A sample budget made from the app has one person on it, so the
+        partner's wants are the household's there. Shared first with a second
+        account (`python -m igab.sample_budget --member`), they are that
+        person's."""
+        rows = await self.session.execute(
+            select(BudgetMember.user_id)
+            .where(BudgetMember.budget_id == self.budget_id)
+            .order_by(BudgetMember.role != "owner", BudgetMember.created_at, BudgetMember.user_id)
+        )
+        people = list(rows.scalars())
+        owner = people[0] if people else None
+        partner = people[1] if len(people) > 1 else None
+        return {OWNER: owner, PARTNER: partner, None: None}
+
+    async def _create_wishlist(self, anchor: date, result: SampleResult) -> None:
+        """The wishlist's items, tags and the prices seen for them.
+
+        Written directly, as every other entity here is: a demo's own rows
+        are not changes anyone made, so they leave no change-log entries to
+        undo. Nothing here touches the budget — an item only names its
+        envelope — and the generator's financial checks never see it.
+        """
+        if not self.spec.wishes:
+            return
+        owners = await self._wish_owners()
+        budget = await self.session.get(Budget, self.budget_id)
+        currency = budget.currency_code if budget else "USD"
+
+        tag_names = sorted({t for w in self.spec.wishes for t in w.tags})
+        tags = {name: WishlistTag(budget_id=self.budget_id, name=name) for name in tag_names}
+        self.session.add_all(tags.values())
+        await self.session.flush()
+
+        prioritised: set[uuid.UUID | None] = set()
+        links: list[dict[str, uuid.UUID]] = []
+        for w in self.spec.wishes:
+            owner = owners[w.whose]
+            # One priority per owner, the database's rule: with no second
+            # person the partner's priority would be a second for the
+            # household, so the first one declared stands.
+            priority = w.priority and w.status == "wanted" and owner not in prioritised
+            if priority:
+                prioritised.add(owner)
+            added = anchor - timedelta(days=w.added_days_ago)
+            item = WishlistItem(
+                budget_id=self.budget_id,
+                name=w.name,
+                vendor=w.vendor,
+                owner_user_id=owner,
+                wait_reason=w.wait_reason,
+                price=w.price,
+                category_id=self._categories[w.envelope].id if w.envelope else None,
+                is_priority=priority,
+                status=w.status,
+                added_on=added,
+                cooling_until=cooling_until_for(added, w.cooling_days),
+                cooling_days=w.cooling_days,
+                bought_on=(
+                    anchor - timedelta(days=w.bought_days_ago)
+                    if w.bought_days_ago is not None
+                    else None
+                ),
+                paid=w.paid,
+                let_go_on=(
+                    anchor - timedelta(days=w.let_go_days_ago)
+                    if w.let_go_days_ago is not None
+                    else None
+                ),
+                let_go_reason=w.let_go_reason,
+                # Ordered as declared, oldest first, as the list reads them.
+                created_at=datetime.combine(added, datetime.min.time(), tzinfo=UTC),
+            )
+            self.session.add(item)
+            await self.session.flush()
+            links.extend({"wish_id": item.id, "tag_id": tags[t].id} for t in w.tags)
+            if w.earlier_price is not None:
+                # Two prices seen by hand: the one when it was added, and
+                # today's, so the list says which way it moved.
+                for day, price in ((added, w.earlier_price), (anchor, w.price)):
+                    self.session.add(
+                        PageSnapshot(
+                            budget_id=self.budget_id,
+                            wish_id=item.id,
+                            price=price,
+                            currency=currency,
+                            source=HAND,
+                            seen_on=day,
+                            seen_at=datetime.combine(day, datetime.min.time(), tzinfo=UTC),
+                        )
+                    )
+            result.wishlist_items += 1
+        if links:
+            await self.session.execute(insert(wishlist_item_tags), links)
+        await self.session.flush()
 
     async def _create_liabilities(self, anchor: date, result: SampleResult) -> None:
         for spec in self.spec.liabilities:
@@ -1145,6 +1263,7 @@ def _filter_spec(spec: SampleBudgetSpec, tier: str) -> SampleBudgetSpec:
         one_off_transfers=keep(spec.one_off_transfers),
         explicit_assignments=keep(spec.explicit_assignments),
         filters=keep(spec.filters),
+        wishes=keep(spec.wishes),
         # Filtered like everything else: a full-tier card's payment surviving
         # into the starter would pay an account that is not there.
         card_scenarios=keep(spec.card_scenarios),

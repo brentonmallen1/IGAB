@@ -301,6 +301,56 @@ class BudgetFilterSpec:
     tiers: tuple[str, ...] = BOTH_TIERS
 
 
+#: Whose a wish is, as the spec names it: the budget's owner, the second
+#: person on it, or None for the household's. Resolved to real accounts when
+#: the budget is generated (`SampleBudgetGenerator._wish_owners`).
+WishWhose = str | None
+OWNER = "owner"
+PARTNER = "partner"
+
+
+@dataclass(frozen=True)
+class WishSpec:
+    """One wishlist item, wanted, bought or let go, dated back from the anchor.
+
+    The wishlist is not part of the budget: an item only NAMES the envelope it
+    would come out of, so nothing here moves money or shapes the register.
+    """
+
+    name: str
+    vendor: str
+    price: Decimal
+    whose: WishWhose
+    #: Days before the anchor it was added, and its cool-off's length; the
+    #: cool-off ends `cooling_days` after it was added.
+    added_days_ago: int
+    cooling_days: int
+    tags: tuple[str, ...] = ()
+    #: The envelope it would come out of, by category name.
+    envelope: str | None = None
+    wait_reason: str | None = None
+    #: Its owner's one priority. At most one per owner (the database's rule).
+    priority: bool = False
+    #: A price seen before the current one, entered by hand when it was added,
+    #: so the list can show which way it moved ("was $429").
+    earlier_price: Decimal | None = None
+    #: Bought: days before the anchor, and what was paid.
+    bought_days_ago: int | None = None
+    paid: Decimal | None = None
+    #: Let go: days before the anchor, and why.
+    let_go_days_ago: int | None = None
+    let_go_reason: str | None = None
+    tiers: tuple[str, ...] = BOTH_TIERS
+
+    @property
+    def status(self) -> str:
+        if self.bought_days_ago is not None:
+            return "bought"
+        if self.let_go_days_ago is not None:
+            return "let_go"
+        return "wanted"
+
+
 @dataclass(frozen=True)
 class TierConfig:
     """Per-tier window and TBA target overriding the spec defaults."""
@@ -337,6 +387,8 @@ class SampleBudgetSpec:
     #: because which reports exist is a client fact — the server stores the
     #: list and does not interpret it (`services/report_favorites.py`).
     starred_reports: tuple[str, ...] = ()
+    #: The wishlist: things wanted, bought after waiting, and let go.
+    wishes: tuple[WishSpec, ...] = ()
     months_of_history: int = 12
     tba_target: Decimal = Decimal("150")
     # Per-tier overrides of months_of_history / tba_target

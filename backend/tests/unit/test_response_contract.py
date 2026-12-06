@@ -207,6 +207,7 @@ API_CONTRACT: dict[type[BaseModel], tuple[str, str]] = {
     wishlist.EnvelopeOut: ("wishlist.ts", "WishEnvelope"),
     wishlist.PriorityShareOut: ("wishlist.ts", "WishPriorityShare"),
     wishlist.PricePoint: ("wishlist.ts", "PricePoint"),
+    wishlist.EndingOut: ("wishlist.ts", "WishEnding"),
     guide.SignalResponse: ("guide.ts", "Signal"),
     guide.CheckupMetric: ("guide.ts", "CheckupMetric"),
     guide.CheckupFinding: ("guide.ts", "CheckupFinding"),

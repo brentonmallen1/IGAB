@@ -34,6 +34,20 @@ describe('Surface', () => {
     expect(el.className).toBe('surface surface--raised')
   })
 
+  it('marks a card with the accent edge, and only when asked', () => {
+    render(
+      <>
+        <Surface data-testid="plain" pressable />
+        <Surface data-testid="marked" edge="accent" pressable as="article" />
+      </>
+    )
+    expect(screen.getByTestId('plain')).toHaveClass('surface--pressable')
+    expect(screen.getByTestId('plain')).not.toHaveClass('surface--edge-accent')
+    const marked = screen.getByTestId('marked')
+    expect(marked.tagName).toBe('ARTICLE')
+    expect(marked).toHaveClass('surface--edge-accent', 'surface--pressable')
+  })
+
   it.each(['raised', 'sunken', 'chrome'] as const)('maps variant %s to one class', (variant) => {
     render(<Surface variant={variant} data-testid="s" />)
     expect(screen.getByTestId('s')).toHaveClass('surface', `surface--${variant}`)

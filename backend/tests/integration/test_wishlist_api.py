@@ -259,6 +259,22 @@ class TestBought:
             279.99,
         )
 
+    async def test_it_serves_how_it_ended(self, api_client, budget):
+        """The History row's "0 days · 7 early", as the figures count it; a
+        wanted item has not ended."""
+        made = await _add(api_client, budget, cooling_days=7)
+        assert made["ending"] is None
+        r = await _post(api_client, budget, made, "bought", on=TODAY.isoformat())
+        assert r.json()["ending"] == {
+            "on": TODAY.isoformat(),
+            "days": 0,
+            "vs_cooling": -7,
+            "waited_out": False,
+        }
+        listed = await _list(api_client, budget)
+        [row] = [i for i in listed["items"] if i["id"] == made["id"]]
+        assert row["ending"] == r.json()["ending"]
+
     async def test_paid_left_blank_is_not_said(self, api_client, budget):
         made = await _add(api_client, budget)
         r = await _post(api_client, budget, made, "bought", on=TODAY.isoformat())
