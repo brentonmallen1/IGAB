@@ -2,6 +2,7 @@ import { useSavingsContributors, type SavingsContributor } from '../../api/repor
 import { useFormatters } from '../../hooks/useFormatters'
 import { systemTagName } from '../settings/TagsPanel/systemTagHelp'
 import { Dialog } from '../common/Dialog/Dialog'
+import { DialogColumns, DialogSection } from '../common/Dialog/DialogLayout'
 import { GuideTabLink } from '../guide/GuideTabLink'
 import { ReportErrorState } from './ReportErrorState'
 import { sharePhrase } from './drillDownTotals'
@@ -13,7 +14,7 @@ import {
   SAVED_DEFINITION,
 } from './savingsRateBreakdown'
 import { DEBT_PAYMENTS, SAVED, savingsRateLabel } from '../../utils/flowLabels'
-import { DetailFigure, DetailFigures, DetailRow, DetailRows, DetailSection } from './ReportDetail'
+import { DetailFigure, DetailFigures, DetailRow, DetailRows } from './ReportDetail'
 import './SavingsRateDialog.css'
 
 const SAVINGS_TAG = systemTagName('savings')
@@ -52,7 +53,7 @@ export function SavingsRateDialog({
   )
 
   return (
-    <Dialog title={title} onClose={onClose} historyKey="savings-rate-contributors">
+    <Dialog title={title} onClose={onClose} historyKey="savings-rate-contributors" width="lg">
       {isLoading ? (
         <p className="dialog__body dialog__body--muted">Loading…</p>
       ) : isError ? (
@@ -88,7 +89,35 @@ function Contributors({
   )
 
   return (
-    <>
+    // The rate and where the money went are what was asked for; what the
+    // rate cannot see is reference, on the side panel.
+    <DialogColumns
+      aside={
+        <DialogSection title="What does not count">
+          <p className="dialog__body">
+            Growth or loss inside a tracked account — market movement, dividends — is not saving,
+            and neither is moving money between two of your budget accounts. Spending is not part of
+            the rate at all.
+          </p>
+          <p className="dialog__body">{INVISIBLE_SAVING}</p>
+          <p className="dialog__body">
+            To count money as saved, transfer it to a tracked (off-budget) account that counts as
+            savings — no tag needed. For money that goes somewhere IGAB does not track, tag its
+            category {SAVINGS_TAG} and count it “when it leaves the budget”: what leaves the
+            category counts. To keep savings in an envelope, count it “while it’s in the budget”:
+            what the envelope holds counts, and spending from it lowers your savings. Buying or
+            selling something tracked that does not count as savings — a car, a house — is spending
+            or income instead.
+          </p>
+          <p className="dialog__body">
+            <GuideTabLink tab="money" />{' '}
+            <GuideTabLink tab="aside" anchor="savings-modes">
+              How Savings envelopes count
+            </GuideTabLink>
+          </p>
+        </DialogSection>
+      }
+    >
       {noIncome ? (
         <p className="dialog__body">No income recorded, so there is no rate to explain.</p>
       ) : (
@@ -120,7 +149,7 @@ function Contributors({
       />
       {withDebt && debtSection}
 
-      <DetailSection title="Top income sources">
+      <DialogSection title="Top income sources">
         {income.shown.length > 0 ? (
           <DetailRows>
             {income.shown.map((s) => (
@@ -142,34 +171,10 @@ function Contributors({
         ) : (
           <p className="dialog__body dialog__body--muted">No income in this period.</p>
         )}
-      </DetailSection>
+      </DialogSection>
 
       {!withDebt && debtSection}
-
-      <DetailSection title="What does not count">
-        <p className="dialog__body">
-          Growth or loss inside a tracked account — market movement, dividends — is not saving, and
-          neither is moving money between two of your budget accounts. Spending is not part of the
-          rate at all.
-        </p>
-        <p className="dialog__body">{INVISIBLE_SAVING}</p>
-        <p className="dialog__body">
-          To count money as saved, transfer it to a tracked (off-budget) account that counts as
-          savings — no tag needed. For money that goes somewhere IGAB does not track, tag its
-          category {SAVINGS_TAG} and count it “when it leaves the budget”: what leaves the category
-          counts. To keep savings in an envelope, count it “while it’s in the budget”: what the
-          envelope holds counts, and spending from it lowers your savings. Buying or selling
-          something tracked that does not count as savings — a car, a house — is spending or income
-          instead.
-        </p>
-        <p className="dialog__body">
-          <GuideTabLink tab="money" />{' '}
-          <GuideTabLink tab="aside" anchor="savings-modes">
-            How Savings envelopes count
-          </GuideTabLink>
-        </p>
-      </DetailSection>
-    </>
+    </DialogColumns>
   )
 }
 
@@ -190,7 +195,7 @@ function ContributorSection({
 }) {
   const { formatMoney } = useFormatters()
   return (
-    <DetailSection title={title}>
+    <DialogSection title={title}>
       {note && <p className="dialog__body dialog__body--muted">{note}</p>}
       {contributors.length > 0 ? (
         <DetailRows>
@@ -207,6 +212,6 @@ function ContributorSection({
       ) : (
         <p className="dialog__body dialog__body--muted">{empty}</p>
       )}
-    </DetailSection>
+    </DialogSection>
   )
 }

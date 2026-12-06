@@ -375,6 +375,7 @@ function RenameDialog({
       title="Rename"
       onClose={onClose}
       historyKey="rename-user"
+      width="sm"
       footer={
         <div className="dialog-actions">
           <div className="dialog-actions__end">
@@ -432,6 +433,7 @@ function ResetPasswordDialog({
       title="Reset password"
       onClose={onClose}
       historyKey="reset-password"
+      width="sm"
       footer={
         <div className="dialog-actions">
           {error && <span className="dialog-form__error">{error}</span>}

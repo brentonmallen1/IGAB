@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Info } from 'lucide-react'
 import { Dialog } from '../common/Dialog/Dialog'
+import { DialogSection } from '../common/Dialog/DialogLayout'
 import {
   REPORT_TABS,
   TAB_GROUPS,
@@ -60,21 +61,14 @@ export function ReportsOverviewDialog({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <Dialog title="About these reports" onClose={onClose} historyKey="reports-overview" width="lg">
+    <Dialog title="About these reports" onClose={onClose} historyKey="reports-overview" width="xl">
       <p className="dialog__body">
         What each report counts, what it leaves out, and which accounts it reads. Pick a report to
         open it.
       </p>
       <p className="dialog__body">{NEVER_COUNTED}</p>
       {TAB_GROUPS.map((group) => (
-        <section
-          key={group.id}
-          className="reports-overview__group"
-          aria-labelledby={`reports-overview-${group.id}`}
-        >
-          <h4 id={`reports-overview-${group.id}`} className="reports-overview__heading">
-            {group.label}
-          </h4>
+        <DialogSection key={group.id} title={group.label}>
           <div className="reports-overview__scroll">
             <table className="reports-overview__table">
               <thead>
@@ -113,7 +107,7 @@ export function ReportsOverviewDialog({ onClose }: { onClose: () => void }) {
               </tbody>
             </table>
           </div>
-        </section>
+        </DialogSection>
       ))}
     </Dialog>
   )

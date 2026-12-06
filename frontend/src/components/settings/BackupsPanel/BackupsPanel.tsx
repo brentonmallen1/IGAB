@@ -113,6 +113,7 @@ function RestoreModal({ file, onConfirm, onCancel, isPending, error }: RestoreMo
       title="Restore from backup?"
       onClose={onCancel}
       historyKey="backup-restore"
+      width="sm"
       footer={
         <div className="dialog-actions">
           {error && <span className="dialog-form__error">{error}</span>}

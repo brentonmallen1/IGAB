@@ -68,7 +68,12 @@ export function DialogColumns({
   return (
     <div className="dialog-columns">
       <div className="dialog-columns__main">{children}</div>
-      <Surface as="aside" variant="sunken" className="dialog-columns__aside" aria-label={asideLabel}>
+      <Surface
+        as="aside"
+        variant="sunken"
+        className="dialog-columns__aside"
+        aria-label={asideLabel}
+      >
         {aside}
       </Surface>
     </div>

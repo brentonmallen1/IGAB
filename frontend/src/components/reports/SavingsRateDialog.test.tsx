@@ -134,7 +134,7 @@ function figures(): Record<string, string> {
 }
 
 function sectionOrder(): string[] {
-  return [...document.querySelectorAll('.report-detail__heading')].map((h) => h.textContent ?? '')
+  return [...document.querySelectorAll('.dialog-section__title')].map((h) => h.textContent ?? '')
 }
 
 beforeEach(async () => {

@@ -51,7 +51,7 @@ describe('the overlay primitives on a phone', () => {
   it('Dialog: a titled sheet with a close button and a history entry', () => {
     const onClose = vi.fn()
     render(
-      <Dialog title="Edit thing" onClose={onClose} historyKey="thing">
+      <Dialog title="Edit thing" onClose={onClose} historyKey="thing" width="md">
         body
       </Dialog>
     )
@@ -63,7 +63,13 @@ describe('the overlay primitives on a phone', () => {
 
   it('Dialog: the footer stays reachable — a Save button placed there is rendered', () => {
     render(
-      <Dialog title="Form" onClose={() => {}} historyKey="form" footer={<button>Save</button>}>
+      <Dialog
+        title="Form"
+        onClose={() => {}}
+        historyKey="form"
+        width="md"
+        footer={<button>Save</button>}
+      >
         body
       </Dialog>
     )

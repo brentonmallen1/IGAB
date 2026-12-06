@@ -1,10 +1,12 @@
-import { useId, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { Surface } from '../common/Surface'
 import './ReportDetail.css'
 
 /**
  * The pieces a report card's explanatory dialog is laid out from: a well of
- * labelled figures, titled sections, and a ranked list of named amounts.
+ * labelled figures and a ranked list of named amounts. Its titled sections
+ * are the shared DialogSection: these dialogs had a section of their own, an
+ * upper-case muted heading beside every other dialog's semibold one.
  *
  * Written once for the Overview's means dialog and the savings-rate dialog.
  * The means dialog had them privately, and a second dialog copying its
@@ -34,19 +36,6 @@ export function DetailFigure({
       <dt>{label}</dt>
       <dd>{value}</dd>
     </div>
-  )
-}
-
-/** A titled section, named by its heading for assistive technology. */
-export function DetailSection({ title, children }: { title: string; children: ReactNode }) {
-  const id = useId()
-  return (
-    <section className="report-detail__section" aria-labelledby={id}>
-      <h4 id={id} className="report-detail__heading">
-        {title}
-      </h4>
-      {children}
-    </section>
   )
 }
 
