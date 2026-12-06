@@ -359,8 +359,12 @@ def _fig(
 
 
 class TestRange:
-    def test_year_is_the_last_twelve_months_ending_today(self):
-        assert range_start("year", TODAY) == date(2025, 9, 16)
+    def test_year_is_the_calendar_year_of_the_readers_today(self):
+        """ "This year · Jan 1 – today": not a rolling twelve months."""
+        assert range_start("year", TODAY) == date(2026, 1, 1)
+
+    def test_on_new_years_day_the_year_is_one_day_long(self):
+        assert range_start("year", date(2027, 1, 1)) == date(2027, 1, 1)
 
     def test_all_has_no_start(self):
         assert range_start("all", TODAY) is None
@@ -410,10 +414,17 @@ class TestFigures:
         assert wishlist_figures([item], "year", TODAY).bought_count == 1
         assert item.paid is None
 
-    def test_an_ending_outside_the_window_is_left_out_of_year_but_not_all(self):
-        old = _fig("Old", "let_go", added=date(2024, 1, 1), cooling=None, let_go=date(2025, 9, 15))
+    def test_last_december_is_left_out_of_year_but_not_all(self):
+        """Even though it is within twelve months of the reader's today."""
+        old = _fig(
+            "Old", "let_go", added=date(2025, 11, 1), cooling=None, let_go=date(2025, 12, 31)
+        )
         assert wishlist_figures([old], "year", TODAY).let_go_count == 0
         assert wishlist_figures([old], "all", TODAY).let_go_count == 1
+
+    def test_new_years_day_counts_in_year(self):
+        jan = _fig("Jan", "let_go", added=date(2025, 11, 1), cooling=None, let_go=date(2026, 1, 1))
+        assert wishlist_figures([jan], "year", TODAY).let_go_count == 1
 
     def test_an_ending_after_the_readers_today_has_not_happened_yet(self):
         later = _fig("Later", "let_go", let_go=TODAY + timedelta(days=1))
@@ -438,6 +449,22 @@ class TestReportSeries:
             (date(2026, 8, 1), D("0.00"), D("100.00")),
             (date(2026, 9, 1), D("50.00"), D("150.00")),
         ]
+
+    def test_year_runs_from_january_and_leaves_last_year_out(self):
+        items = [
+            _fig(
+                "Last year",
+                "let_go",
+                price="70",
+                added=date(2025, 11, 1),
+                let_go=date(2025, 12, 20),
+            ),
+            _fig("A", "let_go", price="100", let_go=date(2026, 7, 3)),
+        ]
+        series = report_series(items, "year", TODAY)
+        assert [p.month for p in series.cumulative] == [date(2026, m, 1) for m in range(1, 10)]
+        assert series.cumulative[-1].cumulative == D("100.00")
+        assert [r.name for r in series.let_go] == ["A"]
 
     def test_all_with_nothing_let_go_has_no_points(self):
         assert report_series([_fig("A", "wanted")], "all", TODAY).cumulative == []

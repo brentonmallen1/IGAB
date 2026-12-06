@@ -2076,8 +2076,8 @@ export interface SimilarTransaction {
   import_description: string | null
 }
 
-/** The wishlist's figures' and report's window: the last twelve months, or
- *  all time. */
+/** The wishlist's figures' and report's window: the calendar year of the
+ *  reader's date (January 1 to today), or all time. */
 export type WishlistRange = 'year' | 'all'
 
 export interface WishDaysToBuy {

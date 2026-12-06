@@ -15,7 +15,7 @@ interface Props {
 }
 
 const RANGES = [
-  { value: 'year' as const, label: '12 months' },
+  { value: 'year' as const, label: 'This year' },
   { value: 'all' as const, label: 'All time' },
 ]
 
@@ -25,7 +25,7 @@ function items(n: number): string {
 
 /**
  * What the cool-off did: the four figures the wishlist leads with, over the
- * last twelve months or all time. Every figure is served
+ * calendar year so far or all time. Every figure is served
  * (`guide.wishlist.wishlist_figures`); this only words them. The chart, the
  * reasons list and "by whose" follow with the report's redesign.
  */
@@ -53,7 +53,8 @@ export function WishlistReport({ budgetId }: Props) {
             what the items you let go of would have cost.
           </p>
           <p>
-            An item counts in the window its ending falls in: the last twelve months, or all time.
+            An item counts in the window its ending falls in: this year (January 1 to today), or all
+            time.
           </p>
         </ReportInfoButton>
         <SegmentedControl
@@ -81,7 +82,7 @@ export function WishlistReport({ budgetId }: Props) {
 
       {empty ? (
         <div className="reports-empty">
-          <p>Nothing bought or let go {range === 'year' ? 'in the last twelve months' : 'yet'}.</p>
+          <p>Nothing bought or let go {range === 'year' ? 'this year' : 'yet'}.</p>
         </div>
       ) : (
         <div ref={captureRef} className="report-capture">

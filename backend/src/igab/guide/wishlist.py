@@ -19,7 +19,7 @@ from decimal import Decimal
 from typing import Any, Literal
 from uuid import UUID
 
-from igab.domain.dates import add_months, month_start, month_starts
+from igab.domain.dates import month_start, month_starts
 from igab.domain.matching import name_similarity
 from igab.domain.money import quantize_cents
 
@@ -407,12 +407,12 @@ class FigureInput:
 
 def range_start(window: Range, today: date) -> date | None:
     """The first day `window` covers, or None for all time. "year" is the
-    last twelve months ending today — the window every other report in the
-    app opens on — not the calendar year, which would read empty every
-    January."""
+    calendar year of the reader's `today` — Jan 1 to today, what "this year"
+    says. Early in January it is nearly empty, which is the truth; "all" is
+    the other choice."""
     if window == "all":
         return None
-    return add_months(today, -12) + timedelta(days=1)
+    return date(today.year, 1, 1)
 
 
 def ended_on(item: FigureInput) -> date | None:

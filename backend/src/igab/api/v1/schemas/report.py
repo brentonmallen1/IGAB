@@ -1686,7 +1686,7 @@ class WishlistOutcomeRow(ApiModel):
 
 class WishlistReportResponse(ApiModel):
     """`guide.wishlist.report_series` and `wishlist_figures` over a window:
-    "year" (the last twelve months) or "all"."""
+    "year" (the calendar year of the reader's date, Jan 1 to today) or "all"."""
 
     range: Literal["year", "all"]
     figures: FiguresOut
