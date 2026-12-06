@@ -97,7 +97,11 @@ export function Field({
         ) : (
           <Label
             {...labelFor}
-            className={cn('text-sm font-medium text-fg-secondary', at?.label, hideLabel && 'sr-only')}
+            className={cn(
+              'text-sm font-medium text-fg-secondary',
+              at?.label,
+              hideLabel && 'sr-only'
+            )}
           >
             {label}
           </Label>
