@@ -14,9 +14,6 @@ export interface Tag {
    *  it (`category_filters.ticked_on_checklist`). Served: the client cannot
    *  see a category's other tags. */
   category_count: number
-  /** False for a tag the app sets itself (the wishlist's) — its checklist is
-   *  not offered, and the server refuses a membership write. */
-  hand_settable: boolean
 }
 
 export interface TagSimple {

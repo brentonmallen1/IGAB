@@ -192,8 +192,9 @@ export const ROADMAP_STEPS: { step: number; label: string }[] = [
  *  "At this point you have some options" (S6) -> your-call
  *  Retire early?                         (S6) -> retire-early
  *  More immediate goals?                 (S6) -> immediate-goals
- *  Note on entertainment expenses             -> the Wishlist's note on spending for fun
- *                                                (components/guide/wishlist/wishlistCopy.ts)
+ *  Note on entertainment expenses             -> none for now: it was the old wishlist's
+ *                                                note on spending for fun, which went with
+ *                                                the wishlist's rebuild
  *  Disclaimer                                 -> ROADMAP_DISCLAIMER
  *
  * ── Deliberate deviations ───────────────────────────────────────────────────

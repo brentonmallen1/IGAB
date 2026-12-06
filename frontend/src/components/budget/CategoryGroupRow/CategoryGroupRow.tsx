@@ -74,8 +74,9 @@ export function CategoryGroupRow({
   const someGroupSelected = categoryIds.some((id) => selectedCategoryIds.has(id))
   const isExpanded = !collapsedGroups.has(group.id)
   const canEditGroup = !group.is_system && !readOnlyGroup
-  // A group the app keeps by key (the Wishlist) can be hidden but not renamed
-  // or deleted — the server refuses both; offering them would only surface an error.
+  // A group the app keeps by key can be hidden but not renamed or deleted.
+  // None is keyed today (the Wishlist group became an ordinary one), but a
+  // keyed group would be refused both by the server.
   const canRenameOrDelete = canEditGroup && !group.system_key
 
   const [isRenaming, setIsRenaming] = useState(false)

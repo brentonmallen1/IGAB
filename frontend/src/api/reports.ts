@@ -2,7 +2,8 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tansta
 import { apiClient } from './client'
 import type {
   IncomeSplitReport,
-  WishlistDisciplineReport,
+  WishlistRange,
+  WishlistReport,
   AccountCompositionReport,
   AnomalyReport,
   BurnRateReport,
@@ -734,12 +735,12 @@ export function useIncomeSplitReport(budgetId: string | null, startDate: string,
   })
 }
 
-/** No months parameter: the wishlist report is all-time on purpose, because a
- *  habit measured over twelve months forgets what you resisted two years ago. */
-export function useWishlistDisciplineReport(budgetId: string | null) {
+/** The last twelve months, or all time: a habit measured over a year
+ *  forgets what was let go before it, so the report offers both. */
+export function useWishlistReport(budgetId: string | null, range: WishlistRange = 'year') {
   return useQuery({
-    queryKey: [ROOT.reports, 'wishlist', budgetId],
-    queryFn: () => fetchReport<WishlistDisciplineReport>(budgetId, 'wishlist'),
+    queryKey: [ROOT.reports, 'wishlist', budgetId, range],
+    queryFn: () => fetchReport<WishlistReport>(budgetId, 'wishlist', { range }),
     enabled: !!budgetId,
     staleTime: 60_000,
   })

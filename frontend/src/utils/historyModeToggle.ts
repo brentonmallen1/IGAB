@@ -1,6 +1,6 @@
 /**
  * What the "Edit months before the import" switch should send, decided apart
- * from the page that sends it — the `wishlistToggle` pattern: the IO is
+ * from the page that sends it: the IO is
  * injected, so each branch is a one-line test.
  *
  * Both directions ask first. Turning it on trades away the match with YNAB

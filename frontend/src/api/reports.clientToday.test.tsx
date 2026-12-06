@@ -57,7 +57,7 @@ const HOOKS: Record<string, () => unknown> = {
   useIncomeBySourceReport: () => reports.useIncomeBySourceReport('b1'),
   useCategoryHistoryReport: () => reports.useCategoryHistoryReport('b1', 'c1'),
   useIncomeSplitReport: () => reports.useIncomeSplitReport('b1', '2026-07-01', '2026-09-30'),
-  useWishlistDisciplineReport: () => reports.useWishlistDisciplineReport('b1'),
+  useWishlistReport: () => reports.useWishlistReport('b1'),
 }
 
 /** Hooks that are not a report read for a day. */

@@ -204,12 +204,12 @@ describe('diffRows', () => {
 
   it('shows a delete on the before side only', () => {
     const rows = diffRows(
-      change({ action: 'delete', before: { name: 'Kayak', cost: '450' } }),
+      change({ action: 'delete', before: { name: 'Kayak', price: '450' } }),
       names
     )
     expect(rows).toEqual([
       { label: 'name', before: 'Kayak', after: null },
-      { label: 'cost', before: '$450.00', after: null },
+      { label: 'price', before: '$450.00', after: null },
     ])
   })
 

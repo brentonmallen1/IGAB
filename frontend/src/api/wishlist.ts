@@ -1,53 +1,22 @@
 import toast from 'react-hot-toast'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiClient, apiErrorMessage } from './client'
-import { invalidateAfterCategoryChange } from './invalidateAfterCategoryChange'
 import { ROOT } from './queryKeys'
 import { today } from '../utils/dates'
+import type { WishlistFigures, WishlistRange } from '../types'
 
-// The wishlist lives inside the budget: a wish's money is an envelope's
-// money. Everything below is served — reach, rollups, cooling, review-due —
-// and the client only sorts, filters and formats it. Money arrives as a JSON
-// number, like every `ApiModel` response (backend `schemas/base.py`). These
-// said `string` long after that stopped being true, and the edit form seeded
-// its Cost input from one: Save called `.trim()` on a number and threw before
-// any request was sent.
+// The wishlist curbs impulse spending: something wanted is written down,
+// waited on, then bought or let go. It is not part of the budget — an item
+// only NAMES the envelope it would come out of, read-only, so the list can
+// say whether it is fundable. Everything below is served (cool-off, the
+// envelope's balance, a priority sharing it, the figures) and the client only
+// sorts, filters and formats it. Backend: `api/v1/schemas/wishlist.py`.
+// Money arrives as a JSON number, like every `ApiModel` response.
 
-export type FundingMode = 'own' | 'existing' | 'none'
-export type WishStatus = 'open' | 'done' | 'dropped'
-export type ReachState = 'now' | 'months' | 'no_rate' | 'unlinked'
-
-export interface WishFunding {
-  mode: FundingMode
-  category_id: string | null
-  category_name: string | null
-  /** The envelope came from the project rather than the wish itself. */
-  inherited: boolean
-  /** The wishlist created this envelope; deleting the wish offers to delete it. */
-  owns_envelope: boolean
-  target_date: string | null
-}
-
-export interface WishReach {
-  state: ReachState
-  months: number | null
-  date: string | null
-  /** What the wishes ahead in the same envelope still need. */
-  ahead_cost: number
-  /** 0–1, net of the wishes ahead. */
-  progress: number
-}
-
-/** An ended wish whose own envelope is still standing: what it holds, and
- *  whether the wish's savings goal is still attached. Served, never derived —
- *  `available` is the budget page's figure. Null once settled, so the prompt
- *  clears itself rather than needing a flag that could disagree. */
-export interface WishSettlement {
-  category_id: string
-  name: string
-  available: number
-  has_goal: boolean
-}
+export type WishStatus = 'wanted' | 'bought' | 'let_go'
+export type CheckCadence = 'off' | 'daily' | 'weekly' | 'monthly'
+export type MarkKind = 'none' | 'drop_pct' | 'at_or_under'
+export type { WishDaysToBuy, WishlistFigures, WishlistRange } from '../types'
 
 /** One price a page stated, when someone read it. */
 export interface PricePoint {
@@ -107,238 +76,247 @@ export interface HandPriceIn {
   note?: string | null
 }
 
-export interface Wish {
-  id: string
-  project_id: string | null
-  name: string
-  /** Whose wish it is; null is the household's. */
-  owner_user_id: string | null
-  /** What its page said when read; null until a reading stated a price. */
-  price_seen: PriceSeen | null
-  /** On a save's answer only: the server says the wish has a new link to
-   *  read now. Absent everywhere else. */
-  read_link?: boolean
-  url: string | null
-  notes: string | null
-  /** Why it is being waited on, in the person's own words. Apart from notes:
-   *  notes describe the thing, this is the reason for the pause. */
-  wait_reason: string | null
-  cost: number
-  priority: number
-  /** Pinned as a top priority — an explicit choice, capped at the served
-   *  `priority_limit`; distinct from `priority`, the funding-queue order. */
-  is_priority: boolean
-  status: WishStatus
-  funding: WishFunding
-  cooling_until: string | null
-  cooling: boolean
-  /** The day the wish was added, in the person's own date: what a cooling-off
-   *  in days counts from. Served, because `created_at` is an instant and the
-   *  day it falls on depends on a timezone the server recorded at creation. */
-  added_on: string
-  last_affirmed_at: string | null
-  /** The day they said "still want it", in their own date — the day the
-   *  review cadence counts from. Print this, never `last_affirmed_at`'s UTC
-   *  day. */
-  affirmed_on: string | null
-  review_due: boolean
-  done_at: string | null
-  dropped_at: string | null
-  created_at: string
-  reach: WishReach | null
-  /** Unfinished business: the envelope this ended wish still owns. Null for
-   *  an open wish and for one that left nothing behind. */
-  settlement: WishSettlement | null
-}
-
-export type ProjectState =
-  'now' | 'months' | 'no_rate' | 'unlinked' | 'mixed' | 'complete' | 'empty'
-
-export interface ProjectSummary {
-  item_count: number
-  open_count: number
-  total_cost: number
-  affordable_now: number
-  funded_by: string | null
-  state: ProjectState
-  complete: boolean
-}
-
-export interface WishlistProject {
-  id: string
-  name: string
-  category_id: string | null
-  category_name: string | null
-  notes: string | null
-  sort_order: number
-  summary: ProjectSummary
-}
-
-export interface DrainAffected {
-  item_id: string
-  name: string
-  months_further: number | null
-}
-
-export interface DrainMove {
-  move_id: string
-  month: string
-  date: string
-  amount: number
-  from_category_id: string
-  from_name: string
-  to_category_id: string | null
-  to_name: string
-  affected: DrainAffected[]
-}
-
-export interface Drains {
-  month: string
-  total: number
-  moves: DrainMove[]
-}
-
-export interface WishlistSettings {
-  cooling_days: number
-  review_after_days: number
-}
-
-export interface Wishlist {
-  enabled: boolean
-  items: Wish[]
-  history: Wish[]
-  projects: WishlistProject[]
-  still_wanted: { count: number; of: number; months: number }
-  review_due_count: number
-  settings: WishlistSettings
-  /** The pin cap, served — the client never spells its own 3. */
-  priority_limit: number
-  /** The longest cooling-off in days, served for the same reason. */
-  max_cooling_days: number
-  /** How long a "why I'm waiting" may be. The server's limit, served so the
-   *  form never spells its own. */
-  max_wait_reason: number
-  /** How long "where it was seen" may be on a hand-entered price. */
-  max_price_note: number
-  /** The review cadence's bounds, served so the settings form refuses what
-   *  the server would refuse rather than spelling its own 7 and 365. */
-  min_review_days: number
-  max_review_days: number
-  drains: Drains | null
-}
-
-export interface FundingIn {
-  mode: FundingMode
-  category_id?: string | null
-  want_by?: string | null
-}
-
-export interface WishCreate {
-  name: string
-  /** Left out, it is the person adding it's; null is the household's. */
-  owner_user_id?: string | null
-  cost: number
-  url?: string | null
-  notes?: string | null
-  wait_reason?: string | null
-  project_id?: string | null
-  priority?: number | null
-  cooling_days?: number | null
-  /** The browser's today: the day the wish is added, which a cooling-off in
-   *  days counts from now and on every later edit. */
-  client_today?: string
-  funding: FundingIn
-}
-
-export interface WishUpdate {
-  /** The browser's today. A status change stamps it as the day the wish
-   *  ended; the server's own clock is already tomorrow every evening west of
-   *  UTC, and the discipline report buckets endings by that date. Sent on
-   *  every update by `useUpdateWish`, so no call site has to remember. */
-  client_today?: string
-  name?: string
-  /** Null hands the wish to the household. */
-  owner_user_id?: string | null
-  cost?: number
-  url?: string | null
-  notes?: string | null
-  wait_reason?: string | null
-  project_id?: string | null
-  priority?: number
-  is_priority?: boolean
-  status?: WishStatus
-  cooling_until?: string | null
-  /** The cooling-off as days after the wish was added — the other spelling of
-   *  `cooling_until`. The server resolves the date and refuses both at once. */
-  cooling_days?: number
-  funding?: FundingIn
-}
-
-export interface ProjectCreate {
-  name: string
-  category_id?: string | null
-  notes?: string | null
-}
-
-export interface ProjectUpdate {
-  name?: string
-  category_id?: string | null
-  notes?: string | null
-}
-
-/** The envelope a deleted wish owned, offered for deletion with it. */
+/** The envelope an item would come out of, as the budget page reads it.
+ *  Read-only: the wishlist never writes to it. */
 export interface WishEnvelope {
   category_id: string
   name: string
   available: number
 }
 
-export interface DeleteWishResult {
-  envelope: WishEnvelope | null
+/** A priority naming the same envelope, and what buying this item first would
+ *  leave toward it (`guide.wishlist.priority_share`). */
+export interface WishPriorityShare {
+  item_id: string
+  name: string
+  available: number
+  left_after: number
 }
 
-export function useWishlist(budgetId: string | null, enabled = true) {
+/** An item's cool-off, served for the reader's date. */
+export interface WishCooling {
+  until: string | null
+  /** 0 once the cool-off is over. */
+  days_left: number
+  /** Days since it ended; null while it runs or when there was none. */
+  days_past: number | null
+}
+
+export interface Wish {
+  id: string
+  name: string
+  vendor: string | null
+  /** Whose it is; null is the household's. */
+  owner_user_id: string | null
+  url: string | null
+  /** Markdown. */
+  notes: string | null
+  /** Why it is being waited on, in the person's own words. */
+  wait_reason: string | null
+  price: number
+  status: WishStatus
+  /** This owner's one priority (the household counts as an owner). */
+  is_priority: boolean
+  tag_ids: string[]
+  /** The day it was added, in the person's own date: what a cool-off in days
+   *  counts from. */
+  added_on: string
+  cooling_until: string | null
+  bought_on: string | null
+  /** What was paid, when they said; null is "not said", not zero. */
+  paid: number | null
+  let_go_on: string | null
+  let_go_reason: string | null
+  has_picture: boolean
+  check_cadence: CheckCadence
+  next_check_on: string | null
+  mark_kind: MarkKind
+  mark_value: number | null
+  mark_from: number | null
+  mark_noticed_at: string | null
+  last_check_error: string | null
+  created_at: string
+  /** Null with none, or one since deleted ("No envelope"). */
+  envelope: WishEnvelope | null
+  priority_share: WishPriorityShare | null
+  cooling: WishCooling
+  /** What its page said when read, or a price entered by hand. */
+  price_seen: PriceSeen | null
+  /** On a save's answer only: the item has a new link to read now. */
+  read_link?: boolean
+}
+
+export interface WishTag {
+  id: string
+  name: string
+  /** Live items carrying it. */
+  item_count: number
+}
+
+export interface WishlistSettings {
+  cooling_days: number
+}
+
+/** The server's limits, served so the forms never spell their own. */
+export interface WishlistLimits {
+  max_cooling_days: number
+  max_name: number
+  max_vendor: number
+  max_url: number
+  max_notes: number
+  max_wait_reason: number
+  max_let_go_reason: number
+  max_tag: number
+  max_price_note: number
+}
+
+export interface Wishlist {
+  enabled: boolean
+  /** Every live item, wanted, bought and let go alike. */
+  items: Wish[]
+  tags: WishTag[]
+  figures: WishlistFigures
+  settings: WishlistSettings
+  limits: WishlistLimits
+}
+
+/** What the add and edit forms both send. */
+interface WishFields {
+  /** Left out on create, the person adding it's; null is the household's. */
+  owner_user_id?: string | null
+  vendor?: string | null
+  url?: string | null
+  notes?: string | null
+  wait_reason?: string | null
+  /** The envelope it would come out of; null for none. */
+  category_id?: string | null
+  /** The whole tag set — replaces what it had. */
+  tag_ids?: string[]
+  check_cadence?: CheckCadence
+  mark_kind?: MarkKind
+  mark_value?: number | null
+  /** The browser's today, sent by the hooks: the day an item is added, which
+   *  its cool-off counts from. */
+  client_today?: string
+}
+
+export interface WishCreate extends WishFields {
+  name: string
+  price?: number
+  /** Left out, the household's usual. */
+  cooling_days?: number | null
+}
+
+export interface WishUpdate extends WishFields {
+  name?: string
+  price?: number
+  cooling_until?: string | null
+  /** The cool-off as days after the item was added — the other spelling of
+   *  `cooling_until`. The server refuses both at once. */
+  cooling_days?: number
+}
+
+export interface PriorityResult {
+  item: Wish
+  /** The same owner's priority this one took over from, if any. */
+  replaced: Wish | null
+}
+
+export interface SimilarQuery {
+  name: string
+  vendor?: string | null
+  url?: string | null
+  /** The item being edited, which is never "like itself". */
+  exclude_id?: string | null
+}
+
+export interface SimilarWish {
+  item: Wish
+  /** "link" — the same page; "name" — a close name. */
+  reason: 'link' | 'name'
+}
+
+export function useWishlist(
+  budgetId: string | null,
+  range: WishlistRange = 'year',
+  enabled = true
+) {
   return useQuery({
-    queryKey: [ROOT.wishlist, budgetId],
-    // `today` because cooling-off, review-due and every reach date are
-    // answers about a particular day, and only the browser knows which.
+    queryKey: [ROOT.wishlist, budgetId, range],
+    // `today` because cool-off and the figures' window are answers about a
+    // particular day, and only the browser knows which.
     queryFn: () =>
       apiClient
-        .get<Wishlist>(`/${budgetId}/wishlist`, { params: { today: today() } })
+        .get<Wishlist>(`/${budgetId}/wishlist`, { params: { today: today(), range } })
         .then((r) => r.data),
     enabled: !!budgetId && enabled,
     staleTime: 30_000,
   })
 }
 
+/** Whether the menu shows a dot beside Wishlist for the viewer. */
+export function useWishlistAttention(budgetId: string | null, enabled = true) {
+  return useQuery({
+    queryKey: [ROOT.wishlist, budgetId, 'attention'],
+    queryFn: () =>
+      apiClient
+        .get<{ dot: boolean }>(`/${budgetId}/wishlist/attention`, { params: { today: today() } })
+        .then((r) => r.data),
+    enabled: !!budgetId && enabled,
+    staleTime: 60_000,
+  })
+}
+
+/** Items still wanted that look like what the add form has typed. */
+export function useSimilarWishes(budgetId: string | null, query: SimilarQuery | null) {
+  return useQuery({
+    queryKey: [ROOT.wishlist, budgetId, 'similar', query],
+    queryFn: () =>
+      apiClient
+        .post<SimilarWish[]>(`/${budgetId}/wishlist/similar`, query, {
+          params: { today: today() },
+        })
+        .then((r) => r.data),
+    enabled: !!budgetId && !!query && (!!query.name.trim() || !!query.url),
+    staleTime: 10_000,
+  })
+}
+
+export function useWishTags(budgetId: string | null) {
+  return useQuery({
+    queryKey: [ROOT.wishlist, budgetId, 'tags'],
+    queryFn: () => apiClient.get<WishTag[]>(`/${budgetId}/wishlist/tags`).then((r) => r.data),
+    enabled: !!budgetId,
+  })
+}
+
+/** Every wishlist write refetches the wishlist and nothing else: an item only
+ *  names an envelope, so no write here touches the budget. */
 function useWishlistMutation<TVars, TResult>(
   budgetId: string,
   fn: (vars: TVars) => Promise<TResult>,
   failure: string,
-  { quiet = false, touchesCategory = true }: { quiet?: boolean; touchesCategory?: boolean } = {}
+  { quiet = false }: { quiet?: boolean } = {}
 ) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: fn,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: [ROOT.wishlist, budgetId] })
-      // An own envelope is a real category with a goal, so those mutations
-      // must tell the budget page and every picker. The rest — a pin, an
-      // affirmation, a reorder, a settings change — touch no category, and
-      // sweeping ~20 query roots on a pin click refetched the month, the
-      // register and every report to redraw one word.
-      if (touchesCategory) invalidateAfterCategoryChange(qc, budgetId)
     },
     onError: quiet ? undefined : (e) => toast.error(apiErrorMessage(e, failure)),
   })
 }
 
 export function useCreateWish(budgetId: string) {
-  // Quiet: the form shows the server's reason inline (a name clash, say).
+  // Quiet: the form shows the server's reason inline.
   return useWishlistMutation<WishCreate, Wish>(
     budgetId,
-    (body) => apiClient.post<Wish>(`/${budgetId}/wishlist`, body).then((r) => r.data),
-    'Could not add the wish',
+    (body) =>
+      apiClient
+        .post<Wish>(`/${budgetId}/wishlist`, { client_today: today(), ...body })
+        .then((r) => r.data),
+    'Could not add the item',
     { quiet: true }
   )
 }
@@ -350,96 +328,125 @@ export function useUpdateWish(budgetId: string) {
       apiClient
         .patch<Wish>(`/${budgetId}/wishlist/${id}`, { client_today: today(), ...body })
         .then((r) => r.data),
-    'Could not save the wish'
+    'Could not save the item'
   )
 }
 
 export function useDeleteWish(budgetId: string) {
-  return useWishlistMutation<string, DeleteWishResult>(
+  return useWishlistMutation<string, void>(
+    budgetId,
+    (id) => apiClient.delete(`/${budgetId}/wishlist/${id}`).then(() => undefined),
+    'Could not delete the item'
+  )
+}
+
+export interface BoughtIn {
+  id: string
+  /** The day it was bought, ISO: never before it was added nor after today. */
+  on: string
+  /** Left out is "not said". */
+  paid?: number | null
+  client_today?: string
+}
+
+export function useMarkBought(budgetId: string) {
+  return useWishlistMutation<BoughtIn, Wish>(
+    budgetId,
+    ({ id, ...body }) =>
+      apiClient
+        .post<Wish>(`/${budgetId}/wishlist/${id}/bought`, { client_today: today(), ...body })
+        .then((r) => r.data),
+    'Could not mark it bought',
+    { quiet: true }
+  )
+}
+
+export function useLetGo(budgetId: string) {
+  return useWishlistMutation<{ id: string; reason?: string | null; client_today?: string }, Wish>(
+    budgetId,
+    ({ id, ...body }) =>
+      apiClient
+        .post<Wish>(`/${budgetId}/wishlist/${id}/let-go`, { client_today: today(), ...body })
+        .then((r) => r.data),
+    'Could not let it go'
+  )
+}
+
+export function usePutBack(budgetId: string) {
+  return useWishlistMutation<string, Wish>(
     budgetId,
     (id) =>
       apiClient
-        .delete<DeleteWishResult>(`/${budgetId}/wishlist/${id}`, {
-          params: { today: today() },
+        .post<Wish>(`/${budgetId}/wishlist/${id}/put-back`, { client_today: today() })
+        .then((r) => r.data),
+    'Could not put it back'
+  )
+}
+
+/** Make an item its owner's priority (replacing theirs), or stop. */
+export function useSetPriority(budgetId: string) {
+  return useWishlistMutation<{ id: string; on: boolean }, PriorityResult>(
+    budgetId,
+    ({ id, on }) =>
+      apiClient
+        .post<PriorityResult>(`/${budgetId}/wishlist/${id}/priority`, {
+          on,
+          client_today: today(),
         })
         .then((r) => r.data),
-    'Could not delete the wish'
+    'Could not change the priority'
   )
 }
 
-export interface SettleWish {
-  id: string
-  /** Sent by the hook; which month's balance the move is measured in. */
-  client_today?: string
-  /** Null means Ready to Assign — where the category-delete flow and the
-   *  wishlist off-switch both send envelope money. */
-  destination_category_id?: string | null
-  /** Keep the (now empty, goal-less) envelope instead of archiving it. */
-  keep_envelope?: boolean
+/** Opening an item stamps it noticed, which clears the menu dot. */
+export function useNoticeWish(budgetId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) =>
+      apiClient.post(`/${budgetId}/wishlist/${id}/noticed`).then(() => undefined),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: [ROOT.wishlist, budgetId, 'attention'] })
+    },
+  })
 }
 
-export function useSettleWish(budgetId: string) {
-  // Quiet: the dialog shows the server's reason inline, beside the choice
-  // that caused it (a card-linked envelope refusing to archive, say).
-  return useWishlistMutation<SettleWish, Wish>(
+export function useCreateWishTag(budgetId: string) {
+  return useWishlistMutation<string, WishTag>(
     budgetId,
-    ({ id, ...body }) =>
-      apiClient
-        .post<Wish>(`/${budgetId}/wishlist/${id}/settle`, { client_today: today(), ...body })
-        .then((r) => r.data),
-    'Could not settle the envelope',
+    (name) => apiClient.post<WishTag>(`/${budgetId}/wishlist/tags`, { name }).then((r) => r.data),
+    'Could not add the tag',
     { quiet: true }
   )
 }
 
-export function useAffirmWish(budgetId: string) {
-  return useWishlistMutation<string, void>(
+export function useRenameWishTag(budgetId: string) {
+  return useWishlistMutation<{ id: string; name: string }, WishTag>(
     budgetId,
-    (id) =>
-      apiClient
-        .post(`/${budgetId}/wishlist/${id}/affirm`, null, { params: { today: today() } })
-        .then(() => undefined),
-    'Could not save',
-    { touchesCategory: false }
-  )
-}
-
-export function useReorderWishes(budgetId: string) {
-  return useWishlistMutation<string[], void>(
-    budgetId,
-    (item_ids) =>
-      apiClient.post(`/${budgetId}/wishlist/reorder`, { item_ids }).then(() => undefined),
-    'Could not reorder',
-    { touchesCategory: false }
-  )
-}
-
-export function useCreateProject(budgetId: string) {
-  return useWishlistMutation<ProjectCreate, WishlistProject>(
-    budgetId,
-    (body) =>
-      apiClient.post<WishlistProject>(`/${budgetId}/wishlist/projects`, body).then((r) => r.data),
-    'Could not add the project',
+    ({ id, name }) =>
+      apiClient.patch<WishTag>(`/${budgetId}/wishlist/tags/${id}`, { name }).then((r) => r.data),
+    'Could not rename the tag',
     { quiet: true }
   )
 }
 
-export function useUpdateProject(budgetId: string) {
-  return useWishlistMutation<{ id: string } & ProjectUpdate, WishlistProject>(
+/** Move a tag's items onto `into`, then delete it. Returns the survivor. */
+export function useMergeWishTag(budgetId: string) {
+  return useWishlistMutation<{ id: string; into: string }, WishTag>(
     budgetId,
-    ({ id, ...body }) =>
+    ({ id, into }) =>
       apiClient
-        .patch<WishlistProject>(`/${budgetId}/wishlist/projects/${id}`, body)
+        .post<WishTag>(`/${budgetId}/wishlist/tags/${id}/merge`, { into })
         .then((r) => r.data),
-    'Could not save the project'
+    'Could not merge the tags'
   )
 }
 
-export function useDeleteProject(budgetId: string) {
+/** Delete a tag. It only comes off its items; the items stay. */
+export function useDeleteWishTag(budgetId: string) {
   return useWishlistMutation<string, void>(
     budgetId,
-    (id) => apiClient.delete(`/${budgetId}/wishlist/projects/${id}`).then(() => undefined),
-    'Could not delete the project'
+    (id) => apiClient.delete(`/${budgetId}/wishlist/tags/${id}`).then(() => undefined),
+    'Could not delete the tag'
   )
 }
 
@@ -448,8 +455,7 @@ export function useSetWishlistSettings(budgetId: string) {
     budgetId,
     (body) =>
       apiClient.put<WishlistSettings>(`/${budgetId}/wishlist/settings`, body).then((r) => r.data),
-    'Could not save settings',
-    { touchesCategory: false }
+    'Could not save settings'
   )
 }
 

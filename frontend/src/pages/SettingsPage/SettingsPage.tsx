@@ -25,11 +25,7 @@ import {
   useUpdateAccount,
   useDeleteAccount,
 } from '../../api/accounts'
-import {
-  fetchWishlistRetirePreview,
-  useGuideOverview,
-  useSetGuidePreferences,
-} from '../../api/guide'
+import { useGuideOverview, useSetGuidePreferences } from '../../api/guide'
 import { useLiabilities } from '../../api/liabilities'
 import { confirmAccountDeletion } from '../../utils/confirmAccountDeletion'
 import {
@@ -57,7 +53,6 @@ import { ImportReviewButton } from '../../components/imports/ImportReviewDialog/
 import { formatMoneyWithOptions } from '../../utils/money'
 import { formatDateWithOptions, formatMonth, formatTimeWithOptions } from '../../utils/dates'
 import { useFormatters } from '../../hooks/useFormatters'
-import { wishlistToggleOutcome } from './wishlistToggle'
 import { historyModeToggleOutcome } from '../../utils/historyModeToggle'
 import { useUIStore } from '../../stores/uiStore'
 import { useShallow } from 'zustand/react/shallow'
@@ -225,20 +220,6 @@ export function SettingsPage() {
     personalization: true,
     checkup: true,
     wishlist: true,
-  }
-
-  // The decision lives in `wishlistToggle.ts` so it can be tested without
-  // mounting this page; what is left here is the wiring it needs.
-  async function handleWishlistToggle(next: boolean) {
-    if (!budgetId) return
-    const outcome = await wishlistToggleOutcome(next, {
-      fetchPreview: () => fetchWishlistRetirePreview(budgetId),
-      confirm: confirmAsync,
-      formatMoney,
-      onPreviewFailed: () =>
-        toast.error('Could not check what turning the wishlist off would move'),
-    })
-    if (outcome) setGuidePrefs.mutate(outcome)
   }
 
   // The list itself lives in settingsSections.ts, because the command palette
@@ -589,10 +570,10 @@ export function SettingsPage() {
 
                 <SettingsToggle
                   label="Wishlist"
-                  desc="Keep a wishlist — a Wishlist group in your budget and its own Wishlist page. Turning it off archives those envelopes and returns anything saved in them to Ready to Assign; it asks first, and says how much."
+                  desc="Keep a wishlist: somewhere to write down what you want and wait before you buy it. Turning it off hides the Wishlist page; nothing on it, and nothing in your budget, is touched."
                   checked={guidePrefs.wishlist}
                   disabled={setGuidePrefs.isPending}
-                  onChange={(on) => void handleWishlistToggle(on)}
+                  onChange={(on) => setGuidePrefs.mutate({ wishlist: on })}
                 />
               </>
             ),

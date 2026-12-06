@@ -178,20 +178,14 @@ export function TagsPanel({ budgetId }: TagsPanelProps) {
                   <div className="tags-panel__preview">
                     <TagChip name={tag.name} colorSlot={tag.color_slot} />
                   </div>
-                  {tag.hand_settable ? (
-                    <ActionChip
-                      onClick={() =>
-                        tag.system_key === 'emergency_fund'
-                          ? setPickingFund(true)
-                          : setChoosing(tag)
-                      }
-                      aria-label={`${countLabel(tag.category_count)} tagged ${tag.name} — choose`}
-                    >
-                      {countLabel(tag.category_count)}
-                    </ActionChip>
-                  ) : (
-                    <span className="tags-panel__counts">{countLabel(tag.category_count)}</span>
-                  )}
+                  <ActionChip
+                    onClick={() =>
+                      tag.system_key === 'emergency_fund' ? setPickingFund(true) : setChoosing(tag)
+                    }
+                    aria-label={`${countLabel(tag.category_count)} tagged ${tag.name} — choose`}
+                  >
+                    {countLabel(tag.category_count)}
+                  </ActionChip>
                   <div className="tags-panel__actions">
                     <Button size="sm" onClick={() => startEdit(tag)}>
                       Edit

@@ -9,7 +9,7 @@ vi.mock('../../api/reportFavorites', () => ({
 }))
 vi.mock('./ReportFilters/ReportFiltersBar', () => ({ ReportFiltersBar: () => null }))
 vi.mock('./DrillDownPanel/DrillDownPanel', () => ({ DrillDownPanel: () => null }))
-vi.mock('./charts/WishlistDisciplineReport', () => ({ WishlistDisciplineReport: () => null }))
+vi.mock('./charts/WishlistReport', () => ({ WishlistReport: () => null }))
 vi.mock('./charts/NetWorthChart', () => ({ NetWorthReport: () => null }))
 vi.mock('./charts/DayOfWeekChart', () => ({ DayPatternsReport: () => null }))
 

@@ -131,9 +131,9 @@ export const REPORT_CATALOG: Record<ReportTab, ReportCatalogEntry> = {
   },
   wishlist: {
     scope: 'wishlist',
-    summary: 'What the cooling-off period did to what you wanted.',
+    summary: 'What the cool-off did to what you wanted.',
     counts:
-      'Every wish, open or closed, all time — how many decisions came after the wait, what you let go and bought (after the wait or before it), and what is still open or ready to decide.',
+      'Items bought or let go in the last twelve months, or all time — how many were bought after the cool-off, how long buying took, and what was let go and so not spent.',
     leavesOut: 'Purchases that never went on the wishlist.',
   },
   'burn-rate': {

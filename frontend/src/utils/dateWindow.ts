@@ -23,7 +23,7 @@ export function addDaysISO(s: string, days: number): string {
 
 /** Difference in calendar days (b - a). Counted in UTC, so a daylight-saving
  *  change between the two cannot make a day 23 hours long and round wrong.
- *  The one copy: schedule reminders and the wishlist's cooling-off read it. */
+ *  The one copy: schedule reminders and payment due dates read it. */
 export function daysBetween(a: string, b: string): number {
   const [ay, am, ad] = parts(a)
   const [by, bm, bd] = parts(b)

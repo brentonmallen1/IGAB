@@ -19,9 +19,10 @@ export interface Change {
   id: string
   /** The log's one total order, newest highest. */
   seq: number
-  /** `budget` appears only as the subject of a `reorder` of its groups;
-   *  `wishlist` is the same pseudo-subject for a reorder of wishes or
-   *  wish projects. */
+  /** `budget` appears only as the subject of a `reorder` of its groups.
+   *  `wishlist_project` and `wishlist` (a reorder of wishes or projects) are
+   *  only ever on rows written before the wishlist's rebuild: nothing writes
+   *  them now, but the log keeps them, so they stay nameable. */
   entity_type:
     | 'transaction'
     | 'payee'
@@ -30,6 +31,8 @@ export interface Change {
     | 'assignment'
     | 'budget'
     | 'wishlist_item'
+    | 'wishlist_tag'
+    | 'wishlist_item_tags'
     | 'wishlist_project'
     | 'wishlist'
     | 'category_target'
@@ -320,7 +323,7 @@ export function invalidateAfterUndo(
     qc.invalidateQueries({ queryKey: [ROOT.pendingReviewCountAccount, accountId] })
   }
 
-  // Wishlist: wishes, projects, and their reorders all live under one key.
+  // Wishlist: items, their tags and the list's figures all live under one key.
   qc.invalidateQueries({ queryKey: [ROOT.wishlist, budgetId] })
   // A wish's price history: undoing a price entered by hand.
   qc.invalidateQueries({ queryKey: [ROOT.wishReadings, budgetId] })
