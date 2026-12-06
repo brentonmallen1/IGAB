@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useSetWishlistSettings, useWishlist } from '../../api/wishlist'
 import { Field, Input } from '../ui'
 import { parseCoolOffDays } from '../wishlist/wishForm'
@@ -21,13 +21,17 @@ export function WishlistCoolOffSetting({ budgetId, disabled = false }: Props) {
   const save = useSetWishlistSettings(budgetId)
   const stored = data?.settings.cooling_days
   const max = data?.limits.max_cooling_days
-  const [text, setText] = useState('')
+  const [text, setText] = useState(stored === undefined ? '' : String(stored))
+  const [shown, setShown] = useState(stored)
   const [error, setError] = useState<string | null>(null)
 
-  // The stored default whenever it changes underneath — a save, or an undo.
-  useEffect(() => {
-    if (stored !== undefined) setText(String(stored))
-  }, [stored])
+  // The stored default whenever it changes underneath — it loads, a save
+  // lands, or an undo puts the old one back. Adjusted while rendering, as
+  // React suggests for state that follows a prop, rather than in an effect.
+  if (stored !== shown) {
+    setShown(stored)
+    setText(stored === undefined ? '' : String(stored))
+  }
 
   if (stored === undefined || max === undefined) return null
 
