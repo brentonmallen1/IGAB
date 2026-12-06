@@ -1,7 +1,7 @@
 from datetime import UTC, datetime, timedelta
 
 import bcrypt
-from jose import JWTError, jwt
+import jwt
 
 from igab.config import settings
 from igab.db.models import User
@@ -43,7 +43,7 @@ def create_refresh_token(user_id: str) -> str:
 def decode_token(token: str) -> dict:
     try:
         return jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.JWT_ALGORITHM])
-    except JWTError as e:
+    except jwt.PyJWTError as e:
         raise AuthenticationError("Invalid or expired token") from e
 
 
