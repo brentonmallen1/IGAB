@@ -7,6 +7,7 @@ import {
 } from '../../../api/categories'
 import { useDeleteCategoryFlow } from '../DeleteCategoryModal/useDeleteCategoryFlow'
 import type { Category } from '../../../types'
+import { Button, IconButton, Input } from '../../ui'
 import './CategoryMobileActions.css'
 import { useAppStore } from '../../../stores/appStore'
 
@@ -55,8 +56,8 @@ export function CategoryMobileActions({ budgetId, category, onDone, onMoveUp, on
     return (
       <div className="cat-mobile-actions cat-mobile-actions--renaming">
         <div className="cat-mobile-actions__fields">
-          <input
-            className="cat-mobile-actions__input"
+          <Input
+            aria-label="Name"
             value={renameValue}
             onChange={(e) => setRenameValue(e.target.value)}
             onKeyDown={(e) => {
@@ -66,8 +67,8 @@ export function CategoryMobileActions({ budgetId, category, onDone, onMoveUp, on
             placeholder="Name"
             autoFocus
           />
-          <input
-            className="cat-mobile-actions__input"
+          <Input
+            aria-label="Subtitle"
             value={subtitleValue}
             onChange={(e) => setSubtitleValue(e.target.value)}
             onKeyDown={(e) => {
@@ -77,16 +78,20 @@ export function CategoryMobileActions({ budgetId, category, onDone, onMoveUp, on
             placeholder="Subtitle (optional)"
           />
         </div>
-        <button className="cat-mobile-actions__btn" onClick={commitRename} aria-label="Save name">
-          <Check size={16} />
-        </button>
-        <button
-          className="cat-mobile-actions__btn"
+        <IconButton
+          variant="primary"
+          onClick={commitRename}
+          label="Save name"
+          noTooltip
+          icon={<Check />}
+        />
+        <IconButton
+          variant="secondary"
           onClick={() => setIsRenaming(false)}
-          aria-label="Cancel rename"
-        >
-          <X size={16} />
-        </button>
+          label="Cancel rename"
+          noTooltip
+          icon={<X />}
+        />
       </div>
     )
   }
@@ -95,28 +100,28 @@ export function CategoryMobileActions({ budgetId, category, onDone, onMoveUp, on
     <div className="cat-mobile-actions">
       {(onMoveUp || onMoveDown) && (
         <>
-          <button
-            className="cat-mobile-actions__btn cat-mobile-actions__btn--icon"
+          <IconButton
+            variant="secondary"
             onClick={onMoveUp}
             disabled={!onMoveUp}
-            aria-label={`Move ${category.name} up`}
-          >
-            <ArrowUp size={14} />
-          </button>
-          <button
-            className="cat-mobile-actions__btn cat-mobile-actions__btn--icon"
+            label={`Move ${category.name} up`}
+            noTooltip
+            icon={<ArrowUp />}
+          />
+          <IconButton
+            variant="secondary"
             onClick={onMoveDown}
             disabled={!onMoveDown}
-            aria-label={`Move ${category.name} down`}
-          >
-            <ArrowDown size={14} />
-          </button>
+            label={`Move ${category.name} down`}
+            noTooltip
+            icon={<ArrowDown />}
+          />
         </>
       )}
       {/* Kept by the app (Interest & fees): the server refuses all three, so
           none is offered. */}
       {!category.is_protected && (
-        <button
+        <Button
           className="cat-mobile-actions__btn"
           onClick={() => {
             setRenameValue(category.name)
@@ -124,15 +129,15 @@ export function CategoryMobileActions({ budgetId, category, onDone, onMoveUp, on
             setIsRenaming(true)
           }}
         >
-          <Pencil size={14} />
+          <Pencil aria-hidden />
           Rename
-        </button>
+        </Button>
       )}
       {/* Archive, not a flag flip: the endpoint refuses while the envelope
           still holds money, and says which one and what to do about it. */}
       {!category.is_protected && (
         <>
-          <button
+          <Button
             className="cat-mobile-actions__btn"
             onClick={() =>
               (category.is_archived ? unarchiveCategories : archiveCategories).mutate({
@@ -141,16 +146,13 @@ export function CategoryMobileActions({ budgetId, category, onDone, onMoveUp, on
               })
             }
           >
-            {category.is_archived ? <ArchiveRestore size={14} /> : <Archive size={14} />}
+            {category.is_archived ? <ArchiveRestore aria-hidden /> : <Archive aria-hidden />}
             {category.is_archived ? 'Restore' : 'Archive'}
-          </button>
-          <button
-            className="cat-mobile-actions__btn cat-mobile-actions__btn--danger"
-            onClick={handleDelete}
-          >
-            <Trash2 size={14} />
+          </Button>
+          <Button variant="danger" className="cat-mobile-actions__btn" onClick={handleDelete}>
+            <Trash2 aria-hidden />
             Delete
-          </button>
+          </Button>
         </>
       )}
       {deleteModal}

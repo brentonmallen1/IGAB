@@ -27,18 +27,9 @@
   min-width: 0;
 }
 
+/* Overhangs the note's padding, so the note keeps its height. */
 .late-arrivals__dismiss {
-  flex-shrink: 0;
-  display: inline-flex;
-  padding: 0;
-  border: none;
-  background: none;
-  color: var(--text-secondary);
-  cursor: pointer;
-}
-
-.late-arrivals__dismiss:hover {
-  color: var(--text-primary);
+  margin: calc(var(--spacing-xs) * -1) calc(var(--spacing-xs) * -1) calc(var(--spacing-xs) * -1) 0;
 }
 
 .late-arrivals__details > summary {

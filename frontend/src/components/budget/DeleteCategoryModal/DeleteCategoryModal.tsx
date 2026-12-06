@@ -170,9 +170,9 @@ export function DeleteCategoryModal({ budgetId, target, month, onClose, onDelete
         {isError && (
           <div className="delete-category-modal__error" role="alert">
             <p>Couldn&rsquo;t check what this delete affects — nothing was deleted.</p>
-            <button type="button" onClick={() => refetch()}>
+            <Button size="sm" onClick={() => refetch()}>
               Try again
-            </button>
+            </Button>
           </div>
         )}
 

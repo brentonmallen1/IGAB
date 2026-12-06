@@ -4,6 +4,7 @@ import type { Category, SavingsMode } from '../../../types'
 import { systemTagName } from '../../settings/TagsPanel/systemTagHelp'
 import { DEFAULT_MARKER, SAVINGS_MODE_OPTIONS } from '../../../utils/savingsModes'
 import { GuideTabLink } from '../../guide/GuideTabLink'
+import { Button, RadioGroup } from '../../ui'
 import './SavingsModeField.css'
 
 interface Props {
@@ -30,7 +31,6 @@ export function SavingsModeField({ category, budgetId, tagKeys }: Props) {
 
   const role = category.savings_role
   const explicit = category.savings_mode !== null
-  const name = `savings-mode-${category.id}`
   const sinkingFundToo = tagKeys.includes('long_term_expense')
 
   function choose(mode: SavingsMode | null) {
@@ -39,45 +39,41 @@ export function SavingsModeField({ category, budgetId, tagKeys }: Props) {
   }
 
   return (
-    <fieldset className="savings-mode" disabled={update.isPending}>
-      <legend className="savings-mode__legend">Counts as saved:</legend>
-      {SAVINGS_MODE_OPTIONS.map((choice) => {
-        const id = `${name}-${choice.mode}`
-        return (
-          <div key={choice.mode} className="savings-mode__option">
-            <label className="savings-mode__choice" htmlFor={id}>
-              <input
-                type="radio"
-                id={id}
-                name={name}
-                value={choice.mode}
-                checked={role === choice.mode}
-                onChange={() => choose(choice.mode)}
-                aria-describedby={`${id}-consequence`}
-              />
-              <span>
-                {choice.label}
-                {!explicit && role === choice.mode && (
-                  <>
-                    {' '}
-                    <span className="savings-mode__default">{DEFAULT_MARKER}</span>
-                  </>
-                )}
-              </span>
-            </label>
-            <p id={`${id}-consequence`} className="savings-mode__consequence">
-              {choice.consequence}
-            </p>
-          </div>
-        )
-      })}
+    <div className="savings-mode">
+      <RadioGroup
+        label="Counts as saved:"
+        value={role}
+        onValueChange={choose}
+        options={SAVINGS_MODE_OPTIONS.map((choice) => ({
+          value: choice.mode,
+          label: (
+            <>
+              {choice.label}
+              {!explicit && role === choice.mode && (
+                <>
+                  {' '}
+                  <span className="savings-mode__default">{DEFAULT_MARKER}</span>
+                </>
+              )}
+            </>
+          ),
+          hint: choice.consequence,
+          disabled: update.isPending,
+        }))}
+      />
       <GuideTabLink tab="aside" anchor="savings-modes">
         How this counts
       </GuideTabLink>
       {explicit && (
-        <button type="button" className="savings-mode__reset" onClick={() => choose(null)}>
+        <Button
+          variant="link"
+          size="sm"
+          className="savings-mode__reset"
+          onClick={() => choose(null)}
+          disabled={update.isPending}
+        >
           Use default
-        </button>
+        </Button>
       )}
       {sinkingFundToo && (
         <p className="savings-mode__conflict">
@@ -92,6 +88,6 @@ export function SavingsModeField({ category, budgetId, tagKeys }: Props) {
           {apiErrorMessage(update.error, 'Could not save how this category counts')}
         </p>
       )}
-    </fieldset>
+    </div>
   )
 }

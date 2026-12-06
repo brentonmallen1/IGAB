@@ -63,7 +63,14 @@ export function EnvelopeListDialog({
           <div className="envelope-list__row" key={row.key}>
             <dt>
               {row.onOpen ? (
-                <button type="button" className="envelope-list__open" onClick={row.onOpen}>
+                // The envelope's name, opening its transactions: the row's
+                // content, and it wraps like a name.
+                <button
+                  type="button"
+                  className="envelope-list__open"
+                  data-raw-control="row"
+                  onClick={row.onOpen}
+                >
                   {row.name}
                 </button>
               ) : (

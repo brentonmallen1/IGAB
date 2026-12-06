@@ -27,6 +27,7 @@ import type { DragReorder } from '../../../hooks/useDragReorder'
 import { useCategoryDrag } from '../CategoryDrag/CategoryDragContext'
 import { DragHandle } from '../../common/DragHandle/DragHandle'
 import type { Category, CategoryBalance } from '../../../types'
+import { Checkbox } from '../../ui'
 import '../budgetGrid.css'
 import './CategoryRow.css'
 import { keepsSelection } from '../../../utils/keepsSelection'
@@ -197,14 +198,6 @@ export const CategoryRow = memo(function CategoryRow({
     if (e.key === 'Escape') setIsRenaming(false)
   }
 
-  function handleCheckboxChange(e: React.ChangeEvent<HTMLInputElement>) {
-    toggleCategorySelection(
-      category.id,
-      e.nativeEvent instanceof MouseEvent ? (e.nativeEvent as MouseEvent).shiftKey : false,
-      orderedIds
-    )
-  }
-
   function handleRowClick(e: React.MouseEvent) {
     const target = e.target as Element
     if (target.closest('input, button')) return
@@ -322,11 +315,14 @@ export const CategoryRow = memo(function CategoryRow({
         <div
           className={`category-row__checkbox budget-grid__rail ${anySelected ? 'category-row__checkbox--visible' : ''}`}
         >
-          <input
-            type="checkbox"
+          {/* The click, not onCheckedChange: a shift-click selects the run
+              from the last row picked, and only the click carries the key. */}
+          <Checkbox
             checked={isSelected}
-            onChange={handleCheckboxChange}
-            onClick={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation()
+              toggleCategorySelection(category.id, e.shiftKey, orderedIds)
+            }}
             aria-label={`Select ${category.name}`}
           />
         </div>
@@ -344,6 +340,7 @@ export const CategoryRow = memo(function CategoryRow({
               <input
                 ref={renameRef}
                 className="category-row__name-input"
+                data-raw-control="in-place"
                 value={renameValue}
                 onChange={(e) => setRenameValue(e.target.value)}
                 onKeyDown={handleRenameKey}
@@ -351,6 +348,7 @@ export const CategoryRow = memo(function CategoryRow({
               />
               <input
                 className="category-row__name-input category-row__subtitle-input"
+                data-raw-control="in-place"
                 value={subtitleValue}
                 onChange={(e) => setSubtitleValue(e.target.value)}
                 onKeyDown={handleRenameKey}
@@ -376,8 +374,11 @@ export const CategoryRow = memo(function CategoryRow({
                 </span>
               )}
               {isTargetExpired ? (
+                // The target marks and the hover tools below are glyph-sized
+                // marks: a control-sized button would make every row taller.
                 <button
                   className="category-row__target-expired"
+                  data-raw-control="mark"
                   title="Target date has passed — click to update"
                   aria-label={`${category.name} target expired — click to update`}
                   onClick={(e) => {
@@ -391,6 +392,7 @@ export const CategoryRow = memo(function CategoryRow({
                 budgetRowMode !== 'expanded' ? (
                   <button
                     className={`category-row__target-led category-row__target-led--${targetStatus}`}
+                    data-raw-control="mark"
                     title={targetTooltip}
                     aria-label={`${category.name}: ${targetTooltip}`}
                     onClick={(e) => {
@@ -415,6 +417,7 @@ export const CategoryRow = memo(function CategoryRow({
               >
                 <button
                   className="category-row__action-btn"
+                  data-raw-control="mark"
                   onClick={() => setShowAddTxn(true)}
                   title="Add transaction"
                   aria-label={`Add transaction to ${category.name}`}
@@ -424,6 +427,7 @@ export const CategoryRow = memo(function CategoryRow({
                 {!category.is_protected && (
                   <button
                     className="category-row__action-btn"
+                    data-raw-control="mark"
                     onClick={startRename}
                     title="Rename"
                     aria-label={`Rename ${category.name}`}
@@ -451,6 +455,7 @@ export const CategoryRow = memo(function CategoryRow({
           ) : (
             <button
               className="category-row__editable tabular"
+              data-raw-control="in-place"
               onClick={handleStartEdit}
               title="Click to edit"
             >
@@ -464,8 +469,10 @@ export const CategoryRow = memo(function CategoryRow({
         </div>
 
         <div className="category-row__activity budget-grid__activity tabular">
+          {/* The figure is the way into the transactions that make it. */}
           <button
             className="category-row__activity-btn"
+            data-raw-control="row"
             onClick={(e) => {
               e.stopPropagation()
               openModal('category-activity', category.id)

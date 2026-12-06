@@ -45,12 +45,12 @@ describe('TagsSection', () => {
         budgetId="b1"
       />
     )
-    expect(screen.getByRole('group', { name: 'Counts as saved:' })).toBeInTheDocument()
+    expect(screen.getByRole('radiogroup', { name: 'Counts as saved:' })).toBeInTheDocument()
     expect(screen.getByText(/it counts as savings, not as a sinking fund/)).toBeInTheDocument()
   })
 
   it('does not ask on a category that is not a savings category', () => {
     render(<TagsSection category={makeCategory({ tags: [LONG_TERM] })} budgetId="b1" />)
-    expect(screen.queryByRole('group', { name: /Counts as saved/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('radiogroup', { name: /Counts as saved/ })).not.toBeInTheDocument()
   })
 })

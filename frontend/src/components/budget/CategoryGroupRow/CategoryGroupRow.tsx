@@ -17,6 +17,7 @@ import { moveItem } from '../../../utils/listOrder'
 import { sumBalances } from '../budgetTotals'
 import { availableTone, figureClass } from '../../../utils/figureTone'
 import type { Category, CategoryBalance, CategoryGroup } from '../../../types'
+import { ActionChip, Button, Checkbox, Input } from '../../ui'
 import '../budgetGrid.css'
 import './CategoryGroupRow.css'
 import { keepsSelection } from '../../../utils/keepsSelection'
@@ -245,8 +246,11 @@ export function CategoryGroupRow({
             onMoveDown={() => reorder.moveBy(index, 1)}
           />
         )}
+        {/* The heading's fold and its hover tools below are 20px marks: a
+            control-sized button would make every group heading taller. */}
         <button
           className="category-group-row__toggle budget-grid__rail"
+          data-raw-control="mark"
           onClick={() => toggleGroup(group.id)}
           aria-expanded={isExpanded}
           aria-label={isExpanded ? 'Collapse group' : 'Expand group'}
@@ -257,13 +261,9 @@ export function CategoryGroupRow({
         <div
           className={`category-group-row__checkbox budget-grid__gutter ${anySelected ? 'category-group-row__checkbox--visible' : ''}`}
         >
-          <input
-            type="checkbox"
-            checked={allGroupSelected}
-            ref={(el) => {
-              if (el) el.indeterminate = someGroupSelected && !allGroupSelected
-            }}
-            onChange={() => selectGroupCategories(categoryIds)}
+          <Checkbox
+            checked={allGroupSelected ? true : someGroupSelected ? 'indeterminate' : false}
+            onCheckedChange={() => selectGroupCategories(categoryIds)}
             onClick={(e) => e.stopPropagation()}
             aria-label={`Select all in ${group.name}`}
           />
@@ -278,6 +278,8 @@ export function CategoryGroupRow({
             <input
               ref={renameRef}
               className="category-group-row__rename-input"
+              data-raw-control="in-place"
+              aria-label={`Rename group ${group.name}`}
               value={renameValue}
               onChange={(e) => setRenameValue(e.target.value)}
               onBlur={commitRename}
@@ -303,8 +305,7 @@ export function CategoryGroupRow({
               and the same chip on every such header was noise; "See archived"
               in the table header still reaches its archived envelopes. */}
           {group.archived_category_count > 0 && categories.length === 0 && (
-            <button
-              type="button"
+            <ActionChip
               className="category-group-row__archived"
               onClick={onShowArchived}
               disabled={!onShowArchived}
@@ -313,9 +314,9 @@ export function CategoryGroupRow({
               } in ${group.name}`}
               title="This group is not empty — its envelopes are archived, so the grid does not draw them"
             >
-              <Archive size={10} aria-hidden />
+              <Archive aria-hidden />
               {group.archived_category_count} archived
-            </button>
+            </ActionChip>
           )}
 
           {!isRenaming && (
@@ -323,6 +324,7 @@ export function CategoryGroupRow({
               {canRenameOrDelete && (
                 <button
                   className="category-group-row__action-btn"
+                  data-raw-control="mark"
                   onClick={startRename}
                   aria-label={`Rename group ${group.name}`}
                   title="Rename"
@@ -333,6 +335,7 @@ export function CategoryGroupRow({
               {canEditGroup && (
                 <button
                   className="category-group-row__action-btn"
+                  data-raw-control="mark"
                   onClick={handleArchive}
                   aria-label={`Archive group ${group.name}`}
                   title="Archive group"
@@ -343,6 +346,7 @@ export function CategoryGroupRow({
               {canRenameOrDelete && (
                 <button
                   className="category-group-row__action-btn category-group-row__action-btn--danger"
+                  data-raw-control="mark"
                   onClick={handleDelete}
                   aria-label={`Delete group ${group.name}`}
                   title="Delete group"
@@ -353,6 +357,7 @@ export function CategoryGroupRow({
               {!readOnlyGroup && (
                 <button
                   className="category-group-row__action-btn"
+                  data-raw-control="mark"
                   onClick={startAddCategory}
                   aria-label={`Add category to ${group.name}`}
                   title="Add category"
@@ -402,9 +407,11 @@ export function CategoryGroupRow({
           {isAddingCategory && (
             <div className="category-group-row__add-cat-row budget-grid">
               <div className="budget-grid__rail" />
-              <input
+              <Input
                 ref={addCatRef}
-                className="category-group-row__add-cat-input budget-grid__name--wide"
+                size="sm"
+                className="budget-grid__name--wide"
+                aria-label={`New category in ${group.name}`}
                 value={newCatName}
                 onChange={(e) => setNewCatName(e.target.value)}
                 onBlur={commitAddCategory}
@@ -414,9 +421,11 @@ export function CategoryGroupRow({
             </div>
           )}
           {!isAddingCategory && !readOnlyGroup && (
-            <button className="category-group-row__add-cat-btn" onClick={startAddCategory}>
-              <Plus size={11} /> Add Category
-            </button>
+            <div className="category-group-row__add-cat">
+              <Button variant="ghost" size="sm" onClick={startAddCategory}>
+                <Plus aria-hidden /> Add Category
+              </Button>
+            </div>
           )}
         </div>
       )}

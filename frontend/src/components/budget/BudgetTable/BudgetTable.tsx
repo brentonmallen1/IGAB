@@ -36,6 +36,7 @@ import { ArchivedCategoriesModal } from '../ArchivedCategoriesModal/ArchivedCate
 import { useDeleteCategoryFlow } from '../DeleteCategoryModal/useDeleteCategoryFlow'
 import type { Category, CategoryGroup } from '../../../types'
 import { balancesByCategory } from '../../../utils/categoryBalances'
+import { Button, IconButton, Input } from '../../ui'
 import '../budgetGrid.css'
 import './BudgetTable.css'
 
@@ -279,8 +280,11 @@ export function BudgetTable() {
             over the hover-checkbox column, because an empty <span> held
             column 1 and auto-flow did the rest. It says which column it is
             in now; the checkbox column is simply left empty. */}
+        {/* A 20px mark in the 20px chevron column, above every group's own
+            fold mark: a control-sized button would break the column. */}
         <button
           className="budget-table__master-toggle budget-grid__rail"
+          data-raw-control="mark"
           onClick={() => (allCollapsed ? expandAll(allGroupIds) : collapseAll(allGroupIds))}
           disabled={allGroupIds.length === 0}
           aria-label={allCollapsed ? 'Expand all groups' : 'Collapse all groups'}
@@ -296,37 +300,33 @@ export function BudgetTable() {
                 autoFocus
                 onEscape={() => setSearchOpen(false)}
               />
-              <button
-                type="button"
-                className="budget-table__search-done"
-                onClick={() => setSearchOpen(false)}
-              >
+              <Button variant="ghost" onClick={() => setSearchOpen(false)}>
                 Done
-              </button>
+              </Button>
             </>
           ) : (
             <>
               Category
               {isMobile && (
-                <button
-                  type="button"
-                  className={`budget-table__search-btn ${categorySearch ? 'active' : ''}`}
+                // With a query on and the field shut, the tinted box says so.
+                <IconButton
+                  variant={categorySearch ? 'secondary' : 'ghost'}
                   onClick={() => setSearchOpen(true)}
-                  aria-label={
-                    categorySearch ? 'Find a category, a search is on' : 'Find a category'
-                  }
-                >
-                  <Search size={16} aria-hidden="true" />
-                </button>
+                  label={categorySearch ? 'Find a category, a search is on' : 'Find a category'}
+                  noTooltip
+                  icon={<Search aria-hidden="true" />}
+                />
               )}
               <div className="budget-table__header-actions">
                 {/* Add Group creates a group in the budget's own arrangement. With
                     a view active that is not what the user is looking at, so it is
                     hidden rather than quietly editing the thing behind the view. */}
                 {activeView ? null : isAddingGroup ? (
-                  <input
+                  <Input
                     ref={addGroupRef}
+                    size="sm"
                     className="budget-table__add-group-input"
+                    aria-label="New group name"
                     value={newGroupName}
                     onChange={(e) => setNewGroupName(e.target.value)}
                     onBlur={commitAddGroup}
@@ -334,24 +334,21 @@ export function BudgetTable() {
                     placeholder="Group name…"
                   />
                 ) : (
-                  <button
-                    className="budget-table__header-btn"
-                    onClick={startAddGroup}
-                    title="Add group"
-                  >
-                    <Plus size={11} /> Add Group
-                  </button>
+                  <Button variant="ghost" size="sm" onClick={startAddGroup} title="Add group">
+                    <Plus aria-hidden /> Add Group
+                  </Button>
                 )}
                 {/* Archived envelopes are not in the grid at all — greyed,
                     unusable rows mixed into the live budget were the worst of
                     both states. They get their own room instead. */}
-                <button
-                  className="budget-table__header-btn"
+                <Button
+                  variant="ghost"
+                  size="sm"
                   onClick={() => setArchivedOpen(true)}
                   title="Archived envelopes: their history, and anything left in them"
                 >
-                  <Archive size={11} /> See archived
-                </button>
+                  <Archive aria-hidden /> See archived
+                </Button>
               </div>
             </>
           )}

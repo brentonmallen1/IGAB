@@ -2,6 +2,7 @@ import { useTargetSuggestions } from '../../api/targets'
 import { useFormatters } from '../../hooks/useFormatters'
 import { useAppStore } from '../../stores/appStore'
 import { chipInputValue, suggestionChips, type SuggestionField } from './targetSuggestions'
+import { Button } from '../ui'
 import './TargetSuggestionChips.css'
 
 interface Props {
@@ -27,15 +28,14 @@ export function TargetSuggestionChips({ categoryId, targetType, onPick }: Props)
       <ul className="target-suggest__chips">
         {chips.map((chip) => (
           <li key={chip.key}>
-            <button
-              type="button"
-              className="target-suggest__chip"
+            <Button
+              size="sm"
               title={chip.title}
               aria-label={`${chip.label}: ${chip.title}`}
               onClick={() => onPick(chip.field, chipInputValue(chip))}
             >
-              {chip.label}
-            </button>
+              <span className="tabular">{chip.label}</span>
+            </Button>
           </li>
         ))}
       </ul>

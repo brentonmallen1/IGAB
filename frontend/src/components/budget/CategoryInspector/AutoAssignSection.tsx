@@ -4,6 +4,7 @@ import { useAppStore } from '../../../stores/appStore'
 import { useFormatters } from '../../../hooks/useFormatters'
 import { useBudgetMonth } from '../../../api/budgets'
 import { useAutoAssignActions } from './useAutoAssignActions'
+import { Button } from '../../ui'
 
 interface Props {
   categoryIds: string[]
@@ -30,25 +31,29 @@ export function AutoAssignSection({ categoryIds, budgetId }: Props) {
       </div>
       <div className="inspector-autoassign">
         {actions.map((row) => (
-          <button
+          <Button
             key={row.label}
+            variant="ghost"
+            size="sm"
             className="inspector-autoassign__btn"
             onClick={() => handleAction(row)}
             disabled={isPending}
           >
-            <span className="inspector-autoassign__label">{row.label}</span>
-            <span className="inspector-autoassign__value tabular">{formatMoney(row.value)}</span>
-          </button>
+            <span>{row.label}</span>
+            <span className="tabular">{formatMoney(row.value)}</span>
+          </Button>
         ))}
         <div className="inspector-autoassign__divider" />
-        <button
+        <Button
+          variant="ghost"
+          size="sm"
           className="inspector-autoassign__btn"
           onClick={() => handleAction({ action: 'reset' })}
           disabled={isPending}
         >
-          <span className="inspector-autoassign__label">Reset Assigned Amount</span>
-          <span className="inspector-autoassign__value tabular">{formatMoney(0)}</span>
-        </button>
+          <span>Reset Assigned Amount</span>
+          <span className="tabular">{formatMoney(0)}</span>
+        </Button>
       </div>
       {dialog}
     </div>

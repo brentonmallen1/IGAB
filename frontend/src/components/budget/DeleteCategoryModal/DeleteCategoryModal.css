@@ -122,20 +122,6 @@
   font-size: var(--font-size-sm);
 }
 
-.delete-category-modal__error button {
-  background: none;
-  border: 1px solid var(--color-negative);
-  border-radius: 4px;
-  color: var(--color-negative);
-  padding: 2px 8px;
-  cursor: pointer;
-  font-size: var(--font-size-xs);
-}
-
-.delete-category-modal__error button:hover {
-  background: color-mix(in srgb, var(--color-negative) 12%, transparent);
-}
-
 /* What else still points at the category. Listed, not severed silently. */
 .delete-category-modal__refs {
   padding: var(--spacing-sm);

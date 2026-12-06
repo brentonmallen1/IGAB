@@ -90,9 +90,11 @@ describe('the phone column header search', () => {
     expect(field()).toBeNull()
     expect(useUIStore.getState().categorySearch).toBe('rent')
     expect(bar.searchOpen).toBe(false)
-    // Shut with a query on, the magnifier says so.
-    expect(screen.getByRole('button', { name: 'Find a category, a search is on' })).toHaveClass(
-      'active'
+    // Shut with a query on, the magnifier says so: the tinted box, not the
+    // bare icon it rests as.
+    expect(screen.getByRole('button', { name: 'Find a category, a search is on' })).toHaveAttribute(
+      'data-variant',
+      'secondary'
     )
   })
 

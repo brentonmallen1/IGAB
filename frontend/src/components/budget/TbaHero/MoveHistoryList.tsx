@@ -5,6 +5,7 @@ import { useFormatters } from '../../../hooks/useFormatters'
 import { useCategoryLabels } from '../../../hooks/useCategoryLabels'
 import { moveEndpointName } from '../../../utils/categoryLabels'
 import type { BudgetMove } from '../../../api/budgets'
+import { IconButton } from '../../ui'
 import './TbaHero.css'
 
 interface Props {
@@ -47,16 +48,15 @@ export function MoveHistoryList({ budgetId, moves }: Props) {
           <span className="move-history__route">
             {nameOf(m.from_category_id)} → {nameOf(m.to_category_id)}
           </span>
-          <button
-            type="button"
-            className="move-history__back"
-            onClick={() => void undo(m)}
-            disabled={undoMove.isPending}
-            aria-label={`Undo the ${formatMoney(Number(m.amount))} move to ${nameOf(m.to_category_id)}`}
-            title="Undo this move"
-          >
-            <Undo2 size={13} />
-          </button>
+          <span className="move-history__back">
+            <IconButton
+              size="sm"
+              onClick={() => void undo(m)}
+              disabled={undoMove.isPending}
+              label={`Undo the ${formatMoney(Number(m.amount))} move to ${nameOf(m.to_category_id)}`}
+              icon={<Undo2 />}
+            />
+          </span>
         </li>
       ))}
     </ul>

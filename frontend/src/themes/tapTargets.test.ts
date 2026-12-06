@@ -34,12 +34,8 @@ const CASES: Array<[file: string, selector: string, prop: string]> = [
   // Manage buttons, the filter strip's chips and the view editor's arrows.
   ['components/budget/BudgetFilterBar/BudgetToolsSheet.css', '.budget-tools__row', 'min-height'],
   ['components/budget/BudgetFilterBar/BudgetToolsSheet.css', '.budget-tools__link', 'min-height'],
-  // The category search, in the phone's column header row.
-  ['components/budget/BudgetTable/BudgetTable.css', '.budget-table__search-btn', 'min-height'],
-  ['components/budget/BudgetTable/BudgetTable.css', '.budget-table__search-btn', 'min-width'],
-  ['components/budget/BudgetTable/BudgetTable.css', '.budget-table__search-done', 'min-height'],
-  ['components/budget/CategorySearch/CategorySearch.css', '.category-search', 'min-height'],
-  ['components/budget/CategorySearch/CategorySearch.css', '.category-search__clear', 'min-height'],
+  // The category search in the phone's column header row is a SearchInput
+  // behind an IconButton, closed by a Button: the floor is theirs.
 ]
 
 const isTouch = (atRules: string[]) =>

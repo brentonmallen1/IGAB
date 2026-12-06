@@ -35,6 +35,7 @@ import {
 } from '../../api/categories'
 import { moveItem } from '../../utils/listOrder'
 import { useDeleteCategoryFlow } from '../../components/budget/DeleteCategoryModal/useDeleteCategoryFlow'
+import { Button, Input } from '../../components/ui'
 import './BudgetPage.css'
 import { useDeselectOnOutsidePointer } from '../../hooks/useDeselectOnOutsidePointer'
 import { confirmAsync } from '../../stores/confirmStore'
@@ -159,17 +160,18 @@ export function BudgetPage() {
         <div className="budget-page__no-budget">
           <p>No budget yet. Create one to get started.</p>
           <form className="budget-page__create-form" onSubmit={handleCreate}>
-            <input
+            <Input
               type="text"
               className="budget-page__create-input"
+              aria-label="Budget name"
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
               placeholder="Budget name…"
               autoFocus
             />
-            <button type="submit" className="budget-page__create-btn">
+            <Button type="submit" variant="primary">
               Create Budget
-            </button>
+            </Button>
           </form>
         </div>
       </div>

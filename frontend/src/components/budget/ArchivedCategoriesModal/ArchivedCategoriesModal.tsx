@@ -9,6 +9,7 @@ import {
 } from '../../../api/categories'
 import { useFormatters } from '../../../hooks/useFormatters'
 import { parseApiDecimal } from '../../../utils/money'
+import { Button } from '../../ui'
 import './ArchivedCategoriesModal.css'
 
 interface Props {
@@ -125,8 +126,8 @@ function Row({
         )}
       </div>
       <div className="archived-modal__actions">
-        <button
-          type="button"
+        <Button
+          size="sm"
           className="archived-modal__btn"
           onClick={onRestore}
           title={
@@ -135,15 +136,11 @@ function Row({
               : undefined
           }
         >
-          <RotateCcw size={12} /> {row.group_is_archived ? 'Restore group' : 'Restore'}
-        </button>
-        <button
-          type="button"
-          className="archived-modal__btn archived-modal__btn--danger"
-          onClick={onDelete}
-        >
-          <Trash2 size={12} /> Delete
-        </button>
+          <RotateCcw aria-hidden /> {row.group_is_archived ? 'Restore group' : 'Restore'}
+        </Button>
+        <Button variant="danger" size="sm" className="archived-modal__btn" onClick={onDelete}>
+          <Trash2 aria-hidden /> Delete
+        </Button>
       </div>
     </li>
   )

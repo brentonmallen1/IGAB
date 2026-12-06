@@ -49,6 +49,7 @@ export function BalanceBreakdownRows({ totals, labels, onOpenActivity }: Props) 
         <button
           type="button"
           className="inspector-breakdown__row inspector-breakdown__row--link"
+          data-raw-control="row"
           onClick={onOpenActivity}
           aria-label={`${labels.activity}: view transactions`}
         >

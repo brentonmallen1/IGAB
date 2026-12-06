@@ -82,75 +82,15 @@
   cursor: default;
 }
 
-.budget-table__header-btn {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  font-size: var(--font-size-2xs);
-  font-weight: 500;
-  color: var(--text-muted);
-  padding: 2px 6px;
-  border-radius: var(--border-radius-sm);
-  text-transform: none;
-  letter-spacing: 0;
-  white-space: nowrap;
-  transition:
-    color 0.15s,
-    background-color 0.15s;
-}
-
-.budget-table__header-btn:hover {
-  color: var(--text-primary);
-  background-color: color-mix(in srgb, var(--text-primary) 10%, transparent);
-}
-
-.budget-table__header-btn.active {
-  color: var(--color-accent);
-}
-
+/* The new group's name, typed in place of Add Group. */
 .budget-table__add-group-input {
-  font-size: var(--font-size-xs);
-  font-weight: 600;
-  color: var(--text-primary);
-  background: var(--input-bg);
-  border: 1px solid var(--input-focus-ring);
-  border-radius: var(--border-radius-sm);
-  padding: 2px 6px;
-  outline: none;
-  box-shadow: var(--input-focus-shadow);
   width: 140px;
-  text-transform: none;
-  letter-spacing: 0;
-  font-weight: 400;
 }
 
 /* The phone's category search, in this row. Resting it is a magnifier after
-   the column label; open, the field takes the row and Done closes it. Accent
-   while a query is on and the field is shut. */
-.budget-table__search-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--text-muted);
-  border-radius: var(--border-radius-sm);
-}
-
-.budget-table__search-btn.active {
-  color: var(--color-accent);
-}
-
+   the column label; open, the field takes the row and Done closes it. */
 .budget-table__search {
   flex: 1;
-}
-
-.budget-table__search-done {
-  flex-shrink: 0;
-  padding: 0 var(--spacing-xs);
-  color: var(--color-accent);
-  font-size: var(--font-size-base);
-  font-weight: 500;
-  text-transform: none;
-  letter-spacing: 0;
 }
 
 /* Mobile: single-column cards, no horizontal scroll, no money column labels */
@@ -172,12 +112,6 @@
 
   .budget-table__header .budget-table__col--name {
     padding-block: 0;
-  }
-
-  .budget-table__search-btn,
-  .budget-table__search-done {
-    min-width: var(--tap-min);
-    min-height: var(--tap-min);
   }
 
   .budget-table__col--money {
