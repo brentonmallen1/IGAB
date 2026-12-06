@@ -15,7 +15,7 @@ it cannot is to have no second copy to disagree with.
 **Reading is the rule, and the one write is named.** Every registry tool
 reads. The exception is `add_wishlist_item` (`mcp/writes.py`), which adds to
 the wishlist through the chat's own path, moves no money, and is refused
-unless the household allows an assistant to add to the wishlist. Nothing
+unless the household switches it on (Settings › MCP). Nothing
 else here can change anything: a key's scope column still says `read`, and
 a second write would be a deliberate change rather than an omission.
 

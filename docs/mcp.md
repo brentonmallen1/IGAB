@@ -124,11 +124,11 @@ cool-off instead of being bought now — "remind me to wait on that camping
 stove". It is the app's own add, the same one the chat's **Add to the
 wishlist** card makes when you confirm it:
 
-- **Off unless you allow it.** It follows Settings → **AI** → **Assistant** →
-  *What the assistant may change* → **Add to the wishlist**. Set to *Never*,
-  or with the assistant's changes switched off, it refuses and says where to
-  turn it on. Any other setting allows it; there is no Confirm card on the
-  far side of MCP, so the request itself is the confirmation.
+- **Off unless you switch it on.** Settings → **MCP** → *What a connected
+  assistant may do* → **Add to the wishlist**. Off, it refuses and says
+  where to turn it on. It is its own switch, not the chat's: the chat can
+  ask before it adds and MCP cannot, so the request itself is the
+  confirmation.
 - **Yours.** The item belongs to the person whose key it is, and the
   Activity page shows them as having added it. It undoes like any change.
 - **The budget is never touched.** Its cool-off starts at once. It names no

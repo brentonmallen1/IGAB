@@ -22,7 +22,12 @@ import {
   type McpClientKind,
 } from './mcpConnect'
 import './ApiKeysPanel.css'
+import { SettingsToggle } from '../SettingsToggle/SettingsToggle'
+import { useServedSettings } from '../useServedSettings'
 import { Button, CheckboxField, Field, Input, Select, Textarea } from '../../ui'
+
+/** `mcp_add_wish`: whether a key may add to the wishlist (`mcp/writes.py`). */
+const MCP_ADD_WISH = 'mcp_add_wish'
 
 /**
  * Keys for connecting an assistant.
@@ -30,7 +35,7 @@ import { Button, CheckboxField, Field, Input, Select, Textarea } from '../../ui'
  * The app's own credentials do not fit: a session token lasts 30 minutes,
  * and the refresh token behind it can mint full write access to everything
  * its owner has. A key is the narrow thing — it reads, and can add to the
- * wishlist only if the household allows it (`mcp/writes.py`); scoped to
+ * wishlist only if that is switched on here (`mcp/writes.py`); scoped to
  * named budgets, revocable by itself.
  *
  * It is a plain bearer token on purpose, so it is vendor-agnostic: anything
@@ -38,6 +43,7 @@ import { Button, CheckboxField, Field, Input, Select, Textarea } from '../../ui'
  */
 export function ApiKeysPanel() {
   const { data: keys, isLoading } = useApiKeys()
+  const { isOn, toggle, busy } = useServedSettings()
   const { data: budgets } = useBudgets()
   const revoke = useRevokeApiKey()
   const { formatDateTime } = useFormatters()
@@ -51,6 +57,17 @@ export function ApiKeysPanel() {
       <ConnectSection />
 
       <div className="settings-subsection">
+        <div className="settings-subsection__title">What a connected assistant may do</div>
+        <SettingsToggle
+          label="Add to the wishlist"
+          desc="Lets an assistant with a key put something on the wishlist when you ask it to, with its cool-off starting at once. Separate from the chat's own setting: the chat asks before it adds, and an assistant out here cannot, so this is simply on or off."
+          checked={isOn(MCP_ADD_WISH)}
+          disabled={busy}
+          onChange={() => void toggle(MCP_ADD_WISH)}
+        />
+      </div>
+
+      <div className="settings-subsection">
         <div className="settings-subsection__title">Keys</div>
         <div className="settings-row">
           <div>
@@ -59,8 +76,7 @@ export function ApiKeysPanel() {
               Let an assistant answer questions about a budget — what a category has left, what a
               month came to — without a screenshot. A key reads only the budgets you name, and can
               be revoked on its own without signing you out anywhere. The one thing it can change is
-              the wishlist, and only if you allow the assistant to add to it under AI → Assistant;
-              it never moves money.
+              the wishlist, and only if you switch that on below; it never moves money.
             </div>
           </div>
           <Button variant="primary" onClick={() => setCreating(true)} disabled={!budgets?.length}>

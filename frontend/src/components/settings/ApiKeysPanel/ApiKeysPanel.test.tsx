@@ -20,6 +20,15 @@ vi.mock('../../../api/budgets', () => ({
   useBudgets: () => ({ data: [{ id: 'b1', name: 'Household' }] }),
 }))
 
+const served = vi.hoisted(() => ({ on: new Set<string>(), toggle: vi.fn() }))
+vi.mock('../useServedSettings', () => ({
+  useServedSettings: () => ({
+    isOn: (key: string) => served.on.has(key),
+    toggle: served.toggle,
+    busy: false,
+  }),
+}))
+
 import { ApiKeysPanel } from './ApiKeysPanel'
 
 function key(over: Partial<ApiKey> = {}): ApiKey {
@@ -203,5 +212,28 @@ describe('revoking', () => {
 
     await user.click(screen.getByRole('button', { name: /Revoke Claude on the laptop/ }))
     expect(hooks.revoke).toHaveBeenCalledWith('k1')
+  })
+})
+
+describe('what a connected assistant may do', () => {
+  beforeEach(() => {
+    served.on.clear()
+    served.toggle.mockReset()
+  })
+
+  // MCP adds used to follow the chat's Add to the wishlist mode, where
+  // "Ask" quietly meant "allow" because MCP has no way to ask.
+  it('adding to the wishlist is its own switch, off until turned on', async () => {
+    render(<ApiKeysPanel />)
+    const sw = screen.getByRole('switch', { name: 'Add to the wishlist' })
+    expect(sw).not.toBeChecked()
+    await userEvent.click(sw)
+    expect(served.toggle).toHaveBeenCalledWith('mcp_add_wish')
+  })
+
+  it('shows it on when the server says so', () => {
+    served.on.add('mcp_add_wish')
+    render(<ApiKeysPanel />)
+    expect(screen.getByRole('switch', { name: 'Add to the wishlist' })).toBeChecked()
   })
 })

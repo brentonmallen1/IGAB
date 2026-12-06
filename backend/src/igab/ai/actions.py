@@ -46,6 +46,12 @@ UNASKED_MODES: frozenset[str] = frozenset({"always", "ask_once"})
 
 SETTING_ENABLED = "ai_actions_enabled"
 
+#: Whether an assistant connected over MCP may add to the wishlist
+#: (`mcp/writes.py`). On or off, and its own switch rather than the chat's
+#: `add_wish` mode: the chat can ask before it acts and MCP cannot, so "Ask"
+#: had no honest meaning there. Off by default.
+SETTING_MCP_ADD_WISH = "mcp_add_wish"
+
 #: A proposal's life. `pending` is the only state Confirm and Cancel act on.
 PENDING, APPLIED, CANCELLED, FAILED = "pending", "applied", "cancelled", "failed"
 

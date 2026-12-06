@@ -398,15 +398,18 @@ class TestTheNewToolsOverTheProtocol:
                 assert "error" not in _result(called)
 
 
-async def _allow_wishes(db_session, mode: str = "ask", *, actions: str = "true") -> None:
-    """The household's own switches: the assistant's changes, and adding to
-    the wishlist among them (`ai_action_add_wish`)."""
+async def _allow_wishes(
+    db_session, on: str = "true", *, chat_mode: str = "never", actions: str = "false"
+) -> None:
+    """MCP's own switch (`mcp_add_wish`). The chat's switches are set to
+    refuse by default, so every test that adds proves they do not decide."""
     from igab.repositories.settings_repo import SettingsRepository
     from igab.services.settings_service import SettingsService
 
     settings = SettingsService(SettingsRepository(db_session))
+    await settings.set("mcp_add_wish", on)
     await settings.set("ai_actions_enabled", actions)
-    await settings.set("ai_action_add_wish", mode)
+    await settings.set("ai_action_add_wish", chat_mode)
     await db_session.flush()
 
 
@@ -500,7 +503,7 @@ class TestAddingToTheWishlist:
 
         async with mcp_client(db_session) as mcp:
             _, budget = await self._household(db_session)
-            await _allow_wishes(db_session, "always")
+            await _allow_wishes(db_session)
             headers = await _session(mcp, await _key(db_session, [budget]))
             told = await _add(mcp, headers, {"name": "Camping stove", "price": 90})
             assert told["added_on"] == datetime.now(tz=UTC).date().isoformat()
@@ -560,19 +563,28 @@ class TestAddingToTheWishlist:
             assert "Camping" in told["note"]
 
     @pytest.mark.parametrize(
-        ("mode", "actions"),
-        [("never", "true"), ("ask", "false")],
-        ids=["add-to-wishlist-off", "assistant-changes-off"],
+        ("chat_mode", "actions"),
+        [("never", "false"), ("always", "true")],
+        ids=["chat-off-too", "chat-allows-it"],
     )
-    async def test_refused_when_the_household_has_not_allowed_it(self, db_session, mode, actions):
+    async def test_refused_when_its_switch_is_off(self, db_session, chat_mode, actions):
+        """The chat allowing adds does not let MCP add: "Ask" there used to
+        mean "allow" here, since MCP has no way to ask."""
         async with mcp_client(db_session) as mcp:
             _, budget = await self._household(db_session)
-            await _allow_wishes(db_session, mode, actions=actions)
+            await _allow_wishes(db_session, "false", chat_mode=chat_mode, actions=actions)
             headers = await _session(mcp, await _key(db_session, [budget]))
             told = await _add(mcp, headers, {"name": "Camping stove", "price": 90})
             assert told["status"] == "not_added"
-            assert "switched off" in told["error"] and "Settings" in told["error"]
+            assert "switched off" in told["error"] and "Settings › MCP" in told["error"]
             assert await self._items(db_session, budget) == []
+
+    async def test_off_by_default(self, db_session):
+        async with mcp_client(db_session) as mcp:
+            _, budget = await self._household(db_session)
+            headers = await _session(mcp, await _key(db_session, [budget]))
+            told = await _add(mcp, headers, {"name": "Camping stove", "price": 90})
+            assert told["status"] == "not_added" and "switched off" in told["error"]
 
     @pytest.mark.parametrize(
         ("arguments", "says"),

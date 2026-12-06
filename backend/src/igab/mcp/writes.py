@@ -12,12 +12,13 @@ the budget is never touched. Everything else an assistant could change
 (moving money, setting an assigned amount) stays a chat proposal a person
 confirms in the app.
 
-**Gated by the household's own switch.** `ai_action_add_wish` — the setting
-that lets the chat propose a wish — decides this too: off ("never", or the
-assistant's changes switched off altogether) refuses with a sentence saying
-where to turn it on. Any other mode allows it. There is no Confirm button on
-the far side of MCP to ask with; the caller is the person's own assistant,
-acting on what they just said, with a key they made.
+**Gated by its own switch.** `mcp_add_wish` (Settings › MCP), on or off and
+off by default; off refuses with a sentence saying where to turn it on. It
+used to follow the chat's `add_wish` mode, which has an "Ask" that MCP
+cannot honour — there is no Confirm button on the far side of MCP — so
+"Ask" quietly meant "allow". A plain on/off says what it does. The caller
+is the person's own assistant, acting on what they just said, with a key
+they made.
 
 **The owner is the key's person.** The item is theirs, and the change log
 says they added it — the same as the chat, where the person confirming is
@@ -36,7 +37,6 @@ from igab.domain.exceptions import InvariantViolation, NotFoundError
 from igab.guide import wishlist as wish_rules
 from igab.guide.wishlist_service import SaidWish, WishlistService
 from igab.repositories.settings_repo import SettingsRepository
-from igab.services.ai_actions import action_modes
 from igab.services.settings_service import SettingsService
 
 NAME = "add_wishlist_item"
@@ -90,8 +90,8 @@ DESCRIPTION = (
 
 #: Said when the switch is off, with where it is turned on.
 OFF = (
-    "Adding to the wishlist from an assistant is switched off. It is turned "
-    "on in Settings › AI › Assistant, under “What the assistant may change” "
+    "Adding to the wishlist from a connected assistant is switched off. It is "
+    "turned on in Settings › MCP, under “What a connected assistant may do” "
     "(Add to the wishlist). Nothing was added."
 )
 
@@ -137,8 +137,8 @@ async def add_wishlist_item(
 ) -> dict[str, Any]:
     """Add the item, or say why not. Commits on success: the MCP request has
     no other unit of work to join."""
-    modes = await action_modes(SettingsService(SettingsRepository(session)))
-    if modes.get("add_wish", "never") == "never":
+    allowed = await SettingsService(SettingsRepository(session)).get(rules.SETTING_MCP_ADD_WISH)
+    if (allowed or "false").lower() != "true":
         return {"status": "not_added", "error": OFF}
     try:
         said = _said(args)
