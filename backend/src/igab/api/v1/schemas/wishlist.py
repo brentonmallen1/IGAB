@@ -7,90 +7,60 @@ from pydantic import Field, model_validator
 
 from igab.api.v1.schemas.base import ApiModel, ClientDated
 from igab.guide.wishlist import (
+    LET_GO_REASON_MAX,
     MAX_COOLING_DAYS,
-    MAX_REVIEW_DAYS,
-    MIN_REVIEW_DAYS,
     WAIT_REASON_MAX,
     WISH_NAME_MAX,
     WISH_NOTES_MAX,
+    WISH_TAG_MAX,
     WISH_URL_MAX,
+    WISH_VENDOR_MAX,
 )
 
 Money = Decimal
+Status = Literal["wanted", "bought", "let_go"]
+Cadence = Literal["off", "daily", "weekly", "monthly"]
+MarkKind = Literal["none", "drop_pct", "at_or_under"]
 
 
-class FundingIn(ApiModel):
-    """Where a wish's money lives.
+class _ItemFields(ClientDated):
+    """What the add and edit forms both send. `client_today` is the person's
+    own date: the day an item is added, which its cool-off counts from."""
 
-    `own` makes a category of its own in the Wishlist group with a savings
-    goal equal to the cost (and an optional date); `existing` points at any
-    category; `none` leaves it for later.
-    """
-
-    mode: Literal["own", "existing", "none"] = "none"
+    #: Whose it is. Left out on create, it is the person adding it's; null
+    #: is the household's.
+    owner_user_id: uuid.UUID | None = None
+    vendor: str | None = Field(default=None, max_length=WISH_VENDOR_MAX)
+    url: str | None = Field(default=None, max_length=WISH_URL_MAX)
+    notes: str | None = Field(default=None, max_length=WISH_NOTES_MAX)
+    #: Why it is being waited on. See `WishlistItem.wait_reason`.
+    wait_reason: str | None = Field(default=None, max_length=WAIT_REASON_MAX)
+    #: The envelope it would come out of, read-only. Must be one the budget
+    #: assigns into (`IS_ASSIGNABLE`); null for none.
     category_id: uuid.UUID | None = None
-    want_by: date | None = None
-
-    @model_validator(mode="after")
-    def shape(self) -> "FundingIn":
-        if self.mode == "existing" and self.category_id is None:
-            raise ValueError("existing funding needs a category_id")
-        return self
+    #: The item's tags, as the whole set — replaces what it had.
+    tag_ids: list[uuid.UUID] | None = None
+    check_cadence: Cadence | None = None
+    mark_kind: MarkKind | None = None
+    mark_value: Money | None = Field(default=None, ge=0, max_digits=19, decimal_places=4)
 
 
-class WishCreate(ClientDated):
-    """`client_today` is the day the wish is added: what `cooling_days`
-    counts from, now and on every later edit that sets the period in days."""
-
+class WishCreate(_ItemFields):
     name: str = Field(min_length=1, max_length=WISH_NAME_MAX)
-    #: Whose wish it is. Left out, it is the person adding it's; null is the
-    #: household's.
-    owner_user_id: uuid.UUID | None = None
-    cost: Money = Field(default=Decimal("0"), ge=0)
-    url: str | None = Field(default=None, max_length=WISH_URL_MAX)
-    notes: str | None = Field(default=None, max_length=WISH_NOTES_MAX)
-    #: Why it is being waited on. See `WishlistItem.wait_reason`.
-    wait_reason: str | None = Field(default=None, max_length=WAIT_REASON_MAX)
-    project_id: uuid.UUID | None = None
-    priority: int | None = Field(default=None, ge=0)
+    price: Money = Field(default=Decimal("0"), ge=0, max_digits=19, decimal_places=4)
+    #: Left out, the household's usual (the `cooling_days` setting).
     cooling_days: int | None = Field(default=None, ge=0, le=MAX_COOLING_DAYS)
-    funding: FundingIn = Field(default_factory=FundingIn)
 
 
-class WishUpdate(ClientDated):
-    """`client_today` is the person's own date, and a status change stamps it.
-
-    Without it `done_at`/`dropped_at` came from the server's clock, and the
-    discipline report buckets "cooled off, then dropped" by comparing that
-    date with `cooling_until` — so a drop on the last cooling evening west of
-    UTC was filed as a wish that never cooled at all.
-    """
-
+class WishUpdate(_ItemFields):
     name: str | None = Field(default=None, min_length=1, max_length=WISH_NAME_MAX)
-    #: Null hands the wish to the household.
-    owner_user_id: uuid.UUID | None = None
-    cost: Money | None = Field(default=None, ge=0)
-    url: str | None = Field(default=None, max_length=WISH_URL_MAX)
-    notes: str | None = Field(default=None, max_length=WISH_NOTES_MAX)
-    #: Why it is being waited on. See `WishlistItem.wait_reason`.
-    wait_reason: str | None = Field(default=None, max_length=WAIT_REASON_MAX)
-    project_id: uuid.UUID | None = None
-    priority: int | None = Field(default=None, ge=0)
-    #: Pin as a top priority. Capped server-side (PRIORITY_LIMIT); a full
-    #: spotlight refuses the pin rather than silently displacing one.
-    is_priority: bool | None = None
-    status: Literal["open", "done", "dropped"] | None = None
+    price: Money | None = Field(default=None, ge=0, max_digits=19, decimal_places=4)
     cooling_until: date | None = None
-    #: The cooling-off as a length: this many days after the wish was ADDED,
+    #: The cool-off as a length: this many days after the item was ADDED,
     #: not after today — so "14" means the same date whenever the edit is
-    #: made, and one that is already behind us simply ends the cooling-off.
-    #: The other spelling of `cooling_until`; sending both is refused.
+    #: made, and one already behind us simply ends the cool-off. The other
+    #: spelling of `cooling_until`; sending both is refused.
     cooling_days: int | None = Field(default=None, ge=0, le=MAX_COOLING_DAYS)
-    #: Any of the three modes. `own` on a wish that has no envelope of its
-    #: own makes one (named for the wish, with a savings goal of its cost);
-    #: on one that already has an envelope it is a no-op, because the budget
-    #: page owns that category from the moment it exists.
-    funding: FundingIn | None = None
 
     @model_validator(mode="after")
     def one_cooling_spelling(self) -> "WishUpdate":
@@ -101,36 +71,39 @@ class WishUpdate(ClientDated):
         return self
 
 
-class FundingOut(ApiModel):
-    mode: Literal["own", "existing", "none"]
-    category_id: uuid.UUID | None
-    category_name: str | None
-    inherited: bool
-    owns_envelope: bool
-    target_date: date | None
+class BoughtIn(ClientDated):
+    """`on` is the day it was bought — today, yesterday or another day, never
+    before it was added nor after today. `paid` left out is "not said"."""
+
+    on: date
+    paid: Money | None = Field(default=None, ge=0, max_digits=19, decimal_places=4)
 
 
-class ReachOut(ApiModel):
-    state: Literal["now", "months", "no_rate", "unlinked"]
-    months: int | None
-    date: date | None
-    ahead_cost: Decimal
-    progress: Decimal
+class LetGoIn(ClientDated):
+    reason: str | None = Field(default=None, max_length=LET_GO_REASON_MAX)
 
 
-class SettlementOut(ApiModel):
-    """An ended wish whose own envelope is still standing.
+class PriorityIn(ClientDated):
+    on: bool
 
-    Served, not derived on the client: `available` is the budget page's
-    figure, and whether a goal is still attached is the server's to know.
-    Null on `WishOut` once the envelope has been settled or archived, so the
-    prompt clears itself rather than needing a flag that could disagree.
-    """
 
-    category_id: uuid.UUID
-    name: str
-    available: Decimal
-    has_goal: bool
+class SimilarIn(ApiModel):
+    """What the add form has typed so far."""
+
+    name: str = Field(default="", max_length=WISH_NAME_MAX)
+    vendor: str | None = Field(default=None, max_length=WISH_VENDOR_MAX)
+    url: str | None = Field(default=None, max_length=WISH_URL_MAX)
+    #: The item being edited, which is never "like itself".
+    exclude_id: uuid.UUID | None = None
+
+
+class TagIn(ApiModel):
+    name: str = Field(min_length=1, max_length=WISH_TAG_MAX)
+
+
+class TagMergeIn(ApiModel):
+    #: The tag that takes this one's items; this one is then deleted.
+    into: uuid.UUID
 
 
 class PricePoint(ApiModel):
@@ -154,13 +127,12 @@ class PriceSeen(PricePoint):
     last different one before it (`domain.price_seen`)."""
 
     earlier: PricePoint | None
-    #: Readings in the wish's history, priced or not: the count its price
-    #: history lists.
+    #: Readings in the item's history, priced or not.
     readings: int
 
 
 class PageSnapshotOut(ApiModel):
-    """One reading of a wish's price: what its page said, how it was loaded
+    """One reading of an item's price: what its page said, how it was loaded
     and whether a picture was kept — or, with `source` "hand", a price
     someone entered, who entered it and where they saw it."""
 
@@ -201,176 +173,157 @@ class HandPriceIn(ClientDated):
     client_utc_offset: int = Field(0, ge=-14 * 60, le=14 * 60)
 
 
-class WishOut(ApiModel):
-    id: uuid.UUID
-    project_id: uuid.UUID | None
-    name: str
-    #: Whose wish it is; null is the household's.
-    owner_user_id: uuid.UUID | None
-    #: What its page said when read; null until a reading stated a price.
-    price_seen: PriceSeen | None
-    #: On a save only: the wish has a link it did not have, and link reading
-    #: is on, so its page is to be read now (POST …/readings). The server's
-    #: decision; the client only carries it out, so it can say what it found.
-    read_link: bool = False
-    url: str | None
-    notes: str | None
-    wait_reason: str | None
-    cost: Decimal
-    priority: int
-    #: Required, not optional: a path that forgets to serialize it must raise,
-    #: not quietly report an unpinned wish.
-    is_priority: bool
-    status: Literal["open", "done", "dropped"]
-    funding: FundingOut
-    cooling_until: date | None
-    cooling: bool
-    #: The day the wish was added, as its cooling-off in days counts it —
-    #: served because the client cannot recover the person's date from
-    #: `created_at`, an instant.
-    added_on: date
-    last_affirmed_at: datetime | None
-    #: The day they said "still want it", in their own date — what the review
-    #: cadence counts from. Served so the dialog prints the same day the
-    #: cadence uses, not the UTC day sliced off the instant above.
-    affirmed_on: date | None
-    review_due: bool
-    done_at: date | None
-    dropped_at: date | None
-    created_at: datetime
-    reach: ReachOut | None
-    #: Required, not optional: a path that forgets it would report an
-    #: envelope left holding money as settled, which is the bug this field
-    #: exists to end.
-    settlement: SettlementOut | None
-
-
-class ProjectSummaryOut(ApiModel):
-    item_count: int
-    open_count: int
-    total_cost: Decimal
-    affordable_now: int
-    funded_by: date | None
-    state: Literal["now", "months", "no_rate", "unlinked", "mixed", "complete", "empty"]
-    complete: bool
-
-
-class ProjectOut(ApiModel):
-    id: uuid.UUID
-    name: str
-    category_id: uuid.UUID | None
-    category_name: str | None
-    notes: str | None
-    sort_order: int
-    summary: ProjectSummaryOut
-
-
-class ProjectCreate(ApiModel):
-    name: str = Field(min_length=1, max_length=120)
-    category_id: uuid.UUID | None = None
-    notes: str | None = Field(default=None, max_length=2000)
-
-
-class ProjectUpdate(ApiModel):
-    name: str | None = Field(default=None, min_length=1, max_length=120)
-    category_id: uuid.UUID | None = None
-    notes: str | None = Field(default=None, max_length=2000)
-
-
-class WishReorder(ApiModel):
-    item_ids: list[uuid.UUID]
-
-
-class ProjectReorder(ApiModel):
-    project_ids: list[uuid.UUID]
-
-
-class WishlistSettingsOut(ApiModel):
-    cooling_days: int
-    review_after_days: int
-
-
-class WishlistSettingsUpdate(ApiModel):
-    cooling_days: int | None = Field(default=None, ge=0, le=MAX_COOLING_DAYS)
-    review_after_days: int | None = Field(default=None, ge=MIN_REVIEW_DAYS, le=MAX_REVIEW_DAYS)
-
-
-class SettleRequest(ClientDated):
-    """Where an ended wish's envelope money goes, and what becomes of the
-    envelope. `destination_category_id` null means Ready to Assign — where
-    the category-delete flow and the wishlist off-switch both send it."""
-
-    destination_category_id: uuid.UUID | None = None
-    #: Keep the (now empty, goal-less) envelope on the budget page instead of
-    #: archiving it — for someone who wants to re-purpose it.
-    keep_envelope: bool = False
-
-
 class EnvelopeOut(ApiModel):
+    """The envelope an item would come out of, as the budget page reads it.
+    Read-only: the wishlist never writes to it."""
+
     category_id: uuid.UUID
     name: str
     available: Decimal
 
 
-class DeleteWishResponse(ApiModel):
-    """The envelope the wish owned, if any, so the client can offer to
-    delete it too through the ordinary category-delete flow."""
+class PriorityShareOut(ApiModel):
+    """A priority that names the same envelope, and what buying this item
+    first would leave toward it (`guide.wishlist.priority_share`)."""
 
-    envelope: EnvelopeOut | None
-
-
-class DrainMoveOut(ApiModel):
-    move_id: uuid.UUID
-    month: date
-    date: datetime
-    amount: Decimal
-    from_category_id: uuid.UUID
-    from_name: str
-    to_category_id: uuid.UUID | None
-    to_name: str
-    affected: list["DrainAffectedOut"]
-
-
-class DrainAffectedOut(ApiModel):
     item_id: uuid.UUID
     name: str
-    months_further: Decimal | None
+    available: Decimal
+    left_after: Decimal
 
 
-class DrainsOut(ApiModel):
-    month: date
-    total: Decimal
-    moves: list[DrainMoveOut]
+class CoolingOut(ApiModel):
+    until: date | None
+    #: 0 once the cool-off is over.
+    days_left: int
+    #: Days since it ended; null while it runs or when there was none.
+    days_past: int | None
 
 
-class StillWantedOut(ApiModel):
-    count: int
-    of: int
-    #: The window, in months — served so the client's copy has one source.
-    months: int
+class WishOut(ApiModel):
+    id: uuid.UUID
+    name: str
+    vendor: str | None
+    #: Whose it is; null is the household's.
+    owner_user_id: uuid.UUID | None
+    url: str | None
+    notes: str | None
+    wait_reason: str | None
+    price: Decimal
+    status: Status
+    #: Required, not optional: a path that forgets to serialize it must
+    #: raise, not quietly report an item as not the priority.
+    is_priority: bool
+    tag_ids: list[uuid.UUID]
+    #: The day it was added, as its cool-off in days counts it — served
+    #: because the client cannot recover the person's date from
+    #: `created_at`, an instant.
+    added_on: date
+    cooling_until: date | None
+    #: The cool-off's length in days, which put back restarts from today.
+    cooling_days: int | None
+    bought_on: date | None
+    paid: Decimal | None
+    let_go_on: date | None
+    let_go_reason: str | None
+    has_picture: bool
+    check_cadence: Cadence
+    next_check_on: date | None
+    mark_kind: MarkKind
+    mark_value: Decimal | None
+    mark_from: Decimal | None
+    last_check_error: str | None
+    created_at: datetime
+    #: The four served facts below are required, nullable where they say
+    #: so: a path that forgets one must fail at serialization rather than
+    #: report a fact as absent.
+    #: The envelope it would come out of; null with none, or one since
+    #: deleted ("No envelope").
+    envelope: EnvelopeOut | None
+    priority_share: PriorityShareOut | None
+    cooling: CoolingOut
+    #: What its page said when read, or a price entered by hand; null until
+    #: a reading stated a price.
+    price_seen: PriceSeen | None
+    #: On a save only: the item has a link it did not have, and link reading
+    #: is on, so its page is to be read now (POST …/readings). The server's
+    #: decision; the client only carries it out, so it can say what it found.
+    read_link: bool = False
+
+
+class PriorityOut(ApiModel):
+    item: WishOut
+    #: The priority this one took over from — the same owner's — if any.
+    replaced: WishOut | None
+
+
+class TagOut(ApiModel):
+    id: uuid.UUID
+    name: str
+    #: Live items carrying it.
+    item_count: int
+
+
+class DaysToBuyOut(ApiModel):
+    days: int
+    item_id: uuid.UUID
+    name: str
+
+
+class FiguresOut(ApiModel):
+    """What the wait did over the window (`guide.wishlist.wishlist_figures`)."""
+
+    range: Literal["year", "all"]
+    bought_after_cooling: int
+    bought_count: int
+    shortest: DaysToBuyOut | None
+    average_days: int | None
+    longest: DaysToBuyOut | None
+    not_spent_total: Decimal
+    let_go_count: int
+    let_go_during_cooling: int
+
+
+class WishlistSettingsOut(ApiModel):
+    cooling_days: int
+
+
+class WishlistSettingsUpdate(ApiModel):
+    cooling_days: int | None = Field(default=None, ge=0, le=MAX_COOLING_DAYS)
+
+
+class WishlistLimits(ApiModel):
+    """The server's limits, served so the forms never spell their own."""
+
+    max_cooling_days: int
+    max_name: int
+    max_vendor: int
+    max_url: int
+    max_notes: int
+    max_wait_reason: int
+    max_let_go_reason: int
+    max_tag: int
+    #: How long "where it was seen" may be on a price entered by hand.
+    max_price_note: int
 
 
 class WishlistResponse(ApiModel):
     enabled: bool
+    #: Every live item, wanted, bought and let go alike.
     items: list[WishOut]
-    history: list[WishOut]
-    projects: list[ProjectOut]
-    still_wanted: StillWantedOut
-    review_due_count: int
+    tags: list[TagOut]
+    figures: FiguresOut
     settings: WishlistSettingsOut
-    #: The pin cap, served so the client disables the action at the limit
-    #: without spelling its own 3.
-    priority_limit: int
-    #: The longest cooling-off, in days — served for the same reason.
-    max_cooling_days: int
-    #: How long a wish's "why I'm waiting" may be. Served, like the limit
-    #: above, so the form's own check cannot differ from this one.
-    max_wait_reason: int
-    #: How long "where it was seen" may be on a price entered by hand
-    #: (`domain.price_seen.NOTE_MAX`), served for the same reason.
-    max_price_note: int
-    #: The review cadence's bounds, served for the same reason again: the
-    #: settings form refuses what the server would refuse, in its own words.
-    min_review_days: int
-    max_review_days: int
-    drains: DrainsOut | None
+    limits: WishlistLimits
+
+
+class SimilarOut(ApiModel):
+    item: WishOut
+    #: "link" — the same page; "name" — a close name.
+    reason: Literal["link", "name"]
+
+
+class AttentionOut(ApiModel):
+    """Whether the menu shows a dot beside Wishlist for the viewer."""
+
+    dot: bool

@@ -10,16 +10,14 @@ import { Dialog, type DialogWidth } from '../common/Dialog/Dialog'
  * `common/Dialog`, which is where it belongs now that more than the Guide
  * needs it.
  *
- * `width` is forwarded to Dialog. Every caller outside the wishlist names it;
- * the wishlist's dialogs still take `md` from the default here until their
- * redesign sizes them, and then the default goes and the prop is required,
- * as it is on Dialog.
+ * `width` is forwarded to Dialog and required, as it is on Dialog: every
+ * dialog says how wide it is.
  */
 export function GuideDialog({
   title,
   onClose,
   historyKey,
-  width = 'md',
+  width,
   footer,
   children,
 }: {
@@ -27,7 +25,7 @@ export function GuideDialog({
   onClose: () => void
   historyKey: string
   /** Dialog's width: see `DialogWidth`. */
-  width?: DialogWidth
+  width: DialogWidth
   /** Dialog's pinned footer, for the actions. */
   footer?: ReactNode
   children: ReactNode

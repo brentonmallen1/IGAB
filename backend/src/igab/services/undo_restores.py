@@ -31,8 +31,10 @@ from igab.db.models import (
     Tag,
     Transaction,
     WishlistItem,
+    WishlistTag,
     category_tags,
     payee_tags,
+    wishlist_item_tags,
 )
 from igab.domain.enums import ClearedStatus
 from igab.domain.exceptions import UndoConflict
@@ -87,19 +89,29 @@ HARD_ROW_REFERENCERS: dict[str, tuple[Any, str]] = {
 }
 
 
+#: The membership pseudo-subjects: the association table, the column naming
+#: the owner (the record's entity), and the tag model whose liveness decides
+#: whether a recorded tag can be put back.
+TAG_MEMBERSHIPS: dict[str, tuple[Any, str, Any]] = {
+    "category_tags": (category_tags, "category_id", Tag),
+    "payee_tags": (payee_tags, "payee_id", Tag),
+    "wishlist_item_tags": (wishlist_item_tags, "wish_id", WishlistTag),
+}
+
+
 class UndoRestores:
     """Mixin over the undo service's session; see the module docstring."""
 
     session: AsyncSession
 
     async def _restore_tag_membership(self, change: ChangeLog, *, target: str, force: bool) -> None:
-        """Put one category's or payee's tag set back the way the record says.
+        """Put one category's, payee's or wishlist item's tag set back the
+        way the record says.
 
         The membership rows are hard-replaced by every set, so the record is
         a `_tag_ids` dump per side and staleness is checked here against the
         step's own expected side. Tags deleted since are skipped."""
-        assoc = category_tags if change.entity_type == "category_tags" else payee_tags
-        owner_col = "category_id" if change.entity_type == "category_tags" else "payee_id"
+        assoc, owner_col, tag_model = TAG_MEMBERSHIPS[change.entity_type]
         current = sorted(
             str(t)
             for t in (
@@ -117,9 +129,9 @@ class UndoRestores:
             alive = set(
                 (
                     await self.session.execute(
-                        select(Tag.id).where(
-                            Tag.id.in_(wanted),
-                            Tag.is_deleted == False,  # noqa: E712
+                        select(tag_model.id).where(
+                            tag_model.id.in_(wanted),
+                            tag_model.is_deleted == False,  # noqa: E712
                         )
                     )
                 ).scalars()

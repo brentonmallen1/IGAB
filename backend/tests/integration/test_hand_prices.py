@@ -169,7 +169,7 @@ class TestAdding:
     async def test_the_note_limit_is_served_for_the_form(self, api_client, db_session):
         budget = await create_budget(db_session, api_client.test_user)
         r = await api_client.get(f"/api/v1/{budget.id}/wishlist")
-        assert r.json()["max_price_note"] == NOTE_MAX
+        assert r.json()["limits"]["max_price_note"] == NOTE_MAX
 
     async def test_the_persons_today_not_the_servers(self, api_client, db_session):
         """West of UTC in the evening the server is already on tomorrow; the

@@ -1,8 +1,8 @@
 """The wishlist, for the chat: what is on it, and what a purchase is beside it.
 
 Read-only, and through `WishlistService.overview` — the same call the
-wishlist page makes — so a wish's reach, its cooling-off and its envelope are
-the page's figures and not a second calculation of them.
+wishlist page makes — so an item's cool-off, its envelope and its priority
+are the page's figures and not a second calculation of them.
 """
 
 import re
@@ -20,7 +20,7 @@ from igab.domain.enums import TargetType
 from igab.domain.price_seen import HAND
 from igab.repositories.ai_chat_repo import AIChatRepository
 
-WISH_STATUSES = ("open", "done", "dropped")
+WISH_STATUSES = ("wanted", "bought", "let_go")
 
 _OFF = {
     "enabled": False,
@@ -62,19 +62,26 @@ def _price_point(point: dict[str, Any], names: dict[Any, str]) -> dict[str, Any]
     return out
 
 
-def _wish(row: dict[str, Any], owners: dict[Any, str]) -> dict[str, Any]:
-    """One wish as the model reads it: whose it is, what it costs, where its
-    money is, how close it is, and why it is being waited on."""
+def _wish(row: dict[str, Any], owners: dict[Any, str], tags: dict[Any, str]) -> dict[str, Any]:
+    """One item as the model reads it: whose it is, what it costs, where it
+    would come out of, its cool-off, and why it is being waited on."""
+    envelope = row.get("envelope")
     out: dict[str, Any] = {
         "name": row["name"],
         "owner": owners.get(row.get("owner_user_id"), HOUSEHOLD),
-        "cost": money(row["cost"]),
+        "price": money(row["price"]),
         "status": row["status"],
         "added_on": row["added_on"].isoformat() if row.get("added_on") else None,
-        "envelope": row["funding"]["category_name"],
+        "envelope": envelope["name"] if envelope else None,
     }
-    if row.get("cooling"):
-        out["cooling_until"] = row["cooling_until"].isoformat()
+    if row.get("vendor"):
+        out["vendor"] = row["vendor"]
+    named = [tags[t] for t in row.get("tag_ids") or [] if t in tags]
+    if named:
+        out["tags"] = named
+    cooling = row.get("cooling") or {}
+    if cooling.get("days_left"):
+        out["cooling_until"] = cooling["until"].isoformat()
     if row.get("wait_reason"):
         out["wait_reason"] = row["wait_reason"]
     seen = row.get("price_seen")
@@ -85,18 +92,12 @@ def _wish(row: dict[str, Any], owners: dict[Any, str]) -> dict[str, Any]:
         if seen["earlier"]:
             out["price_seen"]["before"] = _price_point(seen["earlier"], owners)
     if row.get("is_priority"):
-        out["top_priority"] = True
-    reach = row.get("reach")
-    if reach:
-        out["reach"] = {
-            "state": reach["state"],
-            "months": reach["months"],
-            "date": reach["date"].isoformat() if reach.get("date") else None,
-            "progress": money(reach["progress"]),
-        }
-    for ended in ("done_at", "dropped_at"):
+        out["priority"] = True
+    for ended in ("bought_on", "let_go_on"):
         if row.get(ended):
             out[ended] = row[ended].isoformat()
+    if row.get("let_go_reason"):
+        out["let_go_reason"] = row["let_go_reason"]
     return out
 
 
@@ -110,23 +111,30 @@ async def _open_wishes(ctx: ToolContext, *, same_as: Any = None) -> list[dict[st
     view = await ctx.wishlist.overview(ctx.budget_id, ctx.today)
     if not view["enabled"]:
         return None
-    owners = await _owners(ctx, view["items"])
+    wanted = [row for row in view["items"] if row["status"] == "wanted"]
+    owners = await _owners(ctx, wanted)
+    tags = {t["id"]: t["name"] for t in view["tags"]}
     return [
-        _wish(row, owners)
-        | ({"same_envelope": True} if same_as and row["funding"]["category_id"] == same_as else {})
-        for row in view["items"]
+        _wish(row, owners, tags)
+        | ({"same_envelope": True} if same_as and _envelope_id(row) == same_as else {})
+        for row in wanted
     ]
+
+
+def _envelope_id(row: dict[str, Any]) -> Any:
+    envelope = row.get("envelope")
+    return envelope["category_id"] if envelope else None
 
 
 async def list_wishes(ctx: ToolContext, args: dict) -> dict:
     view = await ctx.wishlist.overview(ctx.budget_id, ctx.today)
     if not view["enabled"]:
         return dict(_OFF)
-    status = _enum(args, "status", WISH_STATUSES) or "open"
-    pool = view["items"] if status == "open" else view["history"]
-    picked = [row for row in pool if row["status"] == status]
+    status = _enum(args, "status", WISH_STATUSES) or "wanted"
+    picked = [row for row in view["items"] if row["status"] == status]
     owners = await _owners(ctx, picked)
-    rows = [_wish(row, owners) for row in picked]
+    tags = {t["id"]: t["name"] for t in view["tags"]}
+    rows = [_wish(row, owners, tags) for row in picked]
     search = str(args.get("search") or "").strip().casefold()
     if search:
         rows = [r for r in rows if search in r["name"].casefold()]
@@ -143,11 +151,10 @@ async def list_wishes(ctx: ToolContext, args: dict) -> dict:
         )
     return with_notes(
         result,
-        "owner: whose wish it is; household = everyone's. A person's own wishes are "
-        "the ones with their name, and the household's are theirs too. "
-        "reach.state: now = the money is there; months = that many months away at "
-        "the current rate; no_rate = nothing is being set aside; unlinked = no "
-        "envelope. cooling_until appears only while a wish is still cooling off.",
+        "owner: whose item it is; household = everyone's. A person's own items are "
+        "the ones with their name, and the household's are theirs too. envelope: "
+        "the one it would come out of, if named. priority: its owner's one "
+        "priority. cooling_until appears only while an item is still cooling off.",
     )
 
 

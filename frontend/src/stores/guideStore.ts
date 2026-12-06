@@ -29,15 +29,6 @@ export const GUIDE_TABS: GuideTabDef[] = [
  * boxes and arrows, pannable and zoomable, foldable a step at a time. */
 export type RoadmapView = 'journey' | 'browse' | 'map'
 
-/** The wishlist as one list sorted, or grouped under its projects.
- *
- * The wishlist page moved out of the Guide, but its view preferences stay in
- * this store: moving them would orphan what people already have persisted
- * under the guide key, for no gain a user could see. */
-/** `table` is every open wish as rows, to compare; the other two are cards. */
-export type WishlistView = 'flat' | 'projects' | 'table'
-export type WishlistSort = 'reach' | 'priority' | 'cost' | 'added' | 'name'
-
 interface GuideState {
   activeTab: GuideTab
   roadmapView: RoadmapView
@@ -64,30 +55,12 @@ interface GuideState {
    *  opens the current stage once when the cursor moves; after that the
    *  reader's own folding stands until it moves again. */
   positionSeen: StageId | null
-  wishlistView: WishlistView
-  /** The table's columns this device shows beyond the wish's name, as
-   *  `WishColumnId`s; null is the defaults (`wishlistTable.WISH_COLUMNS`). */
-  wishTableColumns: string[] | null
-  wishlistSort: WishlistSort
-  /** The "Top priorities" strip above the wishlist card, folded away. */
-  wishlistHeroCollapsed: boolean
-  /** Folded project sections in the wishlist's projects view, by project id
-   *  ('loose' is the Other-wants section). A deleted project's id going stale
-   *  in here is harmless — nothing renders it. */
-  collapsedWishProjects: string[]
   setActiveTab: (tab: GuideTab) => void
   setPositionSeen: (id: StageId | null) => void
   setRoadmapView: (view: RoadmapView) => void
   setActiveTool: (tool: ToolId) => void
   setActivePlanId: (id: string | null) => void
   setOpenGlossaryTerm: (term: GlossaryId | null) => void
-  setWishlistView: (view: WishlistView) => void
-  setWishTableColumns: (columns: string[] | null) => void
-  setWishlistSort: (sort: WishlistSort) => void
-  toggleWishlistHero: () => void
-  toggleWishProject: (id: string) => void
-  /** Collapse-all / expand-all: the whole set at once. */
-  setCollapsedWishProjects: (ids: string[]) => void
   toggleStage: (id: StageId) => void
   openStage: (id: StageId) => void
   toggleDetail: (nodeId: string) => void
@@ -109,11 +82,6 @@ export const useGuideStore = create<GuideState>()(
       activePlanId: null,
       openGlossaryTerm: null,
       positionSeen: null,
-      wishlistView: 'flat',
-      wishTableColumns: null,
-      wishlistSort: 'reach',
-      wishlistHeroCollapsed: false,
-      collapsedWishProjects: [],
 
       setActiveTab: (tab) => set({ activeTab: tab }),
       setPositionSeen: (id) => set({ positionSeen: id }),
@@ -121,17 +89,6 @@ export const useGuideStore = create<GuideState>()(
       setActiveTool: (tool) => set({ activeTool: tool }),
       setActivePlanId: (id) => set({ activePlanId: id }),
       setOpenGlossaryTerm: (term) => set({ openGlossaryTerm: term }),
-      setWishlistView: (view) => set({ wishlistView: view }),
-      setWishTableColumns: (columns) => set({ wishTableColumns: columns }),
-      setWishlistSort: (sort) => set({ wishlistSort: sort }),
-      toggleWishlistHero: () => set((s) => ({ wishlistHeroCollapsed: !s.wishlistHeroCollapsed })),
-      toggleWishProject: (id) =>
-        set((s) => ({
-          collapsedWishProjects: s.collapsedWishProjects.includes(id)
-            ? s.collapsedWishProjects.filter((x) => x !== id)
-            : [...s.collapsedWishProjects, id],
-        })),
-      setCollapsedWishProjects: (ids) => set({ collapsedWishProjects: ids }),
 
       toggleStage: (id) =>
         set((s) => ({
@@ -172,11 +129,6 @@ export const useGuideStore = create<GuideState>()(
         activeTool: s.activeTool,
         activePlanId: s.activePlanId,
         positionSeen: s.positionSeen,
-        wishlistView: s.wishlistView,
-        wishTableColumns: s.wishTableColumns,
-        wishlistSort: s.wishlistSort,
-        wishlistHeroCollapsed: s.wishlistHeroCollapsed,
-        collapsedWishProjects: s.collapsedWishProjects,
       }),
     }
   )

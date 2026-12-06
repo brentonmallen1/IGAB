@@ -50,7 +50,6 @@ export const EMERGENCY_FUND_TAG: Tag = {
   system_key: 'emergency_fund',
   color_slot: 'green',
   category_count: 1,
-  hand_settable: true,
 }
 
 export const FUND_MEMBERSHIP: TagMembership = {

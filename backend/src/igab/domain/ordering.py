@@ -1,20 +1,15 @@
-"""Ordering rules for the lists a user arranges by hand — category groups,
-categories, wishes, projects.
+"""Ordering rules for the lists a user arranges by hand — category groups
+and categories.
 
 Pure: a repository loads the live rows and writes the positions; this decides
 what the new order *is*, so every branch is a one-line test and the rule
 exists once for every list that needs it.
 """
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Sequence
 from uuid import UUID
 
 from igab.domain.exceptions import InvariantViolation
-
-
-def renumber(ids: Iterable[UUID]) -> dict[UUID, int]:
-    """Contiguous positions in the given order — what a reorder writes."""
-    return {item_id: position for position, item_id in enumerate(ids)}
 
 
 def merge_reorder(

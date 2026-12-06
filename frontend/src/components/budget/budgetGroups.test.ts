@@ -163,8 +163,6 @@ describe("no surface offers a card's envelope", () => {
     ['../transactions/QuickAddSheet/QuickAddSheet.tsx', /filingCategoryOptions\(/],
     ['../transactions/TransactionTable/TransactionTable.tsx', /filingCategoryOptions\(/],
     ['../../pages/AIActivityPage/tabs/JobCategory.tsx', /filingCategoryOptions\(/],
-    ['../guide/wishlist/ProjectForm.tsx', /c\.is_assignable/],
-    ['../guide/wishlist/WishForm.tsx', /c\.is_assignable/],
     // Its rows are the live envelopes, hidden ones out — `is_assignable`
     // says that and leaves the cards' envelopes out with it.
     ['../imports/ImportReviewDialog/ImportReviewDialog.tsx', /c\.is_assignable/],

@@ -57,12 +57,6 @@ export const SYSTEM_TAG_HELP: { key: string; name: string; on: string; does: str
     on: 'categories',
     does: 'Committed but not strictly necessary — a subscription, a gym, a membership you would cancel in a genuine emergency but pay every month otherwise. Income Split counts it as a want — the committed part, shown apart from what you chose — and the runway can read it together with your Essential categories and debt payments.',
   },
-  {
-    key: 'wishlist',
-    name: 'Wishlist',
-    on: 'categories',
-    does: 'Applied by the wishlist itself to every envelope that funds an open wish, and removed when none does — nothing to tag by hand. Reports and tag filters can read it.',
-  },
 ]
 
 /** A system tag's name as the Tags panel writes it — read, never retyped, by

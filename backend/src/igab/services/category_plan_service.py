@@ -17,7 +17,7 @@ Rows resolve in this order:
 - a **free-form** row is matched by name against assignable categories (and
   the "Planned" group's own rows, archived included, since creating beside an
   archived namesake would violate the per-group live-name index). A match is
-  ADOPTED — the row becomes linked — following `ensure_system_group`'s
+  ADOPTED — the row becomes linked — following `seed_system_tags`'
   convention of adopting rather than colliding. No match creates the category
   in the "Planned" group.
 - rows resolving to one category are summed; the target set is always

@@ -157,13 +157,6 @@ async def test_it_seeds_a_budget_missing_a_system_tag(db_session, api_client):
     assert "essential" in {t.system_key for t in tags}
 
 
-@pytest.mark.asyncio
-async def test_wishlist_is_never_proposed(db_session, api_client):
-    budget, _, _ = await _budget_with(db_session, api_client, ["Wishlist Fund"])
-    keys = {s["system_key"] for s in await _suggestions(api_client, budget.id)}
-    assert "wishlist" not in keys
-
-
 class TestBulkWrite:
     @pytest.mark.asyncio
     async def test_it_sets_many_categories_in_one_call(self, db_session, api_client):
@@ -232,21 +225,3 @@ class TestBulkWrite:
         assert r.status_code == 404
         held = await repo.get_tags_for_categories([made["Groceries"].id])
         assert held[made["Groceries"].id] == []
-
-    @pytest.mark.asyncio
-    async def test_the_wishlist_tag_cannot_be_set_by_hand(self, db_session, api_client):
-        """It is derived from the wish -> envelope link and would be overruled."""
-        budget, _, made = await _budget_with(db_session, api_client, ["Groceries"])
-        repo = TagRepository(db_session)
-        wishlist = await repo.get_system_tag(budget.id, "wishlist")
-
-        r = await api_client.put(
-            f"/api/v1/{budget.id}/categories/tags",
-            json={
-                "updates": [
-                    {"category_id": str(made["Groceries"].id), "tag_ids": [str(wishlist.id)]}
-                ]
-            },
-        )
-        assert r.status_code == 400
-        assert "wishlist" in r.json()["detail"].lower()

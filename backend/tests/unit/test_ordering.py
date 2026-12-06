@@ -10,7 +10,7 @@ from uuid import uuid4
 import pytest
 
 from igab.domain.exceptions import InvariantViolation
-from igab.domain.ordering import merge_reorder, renumber
+from igab.domain.ordering import merge_reorder
 
 
 class TestMergeReorder:
@@ -67,12 +67,3 @@ class TestMergeReorder:
     def test_an_empty_list_reorders_nothing_when_everything_is_omittable(self):
         a = uuid4()
         assert merge_reorder([(a, True)], [], noun="group") == [a]
-
-
-class TestRenumber:
-    def test_contiguous_and_order_preserving(self):
-        a, b, c = uuid4(), uuid4(), uuid4()
-        assert renumber([c, a, b]) == {c: 0, a: 1, b: 2}
-
-    def test_empty(self):
-        assert renumber([]) == {}

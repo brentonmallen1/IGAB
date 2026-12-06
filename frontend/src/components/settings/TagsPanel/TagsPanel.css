@@ -33,12 +33,6 @@
   color: var(--text-primary);
 }
 
-.tags-panel__counts {
-  font-size: var(--font-size-xs);
-  color: var(--text-muted);
-  white-space: nowrap;
-}
-
 .tags-panel__actions {
   display: flex;
   align-items: center;

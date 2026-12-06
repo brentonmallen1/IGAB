@@ -6,6 +6,7 @@ from typing import Literal
 from pydantic import ConfigDict, Field
 
 from igab.api.v1.schemas.base import ApiModel
+from igab.api.v1.schemas.wishlist import FiguresOut
 from igab.domain.enums import TargetStatus
 from igab.domain.runway import MoneyBasis, SpendingBasis
 
@@ -1645,48 +1646,58 @@ class DiscretionaryResponse(ApiModel):
     groups: list[DiscretionaryGroup]
 
 
-# ─── Wishlist discipline ─────────────────────────────────────────────────────
+# ─── Wishlist ────────────────────────────────────────────────────────────────
 
 
-class WishlistDisciplineResponse(ApiModel):
-    cooled_then_bought: int
-    cooled_then_dropped: int
-    bought_early: int
-    #: Dropped before the cooling-off period ended. Counted as
-    #: `cooled_then_dropped` until now, which reported a wish abandoned on day
-    #: three of thirty under "waited, then decided against".
-    dropped_early: int
-    still_open: int
-    #: Open wishes past their cooling-off (or with none): waiting on a
-    #: decision, not on the calendar. `still_cooling` is the rest of
-    #: `still_open`.
-    ready_to_decide: int
-    still_cooling: int
-    #: Decided wishes placeable against their cooling-off period, how many of
-    #: them ended after it, and that share (None with none decided). The
-    #: report's headline: what the wait did, which Resisted alone cannot say.
-    decided_count: int
-    waited_out_count: int
-    waited_out_share: float | None
-    #: Wanted and not spent — every dropped wish, whether the wait ran its
-    #: course or not.
-    resisted_total: Decimal
-    #: How many wishes `resisted_total` sums; the card's count reads this.
-    resisted_count: int
-    bought_total: Decimal
-    #: How many wishes `bought_total` sums.
-    bought_count: int
-    open_total: Decimal
-    #: Mean days from adding a wish to buying it. None with nothing bought:
-    #: an average of no days is not zero days.
-    avg_days_to_buy: int | None
-    #: The person's own waiting period for new wishes, in days — what the
-    #: average wait is read against.
-    cooling_days: int
-    avg_wish_cost: Decimal | None
-    #: Endings we cannot place against a cooling-off period — wishes that
-    #: predate the drop date, or never had one. Shown, not folded in.
-    unplaced: int
+class WishlistReportMonth(ApiModel):
+    month: date
+    #: Not spent in this month alone, and everything up to and including it.
+    amount: Decimal
+    cumulative: Decimal
+
+
+class WishlistLetGoRow(ApiModel):
+    item_id: uuid.UUID
+    name: str
+    price: Decimal
+    let_go_on: date | None
+    reason: str | None
+    owner_user_id: uuid.UUID | None
+
+
+class WishlistWhoseRow(ApiModel):
+    #: Null is the household.
+    owner_user_id: uuid.UUID | None
+    total: Decimal
+    count: int
+
+
+class WishlistOutcomeRow(ApiModel):
+    key: Literal[
+        "bought_after_cooling",
+        "bought_during_cooling",
+        "let_go_after_cooling",
+        "let_go_during_cooling",
+        "still_cooling",
+        "still_wanted",
+    ]
+    count: int
+
+
+class WishlistReportResponse(ApiModel):
+    """`guide.wishlist.report_series` and `wishlist_figures` over a window:
+    "year" (the calendar year of the reader's date, Jan 1 to today) or "all"."""
+
+    range: Literal["year", "all"]
+    figures: FiguresOut
+    #: Cumulative not spent, a point per month across the window.
+    cumulative: list[WishlistReportMonth]
+    #: Let go in the window, newest first, with the reasons given.
+    let_go: list[WishlistLetGoRow]
+    #: Not spent, by whose, largest first.
+    by_whose: list[WishlistWhoseRow]
+    #: How each one ended, every outcome present.
+    outcomes: list[WishlistOutcomeRow]
 
 
 # ─── Starred reports ─────────────────────────────────────────────────────────

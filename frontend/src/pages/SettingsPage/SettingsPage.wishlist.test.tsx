@@ -1,11 +1,9 @@
 /**
- * The wiring behind the Wishlist switch.
+ * The Wishlist switch shows or hides the wishlist, and nothing else.
  *
- * `wishlistToggle.ts` decides what to send and is tested on its own. This is
- * the other half of that split: that the switch is actually connected to it,
- * with the real preview fetch and the real confirmation dialog passed in. A
- * pure function tested in isolation and never called is a function that works
- * perfectly and does nothing.
+ * It used to archive the Wishlist group and return the money in it, behind a
+ * preview and a confirmation. The wishlist no longer owns envelopes, so the
+ * switch moves no money and asks nothing: it sends the one preference.
  */
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
@@ -14,18 +12,13 @@ import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { SettingsPage } from './SettingsPage'
 import { useAppStore } from '../../stores/appStore'
-import {
-  fetchWishlistRetirePreview,
-  useGuideOverview,
-  useSetGuidePreferences,
-} from '../../api/guide'
+import { useGuideOverview, useSetGuidePreferences } from '../../api/guide'
 import { confirmAsync } from '../../stores/confirmStore'
 
 vi.mock('../../api/guide', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../api/guide')>()),
   useGuideOverview: vi.fn(),
   useSetGuidePreferences: vi.fn(),
-  fetchWishlistRetirePreview: vi.fn(),
 }))
 
 vi.mock('../../stores/confirmStore', async (importOriginal) => ({
@@ -35,22 +28,22 @@ vi.mock('../../stores/confirmStore', async (importOriginal) => ({
 
 const mutate = vi.fn()
 
-const HOLDS_MONEY = { envelopes: ['New Bike'], available: 400, is_empty: false }
-const EMPTY = { envelopes: [], available: 0, is_empty: true }
+function overview(wishlist: boolean) {
+  return {
+    data: {
+      concepts: [],
+      thresholds: {},
+      preferences: { personalization: true, checkup: true, wishlist },
+      progress: {},
+    },
+  } as never
+}
 
 beforeEach(() => {
   vi.clearAllMocks()
   useAppStore.setState({ currentBudgetId: 'b1' })
-  vi.mocked(useGuideOverview).mockReturnValue({
-    data: {
-      concepts: [],
-      thresholds: {},
-      preferences: { personalization: true, checkup: true, wishlist: true },
-      progress: {},
-    },
-  } as never)
+  vi.mocked(useGuideOverview).mockReturnValue(overview(true))
   vi.mocked(useSetGuidePreferences).mockReturnValue({ mutate, isPending: false } as never)
-  vi.mocked(confirmAsync).mockResolvedValue(true)
 })
 
 function renderPage() {
@@ -66,46 +59,12 @@ function renderPage() {
 
 function wishlistSwitch() {
   // By name, so reordering the settings list cannot silently point this at
-  // the Checkup toggle. The switch is named by its row's label alone.
+  // the Checkup toggle.
   return screen.getByRole('switch', { name: 'Wishlist' })
 }
 
 describe('the Wishlist switch', () => {
-  it('asks the server what turning it off would move', async () => {
-    vi.mocked(fetchWishlistRetirePreview).mockResolvedValue(EMPTY)
-    renderPage()
-    await userEvent.click(wishlistSwitch())
-    await waitFor(() => expect(fetchWishlistRetirePreview).toHaveBeenCalledWith('b1'))
-  })
-
-  it('confirms with the real dialog before letting money move', async () => {
-    vi.mocked(fetchWishlistRetirePreview).mockResolvedValue(HOLDS_MONEY)
-    renderPage()
-    await userEvent.click(wishlistSwitch())
-
-    await waitFor(() => expect(confirmAsync).toHaveBeenCalled())
-    // The served figure reaches the dialog through the page's own formatter.
-    const asked = vi.mocked(confirmAsync).mock.calls[0][0]
-    expect(asked.message).toContain('New Bike')
-    expect(asked.message).toMatch(/400/)
-
-    await waitFor(() =>
-      expect(mutate).toHaveBeenCalledWith({ wishlist: false, release_wishlist_money: true })
-    )
-  })
-
-  it('sends nothing when the dialog is declined', async () => {
-    vi.mocked(fetchWishlistRetirePreview).mockResolvedValue(HOLDS_MONEY)
-    vi.mocked(confirmAsync).mockResolvedValue(false)
-    renderPage()
-    await userEvent.click(wishlistSwitch())
-
-    await waitFor(() => expect(confirmAsync).toHaveBeenCalled())
-    expect(mutate).not.toHaveBeenCalled()
-  })
-
-  it('turns off an empty wishlist without asking', async () => {
-    vi.mocked(fetchWishlistRetirePreview).mockResolvedValue(EMPTY)
+  it('turns it off without asking anything', async () => {
     renderPage()
     await userEvent.click(wishlistSwitch())
 
@@ -113,20 +72,12 @@ describe('the Wishlist switch', () => {
     expect(confirmAsync).not.toHaveBeenCalled()
   })
 
-  it('turning it on neither previews nor asks', async () => {
-    vi.mocked(useGuideOverview).mockReturnValue({
-      data: {
-        concepts: [],
-        thresholds: {},
-        preferences: { personalization: true, checkup: true, wishlist: false },
-        progress: {},
-      },
-    } as never)
+  it('turns it on the same way', async () => {
+    vi.mocked(useGuideOverview).mockReturnValue(overview(false))
     renderPage()
     await userEvent.click(wishlistSwitch())
 
     await waitFor(() => expect(mutate).toHaveBeenCalledWith({ wishlist: true }))
-    expect(fetchWishlistRetirePreview).not.toHaveBeenCalled()
     expect(confirmAsync).not.toHaveBeenCalled()
   })
 })

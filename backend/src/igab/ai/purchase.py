@@ -2,7 +2,7 @@
 
 "I'm thinking of buying this, what's the impact?" has an answer made of
 figures the app already serves: what the envelope has, what is unassigned,
-what each open wish costs. This arranges them around one amount. It decides
+what each item still wanted costs. This arranges them around one amount. It decides
 nothing and recommends nothing — whether to buy is the person's, and the
 assistant is told as much.
 
@@ -201,11 +201,11 @@ def purchase_impact(
 
     compared = []
     for wish in wishes:
-        cost = Decimal(str(wish.get("cost") or 0))
-        row: dict[str, Any] = {"name": wish["name"], "cost": float(cost)}
+        cost = Decimal(str(wish.get("price") or 0))
+        row: dict[str, Any] = {"name": wish["name"], "price": float(cost)}
         share = _share(amount, cost)
         if share is not None:
-            row["this_purchase_as_percent_of_cost"] = share
+            row["this_purchase_as_percent_of_price"] = share
         if envelope is not None and wish.get("same_envelope"):
             # The purchase and this wish would draw on the same money.
             row["funded_from_the_same_envelope"] = True

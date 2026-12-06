@@ -20,7 +20,6 @@ from igab.domain.dates import (
     month_start,
     month_starts,
     months_between,
-    months_ending,
     months_spanned,
     months_touched,
     report_window,
@@ -97,7 +96,6 @@ class TestMonthBuckets:
         assert month_end(date(2024, 1, 1)) == date(2024, 1, 31)
 
     def test_bucket_shift_keeps_day_one(self):
-        # The composition `months_ending` is built from.
         assert add_months(month_start(date(2024, 3, 31)), -2) == date(2024, 1, 1)
 
 
@@ -329,26 +327,6 @@ class TestReportWindow:
         today = date(2026, 1, 31)
         w = report_window(today, 6)
         assert month_starts(w.start, today) == w.axis
-
-
-class TestMonthsEnding:
-    """Calendar arithmetic for a rule that means "this month and before" —
-    NOT a report window."""
-
-    def test_ends_with_the_given_month(self):
-        assert months_ending(date(2026, 9, 30), 3) == [
-            date(2026, 7, 1),
-            date(2026, 8, 1),
-            date(2026, 9, 1),
-        ]
-
-    def test_crosses_a_year_oldest_first(self):
-        assert months_ending(date(2024, 2, 29), 4) == [
-            date(2023, 11, 1),
-            date(2023, 12, 1),
-            date(2024, 1, 1),
-            date(2024, 2, 1),
-        ]
 
 
 class TestCompleteMonthsWithin:

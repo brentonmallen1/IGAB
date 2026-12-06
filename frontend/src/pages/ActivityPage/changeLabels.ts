@@ -7,8 +7,13 @@ const ENTITY_LABELS: Record<string, string> = {
   category_group: 'category group',
   assignment: 'assignment',
   wishlist_item: 'wishlist item',
+  wishlist_tag: 'wishlist tag',
+  // Membership pseudo-subject, like category_tags below: the entity is the
+  // item whose tag set moved.
+  wishlist_item_tags: 'wishlist item tags',
+  // Only on rows from before the wishlist's rebuild, which the log keeps:
+  // projects, and the reorder pseudo-subject for wishes and projects.
   wishlist_project: 'wishlist project',
-  // The reorder pseudo-subject for wishes/projects, like 'budget' below.
   wishlist: 'wishlist',
   category_target: 'target',
   liability: 'liability',

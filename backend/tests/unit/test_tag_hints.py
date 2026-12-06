@@ -9,7 +9,6 @@ silent classification override, so the empty set is pinned by name.
 import pytest
 
 from igab.domain.tag_hints import (
-    DERIVED_KEYS,
     TAG_HINTS,
     TagSuggestion,
     suggest_review_tags,
@@ -159,12 +158,6 @@ class TestWhatTheReviewProposes:
         assert suggest_review_tags("Groceries", "Everyday") == [
             TagSuggestion("essential", "Groceries")
         ]
-
-    def test_wishlist_is_never_proposed(self):
-        """Derived from the wish -> envelope link; the app would overrule it."""
-        assert "wishlist" in DERIVED_KEYS
-        offered = {s.system_key for s in suggest_review_tags("Wishlist", "Wishlist")}
-        assert not (offered & DERIVED_KEYS)
 
 
 class TestWordStartMatching:

@@ -3,13 +3,15 @@
 Born from a real miss: deleting a wish recorded nothing, so undo-latest
 silently reverted an older, unrelated change. The rule now (see
 change_log.py's docstring): every user-visible mutation records. These walk
-the whole wishlist surface through the API and the same /changes/undo
-endpoint the ⌘Z key hits.
+the whole wishlist surface through the API and the same /changes/undo and
+/changes/redo endpoints the keys hit.
 """
 
-from decimal import Decimal
+from datetime import date, timedelta
 
 from .factories import create_budget
+
+TODAY = date(2026, 9, 15)
 
 
 async def _budget(db_session, api_client):
@@ -21,11 +23,19 @@ def _url(budget) -> str:
 
 
 async def _add(api_client, budget, **body):
-    body.setdefault("name", "Bike")
-    body.setdefault("cost", "1800")
+    body.setdefault("name", "Trailhead Outfitters tent")
+    body.setdefault("price", "300")
     body.setdefault("cooling_days", 0)
+    body.setdefault("client_today", TODAY.isoformat())
     r = await api_client.post(_url(budget), json=body)
     assert r.status_code == 201, r.text
+    return r.json()
+
+
+async def _post(api_client, budget, item, action, **body):
+    body.setdefault("client_today", TODAY.isoformat())
+    r = await api_client.post(f"{_url(budget)}/{item['id']}/{action}", json=body)
+    assert r.status_code == 200, r.text
     return r.json()
 
 
@@ -35,218 +45,272 @@ async def _undo(api_client, budget):
     return r.json()
 
 
+async def _redo(api_client, budget):
+    r = await api_client.post(f"/api/v1/{budget.id}/changes/redo")
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
 async def _items(api_client, budget):
-    return (await api_client.get(_url(budget))).json()["items"]
+    r = await api_client.get(_url(budget), params={"today": TODAY.isoformat()})
+    return r.json()["items"]
 
 
-class TestWishUndo:
-    async def test_cmdz_after_a_delete_restores_that_wish_not_something_else(
-        self, db_session, api_client
-    ):
-        budget = await _budget(db_session, api_client)
-        wish = await _add(api_client, budget, url="https://example.com/bike", notes="red")
+async def _one(api_client, budget):
+    [row] = await _items(api_client, budget)
+    return row
 
-        r = await api_client.delete(f"{_url(budget)}/{wish['id']}")
-        assert r.status_code == 200
-        assert await _items(api_client, budget) == []
 
-        undone = await _undo(api_client, budget)
-        assert undone["entity_type"] == "wishlist_item"
-        assert undone["action"] == "delete"
+async def _tags(api_client, budget):
+    return {t["name"]: t for t in (await api_client.get(f"{_url(budget)}/tags")).json()}
 
-        [restored] = await _items(api_client, budget)
-        assert restored["id"] == wish["id"]  # the same row, not a recreation
-        assert restored["url"] == "https://example.com/bike"
-        assert restored["notes"] == "red"
-        assert restored["created_at"] == wish["created_at"]  # review clock intact
 
+class TestItems:
     async def test_create_undoes_away_and_redoes_back(self, db_session, api_client):
         budget = await _budget(db_session, api_client)
         wish = await _add(api_client, budget)
-
         undone = await _undo(api_client, budget)
         assert (undone["entity_type"], undone["action"]) == ("wishlist_item", "create")
         assert await _items(api_client, budget) == []
-
-        r = await api_client.post(f"/api/v1/{budget.id}/changes/redo")
-        assert r.status_code == 200, r.text
+        await _redo(api_client, budget)
         assert [w["id"] for w in await _items(api_client, budget)] == [wish["id"]]
 
-    async def test_update_undo_restores_every_edited_field(self, db_session, api_client):
+    async def test_delete_restores_that_item_not_something_else(self, db_session, api_client):
         budget = await _budget(db_session, api_client)
-        wish = await _add(api_client, budget)
+        wish = await _add(api_client, budget, url="https://trailhead.example/t", notes="green")
+        r = await api_client.delete(f"{_url(budget)}/{wish['id']}")
+        assert r.status_code == 204
+        undone = await _undo(api_client, budget)
+        assert (undone["entity_type"], undone["action"]) == ("wishlist_item", "delete")
+        restored = await _one(api_client, budget)
+        assert restored["id"] == wish["id"]
+        assert (restored["url"], restored["notes"]) == ("https://trailhead.example/t", "green")
+        assert restored["added_on"] == wish["added_on"]
+
+    async def test_an_edit_restores_every_field(self, db_session, api_client):
+        budget = await _budget(db_session, api_client)
+        wish = await _add(api_client, budget, vendor="Trailhead Outfitters")
         r = await api_client.patch(
             f"{_url(budget)}/{wish['id']}",
-            json={"name": "Canoe", "cost": "950", "is_priority": True},
+            json={
+                "name": "Canoe",
+                "vendor": "Copperpot Kitchen",
+                "price": "950",
+                "cooling_days": 30,
+                "check_cadence": "weekly",
+                "mark_kind": "drop_pct",
+                "mark_value": "10",
+            },
         )
-        assert r.status_code == 200
-
-        undone = await _undo(api_client, budget)
-        assert (undone["entity_type"], undone["action"]) == ("wishlist_item", "update")
-        [row] = await _items(api_client, budget)
-        assert row["name"] == "Bike"
-        assert Decimal(row["cost"]) == Decimal("1800")
-        assert row["is_priority"] is False
-
-    async def test_undo_of_a_cooling_off_set_in_days_restores_the_old_date(
-        self, db_session, api_client
-    ):
-        budget = await _budget(db_session, api_client)
-        wish = await _add(api_client, budget, cooling_days=10)
-        before = wish["cooling_until"]
-        r = await api_client.patch(f"{_url(budget)}/{wish['id']}", json={"cooling_days": 90})
         assert r.status_code == 200, r.text
-        assert r.json()["cooling_until"] != before
-
         undone = await _undo(api_client, budget)
         assert (undone["entity_type"], undone["action"]) == ("wishlist_item", "update")
-        [row] = await _items(api_client, budget)
-        assert row["cooling_until"] == before
-        assert row["added_on"] == wish["added_on"]
+        row = await _one(api_client, budget)
+        assert (row["name"], row["vendor"], row["price"]) == (
+            "Trailhead Outfitters tent",
+            "Trailhead Outfitters",
+            300,
+        )
+        assert (row["cooling_until"], row["cooling_days"]) == (wish["cooling_until"], 0)
+        assert (row["check_cadence"], row["mark_kind"], row["mark_value"], row["mark_from"]) == (
+            "off",
+            "none",
+            None,
+            None,
+        )
 
-    async def test_affirm_is_a_recorded_change(self, db_session, api_client):
+
+class TestEndings:
+    async def test_bought_undoes_to_wanted_and_redoes(self, db_session, api_client):
         budget = await _budget(db_session, api_client)
         wish = await _add(api_client, budget)
-        r = await api_client.post(f"{_url(budget)}/{wish['id']}/affirm")
-        assert r.status_code == 204
-        assert (await _items(api_client, budget))[0]["last_affirmed_at"] is not None
+        await _post(api_client, budget, wish, "bought", on=TODAY.isoformat(), paid="280")
+        await _undo(api_client, budget)
+        row = await _one(api_client, budget)
+        assert (row["status"], row["bought_on"], row["paid"]) == ("wanted", None, None)
+        await _redo(api_client, budget)
+        row = await _one(api_client, budget)
+        assert (row["status"], row["bought_on"], row["paid"]) == ("bought", TODAY.isoformat(), 280)
+
+    async def test_bought_gives_back_the_priority_it_cleared(self, db_session, api_client):
+        budget = await _budget(db_session, api_client)
+        wish = await _add(api_client, budget)
+        await _post(api_client, budget, wish, "priority", on=True)
+        await _post(api_client, budget, wish, "bought", on=TODAY.isoformat())
+        await _undo(api_client, budget)
+        row = await _one(api_client, budget)
+        assert (row["status"], row["is_priority"]) == ("wanted", True)
+
+    async def test_let_go_undoes_with_its_reason(self, db_session, api_client):
+        budget = await _budget(db_session, api_client)
+        wish = await _add(api_client, budget)
+        await _post(api_client, budget, wish, "let-go", reason="Borrowed one.")
+        await _undo(api_client, budget)
+        row = await _one(api_client, budget)
+        assert (row["status"], row["let_go_on"], row["let_go_reason"]) == ("wanted", None, None)
+        await _redo(api_client, budget)
+        row = await _one(api_client, budget)
+        assert (row["status"], row["let_go_reason"]) == ("let_go", "Borrowed one.")
+
+    async def test_put_back_undoes_to_let_go_with_the_old_cool_off(self, db_session, api_client):
+        budget = await _budget(db_session, api_client)
+        wish = await _add(api_client, budget, cooling_days=10)
+        await _post(api_client, budget, wish, "let-go", reason="Not now.")
+        later = TODAY + timedelta(days=20)
+        await _post(api_client, budget, wish, "put-back", client_today=later.isoformat())
+        await _undo(api_client, budget)
+        row = await _one(api_client, budget)
+        assert (row["status"], row["let_go_reason"], row["cooling_until"], row["added_on"]) == (
+            "let_go",
+            "Not now.",
+            wish["cooling_until"],
+            wish["added_on"],
+        )
+
+
+class TestPriority:
+    async def test_one_undo_puts_both_back(self, db_session, api_client):
+        """Setting a priority that replaces another is one batch: ⌘Z
+        restores the old one and clears the new, never leaving two."""
+        budget = await _budget(db_session, api_client)
+        tent = await _add(api_client, budget, name="Tent")
+        stove = await _add(api_client, budget, name="Stove")
+        await _post(api_client, budget, tent, "priority", on=True)
+        await _post(api_client, budget, stove, "priority", on=True)
 
         await _undo(api_client, budget)
-        assert (await _items(api_client, budget))[0]["last_affirmed_at"] is None
+        pinned = {w["name"] for w in await _items(api_client, budget) if w["is_priority"]}
+        assert pinned == {"Tent"}
 
-    async def test_reorder_undo_restores_the_queue(self, db_session, api_client):
+        await _redo(api_client, budget)
+        pinned = {w["name"] for w in await _items(api_client, budget) if w["is_priority"]}
+        assert pinned == {"Stove"}
+
+    async def test_undo_refuses_to_make_a_second_priority(self, db_session, api_client):
+        """Undoing an old un-pin while the owner has pinned something else
+        since would make two. It says so rather than breaking the rule."""
         budget = await _budget(db_session, api_client)
-        a = await _add(api_client, budget, name="A")
-        b = await _add(api_client, budget, name="B")
-        c = await _add(api_client, budget, name="C")
+        tent = await _add(api_client, budget, name="Tent")
+        stove = await _add(api_client, budget, name="Stove")
+        await _post(api_client, budget, tent, "priority", on=True)
+        await _post(api_client, budget, tent, "priority", on=False)
+        await _post(api_client, budget, stove, "priority", on=True)
 
-        r = await api_client.post(
-            f"{_url(budget)}/reorder", json={"item_ids": [c["id"], a["id"], b["id"]]}
-        )
-        assert r.status_code == 204
-        assert [w["name"] for w in await _items(api_client, budget)] == ["C", "A", "B"]
-
-        undone = await _undo(api_client, budget)
-        assert undone["action"] == "reorder"
-        assert [w["name"] for w in await _items(api_client, budget)] == ["A", "B", "C"]
-
-    async def test_undo_restores_a_pin_even_past_the_cap(self, db_session, api_client):
-        """Fidelity over the invariant, on purpose: the cap gates the pin
-        ACTION, not what undo may restore. A fourth pin coming back is the
-        honest inverse of the delete; the user unpins one themselves."""
-        budget = await _budget(db_session, api_client)
-        pinned = await _add(api_client, budget, name="P0")
-        await api_client.patch(f"{_url(budget)}/{pinned['id']}", json={"is_priority": True})
-        r = await api_client.delete(f"{_url(budget)}/{pinned['id']}")
-        assert r.status_code == 200
-        for i in range(3):
-            w = await _add(api_client, budget, name=f"W{i}")
-            r = await api_client.patch(f"{_url(budget)}/{w['id']}", json={"is_priority": True})
-            assert r.status_code == 200
-
-        # Undo the delete by its own change id (newer changes exist above it).
-        changes = (await api_client.get(f"/api/v1/{budget.id}/changes")).json()
-        delete_change = next(
+        changes = (await api_client.get(f"/api/v1/{budget.id}/changes")).json()["changes"]
+        unpin = next(
             c
-            for c in changes["changes"]
-            if c["entity_type"] == "wishlist_item" and c["action"] == "delete"
+            for c in changes
+            if c["entity_id"] == tent["id"]
+            and c["action"] == "update"
+            and (c.get("before") or {}).get("is_priority") is True
         )
-        r = await api_client.post(f"/api/v1/{budget.id}/changes/{delete_change['id']}/undo")
-        assert r.status_code == 200, r.text
-        items = await _items(api_client, budget)
-        assert sum(1 for w in items if w["is_priority"]) == 4
+        r = await api_client.post(f"/api/v1/{budget.id}/changes/{unpin['id']}/undo")
+        assert r.status_code == 409, r.text
+        pinned = {w["name"] for w in await _items(api_client, budget) if w["is_priority"]}
+        assert pinned == {"Stove"}
 
 
-class TestProjectUndo:
-    async def test_project_delete_undo_restores_it_and_repoints_its_wishes(
-        self, db_session, api_client
-    ):
+class TestTags:
+    async def _tag(self, api_client, budget, name):
+        r = await api_client.post(f"{_url(budget)}/tags", json={"name": name})
+        assert r.status_code == 201, r.text
+        return r.json()
+
+    async def test_create_and_rename(self, db_session, api_client):
         budget = await _budget(db_session, api_client)
-        pr = await api_client.post(f"{_url(budget)}/projects", json={"name": "Cabin"})
-        project_id = pr.json()["id"]
-        w1 = await _add(api_client, budget, name="Stove", project_id=project_id)
-        w2 = await _add(api_client, budget, name="Chairs", project_id=project_id)
+        camping = await self._tag(api_client, budget, "Camping")
+        r = await api_client.patch(
+            f"{_url(budget)}/tags/{camping['id']}", json={"name": "Outdoors"}
+        )
+        assert r.status_code == 200
+        await _undo(api_client, budget)
+        assert list(await _tags(api_client, budget)) == ["Camping"]
+        await _undo(api_client, budget)
+        assert await _tags(api_client, budget) == {}
+        await _redo(api_client, budget)
+        assert list(await _tags(api_client, budget)) == ["Camping"]
 
-        r = await api_client.delete(f"{_url(budget)}/projects/{project_id}")
+    async def test_an_items_tags(self, db_session, api_client):
+        budget = await _budget(db_session, api_client)
+        camping = await self._tag(api_client, budget, "Camping")
+        outdoors = await self._tag(api_client, budget, "Outdoors")
+        wish = await _add(api_client, budget, tag_ids=[camping["id"]])
+        r = await api_client.patch(
+            f"{_url(budget)}/{wish['id']}", json={"tag_ids": [outdoors["id"]]}
+        )
+        assert r.json()["tag_ids"] == [outdoors["id"]]
+        await _undo(api_client, budget)
+        assert (await _one(api_client, budget))["tag_ids"] == [camping["id"]]
+        await _redo(api_client, budget)
+        assert (await _one(api_client, budget))["tag_ids"] == [outdoors["id"]]
+
+    async def test_create_with_tags_undoes_as_one(self, db_session, api_client):
+        budget = await _budget(db_session, api_client)
+        camping = await self._tag(api_client, budget, "Camping")
+        await _add(api_client, budget, tag_ids=[camping["id"]])
+        await _undo(api_client, budget)
+        assert await _items(api_client, budget) == []
+        assert (await _tags(api_client, budget))["Camping"]["item_count"] == 0
+
+    async def test_delete_puts_it_back_on_the_same_items(self, db_session, api_client):
+        budget = await _budget(db_session, api_client)
+        camping = await self._tag(api_client, budget, "Camping")
+        tent = await _add(api_client, budget, name="Tent", tag_ids=[camping["id"]])
+        stove = await _add(api_client, budget, name="Stove", tag_ids=[camping["id"]])
+        await _add(api_client, budget, name="Headphones")
+        r = await api_client.delete(f"{_url(budget)}/tags/{camping['id']}")
         assert r.status_code == 204
-        body = (await api_client.get(_url(budget))).json()
-        assert body["projects"] == []
-        assert all(w["project_id"] is None for w in body["items"])
 
         undone = await _undo(api_client, budget)
-        assert (undone["entity_type"], undone["action"]) == ("wishlist_project", "delete")
-        body = (await api_client.get(_url(budget))).json()
-        assert [p["id"] for p in body["projects"]] == [project_id]
-        assert {w["id"]: w["project_id"] for w in body["items"]} == {
-            w1["id"]: project_id,
-            w2["id"]: project_id,
+        assert (undone["entity_type"], undone["action"]) == ("wishlist_tag", "delete")
+        tagged = {w["id"] for w in await _items(api_client, budget) if w["tag_ids"]}
+        assert tagged == {tent["id"], stove["id"]}
+
+        await _redo(api_client, budget)
+        assert await _tags(api_client, budget) == {}
+        assert all(w["tag_ids"] == [] for w in await _items(api_client, budget))
+
+    async def test_undoing_a_delete_refuses_a_name_taken_since(self, db_session, api_client):
+        budget = await _budget(db_session, api_client)
+        camping = await self._tag(api_client, budget, "Camping")
+        await api_client.delete(f"{_url(budget)}/tags/{camping['id']}")
+        await self._tag(api_client, budget, "camping")
+        changes = (await api_client.get(f"/api/v1/{budget.id}/changes")).json()["changes"]
+        deleted = next(
+            c for c in changes if c["entity_type"] == "wishlist_tag" and c["action"] == "delete"
+        )
+        r = await api_client.post(f"/api/v1/{budget.id}/changes/{deleted['id']}/undo")
+        assert r.status_code == 409, r.text
+
+    async def test_merge_undoes_as_one(self, db_session, api_client):
+        budget = await _budget(db_session, api_client)
+        camping = await self._tag(api_client, budget, "Camping")
+        outdoors = await self._tag(api_client, budget, "Outdoors")
+        tent = await _add(api_client, budget, name="Tent", tag_ids=[camping["id"]])
+        both = await _add(api_client, budget, name="Stove", tag_ids=[camping["id"], outdoors["id"]])
+        r = await api_client.post(
+            f"{_url(budget)}/tags/{camping['id']}/merge", json={"into": outdoors["id"]}
+        )
+        assert r.status_code == 200, r.text
+
+        await _undo(api_client, budget)
+        tags = await _tags(api_client, budget)
+        assert {n: t["item_count"] for n, t in tags.items()} == {"Camping": 2, "Outdoors": 1}
+        items = {w["id"]: set(w["tag_ids"]) for w in await _items(api_client, budget)}
+        assert items == {
+            tent["id"]: {camping["id"]},
+            both["id"]: {camping["id"], outdoors["id"]},
         }
 
-    async def test_undo_does_not_steal_a_wish_reassigned_since(self, db_session, api_client):
+        await _redo(api_client, budget)
+        tags = await _tags(api_client, budget)
+        assert {n: t["item_count"] for n, t in tags.items()} == {"Outdoors": 2}
+
+
+class TestSettings:
+    async def test_the_usual_cool_off(self, db_session, api_client):
         budget = await _budget(db_session, api_client)
-        cabin = (await api_client.post(f"{_url(budget)}/projects", json={"name": "Cabin"})).json()
-        porch = (await api_client.post(f"{_url(budget)}/projects", json={"name": "Porch"})).json()
-        w = await _add(api_client, budget, name="Stove", project_id=cabin["id"])
-
-        r = await api_client.delete(f"{_url(budget)}/projects/{cabin['id']}")
-        assert r.status_code == 204
-        # The person re-decides before the undo: the wish joins Porch.
-        r = await api_client.patch(f"{_url(budget)}/{w['id']}", json={"project_id": porch["id"]})
-        assert r.status_code == 200
-
-        changes = (await api_client.get(f"/api/v1/{budget.id}/changes")).json()
-        delete_change = next(
-            c
-            for c in changes["changes"]
-            if c["entity_type"] == "wishlist_project" and c["action"] == "delete"
-        )
-        r = await api_client.post(f"/api/v1/{budget.id}/changes/{delete_change['id']}/undo")
-        assert r.status_code == 200, r.text
-        body = (await api_client.get(_url(budget))).json()
-        # Cabin is back, but the wish stays where the person put it.
-        assert [p["name"] for p in body["projects"]] == ["Cabin", "Porch"]
-        [row] = body["items"]
-        assert row["project_id"] == porch["id"]
-
-    async def test_project_reorder_undo(self, db_session, api_client):
-        budget = await _budget(db_session, api_client)
-        a = (await api_client.post(f"{_url(budget)}/projects", json={"name": "A"})).json()
-        b = (await api_client.post(f"{_url(budget)}/projects", json={"name": "B"})).json()
-        r = await api_client.post(
-            f"{_url(budget)}/projects/reorder", json={"project_ids": [b["id"], a["id"]]}
-        )
-        assert r.status_code == 204
-        body = (await api_client.get(_url(budget))).json()
-        assert [p["name"] for p in body["projects"]] == ["B", "A"]
-
+        await api_client.put(f"{_url(budget)}/settings", json={"cooling_days": 9})
         await _undo(api_client, budget)
-        body = (await api_client.get(_url(budget))).json()
-        assert [p["name"] for p in body["projects"]] == ["A", "B"]
-
-    async def test_undoing_an_own_envelope_wish_takes_its_envelope_and_goal_too(
-        self, db_session, api_client
-    ):
-        """A wish born with its own envelope records the category, the goal
-        and the wish as one batch — one ⌘Z, three rows back. Before the
-        batch, undo peeled them off one keystroke at a time and left an
-        orphan envelope carrying a goal for a wish that no longer existed."""
-        budget = await _budget(db_session, api_client)
-        wish = await _add(api_client, budget, name="Kayak", funding={"mode": "own"})
-        envelope_id = wish["funding"]["category_id"]
-        assert envelope_id is not None
-
-        undone = await _undo(api_client, budget)
-        assert (undone["entity_type"], undone["action"]) == ("wishlist_item", "create")
-        assert await _items(api_client, budget) == []
-        cats = (await api_client.get(f"/api/v1/{budget.id}/categories")).json()
-        assert envelope_id not in [c["id"] for c in cats]
-        r = await api_client.get(f"/api/v1/categories/{envelope_id}/target")
-        assert r.status_code == 404  # the category 404s, so its goal does too
-
-        r = await api_client.post(f"/api/v1/{budget.id}/changes/redo")
-        assert r.status_code == 200, r.text
-        [restored] = await _items(api_client, budget)
-        assert restored["id"] == wish["id"]
-        assert restored["funding"]["category_id"] == envelope_id
-        target = (await api_client.get(f"/api/v1/categories/{envelope_id}/target")).json()
-        assert target["target_amount"] == 1800.0
+        settings = (await api_client.get(_url(budget))).json()["settings"]
+        assert settings == {"cooling_days": 30}

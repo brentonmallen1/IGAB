@@ -35,7 +35,7 @@ def _url(budget) -> str:
 
 async def _add(api_client, budget, **body):
     body.setdefault("name", "Kayak")
-    body.setdefault("cost", "600")
+    body.setdefault("price", "600")
     body.setdefault("client_today", TODAY.isoformat())
     return await api_client.post(_url(budget), json=body)
 
@@ -106,6 +106,27 @@ class TestChangingIt:
         )
         assert r.status_code == 200, r.text
         assert r.json()["name"] == "Two kayaks"
+
+    async def test_a_priority_does_not_travel_with_the_item(self, api_client, home):
+        """A priority is its owner's. Handed to Sam, who may already have
+        one, the item arrives as one of Sam's ordinary items."""
+        mine = (await _add(api_client, home, name="Kayak")).json()
+        sams = (await _add(api_client, home, name="Grinder", owner_user_id=str(home.sam.id))).json()
+        for item in (mine, sams):
+            r = await api_client.post(
+                f"{_url(home)}/{item['id']}/priority",
+                json={"on": True, "client_today": TODAY.isoformat()},
+            )
+            assert r.status_code == 200, r.text
+        r = await api_client.patch(
+            f"{_url(home)}/{mine['id']}", json={"owner_user_id": str(home.sam.id)}
+        )
+        assert r.status_code == 200, r.text
+        assert r.json()["is_priority"] is False
+        items = {
+            i["id"]: i["is_priority"] for i in (await api_client.get(_url(home))).json()["items"]
+        }
+        assert items == {mine["id"]: False, sams["id"]: True}
 
     async def test_undo_gives_it_back(self, api_client, home):
         wish = (await _add(api_client, home)).json()

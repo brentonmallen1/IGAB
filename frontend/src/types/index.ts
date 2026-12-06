@@ -178,8 +178,9 @@ export interface CategoryGroup {
    *  endpoints. The grid says so now instead of letting the dialog be the
    *  first place anyone finds out. */
   archived_category_count: number
-  /** 'wishlist' for the group the Guide keeps: rename and delete are refused,
-   *  hide is not. Served from `CategoryGroup.system_key`. */
+  /** The key of a group the app keeps (rename and delete refused, hide not).
+   *  None is keyed today: the wishlist's group, the only one, is an ordinary
+   *  group now. Served from `CategoryGroup.system_key`. */
   system_key: string | null
 }
 
@@ -2075,40 +2076,63 @@ export interface SimilarTransaction {
   import_description: string | null
 }
 
-export interface WishlistDisciplineReport {
-  cooled_then_bought: number
-  cooled_then_dropped: number
-  bought_early: number
-  /** Dropped before the cooling-off period ended — resisted money, but not
-   *  something the cooling-off period did. */
-  dropped_early: number
-  still_open: number
-  /** Open wishes past their wait (or with none) — waiting on a decision, not
-   *  the calendar — and the rest of `still_open`. Served: whether a wish is
-   *  cooling is the server's `guide.wishlist.is_cooling`, on the reader's
-   *  day. */
-  ready_to_decide: number
-  still_cooling: number
-  /** Decided wishes the server can place against their wait, how many came
-   *  after it, and that share — the report's headline. Null with nothing
-   *  decided, which is not 0%. */
-  decided_count: number
-  waited_out_count: number
-  waited_out_share: number | null
-  /** Every dropped wish's cost, waited on or not. */
-  resisted_total: number
-  /** How many wishes `resisted_total` sums — the card's count. */
-  resisted_count: number
-  bought_total: number
-  /** How many wishes `bought_total` sums. */
+/** The wishlist's figures' and report's window: the calendar year of the
+ *  reader's date (January 1 to today), or all time. */
+export type WishlistRange = 'year' | 'all'
+
+export interface WishDaysToBuy {
+  days: number
+  item_id: string
+  name: string
+}
+
+/** What the wait did over the window (`guide.wishlist.wishlist_figures`).
+ *  Served by the wishlist itself and by its report. */
+export interface WishlistFigures {
+  range: WishlistRange
+  /** Bought after the cool-off, out of `bought_count`. */
+  bought_after_cooling: number
   bought_count: number
-  open_total: number
-  /** Mean days from adding a wish to buying it. */
-  avg_days_to_buy: number | null
-  avg_wish_cost: number | null
-  unplaced: number
-  /** The person's own waiting period for new wishes, in days. */
-  cooling_days: number
+  shortest: WishDaysToBuy | null
+  /** Days from adding to buying. Null with nothing bought: an average of no
+   *  days is not zero days. */
+  average_days: number | null
+  longest: WishDaysToBuy | null
+  /** What the items let go of would have cost, and how many. */
+  not_spent_total: number
+  let_go_count: number
+  /** Let go while still cooling off. */
+  let_go_during_cooling: number
+}
+
+/** How an item ended, or that it has not (`guide.wishlist.OUTCOMES`). */
+export type WishlistOutcome =
+  | 'bought_after_cooling'
+  | 'bought_during_cooling'
+  | 'let_go_after_cooling'
+  | 'let_go_during_cooling'
+  | 'still_cooling'
+  | 'still_wanted'
+
+/** `GET /reports/wishlist?range=` (`guide.wishlist.report_series`). */
+export interface WishlistReport {
+  range: WishlistRange
+  figures: WishlistFigures
+  /** Not spent per month across the window, and the running total. */
+  cumulative: { month: string; amount: number; cumulative: number }[]
+  /** Newest first. */
+  let_go: {
+    item_id: string
+    name: string
+    price: number
+    let_go_on: string | null
+    reason: string | null
+    owner_user_id: string | null
+  }[]
+  /** Largest first; a null owner is the household. */
+  by_whose: { owner_user_id: string | null; total: number; count: number }[]
+  /** Every outcome, zeros included. */
+  outcomes: { key: WishlistOutcome; count: number }[]
 }
 
 /** One line of Income Split's breakdown — served by

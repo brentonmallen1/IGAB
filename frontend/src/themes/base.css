@@ -699,18 +699,16 @@ textarea:focus-visible {
 .target-pill-track,
 .liability-page__progress-track,
 .sf-usage__bar,
-.wish__bar,
 .checkup-block__bar,
 .match-modal__confidence-bar {
   --glow-fall: 6px;
 }
 
-/* Four of the six tracks above are overflow:hidden, which clips a fill's
+/* Most of the tracks above are overflow:hidden, which clips a fill's
    box-shadow entirely, so the glow rides the track. .target-pill-track is
    overflow:visible and glows on its fill instead — see CategoryRow.css. */
 .liability-page__progress-track,
 .sf-usage__bar,
-.wish__bar,
 .checkup-block__bar,
 .match-modal__confidence-bar {
   box-shadow: var(--glow-accent);

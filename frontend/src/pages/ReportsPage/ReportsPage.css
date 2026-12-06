@@ -751,7 +751,7 @@
 }
 
 /* An aside a report makes about its own figures — "nothing is tagged yet",
-   "the average wish costs X". Quiet enough not to compete with the numbers,
+   "the savings rate excludes X". Quiet enough not to compete with the numbers,
    present enough that a caveat is not hidden. */
 .reports-note {
   margin: 0 0 var(--spacing-md);

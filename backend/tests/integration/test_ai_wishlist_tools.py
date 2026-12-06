@@ -63,7 +63,7 @@ async def _run(db_session, budget, name: str, args: dict) -> dict:
 class TestWhyAWishIsWaiting:
     async def test_it_is_kept_and_served(self, api_client, budget):
         made = await _wish(
-            api_client, budget, name="Standing desk", cost="350", wait_reason="  After the move.  "
+            api_client, budget, name="Standing desk", price="350", wait_reason="  After the move.  "
         )
         assert made["wait_reason"] == "After the move."
         listed = (
@@ -72,10 +72,10 @@ class TestWhyAWishIsWaiting:
         assert listed["items"][0]["wait_reason"] == "After the move."
 
     async def test_a_wish_without_one_has_none(self, api_client, budget):
-        assert (await _wish(api_client, budget, name="Kayak", cost="600"))["wait_reason"] is None
+        assert (await _wish(api_client, budget, name="Kayak", price="600"))["wait_reason"] is None
 
     async def test_it_can_be_changed_and_cleared(self, api_client, budget):
-        made = await _wish(api_client, budget, name="Kayak", cost="600", wait_reason="Summer.")
+        made = await _wish(api_client, budget, name="Kayak", price="600", wait_reason="Summer.")
         url = f"/api/v1/{budget.id}/wishlist/{made['id']}"
         changed = await api_client.patch(url, json={"wait_reason": "Next summer."})
         assert changed.json()["wait_reason"] == "Next summer."
@@ -83,14 +83,14 @@ class TestWhyAWishIsWaiting:
         assert cleared.json()["wait_reason"] is None
 
     async def test_an_edit_that_does_not_mention_it_leaves_it(self, api_client, budget):
-        made = await _wish(api_client, budget, name="Kayak", cost="600", wait_reason="Summer.")
+        made = await _wish(api_client, budget, name="Kayak", price="600", wait_reason="Summer.")
         url = f"/api/v1/{budget.id}/wishlist/{made['id']}"
-        assert (await api_client.patch(url, json={"cost": "650"})).json()[
+        assert (await api_client.patch(url, json={"price": "650"})).json()[
             "wait_reason"
         ] == "Summer."
 
     async def test_undoing_an_edit_puts_the_old_reason_back(self, api_client, budget):
-        made = await _wish(api_client, budget, name="Kayak", cost="600", wait_reason="Summer.")
+        made = await _wish(api_client, budget, name="Kayak", price="600", wait_reason="Summer.")
         url = f"/api/v1/{budget.id}/wishlist/{made['id']}"
         await api_client.patch(url, json={"wait_reason": "Never mind."})
         undo = await api_client.post(f"/api/v1/{budget.id}/changes/undo")
@@ -111,57 +111,55 @@ class TestListingWishes:
             api_client,
             budget,
             name="Standing desk",
-            cost="350",
+            price="350",
             cooling_days=14,
             wait_reason="After the move.",
-            funding={"mode": "existing", "category_id": str(budget.fun.id)},
+            category_id=str(budget.fun.id),
         )
         page = (
             await api_client.get(f"/api/v1/{budget.id}/wishlist?today={TODAY.isoformat()}")
         ).json()["items"][0]
         told = (await _run(db_session, budget, "list_wishes", {}))["wishes"][0]
         assert told["name"] == "Standing desk"
-        assert told["cost"] == page["cost"] == 350.0
-        assert told["envelope"] == page["funding"]["category_name"] == "Fun Money"
+        assert told["price"] == page["price"] == 350.0
+        assert told["envelope"] == page["envelope"]["name"] == "Fun Money"
         assert told["cooling_until"] == page["cooling_until"]
         assert told["wait_reason"] == "After the move."
-        assert told["reach"]["state"] == page["reach"]["state"]
-        assert told["reach"]["progress"] == page["reach"]["progress"]
 
     async def test_open_wishes_by_default_and_the_others_on_request(
         self, api_client, db_session, budget
     ):
-        await _wish(api_client, budget, name="Kayak", cost="600")
-        gone = await _wish(api_client, budget, name="Drone", cost="900")
-        await api_client.patch(
-            f"/api/v1/{budget.id}/wishlist/{gone['id']}",
-            json={"status": "dropped", "client_today": TODAY.isoformat()},
+        await _wish(api_client, budget, name="Kayak", price="600")
+        gone = await _wish(api_client, budget, name="Drone", price="900")
+        await api_client.post(
+            f"/api/v1/{budget.id}/wishlist/{gone['id']}/let-go",
+            json={"client_today": TODAY.isoformat()},
         )
         assert [
             w["name"] for w in (await _run(db_session, budget, "list_wishes", {}))["wishes"]
         ] == ["Kayak"]
-        dropped = await _run(db_session, budget, "list_wishes", {"status": "dropped"})
-        assert [(w["name"], w["dropped_at"]) for w in dropped["wishes"]] == [
+        let_go = await _run(db_session, budget, "list_wishes", {"status": "let_go"})
+        assert [(w["name"], w["let_go_on"]) for w in let_go["wishes"]] == [
             ("Drone", TODAY.isoformat())
         ]
-        assert (await _run(db_session, budget, "list_wishes", {"status": "done"}))["wishes"] == []
+        assert (await _run(db_session, budget, "list_wishes", {"status": "bought"}))["wishes"] == []
 
     async def test_a_search_narrows_by_name(self, api_client, db_session, budget):
-        await _wish(api_client, budget, name="Kayak", cost="600")
-        await _wish(api_client, budget, name="Standing desk", cost="350")
+        await _wish(api_client, budget, name="Kayak", price="600")
+        await _wish(api_client, budget, name="Standing desk", price="350")
         found = await _run(db_session, budget, "list_wishes", {"search": "DESK"})
         assert (found["total_wishes"], found["wishes"][0]["name"]) == (1, "Standing desk")
 
     async def test_a_wish_that_has_cooled_off_does_not_say_it_is_cooling(
         self, api_client, db_session, budget
     ):
-        await _wish(api_client, budget, name="Kayak", cost="600", cooling_days=0)
+        await _wish(api_client, budget, name="Kayak", price="600", cooling_days=0)
         assert (
             "cooling_until" not in (await _run(db_session, budget, "list_wishes", {}))["wishes"][0]
         )
 
     async def test_a_wishlist_switched_off_says_so(self, api_client, db_session, budget):
-        await _wish(api_client, budget, name="Kayak", cost="600")
+        await _wish(api_client, budget, name="Kayak", price="600")
         await api_client.put(f"/api/v1/{budget.id}/guide/preferences", json={"wishlist": False})
         told = await _run(db_session, budget, "list_wishes", {})
         assert told["enabled"] is False and "switched off" in told["note"]
@@ -173,9 +171,9 @@ class TestWhatAPurchaseWouldDo:
             api_client,
             budget,
             name="Game",
-            cost="70",
+            price="70",
             cooling_days=0,
-            funding={"mode": "existing", "category_id": str(budget.fun.id)},
+            category_id=str(budget.fun.id),
         )
         told = await _run(
             db_session, budget, "purchase_impact", {"amount": 60, "envelope": "fun money"}
@@ -187,10 +185,10 @@ class TestWhatAPurchaseWouldDo:
             "would_overspend": False,
         }
         assert told["month"] == "2026-09-01"
-        assert told["open_wishes"][0] | {"cost": 0} == {
+        assert told["open_wishes"][0] | {"price": 0} == {
             "name": "Game",
-            "cost": 0,
-            "this_purchase_as_percent_of_cost": 86,
+            "price": 0,
+            "this_purchase_as_percent_of_price": 86,
             "funded_from_the_same_envelope": True,
         }
 
@@ -220,8 +218,8 @@ class TestWhatAPurchaseWouldDo:
             api_client,
             budget,
             name="Game",
-            cost="70",
-            funding={"mode": "existing", "category_id": str(other.id)},
+            price="70",
+            category_id=str(other.id),
         )
         told = await _run(
             db_session,
@@ -413,7 +411,7 @@ class TestAddingAWishFromAChat:
         resp = await chat.decide(action["id"], "confirm", today="2026-09-20")
         assert resp.status_code == 200, resp.text
         (wish,) = await _wishes(db_session)
-        assert (wish.name, wish.cost, wish.wait_reason) == (
+        assert (wish.name, wish.price, wish.wait_reason) == (
             "Standing desk",
             Decimal("350.00"),
             "See how the move goes.",

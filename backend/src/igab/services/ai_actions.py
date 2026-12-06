@@ -263,7 +263,7 @@ class ActionService:
                 self.budget_id,
                 {
                     "name": params["to_name"],
-                    "cost": Decimal(params["amount"]),
+                    "price": Decimal(params["amount"]),
                     "cooling_days": params.get("cooling_days"),
                     "wait_reason": params.get("wait_reason"),
                     "url": params.get("url"),

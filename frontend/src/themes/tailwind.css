@@ -25,6 +25,8 @@
    Tailwind utility of the same name. A page joins this list in the change
    that migrates it. */
 @source "../components/ui";
+@source "../components/wishlist";
+@source "../pages/WishlistPage";
 
 @theme inline reference {
   /* Clear the defaults: only the scale below exists. */

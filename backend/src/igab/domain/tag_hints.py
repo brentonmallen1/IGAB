@@ -21,11 +21,6 @@ from functools import cache
 
 from igab.domain.tag_implication import implied_by
 
-#: Never proposed. `wishlist` is derived from the wish -> envelope link by
-#: `guide.wishlist_service`, and re-derived on the next wishlist write, so
-#: offering it would be offering a choice the app immediately overrules.
-DERIVED_KEYS = frozenset({"wishlist"})
-
 
 @dataclass(frozen=True)
 class TagSuggestion:
@@ -149,8 +144,6 @@ def suggest_review_tags(
     """
     out: list[TagSuggestion] = []
     for hint in TAG_HINTS:
-        if hint.system_key in DERIVED_KEYS:
-            continue
         matched = _matched_name(hint, category_name, group_name)
         if matched is not None:
             out.append(TagSuggestion(system_key=hint.system_key, matched_on=matched))

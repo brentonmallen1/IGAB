@@ -1,7 +1,7 @@
 import uuid
 from datetime import date
 from decimal import Decimal
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 
@@ -66,7 +66,7 @@ from igab.api.v1.schemas.report import (
     TopCategory,
     VolatilityItem,
     VolatilityResponse,
-    WishlistDisciplineResponse,
+    WishlistReportResponse,
 )
 from igab.dependencies import (
     BudgetAccess,
@@ -99,7 +99,7 @@ from igab.services.report_basics import (
     income_by_source,
     savings_contributors,
     spending_trends,
-    wishlist_discipline,
+    wishlist_report,
 )
 from igab.services.report_basics import (
     subscriptions_report as subscriptions_report_data,
@@ -985,17 +985,17 @@ async def discretionary_report(
     )
 
 
-@router.get("/{budget_id}/reports/wishlist", response_model=WishlistDisciplineResponse)
-async def wishlist_discipline_report(
+@router.get("/{budget_id}/reports/wishlist", response_model=WishlistReportResponse)
+async def wishlist_report_endpoint(
     budget_id: BudgetAccess,
     current_user: CurrentUser,
     report_svc: Annotated[ReportService, Depends(get_report_service)],
     today: ReaderToday,
-) -> WishlistDisciplineResponse:
-    """What the cooling-off period did. All time, because a habit measured
-    over twelve months forgets the wish you talked yourself out of two years
-    ago. Dated all the same: whether an open wish is past its wait is a
-    question about the reader's day."""
-    return WishlistDisciplineResponse.model_validate(
-        await wishlist_discipline(report_svc.session, budget_id, today)
+    range: Literal["year", "all"] = Query("year"),
+) -> WishlistReportResponse:
+    """What the wait did and what was not spent, over the last twelve months
+    or all time. Dated by the reader's day: the window ends on it, and
+    whether an item is still cooling is a question about it."""
+    return WishlistReportResponse.model_validate(
+        await wishlist_report(report_svc.session, budget_id, today, range)
     )

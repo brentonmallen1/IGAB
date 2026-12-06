@@ -65,6 +65,7 @@ from igab.domain.snapshot_format import (
     predates_revision,
 )
 from igab.domain.targets import normalize_legacy_target
+from igab.guide.wishlist_legacy import WISHLIST_REBUILD_REVISION, legacy_wishlist
 from igab.repositories.tag_repo import seed_system_tags
 from igab.services.account_type_service import ensure_account_types_seeded
 from igab.services.budget_provisioning import grant_owner, unique_budget_name
@@ -556,11 +557,28 @@ async def _load(
             ).scalar_one()
         )
 
+    # A file from before the wishlist rebuild: its items are read the way
+    # the migration rewrote every live wishlist, and its projects become tags.
+    legacy_tags: list[tuple[str, list[str]]] = []
+    rows_for: dict[str, list[dict[str, Any]]] = {}
+    if predates_revision(file_revision, WISHLIST_REBUILD_REVISION, migration_history()):
+        rows_for["wishlist_items"], legacy_tags = legacy_wishlist(
+            table_rows(archive, "wishlist_items"), table_rows(archive, "wishlist_projects")
+        )
+
+    # The people a row may name (a wish's owner): the budget's members as
+    # they stand now, whichever way in this is.
+    remap["users"] = await _members(session, budget_id)
+
     counts: dict[str, int] = {"budgets": 1}
     for table in carried_tables():
         if table.name == "budgets":
             continue
-        counts[table.name] = await _insert_table(session, archive, table, remap, plan)
+        counts[table.name] = await _insert_table(
+            session, archive, table, remap, plan, rows=rows_for.get(table.name)
+        )
+    if legacy_tags:
+        await _insert_legacy_wishlist_tags(session, budget_id, legacy_tags, remap)
 
     for table in carried_tables():
         if deferred_columns(table):
@@ -616,6 +634,12 @@ def _build_remap(
     if target_budget_id is not None:
         remap["budgets"][str(source["id"])] = target_budget_id
     return remap
+
+
+async def _members(session: AsyncSession, budget_id: UUID) -> dict[str, UUID]:
+    members = Base.metadata.tables["budget_members"]
+    ids = await session.execute(select(members.c.user_id).where(members.c.budget_id == budget_id))
+    return {str(i): i for i in ids.scalars()}
 
 
 async def _standing_rows(session: AsyncSession, budget_id: UUID) -> dict[str, dict[str, UUID]]:
@@ -688,6 +712,13 @@ def _translate(
         target = _reference_target(table, column, raw)
         if target is None:
             continue
+        if target == "users":
+            # A person, not a row of the budget: kept while they are a member
+            # of the budget it lands in, and none otherwise — a wish whose
+            # owner is not here becomes the household's rather than failing
+            # the whole restore.
+            row[column.name] = remap["users"].get(str(row[column.name]))
+            continue
         if target in PRESERVED_ON_RESTORE:
             # A pointer at a row the file does not carry and a restore does
             # not delete (`_standing_rows`). Kept while that row is still
@@ -732,16 +763,19 @@ async def _insert_table(
     table: Any,
     remap: dict[str, dict[str, UUID]],
     plan: ImportPlan,
+    *,
+    rows: Sequence[Mapping[str, Any]] | None = None,
 ) -> int:
     """Core inserts, in chunks, with no ORM objects.
 
     100k Transaction instances in an identity map would be the whole memory
     budget on their own, and none of the ORM's services are wanted here: these
-    rows are already exactly what they should be.
+    rows are already exactly what they should be. `rows`, when given, stands
+    in for the file's member — a legacy table already translated.
     """
     chunk: list[dict[str, Any]] = []
     total = 0
-    for raw in iter_rows(archive, table.name):
+    for raw in iter_rows(archive, table.name) if rows is None else rows:
         chunk.append(_translate(table, raw, remap, plan))
         if len(chunk) >= IMPORT_CHUNK:
             await session.execute(insert(table), chunk)
@@ -751,6 +785,28 @@ async def _insert_table(
         await session.execute(insert(table), chunk)
         total += len(chunk)
     return total
+
+
+async def _insert_legacy_wishlist_tags(
+    session: AsyncSession,
+    budget_id: UUID,
+    tags: Sequence[tuple[str, Sequence[str]]],
+    remap: dict[str, dict[str, UUID]],
+) -> None:
+    """The tags an old file's projects became (`legacy_wishlist`)."""
+    tag_table = Base.metadata.tables["wishlist_tags"]
+    members = Base.metadata.tables["wishlist_item_tags"]
+    wishes = remap.get("wishlist_items") or {}
+    for name, old_item_ids in tags:
+        tag_id = uuid4()
+        await session.execute(insert(tag_table).values(id=tag_id, budget_id=budget_id, name=name))
+        rows = [
+            {"wish_id": wishes[old], "tag_id": tag_id}
+            for old in dict.fromkeys(old_item_ids)
+            if old in wishes
+        ]
+        if rows:
+            await session.execute(insert(members), rows)
 
 
 async def _link_deferred(

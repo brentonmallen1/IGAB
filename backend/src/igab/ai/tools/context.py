@@ -123,8 +123,8 @@ async def build_tool_context(session, budget_id: uuid.UUID, today: date) -> Tool
             LiabilityRepository(session), account_repo, category_repo, transaction_repo
         ),
         scheduled=ScheduledTransactionRepository(session),
-        # On the same budget service, so a wish's reach is worked out from
-        # the balances the month lookup returns.
+        # On the same budget service, so the envelope a wish names reads the
+        # balances the month lookup returns.
         wishlist=WishlistService(session, budget_service=budgets),
         targets=TargetRepository(session),
     )

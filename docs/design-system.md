@@ -543,9 +543,9 @@ A page joins that list in the PR that migrates it, so an old class such as
    fold open, the answer tiles of a decision, the glossary's term chips
    (they open a definition, they don't filter), the paycheck column's
    name (a heading edited in place), the emergency fund's range slider.
-   The wishlist still uses `.guide-link-button`, `.guide-viewswitch`,
-   `.guide-icon-button`, `.guide-checkup__run` and `.tool__field`; those
-   go with its redesign.
+   The wishlist used `.guide-link-button`, `.guide-viewswitch`,
+   `.guide-icon-button`, `.guide-checkup__run` and `.tool__field`; they
+   went with its rebuild.
 
 8. Colour pass. **Done.** The owner's read after step 7: the migrated
    screens lost the colour that said "you can press this", so what is
@@ -613,9 +613,11 @@ A page joins that list in the PR that migrates it, so an old class such as
      (the quick-add and split-line memos).
    - Activity's "Revert to here" line is a `remove` Button.
 
-The wishlist is not migrated control by control. It is being redesigned as a
-whole (what it does as well as how it looks), and moves onto the primitives
-as part of that.
+The wishlist was not migrated control by control. It is being rebuilt as a
+whole (what it does as well as how it looks); its old UI and its 55 raw
+controls are gone, so the baseline is empty. The new `components/wishlist/`
+and `pages/WishlistPage/` are held to primitives only, with no CSS of their
+own, by `wishlistStyling.test.ts`.
 
 Each migration PR deletes the CSS it replaces, lowers the baseline, and
 updates the tests that read those class names (89 test files do today).

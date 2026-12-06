@@ -19,6 +19,7 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from uuid import UUID
 
+from sqlalchemy import func
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from igab.db.models import (
@@ -60,9 +61,11 @@ from igab.db.models import (
     TransactionMatch,
     User,
     WishlistItem,
-    WishlistProject,
+    WishlistTag,
     category_tags,
     payee_tags,
+    wishlist_item_tags,
+    wishlist_mark_seen,
 )
 from igab.repositories.tag_repo import seed_system_tags
 
@@ -270,8 +273,16 @@ async def build_full_budget(session: AsyncSession, owner: User) -> FullBudget:
     await session.flush()
     view_group = BudgetViewGroup(view_id=view.id, name="Need")
     session.add(view_group)
-    project = WishlistProject(budget_id=budget.id, name="Kitchen", category_id=category.id)
-    session.add(project)
+    wish_tag = WishlistTag(budget_id=budget.id, name="Kitchen")
+    wish = WishlistItem(
+        budget_id=budget.id,
+        name="Range hood",
+        vendor="Copperpot Kitchen",
+        price=Decimal("340.00"),
+        category_id=category.id,
+        added_on=date(2026, 8, 1),
+    )
+    session.add_all([wish_tag, wish])
     attachment = TransactionAttachment(
         transaction_id=plain.id,
         filename="r.webp",
@@ -281,6 +292,10 @@ async def build_full_budget(session: AsyncSession, owner: User) -> FullBudget:
     )
     session.add(attachment)
     await session.flush()
+    await session.execute(wishlist_item_tags.insert().values(wish_id=wish.id, tag_id=wish_tag.id))
+    await session.execute(
+        wishlist_mark_seen.insert().values(wish_id=wish.id, user_id=owner.id, seen_at=func.now())
+    )
 
     session.add_all(
         [
@@ -316,14 +331,6 @@ async def build_full_budget(session: AsyncSession, owner: User) -> FullBudget:
                 action="create",
                 after={"amount": "-50.00"},
                 user_id=owner.id,
-            ),
-            WishlistItem(
-                budget_id=budget.id,
-                project_id=project.id,
-                name="Range hood",
-                cost=Decimal("340.00"),
-                category_id=category.id,
-                priority=1,
             ),
             AIJob(
                 budget_id=budget.id,

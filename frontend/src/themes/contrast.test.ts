@@ -39,7 +39,7 @@ const BALANCE_CHIP_HOVER_TINT = 14
 const NEGATIVE_CHIP_TINT = 24
 
 /**
- * The Done button's fill, read out of Wishlist.css rather than retyped here.
+ * A wash's percentage, read out of its stylesheet rather than retyped here.
  *
  * It is a `color-mix` written in a component stylesheet, not a theme token,
  * so the loader above never sees it — and a number copied into this file
@@ -57,7 +57,6 @@ function washPercent(file: string, selector: string): number {
   return Number(pct[1])
 }
 
-const WISH_DONE_TINT = washPercent('components/guide/wishlist/Wishlist.css', '.wish__done')
 /** The credit-card list's ground: a wash of the accent over the chrome band. */
 const CARDS_BODY_TINT = washPercent(
   'components/budget/CreditCardsSection/CreditCardsSection.css',
@@ -476,35 +475,10 @@ function checksFor(theme: string): Check[] {
     AA_TEXT
   )
 
-  // The wishlist prints semantic colours at 10–13px in places the suite could
-  // not see. The Done button is --color-positive on a wash OF that colour —
-  // the thinnest pairing in the app — and it sits on two grounds: the sunken
-  // well for an ordinary card, the raised surface for a hero card (a step
-  // LIGHTER in light themes, so the tighter one). The percentage is read out
-  // of Wishlist.css rather than repeated here. The history row's "still in
-  // Bike" prompt is --color-warning on the sunken well. Same shape of miss as
-  // --color-negative failing on --sidebar-bg in 19 of 40 themes.
-  const positive = token(theme, 'color-positive')
-  for (const ground of ['surface-sunken', 'surface-raised'] as const) {
-    const surface = token(theme, ground) ?? token(theme, 'bg-secondary')
-    add(
-      `wishlist Done label on its positive wash over ${ground}`,
-      positive,
-      surface && positive ? tint(positive, surface, WISH_DONE_TINT) : null,
-      AA_TEXT
-    )
-  }
-  const wishWell = token(theme, 'surface-sunken') ?? token(theme, 'bg-secondary')
-  add('wishlist "reachable now" on the well', positive, wishWell, AA_TEXT)
-  // The chat's action card is a sunken well too, and its "See it in the
+  // The chat's action card is a sunken well, and its "See it in the
   // wishlist" link is the accent at 12px on it (ActionCard.css).
-  add('chat action link on the well', token(theme, 'color-accent'), wishWell, AA_TEXT)
-  add(
-    'wishlist "still in Bike" prompt on the well',
-    token(theme, 'color-warning'),
-    wishWell,
-    AA_TEXT
-  )
+  const well = token(theme, 'surface-sunken') ?? token(theme, 'bg-secondary')
+  add('chat action link on the well', token(theme, 'color-accent'), well, AA_TEXT)
 
   // A card's line and its opened figures print "overspent" in red and "to
   // categorize" / "not covered" in the warning colour at 11–13px, on the card

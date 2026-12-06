@@ -37,6 +37,7 @@ const MONEY_FIELDS = new Set([
   'statement_balance',
   'cleared_balance',
   'adjustment_amount',
+  // A wish's price before the wishlist's rebuild, on rows the log keeps.
   'cost',
   'minimum_payment',
   'minimum_payment_floor',
@@ -79,7 +80,7 @@ export function formatFieldValue(field: string, value: unknown, names: Names): s
   return text
 }
 
-/** "category_id" → "category", "_tag_ids" → "tags", "is_priority" → "pinned"…
+/** "category_id" → "category", "_tag_ids" → "tags"…
  *  mostly mechanical; the few special cases are spellings a person expects. */
 export function fieldLabel(field: string): string {
   if (field === '_tag_ids') return 'tags'
