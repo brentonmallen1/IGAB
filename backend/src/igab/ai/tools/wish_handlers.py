@@ -1,11 +1,15 @@
 """The wishlist, for the chat: what is on it, and what a purchase is beside it.
 
 Read-only, and through `WishlistService.overview` — the same call the
-wishlist page makes — so an item's cool-off, its envelope and its priority
-are the page's figures and not a second calculation of them.
+wishlist page makes — so an item's price now, its cool-off, its envelope and
+its priority are the page's figures and not a second calculation of them.
+Likeness is `wishlist.similar_items` and `from_same_vendor`, and what a
+purchase would leave toward a priority is `wishlist.priority_share`: the
+rules the add form and the cards use.
 """
 
 import re
+import uuid
 from decimal import Decimal
 from typing import Any
 
@@ -18,6 +22,7 @@ from igab.ai.tools.handlers import _enum, month_grid
 from igab.ai.tools.shape import DEFAULT_ROW_LIMIT, money, with_notes
 from igab.domain.enums import TargetType
 from igab.domain.price_seen import HAND
+from igab.guide import wishlist as wish_rules
 from igab.repositories.ai_chat_repo import AIChatRepository
 
 WISH_STATUSES = ("wanted", "bought", "let_go")
@@ -62,26 +67,44 @@ def _price_point(point: dict[str, Any], names: dict[Any, str]) -> dict[str, Any]
     return out
 
 
+def _cool_off(row: dict[str, Any]) -> dict[str, Any]:
+    """A wanted item's cool-off as served: days left while it runs, days
+    past once over ("5 days past its cool-off"). Nothing once it ended."""
+    if row["status"] != "wanted":
+        return {}
+    cooling = row.get("cooling") or {}
+    if cooling.get("days_left"):
+        return {
+            "cooling_days_left": cooling["days_left"],
+            "cooling_until": cooling["until"].isoformat(),
+        }
+    if cooling.get("days_past") is not None:
+        return {"days_past_cooling": cooling["days_past"]}
+    return {}
+
+
 def _wish(row: dict[str, Any], owners: dict[Any, str], tags: dict[Any, str]) -> dict[str, Any]:
-    """One item as the model reads it: whose it is, what it costs, where it
-    would come out of, its cool-off, and why it is being waited on."""
+    """One item as the model reads it: whose it is, what it costs now, where
+    it would come out of, its cool-off, and why it is being waited on."""
     envelope = row.get("envelope")
     out: dict[str, Any] = {
         "name": row["name"],
         "owner": owners.get(row.get("owner_user_id"), HOUSEHOLD),
-        "price": money(row["price"]),
+        # The price now (`wishlist.price_now`): the latest price seen, else
+        # the one typed — what its card and the table show.
+        "price": money(row["price_now"]),
         "status": row["status"],
         "added_on": row["added_on"].isoformat() if row.get("added_on") else None,
         "envelope": envelope["name"] if envelope else None,
     }
+    if row.get("price") is not None and money(row["price"]) != out["price"]:
+        out["price_when_added"] = money(row["price"])
     if row.get("vendor"):
         out["vendor"] = row["vendor"]
     named = [tags[t] for t in row.get("tag_ids") or [] if t in tags]
     if named:
         out["tags"] = named
-    cooling = row.get("cooling") or {}
-    if cooling.get("days_left"):
-        out["cooling_until"] = cooling["until"].isoformat()
+    out.update(_cool_off(row))
     if row.get("wait_reason"):
         out["wait_reason"] = row["wait_reason"]
     seen = row.get("price_seen")
@@ -101,31 +124,6 @@ def _wish(row: dict[str, Any], owners: dict[Any, str], tags: dict[Any, str]) -> 
     return out
 
 
-async def _open_wishes(ctx: ToolContext, *, same_as: Any = None) -> list[dict[str, Any]] | None:
-    """Open wishes, shaped, or None when the wishlist is off.
-
-    ``same_as`` is an envelope's id: wishes funded from it are marked, by id
-    and not by name, because two groups can each hold an envelope called the
-    same thing.
-    """
-    view = await ctx.wishlist.overview(ctx.budget_id, ctx.today)
-    if not view["enabled"]:
-        return None
-    wanted = [row for row in view["items"] if row["status"] == "wanted"]
-    owners = await _owners(ctx, wanted)
-    tags = {t["id"]: t["name"] for t in view["tags"]}
-    return [
-        _wish(row, owners, tags)
-        | ({"same_envelope": True} if same_as and _envelope_id(row) == same_as else {})
-        for row in wanted
-    ]
-
-
-def _envelope_id(row: dict[str, Any]) -> Any:
-    envelope = row.get("envelope")
-    return envelope["category_id"] if envelope else None
-
-
 async def list_wishes(ctx: ToolContext, args: dict) -> dict:
     view = await ctx.wishlist.overview(ctx.budget_id, ctx.today)
     if not view["enabled"]:
@@ -143,6 +141,7 @@ async def list_wishes(ctx: ToolContext, args: dict) -> dict:
         "status": status,
         "total_wishes": len(rows),
         "wishes": rows[:DEFAULT_ROW_LIMIT],
+        "tags_on_the_list": [t["name"] for t in view["tags"]],
     }
     if len(rows) > DEFAULT_ROW_LIMIT:
         with_notes(
@@ -152,9 +151,12 @@ async def list_wishes(ctx: ToolContext, args: dict) -> dict:
     return with_notes(
         result,
         "owner: whose item it is; household = everyone's. A person's own items are "
-        "the ones with their name, and the household's are theirs too. envelope: "
-        "the one it would come out of, if named. priority: its owner's one "
-        "priority. cooling_until appears only while an item is still cooling off.",
+        "the ones with their name, and the household's are theirs too. price: the "
+        "price now (the latest seen, else the one entered); price_when_added only "
+        "when that differs. envelope: the one it would come out of, if named; the "
+        "wishlist holds no money of its own. priority: its owner's one priority. "
+        "cooling_days_left while an item is still cooling off; days_past_cooling "
+        "once it is over. tags_on_the_list: every tag the household has.",
     )
 
 
@@ -233,6 +235,49 @@ async def set_aside(ctx: ToolContext, known: list[rules.Envelope]) -> frozenset[
     return frozenset(by_id[i] for i in saving | bills if i in by_id)
 
 
+def _similar(
+    rows: list[dict[str, Any]], item: str, vendor: str | None
+) -> list[tuple[dict[str, Any], str]]:
+    """The wanted items like the purchase, each with why: a close name
+    (`similar_items`, best first), then the rest from the same vendor
+    (`from_same_vendor`): priorities first, then the longest waiting, so the
+    answer leads with what the household has said matters most."""
+    rows = sorted(rows, key=lambda r: (not r.get("is_priority"), r["added_on"], str(r["id"])))
+    inputs = [
+        wish_rules.SimilarInput(
+            id=r["id"], name=r["name"], vendor=r.get("vendor"), link_key=None, status=r["status"]
+        )
+        for r in rows
+    ]
+    by_id = {r["id"]: r for r in rows}
+    out: list[tuple[dict[str, Any], str]] = []
+    if item:
+        for match in wish_rules.similar_items(
+            name=item, vendor=vendor, link_key=None, items=inputs
+        ):
+            out.append((by_id[match.id], "a close name"))
+    named = {r["id"] for r, _ in out}
+    for wish_id in wish_rules.from_same_vendor(vendor, inputs):
+        if wish_id not in named:
+            out.append((by_id[wish_id], "the same vendor"))
+    return out
+
+
+def _share_input(row: dict[str, Any]) -> wish_rules.ShareInput:
+    """A served row as `priority_share` reads it, at its price now."""
+    envelope = row.get("envelope")
+    return wish_rules.ShareInput(
+        id=row["id"],
+        name=row["name"],
+        status=row["status"],
+        is_priority=bool(row.get("is_priority")),
+        category_id=envelope["category_id"] if envelope else None,
+        price=row["price_now"],
+        owner_user_id=row.get("owner_user_id"),
+        added_on=row["added_on"],
+    )
+
+
 async def purchase_impact(ctx: ToolContext, args: dict) -> dict:
     try:
         amount = rules.parse_amount(args.get("amount"))
@@ -244,7 +289,8 @@ async def purchase_impact(ctx: ToolContext, args: dict) -> dict:
         found = reading_side(args.get("envelope"), known)
     except rules.NotAnEnvelope as exc:
         return {"error": str(exc)}
-    envelope = None
+    envelope: dict[str, Any] | None = None
+    envelope_id: Any = None
     if found is not None:
         row = next(
             (
@@ -258,17 +304,63 @@ async def purchase_impact(ctx: ToolContext, args: dict) -> dict:
         )
         if row is None or row["available"] is None:
             return {"error": f"{found.name} holds no spendable balance this month."}
-        envelope = {
-            "name": found.name,
-            "group": found.group,
-            "available": row["available"],
-        }
-    wishes = await _open_wishes(ctx, same_as=found.id if found else None)
+        envelope = {"name": found.name, "group": found.group, "available": row["available"]}
+        envelope_id = found.id
+
+    view = await ctx.wishlist.overview(ctx.budget_id, ctx.today)
+    wanted = [r for r in view["items"] if r["status"] == "wanted"] if view["enabled"] else []
+    item = " ".join(str(args.get("item") or "").split())
+    vendor = " ".join(str(args.get("vendor") or "").split()) or None
+    alike = _similar(wanted, item, vendor)
+    owners = await _owners(ctx, wanted)
+    tags = {t["id"]: t["name"] for t in view["tags"]}
+    similar = [{**_wish(r, owners, tags), "like_it": why} for r, why in alike]
+
+    if envelope is None:
+        # None named: the envelope the closest similar item names, said so,
+        # so "a stove would come out of Hobbies" has a source.
+        first = next((r for r, _ in alike if r.get("envelope")), None)
+        if first is not None:
+            named = first["envelope"]
+            where = next((e for e in known if e.id == named["category_id"]), None)
+            envelope = {
+                "name": named["name"],
+                "group": where.group if where else None,
+                "available": named["available"],
+                "from_similar": first["name"],
+            }
+            envelope_id = named["category_id"]
+
+    priority = None
+    if envelope is not None:
+        # The purchase as if it were the asker's own item on that envelope:
+        # the answer its card would give on the wishlist (`priority_share`).
+        priority = wish_rules.priority_share(
+            wish_rules.ShareInput(
+                id=uuid.uuid4(),
+                name=item or "this purchase",
+                status="wanted",
+                is_priority=False,
+                category_id=envelope_id,
+                price=amount,
+                owner_user_id=ctx.asker_id,
+                added_on=ctx.today,
+            ),
+            [_share_input(r) for r in wanted],
+            Decimal(str(envelope["available"])),
+        )
+    priority_owner = None
+    if priority is not None:
+        owner_id = next(r["owner_user_id"] for r in wanted if r["id"] == priority.item_id)
+        priority_owner = owners.get(owner_id, HOUSEHOLD)
+
     result = impact_of(
         amount,
         ready_to_assign=Decimal(str(grid["ready_to_assign"])),
         envelope=envelope,
-        wishes=wishes or [],
+        similar=similar,
+        priority=priority,
+        priority_owner=priority_owner,
         candidates=spendable(grid, ctx.asker, await set_aside(ctx, known)),
     )
     result["month"] = grid["month"]
@@ -277,6 +369,8 @@ async def purchase_impact(ctx: ToolContext, args: dict) -> dict:
         # Said loosely and taken to mean this one: the answer names it, so a
         # wrong guess is seen rather than believed.
         result["envelope_understood_as"] = f"{found.group} / {found.name}"
-    if wishes is None:
-        with_notes(result, "The wishlist is switched off, so no wishes are compared.")
+    if not view["enabled"]:
+        with_notes(result, "The wishlist is switched off, so nothing on it is compared.")
+    elif not item and not vendor:
+        with_notes(result, "No item or vendor was given, so nothing on the wishlist is compared.")
     return result

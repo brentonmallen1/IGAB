@@ -63,6 +63,11 @@ export const Badges: Story = {
       <Badge tone="info" icon={<Landmark />}>
         Bank-pending
       </Badge>
+      {TONES.map((tone) => (
+        <Badge key={`solid-${tone}`} tone={tone} solid>
+          {tone} solid
+        </Badge>
+      ))}
     </div>
   ),
 }

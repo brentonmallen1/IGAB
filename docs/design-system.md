@@ -324,6 +324,13 @@ A short, non-pressable label on a thing: its status ("Reconciled",
 wash of itself. A count in a corner stays `count-badge` (base.css). A chip
 you can press is a ToggleChip, a Button or a SegmentedControl option.
 
+`Badge solid` is the one for a badge over a picture (`MediaSlot badge`): the
+tone filled, inverse text on it (`TONE_SOLID`), and a raised fill with an
+edge for `neutral`. A wash is see-through, so on a light photo it was all
+but gone; a solid badge reads the same on any picture. `contrast.test.ts`
+holds inverse text on each solid tone to AA in every theme. Storybook "Badges
+on pictures" shows it on a light, a dark and a busy photo.
+
 ### Cards, tables and meters
 
 Built for the wishlist, the first area rebuilt with no stylesheet of its own;
@@ -336,10 +343,11 @@ each is in Storybook under "Cards, tables and meters".
 | `edge-mark` | The same mark at the start of a row: a 3px accent bar inside it. A utility in `tailwind.css`, so a table row (`TableRow marked`) and a list row are one edge. |
 | `Table` | A table read across: a raised section, the header in muted small type, rows ruled by a hairline, scrolling sideways inside the section when it is wider than its room. `TableCell quiet` for supporting text, `align="end"` for figures, `clip` for a sentence in a column of short facts (one line, the whole text in its title). `TableGroupRow` heads a group inside the one table, on the sunken band, so a grouped list keeps its columns lined up all the way down instead of becoming a table per group. |
 | `Meter` | How far along something is (a cool-off): a thin grey bar, a native `<progress>`. Grey because how far a wait has run is a fact, not a state. |
-| `MediaSlot` | Where a thing's picture goes: `card` (a 5:2 band on top of a card), `row` (a phone list, the tap floor's size), `thumb` (a table row), `picture` (a dialog's own picture of the thing, 128px square, beside its name). Without a picture, a sunken well with a picture icon, the same in every theme. |
+| `MediaSlot` | Where a thing's picture goes: `card` (a 5:2 band on top of a card), `row` (a phone list, the tap floor's size), `thumb` (a table row), `picture` (a dialog's own picture of the thing, 128px square, beside its name). Without a picture, a sunken well with a picture icon, the same in every theme. `badge` pins a `Badge solid` to its top corner, over the picture. |
 
 - **A mark is never colour alone.** A marked card or row also says so in
-  words: a "Priority" badge on a card, hidden text in a row.
+  words: a "Priority" badge on a card (solid, over its picture), hidden text
+  in a row.
 - `contrast.test.ts` holds the Meter's fill on its track and the accent edge
   on a raised card to the 3:1 non-text bar in every theme.
 
@@ -647,7 +655,11 @@ The wishlist was not migrated control by control. It is being rebuilt as a
 whole (what it does as well as how it looks); its old UI and its 55 raw
 controls are gone, so the baseline is empty. The new `components/wishlist/`
 and `pages/WishlistPage/` are held to primitives only, with no CSS of their
-own, by `wishlistStyling.test.ts`.
+own, by `wishlistStyling.test.ts`. So is the Wishlist report, which lives in
+its own folder for that reason (`components/reports/wishlist/`, scanned by
+Tailwind): the report chrome around it (`ReportHeader`, `MetricCard`,
+`ReportExportButton`) is the shared one, and the report's own parts are
+primitives, with the chart's colours as CSS variables.
 
 Each migration PR deletes the CSS it replaces, lowers the baseline, and
 updates the tests that read those class names (89 test files do today).

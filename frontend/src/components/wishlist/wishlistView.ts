@@ -151,7 +151,7 @@ export function groupWishes(items: Wish[], by: GroupBy, ctx: GroupContext): Wish
 }
 
 export function sumPrices(items: Wish[]): number {
-  return sumAmounts(items.map((w) => w.price))
+  return sumAmounts(items.map((w) => w.price_now))
 }
 
 /** The phone's chips, as the list they draw: Priority narrows to the

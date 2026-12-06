@@ -367,15 +367,28 @@ class TestTheLockBehindConfirm:
 class TestAddingAWish:
     PARAMS = {"to_name": "Standing desk", "amount": "350.00", "month": "2026-09-01"}
 
-    def test_it_is_said_with_its_cooling_off(self):
+    def test_it_is_said_with_its_cool_off(self):
         assert rules.sentence("add_wish", {**self.PARAMS, "cooling_days": 14}) == (
-            'add "Standing desk" (350.00) to the wishlist with a 14-day cooling-off'
+            'add "Standing desk" (350.00) to the wishlist with a 14-day cool-off'
         )
 
     def test_no_period_named_is_the_usual_one(self):
-        assert "the usual cooling-off" in rules.sentence("add_wish", self.PARAMS)
-        assert "a 0-day cooling-off" in rules.sentence(
-            "add_wish", {**self.PARAMS, "cooling_days": 0}
+        assert "the usual cool-off" in rules.sentence("add_wish", self.PARAMS)
+        assert "a 0-day cool-off" in rules.sentence("add_wish", {**self.PARAMS, "cooling_days": 0})
+
+    def test_it_names_the_vendor_and_the_tags_when_it_has_them(self):
+        said = rules.sentence(
+            "add_wish", {**self.PARAMS, "vendor": "Trailhead", "tags": ["Outdoors", "Gear"]}
+        )
+        assert said == (
+            'add "Standing desk" (350.00) from Trailhead to the wishlist, tagged '
+            "Outdoors, Gear, with the usual cool-off"
+        )
+
+    def test_a_proposal_stored_before_vendor_and_tags_still_reads(self):
+        # Rows written before PR 5 have neither key.
+        assert rules.sentence("add_wish", self.PARAMS) == (
+            'add "Standing desk" (350.00) to the wishlist with the usual cool-off'
         )
 
     def test_it_has_a_tool_and_a_setting_like_every_kind(self):
@@ -458,6 +471,6 @@ class TestAWishFromAChat:
     def test_an_empty_description_is_none(self):
         assert rules.wish_notes("   ") is None and rules.wish_notes(None) is None
 
-    def test_one_too_long_is_refused_not_cut(self):
-        with pytest.raises(ValueError, match="Keep the description under"):
-            rules.wish_notes("x" * 2001)
+    def test_one_too_long_is_kept_whole_for_the_words_check_to_refuse(self):
+        # Never cut: `wishlist.words_error` refuses it, for the chat and MCP alike.
+        assert rules.wish_notes("x" * 2001) == "x" * 2001

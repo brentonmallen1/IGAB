@@ -12,6 +12,7 @@ import {
   eachHaveOne,
   footerNote,
   newDraft,
+  parseCoolOffDays,
   possessive,
   priorityHelp,
   priorityHolder,
@@ -214,5 +215,28 @@ describe('the priority', () => {
     expect(tookOverText(desk, ['Jane', 'Sam'])).toBe(
       'Took over from Standing desk frame. Jane, Sam and the household each have one.'
     )
+  })
+})
+
+describe('parseCoolOffDays', () => {
+  it.each([
+    ['30', 30],
+    [' 14 ', 14],
+    ['0', 0],
+    ['365', 365],
+  ])('reads %j as %i days', (typed, days) => {
+    expect(parseCoolOffDays(typed, 365)).toEqual({ days, error: null })
+  })
+
+  it.each(['', '  ', '14.5', '-3', '1e2', 'two weeks'])(
+    'refuses %j rather than reading it as 0',
+    (typed) => {
+      expect(parseCoolOffDays(typed, 365)).toEqual({ days: null, error: 'Whole days, 0 to 365.' })
+    }
+  )
+
+  it('holds to the served limit', () => {
+    expect(parseCoolOffDays('366', 365)).toEqual({ days: null, error: 'At most 365 days.' })
+    expect(parseCoolOffDays('90', 60).error).toBe('At most 60 days.')
   })
 })

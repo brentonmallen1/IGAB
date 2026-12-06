@@ -317,13 +317,13 @@ export const GLOSSARY: GlossaryEntry[] = [
   },
   {
     id: 'cooling-off',
-    term: 'Cooling-off period',
-    aliases: ['waiting period', '30-day rule'],
+    term: 'Cool-off',
+    aliases: ['cooling-off period', 'waiting period', '30-day rule'],
     short: 'A deliberate wait between wanting something and buying it.',
-    body: 'Most impulse purchases do not survive a month on a list. A cooling-off period is that month, made explicit: the wish sits, the envelope fills or does not, and at the end you decide with the urgency gone. The friction is the feature — an impulse that survives it was never an impulse.',
+    body: 'Most impulse purchases do not survive a month on a list. A cool-off is that month, made explicit: the thing sits on the list, nothing is bought or set aside for it, and at the end you decide — buy it or let it go — with the urgency gone. The friction is the feature — an impulse that survives it was never an impulse.',
     inIgab:
-      'Every item on the wishlist gets one (30 days by default, adjustable per item and per budget). Until it passes, the item reads "Cooling off until <date>" with the days left.',
-    related: ['sinking-fund', 'target'],
+      'Every item on the wishlist gets one: the household’s default (30 days unless you change it in Settings → Guide), or its own when you add it. Until it passes, the item says how many days are left; after, how long ago it ended. The Wishlist report counts what you let go and what you bought only after waiting.',
+    related: ['discretionary'],
   },
   {
     id: 'sinking-fund',

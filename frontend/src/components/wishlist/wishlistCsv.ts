@@ -21,7 +21,8 @@ function base(w: Wish, ctx: CsvContext, tagName: Map<string, string>): Row {
     Item: w.name,
     Vendor: w.vendor ?? '',
     Whose: ctx.ownerName(w.owner_user_id),
-    Price: w.price,
+    // The price now; the price typed is the edit form's.
+    Price: w.price_now,
     Tags: w.tag_ids
       .map((id) => tagName.get(id))
       .filter(Boolean)

@@ -205,6 +205,8 @@ class PriorityShareOut(ApiModel):
 
     item_id: uuid.UUID
     name: str
+    #: The priority's own price now.
+    price: Decimal
     available: Decimal
     left_after: Decimal
 
@@ -253,7 +255,12 @@ class WishOut(ApiModel):
     url: str | None
     notes: str | None
     wait_reason: str | None
+    #: The price the person typed when they added it (or last edited).
     price: Decimal
+    #: What it costs now (`guide.wishlist.price_now`): the latest price seen,
+    #: else `price`. Every current price shown or summed is this one.
+    #: Required: a path that forgot it must fail, not show the typed price.
+    price_now: Decimal
     status: Status
     #: Required, not optional: a path that forgets to serialize it must
     #: raise, not quietly report an item as not the priority.
@@ -333,18 +340,31 @@ class DaysToBuyOut(ApiModel):
     name: str
 
 
+class WaitingOut(ApiModel):
+    """What is still wanted today (`guide.wishlist.waiting_now`), at the
+    price now. The same in every window."""
+
+    count: int
+    total: Decimal
+    cooling: int
+    past_cooling: int
+
+
 class FiguresOut(ApiModel):
     """What the wait did over the window (`guide.wishlist.wishlist_figures`)."""
 
     range: Literal["year", "all"]
     bought_after_cooling: int
     bought_count: int
+    #: What the things bought cost: what was paid, else the price.
+    bought_total: Decimal
     shortest: DaysToBuyOut | None
     average_days: int | None
     longest: DaysToBuyOut | None
     not_spent_total: Decimal
     let_go_count: int
     let_go_during_cooling: int
+    waiting: WaitingOut
 
 
 class WishlistSettingsOut(ApiModel):

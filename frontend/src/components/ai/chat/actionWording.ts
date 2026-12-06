@@ -38,15 +38,18 @@ function detail(action: ChatAction, f: Formats): string {
     const days = action.cooling_days
     const pause =
       days === null || days === undefined
-        ? 'your usual cooling-off'
+        ? 'your usual cool-off'
         : days === 0
-          ? 'no cooling-off'
-          : `${days}-day cooling-off`
+          ? 'no cool-off'
+          : `${days}-day cool-off`
     // A wish with no price yet says so rather than showing $0.00 as a cost.
     const cost = action.amount > 0 ? f.money(action.amount) : 'no price yet'
+    // Both absent on a proposal made before the chat could name them.
+    const vendor = action.vendor ? `from ${action.vendor}` : null
+    const tags = action.tags?.length ? `tagged ${action.tags.join(', ')}` : null
     const why = action.note ? `“${action.note}”` : null
     const link = action.url ? `with the link to ${hostOf(action.url)}` : null
-    return [cost, pause, why, link].filter(Boolean).join(' · ')
+    return [cost, vendor, tags, pause, why, link].filter(Boolean).join(' · ')
   }
   const when = f.month(action.month)
   if (action.kind === 'set_assigned') {

@@ -249,3 +249,53 @@ class TestTheWatchsDates:
         r = await api_client.put(f"/api/v1/settings/{web.SETTING_ENABLED}", json={"value": "true"})
         assert r.status_code == 200
         assert (await _list(api_client, budget))["reads_links"] is True
+
+
+class TestPriceNow:
+    """One price now on every path: the latest price seen, else the price
+    typed. A card at $300 beside "At your mark" for a $275 reading was the
+    list contradicting itself."""
+
+    async def test_a_price_seen_is_the_price_now_everywhere(self, api_client, budget):
+        oven = await _marked(api_client, budget)
+        assert (oven["price"], oven["price_now"]) == (300, 300)
+        await _seen(api_client, budget, oven, "275")
+
+        served = await _item(api_client, budget, oven)
+        # The typed price is kept as typed; the price now moved.
+        assert (served["price"], served["price_now"]) == (300, 275)
+        figures = (await _list(api_client, budget))["figures"]
+        assert figures["waiting"]["total"] == 275
+
+        report = await api_client.get(
+            f"/api/v1/{budget.id}/reports/wishlist", params={"client_today": TODAY.isoformat()}
+        )
+        assert report.json()["figures"]["waiting"]["total"] == 275
+
+    async def test_letting_it_go_counts_the_price_now_as_not_spent(self, api_client, budget):
+        oven = await _marked(api_client, budget)
+        await _seen(api_client, budget, oven, "275")
+        r = await api_client.post(
+            f"{_url(budget)}/{oven['id']}/let-go", json={"client_today": TODAY.isoformat()}
+        )
+        assert r.status_code == 200, r.text
+        assert (await _list(api_client, budget))["figures"]["not_spent_total"] == 275
+
+    async def test_a_priority_shares_at_its_price_now(self, api_client, budget):
+        """ "the stove would leave $301 of the tent's $389": the tent's price
+        is its price now, and so is what the stove would take."""
+        tent = await _add(
+            api_client,
+            budget,
+            name="Tent",
+            price="429",
+            category_id=str(budget.hobbies.id),
+            is_priority=True,
+        )
+        await _seen(api_client, budget, tent, "389")
+        stove = await _add(
+            api_client, budget, name="Camp stove", price="130", category_id=str(budget.hobbies.id)
+        )
+        await _seen(api_client, budget, stove, "119")
+        share = (await _item(api_client, budget, stove))["priority_share"]
+        assert (share["price"], share["available"], share["left_after"]) == (389, 420, 301)

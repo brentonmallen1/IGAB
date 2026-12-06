@@ -117,7 +117,7 @@ const SAMPLES: Record<string, Record<string, Sample>> = {
     steady: {
       figures:
         '$249 from Fun Money would take it to -$69.00. Electronics has $310.00 and would keep $61.00.',
-      ways: 'You could take it from Electronics, split it with Fun Money, or wait two weeks on the wishlist.',
+      ways: 'You could take it from Electronics, split it with Fun Money, or put them on the wishlist to cool off for two weeks.',
       question: 'Would you want them at the full $329?',
       blunt: 'Fun Money alone would go to -$69.00. Electronics can take it and keep $61.00.',
     },
@@ -138,17 +138,17 @@ const SAMPLES: Record<string, Record<string, Sample>> = {
     },
     dry: {
       figures:
-        "A sale. Of course. Fun Money can't afford them; it would sit at -$69.00. Electronics can, and keeps $61.00.",
-      ways: 'Electronics, a split, or the wishlist, where impulses go to be reconsidered.',
+        'A sale. Of course. Fun Money would sit at -$69.00. Electronics has $310.00 and would keep $61.00.',
+      ways: 'Electronics, a split, or the wishlist, where impulses go to cool off.',
       question: 'Would you pay $329?',
-      blunt: 'Fun Money says no: -$69.00. Electronics says yes, with $61.00 to spare.',
+      blunt: 'Fun Money: -$69.00 after. Electronics: $61.00 after. Your call.',
     },
     cheer: {
       figures:
         'Love that you checked first! Electronics has $310.00, so these fit there and still leave $61.00.',
       ways: 'Take it from Electronics, split it, or park them on the wishlist for two weeks.',
       question: "What's got you excited about these?",
-      blunt: 'Fun Money would hit -$69.00, but Electronics has you covered with $61.00 left!',
+      blunt: 'Fun Money would hit -$69.00, but Electronics has $310.00 and would keep $61.00!',
     },
     plain: {
       figures: 'Fun Money: $180.00 → -$69.00. Electronics: $310.00 → $61.00.',

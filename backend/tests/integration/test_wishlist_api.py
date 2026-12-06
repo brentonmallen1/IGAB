@@ -471,6 +471,7 @@ class TestPriority:
         assert stove["priority_share"] == {
             "item_id": tent["id"],
             "name": "Tent",
+            "price": tent["price_now"],
             "available": 420,
             "left_after": 301,
         }
@@ -676,10 +677,19 @@ class TestTheReport:
             "month": MONTH.isoformat(),
             "amount": 1000,
             "cumulative": 1000,
+            "let_go": [{"name": "Drone", "price": 400}, {"name": "Kayak", "price": 600}],
         }
-        assert {row["name"]: row["reason"] for row in body["let_go"]} == {
-            "Kayak": "Borrowed one.",
-            "Drone": None,
+        assert {row["name"]: (row["reason"], row["waited_out"]) for row in body["let_go"]} == {
+            "Kayak": ("Borrowed one.", True),
+            "Drone": (None, False),
+        }
+        assert body["cooling_days"] == 30
+        assert body["figures"]["bought_total"] == 40
+        assert body["figures"]["waiting"] == {
+            "count": 1,
+            "total": 300,
+            "cooling": 1,
+            "past_cooling": 0,
         }
         assert body["by_whose"] == [
             {"owner_user_id": str(api_client.test_user.id), "total": 1000, "count": 2}

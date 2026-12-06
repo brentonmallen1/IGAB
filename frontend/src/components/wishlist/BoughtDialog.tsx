@@ -29,7 +29,7 @@ export function BoughtDialog({ budgetId, wish, onClose, onDone }: Props) {
   const notify = useUndoToast()
   const mark = useMarkBought(budgetId)
   const [on, setOn] = useState(today())
-  const [paid, setPaid] = useState(toAmountInput(wish.price_seen?.price ?? wish.price))
+  const [paid, setPaid] = useState(toAmountInput(wish.price_now))
   const [paidError, setPaidError] = useState<string | undefined>()
   const [submitError, setSubmitError] = useState<string | null>(null)
   const preview = useEndingPreview(budgetId, wish.id, 'bought', on)

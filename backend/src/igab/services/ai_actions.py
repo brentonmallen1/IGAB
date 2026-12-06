@@ -24,7 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from igab.ai import actions as rules
 from igab.db.models import AIAction, AIConversation
 from igab.domain.exceptions import InvariantViolation
-from igab.guide.wishlist_service import WishlistService
+from igab.guide.wishlist_service import SaidWish, WishlistService
 from igab.services.budget_service import BudgetService
 from igab.services.budget_service_factory import budget_service_for
 from igab.services.settings_service import SettingsService
@@ -120,6 +120,9 @@ def served(action: AIAction) -> dict[str, Any]:
         "to_name": params.get("to_name"),
         "previous": params.get("previous"),
         "cooling_days": params.get("cooling_days"),
+        # A wish's vendor and tags; absent on a proposal stored before them.
+        "vendor": params.get("vendor"),
+        "tags": params.get("tags") or [],
         "note": params.get("wait_reason"),
         "url": params.get("url"),
         "description": params.get("notes"),
@@ -251,29 +254,33 @@ class ActionService:
         decided_by: uuid.UUID | None,
         today: date | None,
     ) -> tuple[uuid.UUID, uuid.UUID]:
-        """Through `WishlistService.create`, the wishlist page's own path —
-        which is where the wishlist's switch is enforced. The lengths the
-        form's schema checks were checked when this was proposed.
+        """Through `WishlistService.add_said`, the path the MCP's
+        `add_wishlist_item` takes too — and `create` under it, the wishlist
+        page's own, which is where the wishlist's switch is enforced.
+
+        `vendor` and `tags` are read with ``get``: a proposal stored before
+        they existed has neither, and still applies. Its price was always
+        stored as ``amount``, the key every kind shares.
 
         Returns the change-log batch and the new wish's id."""
         wishlist = WishlistService(self.session, budget_service=budgets)
-        wishlist.changes.actor_user_id = decided_by
-        with wishlist.changes.batch() as batch_id:
-            wish = await wishlist.create(
-                self.budget_id,
-                {
-                    "name": params["to_name"],
-                    "price": Decimal(params["amount"]),
-                    "cooling_days": params.get("cooling_days"),
-                    "wait_reason": params.get("wait_reason"),
-                    "url": params.get("url"),
-                    "notes": params.get("notes"),
-                    "client_today": today,
-                },
-                # Theirs: the chat is one person asking for their own wish.
-                added_by=decided_by,
-            )
-        return batch_id, wish["id"]
+        added = await wishlist.add_said(
+            self.budget_id,
+            SaidWish(
+                name=params["to_name"],
+                price=Decimal(params["amount"]),
+                vendor=params.get("vendor"),
+                tags=tuple(params.get("tags") or ()),
+                cooling_days=params.get("cooling_days"),
+                wait_reason=params.get("wait_reason"),
+                url=params.get("url"),
+                notes=params.get("notes"),
+            ),
+            # Theirs: the chat is one person asking for their own wish.
+            by=decided_by,
+            today=today,
+        )
+        return added["item"]["change_batch"], added["item"]["id"]
 
     async def _change_budget(
         self, kind: str, params: dict[str, Any], budgets: BudgetService

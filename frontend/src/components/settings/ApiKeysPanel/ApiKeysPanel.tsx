@@ -22,21 +22,28 @@ import {
   type McpClientKind,
 } from './mcpConnect'
 import './ApiKeysPanel.css'
+import { SettingsToggle } from '../SettingsToggle/SettingsToggle'
+import { useServedSettings } from '../useServedSettings'
 import { Button, CheckboxField, Field, Input, Select, Textarea } from '../../ui'
 
+/** `mcp_add_wish`: whether a key may add to the wishlist (`mcp/writes.py`). */
+const MCP_ADD_WISH = 'mcp_add_wish'
+
 /**
- * Read-only keys for connecting an assistant.
+ * Keys for connecting an assistant.
  *
  * The app's own credentials do not fit: a session token lasts 30 minutes,
  * and the refresh token behind it can mint full write access to everything
- * its owner has. A key is the narrow thing — read-only, scoped to named
- * budgets, revocable by itself.
+ * its owner has. A key is the narrow thing — it reads, and can add to the
+ * wishlist only if that is switched on here (`mcp/writes.py`); scoped to
+ * named budgets, revocable by itself.
  *
  * It is a plain bearer token on purpose, so it is vendor-agnostic: anything
  * that speaks MCP and can set a header will work, not just one client.
  */
 export function ApiKeysPanel() {
   const { data: keys, isLoading } = useApiKeys()
+  const { isOn, toggle, busy } = useServedSettings()
   const { data: budgets } = useBudgets()
   const revoke = useRevokeApiKey()
   const { formatDateTime } = useFormatters()
@@ -50,14 +57,26 @@ export function ApiKeysPanel() {
       <ConnectSection />
 
       <div className="settings-subsection">
+        <div className="settings-subsection__title">What a connected assistant may do</div>
+        <SettingsToggle
+          label="Add to the wishlist"
+          desc="Lets an assistant with a key put something on the wishlist when you ask it to, with its cool-off starting at once. Separate from the chat's own setting: the chat asks before it adds, and an assistant out here cannot, so this is simply on or off."
+          checked={isOn(MCP_ADD_WISH)}
+          disabled={busy}
+          onChange={() => void toggle(MCP_ADD_WISH)}
+        />
+      </div>
+
+      <div className="settings-subsection">
         <div className="settings-subsection__title">Keys</div>
         <div className="settings-row">
           <div>
-            <div className="settings-row__label">Read-only API keys</div>
+            <div className="settings-row__label">API keys</div>
             <div className="settings-row__desc">
               Let an assistant answer questions about a budget — what a category has left, what a
-              month came to — without a screenshot. A key can only read, only the budgets you name,
-              and can be revoked on its own without signing you out anywhere.
+              month came to — without a screenshot. A key reads only the budgets you name, and can
+              be revoked on its own without signing you out anywhere. The one thing it can change is
+              the wishlist, and only if you switch that on below; it never moves money.
             </div>
           </div>
           <Button variant="primary" onClick={() => setCreating(true)} disabled={!budgets?.length}>
@@ -155,10 +174,10 @@ function ConnectSection() {
     <div className="settings-subsection">
       <div className="settings-subsection__title">How to connect</div>
       <div className="settings-row__desc">
-        IGAB serves a read-only MCP endpoint, so an assistant can answer questions about a budget —
-        what a category has left, what a month came to — without a screenshot. Make a key below,
-        then point a client at it. It is an ordinary bearer token, so anything that speaks MCP
-        works, not only what is listed here.
+        IGAB serves an MCP endpoint, so an assistant can answer questions about a budget — what a
+        category has left, what a month came to — without a screenshot, and put something on the
+        wishlist if you allow it. Make a key below, then point a client at it. It is an ordinary
+        bearer token, so anything that speaks MCP works, not only what is listed here.
       </div>
 
       <div className="mcp-connect">

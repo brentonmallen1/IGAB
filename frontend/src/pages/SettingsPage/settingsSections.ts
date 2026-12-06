@@ -163,8 +163,8 @@ export const SETTINGS_SECTIONS: SettingsSectionDef[] = [
     group: 'this-budget',
     needsBudget: true,
     description:
-      'What the Guide is allowed to work out from your budget, and whether it keeps a wishlist.',
-    keywords: 'roadmap checkup health wishlist personalise',
+      'What the Guide is allowed to work out from your budget, whether it keeps a wishlist, and how long a new item cools off.',
+    keywords: 'roadmap checkup health wishlist personalise cool-off cooling waiting period',
   },
   // A connection belongs to the budget it serves, and every member can use
   // it. It sat under System while it belonged to the person who made it.
@@ -203,7 +203,7 @@ export const SETTINGS_SECTIONS: SettingsSectionDef[] = [
     page: 'settings',
     group: 'data',
     description:
-      'A read-only endpoint so an assistant can answer questions about a budget. Keys read only the budgets you name.',
+      'An endpoint so an assistant can answer questions about a budget, and add to the wishlist if you allow it. Keys reach only the budgets you name.',
     keywords: 'mcp api key token claude assistant ai read-only integration connect endpoint',
   },
   // ── System · Installation ──

@@ -10,7 +10,7 @@ export function AtYourMark({
   money,
   className,
 }: {
-  wish: Pick<Wish, 'status' | 'mark' | 'price' | 'price_seen'>
+  wish: Pick<Wish, 'status' | 'mark' | 'price_now' | 'price_seen'>
   money: (amount: number) => string
   /** Placement only. */
   className?: string

@@ -46,6 +46,12 @@ UNASKED_MODES: frozenset[str] = frozenset({"always", "ask_once"})
 
 SETTING_ENABLED = "ai_actions_enabled"
 
+#: Whether an assistant connected over MCP may add to the wishlist
+#: (`mcp/writes.py`). On or off, and its own switch rather than the chat's
+#: `add_wish` mode: the chat can ask before it acts and MCP cannot, so "Ask"
+#: had no honest meaning there. Off by default.
+SETTING_MCP_ADD_WISH = "mcp_add_wish"
+
 #: A proposal's life. `pending` is the only state Confirm and Cancel act on.
 PENDING, APPLIED, CANCELLED, FAILED = "pending", "applied", "cancelled", "failed"
 
@@ -224,11 +230,10 @@ def wish_link(given: Any, said: Sequence[str]) -> str | None:
 
 def wish_notes(value: Any) -> str | None:
     """A wish's description from the chat, kept as written but for runs of
-    spaces; ``ValueError`` when longer than a wish's notes may be. Refused,
-    never cut: a description that stops mid-sentence misleads."""
+    spaces. Its length is checked with the rest of the words
+    (`wishlist.words_error`), never cut: a description that stops
+    mid-sentence misleads."""
     text = "\n".join(" ".join(line.split()) for line in str(value or "").strip().splitlines())
-    if len(text) > wish_rules.WISH_NOTES_MAX:
-        raise ValueError(f"Keep the description under {wish_rules.WISH_NOTES_MAX} characters.")
     return text or None
 
 
@@ -308,8 +313,11 @@ def sentence(kind: str, params: Mapping[str, Any]) -> str:
     amount = params["amount"]
     if kind == "add_wish":
         days = params.get("cooling_days")
-        pause = f"a {days}-day cooling-off" if days is not None else "the usual cooling-off"
-        return f'add "{params["to_name"]}" ({amount}) to the wishlist with {pause}'
+        pause = f"a {days}-day cool-off" if days is not None else "the usual cool-off"
+        # Both read with `get`: a proposal stored before them has neither.
+        vendor = f" from {params['vendor']}" if params.get("vendor") else ""
+        tags = f", tagged {', '.join(params['tags'])}," if params.get("tags") else ""
+        return f'add "{params["to_name"]}" ({amount}){vendor} to the wishlist{tags} with {pause}'
     month = date.fromisoformat(params["month"]).strftime("%B %Y")
     if kind == "set_assigned":
         return (

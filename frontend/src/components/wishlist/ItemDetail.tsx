@@ -136,7 +136,7 @@ export function ItemDetail({
         ? markInput(kind, wish.mark_value)
         : kind === 'drop_pct'
           ? '10'
-          : markInput('at_or_under', wish.price_seen?.price ?? wish.price)
+          : markInput('at_or_under', wish.price_now)
     setMarkValue(typed)
     saveMark(kind, typed)
   }
@@ -335,7 +335,7 @@ export function ItemDetail({
                     {share && (
                       <p className="m-0 text-fg-secondary">
                         {share.name}
-                        {shareOwner ? ` (${formatMoney(shareOwner.price)})` : ''} is{' '}
+                        {` (${formatMoney(share.price)})`} is{' '}
                         {possessive(
                           shareOwner?.owner_user_id
                             ? ownerLabel(shareOwner.owner_user_id, members)
@@ -477,10 +477,10 @@ export function ItemDetail({
             <div className="flex min-w-0 flex-1 flex-col gap-2xs">
               <span className="text-sm font-medium text-fg-secondary">Price now</span>
               <span className="text-display font-semibold text-fg tabular-nums">
-                {formatMoney(wish.price_seen?.price ?? wish.price)}
+                {formatMoney(wish.price_now)}
               </span>
               <span className="text-sm text-fg-secondary">
-                {priceSeenLine(wish.price_seen, formatMoney, formatDayMonth)}
+                {priceSeenLine(wish, formatMoney, formatDayMonth)}
               </span>
               <PriceSparkline readings={readings} money={formatMoney} />
             </div>

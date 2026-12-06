@@ -1,13 +1,16 @@
 # Connecting an assistant (MCP)
 
-IGAB exposes a **read-only** MCP endpoint so an assistant can answer questions
-about a budget — what a category has left, what a month came to, where the
-money went — without you pasting a screenshot.
+IGAB exposes an MCP endpoint so an assistant can answer questions about a
+budget — what a category has left, what a month came to, where the money
+went — without you pasting a screenshot, and can put something on the
+wishlist for you.
 
 It is deliberately narrow:
 
-- **Read-only.** There is no tool that writes. Nothing an assistant does here
-  can change a transaction, an assignment or an account.
+- **Reads, and one write.** The only tool that changes anything is
+  `add_wishlist_item`, and it moves no money: nothing an assistant does here
+  can change a transaction, an assignment or an account. See
+  [Adding to the wishlist](#adding-to-the-wishlist).
 - **Scoped to the budgets you name.** A key reaches those and nothing else,
   even if you have others.
 - **Its own credential.** Not your session. Your sign-in token lasts 30
@@ -114,6 +117,29 @@ If a key covers more than one budget, the tools take a `budget` argument and
 a `list_budgets` tool says which are available. With a single-budget key the
 assistant never has to ask.
 
+## Adding to the wishlist
+
+`add_wishlist_item` puts something on the wishlist so it waits out a
+cool-off instead of being bought now — "remind me to wait on that camping
+stove". It is the app's own add, the same one the chat's **Add to the
+wishlist** card makes when you confirm it:
+
+- **Off unless you switch it on.** Settings → **MCP** → *What a connected
+  assistant may do* → **Add to the wishlist**. Off, it refuses and says
+  where to turn it on. It is its own switch, not the chat's: the chat can
+  ask before it adds and MCP cannot, so the request itself is the
+  confirmation.
+- **Yours.** The item belongs to the person whose key it is, and the
+  Activity page shows them as having added it. It undoes like any change.
+- **The budget is never touched.** Its cool-off starts at once. It names no
+  envelope and moves no money.
+- **Its arguments.** `name`, and optionally `price`, `vendor`, `tags`,
+  `cooling_days`, `why`, `notes`, `url` and `today`. Tags are the names of
+  tags already on your wishlist; any other is left off and the reply says
+  so. `today` is your date, `YYYY-MM-DD`, which the cool-off counts from;
+  without it the server uses today in UTC, which is already tomorrow in the
+  evening west of it.
+
 ## Revoking
 
 Settings → **MCP** → **Revoke**. It stops working immediately.
@@ -125,4 +151,5 @@ still identifiable.
 The endpoint is only as reachable as your IGAB install. If IGAB is behind
 Tailscale or a VPN, so is this. If you publish IGAB to the internet, this is
 published too — and then the key is the only thing between a stranger and a
-read of your budget. Treat it like a password.
+read of your budget, and, if you allow it, an addition to your wishlist.
+Treat it like a password.

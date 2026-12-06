@@ -438,6 +438,7 @@ async def _prepare_turn(
     """
     tool_ctx.result_max_chars = result_max_chars
     tool_ctx.asker = asker
+    tool_ctx.asker_id = actions.user_id
     # Only when the household allows some change. Without it the tools that
     # propose one do not exist for this turn, by name or otherwise.
     tool_ctx.actions = actions if action_rules.offered(actions.modes) else None

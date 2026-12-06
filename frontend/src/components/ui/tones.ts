@@ -34,6 +34,20 @@ export const TONE_WASH: Record<Tone, string> = {
   negative: 'bg-negative/12 border-negative/40',
 }
 
+/** A solid ground in the tone, for a label that sits on a picture: a wash
+ *  takes its colour from what is under it, and under a light photo a 12%
+ *  wash with tone-coloured text all but vanished. The tone filled, the
+ *  inverse text on it (contrast.test.ts holds the pair in every theme);
+ *  neutral is the raised surface with body text. */
+export const TONE_SOLID: Record<Tone, string> = {
+  neutral: 'bg-raised border-edge-strong text-fg',
+  info: 'bg-info border-info text-fg-inverse',
+  accent: 'bg-accent border-accent text-fg-inverse',
+  positive: 'bg-positive border-positive text-fg-inverse',
+  warning: 'bg-warning border-warning text-fg-inverse',
+  negative: 'bg-negative border-negative text-fg-inverse',
+}
+
 /** The tone's own colour, for the icon and for a badge's label. */
 export const TONE_TEXT: Record<Tone, string> = {
   neutral: 'text-fg-secondary',

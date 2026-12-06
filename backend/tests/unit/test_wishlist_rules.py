@@ -23,18 +23,23 @@ from igab.guide.wishlist import (
     ending_preview,
     fill_from_page,
     first_check_on,
+    from_same_vendor,
     is_cooling,
     mark_is_for,
     mark_reached,
     mark_state,
     next_check_on,
     outcome_of,
+    price_now,
     priority_share,
     put_back_cooling,
     range_start,
     report_series,
     similar_items,
+    tags_named,
+    waiting_now,
     wishlist_figures,
+    words_error,
 )
 
 D = Decimal
@@ -170,14 +175,35 @@ def _share(
     )
 
 
+class TestPriceNow:
+    """One price now, everywhere: a card at the typed $300 beside "At your
+    mark" for a $275 reading was the list contradicting itself."""
+
+    def test_the_latest_price_seen_wins(self):
+        assert price_now(D("300"), D("275"), "USD", "USD") == D("275.00")
+
+    def test_nothing_seen_is_the_typed_price(self):
+        assert price_now(D("300"), None, None, "USD") == D("300.00")
+
+    def test_a_reading_that_named_no_currency_counts(self):
+        assert price_now(D("300"), D("289.5"), None, "USD") == D("289.50")
+
+    def test_a_reading_in_another_currency_is_not_this_budgets_money(self):
+        assert price_now(D("300"), D("249"), "EUR", "USD") == D("300.00")
+
+    def test_a_reading_above_the_typed_price_wins_too(self):
+        assert price_now(D("649"), D("699"), "USD", "USD") == D("699.00")
+
+
 class TestPriorityShare:
     def test_what_buying_this_first_would_leave(self):
-        pin = _share("Trailhead Outfitters tent", priority=True)
+        pin = _share("Trailhead Outfitters tent", priority=True, price="389")
         item = _share("Camp stove", price="119")
         share = priority_share(item, [pin, item], D("420"))
         assert share is not None
-        assert (share.item_id, share.available, share.left_after) == (
+        assert (share.item_id, share.price, share.available, share.left_after) == (
             pin.id,
+            D("389.00"),
             D("420.00"),
             D("301.00"),
         )
@@ -445,6 +471,75 @@ class TestSimilarItems:
         assert [m.id for m in found] == [by_link.id, by_name.id]
 
 
+class TestTagsNamed:
+    """Tags given in words, by the chat or an MCP caller."""
+
+    OUTDOORS = uuid4()
+    KITCHEN = uuid4()
+    TAGS = [(OUTDOORS, "Outdoors"), (KITCHEN, "Kitchen")]
+
+    def test_matched_by_name_case_and_spaces_ignored(self):
+        named = tags_named(["  outdoors ", "KITCHEN"], self.TAGS)
+        assert named.ids == [self.OUTDOORS, self.KITCHEN]
+        # The household's spelling, not the caller's.
+        assert named.names == ["Outdoors", "Kitchen"]
+        assert named.unknown == []
+
+    def test_an_unknown_name_is_left_off_and_reported_never_made(self):
+        named = tags_named(["Outdoors", "Camping"], self.TAGS)
+        assert named.ids == [self.OUTDOORS]
+        assert named.unknown == ["Camping"]
+
+    def test_blank_and_repeated_names_are_dropped(self):
+        named = tags_named(["", None, "Outdoors", "outdoors", "  "], self.TAGS)
+        assert named.ids == [self.OUTDOORS] and named.unknown == []
+
+    def test_nothing_asked_is_nothing(self):
+        assert tags_named([], self.TAGS).ids == []
+
+
+class TestWordsError:
+    """What an item asked for in words is refused for, never cut to fit."""
+
+    def test_a_good_item_has_none(self):
+        assert words_error(name="Camping stove", vendor="Trailhead", wait_reason="Not yet") is None
+
+    @pytest.mark.parametrize(
+        ("words", "said"),
+        [
+            ({"name": "  "}, "Name the thing"),
+            ({"name": "x" * 201}, "That name is too long"),
+            ({"name": "Stove", "vendor": "v" * 121}, "Keep the vendor under 120"),
+            ({"name": "Stove", "wait_reason": "r" * 501}, "Keep the reason under 500"),
+            ({"name": "Stove", "url": "https://a.example/" + "p" * 2000}, "Keep the link under"),
+            ({"name": "Stove", "notes": "n" * 2001}, "Keep the description under 2000"),
+        ],
+    )
+    def test_too_long_is_refused(self, words, said):
+        assert said in (words_error(**words) or "")
+
+    def test_exactly_at_the_limit_is_fine(self):
+        assert words_error(name="x" * 200, vendor="v" * 120, notes="n" * 2000) is None
+
+
+class TestFromSameVendor:
+    """ "You already have two Trailhead things": the chat names them beside
+    the similar ones. Not a likeness, so the add form never asks about it."""
+
+    def test_wanted_items_from_the_vendor_whatever_the_names(self):
+        tent = _similar("Ultralight tent, 2-person", vendor="Trailhead Outfitters")
+        poles = _similar("Trekking poles", vendor=" trailhead outfitters ")
+        other = _similar("Desk lamp", vendor="Brightwell")
+        bought = _similar("Headlamp", vendor="Trailhead Outfitters", status="bought")
+        found = from_same_vendor("Trailhead Outfitters", [tent, poles, other, bought])
+        assert found == [tent.id, poles.id]
+
+    def test_no_vendor_names_nothing(self):
+        tent = _similar("Tent", vendor=None)
+        assert from_same_vendor(None, [tent]) == []
+        assert from_same_vendor("  ", [tent]) == []
+
+
 # ── figures and the report ───────────────────────────────────────────────────
 
 
@@ -604,7 +699,57 @@ class TestFigures:
         assert (f.let_go_count, f.not_spent_total) == (1, D("0"))
 
 
+class TestWaitingAndSpent:
+    def test_still_waiting_counts_today_whatever_the_window(self):
+        items = [
+            _fig("Cooling", "wanted", price="389", cooling=TODAY + timedelta(days=12)),
+            _fig("Past", "wanted", price="119", cooling=TODAY - timedelta(days=5)),
+            _fig("Ends today", "wanted", price="40", cooling=TODAY),
+            _fig("No cool-off", "wanted", price="10.5", cooling=None),
+            _fig("Gone", "let_go", price="500", let_go=date(2026, 8, 1)),
+        ]
+        for window in ("year", "all"):
+            w = wishlist_figures(items, window, TODAY).waiting
+            assert (w.count, w.total, w.cooling, w.past_cooling) == (4, D("558.50"), 1, 2)
+
+    def test_nothing_wanted_is_zeros(self):
+        w = waiting_now([], TODAY)
+        assert (w.count, w.total, w.cooling, w.past_cooling) == (0, D("0"), 0, 0)
+
+    def test_spent_is_what_was_paid_else_the_price(self):
+        items = [
+            _fig("Paid less", "bought", price="300", paid="249.99", bought=date(2026, 7, 2)),
+            _fig("Not said", "bought", price="120", paid=None, bought=date(2026, 7, 3)),
+            _fig("Free", "bought", price="80", paid="0", bought=date(2026, 7, 4)),
+        ]
+        assert wishlist_figures(items, "year", TODAY).bought_total == D("369.99")
+
+    def test_nothing_bought_spent_nothing(self):
+        assert wishlist_figures([], "year", TODAY).bought_total == D("0")
+
+
 class TestReportSeries:
+    def test_each_month_names_what_was_let_go_in_it(self):
+        items = [
+            _fig("Kayak", "let_go", price="600", let_go=date(2026, 7, 20)),
+            _fig("Drone", "let_go", price="399", let_go=date(2026, 7, 3)),
+            _fig("Lamp", "let_go", price="45", let_go=date(2026, 9, 1)),
+        ]
+        series = report_series(items, "year", TODAY)
+        by_month = {p.month: [(i.name, i.price) for i in p.let_go] for p in series.cumulative}
+        assert by_month[date(2026, 7, 1)] == [("Drone", D("399.00")), ("Kayak", D("600.00"))]
+        assert by_month[date(2026, 8, 1)] == []
+        assert by_month[date(2026, 9, 1)] == [("Lamp", D("45.00"))]
+
+    def test_each_let_go_row_says_whether_it_waited(self):
+        items = [
+            _fig("During", "let_go", let_go=date(2026, 6, 10)),
+            _fig("After", "let_go", let_go=date(2026, 7, 10)),
+            _fig("No cool-off", "let_go", cooling=None, let_go=date(2026, 6, 2)),
+        ]
+        rows = {r.name: r.waited_out for r in report_series(items, "year", TODAY).let_go}
+        assert rows == {"During": False, "After": True, "No cool-off": True}
+
     def test_cumulative_runs_a_point_per_month(self):
         items = [
             _fig("A", "let_go", price="100", let_go=date(2026, 7, 3)),

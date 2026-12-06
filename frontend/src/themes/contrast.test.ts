@@ -349,6 +349,17 @@ function checksFor(theme: string): Check[] {
     }
   }
 
+  // A solid Badge (`TONE_SOLID`), the label on a picture: the inverse text
+  // on the tone itself. Info is only filled here, so it is only here.
+  for (const tone of SEMANTIC) {
+    add(
+      `text-inverse on a solid ${tone} Badge`,
+      token(theme, 'text-inverse'),
+      token(theme, tone),
+      AA_TEXT
+    )
+  }
+
   // text printed on top of a solid themed fill (buttons, the selection bar)
   for (const fill of [
     'color-accent',

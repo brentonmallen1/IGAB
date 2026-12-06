@@ -156,6 +156,8 @@ function wishlist(items: Wish[], over: Partial<Wishlist> = {}): Wishlist {
       not_spent_total: 229,
       let_go_count: 1,
       let_go_during_cooling: 1,
+      // Served: the summary reads it rather than adding the cards up.
+      waiting: { count: 3, total: 1048, cooling: 3, past_cooling: 0 },
     }),
     settings: { cooling_days: 30 },
     limits: {} as Wishlist['limits'],
@@ -216,6 +218,22 @@ describe('WishlistPage', () => {
       'Ultralight tent'
     )
     expect(within(outdoors).getByText('2 items · $508.00')).toBeInTheDocument()
+  })
+
+  it('shows the price now on the card, the table and the group total', () => {
+    // Typed at $300, seen at $275: one price everywhere, the typed one
+    // only as the trend's "was".
+    serve(wishlist([{ ...poles, price: 300, price_now: 275 }]))
+    open()
+    const outdoors = screen.getByRole('region', { name: /Outdoors/ })
+    expect(within(outdoors).getByText('$275.00')).toBeInTheDocument()
+    expect(within(outdoors).getByText('was $300.00')).toBeInTheDocument()
+    expect(within(outdoors).getByText('1 item · $275.00')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Table' }))
+    const table = screen.getByRole('table', { name: 'Wanted' })
+    expect(within(table).getAllByText('$275.00').length).toBeGreaterThan(0)
+    expect(within(table).queryByText('$300.00')).not.toBeInTheDocument()
   })
 
   it('switches to Bought and Let go, each with its own table', () => {

@@ -420,11 +420,12 @@ TOOLS: tuple[ToolSpec, ...] = (
     ToolSpec(
         name="list_wishes",
         description=(
-            "The wishlist: things the household wants to buy, each with its price, "
-            "vendor, tags, whose it is, whether it is its owner's priority, the "
-            "envelope it would come out of, any cooling-off still running, and "
-            "why they chose to wait. Use it before answering anything about a "
-            "purchase they are considering."
+            "The wishlist: things the household wants to buy, each with its price "
+            "now, vendor, tags, whose it is, whether it is its owner's priority, "
+            "the envelope it would come out of (named only; the wishlist holds no "
+            "money), its cool-off, and why they chose to wait. Also the tags on "
+            "their list. Use it before answering anything about a purchase they "
+            "are considering."
         ),
         parameters=_obj(
             {
@@ -442,25 +443,35 @@ TOOLS: tuple[ToolSpec, ...] = (
     ToolSpec(
         name="purchase_impact",
         description=(
-            "What buying something for a given amount would leave: the named "
-            "envelope's balance after it (or Ready to Assign, if none is named), "
-            "the envelopes that could pay with what each would have left "
-            "(could_pay: the asker's own first), a worked split when one cannot "
-            "cover it alone, and how the amount compares with each open wish. "
-            "Use it when someone asks whether they can afford something, is "
-            "tempted, or asks what a purchase would do. Figures only; not advice."
+            "What a purchase would sit beside: the things already on the wishlist "
+            "like it (a close name, or the same vendor) with how many are still "
+            "cooling off and what they come to together with it; the priority "
+            "that waits on the same envelope and what the purchase would leave "
+            "toward it; and the envelope's balance after it (or Ready to Assign, "
+            "if none is named or implied), with the envelopes that could pay "
+            "(could_pay: the asker's own first) and a worked split. Use it when "
+            "someone is tempted, or asks what a purchase would do. Figures only; "
+            "never advice, and never that they can afford it."
         ),
         parameters=_obj(
             {
                 "amount": {"type": "number", "description": "The price, more than zero."},
+                "item": {
+                    "type": "string",
+                    "description": 'What it is, briefly ("camping stove"), to find similar items.',
+                },
+                "vendor": {
+                    "type": "string",
+                    "description": "The shop or brand, if they said, to find items from it.",
+                },
                 "envelope": {
                     "type": "string",
                     "description": (
                         "The envelope it would come out of, as the person named it: "
                         'the exact name, or their own words for it ("jane\'s fun" '
                         "finds Fun Money in Jane's group when only one fits; "
-                        "envelope_understood_as then says which). Omit to compare "
-                        "with Ready to Assign."
+                        "envelope_understood_as then says which). Omit to use the "
+                        "envelope a similar item names, or Ready to Assign."
                     ),
                 },
             },
@@ -565,23 +576,36 @@ ACTION_TOOLS += (
     ToolSpec(
         name="propose_add_wish",
         description=(
-            "Propose adding something to the wishlist with a cooling-off period, "
-            "instead of buying it now. Use it when the person decides to wait on "
-            "a purchase, or asks to add a wish. Always write a description from "
-            "the conversation. The link they pasted is attached on its own. The "
-            "person must confirm."
+            "Propose adding something to the wishlist with a cool-off, instead of "
+            "buying it now. Use it when the person decides to wait on a purchase, "
+            "or asks to add something. Always write a description from the "
+            "conversation. The link they pasted is attached on its own. Tags must "
+            "be ones already on their list (list_wishes shows them); others are "
+            "left off. The person must confirm. It never touches the budget."
         ),
         parameters=_obj(
             {
                 "name": {"type": "string", "description": "What it is, briefly."},
-                "cost": {"type": "number", "description": "What it costs. 0 if unknown."},
+                "price": {"type": "number", "description": "What it costs. 0 if unknown."},
+                "vendor": {
+                    "type": "string",
+                    "description": "The shop or brand it would come from. Omit if unknown.",
+                },
+                "tags": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": (
+                        "Names of tags already on their wishlist, such as the ones "
+                        "the similar items carry. Omit for none."
+                    ),
+                },
                 # "number", not "integer": an integer argument is coerced
                 # before the handler sees it, and 14.5 would arrive as 14
                 # instead of being refused.
                 "cooling_days": {
                     "type": "number",
                     "description": (
-                        "Whole days to wait before deciding. Omit for their usual period."
+                        "Whole days to wait before deciding. Omit for their usual cool-off."
                     ),
                 },
                 "why": {

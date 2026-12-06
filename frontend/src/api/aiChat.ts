@@ -177,10 +177,14 @@ export interface ChatAction {
   to_name: string | null
   /** For a new assigned amount: what it was. */
   previous: number | null
-  /** For a new wish: its cooling-off in days (null = the household's usual)
+  /** For a new wish: its cool-off in days (null = the household's usual)
    *  and the reason given for waiting. Absent on other kinds. */
   cooling_days?: number | null
   note?: string | null
+  /** For a new wish: its vendor, and its tags in the household's spelling.
+   *  Null and [] on a proposal made before the chat could name them. */
+  vendor?: string | null
+  tags?: string[]
   /** A wish proposed from the chat: the page it was about, and the
    *  description written from the conversation for its notes. */
   url?: string | null
