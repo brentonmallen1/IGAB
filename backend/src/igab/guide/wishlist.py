@@ -306,7 +306,10 @@ class DotInput:
     reached: bool
     #: When the reading that reached the mark was taken.
     reached_at: datetime | None
-    mark_noticed_at: datetime | None
+    #: When THIS viewer last opened the item (`wishlist_mark_seen`); None if
+    #: they never have. Each person's own, so one member opening a household
+    #: item leaves everyone else's dot alone.
+    seen_at: datetime | None
 
 
 def dot_visible_to(viewer: UUID, items: Iterable[DotInput]) -> bool:
@@ -314,17 +317,17 @@ def dot_visible_to(viewer: UUID, items: Iterable[DotInput]) -> bool:
 
     For any item still wanted whose mark is reached, that the viewer owns —
     a household item is every member's — and that they have not opened
-    since the reading that reached it. Opening the item stamps
-    `mark_noticed_at`, which is what clears the dot.
+    since the reading that reached it. Opening the item stamps the
+    viewer's own `seen_at`, which is what clears their dot.
     """
     for item in items:
         if item.status != "wanted" or not item.reached:
             continue
         if item.owner_user_id is not None and item.owner_user_id != viewer:
             continue
-        if item.mark_noticed_at is None:
+        if item.seen_at is None:
             return True
-        if item.reached_at is not None and item.mark_noticed_at < item.reached_at:
+        if item.reached_at is not None and item.seen_at < item.reached_at:
             return True
     return False
 

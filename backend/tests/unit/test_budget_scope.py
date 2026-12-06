@@ -119,7 +119,9 @@ class TestEveryTableIsClassified:
         # conversation stays the anchor.
         # 17: `wishlist_item_tags` joined (2026-12-06) — which tags an item
         # carries, anchored through the item. Carried by snapshots.
-        assert counted[Scope.CHILD] == 17
+        # 18: `wishlist_mark_seen` joined (2026-12-06) — when each person
+        # last opened an item, anchored through it. Left out of snapshots.
+        assert counted[Scope.CHILD] == 18
         # 4: `import_account_mappings` joined as global (2026-09-06) — the
         # import mapping step's memory, keyed by account name and per user. It
         # exists to outlive the budget an import built, so budget scope is the
