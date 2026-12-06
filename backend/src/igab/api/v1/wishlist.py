@@ -338,7 +338,8 @@ async def put_back(
     service: WishlistDep,
     payload: ClientDated,
 ) -> WishOut:
-    """Back on the list with a fresh cool-off of its original length."""
+    """Back on the list as if just added today, with a fresh cool-off of
+    its original length."""
     try:
         return WishOut.model_validate(
             await service.put_back(budget_id, item_id, today=payload.client_today)

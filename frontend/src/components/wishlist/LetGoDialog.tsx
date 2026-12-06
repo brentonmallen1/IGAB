@@ -82,7 +82,8 @@ export function LetGoDialog({ budgetId, wish, limits, onClose, onDone }: Props) 
         </Banner>
       )}
       <p className="m-0 text-xs text-fg-muted">
-        Changed your mind again? Put it back from Let go; it starts a fresh cool-off.
+        Changed your mind again? Put it back from Let go; it starts over as if just added, cool-off
+        and all.
       </p>
     </Dialog>
   )
