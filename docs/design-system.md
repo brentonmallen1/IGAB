@@ -395,6 +395,50 @@ is used only where nothing floats: checkboxes, switches, toggle groups and
 A `Menu` primitive comes with the first migration that needs one, built on
 `ContextMenu`.
 
+### Dialog size and layout
+
+A dialog is as wide as its content needs, never the narrowest width that
+technically fits. A form squeezed into 520px became one tall column that
+scrolled on a screen with room to spare, and nothing showed that it scrolled.
+
+`<Dialog width>` is required. The sizes are `--dialog-w-*` in `base.css`, and
+panels that still build their own overlay use the same variables:
+
+| Size | Width | For |
+|---|---|---|
+| `sm` | 440px | A confirmation, or one choice |
+| `md` | 560px | Prose, or a short form of up to about four fields in one group |
+| `lg` | 75% of the window, 640–1040px | A form with two or more groups, or a list read across |
+| `xl` | 75% of the window, 720–1400px | A table read across many columns |
+
+**A form with groups** uses `DialogColumns`, with each group in a
+`DialogSection`:
+
+- The **main column** holds what the person writes or reads: the name, the
+  amount, the note, the preview.
+- The **sunken side panel** holds settings and secondary groups: who, when,
+  how often, options.
+- The columns sit side by side once the dialog is 720px wide. Below that, and
+  on a phone, they stack with the main column first. This is a container query
+  on the panel, so a `lg` dialog in a narrow window stacks too.
+
+**Hierarchy inside a dialog**, from loudest to quietest:
+
+1. The title (`text-lg`, semibold).
+2. Section headings (`text-base`, semibold, body colour). Each can have one
+   muted line saying what the group decides.
+3. Values in the fields (body colour).
+4. Field labels (`text-sm`, medium, secondary colour).
+5. Help text (`text-xs`, muted).
+
+A group that is optional, and off for most people, folds to a one-line
+summary with a button that opens it ("Price watch · Off · Set up").
+
+**Scrolling shows.** When the body has more below, its lower edge fades into
+the footer. Once it has scrolled, a hairline appears under the header.
+`useScrollEdges` sets both. Don't add a scroll box inside a dialog: the body
+is the one scroller.
+
 ## Adoption
 
 `src/components/ui/rawControls.test.ts` counts raw controls in every file
@@ -593,3 +637,8 @@ recommendation; any can be reversed before the first page moves.
 6. **Native select** for short lists; Combobox for long ones.
 7. **Secondary buttons use the strong edge with primary text** (from
    `settings-btn`), not `dialog-btn`'s fainter grey border and grey label.
+8. **Field labels in the secondary text colour**, one step under the values
+   they label and under section headings. A form whose labels and values
+   were the same colour read as a dozen equal lines.
+9. **Dialogs sized by content, up to 75% of the window**, with grouped
+   forms in two columns (see [Dialog size and layout](#dialog-size-and-layout)).

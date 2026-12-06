@@ -148,7 +148,7 @@ export function RadioGroup<T extends string>({
   const id = useId()
   return (
     <div className={cn('flex flex-col gap-sm', className)}>
-      <span id={`${id}-label`} className="text-sm font-medium text-fg">
+      <span id={`${id}-label`} className="text-sm font-medium text-fg-secondary">
         {label}
       </span>
       <RadixRadioGroup.Root

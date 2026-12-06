@@ -87,7 +87,7 @@ export function Field({
       <div className={cn('grid min-w-0 content-start gap-xs', at?.grid, className)}>
         {action ? (
           <span className={cn('flex items-center gap-xs', at?.label)}>
-            <Label {...labelFor} className="text-sm font-medium text-fg">
+            <Label {...labelFor} className="text-sm font-medium text-fg-secondary">
               {label}
             </Label>
             {/* A 28px icon button inside a 20px label line: let it overhang
@@ -97,7 +97,7 @@ export function Field({
         ) : (
           <Label
             {...labelFor}
-            className={cn('text-sm font-medium text-fg', at?.label, hideLabel && 'sr-only')}
+            className={cn('text-sm font-medium text-fg-secondary', at?.label, hideLabel && 'sr-only')}
           >
             {label}
           </Label>

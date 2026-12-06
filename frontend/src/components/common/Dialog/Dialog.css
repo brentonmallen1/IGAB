@@ -21,15 +21,62 @@
   display: flex;
   flex-direction: column;
   gap: var(--spacing-md);
+  /* DialogColumns sit side by side by the panel's width, not the window's. */
+  container: dialog / inline-size;
+}
+
+.dialog--sm {
+  --dialog-w: var(--dialog-w-sm);
 }
 
 .dialog--md {
-  --dialog-w: 520px;
+  --dialog-w: var(--dialog-w-md);
 }
-/* Wide enough for a row that carries a name, a group, a tag and a control
-   without any of them wrapping. */
+
 .dialog--lg {
-  --dialog-w: 760px;
+  --dialog-w: var(--dialog-w-lg);
+}
+
+.dialog--xl {
+  --dialog-w: var(--dialog-w-xl);
+}
+
+/* The frame around the scroll region carries the "more below" fade, so the
+   fade stays put while the content moves under it. */
+.dialog__body-frame {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.dialog__body-frame::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 40px;
+  pointer-events: none;
+  background: linear-gradient(to bottom, transparent, var(--surface-overlay));
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.dialog[data-more-below] .dialog__body-frame::after {
+  opacity: 1;
+}
+
+/* Once the body has scrolled, a hairline under the header says the top of
+   the form has gone under it. */
+.dialog__head {
+  margin-inline: calc(-1 * var(--spacing-lg));
+  padding-inline: var(--spacing-lg);
+  padding-bottom: var(--spacing-sm);
+  margin-bottom: calc(-1 * var(--spacing-sm));
+  border-bottom: 1px solid transparent;
+}
+
+.dialog[data-scrolled] .dialog__head {
+  border-bottom-color: var(--edge);
 }
 
 .dialog__scroll {
@@ -50,6 +97,7 @@
 }
 
 .dialog__head {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -94,6 +142,90 @@
 
 .dialog__link:hover {
   text-decoration: underline;
+}
+
+/* DialogSection: a titled group of fields. The title is a step above a
+   field label, the description a step below, so the groups read first. */
+.dialog-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-md);
+  min-width: 0;
+}
+
+.dialog-section__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--spacing-md);
+}
+
+.dialog-section__titles {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.dialog-section__title {
+  margin: 0;
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-semibold);
+  color: var(--text-primary);
+}
+
+.dialog-section__description {
+  margin: 0;
+  font-size: var(--font-size-xs);
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.dialog-section__actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: var(--spacing-xs);
+}
+
+.dialog-section__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-md);
+  min-width: 0;
+}
+
+/* DialogColumns: main column, and a sunken panel of settings beside it. */
+.dialog-columns {
+  display: grid;
+  gap: var(--spacing-lg);
+  align-items: start;
+}
+
+.dialog-columns__main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-lg);
+  min-width: 0;
+}
+
+.dialog-columns__aside {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.dialog-columns__aside > .dialog-section {
+  padding: var(--spacing-md);
+}
+
+.dialog-columns__aside > .dialog-section + .dialog-section {
+  border-top: 1px solid var(--edge);
+}
+
+@container dialog (min-width: 720px) {
+  .dialog-columns {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  }
 }
 
 @media (max-width: 768px) {
