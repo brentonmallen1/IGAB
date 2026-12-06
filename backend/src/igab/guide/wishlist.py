@@ -393,25 +393,28 @@ class DotInput:
     reached: bool
     #: When the reading that reached the mark was taken (`mark_state`).
     reached_at: datetime | None
-    mark_noticed_at: datetime | None
+    #: When THIS viewer last opened the item (`wishlist_mark_seen`); None if
+    #: they never have. Each person's own, so one member opening a household
+    #: item leaves everyone else's dot alone.
+    seen_at: datetime | None
 
 
 def dot_visible_to(viewer: UUID, items: Iterable[DotInput]) -> bool:
     """Does the menu show a dot beside Wishlist for `viewer`?
 
     For any item still wanted whose mark is reached, that is the viewer's
-    (`mark_is_for`) — a household item is every member's — and that nobody
-    has opened since the reading that reached it. Opening the item stamps
-    `mark_noticed_at`, which is what clears the dot.
+    (`mark_is_for`) — a household item is every member's — and that they
+    have not opened since the reading that reached it. Opening the item
+    stamps the viewer's own `seen_at`, which is what clears their dot.
     """
     for item in items:
         if item.status != "wanted" or not item.reached:
             continue
         if not mark_is_for(viewer, item.owner_user_id):
             continue
-        if item.mark_noticed_at is None:
+        if item.seen_at is None:
             return True
-        if item.reached_at is not None and item.mark_noticed_at < item.reached_at:
+        if item.reached_at is not None and item.seen_at < item.reached_at:
             return True
     return False
 

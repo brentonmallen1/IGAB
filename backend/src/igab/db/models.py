@@ -1664,6 +1664,27 @@ wishlist_item_tags = Table(
     Index("ix_wishlist_item_tags_tag_id", "tag_id"),
 )
 
+#: When each person last opened an item: the menu dot compares it with the
+#: reading that reached the item's mark (`guide.wishlist.dot_visible_to`).
+#: Per person, not per item: a household item is everyone's, so Jane opening
+#: it must not clear Sam's dot. Only someone the item is for gets a row
+#: (`WishlistService.noticed`). A read receipt, so the change log never
+#: records it and snapshots leave it behind (`SNAPSHOT_OMITTED`).
+wishlist_mark_seen = Table(
+    "wishlist_mark_seen",
+    Base.metadata,
+    Column(
+        "wish_id",
+        UUID(as_uuid=True),
+        ForeignKey("wishlist_items.id", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+    # No foreign key to `users`, like `ai_messages.user_id`: an account is
+    # outside the budget graph (`budget_scope.SOFT_REFERENCES`).
+    Column("user_id", UUID(as_uuid=True), primary_key=True),
+    Column("seen_at", DateTime(timezone=True), nullable=False),
+)
+
 
 class WishlistTag(Base):
     """A label on wishlist items — what a want is for.
@@ -1802,9 +1823,6 @@ class WishlistItem(Base):
     mark_value: Mapped[Decimal | None] = mapped_column(Numeric(19, 4))
     #: The price when a percentage mark was set — what "down N%" is down from.
     mark_from: Mapped[Decimal | None] = mapped_column(Numeric(19, 4))
-    #: When the owner last opened the item; the menu dot compares it with the
-    #: reading that reached the mark.
-    mark_noticed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     #: Why the last scheduled reading failed, if it did.
     last_check_error: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(

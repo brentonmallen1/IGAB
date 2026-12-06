@@ -19,6 +19,7 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from uuid import UUID
 
+from sqlalchemy import func
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from igab.db.models import (
@@ -64,6 +65,7 @@ from igab.db.models import (
     category_tags,
     payee_tags,
     wishlist_item_tags,
+    wishlist_mark_seen,
 )
 from igab.repositories.tag_repo import seed_system_tags
 
@@ -305,6 +307,9 @@ async def build_full_budget(session: AsyncSession, owner: User) -> FullBudget:
             seen_on=date(2026, 8, 20),
             seen_at=datetime(2026, 8, 20, 23, 0, tzinfo=UTC),
         )
+    )
+    await session.execute(
+        wishlist_mark_seen.insert().values(wish_id=wish.id, user_id=owner.id, seen_at=func.now())
     )
 
     session.add_all(

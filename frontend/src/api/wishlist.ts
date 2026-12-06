@@ -166,7 +166,6 @@ export interface Wish {
   mark_kind: MarkKind
   mark_value: number | null
   mark_from: number | null
-  mark_noticed_at: string | null
   /** Why the last check could not read its page; cleared by a reading. */
   last_check_error: string | null
   created_at: string
