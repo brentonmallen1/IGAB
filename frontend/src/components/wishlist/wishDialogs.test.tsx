@@ -68,6 +68,15 @@ vi.mock('../../hooks/useMediaQuery', () => ({
   useMediaQuery: () => false,
 }))
 vi.mock('../../utils/toastUndo', () => ({ useUndoToast: () => notify }))
+// The picker is a combobox of its own; here only what the item does with a
+// choice matters.
+vi.mock('./EnvelopePicker', () => ({
+  EnvelopePicker: ({ onChange }: { onChange: (id: string | null) => void }) => (
+    <button type="button" onClick={() => onChange(null)}>
+      No envelope
+    </button>
+  ),
+}))
 vi.mock('../../stores/confirmStore', () => ({ confirmAsync: confirm }))
 
 import { BoughtDialog } from './BoughtDialog'
@@ -225,8 +234,8 @@ describe('Let it go', () => {
 })
 
 describe('the item, opened', () => {
-  function openItem(wish: Wish = poles, handlers: Partial<Record<string, () => void>> = {}) {
-    return render(
+  function detail(wish: Wish = poles, handlers: Partial<Record<string, () => void>> = {}) {
+    return (
       <ItemDetail
         budgetId="b1"
         wish={wish}
@@ -240,8 +249,16 @@ describe('the item, opened', () => {
       />
     )
   }
+  const openItem = (wish: Wish = poles, handlers: Partial<Record<string, () => void>> = {}) =>
+    render(detail(wish, handlers))
 
   const openTab = (name: string) => fireEvent.click(screen.getByRole('tab', { name }))
+  const typeNotes = (text: string) => {
+    openTab('Notes')
+    const panel = screen.getByRole('tabpanel')
+    fireEvent.click(within(panel).getByRole('button', { name: 'Edit notes' }))
+    fireEvent.change(within(panel).getByRole('textbox'), { target: { value: text } })
+  }
 
   // Every group was stacked in the side panel, and the header's actions
   // were labelled buttons ("Make it Jane's priority", "Edit", "Delete").
@@ -289,13 +306,49 @@ describe('the item, opened', () => {
     expect(screen.getByText('Carbon').tagName).toBe('STRONG')
   })
 
-  it('an edit beside it is saved at once, with an undo', () => {
-    api.update.mockImplementation((_v, { onSuccess }) => onSuccess())
+  // It said "Checked weekly, first tomorrow": a day the client made up. The
+  // server schedules the check; the toast reads it off the saved item.
+  it('an edit beside it is saved at once, with an undo that says what the server scheduled', () => {
+    api.update.mockImplementation((_v, { onSuccess }) =>
+      onSuccess({ ...poles, check_cadence: 'weekly', next_check_on: '2026-12-09' })
+    )
     openItem()
     openTab('Price watch')
     fireEvent.click(screen.getByRole('radio', { name: 'Weekly' }))
     expect(api.update.mock.calls[0][0]).toEqual({ id: 'poles', check_cadence: 'weekly' })
-    expect(notify).toHaveBeenCalledWith('Checked weekly, first tomorrow', 'latest')
+    expect(notify).toHaveBeenCalledWith('Checked weekly · next check 12-09', 'latest')
+  })
+
+  // The item sent mark_kind none beside a cleared envelope: one of three
+  // client copies of "a mark needs an envelope". The server clears it now.
+  it('clearing the envelope sends only the envelope', () => {
+    openItem(makeWish({ ...poles, mark_kind: 'drop_pct', mark_value: 10 }))
+    fireEvent.click(screen.getByRole('button', { name: 'No envelope' }))
+    expect(api.update.mock.calls[0][0]).toEqual({ id: 'poles', category_id: null })
+  })
+
+  // The boxes were seeded once: after an Undo the panel still showed the
+  // undone mark, and the next time its box was left it wrote it back.
+  it('the mark follows the served one when it changes under the panel', () => {
+    const marked = makeWish({ ...poles, mark_kind: 'drop_pct', mark_value: 15 })
+    const { rerender } = openItem(marked)
+    openTab('Price watch')
+    expect(screen.getByLabelText('Percent')).toHaveValue('15')
+    const undone = makeWish({ ...poles, mark_kind: 'drop_pct', mark_value: 10 })
+    rerender(detail(undone))
+    const box = screen.getByLabelText('Percent')
+    expect(box).toHaveValue('10')
+    fireEvent.blur(box)
+    expect(api.update).not.toHaveBeenCalled()
+  })
+
+  it('an edit to the mark not yet saved is kept when the served one changes', () => {
+    const marked = makeWish({ ...poles, mark_kind: 'drop_pct', mark_value: 15 })
+    const { rerender } = openItem(marked)
+    openTab('Price watch')
+    fireEvent.change(screen.getByLabelText('Percent'), { target: { value: '20' } })
+    rerender(detail(makeWish({ ...poles, mark_kind: 'drop_pct', mark_value: 10 })))
+    expect(screen.getByLabelText('Percent')).toHaveValue('20')
   })
 
   it('choosing a mark saves it with a value to start from', () => {
@@ -311,12 +364,55 @@ describe('the item, opened', () => {
 
   it('notes are edited in place and saved on Done', () => {
     openItem()
-    openTab('Notes')
-    const notes = screen.getByRole('tabpanel')
-    fireEvent.click(within(notes).getByRole('button', { name: 'Edit notes' }))
-    fireEvent.change(within(notes).getByRole('textbox'), { target: { value: 'Flick locks' } })
-    fireEvent.click(within(notes).getByRole('button', { name: 'Done' }))
+    typeNotes('Flick locks')
+    fireEvent.click(within(screen.getByRole('tabpanel')).getByRole('button', { name: 'Done' }))
     expect(api.update.mock.calls[0][0]).toEqual({ id: 'poles', notes: 'Flick locks' })
+  })
+
+  // Only Done saved: closing the dialog with the editor open dropped what
+  // had been typed.
+  describe('notes typed and not yet Done are saved on the way out', () => {
+    it('closing the dialog', () => {
+      const onClose = vi.fn()
+      openItem(poles, { onClose })
+      typeNotes('Flick locks')
+      fireEvent.click(screen.getByRole('button', { name: /close/i }))
+      expect(api.update.mock.calls[0][0]).toEqual({ id: 'poles', notes: 'Flick locks' })
+      expect(onClose).toHaveBeenCalled()
+    })
+
+    it('another tab', () => {
+      openItem()
+      typeNotes('Flick locks')
+      openTab('Envelope')
+      expect(api.update.mock.calls[0][0]).toEqual({ id: 'poles', notes: 'Flick locks' })
+    })
+
+    it('another dialog', () => {
+      const onEdit = vi.fn()
+      openItem(poles, { onEdit })
+      typeNotes('Flick locks')
+      fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+      expect(api.update).toHaveBeenCalledTimes(1)
+      expect(onEdit).toHaveBeenCalled()
+    })
+
+    it('the dialog going away under it, once', () => {
+      const { unmount } = openItem()
+      typeNotes('Flick locks')
+      unmount()
+      expect(api.update).toHaveBeenCalledTimes(1)
+      expect(api.update.mock.calls[0][0]).toEqual({ id: 'poles', notes: 'Flick locks' })
+    })
+
+    it('but nothing is sent when they did not change', () => {
+      const { unmount } = openItem()
+      openTab('Notes')
+      fireEvent.click(screen.getByRole('button', { name: 'Edit notes' }))
+      openTab('Envelope')
+      unmount()
+      expect(api.update).not.toHaveBeenCalled()
+    })
   })
 
   it('taking the priority says which one it took over from', () => {
@@ -529,21 +625,33 @@ describe('Wishlist tags', () => {
     openTags()
     const camping = screen.getByText('Camping trip').closest('li')!
 
-    fireEvent.click(within(camping).getByRole('button', { name: 'Rename' }))
+    fireEvent.click(within(camping).getByRole('button', { name: 'Rename Camping trip' }))
     fireEvent.change(within(camping).getByRole('textbox'), { target: { value: 'Camping' } })
     fireEvent.click(within(camping).getByRole('button', { name: 'Rename' }))
     expect(api.renameTag.mock.calls[0][0]).toEqual({ id: 't-camp', name: 'Camping' })
     expect(notify).toHaveBeenLastCalledWith('Renamed Camping trip to Camping', 'latest')
 
-    fireEvent.click(within(camping).getByRole('button', { name: 'Merge' }))
+    fireEvent.click(within(camping).getByRole('button', { name: 'Merge Camping trip' }))
     expect(within(camping).getByLabelText('Move its items into')).toHaveValue('t-out')
     fireEvent.click(within(camping).getAllByRole('button', { name: 'Merge' }).at(-1)!)
     expect(api.mergeTag.mock.calls[0][0]).toEqual({ id: 't-camp', into: 't-out' })
     expect(notify).toHaveBeenLastCalledWith('Merged Camping trip into Outdoors', 'latest')
 
-    fireEvent.click(within(camping).getByRole('button', { name: 'Delete' }))
+    fireEvent.click(within(camping).getByRole('button', { name: 'Delete Camping trip' }))
     expect(api.deleteTag.mock.calls[0][0]).toBe('t-camp')
     expect(notify).toHaveBeenLastCalledWith('Deleted the tag Camping trip', 'latest')
+  })
+
+  // Every row's icons were named "Rename", "Merge" and "Delete": a screen
+  // reader's list of buttons could not say which tag each one was for.
+  it('names each row’s icon buttons with its tag', () => {
+    openTags()
+    for (const tag of ['Outdoors', 'Camping trip']) {
+      for (const verb of ['Rename', 'Merge', 'Delete']) {
+        expect(screen.getByRole('button', { name: `${verb} ${tag}` })).toBeInTheDocument()
+      }
+    }
+    expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument()
   })
 
   it('adds a new tag', () => {

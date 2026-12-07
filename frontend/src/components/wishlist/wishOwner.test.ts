@@ -7,6 +7,7 @@ import {
   isOwnedBy,
   ownerFilters,
   ownerLabel,
+  ownerOptions,
 } from './wishOwner'
 
 const members: BudgetMember[] = [
@@ -53,5 +54,26 @@ describe('isOwnedBy', () => {
     expect(isOwnedBy('u-jane', HOUSEHOLD)).toBe(false)
     expect(isOwnedBy('u-jane', 'u-jane')).toBe(true)
     expect(isOwnedBy(null, 'u-jane')).toBe(false)
+  })
+})
+
+// The add form and the item's Whose each built this list, the "A former
+// member" fallback written twice.
+describe('ownerOptions', () => {
+  const values = (current: string | null) => ownerOptions(members, current).map((o) => o.value)
+
+  it('each member, then the household', () => {
+    expect(values('u-jane')).toEqual(['u-jane', 'u-sam', HOUSEHOLD])
+    expect(values(null)).toEqual(['u-jane', 'u-sam', HOUSEHOLD])
+    expect(ownerOptions(members, null).at(-1)).toEqual({ value: HOUSEHOLD, label: 'Household' })
+  })
+
+  it('an item of someone who left shows them, before the household', () => {
+    expect(ownerOptions(members, 'u-gone')).toEqual([
+      { value: 'u-jane', label: 'Jane Doe' },
+      { value: 'u-sam', label: ownerLabel('u-sam', members) },
+      { value: 'u-gone', label: 'A former member' },
+      { value: HOUSEHOLD, label: 'Household' },
+    ])
   })
 })

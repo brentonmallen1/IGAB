@@ -163,7 +163,7 @@ export function TagsDialog({ budgetId, tags, maxTag, onClose }: Props) {
                     <IconButton
                       size="sm"
                       icon={<Pencil aria-hidden />}
-                      label="Rename"
+                      label={`Rename ${tag.name}`}
                       onClick={() => {
                         setRowError(undefined)
                         setEditing({ id: tag.id, mode: 'rename', name: tag.name })
@@ -172,7 +172,7 @@ export function TagsDialog({ budgetId, tags, maxTag, onClose }: Props) {
                     <IconButton
                       size="sm"
                       icon={<Merge aria-hidden />}
-                      label="Merge"
+                      label={`Merge ${tag.name}`}
                       disabled={tags.length < 2}
                       onClick={() => {
                         setRowError(undefined)
@@ -184,7 +184,7 @@ export function TagsDialog({ budgetId, tags, maxTag, onClose }: Props) {
                       size="sm"
                       variant="danger"
                       icon={<Trash2 aria-hidden />}
-                      label="Delete"
+                      label={`Delete ${tag.name}`}
                       busy={del.isPending && del.variables === tag.id}
                       onClick={() => remove(tag)}
                     />

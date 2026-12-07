@@ -12,6 +12,7 @@ import {
   days,
   daysToBuyLabel,
   groupMeta,
+  cadenceSavedText,
   lastCheckedOn,
   letGoAfterText,
   letGoCountFigure,
@@ -311,5 +312,25 @@ describe('the price watch line', () => {
   it('with the cadence off, only when it was last read, if ever', () => {
     expect(watchStatusLine('2026-12-02', 'off', null, dayMonth)).toBe('Checked Dec 2')
     expect(watchStatusLine(null, 'off', null, dayMonth)).toBeNull()
+  })
+})
+
+// The item's toast said "Checked weekly, first tomorrow": a day the client
+// made up, while the server schedules the next check (`next_check_on`).
+describe('cadenceSavedText', () => {
+  const dayMonth = (d: string) => d.slice(5)
+
+  it('says the next check the server scheduled', () => {
+    expect(cadenceSavedText('weekly', '2026-12-09', dayMonth)).toBe(
+      'Checked weekly · next check 12-09'
+    )
+  })
+
+  it('claims no day when the server named none', () => {
+    expect(cadenceSavedText('daily', null, dayMonth)).toBe('Checked daily')
+  })
+
+  it('off is off', () => {
+    expect(cadenceSavedText('off', null, dayMonth)).toBe('Price checks off')
   })
 })

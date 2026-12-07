@@ -21,7 +21,6 @@ import { confirmAsync } from '../../stores/confirmStore'
 import { parseAmountExpressionInput } from '../../utils/amountExpression'
 import { today } from '../../utils/dates'
 import { useUndoToast } from '../../utils/toastUndo'
-import { userLabel } from '../../utils/userLabel'
 import { AmountInput } from '../common/AmountInput/AmountInput'
 import { Dialog } from '../common/Dialog/Dialog'
 import { DialogColumns, DialogSection } from '../common/Dialog/DialogLayout'
@@ -36,6 +35,7 @@ import { PriceWatchFields, ReadingOffNote } from './PriceWatchFields'
 import { WishPicture } from './WishPicture'
 import { WishTagsField } from './WishTagsField'
 import {
+  cadenceSavedText,
   coolingProgress,
   lastCheckedOn,
   linkText,
@@ -44,8 +44,8 @@ import {
   waitedText,
   watchStatusLine,
 } from './wishCopy'
-import { checkMark, markInput, possessive, tookOverText } from './wishForm'
-import { HOUSEHOLD, ownerLabel } from './wishOwner'
+import { checkMark, markInput, possessive, priorityLabel, tookOverText } from './wishForm'
+import { HOUSEHOLD, ownerLabel, ownerOptions } from './wishOwner'
 
 interface Props {
   budgetId: string
@@ -99,29 +99,76 @@ export function ItemDetail({
   const ownerName = wish.owner_user_id === null ? null : ownerLabel(wish.owner_user_id, members)
   const [tookOver, setTookOver] = useState<string | null>(null)
 
-  /** An edit from the side panel or the header: saved now, Undo on its toast. */
-  const apply = (body: WishUpdate, message: string) =>
-    update.mutate({ id: wish.id, ...body }, { onSuccess: () => notify(message, 'latest') })
+  /** An edit from the side panel or the header: saved now, Undo on its
+   *  toast. `message` may read the saved item, for what the server decided. */
+  const apply = (body: WishUpdate, message: string | ((saved: Wish) => string)) =>
+    update.mutate(
+      { id: wish.id, ...body },
+      {
+        onSuccess: (saved) =>
+          notify(typeof message === 'string' ? message : message(saved), 'latest'),
+      }
+    )
 
   // ── notes ──────────────────────────────────────────────────────────────
-  const [notes, setNotes] = useState<string | null>(null)
+  // The draft lives in a ref as well as state, so leaving — closing, another
+  // tab, another dialog, another item — can save it at once, and only once.
+  const [notes, setNotesState] = useState<string | null>(null)
+  const notesDraft = useRef<string | null>(null)
+  const setNotes = (next: string | null) => {
+    notesDraft.current = next
+    setNotesState(next)
+  }
   // The side panel's tab. The envelope first: what it would come out of is
   // the one thing about a wish that touches the budget.
   const [tab, setTab] = useState<'envelope' | 'watch' | 'notes'>('envelope')
+  /** Saves the notes being typed, if they changed. Typing is never dropped:
+   *  Done, another tab, closing and every way out of the dialog all land here. */
   const doneNotes = () => {
-    if (notes !== null && notes !== (wish.notes ?? '')) {
-      apply({ notes: notes.trim() ? notes : null }, 'Notes saved')
+    const draft = notesDraft.current
+    if (draft !== null && draft !== (wish.notes ?? '')) {
+      apply({ notes: draft.trim() ? draft : null }, 'Notes saved')
     }
     setNotes(null)
+  }
+  const doneNotesRef = useRef(doneNotes)
+  useEffect(() => {
+    doneNotesRef.current = doneNotes
+  })
+  // A way out that did not come through `leave` (the item swapped under it).
+  useEffect(() => () => doneNotesRef.current(), [])
+  /** Every way out of this dialog saves the notes first. */
+  const leave = (to: () => void) => () => {
+    doneNotes()
+    to()
+  }
+  const onTab = (next: typeof tab) => {
+    if (next !== 'notes') doneNotes()
+    setTab(next)
   }
 
   // ── the price mark, typed here and saved when its box is left ──────────
   const [markKind, setMarkKind] = useState<MarkKind>(wish.mark_kind)
   const [markValue, setMarkValue] = useState(markInput(wish.mark_kind, wish.mark_value))
   const [markError, setMarkError] = useState<string | undefined>()
+  // The served mark this panel last showed. When it changes under the panel
+  // (Undo, ⌘Z, a save elsewhere) the boxes follow it — unless what is in
+  // them is an edit of the old one not yet saved, which is kept.
+  const [shownMark, setShownMark] = useState({ kind: wish.mark_kind, value: wish.mark_value })
+  if (wish.mark_kind !== shownMark.kind || wish.mark_value !== shownMark.value) {
+    setShownMark({ kind: wish.mark_kind, value: wish.mark_value })
+    const typed = checkMark(markKind, markValue)
+    const unchanged =
+      !('error' in typed) && typed.kind === shownMark.kind && typed.value === shownMark.value
+    if (unchanged) {
+      setMarkKind(wish.mark_kind)
+      setMarkValue(markInput(wish.mark_kind, wish.mark_value))
+      setMarkError(undefined)
+    }
+  }
   const hasEnvelope = wish.envelope !== null
   const saveMark = (kind: MarkKind, typed: string) => {
-    const mark = checkMark(kind, typed, hasEnvelope)
+    const mark = checkMark(kind, typed)
     if ('error' in mark) return setMarkError(mark.error)
     setMarkError(undefined)
     if (mark.kind === wish.mark_kind && mark.value === wish.mark_value) return
@@ -248,15 +295,11 @@ export function ItemDetail({
               apply({ owner_user_id: owner }, `${wish.name} is now ${ownerLabel(owner, members)}’s`)
             }}
           >
-            {members.map((m) => (
-              <option key={m.user_id} value={m.user_id}>
-                {userLabel(m)}
+            {ownerOptions(members, wish.owner_user_id).map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
               </option>
             ))}
-            {wish.owner_user_id && !members.some((m) => m.user_id === wish.owner_user_id) && (
-              <option value={wish.owner_user_id}>A former member</option>
-            )}
-            <option value={HOUSEHOLD}>Household</option>
           </Select>
         </Field>
         {wanted && (
@@ -266,7 +309,7 @@ export function ItemDetail({
             size="sm"
             variant="secondary"
             icon={<Flag aria-hidden />}
-            label={`${possessive(ownerName).replace(/^the/, 'The')} priority`}
+            label={priorityLabel(ownerName)}
             aria-pressed={wish.is_priority}
             busy={setPriority.isPending}
             onClick={togglePriority}
@@ -277,7 +320,7 @@ export function ItemDetail({
           variant="secondary"
           icon={<Pencil aria-hidden />}
           label="Edit"
-          onClick={onEdit}
+          onClick={leave(onEdit)}
         />
       </div>
       {tookOver && wish.is_priority && <p className="m-0 text-xs text-fg-muted">{tookOver}</p>}
@@ -304,7 +347,7 @@ export function ItemDetail({
         </div>
       }
       headerActions={header}
-      onClose={onClose}
+      onClose={leave(onClose)}
       historyKey="wish-detail"
       width="lg"
       footer={
@@ -321,14 +364,14 @@ export function ItemDetail({
             <>
               {/* Neither outcome is the "primary" one: the wishlist never nudges
                   toward buying, so the two read as equals. */}
-              <Button onClick={onLetGo}>Let it go</Button>
-              <Button onClick={onBought}>I bought it</Button>
+              <Button onClick={leave(onLetGo)}>Let it go</Button>
+              <Button onClick={leave(onBought)}>I bought it</Button>
             </>
           ) : (
             // Only a let-go item comes back (the server refuses a bought
             // one): a purchase is undone, not put back.
             wish.status === 'let_go' && (
-              <Button variant="primary" onClick={onPutBack}>
+              <Button variant="primary" onClick={leave(onPutBack)}>
                 Put it back
               </Button>
             )
@@ -341,7 +384,7 @@ export function ItemDetail({
           <PanelTabs
             label="Item settings"
             value={tab}
-            onValueChange={setTab}
+            onValueChange={onTab}
             tabs={[
               {
                 value: 'envelope',
@@ -352,11 +395,11 @@ export function ItemDetail({
                       <EnvelopePicker
                         budgetId={budgetId}
                         value={wish.envelope?.category_id ?? null}
+                        // Only the envelope: an item left without one has its
+                        // mark cleared by the server, in the same undo.
                         onChange={(id) =>
                           apply(
-                            id === null
-                              ? { category_id: null, mark_kind: 'none', mark_value: null }
-                              : { category_id: id },
+                            { category_id: id },
                             id === null ? 'No envelope now' : 'Envelope changed'
                           )
                         }
@@ -476,9 +519,8 @@ export function ItemDetail({
                           <PriceWatchFields
                             cadence={wish.check_cadence}
                             onCadence={(c) =>
-                              apply(
-                                { check_cadence: c },
-                                c === 'off' ? 'Price checks off' : `Checked ${c}, first tomorrow`
+                              apply({ check_cadence: c }, (saved) =>
+                                cadenceSavedText(c, saved.next_check_on, formatDayMonth)
                               )
                             }
                             markKind={hasEnvelope ? markKind : 'none'}

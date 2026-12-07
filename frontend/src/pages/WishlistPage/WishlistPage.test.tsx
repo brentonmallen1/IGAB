@@ -30,22 +30,31 @@ vi.mock('../../components/wishlist/ItemForm', () => ({
     </div>
   ),
 }))
-vi.mock('../../components/wishlist/ItemDetail', () => ({
-  ItemDetail: (p: {
-    wish: { name: string }
-    onClose: Cb
-    onEdit: Cb
-    onBought: Cb
-    onLetGo: Cb
-  }) => (
-    <div role="dialog" aria-label={p.wish.name}>
-      <button onClick={p.onEdit}>Edit</button>
-      <button onClick={p.onBought}>I bought it</button>
-      <button onClick={p.onLetGo}>Let it go</button>
-      <button onClick={p.onClose}>Close</button>
-    </div>
-  ),
-}))
+vi.mock('../../components/wishlist/ItemDetail', async () => {
+  const { useState } = await vi.importActual<typeof import('react')>('react')
+  return {
+    ItemDetail: (p: {
+      wish: { name: string }
+      onClose: Cb
+      onEdit: Cb
+      onBought: Cb
+      onLetGo: Cb
+    }) => {
+      // State seeded at mount, like the real one's edits in progress: it
+      // says which item this instance was mounted for.
+      const [mountedFor] = useState(p.wish.name)
+      return (
+        <div role="dialog" aria-label={p.wish.name}>
+          <p>Mounted for {mountedFor}</p>
+          <button onClick={p.onEdit}>Edit</button>
+          <button onClick={p.onBought}>I bought it</button>
+          <button onClick={p.onLetGo}>Let it go</button>
+          <button onClick={p.onClose}>Close</button>
+        </div>
+      )
+    },
+  }
+})
 vi.mock('../../components/wishlist/BoughtDialog', () => ({
   BoughtDialog: (p: { wish: { name: string }; onClose: Cb; onDone: Cb }) => (
     <div role="dialog" aria-label={`You bought ${p.wish.name}`}>
@@ -342,6 +351,17 @@ describe('WishlistPage', () => {
     expect(screen.getByRole('dialog', { name: 'Edit Trekking poles' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(item()).toBeInTheDocument()
+  })
+
+  // Rendered without a key, a `?wish=` arriving while one item was open
+  // swapped items in place: the mark,
+  // the notes being typed, the price form and the tab carried over.
+  it('another item opened while one is open is a fresh dialog', () => {
+    open('/wishlist?wish=poles')
+    expect(screen.getByText('Mounted for Trekking poles')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('link', { name: /Ultralight tent/ }))
+    expect(screen.getByRole('dialog', { name: 'Ultralight tent' })).toBeInTheDocument()
+    expect(screen.getByText('Mounted for Ultralight tent')).toBeInTheDocument()
   })
 
   it('marking it bought closes the item', () => {

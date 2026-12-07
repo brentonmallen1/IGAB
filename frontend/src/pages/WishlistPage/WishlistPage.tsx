@@ -398,8 +398,11 @@ function ItemDialogs({
       />
     )
   }
+  // Keyed by the item: a `?wish=` arriving while one is open is another
+  // item, and none of this one's edits in progress may carry over to it.
   return (
     <ItemDetail
+      key={wish.id}
       budgetId={budgetId}
       wish={wish}
       wishlist={wishlist}
