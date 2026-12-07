@@ -18,8 +18,8 @@ import {
   letGoCountFigure,
   letGoDuringFigure,
   notSpentFigure,
+  headerFacts,
   phoneSummary,
-  summaryLine,
   trendText,
   waitedText,
   watchStatusLine,
@@ -131,17 +131,31 @@ describe('letGoAfterText', () => {
 })
 
 describe('summaries', () => {
-  it('the page line counts what is still cooling off', () => {
-    const waiting = { count: 2, total: 2306, cooling: 1, past_cooling: 1 }
-    expect(summaryLine(waiting, money)).toBe(
-      '2 things you want · 1 still cooling off · $2,306 altogether'
-    )
-    expect(summaryLine({ ...waiting, count: 1, total: 119 }, money)).toBe(
-      '1 thing you want · 1 still cooling off · $119 altogether'
-    )
-    expect(summaryLine({ count: 0, total: 0, cooling: 0, past_cooling: 0 }, money)).toBe(
-      'Nothing on the list right now'
-    )
+  it('the header reads one figure per column, with what qualifies it in a note', () => {
+    const f = makeWishlistFigures({
+      range: 'year',
+      bought_count: 8,
+      bought_after_cooling: 7,
+      not_spent_total: 812,
+      let_go_count: 4,
+      waiting: { count: 8, total: 2306, cooling: 5, past_cooling: 3 },
+    })
+    expect(headerFacts(f, money)).toEqual([
+      { key: 'cooling', label: 'Cooling off', value: '5', note: 'of 8 wanted' },
+      { key: 'wanted', label: 'Wanted altogether', value: '$2,306', note: 'at today’s prices' },
+      { key: 'bought', label: 'Bought this year', value: '8', note: '7 after the cool-off' },
+      { key: 'not_spent', label: 'Not spent this year', value: '$812', note: '4 things let go' },
+    ])
+  })
+
+  it('an empty list says so in the notes, and all time drops "this year"', () => {
+    const f = makeWishlistFigures({ range: 'all' })
+    expect(headerFacts(f, money).map((x) => [x.label, x.value, x.note])).toEqual([
+      ['Cooling off', '0', 'nothing wanted'],
+      ['Wanted altogether', '$0', 'at today’s prices'],
+      ['Bought', '0', 'nothing yet'],
+      ['Not spent', '$0', 'nothing let go yet'],
+    ])
   })
 
   it('the phone header has the short form', () => {

@@ -5,6 +5,12 @@ export interface Fact {
   /** What the value is ("Added", "Available this month"). */
   label: ReactNode
   value: ReactNode
+  /** Strip only: a small icon before the label, saying at a glance which
+   *  figure this is. */
+  icon?: ReactNode
+  /** Strip only: a short line under the value, so the value stays one figure
+   *  ("$812", then "4 things let go"). */
+  note?: ReactNode
 }
 
 export interface FactsProps {
@@ -14,8 +20,11 @@ export interface FactsProps {
    *         read as one row (a cool-off's start, length and end)
    * list    one to a line, the label at the start and the value at the
    *         end: a figure beside what it is (an envelope's balance)
+   * strip   a page's headline figures: columns split by hairlines, each a
+   *         titled heading (icon, small caps), one large figure, and its
+   *         note — read at a glance from across the room
    */
-  layout?: 'across' | 'list'
+  layout?: 'across' | 'list' | 'strip'
   /** Placement only. */
   className?: string
 }
@@ -32,6 +41,7 @@ export interface FactsProps {
  * has its own place.
  */
 export function Facts({ items, layout = 'across', className }: FactsProps) {
+  if (layout === 'strip') return <FactStrip items={items} className={className} />
   const across = layout === 'across'
   return (
     <dl
@@ -51,6 +61,36 @@ export function Facts({ items, layout = 'across', className }: FactsProps) {
           {/* In a list the label keeps its line; a long value wraps instead. */}
           <dt className={cn('text-xs text-fg-muted', !across && 'shrink-0')}>{fact.label}</dt>
           <dd className="m-0 text-sm font-medium text-fg tabular-nums">{fact.value}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+/**
+ * The strip: no box around a figure (a box reads as a button, which the
+ * wishlist's first tiles did), only a hairline between columns. The title is
+ * the column's heading, set apart from the grey note by weight, case and its
+ * icon, so the eye goes title → figure → note in each.
+ */
+function FactStrip({ items, className }: Omit<FactsProps, 'layout'>) {
+  return (
+    <dl className={cn('m-0 flex flex-wrap gap-y-md', className)}>
+      {items.map((fact, i) => (
+        <div
+          key={i}
+          className="flex min-w-0 flex-col gap-xs border-s border-edge px-xl first:border-s-0 first:ps-0"
+        >
+          <dt className="flex items-center gap-xs text-xs font-semibold tracking-wider text-fg-secondary uppercase [&_svg]:size-icon [&_svg]:text-accent">
+            {fact.icon}
+            {fact.label}
+          </dt>
+          <dd className="m-0 flex flex-col gap-2xs">
+            <span className="text-xl leading-tight font-semibold text-fg tabular-nums">
+              {fact.value}
+            </span>
+            {fact.note && <span className="text-xs text-fg-muted">{fact.note}</span>}
+          </dd>
         </div>
       ))}
     </dl>

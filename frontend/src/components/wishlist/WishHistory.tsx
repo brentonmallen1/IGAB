@@ -4,7 +4,7 @@ import { wishHref } from '../../utils/wishLink'
 import { WishPicture } from './WishPicture'
 import type { Wish, WishlistFigures } from '../../api/wishlist'
 import { Surface } from '../common/Surface'
-import { Button, IconButton, Table, TableCell, TableHeaderCell, TableRow } from '../ui'
+import { IconButton, Table, TableCell, TableHeaderCell, TableRow } from '../ui'
 import { FigureTile } from './FigureTile'
 import { WishNameCell } from './WishTable'
 import {
@@ -49,12 +49,7 @@ export function WishHistory(props: Props) {
   const { segment, figures, windowLabel } = props
   return (
     <div className="flex flex-col gap-md">
-      <div className="flex flex-wrap items-baseline justify-between gap-sm">
-        <span className="text-sm text-fg-muted">{windowLabel}</span>
-        <Button variant="link" asChild>
-          <Link to={WISHLIST_REPORT_HREF}>See the Wishlist report</Link>
-        </Button>
-      </div>
+      <span className="text-sm text-fg-muted">{windowLabel}</span>
       {segment === 'bought' ? (
         <BoughtFigures figures={figures} coolingDays={props.coolingDays} />
       ) : (

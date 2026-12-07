@@ -244,7 +244,7 @@ async def _on_call_tool(_ctx, params: types.CallToolRequestParams) -> types.Call
             return _text(refusal or "Unavailable.")
 
         if name == writes.NAME:
-            # The key's person adds it, as theirs (`WishlistService.add_said`).
+            # The key's person adds it, as the household's (`WishlistService.add_said`).
             added = await writes.add_wishlist_item(session, budget_id, principal.user_id, args)
             return _text(json.dumps(added, default=str))
 

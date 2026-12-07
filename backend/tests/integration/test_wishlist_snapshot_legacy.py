@@ -167,7 +167,12 @@ async def test_a_wish_keeps_its_owner_through_a_restore(db_session, api_client, 
     await db_session.commit()
     r = await api_client.post(
         f"/api/v1/{budget.id}/wishlist",
-        json={"name": "Kayak", "price": "600", "client_today": TODAY.isoformat()},
+        json={
+            "name": "Kayak",
+            "price": "600",
+            "owner_user_id": str(api_client.test_user.id),
+            "client_today": TODAY.isoformat(),
+        },
     )
     assert r.status_code == 201, r.text
     exported = await api_client.get(f"/api/v1/budgets/{budget.id}/snapshot")

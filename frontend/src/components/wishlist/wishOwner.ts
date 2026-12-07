@@ -13,6 +13,9 @@ import { userLabel } from '../../utils/userLabel'
 
 export const HOUSEHOLD = 'household'
 export const EVERYONE = 'everyone'
+/** How the everyone filter reads: beside Household, "Everyone" read as the
+ *  same thing in a household budget. */
+export const ALL_ITEMS = 'All items'
 /** A member's user id, or one of the two above. */
 export type OwnerFilter = string
 
@@ -26,29 +29,34 @@ export function ownerLabel(ownerId: string | null, members: BudgetMember[]): str
 }
 
 /**
- * Whose an item can be made: each member, then — when the item is a former
- * member's — that person, so the choice shows who it is now, then the
- * household (`HOUSEHOLD`). The add form's and the item's Whose both.
+ * Whose an item can be made: the household (`HOUSEHOLD`) first — a new item
+ * is the household's unless it is one person's own — then each member, then,
+ * when the item is a former member's, that person, so the choice shows who it
+ * is now. The add form's and the item's Whose both.
  */
 export function ownerOptions(
   members: BudgetMember[],
   current: string | null
 ): { value: string; label: string }[] {
   return [
+    { value: HOUSEHOLD, label: 'Household' },
     ...members.map((m) => ({ value: m.user_id, label: userLabel(m) })),
     ...(current !== null && !members.some((m) => m.user_id === current)
       ? [{ value: current, label: FORMER_MEMBER }]
       : []),
-    { value: HOUSEHOLD, label: 'Household' },
   ]
 }
 
-/** Everyone, each member, then the household. */
+/**
+ * All items, the household's, then each member's. The first reads "All
+ * items", not "Everyone": beside Household, "Everyone" read as the same
+ * thing in a household budget.
+ */
 export function ownerFilters(members: BudgetMember[]): { value: OwnerFilter; label: string }[] {
   return [
-    { value: EVERYONE, label: 'Everyone' },
-    ...members.map((m) => ({ value: m.user_id, label: userLabel(m) })),
+    { value: EVERYONE, label: ALL_ITEMS },
     { value: HOUSEHOLD, label: 'Household' },
+    ...members.map((m) => ({ value: m.user_id, label: userLabel(m) })),
   ]
 }
 

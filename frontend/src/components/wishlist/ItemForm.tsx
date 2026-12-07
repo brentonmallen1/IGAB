@@ -64,8 +64,6 @@ interface Props {
   budgetId: string
   wishlist: Wishlist
   members: BudgetMember[]
-  /** The person adding: an item is theirs unless they say otherwise. */
-  meId: string | null
   /** The item being edited; null to add one. */
   editing: Wish | null
   onClose: () => void
@@ -103,16 +101,11 @@ function filledNote(fill: LinkFill): string {
  * Typing a name, vendor or link asks the server whether something like it
  * is already on the list.
  */
-export function ItemForm({ budgetId, wishlist, members, meId, editing, onClose, onOpen }: Props) {
+export function ItemForm({ budgetId, wishlist, members, editing, onClose, onOpen }: Props) {
   const { formatMoney, formatDayMonth } = useFormatters()
   const { settings, limits, tags, items } = wishlist
   const [draft, setDraft] = useState<WishDraft>(() =>
-    editing
-      ? draftOf(editing)
-      : newDraft(
-          meId && members.some((m) => m.user_id === meId) ? meId : null,
-          settings.cooling_days
-        )
+    editing ? draftOf(editing) : newDraft(settings.cooling_days)
   )
   const [errors, setErrors] = useState<DraftErrors>({})
   const [submitError, setSubmitError] = useState<string | null>(null)

@@ -39,7 +39,9 @@ export interface WishDraft {
   pictureUrl: string | null
 }
 
-export function newDraft(owner: string | null, coolingDays: number): WishDraft {
+/** A new item's form: the household's (`owner` null) until someone makes it
+ *  one person's own. */
+export function newDraft(coolingDays: number): WishDraft {
   return {
     url: '',
     name: '',
@@ -47,7 +49,7 @@ export function newDraft(owner: string | null, coolingDays: number): WishDraft {
     price: '',
     waitReason: '',
     notes: '',
-    owner,
+    owner: null,
     tagIds: [],
     categoryId: null,
     coolingDays,

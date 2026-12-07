@@ -25,12 +25,13 @@ describe('ownerLabel', () => {
 })
 
 describe('ownerFilters', () => {
-  it('is everyone, each member, then the household', () => {
+  it('is all items, the household, then each member', () => {
+    // "All items", not "Everyone": beside Household it read as the same thing.
     expect(ownerFilters(members).map((o) => o.label)).toEqual([
-      'Everyone',
+      'All items',
+      'Household',
       'Jane Doe',
       'sam.rivera@example.com',
-      'Household',
     ])
   })
 })
@@ -62,18 +63,18 @@ describe('isOwnedBy', () => {
 describe('ownerOptions', () => {
   const values = (current: string | null) => ownerOptions(members, current).map((o) => o.value)
 
-  it('each member, then the household', () => {
-    expect(values('u-jane')).toEqual(['u-jane', 'u-sam', HOUSEHOLD])
-    expect(values(null)).toEqual(['u-jane', 'u-sam', HOUSEHOLD])
-    expect(ownerOptions(members, null).at(-1)).toEqual({ value: HOUSEHOLD, label: 'Household' })
+  it('the household first, as a new item is the household’s, then each member', () => {
+    expect(values('u-jane')).toEqual([HOUSEHOLD, 'u-jane', 'u-sam'])
+    expect(values(null)).toEqual([HOUSEHOLD, 'u-jane', 'u-sam'])
+    expect(ownerOptions(members, null)[0]).toEqual({ value: HOUSEHOLD, label: 'Household' })
   })
 
-  it('an item of someone who left shows them, before the household', () => {
+  it('an item of someone who left shows them, after the members', () => {
     expect(ownerOptions(members, 'u-gone')).toEqual([
+      { value: HOUSEHOLD, label: 'Household' },
       { value: 'u-jane', label: 'Jane Doe' },
       { value: 'u-sam', label: ownerLabel('u-sam', members) },
       { value: 'u-gone', label: 'A former member' },
-      { value: HOUSEHOLD, label: 'Household' },
     ])
   })
 })

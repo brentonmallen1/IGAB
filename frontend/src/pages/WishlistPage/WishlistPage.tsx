@@ -1,14 +1,12 @@
-import { Plus, Tags } from 'lucide-react'
+import { ChartColumn, CircleSlash, Hourglass, Plus, ShoppingBag, Tag, Tags } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import toast from 'react-hot-toast'
 import { Link, useSearchParams } from 'react-router-dom'
-import { useCurrentUser } from '../../api/auth'
 import { useBudgetMembers, type BudgetMember } from '../../api/budgetMembers'
 import { usePutBack, useWishlist, type Wish, type Wishlist } from '../../api/wishlist'
 import { Surface } from '../../components/common/Surface'
-import { Banner, Button, PageHeader } from '../../components/ui'
+import { Banner, Button, Facts, PageHeader } from '../../components/ui'
 import { BoughtDialog } from '../../components/wishlist/BoughtDialog'
-import { FigureTile } from '../../components/wishlist/FigureTile'
 import { ItemDetail } from '../../components/wishlist/ItemDetail'
 import { ItemForm } from '../../components/wishlist/ItemForm'
 import { LetGoDialog } from '../../components/wishlist/LetGoDialog'
@@ -18,10 +16,9 @@ import { WishGroups } from '../../components/wishlist/WishGroups'
 import { WISHLIST_REPORT_HREF, WishHistory } from '../../components/wishlist/WishHistory'
 import { PhoneWishlistToolbar, WishlistToolbar } from '../../components/wishlist/WishlistToolbar'
 import {
-  boughtFigure,
-  notSpentFigure,
+  headerFacts,
   phoneSummary,
-  summaryLine,
+  type HeaderFactKey,
   windowLabel,
 } from '../../components/wishlist/wishCopy'
 import { csvFilename, csvRows } from '../../components/wishlist/wishlistCsv'
@@ -69,6 +66,14 @@ import { useUndoToast } from '../../utils/toastUndo'
  */
 type ItemAction = 'edit' | 'bought' | 'let_go'
 
+/** Each header figure's icon: what it counts, at a glance. */
+const HEADER_ICONS: Record<HeaderFactKey, ReactNode> = {
+  cooling: <Hourglass aria-hidden />,
+  wanted: <Tag aria-hidden />,
+  bought: <ShoppingBag aria-hidden />,
+  not_spent: <CircleSlash aria-hidden />,
+}
+
 export function WishlistPage() {
   const budgetId = useAppStore((s) => s.currentBudgetId)
   const isMobile = useIsMobile()
@@ -76,7 +81,6 @@ export function WishlistPage() {
   const linkedId = linkedWishId(params)
   const { data, isLoading, isError, refetch } = useWishlist(budgetId)
   const { data: members = [] } = useBudgetMembers(budgetId)
-  const { data: me } = useCurrentUser()
   const [openId, setOpenId] = useState<string | null>(null)
   const [action, setAction] = useState<ItemAction | null>(null)
   const [adding, setAdding] = useState(false)
@@ -161,8 +165,6 @@ export function WishlistPage() {
 
   const ready = data && data.enabled
   const figures = data?.figures
-  const bought = figures && boughtFigure(figures)
-  const notSpent = figures && notSpentFigure(figures, formatMoney)
 
   return (
     <>
@@ -170,7 +172,7 @@ export function WishlistPage() {
         title="Wishlist"
         meta={isMobile && ready && figures ? phoneSummary(figures.waiting) : undefined}
         actions={
-          isMobile && ready ? (
+          !ready ? undefined : isMobile ? (
             <>
               <Button variant="primary" onClick={() => setAdding(true)}>
                 <Plus aria-hidden />
@@ -181,22 +183,33 @@ export function WishlistPage() {
                 Tags
               </Button>
             </>
-          ) : undefined
-        }
-        subtitle={
-          !isMobile && ready && figures ? summaryLine(figures.waiting, formatMoney) : undefined
+          ) : (
+            <>
+              <Button asChild>
+                <Link to={WISHLIST_REPORT_HREF}>
+                  <ChartColumn aria-hidden />
+                  Report
+                </Link>
+              </Button>
+              <Button variant="primary" onClick={() => setAdding(true)}>
+                <Plus aria-hidden />
+                Add item
+              </Button>
+            </>
+          )
         }
       >
-        {/* The page's figures at a glance; Bought and Let go show them in
-            full, so the header does not repeat them there. */}
-        {!isMobile && ready && segment === 'wanted' && bought && notSpent && (
-          <div className="flex flex-wrap items-end gap-sm pt-xs">
-            <FigureTile value={bought.value} label={bought.label} />
-            <FigureTile value={notSpent.value} label={notSpent.label} />
-            <Button variant="link" asChild className="ms-xs">
-              <Link to={WISHLIST_REPORT_HREF}>See the report</Link>
-            </Button>
-          </div>
+        {/* The page's figures at a glance, as labelled values under the
+            title: the same on every list, so switching lists never moves it. */}
+        {!isMobile && ready && figures && (
+          <Facts
+            layout="strip"
+            className="pt-sm pb-xs"
+            items={headerFacts(figures, formatMoney).map((f) => ({
+              ...f,
+              icon: HEADER_ICONS[f.key],
+            }))}
+          />
         )}
       </PageHeader>
       {ready &&
@@ -227,7 +240,6 @@ export function WishlistPage() {
             groupBy={store.groupBy}
             onGroupBy={store.setGroupBy}
             onExport={onExport}
-            onAdd={() => setAdding(true)}
             onManageTags={() => setManagingTags(true)}
           />
         ))}
@@ -300,7 +312,6 @@ export function WishlistPage() {
           budgetId={budgetId}
           wishlist={data}
           members={members}
-          meId={me?.id ?? null}
           editing={null}
           onClose={() => setAdding(false)}
           onOpen={(id) => {
@@ -324,7 +335,6 @@ export function WishlistPage() {
           onPutBack={() => onPutBack(openWish)}
           wishlist={data}
           members={members}
-          meId={me?.id ?? null}
         />
       )}
       {ready && budgetId && managingTags && (
@@ -351,7 +361,6 @@ function ItemDialogs({
   onPutBack,
   wishlist,
   members,
-  meId,
 }: {
   budgetId: string
   wish: Wish
@@ -362,7 +371,6 @@ function ItemDialogs({
   onPutBack: () => void
   wishlist: Wishlist
   members: BudgetMember[]
-  meId: string | null
 }) {
   if (action === 'edit') {
     return (
@@ -370,7 +378,6 @@ function ItemDialogs({
         budgetId={budgetId}
         wishlist={wishlist}
         members={members}
-        meId={meId}
         editing={wish}
         onClose={() => onAction(null)}
         onOpen={onOpen}

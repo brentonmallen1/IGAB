@@ -1,45 +1,31 @@
-import { Download, Flag, LayoutGrid, Plus, Rows3, Tags } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { Download, Flag, Group, LayoutGrid, Rows3, Tags, Users } from 'lucide-react'
 import type { WishlistView } from '../../stores/wishlistStore'
 import { Surface } from '../common/Surface'
 import {
-  Button,
   IconButton,
   SearchInput,
   SegmentedControl,
-  ToggleChip,
+  SelectChip,
   type SegmentedOption,
+  type SelectChipOption,
 } from '../ui'
-import type { OwnerFilter } from './wishOwner'
+import { ALL_ITEMS, EVERYONE, type OwnerFilter } from './wishOwner'
 import type { GroupBy, PhoneView, WishSegment } from './wishlistView'
 
-const GROUP_OPTIONS: SegmentedOption<GroupBy>[] = [
-  { value: 'tag', label: 'Tag' },
-  { value: 'vendor', label: 'Vendor' },
-  { value: 'envelope', label: 'Envelope' },
-  { value: 'whose', label: 'Whose' },
-  { value: 'none', label: 'None' },
+/** The chip's empty value is its default: SelectChip always draws the empty
+ *  option first, labelled with the placeholder, so the default is that
+ *  option rather than a second copy of it. */
+const NO_GROUPING = 'No grouping'
+const GROUP_OPTIONS: { value: GroupBy; label: string }[] = [
+  { value: 'tag', label: 'By tag' },
+  { value: 'vendor', label: 'By vendor' },
+  { value: 'envelope', label: 'By envelope' },
+  { value: 'whose', label: 'By whose' },
 ]
 
 const VIEW_OPTIONS: SegmentedOption<WishlistView>[] = [
-  {
-    value: 'cards',
-    label: (
-      <>
-        <LayoutGrid aria-hidden />
-        Cards
-      </>
-    ),
-  },
-  {
-    value: 'table',
-    label: (
-      <>
-        <Rows3 aria-hidden />
-        Table
-      </>
-    ),
-  },
+  { value: 'cards', label: <LayoutGrid aria-hidden />, ariaLabel: 'Cards', title: 'Cards' },
+  { value: 'table', label: <Rows3 aria-hidden />, ariaLabel: 'Table', title: 'Table' },
 ]
 
 const PHONE_OPTIONS: SegmentedOption<PhoneView>[] = [
@@ -79,16 +65,6 @@ function Search({ query, onQuery, className }: SearchProps & { className?: strin
   )
 }
 
-/** A label and the control it names, on one line. */
-function Labelled({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex items-center gap-xs text-xs font-medium text-fg-secondary">
-      <span aria-hidden>{label}</span>
-      {children}
-    </div>
-  )
-}
-
 interface DesktopProps extends SearchProps {
   counts: Record<WishSegment, number>
   segment: WishSegment
@@ -98,94 +74,97 @@ interface DesktopProps extends SearchProps {
   priorityOnly: boolean
   onPriorityOnly: (on: boolean) => void
   whose: OwnerFilter
-  whoseOptions: { value: OwnerFilter; label: string }[]
+  whoseOptions: SelectChipOption[]
   onWhose: (w: OwnerFilter) => void
   groupBy: GroupBy
   onGroupBy: (g: GroupBy) => void
   /** Null when there is nothing shown to export. */
   onExport: (() => void) | null
-  onAdd: () => void
   onManageTags: () => void
 }
 
 /**
- * The wishlist's tools on a desktop, in a chrome band under the header.
- * First row: which list, the search, cards or table, export, and Add item.
- * Second row, for the wanted list only: priority only, whose, what to group
- * by, and Manage tags.
+ * The wishlist's tools on a desktop: one row in a chrome band under the
+ * header. Which list and the search lead; the wanted list's narrowing follows
+ * as icon toggles and filter chips, the way the budget's and the reports'
+ * filter bars narrow theirs; export and tags sit at the end. Add item and the
+ * report are the page's actions, in the header beside the title.
+ *
+ * Two groups: which list and the search, then the narrowing and the tools.
+ * From the container's `lg` width (900px) they share one row; below it the
+ * second takes a row of its own, the search keeping the first.
  */
 export function WishlistToolbar(props: DesktopProps) {
   const wanted = props.segment === 'wanted'
   return (
-    <Surface variant="chrome" className="@container flex flex-col gap-sm px-lg py-sm">
-      <div className="flex flex-wrap items-center gap-sm">
-        <SegmentedControl
-          label="Show"
-          value={props.segment}
-          onValueChange={props.onSegment}
-          options={segmentOptions(props.counts)}
-        />
-        <Search
-          query={props.query}
-          onQuery={props.onQuery}
-          className="order-last basis-full @lg:order-none @lg:flex-1 @lg:basis-0"
-        />
-        {wanted && (
+    <Surface variant="chrome" className="@container px-lg py-sm">
+      <div className="flex flex-col gap-sm @lg:flex-row @lg:items-center">
+        <div className="flex min-w-0 flex-1 items-center gap-sm">
           <SegmentedControl
-            label="View"
-            value={props.view}
-            onValueChange={props.onView}
-            options={VIEW_OPTIONS}
+            label="Show"
+            value={props.segment}
+            onValueChange={props.onSegment}
+            options={segmentOptions(props.counts)}
           />
-        )}
-        <IconButton
-          variant="secondary"
-          icon={<Download aria-hidden />}
-          label={props.onExport === null ? 'Nothing shown to export' : 'Export CSV'}
-          onClick={props.onExport ?? undefined}
-          disabled={props.onExport === null}
-        />
-        <Button variant="primary" onClick={props.onAdd}>
-          <Plus aria-hidden />
-          Add item
-        </Button>
-      </div>
-      {wanted && (
-        <div className="flex flex-wrap items-center gap-x-md gap-y-sm">
-          <ToggleChip
-            pressed={props.priorityOnly}
-            onClick={() => props.onPriorityOnly(!props.priorityOnly)}
-          >
-            <Flag aria-hidden />
-            Priority only
-          </ToggleChip>
-          <Labelled label="Whose">
-            <SegmentedControl
-              size="sm"
-              label="Whose"
-              value={props.whose}
-              onValueChange={props.onWhose}
-              options={props.whoseOptions}
-            />
-          </Labelled>
-          <Labelled label="Group by">
-            <SegmentedControl
-              size="sm"
-              label="Group by"
-              value={props.groupBy}
-              onValueChange={props.onGroupBy}
-              options={GROUP_OPTIONS}
-            />
-          </Labelled>
-          <IconButton
-            variant="secondary"
-            className="ms-auto"
-            icon={<Tags aria-hidden />}
-            label="Manage tags"
-            onClick={props.onManageTags}
-          />
+          <Search query={props.query} onQuery={props.onQuery} className="min-w-0 flex-1" />
         </div>
-      )}
+        <div className="flex items-center gap-sm">
+          {wanted && (
+            <>
+              <IconButton
+                variant="secondary"
+                icon={<Flag aria-hidden />}
+                label="Priorities only"
+                aria-pressed={props.priorityOnly}
+                onClick={() => props.onPriorityOnly(!props.priorityOnly)}
+              />
+              <SelectChip
+                icon={Users}
+                value={props.whose === EVERYONE ? '' : props.whose}
+                onChange={(v) => props.onWhose(v === '' ? EVERYONE : v)}
+                groups={[
+                  { label: '', options: props.whoseOptions.filter((o) => o.value !== EVERYONE) },
+                ]}
+                placeholder={ALL_ITEMS}
+                active={props.whose !== EVERYONE}
+                title="Whose items to show"
+                ariaLabel="Whose"
+              />
+              <SelectChip
+                icon={Group}
+                value={props.groupBy === 'none' ? '' : props.groupBy}
+                onChange={(v) => props.onGroupBy(v === '' ? 'none' : (v as GroupBy))}
+                groups={[{ label: '', options: GROUP_OPTIONS }]}
+                placeholder={NO_GROUPING}
+                active={props.groupBy !== 'none'}
+                title="Group the list"
+                ariaLabel="Group by"
+              />
+              <SegmentedControl
+                label="View"
+                value={props.view}
+                onValueChange={props.onView}
+                options={VIEW_OPTIONS}
+              />
+            </>
+          )}
+          <div className="ms-auto flex items-center gap-sm">
+            <IconButton
+              variant="secondary"
+              icon={<Download aria-hidden />}
+              label={props.onExport === null ? 'Nothing shown to export' : 'Export CSV'}
+              onClick={props.onExport ?? undefined}
+              disabled={props.onExport === null}
+            />
+            <IconButton
+              variant="secondary"
+              icon={<Tags aria-hidden />}
+              label="Manage tags"
+              onClick={props.onManageTags}
+            />
+          </div>
+        </div>
+      </div>
     </Surface>
   )
 }

@@ -41,15 +41,21 @@ async def _add(api_client, budget, **body):
 
 
 class TestWhoseItIs:
-    async def test_it_is_the_person_who_added_it(self, api_client, home):
+    async def test_it_is_the_households_unless_someone_says_whose(self, api_client, home):
+        """An item is one person's only when it is theirs; otherwise the
+        household's. It used to default to whoever added it."""
         r = await _add(api_client, home)
         assert r.status_code == 201, r.text
-        assert r.json()["owner_user_id"] == str(home.jane.id)
+        assert r.json()["owner_user_id"] is None
 
-    async def test_whoever_adds_it(self, api_client, home):
+    async def test_whoever_adds_it_still_the_households(self, api_client, home):
         with as_user(home.sam):
             r = await _add(api_client, home)
-        assert r.json()["owner_user_id"] == str(home.sam.id)
+        assert r.json()["owner_user_id"] is None
+
+    async def test_or_the_adders_own_when_they_say_so(self, api_client, home):
+        r = await _add(api_client, home, owner_user_id=str(home.jane.id))
+        assert r.json()["owner_user_id"] == str(home.jane.id)
 
     async def test_or_someone_else_in_the_household(self, api_client, home):
         r = await _add(api_client, home, owner_user_id=str(home.sam.id))
@@ -129,7 +135,7 @@ class TestChangingIt:
         assert items == {mine["id"]: False, sams["id"]: True}
 
     async def test_undo_gives_it_back(self, api_client, home):
-        wish = (await _add(api_client, home)).json()
+        wish = (await _add(api_client, home, owner_user_id=str(home.jane.id))).json()
         await api_client.patch(f"{_url(home)}/{wish['id']}", json={"owner_user_id": None})
         r = await api_client.post(f"/api/v1/{home.id}/changes/undo")
         assert r.status_code == 200, r.text
@@ -139,7 +145,7 @@ class TestChangingIt:
 
 class TestWhatTheChatIsTold:
     async def test_each_wish_says_whose_it_is(self, api_client, db_session, home):
-        await _add(api_client, home, name="Kayak")
+        await _add(api_client, home, name="Kayak", owner_user_id=str(home.jane.id))
         await _add(api_client, home, name="Grinder", owner_user_id=str(home.sam.id))
         await _add(api_client, home, name="Sofa", owner_user_id=None)
         told = await _run(db_session, home, "list_wishes", {})
@@ -147,9 +153,9 @@ class TestWhatTheChatIsTold:
         assert whose == {"Kayak": "Jane Doe", "Grinder": "Sam Rivera", "Sofa": "household"}
         assert "household = everyone's" in told["note"]
 
-    async def test_a_wish_added_from_the_chat_is_the_askers(self, chat, db_session, api_client):
+    async def test_a_wish_added_from_the_chat_is_the_households(self, chat, db_session):
         await chat.allow()
         action = _action(await chat.ask("add it", ADD, _say("Proposed.")))
         await chat.decide(action["id"], "confirm")
         (wish,) = await _wishes(db_session)
-        assert wish.owner_user_id == api_client.test_user.id
+        assert wish.owner_user_id is None

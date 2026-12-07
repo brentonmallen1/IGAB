@@ -93,16 +93,55 @@ export function letGoAfterText(ending: WishEnding | null): string | null {
 
 type Waiting = WishlistFigures['waiting']
 
-/** The page's summary: "8 things you want · 5 still cooling off · $2,306
- *  altogether". From the served `waiting` — the figure the report's "Still
- *  waiting" reads too — at the price now. */
-export function summaryLine(waiting: Waiting, money: Money): string {
-  if (waiting.count === 0) return 'Nothing on the list right now'
+/** Which of the header's figures, so the page can give each its icon. */
+export type HeaderFactKey = 'cooling' | 'wanted' | 'bought' | 'not_spent'
+
+export interface HeaderFact {
+  key: HeaderFactKey
+  label: string
+  /** One figure, read large. */
+  value: string
+  /** What the figure is out of, or made of, in a short line under it. */
+  note: string
+}
+
+/**
+ * The page header's figures, a strip of columns: Cooling off "5" (of 8
+ * wanted), Wanted altogether "$2,306" (at today's prices), Bought this year
+ * "8" (7 after the cool-off), Not spent this year "$812" (4 things let go).
+ * From the served figures alone — `waiting` is what the report's "Still
+ * waiting" reads too, at the price now. Each value is one figure, so the eye
+ * lands on four numbers; what qualifies it goes in the note.
+ */
+export function headerFacts(f: WishlistFigures, money: Money): HeaderFact[] {
+  const w = f.waiting
+  const when = f.range === 'year' ? ' this year' : ''
   return [
-    `${things(waiting.count)} you want`,
-    `${waiting.cooling} still cooling off`,
-    `${money(waiting.total)} altogether`,
-  ].join(' · ')
+    {
+      key: 'cooling',
+      label: 'Cooling off',
+      value: String(w.cooling),
+      note: w.count === 0 ? 'nothing wanted' : `of ${w.count} wanted`,
+    },
+    {
+      key: 'wanted',
+      label: 'Wanted altogether',
+      value: money(w.total),
+      note: 'at today’s prices',
+    },
+    {
+      key: 'bought',
+      label: `Bought${when}`,
+      value: String(f.bought_count),
+      note: f.bought_count === 0 ? 'nothing yet' : `${f.bought_after_cooling} after the cool-off`,
+    },
+    {
+      key: 'not_spent',
+      label: `Not spent${when}`,
+      value: money(f.not_spent_total),
+      note: f.let_go_count === 0 ? 'nothing let go yet' : `${things(f.let_go_count)} let go`,
+    },
+  ]
 }
 
 /** The phone header's short form: "8 wanted · 5 cooling off". */

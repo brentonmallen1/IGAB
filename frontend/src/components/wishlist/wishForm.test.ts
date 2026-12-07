@@ -33,7 +33,7 @@ const LIMITS: WishlistLimits = {
 const JANE = 'u-jane'
 
 function filled(over: Partial<ReturnType<typeof newDraft>> = {}) {
-  return { ...newDraft(JANE, 30), name: 'Trekking poles', price: '119', ...over }
+  return { ...{ ...newDraft(30), owner: JANE }, name: 'Trekking poles', price: '119', ...over }
 }
 
 describe('when a cool-off ends (shared/cooling_cases.json, the server runs the same)', () => {

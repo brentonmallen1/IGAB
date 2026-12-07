@@ -465,12 +465,14 @@ class WishlistService:
         added_by: uuid.UUID | None = None,
         picture: bytes | None = None,
     ) -> dict[str, Any]:
-        """A new item, cooling off from today. It is ``added_by``'s unless
-        ``data`` says whose it is — another member's, or the household's
-        with ``owner_user_id`` None. ``picture`` is its photo, kept with it
-        in the one recorded change. Touches nothing in the budget."""
+        """A new item, cooling off from today. It is the household's unless
+        ``data`` names a member in ``owner_user_id``: an item belongs to one
+        person only when it is theirs, so the household is the default — for
+        the form, the chat and MCP alike. ``added_by`` is who the change log
+        says added it. ``picture`` is its photo, kept with it in the one
+        recorded change. Touches nothing in the budget."""
         await self.require_enabled(budget_id)
-        owner = await self._checked_owner(budget_id, data.get("owner_user_id", added_by))
+        owner = await self._checked_owner(budget_id, data.get("owner_user_id"))
         # The person's today, not the server's: the day the item was added,
         # which every later "N days after added" edit counts from.
         added = recorded_on(None, data.get("client_today"))
