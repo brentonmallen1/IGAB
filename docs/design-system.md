@@ -87,6 +87,18 @@ is violet, the one hue no status uses: its old blue was the info tone's
 blue, and in Dark only a pale, washed-out blue passes contrast on the
 blue-grey surfaces. Every other palette keeps its own accent.
 
+**Three named exceptions, each asked for by the household.** No others:
+
+- `Meter` fills with the accent. A grey bar on a grey track read as
+  nothing, and the cool-off is the one progress the wishlist exists to show.
+- `FactStrip` heading icons are in the accent, so the figures' titles stand
+  apart from their values.
+- `MediaSlot` with a `tintSeed` draws an empty picture in one of eight
+  `--chart-N` tints over the sunken surface, picked by the item, not by any
+  state. It replaces a repeated grey "no picture" icon that made every
+  pictureless card look alike. The tints are token mixes, so every theme
+  draws its own.
+
 The sidebar stays dark in the light themes, so it reads `--sidebar-accent`
 (the dark sibling's accent in those themes): a light page's accent there
 failed AA in 19 of 20.

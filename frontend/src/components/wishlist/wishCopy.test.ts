@@ -11,6 +11,8 @@ import {
   coolOffSetting,
   days,
   daysToBuyLabel,
+  alreadyBoughtLine,
+  boughtCountLine,
   eachLine,
   groupMeta,
   markHelp,
@@ -364,6 +366,22 @@ describe('how many', () => {
   it('a partial purchase says what stays', () => {
     expect(partialPurchaseText(2, 3)).toBe('1 stays wanted, its cool-off and priority as they are.')
     expect(partialPurchaseText(1, 3)).toMatch(/^2 stay wanted/)
+  })
+
+  it('a purchase says how many it was, and nothing for one', () => {
+    expect(boughtCountLine({ quantity: 2 })).toBe('2 bought')
+    expect(boughtCountLine({ quantity: 1 })).toBeNull()
+  })
+
+  it('an item says how many were bought from it, counting only its own purchases', () => {
+    const items = [
+      { bought_from_id: 'mugs', status: 'bought' as const, quantity: 1 },
+      { bought_from_id: 'mugs', status: 'bought' as const, quantity: 2 },
+      { bought_from_id: 'poles', status: 'bought' as const, quantity: 4 },
+      { bought_from_id: null, status: 'wanted' as const, quantity: 5 },
+    ]
+    expect(alreadyBoughtLine('mugs', items)).toBe('3 bought already')
+    expect(alreadyBoughtLine('tent', items)).toBeNull()
   })
 
   it('the mark’s help says the envelope must cover all of them', () => {

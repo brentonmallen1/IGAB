@@ -79,6 +79,7 @@ from igab.guide.wishlist import (
     added_on,
     check_bought_on,
     check_bought_quantity,
+    check_wanted_quantity,
     cooling_length,
     cooling_state,
     cooling_until_for,
@@ -101,7 +102,7 @@ from igab.guide.wishlist import (
 )
 from igab.repositories.category_filters import IS_ASSIGNABLE
 from igab.repositories.settings_repo import SettingsRepository
-from igab.repositories.txn_filters import MATCHABLE_ROW, NOT_DELETED
+from igab.repositories.txn_filters import MATCHABLE_ROW, NOT_DELETED, OUTFLOW_ROW
 from igab.services import web_reader
 from igab.services.budget_service import BudgetService
 from igab.services.change_log import ChangeRecorder, snapshot, snapshots_match
@@ -566,7 +567,7 @@ class WishlistService:
         """Add an item asked for in words: the one path the chat and the MCP
         both take, so neither is a copy of the other.
 
-        Through `create`, the form's own path: it is `by`'s, cooling off from
+        Through `create`, the form's own path: it is the household's, cooling off from
         `today` (their day; the server's when None), recorded in the change
         log as `by`'s, and nothing in the budget is touched. Tags are matched
         by name (`tags_named`); a name not on the list is ignored, never
@@ -737,6 +738,10 @@ class WishlistService:
             await self._record_update(budget_id, item, before)
             return await self.item_out(budget_id, item.id, day)
 
+        # The split row has no price readings of its own (they are keyed by
+        # the item it came from), so it takes the last price seen: buying
+        # some and buying all then read the same price.
+        _, prices = await priced(self.session, budget_id, [item])
         with self.changes.batch():
             purchase = WishlistItem(
                 id=uuid.uuid4(),
@@ -747,7 +752,7 @@ class WishlistService:
                 url=item.url,
                 notes=item.notes,
                 wait_reason=item.wait_reason,
-                price=item.price,
+                price=prices[item.id],
                 quantity=taken,
                 category_id=item.category_id,
                 # The file is shared, never copied: pictures are retired,
@@ -846,10 +851,14 @@ class WishlistService:
         dialog's "Search the register…"."""
         await self.require_enabled(budget_id)
         item = await self.get_item(budget_id, item_id)
+        try:
+            taken = check_bought_quantity(quantity, item.quantity)
+        except ValueError as exc:
+            raise InvariantViolation(str(exc)) from exc
         base = (
             select(Transaction.id, Transaction.date, Transaction.amount, Payee.name)
             .outerjoin(Payee, Payee.id == Transaction.payee_id)
-            .where(Transaction.budget_id == budget_id, MATCHABLE_ROW, Transaction.amount < 0)
+            .where(Transaction.budget_id == budget_id, MATCHABLE_ROW, OUTFLOW_ROW)
         )
         if query and query.strip():
             needle = f"%{query.strip()}%"
@@ -865,7 +874,6 @@ class WishlistService:
                 base.where(Transaction.date.between(on - window, on + window))
             )
             _, prices = await priced(self.session, budget_id, [item])
-            taken = min(max(1, quantity or item.quantity), item.quantity)
             ids = rank_purchase_candidates(
                 [
                     CandidateInput(id=tid, on=day, amount=-amount, payee=payee)
@@ -1472,12 +1480,10 @@ def _blank_none(value: Any) -> Any:
 def _checked_quantity(value: Any) -> int:
     """How many are wanted: a whole number, one or more. The schema refuses
     anything else first; this is the service's own word for MCP and chat."""
-    if value is None:
-        return 1
-    quantity = int(value)
-    if quantity < 1:
-        raise InvariantViolation("At least one must be wanted")
-    return quantity
+    try:
+        return check_wanted_quantity(None if value is None else int(value))
+    except ValueError as exc:
+        raise InvariantViolation(str(exc)) from exc
 
 
 def _share_input(item: WishlistItem, price: Decimal) -> ShareInput:

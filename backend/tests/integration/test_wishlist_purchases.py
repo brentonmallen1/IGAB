@@ -205,6 +205,19 @@ class TestBuyingSome:
         assert bought == [1, 2]
         assert not [i for i in items if i["status"] == "wanted"]
 
+    async def test_the_split_takes_the_last_price_seen(self, api_client, budget):
+        """Added at $14, last seen at $12: the purchase of one reads $12, as
+        a purchase of all three would. The split row has no readings of its
+        own, so it used to read the $14 it was added at."""
+        made = await _add(api_client, budget)
+        r = await api_client.post(
+            f"{_url(budget)}/{made['id']}/prices",
+            json={"price": "12", "seen_on": TODAY.isoformat(), "client_today": TODAY.isoformat()},
+        )
+        assert r.status_code == 201, r.text
+        purchase = (await _bought(api_client, budget, made, quantity=1)).json()
+        assert (purchase["price_now"], purchase["total_now"]) == (12, 12)
+
     async def test_more_than_are_wanted_is_refused(self, api_client, budget):
         made = await _add(api_client, budget)
         r = await _bought(api_client, budget, made, quantity=4)
@@ -216,6 +229,18 @@ class TestBuyingSome:
         made = await _add(api_client, budget, tag_ids=[tag["id"]])
         purchase = (await _bought(api_client, budget, made, quantity=1)).json()
         assert purchase["tag_ids"] == [tag["id"]]
+
+    async def test_undo_takes_back_a_split_that_carried_tags(self, api_client, budget):
+        """The split row copies the item's tags; ⌘Z must take those links
+        back with the row, and leave the item's own."""
+        tag = (await api_client.post(f"{_url(budget)}/tags", json={"name": "Camping"})).json()
+        made = await _add(api_client, budget, tag_ids=[tag["id"]])
+        await _bought(api_client, budget, made, quantity=1)
+        await _undo(api_client, budget)
+        items = (await _list(api_client, budget))["items"]
+        assert [(i["id"], i["quantity"], i["tag_ids"]) for i in items] == [
+            (made["id"], 3, [tag["id"]])
+        ]
 
     async def test_undo_takes_the_partial_purchase_back_whole(self, api_client, budget):
         made = await _add(api_client, budget)
@@ -317,3 +342,14 @@ class TestWhatTheDialogOffers:
             params={"outcome": "bought", "on": TODAY.isoformat(), "quantity": 4},
         )
         assert r.status_code == 422
+
+    async def test_suggestions_refuse_what_buying_would(self, api_client, budget):
+        """The candidates used to clamp 4 of 3 down to 3 while the preview
+        and the purchase refused it: three answers to one question."""
+        made = await _add(api_client, budget)
+        r = await api_client.get(
+            f"{_url(budget)}/{made['id']}/purchase-candidates",
+            params={"on": TODAY.isoformat(), "quantity": 4},
+        )
+        assert r.status_code == 422
+        assert "Only 3 are still wanted" in r.text

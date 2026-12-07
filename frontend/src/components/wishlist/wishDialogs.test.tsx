@@ -262,6 +262,15 @@ describe('I bought it', () => {
     expect(screen.getByLabelText('How many did you buy')).toHaveValue('3')
   })
 
+  it('a transaction picked after typing replaces what was typed', () => {
+    api.candidates = [charge]
+    render(<BoughtDialog budgetId="b1" wish={mugs} onClose={vi.fn()} onDone={vi.fn()} />)
+    const paid = screen.getByLabelText('Paid, all together · optional')
+    fireEvent.change(paid, { target: { value: '30' } })
+    fireEvent.click(screen.getByRole('radio', { name: /Trailhead Outfitters/ }))
+    expect(paid).toHaveValue('28.00')
+  })
+
   it('links a register transaction, and paid takes its amount until typed over', () => {
     api.candidates = [charge]
     render(<BoughtDialog budgetId="b1" wish={mugs} onClose={vi.fn()} onDone={vi.fn()} />)

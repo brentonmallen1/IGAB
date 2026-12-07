@@ -4,7 +4,7 @@ import { wishHref } from '../../utils/wishLink'
 import { WishPicture } from './WishPicture'
 import { cn } from '../ui'
 import { AtYourMark } from './AtYourMark'
-import { coolingShort } from './wishCopy'
+import { coolingShort, eachLine } from './wishCopy'
 import type { WishGroup } from './wishlistView'
 
 interface Props {
@@ -63,6 +63,11 @@ function PhoneGroup({ group, money }: { group: WishGroup; money: Props['money'] 
               </span>
               <span className="flex shrink-0 flex-col items-end gap-2xs">
                 <span className="tabular-nums">{money(wish.total_now)}</span>
+                {eachLine(wish, money) && (
+                  <span className="text-xs text-fg-secondary tabular-nums">
+                    {eachLine(wish, money)}
+                  </span>
+                )}
                 <AtYourMark wish={wish} money={money} />
               </span>
             </Link>

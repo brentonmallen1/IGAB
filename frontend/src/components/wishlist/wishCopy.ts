@@ -39,6 +39,23 @@ export function eachLine(wish: Pick<Wish, 'quantity' | 'price_now'>, money: Mone
   return wish.quantity > 1 ? `${wish.quantity} × ${money(wish.price_now)}` : null
 }
 
+/** On an item some were bought from: "2 bought already", summed over the
+ *  purchases split off it (`bought_from_id`). Nothing when none were. */
+export function alreadyBoughtLine(
+  wishId: string,
+  items: Pick<Wish, 'bought_from_id' | 'status' | 'quantity'>[]
+): string | null {
+  const n = items
+    .filter((w) => w.bought_from_id === wishId && w.status === 'bought')
+    .reduce((sum, w) => sum + w.quantity, 0)
+  return n > 0 ? `${n} bought already` : null
+}
+
+/** A purchase's count beside its price: "2 bought", or nothing for one. */
+export function boughtCountLine(wish: Pick<Wish, 'quantity'>): string | null {
+  return wish.quantity > 1 ? `${wish.quantity} bought` : null
+}
+
 /** What a price history did, first reading to latest: "Down from $69.50",
  *  "Up from $49.00", "No change in 6 checks". `since` is the first day,
  *  already worded. */

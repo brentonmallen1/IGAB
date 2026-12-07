@@ -327,8 +327,11 @@ async def purchase_candidates(
         rows = await service.purchase_candidates(
             budget_id, item_id, on=on, quantity=quantity, query=q
         )
-    except (InvariantViolation, NotFoundError) as e:
+    except NotFoundError as e:
         raise _http(e) from e
+    except InvariantViolation as e:
+        # A read with a wrong question, answered like the ending preview's.
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(e)) from e
     return [LinkedTransactionOut.model_validate(r) for r in rows]
 
 

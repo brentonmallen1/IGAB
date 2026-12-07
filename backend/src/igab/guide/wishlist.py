@@ -1178,6 +1178,19 @@ def rank_purchase_candidates(
     return [r.id for r in sorted(near, key=score)[:limit]]
 
 
+def check_wanted_quantity(quantity: int | None) -> int:
+    """How many an item wants: one when not said, else between one and
+    `WISH_QUANTITY_MAX`. The schema's `Field(ge=1, le=...)` reads the same
+    constant; this is the service's word for MCP and chat."""
+    if quantity is None:
+        return 1
+    if quantity < 1:
+        raise ValueError("At least one must be wanted")
+    if quantity > WISH_QUANTITY_MAX:
+        raise ValueError(f"At most {WISH_QUANTITY_MAX} can be wanted")
+    return quantity
+
+
 def check_bought_quantity(quantity: int | None, wanted: int) -> int:
     """How many a purchase takes: all still wanted when not said, else
     between one and that many. Refuses (ValueError) rather than clamping —

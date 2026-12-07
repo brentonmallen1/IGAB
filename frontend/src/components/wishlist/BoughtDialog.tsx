@@ -155,7 +155,11 @@ export function BoughtDialog({ budgetId, wish, onClose, onDone }: Props) {
           on={on}
           quantity={quantity}
           value={link}
-          onChange={setLink}
+          onChange={(next) => {
+            // A picked transaction says what was paid, over anything typed.
+            setLink(next)
+            setTypedPaid(null)
+          }}
         />
       </DialogSection>
       <Field

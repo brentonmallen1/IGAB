@@ -48,6 +48,7 @@ import { PriceWatchFields, ReadingOffNote } from './PriceWatchFields'
 import { WishPicture } from './WishPicture'
 import { WishTagsField } from './WishTagsField'
 import {
+  alreadyBoughtLine,
   cadenceSavedText,
   coolingProgress,
   lastCheckedOn,
@@ -566,7 +567,7 @@ export function ItemDetail({
                   large={!several}
                 />
                 {wanted ? (
-                  <Field label="How many">
+                  <Field label="How many" hint={alreadyBoughtLine(wish.id, wishlist.items)}>
                     <QuantityInput
                       value={wish.quantity}
                       max={wishlist.limits.max_quantity}

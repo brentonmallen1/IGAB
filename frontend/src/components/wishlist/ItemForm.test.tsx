@@ -98,7 +98,6 @@ function wishlist(items: Wish[] = [tent]): Wishlist {
       max_tag: 40,
       max_price_note: 120,
       max_quantity: 999,
-      max_quantity: 999,
     },
   }
 }

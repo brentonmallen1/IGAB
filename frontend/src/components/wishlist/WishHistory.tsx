@@ -9,6 +9,7 @@ import { IconButton, Table, TableCell, TableHeaderCell, TableRow } from '../ui'
 import { FigureTile } from './FigureTile'
 import { WishNameCell } from './WishTable'
 import {
+  boughtCountLine,
   boughtFigure,
   coolOffSetting,
   daysToBuyLabel,
@@ -171,18 +172,10 @@ function BoughtTable({ items, ownerName, money, formatDate }: Props) {
             ) : (
               money(wish.paid)
             )}
-            {wish.quantity > 1 && (
-              <span className="block text-xs text-fg-secondary">{wish.quantity} bought</span>
+            {boughtCountLine(wish) && (
+              <span className="block text-xs text-fg-secondary">{boughtCountLine(wish)}</span>
             )}
-            {wish.transaction && (
-              <Link
-                to={transactionHref(wish.transaction)}
-                className="mt-2xs inline-flex items-center gap-2xs text-xs"
-              >
-                In the register
-                <ArrowUpRight aria-hidden className="size-icon" />
-              </Link>
-            )}
+            <RegisterLink wish={wish} />
           </TableCell>
           <TableCell quiet className="whitespace-nowrap">
             {wish.bought_on ? formatDate(wish.bought_on) : '—'}
@@ -262,6 +255,7 @@ function PhoneHistoryList({ segment, items, money, formatDate, onPutBack, puttin
       {items.map((wish) => {
         const on = segment === 'bought' ? wish.bought_on : wish.let_go_on
         const how = segment === 'bought' ? waitedText(wish.ending) : letGoAfterText(wish.ending)
+        const count = segment === 'bought' ? boughtCountLine(wish) : null
         const amount = segment === 'bought' ? wish.paid : wish.total_now
         return (
           <li key={wish.id} className="flex items-center gap-sm border-b border-edge py-sm">
@@ -274,7 +268,7 @@ function PhoneHistoryList({ segment, items, money, formatDate, onPutBack, puttin
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="truncate font-semibold">{wish.name}</span>
                 <span className="truncate text-sm text-fg-secondary">
-                  {[on ? formatDate(on) : null, how].filter(Boolean).join(' · ')}
+                  {[on ? formatDate(on) : null, count, how].filter(Boolean).join(' · ')}
                 </span>
                 {segment === 'let_go' && wish.let_go_reason && (
                   <span className="text-sm text-fg-secondary">{wish.let_go_reason}</span>
@@ -285,6 +279,7 @@ function PhoneHistoryList({ segment, items, money, formatDate, onPutBack, puttin
               <span className="tabular-nums">
                 {amount === null ? <span className="text-fg-muted">Not said</span> : money(amount)}
               </span>
+              {segment === 'bought' && <RegisterLink wish={wish} />}
               {segment === 'let_go' && (
                 <IconButton
                   size="sm"
@@ -300,5 +295,19 @@ function PhoneHistoryList({ segment, items, money, formatDate, onPutBack, puttin
         )
       })}
     </ul>
+  )
+}
+
+/** "In the register ↗" on a purchase linked to its transaction. */
+function RegisterLink({ wish }: { wish: Wish }) {
+  if (!wish.transaction) return null
+  return (
+    <Link
+      to={transactionHref(wish.transaction)}
+      className="mt-2xs inline-flex items-center gap-2xs text-xs"
+    >
+      In the register
+      <ArrowUpRight aria-hidden className="size-icon" />
+    </Link>
   )
 }

@@ -160,6 +160,11 @@ PROJECTED_INTEREST_ROW = and_(NOT_DELETED, Transaction.projected_interest_month.
 MATCHABLE_ROW = and_(NOT_DELETED, PARENT_ROW, Transaction.projected_interest_month.is_(None))
 
 
+#: Money leaving an account: a row a purchase could have been paid with. The
+#: wishlist's register link offers only these.
+OUTFLOW_ROW = Transaction.amount < 0
+
+
 def on_alias(predicate: ColumnElement[bool], alias: Any) -> ColumnElement[bool]:
     """A predicate from this module, over an alias of Transaction — the other
     side of a pair query — so that query never respells it for its second

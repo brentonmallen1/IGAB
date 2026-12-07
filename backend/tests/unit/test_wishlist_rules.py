@@ -9,6 +9,7 @@ from uuid import UUID, uuid4
 import pytest
 
 from igab.guide.wishlist import (
+    WISH_QUANTITY_MAX,
     CandidateInput,
     DotInput,
     FigureInput,
@@ -16,6 +17,7 @@ from igab.guide.wishlist import (
     SimilarInput,
     check_bought_on,
     check_bought_quantity,
+    check_wanted_quantity,
     cooling_days_arg,
     cooling_length,
     cooling_state,
@@ -1011,6 +1013,33 @@ class TestLineTotal:
 
     def test_zero_price_is_zero(self):
         assert line_total(Decimal("0"), 4) == Decimal("0.00")
+
+    def test_half_cents_round_to_even(self):
+        """$0.125 × 1 and $0.135 × 1: banker's rounding, as `quantize_cents`."""
+        assert line_total(Decimal("0.125"), 1) == Decimal("0.12")
+        assert line_total(Decimal("0.135"), 1) == Decimal("0.14")
+
+    def test_multiplies_before_rounding(self):
+        """Three at $0.335 is $1.005 → $1.00, not 3 × $0.34 = $1.02."""
+        assert line_total(Decimal("0.335"), 3) == Decimal("1.00")
+
+
+class TestWantedQuantity:
+    def test_not_said_is_one(self):
+        assert check_wanted_quantity(None) == 1
+
+    def test_the_limit_itself_is_allowed(self):
+        assert check_wanted_quantity(WISH_QUANTITY_MAX) == WISH_QUANTITY_MAX
+
+    def test_none_is_refused(self):
+        with pytest.raises(ValueError, match="At least one"):
+            check_wanted_quantity(0)
+
+    def test_past_the_limit_is_refused(self):
+        """The service had no upper bound; only the schema had one, so chat
+        and MCP could ask for any number."""
+        with pytest.raises(ValueError, match=f"At most {WISH_QUANTITY_MAX}"):
+            check_wanted_quantity(WISH_QUANTITY_MAX + 1)
 
 
 class TestMarkCoversEveryOne:
