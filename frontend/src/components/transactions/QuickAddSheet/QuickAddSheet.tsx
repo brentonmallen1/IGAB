@@ -733,7 +733,7 @@ export function QuickAddSheet() {
                 onUnsplit={cancelSplit}
               />
             ) : canCategorize ? (
-              <div className="quick-add__row quick-add__row--category">
+              <div className="quick-add__row">
                 <span className="quick-add__row-label">Category</span>
                 <button
                   data-raw-control="row"
@@ -785,7 +785,7 @@ export function QuickAddSheet() {
               <ChevronRight size={16} className="quick-add__row-chevron" />
             </button>
 
-            <div className="quick-add__row quick-add__row--date">
+            <div className="quick-add__row">
               <span className="quick-add__row-label">Date</span>
               <div className="quick-add__date-chips" role="group" aria-label="Quick date">
                 <ToggleChip pressed={date === today()} onClick={() => setDate(today())}>

@@ -58,7 +58,7 @@ export function CategoryMembershipList({
 
   return (
     <div className={`membership-list${fillsSheet ? ' membership-list--fill' : ''}`}>
-      <Field label="Filter" className="membership-list__filter">
+      <Field label="Filter">
         <Input
           type="search"
           value={filter}

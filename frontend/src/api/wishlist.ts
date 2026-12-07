@@ -2,6 +2,7 @@ import toast from 'react-hot-toast'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiClient, apiErrorMessage } from './client'
 import { ROOT } from './queryKeys'
+import { wishlistReportKey } from './reports'
 import { today } from '../utils/dates'
 import { attachmentForm } from './attachments'
 import { fetchBlobUrl } from './blobUrls'
@@ -382,7 +383,8 @@ export function useWishTags(budgetId: string | null) {
   })
 }
 
-/** Every wishlist write refetches the wishlist and nothing else: an item only
+/** Every wishlist write refetches the wishlist and the Wishlist report (its
+ *  figures are the same items'), and nothing of the budget's: an item only
  *  names an envelope, so no write here touches the budget. */
 function useWishlistMutation<TVars, TResult>(
   budgetId: string,
@@ -395,6 +397,7 @@ function useWishlistMutation<TVars, TResult>(
     mutationFn: fn,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: [ROOT.wishlist, budgetId] })
+      qc.invalidateQueries({ queryKey: wishlistReportKey(budgetId) })
     },
     onError: quiet ? undefined : (e) => toast.error(apiErrorMessage(e, failure)),
   })
@@ -497,7 +500,9 @@ export function useNoticeWish(budgetId: string) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (id: string) =>
-      apiClient.post(`/${budgetId}/wishlist/${id}/noticed`).then(() => undefined),
+      apiClient
+        .post(`/${budgetId}/wishlist/${id}/noticed`, null, { params: { today: today() } })
+        .then(() => undefined),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: [ROOT.wishlist, budgetId, 'attention'] })
     },
@@ -675,9 +680,11 @@ export function useCheckWishPrice(budgetId: string) {
 }
 
 /** What a change to a wish's prices refetches: the wish list, whose
- *  `price_seen` moves with it, and the wish's own history. */
+ *  `price_seen` moves with it, the Wishlist report, and the wish's own
+ *  history. */
 function invalidatePrices(qc: ReturnType<typeof useQueryClient>, budgetId: string, wishId: string) {
   void qc.invalidateQueries({ queryKey: [ROOT.wishlist, budgetId] })
+  void qc.invalidateQueries({ queryKey: wishlistReportKey(budgetId) })
   void qc.invalidateQueries({ queryKey: [ROOT.wishReadings, budgetId, wishId] })
 }
 

@@ -81,7 +81,7 @@ export function EssentialsReport({ budgetId }: Props) {
   }))
 
   return (
-    <div className="essentials-report">
+    <div>
       <div className="essentials-report__section surface">
         <ReportHeader>
           <h2 className="report-section__title">Essentials</h2>

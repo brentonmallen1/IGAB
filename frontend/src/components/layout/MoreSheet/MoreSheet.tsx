@@ -2,7 +2,7 @@ import { userLabel } from '../../../utils/userLabel'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { NavBadge } from '../NavBadge'
-import { WISHLIST_DOT_LABEL, navLabel, useWishlistDot } from '../wishlistDot'
+import { WISHLIST_DOT_LABEL, navLabel, useWishlistDot, wishlistSwitchedOn } from '../wishlistDot'
 import {
   UserCircle2,
   ChevronLeft,
@@ -72,7 +72,7 @@ export function MoreSheet() {
   const budgetId = useAppStore((s) => s.currentBudgetId)
   // Optimistic while loading, like the sidebar: the wishlist ships on.
   const { data: guideOverview } = useGuideOverview(budgetId)
-  const wishlistOn = guideOverview ? guideOverview.preferences.wishlist : true
+  const wishlistOn = wishlistSwitchedOn(guideOverview?.preferences.wishlist)
   const wishlistDot = useWishlistDot()
 
   function go(path: string) {

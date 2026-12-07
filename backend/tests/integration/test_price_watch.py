@@ -20,7 +20,8 @@ from igab.config import settings as app_settings
 from igab.db.models import PageSnapshot, WishlistItem
 from igab.repositories.settings_repo import SettingsRepository
 from igab.services.page_loaders import Loaded
-from igab.services.price_checks import ERROR_MAX
+from igab.services.page_snapshots import PageSnapshotService
+from igab.services.price_checks import CHECK_FAILED, ERROR_MAX
 from igab.services.settings_service import SettingsService
 from igab.tasks import price_watch
 from igab.tasks.price_watch import HostPacer, run_price_watch
@@ -277,6 +278,60 @@ class TestAFailure:
         net.prices[TENT] = Decimal("90")
         await _run(db_session, net, today=TODAY + timedelta(days=7))
         assert (await _fresh(db_session, item)).last_check_error is None
+
+
+class TestAFailureThatIsNotThePages:
+    """Spec: a failure is written to last_check_error, and next_check_on
+    still advances — not only the page refusing (`web.Refused`). Anything
+    else used to be rolled back with nothing written, so the item was read
+    again every run and said nothing about why."""
+
+    async def test_a_loader_that_raises_is_written_and_moves_on(self, db_session, budget):
+        await _reading_on(db_session)
+        item = await _wish(db_session, budget, last_check_error=None)
+
+        class Broken(FakeWeb):
+            async def visit(self, url):
+                raise RuntimeError("the loader fell over")
+
+        run = await _run(db_session, Broken())
+        assert (run.read, run.failed) == (0, 1)
+        item = await _fresh(db_session, item)
+        assert item.last_check_error == CHECK_FAILED
+        assert item.next_check_on == TODAY + timedelta(days=7)
+
+    async def test_a_recorder_that_raises_is_written_and_moves_on(
+        self, db_session, budget, monkeypatch
+    ):
+        await _reading_on(db_session)
+        item = await _wish(db_session, budget)
+
+        async def broken(*args, **kwargs):
+            raise RuntimeError("the reading could not be kept")
+
+        monkeypatch.setattr(PageSnapshotService, "record", broken)
+        run = await _run(db_session, FakeWeb())
+        assert run.failed == 1
+        item = await _fresh(db_session, item)
+        assert item.last_check_error == CHECK_FAILED
+        assert item.next_check_on == TODAY + timedelta(days=7)
+        assert (await db_session.execute(select(PageSnapshot))).scalars().all() == []
+
+    async def test_one_failing_so_does_not_stop_the_others(self, db_session, budget):
+        await _reading_on(db_session)
+        bad = await _wish(db_session, budget, TENT)
+        good = await _wish(db_session, budget, STOVE)
+
+        class HalfBroken(FakeWeb):
+            async def visit(self, url):
+                if url == TENT:
+                    raise RuntimeError("the loader fell over")
+                return await super().visit(url)
+
+        run = await _run(db_session, HalfBroken())
+        assert (run.read, run.failed) == (1, 1)
+        assert (await _fresh(db_session, bad)).last_check_error == CHECK_FAILED
+        assert (await _fresh(db_session, good)).last_check_error is None
 
 
 class TestLinkReadingOff:

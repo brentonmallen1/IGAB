@@ -11,9 +11,10 @@
      Glow follows saturation: a SOLID accent/positive/negative/warning fill
      blooms, a color-mix tint does not. There are ~75 tinted surfaces in this
      app (warning banners, verdict panels, callouts, filter chips) and lighting
-     those turns every callout into a smear. Consumers are listed once, in the
-     four rules further down this file — do not add a box-shadow to a component
-     stylesheet for this.
+     those turns every callout into a smear. The solid accent button glows
+     from its variant (`primary` in components/ui/buttonVariants.ts); the
+     legacy state marks are listed once, in the rules further down this file —
+     do not add a box-shadow to a component stylesheet for this.
 
      The box-shadow defaults are `0 0 transparent`, NOT `none`, and the
      asymmetry with the text-shadow pair is deliberate: `none` is not a valid
@@ -28,10 +29,9 @@
      bar-sized token per hue, a short consumer narrows this one value locally
      and every hue token re-resolves — see the bar rule further down.
 
-     There is deliberately no brighter hover variant. Reading one would mean
-     repeating the 55-selector accent list a second time for :hover, and a
-     duplicated selector list is the thing this file exists to avoid. When a
-     shared accent-button class lands, the hover step becomes one rule. */
+     There is deliberately no brighter hover variant. The shared accent
+     button now exists (buttonVariants.ts), so a hover step would be one
+     utility on its `primary` variant, not a second selector list here. */
   --glow-fall: 0px;
   --glow-accent: 0 0 transparent;
   --glow-positive: 0 0 transparent;
@@ -271,11 +271,21 @@
          three quarters of the window, so a wide screen gets a wide form.
      xl  a table read across many columns (import review, merge preview).
      Widths only: vw is safe here, unlike vh — a keyboard never narrows the
-     window. A narrow window gets min(…, 100%) from the panel. */
+     window. */
   --dialog-w-sm: 440px;
   --dialog-w-md: 560px;
   --dialog-w-lg: clamp(640px, 75vw, 1040px);
   --dialog-w-xl: clamp(720px, 75vw, 1400px);
+
+  /* The most of a narrow window a centred panel may take: the window less one
+     --spacing-lg gutter each side. Every panel sizes itself as
+     `width: min(var(--dialog-w-*), var(--dialog-max-w))` — <Dialog> and the
+     panels that still build their own alike. They used to write five gutters
+     for one intention (95vw, 100vw − 32px, 100vw − 2×lg, 100vw − lg, 100%),
+     so the same window drew each confirmation at a different width. A bottom
+     sheet is edge to edge by design and resets this to 100% (BottomSheet.css);
+     a panel with its own phone rule (full-screen editor, peek) keeps it. */
+  --dialog-max-w: calc(100vw - 2 * var(--spacing-lg));
 
   /* Minimum comfortable touch target (WCAG 2.5.5 / Apple HIG). */
   --tap-min: 44px;
@@ -652,48 +662,34 @@ textarea:focus-visible {
 }
 
 /* ─── Neon bloom consumers ──────────────────────────────────────────────────
-   Every solid accent-filled control in the app. There is no shared Button
-   component here (~55 implementations across three naming conventions), so
-   this is ONE rule against the whole set rather than 55 scattered box-shadows
-   — the same approach as `button[class*='__close']` below. --glow-accent is
-   `0 0 transparent` in all 38 non-Synthwave variants, so this rule is inert
-   there and costs those themes nothing.
+   The accent-filled control is the Button's `primary` variant, and its glow
+   lives there: `shadow-glow-accent` in components/ui/buttonVariants.ts. That
+   is the one home for "a solid accent button blooms" — do not add a button
+   selector here. --glow-* is `0 0 transparent` in every non-Synthwave
+   variant, so these rules are inert there and cost those themes nothing.
 
-   If you add an accent-filled control, add it here. Tinted (color-mix)
+   What remains below are the legacy state marks that are not controls: LEDs,
+   timeline dots and badges painted in a solid hue. Tinted (color-mix)
    backgrounds do NOT belong — glow follows saturation, see the token block.
 
-   Selectors are class-only on purpose. A class list is specificity (0,1,0),
-   which loses to `button:focus-visible` (0,1,1) above, so the focus ring
-   always wins regardless of source order. `button[class*='btn--primary']`
-   would be (0,1,1), tie, and silently eat focus rings.
+   Selectors are class-only on purpose. A class is specificity (0,1,0), which
+   loses to `button:focus-visible` (0,1,1) above, so the focus ring always
+   wins regardless of source order.
 
-   Excluded deliberately: .fsb, .reconcile-bar and the Fab already
-   carry var(--shadow-*) and bloom via the ramp instead — the two families must
+   Excluded deliberately: .fsb, .reconcile-bar and the Fab already carry
+   var(--shadow-*) and bloom via the ramp instead — the two families must
    never fight over one box-shadow property; .more-sheet__theme-swatch--* sits
    inside the nested data-theme palette preview and would light every swatch;
-   .gms__check is a tick mark; toggle knobs are too small to
-   read as anything but smeared; the listening mic (.nl-form__mic--listening)
-   has its own pulse.
-
-   ALSO excluded, as a category: the accent-FILLED chosen option of a
-   one-of-few picker. A glow needs air around it, and those options sit
-   2-4px apart, so a later sibling paints over the glow on one side. The
-   shared SegmentedControl and Tabs carry no glow at all. */
-[class*='btn--primary'],
-.guide-checkup__run,
-.budget-page__create-btn,
-/* solid accent dots and badges */
-.sidebar__update-badge,
-.more-sheet__update-badge {
-  box-shadow: var(--glow-accent);
-}
-
+   .gms__check is a tick mark; toggle knobs are too small to read as anything
+   but smeared; the listening mic (.nl-form__mic--listening) has its own pulse.
+   The accent-FILLED chosen option of a one-of-few picker is excluded as a
+   category: a glow needs air around it, and those options sit 2-4px apart, so
+   a later sibling paints over it. SegmentedControl and Tabs carry no glow. */
 .category-row__target-led--funded,
 .timeline__dot--income {
   box-shadow: var(--glow-positive);
 }
 
-.delete-category-modal__confirm,
 .timeline__dot--expense,
 .guide-report__led--danger {
   box-shadow: var(--glow-negative);

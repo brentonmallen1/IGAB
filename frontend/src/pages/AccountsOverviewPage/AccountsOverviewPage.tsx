@@ -288,7 +288,7 @@ export function AccountsOverviewPage() {
           {groups.map(({ key, label, accounts: typeAccounts }) => {
             if (typeAccounts.length === 0) return null
             return (
-              <div key={key} className="accounts-overview__group">
+              <div key={key}>
                 <div className="accounts-overview__group-label">{label}</div>
                 <div className="accounts-overview__group-rows surface">
                   {typeAccounts.map((acc) => (

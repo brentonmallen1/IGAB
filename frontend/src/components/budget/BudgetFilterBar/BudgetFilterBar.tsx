@@ -278,7 +278,7 @@ export function BudgetFilterBar({
       {blocked && (
         <span className="budget-filter-bar__reorder-note" role="status" title={blocked.detail}>
           <ArrowUpDown size={12} aria-hidden="true" />
-          <span className="budget-filter-bar__reorder-note-text">{blocked.short}</span>
+          <span>{blocked.short}</span>
           <span className="sr-only">. {blocked.detail}</span>
         </span>
       )}

@@ -24,7 +24,7 @@ export function SelectorSection({
   dashed?: boolean
 }) {
   return (
-    <Surface as="section" className="selector-card" dashed={dashed}>
+    <Surface as="section" dashed={dashed}>
       {/* The card's own header, folding open the form it heads. */}
       <button
         type="button"

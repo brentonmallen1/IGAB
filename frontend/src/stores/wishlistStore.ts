@@ -25,11 +25,25 @@ interface WishlistState {
   setPhoneView: (view: PhoneView) => void
 }
 
+/** What is kept of the wishlist's view: its layout, never a narrowing. A
+ *  stored state from before version 1 passes through this too, so a
+ *  remembered "whose" or "priorities only" is dropped, not restored. */
+const KEPT = ['segment', 'view', 'groupBy', 'phoneView'] as const
+
+export function persistedWishlistView(
+  s: Partial<WishlistState>
+): Partial<Pick<WishlistState, (typeof KEPT)[number]>> {
+  // Only what is there: an undefined would overwrite the default on merge.
+  return Object.fromEntries(KEPT.filter((k) => s[k] !== undefined).map((k) => [k, s[k]]))
+}
+
 /**
  * How this device shows the wishlist. View state only, never an item: it is
  * kept per device, like the Guide's and the reports' choices, and is safe to
- * clear (`RECOVERABLE_PERSIST_KEYS`). The search box is not kept — a page
- * that opened already narrowed by last week's words would look half empty.
+ * clear (`RECOVERABLE_PERSIST_KEYS`). How it is laid out is kept; what
+ * narrows it is not — the search box, whose items, priorities only — because
+ * a page that opened already narrowed by last week's choice would look half
+ * empty.
  */
 export const useWishlistStore = create<WishlistState>()(
   persist(
@@ -49,14 +63,12 @@ export const useWishlistStore = create<WishlistState>()(
     }),
     {
       name: PERSIST_KEYS.wishlist,
-      partialize: (s) => ({
-        segment: s.segment,
-        view: s.view,
-        groupBy: s.groupBy,
-        whose: s.whose,
-        priorityOnly: s.priorityOnly,
-        phoneView: s.phoneView,
-      }),
+      // 1: whose and priorityOnly stopped being kept.
+      version: 1,
+      partialize: (s) => persistedWishlistView(s),
+      // What is kept, not a whole state: persist merges it over the defaults.
+      migrate: (stored) =>
+        persistedWishlistView((stored ?? {}) as Partial<WishlistState>) as WishlistState,
     }
   )
 )

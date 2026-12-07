@@ -26,7 +26,11 @@ export function StageMark({
   showControls?: boolean
 }) {
   const setStep = useSetGuideStep(budgetId)
-  const save = (state: 'done' | 'skipped' | null) => setStep.mutate({ stageId, state })
+  type State = 'done' | 'skipped' | null
+  const save = (state: State) => setStep.mutate({ stageId, state })
+  // The spinner goes on the button that was pressed; its siblings wait.
+  const pressed = (state: State) => setStep.isPending && setStep.variables?.state === state
+  const waiting = (state: State) => setStep.isPending && setStep.variables?.state !== state
   const error = setStep.isError && <span className="guide-stage__mark-error">Couldn’t save</span>
 
   if (mark) {
@@ -40,7 +44,7 @@ export function StageMark({
           )}
           {mark === 'done' ? 'you marked this done' : 'you skipped this'}
         </span>
-        <Button variant="link" size="sm" onClick={() => save(null)} busy={setStep.isPending}>
+        <Button variant="link" size="sm" onClick={() => save(null)} busy={pressed(null)}>
           Undo
         </Button>
         {error}
@@ -52,11 +56,23 @@ export function StageMark({
 
   return (
     <div className="guide-stage__mark guide-stage__mark--quiet">
-      <Button variant="link" size="sm" onClick={() => save('done')} busy={setStep.isPending}>
+      <Button
+        variant="link"
+        size="sm"
+        onClick={() => save('done')}
+        busy={pressed('done')}
+        disabled={waiting('done')}
+      >
         Mark done
       </Button>
       <span aria-hidden>·</span>
-      <Button variant="link" size="sm" onClick={() => save('skipped')} busy={setStep.isPending}>
+      <Button
+        variant="link"
+        size="sm"
+        onClick={() => save('skipped')}
+        busy={pressed('skipped')}
+        disabled={waiting('skipped')}
+      >
         Skip
       </Button>
       {error}

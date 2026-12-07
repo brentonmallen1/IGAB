@@ -605,6 +605,50 @@ class TestAddingToTheWishlist:
             assert told["status"] == "not_added" and says in told["error"], told
             assert await self._items(db_session, budget) == []
 
+    async def test_its_url_argument_is_kept_as_the_link(self, db_session):
+        """MCP has no pasted text, so the link is the tool's own `url` — the
+        one difference from the chat's reading (`said_wish`, `link`)."""
+        async with mcp_client(db_session) as mcp:
+            _, budget = await self._household(db_session)
+            await _allow_wishes(db_session)
+            headers = await _session(mcp, await _key(db_session, [budget]))
+            told = await _add(
+                mcp,
+                headers,
+                {
+                    "name": "Camping stove",
+                    "url": "https://trailhead.example/stoves/compact",
+                    "notes": "Two burners",
+                },
+            )
+            assert told["status"] == "added", told
+            (item,) = await self._items(db_session, budget)
+            assert (item.url, item.notes) == (
+                "https://trailhead.example/stoves/compact",
+                "Two burners",
+            )
+
+    @pytest.mark.parametrize("url", ["javascript:alert(1)", "ftp://files.example/stove"])
+    async def test_a_url_that_is_not_a_web_address_adds_nothing(self, db_session, url):
+        async with mcp_client(db_session) as mcp:
+            _, budget = await self._household(db_session)
+            await _allow_wishes(db_session)
+            headers = await _session(mcp, await _key(db_session, [budget]))
+            told = await _add(mcp, headers, {"name": "Camping stove", "url": url})
+            assert told["status"] == "not_added" and "web address" in told["error"], told
+            assert await self._items(db_session, budget) == []
+
+    async def test_with_the_wishlist_off_it_says_so_before_reading_the_rest(self, db_session):
+        """Checked up front, as the chat checks it: arguments it could not
+        read are not what it reports while the list is off."""
+        async with mcp_client(db_session) as mcp:
+            _, budget = await self._household(db_session)
+            await _allow_wishes(db_session)
+            await _wishlist_off(db_session, budget)
+            headers = await _session(mcp, await _key(db_session, [budget]))
+            told = await _add(mcp, headers, {"name": "Stove", "price": -5})
+            assert told["status"] == "not_added" and "switched off" in told["error"], told
+
     async def test_with_the_wishlist_off_it_adds_nothing(self, db_session):
         async with mcp_client(db_session) as mcp:
             _, budget = await self._household(db_session)

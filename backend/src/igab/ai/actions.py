@@ -237,6 +237,61 @@ def wish_notes(value: Any) -> str | None:
     return text or None
 
 
+def _words(value: Any) -> str | None:
+    return " ".join(str(value or "").split()) or None
+
+
+#: Where each tool that adds a wish takes its notes from: the chat's
+#: `propose_add_wish` calls them `description`, the MCP's `add_wishlist_item`
+#: `notes`. Each keeps its public argument name; this is the one mapping.
+WishNotesArg = Literal["description", "notes"]
+
+
+def said_wish(
+    args: Mapping[str, Any], *, notes_arg: WishNotesArg, link: Any
+) -> wish_rules.SaidWish:
+    """A tool's arguments as an item asked for in words — the one reading
+    the chat's `propose_add_wish` and the MCP's `add_wishlist_item` share.
+    ``ValueError`` with a sentence for anything that cannot be added as
+    given (`wishlist.words_error`, which includes the link rule).
+
+    What differs between them is a parameter, never a second copy:
+
+    - ``notes_arg``: which argument holds the notes (`WishNotesArg`).
+    - ``link``: the link to keep, already chosen by the caller. The chat
+      passes `wish_link` — only ever a link the person pasted; the MCP has
+      no pasted text, so it passes its own `url` argument. Either way it
+      meets the http(s) rule here.
+
+    `price` is read with `cost` as its old name: a model that learned the
+    old chat argument still means the same thing, and the MCP's schema
+    admits no `cost`, so the fallback never changes what it reads.
+    """
+    tags = args.get("tags") or []
+    if not isinstance(tags, list):
+        tags = [tags]
+    said = wish_rules.SaidWish(
+        name=_words(args.get("name")) or "",
+        price=parse_amount(args.get("price", args.get("cost", 0)), allow_zero=True),
+        vendor=_words(args.get("vendor")),
+        tags=tuple(str(t) for t in tags if t is not None),
+        cooling_days=wish_rules.cooling_days_arg(args.get("cooling_days")),
+        wait_reason=_words(args.get("why")),
+        url=_words(link),
+        notes=wish_notes(args.get(notes_arg)),
+    )
+    problem = wish_rules.words_error(
+        name=said.name,
+        vendor=said.vendor,
+        wait_reason=said.wait_reason,
+        url=said.url,
+        notes=said.notes,
+    )
+    if problem:
+        raise ValueError(problem)
+    return said
+
+
 def parse_amount(value: Any, *, allow_zero: bool = False) -> Decimal:
     """A positive amount of money to the cent, or ``ValueError``.
 

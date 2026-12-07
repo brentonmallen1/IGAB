@@ -1,3 +1,5 @@
+import { navDestination } from '../../components/layout/navDestinations'
+
 /**
  * The views of what the AI has done, and of what it keeps.
  *
@@ -41,6 +43,14 @@ export const AI_ACTIVITY_TABS: AIActivityTabDef[] = [
       'Every request this app made to a model — what was sent, what came back, and what it looked up on the way.',
   },
 ]
+
+/** The query parameter a link names a tab with. */
+export const TAB_PARAM = 'tab'
+
+/** A link to one tab: the page's path is navDestinations'. */
+export function aiActivityTabPath(tab: AIActivityTab): string {
+  return `${navDestination('ai-activity').path}?${TAB_PARAM}=${tab}`
+}
 
 const IDS = new Set<string>(AI_ACTIVITY_TABS.map((t) => t.id))
 

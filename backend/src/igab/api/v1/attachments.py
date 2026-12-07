@@ -45,6 +45,17 @@ MAX_FILE_SIZE = MAX_FILE_MB * 1024 * 1024
 TOO_LARGE_DETAIL = f"File too large (max {MAX_FILE_MB}MB)"
 
 
+async def read_upload(file: UploadFile) -> bytes:
+    """An uploaded file's bytes, refused over `MAX_FILE_SIZE` — read no
+    further than one byte past the limit, so an oversized upload is never
+    held whole in memory just to be measured. The one read for every upload
+    under this ceiling: a receipt, an attachment, a wish's picture."""
+    content = await file.read(MAX_FILE_SIZE + 1)
+    if len(content) > MAX_FILE_SIZE:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=TOO_LARGE_DETAIL)
+    return content
+
+
 @router.get("/transactions/{transaction_id}/attachments", response_model=list[AttachmentResponse])
 async def list_attachments(
     transaction_id: TransactionAccess,
@@ -79,12 +90,7 @@ async def upload_attachment(
             detail=f"File type {file.content_type} not allowed",
         )
 
-    content = await file.read()
-    if len(content) > MAX_FILE_SIZE:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=TOO_LARGE_DETAIL,
-        )
+    content = await read_upload(file)
 
     try:
         attachment = await attachment_service.upload(

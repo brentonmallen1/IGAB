@@ -154,7 +154,7 @@ export function GroupedMultiSelect({
             }
           }
           return (
-            <div key={group || '__ungrouped'} className="gms__group">
+            <div key={group || '__ungrouped'}>
               {group && (
                 <button
                   type="button"

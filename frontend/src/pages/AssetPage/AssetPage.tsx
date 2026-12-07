@@ -186,7 +186,7 @@ export function AssetPage() {
             value={formatMoneyOrDash(asset.current_value)}
             sub={
               asset.value_as_of ? (
-                <span className={stale ? 'asset-page__asof asset-page__asof--stale' : ''}>
+                <span className={stale ? 'asset-page__asof--stale' : ''}>
                   as of {formatDate(asset.value_as_of)}
                   {stale ? ' — over a year old' : ''}
                 </span>

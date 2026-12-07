@@ -10,8 +10,7 @@
   box-shadow: var(--shadow-lg);
   padding: var(--spacing-xl);
   /* One question: the confirmation size every dialog shares (base.css). */
-  width: var(--dialog-w-sm);
-  max-width: 95vw;
+  width: min(var(--dialog-w-sm), var(--dialog-max-w));
   display: flex;
   flex-direction: column;
   align-items: center;

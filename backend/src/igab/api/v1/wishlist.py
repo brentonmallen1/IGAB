@@ -17,7 +17,7 @@ from fastapi.responses import FileResponse
 
 from igab.ai import web
 from igab.api.route import CommitRoute
-from igab.api.v1.attachments import ALLOWED_CONTENT_TYPES, MAX_FILE_SIZE, TOO_LARGE_DETAIL
+from igab.api.v1.attachments import ALLOWED_CONTENT_TYPES, read_upload
 from igab.api.v1.params import parse_form_client_today
 from igab.api.v1.schemas.base import ClientDated
 from igab.api.v1.schemas.wishlist import (
@@ -217,8 +217,10 @@ async def create_item(
     settings: SettingsDep,
     payload: WishCreate,
 ) -> WishOut:
-    picture, note = await picture_from_link(service.session, settings, payload.picture_url)
     try:
+        # Before the picture: nothing is fetched for a list that is off.
+        await service.require_enabled(budget_id)
+        picture, note = await picture_from_link(service.session, settings, payload.picture_url)
         data = payload.model_dump(exclude={"picture_url"})
         if "owner_user_id" not in payload.model_fields_set:
             del data["owner_user_id"]  # left out: the person adding it
@@ -248,6 +250,8 @@ async def update_item(
     payload: WishUpdate,
 ) -> WishOut:
     try:
+        # Before the picture: nothing is fetched for a list that is off.
+        await service.require_enabled(budget_id)
         before = (await service.get_item(budget_id, item_id)).url
         picture, note = await picture_from_link(service.session, settings, payload.picture_url)
         data = payload.model_dump(exclude_unset=True, exclude={"picture_url"})
@@ -353,12 +357,18 @@ async def set_priority(
 
 @router.post("/{budget_id}/wishlist/{item_id}/noticed", status_code=status.HTTP_204_NO_CONTENT)
 async def noticed(
-    budget_id: BudgetAccess, item_id: uuid.UUID, current_user: CurrentUser, service: WishlistDep
+    budget_id: BudgetAccess,
+    item_id: uuid.UUID,
+    current_user: CurrentUser,
+    service: WishlistDep,
+    today: Today = None,
 ) -> None:
     """The item was opened; clears the opener's own menu dot for its
-    current reading, if the item is theirs or the household's."""
+    current reading, if the item is theirs or the household's and its mark
+    is reached now. `today` is the browser's day, which month's envelope
+    balance that is judged against."""
     try:
-        await service.noticed(budget_id, item_id, current_user.id)
+        await service.noticed(budget_id, item_id, current_user.id, today)
     except NotFoundError as e:
         raise _http(e) from e
 
@@ -402,9 +412,7 @@ async def upload_picture(
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST, f"File type {file.content_type} is not a picture"
         )
-    content = await file.read()
-    if len(content) > MAX_FILE_SIZE:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, TOO_LARGE_DETAIL)
+    content = await read_upload(file)
     try:
         return WishOut.model_validate(
             await service.set_picture(

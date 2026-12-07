@@ -10,7 +10,7 @@
   box-shadow: var(--shadow-lg);
   /* Dialog's `md`: a few facts and one choice. Not a Dialog itself, since it
      must not close on a backdrop click. */
-  width: min(var(--dialog-w-md), calc(100vw - var(--spacing-lg)));
+  width: min(var(--dialog-w-md), var(--dialog-max-w));
   max-height: var(--panel-max-h);
   overflow-y: auto;
   padding: var(--spacing-lg);

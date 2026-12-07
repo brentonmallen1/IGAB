@@ -302,18 +302,31 @@ def _image_of(value: Any) -> str | None:
     return value if isinstance(value, str) and value.strip() else None
 
 
+def is_web_link(url: str) -> bool:
+    """Whether text is a web address: http or https, with a host. The one
+    rule for a link a wish keeps (`guide.wishlist.link_error`) and for a
+    picture's address a page names (`picture_url`) — a `javascript:` or
+    `ftp:` link is neither a page to read nor one to open from the list.
+    Where it leads is the reader's to check (`parse_target`)."""
+    try:
+        parts = urlsplit(url.strip())
+    except ValueError:
+        return False
+    return parts.scheme.lower() in _PORTS and bool(parts.netloc)
+
+
 def picture_url(raw: str | None, page_url: str) -> str | None:
     """A picture's address as a page wrote it, made whole against the page's
-    own address: http(s) only, and no longer than a link may be. Where it
-    leads is checked again when it is fetched (`WebReader.picture`)."""
+    own address: a web link only (`is_web_link`), and no longer than a link
+    may be. Where it leads is checked again when it is fetched
+    (`WebReader.picture`)."""
     if not raw:
         return None
     try:
         absolute = urljoin(page_url, raw.strip())
-        scheme = urlsplit(absolute).scheme.lower()
     except ValueError:
         return None
-    if scheme not in _PORTS or len(absolute) > PICTURE_URL_MAX:
+    if not is_web_link(absolute) or len(absolute) > PICTURE_URL_MAX:
         return None
     return absolute
 

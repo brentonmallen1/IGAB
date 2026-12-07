@@ -158,7 +158,7 @@ export function AnswerCard({
 function Fold({ label, children }: { label: string; children: ReactNode }) {
   const [open, setOpen] = useState(false)
   return (
-    <div className="answer__fold">
+    <div>
       <button
         type="button"
         data-raw-control="row"

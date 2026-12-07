@@ -215,7 +215,7 @@ export function CategoryPlanner() {
   if (!budgetId) return null
   if (plansQuery.isSuccess && plans.length === 0) {
     return (
-      <div className="calc planner">
+      <div className="calc">
         <div className="planner__empty">
           <p className="planner__empty-lede">
             Lay your categories under the paychecks that pay for them: how much each check has to
@@ -232,7 +232,7 @@ export function CategoryPlanner() {
       </div>
     )
   }
-  if (!draft || !doc) return <div className="calc planner planner--loading">Loading plan…</div>
+  if (!draft || !doc) return <div className="calc planner--loading">Loading plan…</div>
 
   const count = doc.paychecks.length
   const split = evenSplitCents(doc.monthly_income_cents, count)
@@ -274,7 +274,7 @@ export function CategoryPlanner() {
         : 'Saved'
 
   return (
-    <div className="calc planner">
+    <div className="calc">
       <PlanTabs
         plans={plans}
         activeId={resolvedId}
@@ -641,7 +641,6 @@ function PlanTabs(props: {
         value={props.activeId ?? ''}
         onValueChange={props.onSwitch}
         options={props.plans.map((p) => ({ value: p.id, label: p.name }))}
-        className="planner__plan-tabs"
       />
       {props.plans.length < 20 && (
         <IconButton

@@ -6,8 +6,8 @@
  *
  * The running-balance toggle rides on the same harness: the order it asks
  * for, the column it draws, and the order the rows are drawn in. So do the
- * split chevron's open/close toggle, select-all's three steps, and
- * click-away deselect.
+ * split chevron's open/close toggle, select-all's three steps, click-away
+ * deselect, and the duplicate bar's Dismiss.
  *
  * The network is the mocked `apiClient`, and `useSplitLinesFor` is the real
  * hook — "no request" is asserted on the wire, not on a stubbed hook.
@@ -26,6 +26,8 @@ const h = vi.hoisted(() => ({
   rows: [] as unknown[],
   running: {} as Record<string, number>,
   ledgerAsked: [] as boolean[],
+  matches: [] as unknown[],
+  reject: { mutate: () => {}, isPending: false, variables: undefined as string | undefined },
 }))
 
 vi.mock('../../../api/client', () => ({
@@ -113,8 +115,8 @@ vi.mock('../../../api/scheduledTransactions', () => ({
   useSkipScheduledTransaction: () => ({ mutate: vi.fn(), isPending: false }),
 }))
 vi.mock('../../../api/simplefin', () => ({
-  usePendingMatchesForRegister: () => ({ data: [] }),
-  useRejectMatch: () => ({ mutate: vi.fn(), isPending: false }),
+  usePendingMatchesForRegister: () => ({ data: h.matches }),
+  useRejectMatch: () => h.reject,
 }))
 vi.mock('../TransactionRow/RowAttachmentButton', () => ({ RowAttachmentButton: () => null }))
 vi.mock('../../simplefin/BankRecordIcon', () => ({ BankRecordIcon: () => null }))
@@ -179,6 +181,8 @@ beforeEach(() => {
   h.rows = [split, plain]
   h.running = {}
   h.ledgerAsked = []
+  h.matches = []
+  h.reject = { mutate: () => {}, isPending: false, variables: undefined }
   h.post.mockReset()
   h.get.mockReset()
   h.post.mockImplementation(async (url: string) =>
@@ -559,5 +563,34 @@ describe('register click-away deselect', () => {
     press(menu)
     menu.remove()
     expect(selectedCount()).toBe(1)
+  })
+})
+
+describe('register duplicate bar', () => {
+  const row = (id: string) =>
+    makeTransaction({ id, account_id: 'acc-1', amount: -20, category_id: 'cat-groceries' })
+  const pair = (id: string, synced: string, manual: string) => ({
+    id,
+    synced_transaction_id: synced,
+    manual_transaction_id: manual,
+    confidence_score: 0.9,
+    status: 'pending',
+    created_at: `2026-08-0${id.at(-1)}T00:00:00Z`,
+  })
+
+  it('spins only the Dismiss that was pressed', async () => {
+    // Both bars read rejectMatch.isPending, so dismissing one pair spun the
+    // Dismiss on every duplicate in the register.
+    h.rows = [row('a-bank'), row('a-typed'), row('b-bank'), row('b-typed')]
+    h.matches = [pair('m1', 'a-bank', 'a-typed'), pair('m2', 'b-bank', 'b-typed')]
+    h.reject = { mutate: () => {}, isPending: true, variables: 'm1' }
+    renderTable()
+    await screen.findAllByText('Groceries')
+    const bars = Array.from(document.querySelectorAll('.txn-duplicate-group'))
+    expect(bars).toHaveLength(2)
+    const dismissIn = (bar: Element) =>
+      within(bar as HTMLElement).getByRole('button', { name: 'Dismiss' })
+    expect(dismissIn(bars[0])).toHaveAttribute('aria-busy', 'true')
+    expect(dismissIn(bars[1])).not.toHaveAttribute('aria-busy')
   })
 })

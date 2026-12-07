@@ -25,7 +25,7 @@ says they added it — the same as the chat, where the person confirming is
 the one asking.
 """
 
-from datetime import UTC, date, datetime
+from datetime import date
 from decimal import Decimal
 from typing import Any
 
@@ -35,7 +35,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from igab.ai import actions as rules
 from igab.domain.exceptions import InvariantViolation, NotFoundError
 from igab.guide import wishlist as wish_rules
-from igab.guide.wishlist_service import SaidWish, WishlistService
+from igab.guide.wishlist_service import WishlistService
 from igab.repositories.settings_repo import SettingsRepository
 from igab.services.settings_service import SettingsService
 
@@ -100,36 +100,16 @@ def tool(input_schema: dict[str, Any]) -> types.Tool:
     return types.Tool(name=NAME, description=DESCRIPTION, input_schema=input_schema)
 
 
-def _words(value: Any) -> str | None:
-    return " ".join(str(value or "").split()) or None
-
-
-def _today(value: Any) -> date:
-    """Their date, or UTC's. ``ValueError`` for anything not a date."""
+def _today(value: Any) -> date | None:
+    """Their date, or None for "not said" — which `add_said` dates by the
+    one fallback for a caller with no date (`utils.clock.recorded_on`).
+    ``ValueError`` for anything not a date."""
     if value in (None, ""):
-        return datetime.now(tz=UTC).date()
+        return None
     try:
         return date.fromisoformat(str(value))
     except ValueError:
         raise ValueError("today must be a date, YYYY-MM-DD.") from None
-
-
-def _said(args: dict[str, Any]) -> SaidWish:
-    """The arguments as an item asked for in words; ``ValueError`` with a
-    sentence for one that cannot be read."""
-    tags = args.get("tags") or []
-    if not isinstance(tags, list):
-        tags = [tags]
-    return SaidWish(
-        name=_words(args.get("name")) or "",
-        price=rules.parse_amount(args.get("price", 0), allow_zero=True),
-        vendor=_words(args.get("vendor")),
-        tags=tuple(str(t) for t in tags),
-        cooling_days=wish_rules.cooling_days_arg(args.get("cooling_days")),
-        wait_reason=_words(args.get("why")),
-        url=_words(args.get("url")),
-        notes=rules.wish_notes(args.get("notes")),
-    )
 
 
 async def add_wishlist_item(
@@ -140,12 +120,18 @@ async def add_wishlist_item(
     allowed = await SettingsService(SettingsRepository(session)).get(rules.SETTING_MCP_ADD_WISH)
     if (allowed or "false").lower() != "true":
         return {"status": "not_added", "error": OFF}
+    wishlist = WishlistService(session)
+    # Up front, before reading what was asked for: the chat's order too.
+    if not await wishlist.enabled(budget_id):
+        return {"status": "not_added", "error": wish_rules.WISHLIST_OFF}
     try:
-        said = _said(args)
+        # The chat's reading of the same arguments (`said_wish`). No text was
+        # pasted here, so the link is the tool's own `url` argument; it still
+        # meets the http(s) rule.
+        said = rules.said_wish(args, notes_arg="notes", link=args.get("url"))
         today = _today(args.get("today"))
     except ValueError as exc:
         return {"status": "not_added", "error": str(exc)}
-    wishlist = WishlistService(session)
     try:
         added = await wishlist.add_said(budget_id, said, by=user_id, today=today)
     except (InvariantViolation, NotFoundError) as exc:

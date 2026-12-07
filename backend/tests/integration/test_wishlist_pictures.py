@@ -18,6 +18,7 @@ import httpx
 import pytest
 from PIL import Image
 from sqlalchemy import func, select
+from starlette.datastructures import UploadFile
 
 from igab.ai import web
 from igab.config import settings as app_settings
@@ -154,6 +155,48 @@ class TestUploading:
         r = await _upload(api_client, budget, poles, _png(), batch=tent["change_batch"])
         assert r.status_code == 400
         assert (await _item(api_client, budget, poles["id"]))["picture_key"] is None
+
+    async def test_a_picture_after_another_change_is_its_own_undo(self, api_client, budget):
+        """Undo is LIFO: had the picture joined the add with a tag made in
+        between, ⌘Z would take back the add and its picture around the tag.
+        It joins only while the add is still the newest change."""
+        item = await _add(api_client, budget)
+        r = await api_client.post(f"{_url(budget)}/tags", json={"name": "Outdoors"})
+        assert r.status_code == 201, r.text
+        r = await _upload(api_client, budget, item, _png(), batch=item["change_batch"])
+        assert r.status_code == 200, r.text
+        assert r.json()["picture_key"]
+
+        await _undo(api_client, budget)  # the picture, on its own
+        assert (await _item(api_client, budget, item["id"]))["picture_key"] is None
+        await _undo(api_client, budget)  # then the tag
+        listed = (await api_client.get(_url(budget), params={"today": TODAY.isoformat()})).json()
+        assert listed["tags"] == [] and [i["id"] for i in listed["items"]] == [item["id"]]
+        await _undo(api_client, budget)  # then the add
+        listed = (await api_client.get(_url(budget), params={"today": TODAY.isoformat()})).json()
+        assert listed["items"] == []
+
+    async def test_one_too_large_is_refused_without_reading_it_whole(
+        self, api_client, budget, monkeypatch
+    ):
+        from igab.api.v1 import attachments
+
+        monkeypatch.setattr(attachments, "MAX_FILE_SIZE", 100)
+        reads: list[int] = []
+        real = UploadFile.read
+
+        async def counted(self, size: int = -1):
+            reads.append(size)
+            return await real(self, size)
+
+        monkeypatch.setattr(UploadFile, "read", counted)
+        item = await _add(api_client, budget)
+        r = await _upload(api_client, budget, item, _png())
+        assert r.status_code == 400
+        assert r.json()["detail"] == attachments.TOO_LARGE_DETAIL
+        # One byte past the limit is all it took to know.
+        assert reads == [101]
+        assert (await _item(api_client, budget, item["id"]))["picture_key"] is None
 
     async def test_replacing_it_is_undone_back_to_the_first(self, api_client, budget, db_session):
         item = await _add(api_client, budget)
@@ -296,6 +339,28 @@ class TestAPictureFromALink:
         item = await _add(api_client, budget, picture_url=TENT_PICTURE)
         assert item["picture_key"] is None
         assert "switched off" in item["picture_note"]
+        assert net.requests == []
+
+    async def test_nothing_is_fetched_while_the_wishlist_is_off(
+        self, api_client, budget, net, db_session
+    ):
+        """The switch is checked before the picture is fetched, on the add
+        and the edit alike."""
+        await _switch_on(api_client)
+        _serving(net, _png(90, 60))
+        item = await _add(api_client, budget)
+        r = await api_client.put(f"/api/v1/{budget.id}/guide/preferences", json={"wishlist": False})
+        assert r.status_code == 200, r.text
+        r = await api_client.post(
+            _url(budget),
+            json={"name": "Tent", "picture_url": TENT_PICTURE, "client_today": TODAY.isoformat()},
+        )
+        assert r.status_code == 409 and "switched off" in r.json()["detail"]
+        r = await api_client.patch(
+            f"{_url(budget)}/{item['id']}",
+            json={"picture_url": TENT_PICTURE, "client_today": TODAY.isoformat()},
+        )
+        assert r.status_code == 409 and "switched off" in r.json()["detail"]
         assert net.requests == []
 
     async def test_an_edit_replaces_the_picture(self, api_client, budget, net):
@@ -536,3 +601,16 @@ class TestSnapshots:
             select(WishlistItem.picture_path).where(WishlistItem.budget_id == copy)
         )
         assert list(rows.scalars()) == [None]
+
+    async def test_putting_them_back_touches_only_the_restored_budgets_items(
+        self, api_client, budget, db_session
+    ):
+        """The pictures held aside are matched by id within the budget they
+        were read from, never by id alone."""
+        from igab.services.budget_snapshot import _reattach_pictures
+
+        other = await create_budget(db_session, api_client.test_user)
+        theirs = await _add(api_client, other)
+        await _reattach_pictures(db_session, budget.id, {theirs["id"]: "wishlist/stray.webp"})
+        row = await db_session.get(WishlistItem, theirs["id"], populate_existing=True)
+        assert row is not None and row.picture_path is None

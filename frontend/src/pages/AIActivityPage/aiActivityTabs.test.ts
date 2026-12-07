@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { AI_ACTIVITY_TABS, resolveTab } from './aiActivityTabs'
+import { AI_ACTIVITY_TABS, aiActivityTabPath, resolveTab } from './aiActivityTabs'
 
 describe('resolveTab', () => {
   it('keeps a known tab', () => {
@@ -17,6 +17,14 @@ describe('resolveTab', () => {
     expect(resolveTab(null)).toBe('scans')
     expect(resolveTab(undefined)).toBe('scans')
     expect(resolveTab('')).toBe('scans')
+  })
+})
+
+describe('aiActivityTabPath', () => {
+  it("links a tab on the page's own path, which navDestinations owns", () => {
+    // Settings' memory link hard-coded this path a second time.
+    expect(aiActivityTabPath('memory')).toBe('/ai-activity?tab=memory')
+    expect(aiActivityTabPath('chats')).toBe('/ai-activity?tab=chats')
   })
 })
 

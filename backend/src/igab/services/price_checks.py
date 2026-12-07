@@ -44,6 +44,10 @@ NO_LINK = "This wish has no link to read."
 #: How much of a failed check's reason is kept on the item. The reasons are
 #: `web.Refused`'s sentences, well under this; the cap is for the unexpected.
 ERROR_MAX = 200
+#: Kept on the item when a check failed for a reason that is not the page's
+#: (`record_failure`): something went wrong on our side, and the item still
+#: says its last check did not read the price.
+CHECK_FAILED = "The price check could not be finished. It will try again."
 
 
 class ReadingOff(InvariantViolation):
@@ -72,6 +76,31 @@ class CheckResult:
     reading: PageSnapshot | None
     error: str | None
     picture_url: str | None = None
+
+
+def _settle(item: WishlistItem, error: str | None, today: date) -> None:
+    """A check's outcome on the item: its error kept or cleared, and its
+    next check a cadence from `today` either way — the one spelling for a
+    reading, a page that refused, and a check that failed on our side."""
+    item.last_check_error = None if error is None else error[:ERROR_MAX]
+    item.next_check_on = next_check_on(item.check_cadence, today)
+
+
+async def record_failure(
+    session: AsyncSession, item_id: uuid.UUID, *, today: date, error: str = CHECK_FAILED
+) -> None:
+    """A check that failed with something other than the page refusing
+    (`check_price` keeps those itself): the failure is still written to the
+    item and its next check still moves (`_settle`), so an item that breaks
+    the check is not retried every run with nothing to show for it. In a
+    transaction of its own — the caller has rolled the failed one back.
+    Commits."""
+    item = await session.get(WishlistItem, item_id, populate_existing=True)
+    if item is None:
+        return
+    _settle(item, error, today)
+    await session.flush()
+    await session.commit()
 
 
 async def picture_from_link(
@@ -168,8 +197,7 @@ async def check_price(
                 budget_id, url, page, loaded, source="check", user_id=user_id
             )
         if fresh is not None:
-            fresh.last_check_error = None if error is None else error[:ERROR_MAX]
-            fresh.next_check_on = next_check_on(fresh.check_cadence, today)
+            _settle(fresh, error, today)
         await session.flush()
         await session.commit()
     return CheckResult(

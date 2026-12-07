@@ -106,7 +106,7 @@ export function IntegrityPanel({ budgetId }: Props) {
       {error && <div className="integrity-panel__error">{error}</div>}
 
       {report && (
-        <div className="integrity-panel__results">
+        <div>
           <div
             className={`integrity-panel__verdict ${
               report.all_passed
@@ -122,11 +122,11 @@ export function IntegrityPanel({ budgetId }: Props) {
             {report.checks.map((check) => (
               <li key={check.name} className="integrity-panel__check">
                 <span
-                  className={`integrity-panel__check-icon ${
+                  className={
                     check.passed
                       ? 'integrity-panel__check-icon--pass'
                       : 'integrity-panel__check-icon--fail'
-                  }`}
+                  }
                 >
                   {check.passed ? <CheckCircle size={14} /> : <AlertTriangle size={14} />}
                 </span>

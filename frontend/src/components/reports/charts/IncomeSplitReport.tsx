@@ -360,7 +360,7 @@ function Line({
     <div className="income-split__line">
       <span className="income-split__line-name">
         <span>{line.name}</span>
-        {detail && <span className="income-split__muted income-split__line-detail">{detail}</span>}
+        {detail && <span className="income-split__muted">{detail}</span>}
       </span>
       <span className="income-split__muted income-split__line-group">{line.group_name ?? ''}</span>
       <span className="income-split__chip">{reasonChip(line)}</span>

@@ -63,7 +63,7 @@ import './Sidebar.css'
 import { useSidebarResize } from './useSidebarResize'
 import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH } from './sidebarWidth'
 import { NavBadge } from '../NavBadge'
-import { WISHLIST_DOT_LABEL, navLabel, useWishlistDot } from '../wishlistDot'
+import { WISHLIST_DOT_LABEL, navLabel, useWishlistDot, wishlistSwitchedOn } from '../wishlistDot'
 import { SidebarAccountRow } from './SidebarAccountRow'
 import { SidebarGroupHeader } from './SidebarGroupHeader'
 import { AttentionDot } from '../../common/AttentionDot/AttentionDot'
@@ -76,7 +76,7 @@ export function Sidebar() {
   // Same optimistic default as GuidePage: the wishlist ships on, so a flash
   // of a missing entry is the rarer wrong guess while the overview loads.
   const { data: guideOverview } = useGuideOverview(budgetId)
-  const wishlistOn = guideOverview ? guideOverview.preferences.wishlist : true
+  const wishlistOn = wishlistSwitchedOn(guideOverview?.preferences.wishlist)
   const { pathname } = useLocation()
   const { formatMoney } = useFormatters()
   const { data: accounts } = useAccounts(budgetId)
@@ -354,7 +354,7 @@ export function Sidebar() {
                 if (typeAccounts.length === 0) return null
                 const typeGroupId = sidebarTypeGroupId(type)
                 return (
-                  <div key={type} className="sidebar__account-group">
+                  <div key={type}>
                     <SidebarGroupHeader
                       level="type"
                       label={groupLabel(type, typeRows)}

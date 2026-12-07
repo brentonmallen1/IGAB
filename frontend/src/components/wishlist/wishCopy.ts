@@ -406,3 +406,17 @@ export function watchStatusLine(
     ? `${checked} · next check ${dayMonth(nextOn)}`
     : `Not checked yet · first check ${dayMonth(nextOn)}`
 }
+
+/**
+ * The toast after the cadence is changed: when the next check is, as the
+ * server scheduled it (`next_check_on` on the saved item) — never a day the
+ * client worked out.
+ */
+export function cadenceSavedText(
+  cadence: Wish['check_cadence'],
+  nextOn: string | null,
+  dayMonth: DayMonth
+): string {
+  if (cadence === 'off') return 'Price checks off'
+  return nextOn ? `Checked ${cadence} · next check ${dayMonth(nextOn)}` : `Checked ${cadence}`
+}

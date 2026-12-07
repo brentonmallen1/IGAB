@@ -194,7 +194,7 @@
   box-shadow: var(--elevation-overlay);
   padding: var(--spacing-xl);
   /* Its own overlay (see RestoringOverlay), sized like a confirmation. */
-  width: min(var(--dialog-w-sm), 100%);
+  width: min(var(--dialog-w-sm), var(--dialog-max-w));
   text-align: center;
 }
 

@@ -21,7 +21,6 @@ import { useFormatters } from '../../hooks/useFormatters'
 import { toAmountInput } from '../../utils/amountExpression'
 import { currentMonthStart, today } from '../../utils/dates'
 import { useUndoToast } from '../../utils/toastUndo'
-import { userLabel } from '../../utils/userLabel'
 import { AmountInput } from '../common/AmountInput/AmountInput'
 import { Dialog } from '../common/Dialog/Dialog'
 import { DialogColumns, DialogSection } from '../common/Dialog/DialogLayout'
@@ -53,13 +52,13 @@ import {
   draftBody,
   draftOf,
   newDraft,
-  possessive,
   priorityHelp,
   priorityHolder,
+  priorityLabel,
   type DraftErrors,
   type WishDraft,
 } from './wishForm'
-import { HOUSEHOLD, ownerLabel } from './wishOwner'
+import { HOUSEHOLD, ownerLabel, ownerOptions } from './wishOwner'
 
 interface Props {
   budgetId: string
@@ -177,14 +176,7 @@ export function ItemForm({ budgetId, wishlist, members, meId, editing, onClose, 
   const ownerName = draft.owner === null ? null : ownerLabel(draft.owner, members)
   const holder = priorityHolder(items, draft.owner, editing?.id ?? null)
 
-  const owners: SegmentedOption<string>[] = [
-    ...members.map((m) => ({ value: m.user_id, label: userLabel(m) })),
-    // Someone who has left keeps their items until someone hands them on.
-    ...(draft.owner && !members.some((m) => m.user_id === draft.owner)
-      ? [{ value: draft.owner, label: 'A former member' }]
-      : []),
-    { value: HOUSEHOLD, label: 'Household' },
-  ]
+  const owners: SegmentedOption<string>[] = ownerOptions(members, draft.owner)
   const coolOffs: SegmentedOption<string>[] = coolOffChoices(
     settings.cooling_days,
     editing?.cooling_days ?? settings.cooling_days
@@ -484,7 +476,7 @@ export function ItemForm({ budgetId, wishlist, members, meId, editing, onClose, 
                           size="sm"
                           variant="secondary"
                           icon={<Flag aria-hidden />}
-                          label={`${possessive(ownerName).replace(/^the/, 'The')} priority`}
+                          label={priorityLabel(ownerName)}
                           aria-pressed={draft.priority}
                           onClick={() => set('priority', !draft.priority)}
                         />
@@ -503,14 +495,9 @@ export function ItemForm({ budgetId, wishlist, members, meId, editing, onClose, 
                         <EnvelopePicker
                           budgetId={budgetId}
                           value={draft.categoryId}
-                          onChange={(id) =>
-                            setDraft((d) => ({
-                              ...d,
-                              categoryId: id,
-                              // A mark is about the envelope; with none, none.
-                              ...(id === null ? { markKind: 'none' as const, markValue: '' } : {}),
-                            }))
-                          }
+                          // The mark is kept as typed: without an envelope it is
+                          // not offered, and the server clears it on save.
+                          onChange={(id) => set('categoryId', id)}
                         />
                       </Field>
                       <EnvelopeBalance available={draft.categoryId === null ? null : available} />

@@ -190,6 +190,14 @@ class TestWhatItIsNot:
     def test_it_tells_the_model_never_to_say_they_can_afford_it(self):
         assert "Never say or imply they can afford it" in impact("5")["note"]
 
+    def test_where_the_money_could_come_from_is_framed_as_a_trade(self):
+        """Offering envelopes is deliberate: buying means giving something up
+        elsewhere, so the cost reads as more than the price. The model is told
+        to name each as a trade, never as "you can cover it"."""
+        note = impact("5")["note"]
+        assert "Name each as a trade" in note
+        assert "more than the price" in note
+
     def test_no_queue_of_open_wishes_any_more(self):
         """The old answer compared the purchase with every open wish as a
         share of its price — a funding queue the wishlist no longer has."""

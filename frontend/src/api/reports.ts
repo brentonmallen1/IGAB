@@ -735,11 +735,17 @@ export function useIncomeSplitReport(budgetId: string | null, startDate: string,
   })
 }
 
+/** The Wishlist report's key, every range under it: what a wishlist write
+ *  invalidates (`useWishlistMutation`). */
+export function wishlistReportKey(budgetId: string | null) {
+  return [ROOT.reports, 'wishlist', budgetId] as const
+}
+
 /** The last twelve months, or all time: a habit measured over a year
  *  forgets what was let go before it, so the report offers both. */
 export function useWishlistReport(budgetId: string | null, range: WishlistRange = 'year') {
   return useQuery({
-    queryKey: [ROOT.reports, 'wishlist', budgetId, range],
+    queryKey: [...wishlistReportKey(budgetId), range],
     queryFn: () => fetchReport<WishlistReport>(budgetId, 'wishlist', { range }),
     enabled: !!budgetId,
     staleTime: 60_000,

@@ -13,6 +13,7 @@ import {
   IconButton,
   Input,
   LockedValue,
+  PanelTabs,
   RadioGroup,
   SearchInput,
   SegmentedControl,
@@ -409,6 +410,60 @@ describe('Tabs', () => {
     fireEvent.click(receipt)
     expect(onPick).toHaveBeenCalledWith('receipt')
     expect(receipt).toHaveAttribute('aria-selected', 'false')
+  })
+})
+
+// PanelTabs made an id nothing referenced, gave its tabs no id or
+// aria-controls, and named its panel by the group's label ("Item settings")
+// instead of by the tab that was showing it.
+describe('PanelTabs', () => {
+  function Settings() {
+    const [tab, setTab] = useState<'envelope' | 'notes'>('envelope')
+    return (
+      <PanelTabs
+        label="Item settings"
+        value={tab}
+        onValueChange={setTab}
+        tabs={[
+          { value: 'envelope', label: 'Envelope', content: <p>Hobbies</p> },
+          { value: 'notes', label: 'Notes', content: <p>Flick locks</p> },
+        ]}
+      />
+    )
+  }
+
+  it('the selected tab controls the panel, and the panel is named by that tab', () => {
+    render(<Settings />)
+    const envelope = screen.getByRole('tab', { name: 'Envelope' })
+    const notes = screen.getByRole('tab', { name: 'Notes' })
+    const panel = screen.getByRole('tabpanel', { name: 'Envelope' })
+    expect(envelope.id).not.toBe('')
+    expect(notes.id).not.toBe('')
+    expect(envelope.id).not.toBe(notes.id)
+    expect(envelope).toHaveAttribute('aria-controls', panel.id)
+    expect(notes).not.toHaveAttribute('aria-controls')
+    expect(panel).toHaveAttribute('aria-labelledby', envelope.id)
+    expect(panel).not.toHaveAttribute('aria-label')
+
+    fireEvent.click(notes)
+    const shown = screen.getByRole('tabpanel', { name: 'Notes' })
+    expect(shown).toHaveTextContent('Flick locks')
+    expect(notes).toHaveAttribute('aria-controls', shown.id)
+    expect(shown).toHaveAttribute('aria-labelledby', notes.id)
+  })
+
+  it('a plain row of tabs, with no panel to point at, claims none', () => {
+    render(
+      <Tabs
+        label="Entry method"
+        value="manual"
+        onValueChange={vi.fn()}
+        options={[{ value: 'manual', label: 'Manual entry' }]}
+      />
+    )
+    const tab = screen.getByRole('tab', { name: 'Manual entry' })
+    expect(tab).not.toHaveAttribute('aria-controls')
+    expect(tab).not.toHaveAttribute('id')
   })
 })
 

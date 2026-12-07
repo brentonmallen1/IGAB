@@ -13,6 +13,7 @@ import {
   parseCoolOffDays,
   possessive,
   priorityHelp,
+  priorityLabel,
   priorityHolder,
   tookOverText,
 } from './wishForm'
@@ -143,20 +144,54 @@ describe('what an edit sends', () => {
 })
 
 describe('a price mark', () => {
-  it('needs an envelope: without one there is no mark to send', () => {
-    expect(checkMark('drop_pct', '10', false)).toEqual({ kind: 'none', value: null })
-  })
-
-  it('a drop is a percentage between 0 and 100', () => {
-    expect(checkMark('drop_pct', '10', true)).toEqual({ kind: 'drop_pct', value: 10 })
+  it('a drop is a percentage between 0 and 100, as the server takes it', () => {
+    expect(checkMark('drop_pct', '10')).toEqual({ kind: 'drop_pct', value: 10 })
+    // The message said "between 1 and 99" while the check took 0.5 — and
+    // the server takes anything above 0 and under 100.
+    expect(checkMark('drop_pct', '0.5')).toEqual({ kind: 'drop_pct', value: 0.5 })
+    expect(checkMark('drop_pct', '99.5')).toEqual({ kind: 'drop_pct', value: 99.5 })
     for (const typed of ['0', '100', '', 'ten']) {
-      expect(checkMark('drop_pct', typed, true)).toHaveProperty('error')
+      expect(checkMark('drop_pct', typed)).toEqual({
+        error: 'A drop of more than 0 and less than 100 percent, like 10',
+      })
     }
   })
 
   it('"at or under" is an amount, and a sum reads as one', () => {
-    expect(checkMark('at_or_under', '90+9', true)).toEqual({ kind: 'at_or_under', value: 99 })
-    expect(checkMark('at_or_under', '0', true)).toHaveProperty('error')
+    expect(checkMark('at_or_under', '90+9')).toEqual({ kind: 'at_or_under', value: 99 })
+    expect(checkMark('at_or_under', '0')).toHaveProperty('error')
+  })
+
+  // Three client copies said "a mark needs an envelope": checkMark turned a
+  // mark into none, the form's envelope picker wiped the mark, and the
+  // item's picker sent mark_kind none. The server is the one home now — it
+  // clears the mark of an item left with no envelope, in the same undo.
+  it('without an envelope, what is typed is sent and the server decides', () => {
+    const draft = filled({ categoryId: null, markKind: 'drop_pct', markValue: '10' })
+    expect(draftBody(draft, LIMITS).body).toMatchObject({
+      category_id: null,
+      mark_kind: 'drop_pct',
+      mark_value: 10,
+    })
+  })
+
+  it('without an envelope, a mark that does not read is left out, not an error at a hidden box', () => {
+    const { body, errors } = draftBody(
+      filled({ categoryId: null, markKind: 'drop_pct', markValue: '' }),
+      LIMITS
+    )
+    expect(errors).toBeNull()
+    expect(body).not.toHaveProperty('mark_kind')
+    expect(body).not.toHaveProperty('mark_value')
+  })
+
+  it('with an envelope, a mark that does not read is the error at its box', () => {
+    const { body, errors } = draftBody(
+      filled({ categoryId: 'c-hobbies', markKind: 'at_or_under', markValue: 'abc' }),
+      LIMITS
+    )
+    expect(body).toBeNull()
+    expect(errors).toEqual({ markValue: 'Enter a price, like 99.00' })
   })
 })
 
@@ -194,6 +229,12 @@ describe('the priority', () => {
   it('names whose it would be', () => {
     expect(possessive('Jane')).toBe('Jane’s')
     expect(possessive(null)).toBe('the household’s')
+  })
+
+  // The form and the item each wrote possessive(…).replace(/^the/, 'The').
+  it('names the priority flag, capitalised for a label', () => {
+    expect(priorityLabel('Jane')).toBe('Jane’s priority')
+    expect(priorityLabel(null)).toBe('The household’s priority')
   })
 
   it('finds the wanted item it would take over from, never itself', () => {

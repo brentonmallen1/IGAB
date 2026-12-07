@@ -73,7 +73,7 @@ function CallRow({ call, budgetId }: { call: AICall; budgetId: string }) {
         aria-expanded={open}
       >
         {open ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-        <span className={`ai-call__status ai-call__status--${call.status}`}>
+        <span className={`ai-call__status--${call.status}`}>
           {call.status === 'ok' ? '' : call.status}
         </span>
         <span className="ai-call__feature">{call.feature_label}</span>

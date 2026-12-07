@@ -149,7 +149,6 @@ export function AssignPreviewModal({ budgetId, month, strategy, onClose }: Props
       title={meta.label}
       onClose={onClose}
       historyKey="assign-preview"
-      className="assign-preview-modal"
       width="lg"
       footer={footer}
     >

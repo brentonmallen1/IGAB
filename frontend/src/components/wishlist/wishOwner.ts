@@ -16,11 +16,31 @@ export const EVERYONE = 'everyone'
 /** A member's user id, or one of the two above. */
 export type OwnerFilter = string
 
+/** Someone who has left keeps their items until someone hands them on. */
+const FORMER_MEMBER = 'A former member'
+
 export function ownerLabel(ownerId: string | null, members: BudgetMember[]): string {
   if (ownerId === null) return 'Household'
   const member = members.find((m) => m.user_id === ownerId)
-  // Someone who has left keeps their items until someone hands them on.
-  return member ? userLabel(member) : 'A former member'
+  return member ? userLabel(member) : FORMER_MEMBER
+}
+
+/**
+ * Whose an item can be made: each member, then — when the item is a former
+ * member's — that person, so the choice shows who it is now, then the
+ * household (`HOUSEHOLD`). The add form's and the item's Whose both.
+ */
+export function ownerOptions(
+  members: BudgetMember[],
+  current: string | null
+): { value: string; label: string }[] {
+  return [
+    ...members.map((m) => ({ value: m.user_id, label: userLabel(m) })),
+    ...(current !== null && !members.some((m) => m.user_id === current)
+      ? [{ value: current, label: FORMER_MEMBER }]
+      : []),
+    { value: HOUSEHOLD, label: 'Household' },
+  ]
 }
 
 /** Everyone, each member, then the household. */

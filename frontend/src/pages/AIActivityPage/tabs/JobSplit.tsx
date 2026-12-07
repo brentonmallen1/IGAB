@@ -43,7 +43,7 @@ export function JobSplit({
         {view.lines.map((line, i) => (
           <li key={i} className="ai-activity__split-line">
             <span className="ai-activity__split-name">{line.label}</span>
-            <span className="ai-activity__split-amount tabular">{formatMoney(line.amount)}</span>
+            <span className="tabular">{formatMoney(line.amount)}</span>
           </li>
         ))}
       </ul>

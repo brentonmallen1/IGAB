@@ -94,20 +94,23 @@ export type DraftField = 'name' | 'price' | 'markValue' | 'url'
 export type DraftErrors = Partial<Record<DraftField, string>>
 
 /**
- * The mark as the server takes it, or the words to show beside its box. A
- * mark needs an envelope — it is "the price reaches this AND the envelope
- * holds enough" — so without one there is none to send.
+ * The mark as the server takes it, or the words to show beside its box.
+ *
+ * Only the value is checked here. That a mark needs an envelope — it is "the
+ * price reaches this AND the envelope holds enough" — is the server's rule:
+ * an item left with no envelope has its mark cleared in the same save, so
+ * the client sends what is there and never rewrites it to none.
  */
 export function checkMark(
   kind: MarkKind,
-  typed: string,
-  hasEnvelope: boolean
+  typed: string
 ): { kind: MarkKind; value: number | null } | { error: string } {
-  if (kind === 'none' || !hasEnvelope) return { kind: 'none', value: null }
+  if (kind === 'none') return { kind: 'none', value: null }
   if (kind === 'drop_pct') {
     const pct = parseAmountInput(typed)
+    // The server's range: more than 0 and less than 100 percent.
     if (Number.isNaN(pct) || pct <= 0 || pct >= 100) {
-      return { error: 'A drop between 1 and 99 percent, like 10' }
+      return { error: 'A drop of more than 0 and less than 100 percent, like 10' }
     }
     return { kind, value: pct }
   }
@@ -116,10 +119,28 @@ export function checkMark(
   return { kind, value: amount }
 }
 
+/**
+ * The mark a save sends, or the error to show at its box. Without an
+ * envelope the mark's box is not shown, so a value that does not read is
+ * not an error nobody can reach: the mark is left out of the save and the
+ * server, which clears an envelope-less item's mark, has the last word.
+ */
+function draftMark(
+  draft: WishDraft
+): { mark: Pick<WishUpdate, 'mark_kind' | 'mark_value'> } | { error: string } {
+  const mark = checkMark(draft.markKind, draft.markValue)
+  if ('error' in mark) return draft.categoryId === null ? { mark: {} } : mark
+  return { mark: { mark_kind: mark.kind, mark_value: mark.value } }
+}
+
 type Body = Omit<WishCreate, 'client_today'>
 
 /** What the typed fields say is wrong, before anything is sent. */
-function draftErrors(draft: WishDraft, limits: WishlistLimits): DraftErrors {
+function draftErrors(
+  draft: WishDraft,
+  limits: WishlistLimits,
+  mark: ReturnType<typeof draftMark>
+): DraftErrors {
   const errors: DraftErrors = {}
   const name = draft.name.trim()
   if (!name) errors.name = 'Name the item'
@@ -129,7 +150,6 @@ function draftErrors(draft: WishDraft, limits: WishlistLimits): DraftErrors {
   }
   const url = draft.url.trim()
   if (url && !/^https?:\/\//i.test(url)) errors.url = 'A link starts with http:// or https://'
-  const mark = checkMark(draft.markKind, draft.markValue, draft.categoryId !== null)
   if ('error' in mark) errors.markValue = mark.error
   return errors
 }
@@ -159,8 +179,8 @@ export function draftBody(
   limits: WishlistLimits,
   editing: Wish | null = null
 ): { body: Body & WishUpdate; errors: null } | { body: null; errors: DraftErrors } {
-  const errors = draftErrors(draft, limits)
-  const mark = checkMark(draft.markKind, draft.markValue, draft.categoryId !== null)
+  const mark = draftMark(draft)
+  const errors = draftErrors(draft, limits, mark)
   if (Object.keys(errors).length > 0 || 'error' in mark) return { body: null, errors }
   const url = draft.url.trim()
   const body: Body & WishUpdate = {
@@ -174,8 +194,7 @@ export function draftBody(
     tag_ids: draft.tagIds,
     category_id: draft.categoryId,
     check_cadence: draft.cadence,
-    mark_kind: mark.kind,
-    mark_value: mark.value,
+    ...mark.mark,
     ...changedTiming(draft, editing),
   }
   if (draft.pictureUrl) body.picture_url = draft.pictureUrl
@@ -231,6 +250,12 @@ export function coolOffHelp(length: number, defaultDays: number, endsOn: string)
 /** "Jane's", "the household's": whose priority it would be. */
 export function possessive(ownerName: string | null): string {
   return ownerName === null ? 'the household’s' : `${ownerName}’s`
+}
+
+/** "Jane's priority", "The household's priority": the priority flag's name. */
+export function priorityLabel(ownerName: string | null): string {
+  const whose = possessive(ownerName)
+  return `${whose.charAt(0).toUpperCase()}${whose.slice(1)} priority`
 }
 
 /**

@@ -7,11 +7,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 
 from igab.api.route import CommitRoute
-from igab.api.v1.attachments import (
-    ALLOWED_CONTENT_TYPES,
-    MAX_FILE_SIZE,
-    TOO_LARGE_DETAIL,
-)
+from igab.api.v1.attachments import ALLOWED_CONTENT_TYPES, read_upload
 from igab.api.v1.params import parse_form_client_today
 from igab.api.v1.schemas.ai_job import (
     ActiveCountResponse,
@@ -154,12 +150,7 @@ async def submit_receipt(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"File type {file.content_type} not allowed",
         )
-    content = await file.read()
-    if len(content) > MAX_FILE_SIZE:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=TOO_LARGE_DETAIL,
-        )
+    content = await read_upload(file)
 
     # Submitting the same receipt twice would double-count the expense. Unlike
     # the capability gate this endpoint used to have, refusing here loses

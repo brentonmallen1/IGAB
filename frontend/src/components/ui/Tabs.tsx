@@ -18,6 +18,22 @@ export interface TabsProps<T extends string> {
   /** The whole width, shared equally (three tabs across a dialog). */
   fill?: boolean
   className?: string
+  /**
+   * Gives each tab an id (`tabId`) and the selected one `aria-controls` the
+   * panel's (`tabPanelId`), so a panel the owner renders can name itself by
+   * its tab (`aria-labelledby`). From `useId()`. `PanelTabs` passes it.
+   */
+  idPrefix?: string
+}
+
+/** A tab's id, under the prefix its row was given. */
+function tabId(prefix: string, value: string): string {
+  return `${prefix}-tab-${value}`
+}
+
+/** The id of the panel a row of tabs swaps. */
+function tabPanelId(prefix: string): string {
+  return `${prefix}-panel`
 }
 
 /**
@@ -39,6 +55,7 @@ export function Tabs<T extends string>({
   options,
   fill = false,
   className,
+  idPrefix,
 }: TabsProps<T>) {
   const refs = useRef<(HTMLButtonElement | null)[]>([])
 
@@ -79,6 +96,8 @@ export function Tabs<T extends string>({
             }}
             type="button"
             role="tab"
+            id={idPrefix ? tabId(idPrefix, o.value) : undefined}
+            aria-controls={idPrefix && selected ? tabPanelId(idPrefix) : undefined}
             aria-selected={selected}
             aria-disabled={o.inactive}
             tabIndex={selected ? 0 : -1}
@@ -125,6 +144,9 @@ export interface PanelTabsProps<T extends string> {
  *
  * Controlled, so the owner can open the tab an error is on. A value with no
  * tab (one that was taken away) shows the first.
+ *
+ * The WAI-ARIA tabs pattern: the selected tab controls the one panel
+ * (`aria-controls`), and the panel is named by that tab (`aria-labelledby`).
  */
 export function PanelTabs<T extends string>({
   label,
@@ -143,8 +165,14 @@ export function PanelTabs<T extends string>({
         onValueChange={onValueChange}
         options={tabs.map(({ value: v, label: l, inactive }) => ({ value: v, label: l, inactive }))}
         className="px-sm pt-xs"
+        idPrefix={id}
       />
-      <div role="tabpanel" id={id} aria-label={label} className="flex flex-col gap-md p-md">
+      <div
+        role="tabpanel"
+        id={tabPanelId(id)}
+        aria-labelledby={tabId(id, current.value)}
+        className="flex flex-col gap-md p-md"
+      >
         {current.content}
       </div>
     </>

@@ -24,7 +24,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from igab.ai import actions as rules
 from igab.db.models import AIAction, AIConversation
 from igab.domain.exceptions import InvariantViolation
-from igab.guide.wishlist_service import SaidWish, WishlistService
+from igab.guide.wishlist import SaidWish
+from igab.guide.wishlist_service import WishlistService
 from igab.services.budget_service import BudgetService
 from igab.services.budget_service_factory import budget_service_for
 from igab.services.settings_service import SettingsService

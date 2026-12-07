@@ -127,7 +127,7 @@ function RestoreModal({ file, onConfirm, onCancel, isPending, error }: RestoreMo
       }
     >
       <div className="dialog-form bkp-modal__body">
-        <p className="bkp-modal__warn">
+        <p>
           <AlertTriangle size={16} className="bkp-modal__warn-icon" aria-hidden="true" />
           This replaces <strong>all current data</strong> with the contents of{' '}
           <code>{file.name}</code> from {formatDateTime(file.modified_at)}. Anything entered since

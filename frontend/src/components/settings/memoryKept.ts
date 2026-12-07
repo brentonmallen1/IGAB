@@ -1,5 +1,7 @@
+import { aiActivityTabPath } from '../../pages/AIActivityPage/aiActivityTabs'
+
 /** Where what the assistant keeps is listed, read and forgotten. */
-export const MEMORY_PAGE = '/ai-activity?tab=memory'
+export const MEMORY_PAGE = aiActivityTabPath('memory')
 
 /** "3 things kept", or "Nothing kept yet"; null until the list is in. */
 export function keptLine(count: number | undefined): string | null {

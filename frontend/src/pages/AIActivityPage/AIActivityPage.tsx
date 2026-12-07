@@ -4,7 +4,7 @@ import { Sparkles } from 'lucide-react'
 import { useAppStore } from '../../stores/appStore'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { Tabs } from '../../components/ui'
-import { AI_ACTIVITY_TABS, resolveTab, type AIActivityTab } from './aiActivityTabs'
+import { AI_ACTIVITY_TABS, resolveTab, TAB_PARAM, type AIActivityTab } from './aiActivityTabs'
 import { ScansTab } from './tabs/ScansTab'
 import { ChatsTab } from './tabs/ChatsTab'
 import { MemoryTab } from './tabs/MemoryTab'
@@ -25,7 +25,7 @@ export function AIActivityPage() {
   const [tab, setTab] = useState<AIActivityTab>('scans')
   // A link can name a tab (`/ai-activity?tab=chats`, from the chat list). It
   // holds until a tab is picked here, which drops it from the address.
-  const linked = searchParams.get('tab')
+  const linked = searchParams.get(TAB_PARAM)
   const active = resolveTab(linked ?? tab)
   function pick(id: AIActivityTab) {
     setTab(id)

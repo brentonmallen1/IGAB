@@ -347,7 +347,7 @@ export function BudgetSelectorPage() {
 
       <div className="budget-selector__body">
         {/* Existing budgets — the focal point */}
-        <div className="budget-selector__main">
+        <div>
           <div className="section-label budget-selector__section-title">
             Your Budgets
             {budgets.length > 1 && <span className="budget-selector__count">{budgets.length}</span>}
@@ -362,11 +362,7 @@ export function BudgetSelectorPage() {
             <div className="budget-list">
               {budgets.map((b) =>
                 renamingId === b.id ? (
-                  <form
-                    key={b.id}
-                    className="budget-card surface budget-card--renaming"
-                    onSubmit={saveRename}
-                  >
+                  <form key={b.id} className="budget-card surface" onSubmit={saveRename}>
                     <input
                       className="budget-card__rename-input"
                       data-raw-control="in-place"
