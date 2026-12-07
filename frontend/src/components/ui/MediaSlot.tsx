@@ -16,6 +16,13 @@ export interface MediaSlotProps {
   /** Required with `src`; the placeholder is decoration and says nothing. */
   alt?: string
   /**
+   * Without a picture, a stable id (the item's) that picks the placeholder's
+   * colour from the theme's chart palette, so each thing keeps one tint and a
+   * wall of cards without photos is not a wall of grey. Without it, the
+   * plain sunken well.
+   */
+  tintSeed?: string
+  /**
    * A label pinned in the top corner of the picture (a card's "Priority"):
    * a `<Badge solid>`, whose filled ground reads on any photo. A wash
    * badge laid over a picture took its colour from the photo and all but
@@ -44,21 +51,43 @@ const ICON = {
   picture: 'size-xl',
 } as const
 
+/** The placeholder tints: each a chart colour washed into the sunken
+ *  surface, its icon the same colour, stronger. Literal classes, so Tailwind
+ *  sees every one; `--chart-1…8` are each theme's own. */
+const TINTS = [
+  'bg-[color-mix(in_oklab,var(--chart-1)_22%,var(--surface-sunken))] text-[color-mix(in_oklab,var(--chart-1)_70%,var(--text-muted))]',
+  'bg-[color-mix(in_oklab,var(--chart-2)_22%,var(--surface-sunken))] text-[color-mix(in_oklab,var(--chart-2)_70%,var(--text-muted))]',
+  'bg-[color-mix(in_oklab,var(--chart-3)_22%,var(--surface-sunken))] text-[color-mix(in_oklab,var(--chart-3)_70%,var(--text-muted))]',
+  'bg-[color-mix(in_oklab,var(--chart-4)_22%,var(--surface-sunken))] text-[color-mix(in_oklab,var(--chart-4)_70%,var(--text-muted))]',
+  'bg-[color-mix(in_oklab,var(--chart-5)_22%,var(--surface-sunken))] text-[color-mix(in_oklab,var(--chart-5)_70%,var(--text-muted))]',
+  'bg-[color-mix(in_oklab,var(--chart-6)_22%,var(--surface-sunken))] text-[color-mix(in_oklab,var(--chart-6)_70%,var(--text-muted))]',
+  'bg-[color-mix(in_oklab,var(--chart-7)_22%,var(--surface-sunken))] text-[color-mix(in_oklab,var(--chart-7)_70%,var(--text-muted))]',
+  'bg-[color-mix(in_oklab,var(--chart-8)_22%,var(--surface-sunken))] text-[color-mix(in_oklab,var(--chart-8)_70%,var(--text-muted))]',
+] as const
+
+/** Which tint a seed gets: a string hash, so one id always lands on one. */
+function tintIndex(seed: string): number {
+  let h = 0
+  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) | 0
+  return Math.abs(h) % TINTS.length
+}
+
 /**
  * Where a thing's picture goes: a wishlist item's photo on its card, in a
- * table row, in a phone list. Without a picture it is a sunken well with a
- * picture icon, the same in every theme, so a list with and without photos
- * keeps one rhythm and nothing pretends to be an image.
- *
- * The old wishlist tinted each placeholder with a hue of its own, which was
- * decoration: colour here marks state, and a missing photo is not one.
+ * table row, in a phone list. Without a picture it is a well with a picture
+ * icon, so a list with and without photos keeps one rhythm and nothing
+ * pretends to be an image — tinted per thing when given a `tintSeed`, which
+ * the household chose over a page of identical grey wells.
  */
-export function MediaSlot({ size, src, alt, badge, className }: MediaSlotProps) {
+export function MediaSlot({ size, src, alt, badge, tintSeed, className }: MediaSlotProps) {
+  const ground = !src && tintSeed ? TINTS[tintIndex(tintSeed)] : 'bg-sunken text-fg-muted'
   return (
     <div
       data-slot="media"
+      data-tint={!src && tintSeed ? tintIndex(tintSeed) : undefined}
       className={cn(
-        'relative flex shrink-0 items-center justify-center overflow-hidden bg-sunken text-fg-muted',
+        'relative flex shrink-0 items-center justify-center overflow-hidden',
+        ground,
         SIZE[size],
         className
       )}

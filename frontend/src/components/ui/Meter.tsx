@@ -14,8 +14,9 @@ export interface MeterProps {
 
 /**
  * A thin bar saying how far along something is: a wishlist item's cool-off.
- * Grey, because how far a wait has run is a fact, not a state — the accent
- * and the status colours are for what needs attention (design rule 4).
+ * The fill is the theme's accent and the track a hairline-strong groove, so
+ * the bar reads on a raised card and in a sunken well alike. It was grey on
+ * grey, and in the item's dialog it all but vanished into the page.
  *
  * A native `<progress>`, so a screen reader hears its name and value with no
  * ARIA written by hand. Its track and fill are drawn through the browser's
@@ -32,11 +33,11 @@ export function Meter({ value, label, valueText, className }: MeterProps) {
       aria-label={label}
       aria-valuetext={valueText}
       className={cn(
-        // 4px tall: the spacing token, so it sits on the scale.
-        'block h-xs w-full appearance-none overflow-hidden rounded-full border-0 bg-sunken',
-        '[&::-webkit-progress-bar]:bg-sunken',
-        '[&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-fg-muted',
-        '[&::-moz-progress-bar]:rounded-full [&::-moz-progress-bar]:bg-fg-muted',
+        // 6px: between the scale's 4 and 8 — 4 was too slight to find.
+        'block h-[6px] w-full appearance-none overflow-hidden rounded-full border-0 bg-edge-strong',
+        '[&::-webkit-progress-bar]:bg-edge-strong',
+        '[&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-accent',
+        '[&::-moz-progress-bar]:rounded-full [&::-moz-progress-bar]:bg-accent',
         className
       )}
     />

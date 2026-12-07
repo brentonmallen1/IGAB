@@ -41,6 +41,7 @@ export { Input, LockedValue, Select, Textarea, type InputProps, type SelectProps
 export { fieldAria, inputLook } from './inputLook'
 export { MediaSlot, type MediaSlotProps } from './MediaSlot'
 export { Meter, type MeterProps } from './Meter'
+export { QuantityInput, type QuantityInputProps } from './QuantityInput'
 export { PAGE_HEADER_SLOT_ID, PageHeader, type PageHeaderProps } from './PageHeader'
 export { SearchInput, type SearchInputProps } from './SearchInput'
 export {

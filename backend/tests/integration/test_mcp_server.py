@@ -458,13 +458,13 @@ class TestAddingToTheWishlist:
             assert {"name", "price", "vendor", "tags", "cooling_days", "today"} <= set(props)
             assert "budget" not in props
 
-    async def test_it_adds_one_owned_by_the_key_s_person_cooling_from_their_today(self, db_session):
+    async def test_it_adds_one_for_the_household_cooling_from_their_today(self, db_session):
         from datetime import date
 
         from igab.guide.wishlist_service import WishlistService
 
         async with mcp_client(db_session) as mcp:
-            user, budget = await self._household(db_session)
+            _, budget = await self._household(db_session)
             await WishlistService(db_session).create_tag(budget.id, "Outdoors")
             await _allow_wishes(db_session)
             headers = await _session(mcp, await _key(db_session, [budget]))
@@ -493,7 +493,7 @@ class TestAddingToTheWishlist:
                 "Camping stove",
                 Decimal("90.00"),
                 "Trailhead",
-                user.id,
+                None,
             )
             assert (item.added_on, item.cooling_until) == (date(2026, 9, 15), date(2026, 9, 29))
             assert item.wait_reason == "See if the tent comes first."

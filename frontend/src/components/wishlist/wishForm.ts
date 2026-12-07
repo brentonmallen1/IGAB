@@ -23,6 +23,8 @@ export interface WishDraft {
   vendor: string
   /** As typed: an amount box is the whole equation (`parseAmountExpressionInput`). */
   price: string
+  /** How many are wanted; `price` is of one. */
+  quantity: number
   waitReason: string
   notes: string
   /** A member's user id; null is the household's. */
@@ -39,15 +41,18 @@ export interface WishDraft {
   pictureUrl: string | null
 }
 
-export function newDraft(owner: string | null, coolingDays: number): WishDraft {
+/** A new item's form: the household's (`owner` null) until someone makes it
+ *  one person's own. */
+export function newDraft(coolingDays: number): WishDraft {
   return {
     url: '',
     name: '',
     vendor: '',
     price: '',
+    quantity: 1,
     waitReason: '',
     notes: '',
-    owner,
+    owner: null,
     tagIds: [],
     categoryId: null,
     coolingDays,
@@ -76,6 +81,7 @@ export function draftOf(wish: Wish): WishDraft {
     name: wish.name,
     vendor: wish.vendor ?? '',
     price: toAmountInput(wish.price),
+    quantity: wish.quantity,
     waitReason: wish.wait_reason ?? '',
     notes: wish.notes ?? '',
     owner: wish.owner_user_id,
@@ -188,6 +194,7 @@ export function draftBody(
     vendor: draft.vendor.trim() || null,
     url: url || null,
     price: parseAmountExpressionInput(draft.price),
+    quantity: draft.quantity,
     notes: draft.notes.trim() ? draft.notes : null,
     wait_reason: draft.waitReason.trim() || null,
     owner_user_id: draft.owner,

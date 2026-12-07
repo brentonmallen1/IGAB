@@ -33,6 +33,75 @@ function items(n: number): string {
   return `${n} ${n === 1 ? 'item' : 'items'}`
 }
 
+/** Beside a total of several: "2 × $59.50". Null for one, where the total
+ *  is the price. The total itself is served (`total_now`), never this sum. */
+export function eachLine(wish: Pick<Wish, 'quantity' | 'price_now'>, money: Money): string | null {
+  return wish.quantity > 1 ? `${wish.quantity} × ${money(wish.price_now)}` : null
+}
+
+/** On an item some were bought from: "2 bought already", summed over the
+ *  purchases split off it (`bought_from_id`). Nothing when none were. */
+export function alreadyBoughtLine(
+  wishId: string,
+  items: Pick<Wish, 'bought_from_id' | 'status' | 'quantity'>[]
+): string | null {
+  const n = items
+    .filter((w) => w.bought_from_id === wishId && w.status === 'bought')
+    .reduce((sum, w) => sum + w.quantity, 0)
+  return n > 0 ? `${n} bought already` : null
+}
+
+/** A purchase's count beside its price: "2 bought", or nothing for one. */
+export function boughtCountLine(wish: Pick<Wish, 'quantity'>): string | null {
+  return wish.quantity > 1 ? `${wish.quantity} bought` : null
+}
+
+/** What a price history did, first reading to latest: "Down from $69.50",
+ *  "Up from $49.00", "No change in 6 checks". `since` is the first day,
+ *  already worded. */
+export function priceHistorySummary(
+  points: { price: number }[],
+  money: Money,
+  since: string
+): string {
+  const first = points[0].price
+  const last = points.at(-1)!.price
+  if (last < first) return `Down from ${money(first)} since ${since}`
+  if (last > first) return `Up from ${money(first)} since ${since}`
+  return `No change in ${points.length} checks`
+}
+
+/** Under the price mark: who is told, and that the envelope must cover all
+ *  of them. "A dot shows for Jane when the price of one hits the mark and
+ *  Hobbies covers all 2." `owner` undefined says nobody (the add form, before
+ *  the item is anyone's); null is everyone's, the household's. */
+export function markHelp(
+  owner: string | null | undefined,
+  envelope: string | null,
+  quantity: number
+): string {
+  const who = owner === undefined ? '' : owner === null ? ' for everyone' : ` for ${owner}`
+  const covers = quantity > 1 ? `covers all ${quantity}` : 'covers it'
+  const where = envelope ?? 'the envelope'
+  return `A dot shows${who} when the price of one hits the mark and ${where} ${covers}`
+}
+
+/** A purchase's register link: "Trailhead Outfitters, −$28.00 on Dec 6". */
+export function registerLinkText(
+  txn: { payee: string | null; amount: number; on: string },
+  money: Money,
+  dayMonth: DayMonth
+): string {
+  return `${txn.payee ?? 'No payee'}, ${money(txn.amount)} on ${dayMonth(txn.on)} in the register`
+}
+
+/** Under a partial purchase's outcome: "1 stays wanted, its cool-off and
+ *  priority as they are." */
+export function partialPurchaseText(bought: number, of: number): string {
+  const left = of - bought
+  return `${left} ${left === 1 ? 'stays' : 'stay'} wanted, its cool-off and priority as they are.`
+}
+
 /** Under a card: "Cooling off · 12 days left", "5 days past its cool-off". */
 export function coolingText(cooling: WishCooling): string {
   if (cooling.until === null) return 'No cool-off'
@@ -93,16 +162,55 @@ export function letGoAfterText(ending: WishEnding | null): string | null {
 
 type Waiting = WishlistFigures['waiting']
 
-/** The page's summary: "8 things you want · 5 still cooling off · $2,306
- *  altogether". From the served `waiting` — the figure the report's "Still
- *  waiting" reads too — at the price now. */
-export function summaryLine(waiting: Waiting, money: Money): string {
-  if (waiting.count === 0) return 'Nothing on the list right now'
+/** Which of the header's figures, so the page can give each its icon. */
+export type HeaderFactKey = 'cooling' | 'wanted' | 'bought' | 'not_spent'
+
+export interface HeaderFact {
+  key: HeaderFactKey
+  label: string
+  /** One figure, read large. */
+  value: string
+  /** What the figure is out of, or made of, in a short line under it. */
+  note: string
+}
+
+/**
+ * The page header's figures, a strip of columns: Cooling off "5" (of 8
+ * wanted), Wanted altogether "$2,306" (at today's prices), Bought this year
+ * "8" (7 after the cool-off), Not spent this year "$812" (4 things let go).
+ * From the served figures alone — `waiting` is what the report's "Still
+ * waiting" reads too, at the price now. Each value is one figure, so the eye
+ * lands on four numbers; what qualifies it goes in the note.
+ */
+export function headerFacts(f: WishlistFigures, money: Money): HeaderFact[] {
+  const w = f.waiting
+  const when = f.range === 'year' ? ' this year' : ''
   return [
-    `${things(waiting.count)} you want`,
-    `${waiting.cooling} still cooling off`,
-    `${money(waiting.total)} altogether`,
-  ].join(' · ')
+    {
+      key: 'cooling',
+      label: 'Cooling off',
+      value: String(w.cooling),
+      note: w.count === 0 ? 'nothing wanted' : `of ${w.count} wanted`,
+    },
+    {
+      key: 'wanted',
+      label: 'Wanted altogether',
+      value: money(w.total),
+      note: 'at today’s prices',
+    },
+    {
+      key: 'bought',
+      label: `Bought${when}`,
+      value: String(f.bought_count),
+      note: f.bought_count === 0 ? 'nothing yet' : `${f.bought_after_cooling} after the cool-off`,
+    },
+    {
+      key: 'not_spent',
+      label: `Not spent${when}`,
+      value: money(f.not_spent_total),
+      note: f.let_go_count === 0 ? 'nothing let go yet' : `${things(f.let_go_count)} let go`,
+    },
+  ]
 }
 
 /** The phone header's short form: "8 wanted · 5 cooling off". */
@@ -196,7 +304,7 @@ export function similarLine(wish: Wish, money: Money): string {
       : cooling.days_left > 0
         ? `cooling off, ${days(cooling.days_left)} left`
         : coolingText(cooling).toLowerCase()
-  return [wish.name, wish.vendor, money(wish.price_now), wait].filter(Boolean).join(' · ')
+  return [wish.name, wish.vendor, money(wish.total_now), wait].filter(Boolean).join(' · ')
 }
 
 type DayMonth = (iso: string) => string
@@ -335,13 +443,13 @@ export function boughtSubtitle(
 /** Under a let-go dialog's title: "Trailhead Outfitters · $119 · on the list
  *  35 days". `onList` is served (`ending.days` of the preview). */
 export function letGoSubtitle(
-  wish: Pick<Wish, 'vendor' | 'price_now'>,
+  wish: Pick<Wish, 'vendor' | 'total_now'>,
   onList: number | null,
   money: Money
 ): string {
   const since =
     onList === null ? null : onList === 0 ? 'added today' : `on the list ${days(onList)}`
-  return [wish.vendor, money(wish.price_now), since].filter(Boolean).join(' · ')
+  return [wish.vendor, money(wish.total_now), since].filter(Boolean).join(' · ')
 }
 
 /** A link as the item's header shows it: "trailhead.example/poles-carbon",

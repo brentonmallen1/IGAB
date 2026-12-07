@@ -145,6 +145,15 @@ export interface PanelTabsProps<T extends string> {
  * Controlled, so the owner can open the tab an error is on. A value with no
  * tab (one that was taken away) shows the first.
  *
+ * Every tab's content is drawn, stacked in one grid cell, and only the
+ * selected one is visible; the others are `inert`, so they take no focus and
+ * a screen reader skips them. The panel is therefore always as tall as its
+ * tallest tab and switching never resizes it. Drawing only the selected one
+ * made a centred dialog jump at both edges on every switch.
+ *
+ * With one tab there is nothing to choose between, so there is no strip: the
+ * content alone, padded as a panel would be.
+ *
  * The WAI-ARIA tabs pattern: the selected tab controls the one panel
  * (`aria-controls`), and the panel is named by that tab (`aria-labelledby`).
  */
@@ -156,6 +165,7 @@ export function PanelTabs<T extends string>({
 }: PanelTabsProps<T>) {
   const id = useId()
   const current = tabs.find((t) => t.value === value) ?? tabs[0]
+  if (tabs.length === 1) return <div className="flex flex-col gap-md p-md">{current.content}</div>
   return (
     <>
       <Tabs
@@ -167,13 +177,26 @@ export function PanelTabs<T extends string>({
         className="px-sm pt-xs"
         idPrefix={id}
       />
-      <div
-        role="tabpanel"
-        id={tabPanelId(id)}
-        aria-labelledby={tabId(id, current.value)}
-        className="flex flex-col gap-md p-md"
-      >
-        {current.content}
+      <div className="grid">
+        {tabs.map((t) => {
+          const shown = t.value === current.value
+          return (
+            <div
+              key={t.value}
+              role={shown ? 'tabpanel' : undefined}
+              id={shown ? tabPanelId(id) : undefined}
+              aria-labelledby={shown ? tabId(id, t.value) : undefined}
+              aria-hidden={shown ? undefined : true}
+              inert={!shown}
+              className={cn(
+                'col-start-1 row-start-1 flex min-w-0 flex-col gap-md p-md',
+                !shown && 'invisible'
+              )}
+            >
+              {t.content}
+            </div>
+          )
+        })}
       </div>
     </>
   )

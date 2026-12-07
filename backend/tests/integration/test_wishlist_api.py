@@ -490,7 +490,9 @@ class TestPriority:
         sam = await create_user(db_session)
         await add_budget_member(db_session, budget, sam)
         await db_session.flush()
-        mine = await _add(api_client, budget, name="Tent")
+        mine = await _add(
+            api_client, budget, name="Tent", owner_user_id=str(api_client.test_user.id)
+        )
         sams = await _add(api_client, budget, name="Headphones", owner_user_id=str(sam.id))
         ours = await _add(api_client, budget, name="Pan", owner_user_id=None)
         for item in (mine, sams, ours):
@@ -751,9 +753,8 @@ class TestTheReport:
             "cooling": 1,
             "past_cooling": 0,
         }
-        assert body["by_whose"] == [
-            {"owner_user_id": str(api_client.test_user.id), "total": 1000, "count": 2}
-        ]
+        # Added with no owner named, both are the household's.
+        assert body["by_whose"] == [{"owner_user_id": None, "total": 1000, "count": 2}]
         outcomes = {o["key"]: o["count"] for o in body["outcomes"]}
         assert outcomes["let_go_after_cooling"] == 1
         assert outcomes["let_go_during_cooling"] == 1

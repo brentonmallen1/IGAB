@@ -8,6 +8,7 @@ import { Check, Plus, Tag } from 'lucide-react'
 import { Button, Input } from '../../ui'
 import { TagChip, type TagColorSlot } from '../TagChip'
 import './TagPicker.css'
+import { FOCUS_COMPANION } from '../../../hooks/useFocusTrap'
 
 export interface TagOption {
   id: string
@@ -149,6 +150,7 @@ export function TagPicker({
       ? createPortal(
           <div
             ref={listRef}
+            {...FOCUS_COMPANION}
             className="tag-picker__dropdown"
             style={{
               position: 'fixed',

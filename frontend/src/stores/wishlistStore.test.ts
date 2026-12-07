@@ -16,12 +16,19 @@ describe('what the wishlist keeps per device', () => {
       persistedWishlistView({
         segment: 'bought',
         view: 'table',
+        cardSize: 'small',
         groupBy: 'none',
         phoneView: 'newest',
         whose: 'u-jane',
         priorityOnly: true,
       } as Parameters<typeof persistedWishlistView>[0])
-    ).toEqual({ segment: 'bought', view: 'table', groupBy: 'none', phoneView: 'newest' })
+    ).toEqual({
+      segment: 'bought',
+      view: 'table',
+      cardSize: 'small',
+      groupBy: 'none',
+      phoneView: 'newest',
+    })
   })
 
   it('a choice made now is not written', () => {

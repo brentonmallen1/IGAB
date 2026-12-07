@@ -39,6 +39,8 @@ MAX_COOLING_DAYS = 365
 WISH_NAME_MAX = 200
 #: How long a vendor's name may be.
 WISH_VENDOR_MAX = 120
+#: How many of one thing an item may want — a bound, not a policy.
+WISH_QUANTITY_MAX = 999
 #: How long a wishlist tag's name may be.
 WISH_TAG_MAX = 60
 #: How long a "why I'm waiting" may be. Served like `MAX_COOLING_DAYS`, so
@@ -222,12 +224,21 @@ def price_now(
     return quantize_cents(price)
 
 
+def line_total(each: Decimal, quantity: int) -> Decimal:
+    """What `quantity` of something at `each` come to — the one place an
+    item's price is multiplied out. A card's total, the envelope check, the
+    figures, the report and the chat all read it from here."""
+    return quantize_cents(each * max(1, quantity))
+
+
 # ── priorities sharing an envelope ───────────────────────────────────────────
 
 
 @dataclass(frozen=True)
 class ShareInput:
-    """One item, as `priority_share` reads it. `price` is its price now."""
+    """One item, as `priority_share` reads it. `price` is what they all cost
+    now (`line_total` of the price now): buying it first takes all of them
+    out of the envelope."""
 
     id: UUID
     name: str
@@ -371,6 +382,7 @@ def mark_reached(
     mark_from: Decimal | None,
     price: Decimal | None,
     available: Decimal | None,
+    quantity: int = 1,
 ) -> bool:
     """Has an item's price mark been reached?
 
@@ -378,8 +390,9 @@ def mark_reached(
     `mark_from` (the price when the mark was set), or at or under `value` —
     AND the envelope it would come out of holds at least that price. A mark
     needs an envelope: without one the price is still read and shown, but
-    nothing is ever called out. `price` is the latest price seen; with none
-    there is nothing to have reached.
+    nothing is ever called out. `price` is the latest price seen of one;
+    with none there is nothing to have reached. The mark is on the price of
+    one, and the envelope must hold all `quantity` of them.
     """
     if price is None or available is None or value is None:
         return False
@@ -391,7 +404,7 @@ def mark_reached(
         meets = price <= mark_from * (HUNDRED - value) / HUNDRED
     else:
         return False
-    return meets and available >= price
+    return meets and available >= line_total(price, quantity)
 
 
 @dataclass(frozen=True)
@@ -415,6 +428,7 @@ def mark_state(
     mark_from: Decimal | None,
     readings: Iterable[tuple[datetime, Decimal | None]],
     available: Decimal | None,
+    quantity: int = 1,
 ) -> MarkState:
     """Is an item's mark reached, and by which reading?
 
@@ -434,7 +448,12 @@ def mark_state(
         if price is None:
             continue
         if not mark_reached(
-            kind=kind, value=value, mark_from=mark_from, price=price, available=available
+            kind=kind,
+            value=value,
+            mark_from=mark_from,
+            price=price,
+            available=available,
+            quantity=quantity,
         ):
             break
         since = seen_at
@@ -665,9 +684,10 @@ def tags_named(asked: Iterable[Any], tags: Iterable[tuple[UUID, str]]) -> NamedT
 
 @dataclass(frozen=True)
 class FigureInput:
-    """One item, as the figures and the report read it. `price` is its price
-    now (`price_now`): what it costs while wanted, and what it would have
-    cost once let go — the price last seen before the watch stopped."""
+    """One item, as the figures and the report read it. `price` is what they
+    all cost now (`line_total` of `price_now`): what it costs while wanted,
+    and what it would have cost once let go — the price last seen before
+    the watch stopped. A bought row's is what that purchase took."""
 
     id: UUID
     name: str
@@ -1108,3 +1128,77 @@ def report_series(items: Sequence[FigureInput], window: Range, today: date) -> S
         by_whose=by_whose,
         outcomes=[(o, tally.get(o, 0)) for o in OUTCOMES],
     )
+
+
+# ── linking a purchase to the register ───────────────────────────────────────
+
+#: How far either side of the purchase date a transaction is suggested from.
+CANDIDATE_WINDOW_DAYS = 7
+#: How many suggestions the dialog lists.
+CANDIDATE_LIMIT = 5
+
+
+@dataclass(frozen=True)
+class CandidateInput:
+    """A register outflow, as `rank_purchase_candidates` reads it. `amount`
+    is the spending as a positive figure."""
+
+    id: UUID
+    on: date
+    amount: Decimal
+    payee: str | None
+
+
+def rank_purchase_candidates(
+    rows: Iterable[CandidateInput],
+    *,
+    on: date,
+    expected: Decimal,
+    vendor: str | None,
+    limit: int = CANDIDATE_LIMIT,
+) -> list[UUID]:
+    """The register spending most likely to be this purchase, best first.
+
+    Only rows within `CANDIDATE_WINDOW_DAYS` of `on`. Each is scored half on
+    how close its amount is to `expected` (the price × how many) and half on
+    how much its payee reads like the item's `vendor` (`name_similarity`; a
+    missing name on either side counts as an even chance, so a purchase with
+    no vendor is ranked on the amount alone). Ties go to the nearer date.
+    Suggestions only: the person picks, and nothing is linked unasked.
+    """
+    window = timedelta(days=CANDIDATE_WINDOW_DAYS)
+    near = [r for r in rows if abs(r.on - on) <= window]
+
+    def score(row: CandidateInput) -> tuple[float, int, str]:
+        base = max(expected, Decimal("1"))
+        miss = float(min(abs(row.amount - expected) / base, Decimal("1")))
+        named = name_similarity(row.payee, vendor, unknown=0.5)
+        return (-(0.5 * (1 - miss) + 0.5 * named), abs((row.on - on).days), str(row.id))
+
+    return [r.id for r in sorted(near, key=score)[:limit]]
+
+
+def check_wanted_quantity(quantity: int | None) -> int:
+    """How many an item wants: one when not said, else between one and
+    `WISH_QUANTITY_MAX`. The schema's `Field(ge=1, le=...)` reads the same
+    constant; this is the service's word for MCP and chat."""
+    if quantity is None:
+        return 1
+    if quantity < 1:
+        raise ValueError("At least one must be wanted")
+    if quantity > WISH_QUANTITY_MAX:
+        raise ValueError(f"At most {WISH_QUANTITY_MAX} can be wanted")
+    return quantity
+
+
+def check_bought_quantity(quantity: int | None, wanted: int) -> int:
+    """How many a purchase takes: all still wanted when not said, else
+    between one and that many. Refuses (ValueError) rather than clamping —
+    buying 3 of 2 is a mistake to show, not to quietly correct."""
+    if quantity is None:
+        return wanted
+    if quantity < 1:
+        raise ValueError("A purchase takes at least one")
+    if quantity > wanted:
+        raise ValueError(f"Only {wanted} {'is' if wanted == 1 else 'are'} still wanted")
+    return quantity

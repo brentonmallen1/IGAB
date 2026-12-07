@@ -7,10 +7,15 @@ import type { GroupBy, PhoneView, WishSegment } from '../components/wishlist/wis
 /** Cards to look at, or a table to compare across. */
 export type WishlistView = 'cards' | 'table'
 
+/** How big the cards are: fewer and larger to look at, or more and smaller
+ *  to see the whole list at once. */
+export type CardSize = 'big' | 'medium' | 'small'
+
 interface WishlistState {
   /** Wanted, or one of the two ways an item ends (the History lists). */
   segment: WishSegment
   view: WishlistView
+  cardSize: CardSize
   groupBy: GroupBy
   /** A member's user id, the household, or everyone. */
   whose: OwnerFilter
@@ -19,6 +24,7 @@ interface WishlistState {
   phoneView: PhoneView
   setSegment: (segment: WishSegment) => void
   setView: (view: WishlistView) => void
+  setCardSize: (size: CardSize) => void
   setGroupBy: (groupBy: GroupBy) => void
   setWhose: (whose: OwnerFilter) => void
   setPriorityOnly: (on: boolean) => void
@@ -28,7 +34,7 @@ interface WishlistState {
 /** What is kept of the wishlist's view: its layout, never a narrowing. A
  *  stored state from before version 1 passes through this too, so a
  *  remembered "whose" or "priorities only" is dropped, not restored. */
-const KEPT = ['segment', 'view', 'groupBy', 'phoneView'] as const
+const KEPT = ['segment', 'view', 'cardSize', 'groupBy', 'phoneView'] as const
 
 export function persistedWishlistView(
   s: Partial<WishlistState>
@@ -50,12 +56,14 @@ export const useWishlistStore = create<WishlistState>()(
     (set) => ({
       segment: 'wanted',
       view: 'cards',
+      cardSize: 'medium',
       groupBy: 'tag',
       whose: EVERYONE,
       priorityOnly: false,
       phoneView: 'tag',
       setSegment: (segment) => set({ segment }),
       setView: (view) => set({ view }),
+      setCardSize: (cardSize) => set({ cardSize }),
       setGroupBy: (groupBy) => set({ groupBy }),
       setWhose: (whose) => set({ whose }),
       setPriorityOnly: (priorityOnly) => set({ priorityOnly }),

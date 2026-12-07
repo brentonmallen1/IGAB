@@ -1,6 +1,20 @@
 import { useEffect, useRef } from 'react'
 import { createFocusTrap, type FocusTargetOrFalse } from 'focus-trap'
 
+/**
+ * Marks a popover portaled to the body (a picker's list, a menu) as part of
+ * whatever dialog is open. Without it the dialog's trap sees focus leave its
+ * panel and pulls it straight back: a tag picker inside a wishlist item could
+ * be opened but never typed into. Spread `{...FOCUS_COMPANION}` on the
+ * portaled root; the trap finds it, so no caller wires the two together.
+ */
+export const FOCUS_COMPANION = { 'data-focus-companion': '' } as const
+
+function trapContainers(el: HTMLElement): HTMLElement[] {
+  const companions = document.body.querySelectorAll<HTMLElement>(':scope > [data-focus-companion]')
+  return [el, ...companions]
+}
+
 export interface FocusTrapOptions {
   /**
    * What receives focus on activation. Pass `false` when the dialog's content
@@ -48,6 +62,10 @@ export function useFocusTrap<T extends HTMLElement>(
       ...(initialFocusRef.current !== undefined ? { initialFocus: initialFocusRef.current } : {}),
     })
     trap.activate()
+    // Popovers mount and unmount while the dialog is open, straight into the
+    // body; follow them there.
+    const companions = new MutationObserver(() => trap.updateContainerElements(trapContainers(el)))
+    companions.observe(document.body, { childList: true })
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && escapeRef.current) {
         e.stopPropagation()
@@ -57,6 +75,7 @@ export function useFocusTrap<T extends HTMLElement>(
     el.addEventListener('keydown', onKeyDown)
     return () => {
       el.removeEventListener('keydown', onKeyDown)
+      companions.disconnect()
       trap.deactivate()
     }
   }, [])

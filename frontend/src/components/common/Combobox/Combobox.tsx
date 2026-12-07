@@ -5,6 +5,7 @@ import { useAnchoredPosition } from '../../../hooks/useAnchoredPosition'
 import { DROPDOWN_MIN_WIDTH } from '../../../utils/anchoredPosition'
 import { fieldAria, inputLook, useField } from '../../ui'
 import './Combobox.css'
+import { FOCUS_COMPANION } from '../../../hooks/useFocusTrap'
 
 export interface ComboboxOption {
   id: string
@@ -283,6 +284,7 @@ export function Combobox({
       ? createPortal(
           <div
             ref={dropdownRef}
+            {...FOCUS_COMPANION}
             className="combobox__dropdown"
             style={{
               position: 'fixed',

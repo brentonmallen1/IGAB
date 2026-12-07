@@ -56,3 +56,28 @@ describe('creating a tag from the picker', () => {
     expect(screen.getByLabelText('Search or create a tag')).toHaveValue('Camping')
   })
 })
+
+// The picker's search box is portaled to the body, outside the dialog that
+// holds the picker. The dialog's focus trap pulled focus straight back, so in
+// a wishlist item nothing could be typed and no tag could be made.
+describe('inside a dialog', () => {
+  it('lets the search box keep focus', async () => {
+    const { Modal } = await import('../Modal/Modal')
+    render(
+      <Modal onClose={() => {}}>
+        <div role="dialog">
+          <TagPicker selectedTagIds={[]} tags={[]} onChange={() => {}} allowCreate />
+        </div>
+      </Modal>
+    )
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Add tag' }))
+    })
+    const search = screen.getByLabelText('Search or create a tag')
+    await act(async () => {
+      search.focus()
+      await new Promise((r) => setTimeout(r, 0))
+    })
+    expect(document.activeElement).toBe(search)
+  })
+})

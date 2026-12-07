@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { Field } from './Field'
 import { Input, LockedValue, Select, Textarea } from './Input'
+import { QuantityInput } from './QuantityInput'
 import { SearchInput } from './SearchInput'
 import { useState } from 'react'
 import { Button } from './Button'
@@ -105,4 +106,15 @@ export const Search_and_locked: Story = {
       </Field>
     </div>
   ),
+}
+
+export const Quantity: Story = {
+  render: function Render() {
+    const [n, setN] = useState(2)
+    return (
+      <Field label="How many" hint="Stops at one and at the most wanted.">
+        <QuantityInput value={n} onChange={setN} max={3} label="How many" />
+      </Field>
+    )
+  },
 }

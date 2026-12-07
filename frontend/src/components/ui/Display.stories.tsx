@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import { CircleSlash, Hourglass, ShoppingBag, Tag } from 'lucide-react'
 import { Surface } from '../common/Surface'
 import { Badge } from './Badge'
 import { Facts } from './Facts'
@@ -111,6 +112,37 @@ export const FactLists: Story = {
   ),
 }
 
+/** A page's headline figures: a strip of columns split by hairlines, each a
+ *  titled heading with its icon, one large figure, and a note under it. */
+export const FactStrip: Story = {
+  render: () => (
+    <Facts
+      layout="strip"
+      items={[
+        { icon: <Hourglass aria-hidden />, label: 'Cooling off', value: '5', note: 'of 8 wanted' },
+        {
+          icon: <Tag aria-hidden />,
+          label: 'Wanted altogether',
+          value: '$2,306',
+          note: 'at today’s prices',
+        },
+        {
+          icon: <ShoppingBag aria-hidden />,
+          label: 'Bought this year',
+          value: '8',
+          note: '7 after the cool-off',
+        },
+        {
+          icon: <CircleSlash aria-hidden />,
+          label: 'Not spent this year',
+          value: '$812',
+          note: '4 things let go',
+        },
+      ]}
+    />
+  ),
+}
+
 export const PictureSlots: Story = {
   render: () => (
     <div className="flex max-w-[720px] flex-col gap-md">
@@ -121,6 +153,12 @@ export const PictureSlots: Story = {
         <MediaSlot size="picture" />
         <MediaSlot size="row" />
         <MediaSlot size="thumb" />
+      </div>
+      {/* Tinted by each thing's id: every chart colour of the theme. */}
+      <div className="flex flex-wrap items-center gap-md">
+        {['tent', 'poles', 'desk', 'arm', 'keyboard', 'guitar', 'oven', 'knife'].map((seed) => (
+          <MediaSlot key={seed} size="picture" tintSeed={seed} />
+        ))}
       </div>
     </div>
   ),

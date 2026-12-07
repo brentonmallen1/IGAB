@@ -5,6 +5,7 @@ import { useAnchoredPosition } from '../../../hooks/useAnchoredPosition'
 import { useOutsideDismiss } from '../../../hooks/useOutsideDismiss'
 import { IconButton } from '../../ui'
 import './InfoPopover.css'
+import { FOCUS_COMPANION } from '../../../hooks/useFocusTrap'
 
 interface Props {
   title: string
@@ -100,6 +101,7 @@ export function InfoPopover({ title, label = 'More information', width, children
         createPortal(
           <div
             ref={panelRef}
+            {...FOCUS_COMPANION}
             className="info-pop__panel"
             style={{
               top: pos.top,

@@ -20,9 +20,9 @@ cannot honour — there is no Confirm button on the far side of MCP — so
 is the person's own assistant, acting on what they just said, with a key
 they made.
 
-**The owner is the key's person.** The item is theirs, and the change log
-says they added it — the same as the chat, where the person confirming is
-the one asking.
+**The item is the household's**, as every new item is unless someone makes
+it one person's own; the change log says the key's person added it — the
+same as the chat, where the person confirming is the one asking.
 """
 
 from datetime import date
@@ -149,7 +149,7 @@ async def add_wishlist_item(
         "added_on": item["added_on"].isoformat(),
         "cooling_until": item["cooling_until"].isoformat() if item["cooling_until"] else None,
         "note": (
-            "Added to their wishlist. Nothing in the budget changed. It can be "
+            "Added to the wishlist as the household's. Nothing in the budget changed. It can be "
             "undone in the app like any change."
         ),
     }

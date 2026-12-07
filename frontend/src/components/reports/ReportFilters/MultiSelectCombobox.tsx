@@ -9,6 +9,7 @@ import {
 } from '../../common/GroupedMultiSelect/GroupedMultiSelect'
 import { ChipRemove } from '../../ui'
 import './MultiSelectCombobox.css'
+import { FOCUS_COMPANION } from '../../../hooks/useFocusTrap'
 
 export type { MultiSelectOption }
 
@@ -79,6 +80,7 @@ export function MultiSelectCombobox({
       ? createPortal(
           <div
             ref={listRef}
+            {...FOCUS_COMPANION}
             className="msc__dropdown"
             style={{
               position: 'fixed',

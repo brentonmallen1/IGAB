@@ -90,14 +90,19 @@ def _wish(row: dict[str, Any], owners: dict[Any, str], tags: dict[Any, str]) -> 
     out: dict[str, Any] = {
         "name": row["name"],
         "owner": owners.get(row.get("owner_user_id"), HOUSEHOLD),
-        # The price now (`wishlist.price_now`): the latest price seen, else
-        # the one typed — what its card and the table show.
-        "price": money(row["price_now"]),
+        # What it costs now, all of them (`wishlist.line_total` of the price
+        # now): the latest price seen, else the one typed — what its card
+        # and the table show.
+        "price": money(row["total_now"]),
         "status": row["status"],
         "added_on": row["added_on"].isoformat() if row.get("added_on") else None,
         "envelope": envelope["name"] if envelope else None,
     }
-    if row.get("price") is not None and money(row["price"]) != out["price"]:
+    if row.get("quantity", 1) > 1:
+        out["quantity"] = row["quantity"]
+        out["price_each"] = money(row["price_now"])
+    if row.get("price") is not None and money(row["price"]) != money(row["price_now"]):
+        # Of one, as it was typed.
         out["price_when_added"] = money(row["price"])
     if row.get("vendor"):
         out["vendor"] = row["vendor"]
@@ -264,7 +269,7 @@ def _similar(
 
 
 def _share_input(row: dict[str, Any]) -> wish_rules.ShareInput:
-    """A served row as `priority_share` reads it, at its price now."""
+    """A served row as `priority_share` reads it, at what all of it costs now."""
     envelope = row.get("envelope")
     return wish_rules.ShareInput(
         id=row["id"],
@@ -272,7 +277,7 @@ def _share_input(row: dict[str, Any]) -> wish_rules.ShareInput:
         status=row["status"],
         is_priority=bool(row.get("is_priority")),
         category_id=envelope["category_id"] if envelope else None,
-        price=row["price_now"],
+        price=row["total_now"],
         owner_user_id=row.get("owner_user_id"),
         added_on=row["added_on"],
     )

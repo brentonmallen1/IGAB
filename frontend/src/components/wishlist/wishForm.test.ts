@@ -28,12 +28,13 @@ const LIMITS: WishlistLimits = {
   max_let_go_reason: 500,
   max_tag: 40,
   max_price_note: 120,
+  max_quantity: 999,
 }
 
 const JANE = 'u-jane'
 
 function filled(over: Partial<ReturnType<typeof newDraft>> = {}) {
-  return { ...newDraft(JANE, 30), name: 'Trekking poles', price: '119', ...over }
+  return { ...{ ...newDraft(30), owner: JANE }, name: 'Trekking poles', price: '119', ...over }
 }
 
 describe('when a cool-off ends (shared/cooling_cases.json, the server runs the same)', () => {
@@ -55,6 +56,7 @@ describe('what a new item sends', () => {
       vendor: 'Trailhead Outfitters',
       url: null,
       price: 119,
+      quantity: 1,
       notes: null,
       wait_reason: null,
       owner_user_id: JANE,

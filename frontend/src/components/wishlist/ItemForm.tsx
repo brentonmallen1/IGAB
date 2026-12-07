@@ -33,9 +33,10 @@ import {
   Input,
   MediaSlot,
   PanelTabs,
+  QuantityInput,
   SegmentedControl,
-  Textarea,
   type SegmentedOption,
+  Textarea,
 } from '../ui'
 import { EnvelopeBalance } from './EnvelopeBalance'
 import { EnvelopePicker } from './EnvelopePicker'
@@ -43,7 +44,7 @@ import { NotesEditor } from './NotesEditor'
 import { PriceWatchFields, ReadingOffNote } from './PriceWatchFields'
 import { WishPicture } from './WishPicture'
 import { WishTagsField } from './WishTagsField'
-import { similarLine } from './wishCopy'
+import { markHelp, similarLine } from './wishCopy'
 import {
   coolOffChoices,
   coolOffHelp,
@@ -64,8 +65,6 @@ interface Props {
   budgetId: string
   wishlist: Wishlist
   members: BudgetMember[]
-  /** The person adding: an item is theirs unless they say otherwise. */
-  meId: string | null
   /** The item being edited; null to add one. */
   editing: Wish | null
   onClose: () => void
@@ -103,16 +102,11 @@ function filledNote(fill: LinkFill): string {
  * Typing a name, vendor or link asks the server whether something like it
  * is already on the list.
  */
-export function ItemForm({ budgetId, wishlist, members, meId, editing, onClose, onOpen }: Props) {
+export function ItemForm({ budgetId, wishlist, members, editing, onClose, onOpen }: Props) {
   const { formatMoney, formatDayMonth } = useFormatters()
   const { settings, limits, tags, items } = wishlist
   const [draft, setDraft] = useState<WishDraft>(() =>
-    editing
-      ? draftOf(editing)
-      : newDraft(
-          meId && members.some((m) => m.user_id === meId) ? meId : null,
-          settings.cooling_days
-        )
+    editing ? draftOf(editing) : newDraft(settings.cooling_days)
   )
   const [errors, setErrors] = useState<DraftErrors>({})
   const [submitError, setSubmitError] = useState<string | null>(null)
@@ -537,7 +531,7 @@ export function ItemForm({ budgetId, wishlist, members, meId, editing, onClose, 
                     onMarkValue={(v) => set('markValue', v)}
                     markError={errors.markValue}
                     hasEnvelope={draft.categoryId !== null}
-                    help="A dot shows when the price hits the mark and the envelope covers it"
+                    help={markHelp(undefined, null, draft.quantity)}
                     readsLinks={wishlist.reads_links}
                   />
                 ),
@@ -605,19 +599,31 @@ export function ItemForm({ budgetId, wishlist, members, meId, editing, onClose, 
                   onChange={(e) => set('name', e.target.value)}
                 />
               </Field>
-              <div className="grid grid-cols-2 gap-sm">
-                <Field label="Vendor">
+              <div className="flex flex-wrap items-start gap-sm">
+                <Field label="Vendor" className="min-w-0 flex-1">
                   <Input
                     value={draft.vendor}
                     maxLength={limits.max_vendor}
                     onChange={(e) => set('vendor', e.target.value)}
                   />
                 </Field>
-                <Field label="Price" error={errors.price}>
+                <Field
+                  label={draft.quantity > 1 ? 'Price of one' : 'Price'}
+                  error={errors.price}
+                  className="min-w-0 flex-1"
+                >
                   <AmountInput
                     placeholder="0.00"
                     value={draft.price}
                     onValueChange={(v) => set('price', v)}
+                  />
+                </Field>
+                <Field label="How many">
+                  <QuantityInput
+                    value={draft.quantity}
+                    max={limits.max_quantity}
+                    label="How many"
+                    onChange={(n) => set('quantity', n)}
                   />
                 </Field>
               </div>

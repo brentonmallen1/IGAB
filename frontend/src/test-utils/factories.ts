@@ -177,8 +177,11 @@ export function makeTransaction(over: Partial<Transaction> = {}): Transaction {
  *  price and no ending. A bought or let-go one overrides `status`, its date
  *  and `ending` together, the way the server serves them. */
 export function makeWish(over: Partial<Wish> = {}): Wish {
-  // Nothing seen: the price now is the price typed, unless a test says.
+  // Nothing seen: the price now is the price typed, unless a test says. One
+  // wanted, unless a test says; the total as the server's `line_total` has it.
   const price = over.price ?? 119
+  const quantity = over.quantity ?? 1
+  const priceNow = over.price_now ?? price
   return {
     id: 'w1',
     name: 'Trekking poles',
@@ -188,7 +191,12 @@ export function makeWish(over: Partial<Wish> = {}): Wish {
     notes: null,
     wait_reason: null,
     price,
-    price_now: price,
+    price_now: priceNow,
+    quantity,
+    total_now: Math.round(priceNow * quantity * 100) / 100,
+    bought_from_id: null,
+    transaction_id: null,
+    transaction: null,
     status: 'wanted',
     is_priority: false,
     tag_ids: [],

@@ -97,6 +97,7 @@ function wishlist(items: Wish[] = [tent]): Wishlist {
       max_let_go_reason: 500,
       max_tag: 40,
       max_price_note: 120,
+      max_quantity: 999,
     },
   }
 }
@@ -110,7 +111,6 @@ function openForm(editing: Wish | null = null) {
       budgetId="b1"
       wishlist={wishlist()}
       members={MEMBERS}
-      meId="u-jane"
       editing={editing}
       onClose={onClose}
       onOpen={onOpen}
@@ -138,7 +138,7 @@ beforeEach(() => {
 })
 
 describe('adding an item', () => {
-  it('sends what was typed, as the person adding’s, cooling for the usual 30 days', async () => {
+  it('sends what was typed, as the household’s, cooling for the usual 30 days', async () => {
     openForm()
     type('Item', 'Trekking poles')
     type('Vendor', 'Trailhead Outfitters')
@@ -151,7 +151,7 @@ describe('adding an item', () => {
         name: 'Trekking poles',
         vendor: 'Trailhead Outfitters',
         price: 119,
-        owner_user_id: 'u-jane',
+        owner_user_id: null,
         cooling_days: 30,
         mark_kind: 'none',
       })
@@ -249,7 +249,6 @@ describe('a picture from a link', () => {
           budgetId="b1"
           wishlist={{ ...wishlist(), reads_links: false }}
           members={MEMBERS}
-          meId="u-jane"
           editing={null}
           onClose={onClose}
           onOpen={onOpen}

@@ -214,11 +214,18 @@ beforeEach(() => {
 })
 
 describe('WishlistPage', () => {
-  it('opens on the wanted list, grouped by tag, with the summary and counts', () => {
+  it('opens on the wanted list, grouped by tag, with the header figures and counts', () => {
     open()
-    expect(
-      screen.getByText('3 things you want · 3 still cooling off · $1048.00 altogether')
-    ).toBeInTheDocument()
+    // One figure per column, each under its title, from the served figures.
+    const figures = screen.getByText('Cooling off').closest('dl')!
+    expect(figures).toHaveTextContent('Cooling off3of 3 wanted')
+    expect(figures).toHaveTextContent('Wanted altogether$1048.00at today’s prices')
+    expect(figures).toHaveTextContent('Bought this year11 after the cool-off')
+    expect(figures).toHaveTextContent('Not spent this year$229.001 thing let go')
+    expect(screen.getByRole('link', { name: 'Report' })).toHaveAttribute(
+      'href',
+      '/reports?tab=wishlist'
+    )
     expect(screen.getByRole('radio', { name: 'Wanted 3' })).toBeChecked()
     expect(groupHeadings()).toEqual(['Home office', 'Outdoors'])
     const outdoors = screen.getByRole('region', { name: /Outdoors/ })
@@ -232,7 +239,7 @@ describe('WishlistPage', () => {
   it('shows the price now on the card, the table and the group total', () => {
     // Typed at $300, seen at $275: one price everywhere, the typed one
     // only as the trend's "was".
-    serve(wishlist([{ ...poles, price: 300, price_now: 275 }]))
+    serve(wishlist([{ ...poles, price: 300, price_now: 275, total_now: 275 }]))
     open()
     const outdoors = screen.getByRole('region', { name: /Outdoors/ })
     expect(within(outdoors).getByText('$275.00')).toBeInTheDocument()
@@ -243,6 +250,16 @@ describe('WishlistPage', () => {
     const table = screen.getByRole('table', { name: 'Wanted' })
     expect(within(table).getAllByText('$275.00').length).toBeGreaterThan(0)
     expect(within(table).queryByText('$300.00')).not.toBeInTheDocument()
+  })
+
+  it('shows what several cost all together, and what one costs beside it', () => {
+    // The total is served (`total_now`); the page never multiplies.
+    serve(wishlist([{ ...poles, price: 60, price_now: 59.5, quantity: 2, total_now: 119 }]))
+    open()
+    const outdoors = screen.getByRole('region', { name: /Outdoors/ })
+    expect(within(outdoors).getByText('$119.00')).toBeInTheDocument()
+    expect(within(outdoors).getByText('2 × $59.50')).toBeInTheDocument()
+    expect(within(outdoors).getByText('1 item · $119.00')).toBeInTheDocument()
   })
 
   it('switches to Bought and Let go, each with its own table', () => {
@@ -259,7 +276,9 @@ describe('WishlistPage', () => {
 
   it('groups by whose, and draws one table when asked', () => {
     open()
-    fireEvent.click(screen.getByRole('radio', { name: 'Whose' }))
+    fireEvent.change(screen.getByRole('combobox', { name: 'Group by' }), {
+      target: { value: 'whose' },
+    })
     expect(groupHeadings()).toEqual(['Jane Doe', 'Sam Rivera', 'Household'])
 
     fireEvent.click(screen.getByRole('radio', { name: 'Table' }))
@@ -270,9 +289,31 @@ describe('WishlistPage', () => {
     expect(within(table).getByText('Jane Doe', { selector: 'th' })).toBeInTheDocument()
   })
 
+  it('draws the cards at three sizes, the small ones without the why', () => {
+    open()
+    expect(screen.getByRole('radio', { name: 'Cards' })).toBeChecked()
+    expect(screen.getByText('Borrowing a pair for the first trip.')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Small cards' }))
+    expect(screen.getByRole('radio', { name: 'Small cards' })).toBeChecked()
+    expect(screen.getByText('Trekking poles')).toBeInTheDocument()
+    expect(screen.queryByText('Borrowing a pair for the first trip.')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Big cards' }))
+    expect(screen.getByText('Borrowing a pair for the first trip.')).toBeInTheDocument()
+
+    // The table keeps the size chosen for when the cards come back.
+    fireEvent.click(screen.getByRole('radio', { name: 'Table' }))
+    expect(screen.getByRole('table', { name: 'Wanted' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('radio', { name: 'Big cards' }))
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+  })
+
   it('priority only narrows to the priorities', () => {
     open()
-    fireEvent.click(screen.getByRole('button', { name: 'Priority only' }))
+    const flag = screen.getByRole('button', { name: 'Priorities only' })
+    fireEvent.click(flag)
+    expect(flag).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByText('Ultralight tent')).toBeInTheDocument()
     expect(screen.queryByText('Trekking poles')).not.toBeInTheDocument()
     expect(screen.queryByText('Standing desk frame')).not.toBeInTheDocument()

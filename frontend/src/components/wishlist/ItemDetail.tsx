@@ -1,6 +1,7 @@
-import { Check, Flag, Pencil, RefreshCw, Trash2 } from 'lucide-react'
+import { ArrowUpRight, Check, Flag, Pencil, RefreshCw, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
+import { Link } from 'react-router-dom'
 import type { BudgetMember } from '../../api/budgetMembers'
 import { apiErrorMessage } from '../../api/client'
 import {
@@ -20,13 +21,25 @@ import { useFormatters } from '../../hooks/useFormatters'
 import { confirmAsync } from '../../stores/confirmStore'
 import { parseAmountExpressionInput } from '../../utils/amountExpression'
 import { today } from '../../utils/dates'
+import { transactionHref } from '../../utils/transactionHref'
 import { useUndoToast } from '../../utils/toastUndo'
 import { AmountInput } from '../common/AmountInput/AmountInput'
 import { Dialog } from '../common/Dialog/Dialog'
 import { DialogColumns, DialogSection } from '../common/Dialog/DialogLayout'
 import { Markdown } from '../common/Markdown'
 import { Surface } from '../common/Surface'
-import { Button, type Fact, Facts, Field, IconButton, Input, Meter, PanelTabs, Select } from '../ui'
+import {
+  Button,
+  type Fact,
+  Facts,
+  Field,
+  IconButton,
+  Input,
+  Meter,
+  PanelTabs,
+  QuantityInput,
+  Select,
+} from '../ui'
 import { EnvelopeBalance } from './EnvelopeBalance'
 import { EnvelopePicker } from './EnvelopePicker'
 import { NotesEditor } from './NotesEditor'
@@ -35,11 +48,14 @@ import { PriceWatchFields, ReadingOffNote } from './PriceWatchFields'
 import { WishPicture } from './WishPicture'
 import { WishTagsField } from './WishTagsField'
 import {
+  alreadyBoughtLine,
   cadenceSavedText,
   coolingProgress,
   lastCheckedOn,
   linkText,
+  markHelp,
   priceSeenLine,
+  registerLinkText,
   waitFacts,
   waitedText,
   watchStatusLine,
@@ -60,12 +76,13 @@ interface Props {
 }
 
 /**
- * One item, opened: its tags under its name; what it costs now, why it is
- * being waited on and how far the wait has run; beside them, in tabs, the
- * envelope it would come out of, the price watch and its notes — each saved
- * as it is changed, with an Undo. Whose, the priority flag and Edit sit in
- * the header as icons. Opening it marks it noticed, which clears the dot
- * beside Wishlist for its current reading.
+ * One item, opened: its tags under its name; what one costs, how many and
+ * what they all cost now, how its price has moved, why it is being waited on,
+ * how far the wait has run, and its notes — shown, and edited in place.
+ * Beside them, in tabs, the envelope it would come out of and the price
+ * watch, each saved as it is changed, with an Undo. Whose, the priority flag
+ * and Edit sit in the header as icons. Opening it marks it noticed, which
+ * clears the dot beside Wishlist for its current reading.
  */
 export function ItemDetail({
   budgetId,
@@ -121,9 +138,9 @@ export function ItemDetail({
   }
   // The side panel's tab. The envelope first: what it would come out of is
   // the one thing about a wish that touches the budget.
-  const [tab, setTab] = useState<'envelope' | 'watch' | 'notes'>('envelope')
+  const [tab, setTab] = useState<'envelope' | 'watch'>('envelope')
   /** Saves the notes being typed, if they changed. Typing is never dropped:
-   *  Done, another tab, closing and every way out of the dialog all land here. */
+   *  Done, closing and every way out of the dialog all land here. */
   const doneNotes = () => {
     const draft = notesDraft.current
     if (draft !== null && draft !== (wish.notes ?? '')) {
@@ -141,10 +158,6 @@ export function ItemDetail({
   const leave = (to: () => void) => () => {
     doneNotes()
     to()
-  }
-  const onTab = (next: typeof tab) => {
-    if (next !== 'notes') doneNotes()
-    setTab(next)
   }
 
   // ── the price mark, typed here and saved when its box is left ──────────
@@ -271,10 +284,12 @@ export function ItemDetail({
   const shareOwner = share ? wishlist.items.find((w) => w.id === share.item_id) : undefined
   const progress = coolingProgress(wish)
   const wait = waitFacts(wish, formatDayMonth)
+  const several = wish.quantity > 1
   const endedFacts: Fact[] =
     wish.status === 'bought'
       ? [
           { label: 'Bought', value: wish.bought_on ? formatDate(wish.bought_on) : '—' },
+          ...(several ? [{ label: 'How many', value: String(wish.quantity) }] : []),
           { label: 'Wait', value: waitedText(wish.ending) },
           ...(wish.paid !== null ? [{ label: 'Paid', value: formatMoney(wish.paid) }] : []),
         ]
@@ -384,7 +399,7 @@ export function ItemDetail({
           <PanelTabs
             label="Item settings"
             value={tab}
-            onValueChange={onTab}
+            onValueChange={setTab}
             tabs={[
               {
                 value: 'envelope',
@@ -530,45 +545,13 @@ export function ItemDetail({
                             onMarkValueDone={() => saveMark(markKind, markValue)}
                             markError={markError}
                             hasEnvelope={hasEnvelope}
-                            help={`A dot shows ${ownerName === null ? 'for everyone' : `for ${ownerName}`} when the price hits the mark and ${wish.envelope?.name ?? 'the envelope'} covers it`}
+                            help={markHelp(ownerName, wish.envelope?.name ?? null, wish.quantity)}
                           />
                         </div>
                       ),
                     },
                   ]
                 : []),
-              {
-                value: 'notes',
-                label: 'Notes',
-                content: (
-                  <div className="flex items-start gap-sm">
-                    <div className="min-w-0 flex-1">
-                      {notes !== null ? (
-                        <NotesEditor
-                          hideLabel
-                          autoFocus
-                          value={notes}
-                          maxLength={wishlist.limits.max_notes}
-                          onChange={setNotes}
-                        />
-                      ) : wish.notes ? (
-                        <div className="text-sm text-fg">
-                          <Markdown>{wish.notes}</Markdown>
-                        </div>
-                      ) : (
-                        <p className="m-0 text-sm text-fg-muted">No notes yet.</p>
-                      )}
-                    </div>
-                    <IconButton
-                      size="sm"
-                      variant="secondary"
-                      icon={notes === null ? <Pencil aria-hidden /> : <Check aria-hidden />}
-                      label={notes === null ? 'Edit notes' : 'Done'}
-                      onClick={() => (notes === null ? setNotes(wish.notes ?? '') : doneNotes())}
-                    />
-                  </div>
-                ),
-              },
             ]}
           />
         }
@@ -576,17 +559,39 @@ export function ItemDetail({
         <div className="flex flex-col gap-lg">
           <div className="flex gap-md phone:flex-col">
             <WishPicture wish={wish} size="picture" alt={`Picture of ${wish.name}`} />
-            <div className="flex min-w-0 flex-1 flex-col gap-2xs">
-              <span className="text-sm font-medium text-fg-secondary">Price now</span>
-              <span className="text-display font-semibold text-fg tabular-nums">
-                {formatMoney(wish.price_now)}
-              </span>
+            <div className="flex min-w-0 flex-1 flex-col gap-sm">
+              <div className="flex flex-wrap items-end gap-x-xl gap-y-sm">
+                <PriceFigure
+                  label={several ? 'Each' : 'Price now'}
+                  value={formatMoney(wish.price_now)}
+                  large={!several}
+                />
+                {wanted ? (
+                  <Field label="How many" hint={alreadyBoughtLine(wish.id, wishlist.items)}>
+                    <QuantityInput
+                      value={wish.quantity}
+                      max={wishlist.limits.max_quantity}
+                      label="How many"
+                      onChange={(n) => apply({ quantity: n }, `Wanting ${n} now`)}
+                    />
+                  </Field>
+                ) : (
+                  several && <PriceFigure label="How many" value={String(wish.quantity)} />
+                )}
+                {several && (
+                  <PriceFigure
+                    label={wanted ? 'Total now' : 'Total then'}
+                    value={formatMoney(wish.total_now)}
+                    large
+                  />
+                )}
+              </div>
               <span className="text-sm text-fg-secondary">
                 {priceSeenLine(wish, formatMoney, formatDayMonth)}
               </span>
-              <PriceSparkline readings={readings} money={formatMoney} />
             </div>
           </div>
+          <PriceSparkline readings={readings} money={formatMoney} dayMonth={formatDayMonth} />
 
           {wish.wait_reason && (
             <Surface variant="sunken" className="px-md py-sm">
@@ -596,23 +601,88 @@ export function ItemDetail({
             </Surface>
           )}
 
+          <Surface variant="sunken" className="border border-edge-strong px-md py-sm">
+            <DialogSection
+              title={wanted ? 'The wait' : wish.status === 'bought' ? 'Bought' : 'Let go'}
+              actions={
+                wanted ? (
+                  <span className="text-lg font-semibold text-fg">{wait.headline}</span>
+                ) : undefined
+              }
+            >
+              {wanted ? (
+                <div className="flex flex-col gap-sm">
+                  {progress !== null && (
+                    <Meter value={progress} label="Cool-off" valueText={wait.headline} />
+                  )}
+                  <Facts items={wait.facts} />
+                </div>
+              ) : (
+                <div className="flex flex-col gap-sm">
+                  <Facts items={endedFacts} />
+                  {wish.transaction && (
+                    <Link
+                      to={transactionHref(wish.transaction)}
+                      className="inline-flex w-fit items-center gap-2xs text-sm"
+                    >
+                      {registerLinkText(wish.transaction, formatMoney, formatDayMonth)}
+                      <ArrowUpRight aria-hidden className="size-icon" />
+                    </Link>
+                  )}
+                </div>
+              )}
+            </DialogSection>
+          </Surface>
+
           <DialogSection
-            title={wanted ? 'The wait' : wish.status === 'bought' ? 'Bought' : 'Let go'}
+            title="Notes"
+            actions={
+              <IconButton
+                size="sm"
+                variant="secondary"
+                icon={notes === null ? <Pencil aria-hidden /> : <Check aria-hidden />}
+                label={notes === null ? 'Edit notes' : 'Done'}
+                onClick={() => (notes === null ? setNotes(wish.notes ?? '') : doneNotes())}
+              />
+            }
           >
-            {wanted ? (
-              <div className="flex flex-col gap-sm">
-                <span className="text-lg font-semibold text-fg">{wait.headline}</span>
-                {progress !== null && (
-                  <Meter value={progress} label="Cool-off" valueText={wait.headline} />
-                )}
-                <Facts items={wait.facts} />
+            {notes !== null ? (
+              <NotesEditor
+                hideLabel
+                autoFocus
+                value={notes}
+                maxLength={wishlist.limits.max_notes}
+                onChange={setNotes}
+              />
+            ) : wish.notes ? (
+              <div className="text-sm text-fg">
+                <Markdown>{wish.notes}</Markdown>
               </div>
             ) : (
-              <Facts items={endedFacts} />
+              <p className="m-0 text-sm text-fg-muted">No notes yet.</p>
             )}
           </DialogSection>
         </div>
       </DialogColumns>
     </Dialog>
+  )
+}
+
+/** A price figure with its label above: "Each $59.50", "Total now $119.00".
+ *  `large` for the one that answers "what does it cost". */
+function PriceFigure({ label, value, large }: { label: string; value: string; large?: boolean }) {
+  return (
+    <div className="flex flex-col gap-2xs">
+      <span className="text-sm font-medium text-fg-secondary">{label}</span>
+      <span
+        className={
+          large
+            ? 'text-display leading-tight font-semibold text-fg tabular-nums'
+            : 'text-lg font-semibold text-fg tabular-nums'
+        }
+      >
+        {value}
+      </span>
+    </div>
   )
 }

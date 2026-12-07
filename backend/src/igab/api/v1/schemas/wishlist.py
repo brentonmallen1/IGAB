@@ -12,6 +12,7 @@ from igab.guide.wishlist import (
     WAIT_REASON_MAX,
     WISH_NAME_MAX,
     WISH_NOTES_MAX,
+    WISH_QUANTITY_MAX,
     WISH_TAG_MAX,
     WISH_URL_MAX,
     WISH_VENDOR_MAX,
@@ -65,6 +66,8 @@ class _ItemFields(ClientDated):
 class WishCreate(_ItemFields):
     name: str = Field(min_length=1, max_length=WISH_NAME_MAX)
     price: Money = Field(default=Decimal("0"), ge=0, max_digits=19, decimal_places=4)
+    #: How many are wanted; `price` is the price of one.
+    quantity: int = Field(default=1, ge=1, le=WISH_QUANTITY_MAX)
     #: Left out, the household's usual (the `cooling_days` setting).
     cooling_days: int | None = Field(default=None, ge=0, le=MAX_COOLING_DAYS)
 
@@ -72,6 +75,7 @@ class WishCreate(_ItemFields):
 class WishUpdate(_ItemFields):
     name: str | None = Field(default=None, min_length=1, max_length=WISH_NAME_MAX)
     price: Money | None = Field(default=None, ge=0, max_digits=19, decimal_places=4)
+    quantity: int | None = Field(default=None, ge=1, le=WISH_QUANTITY_MAX)
     cooling_until: date | None = None
     #: The cool-off as a length: this many days after the item was ADDED,
     #: not after today — so "14" means the same date whenever the edit is
@@ -90,10 +94,28 @@ class WishUpdate(_ItemFields):
 
 class BoughtIn(ClientDated):
     """`on` is the day it was bought — today, yesterday or another day, never
-    before it was added nor after today. `paid` left out is "not said"."""
+    before it was added nor after today. `paid` left out is "not said";
+    it is what this purchase cost all together. `quantity` left out is all
+    still wanted; fewer is a partial purchase (`WishlistService.bought`).
+    `transaction_id` points at the register row it was, and only points."""
 
     on: date
     paid: Money | None = Field(default=None, ge=0, max_digits=19, decimal_places=4)
+    quantity: int | None = Field(default=None, ge=1, le=WISH_QUANTITY_MAX)
+    transaction_id: uuid.UUID | None = None
+
+
+class LinkedTransactionOut(ApiModel):
+    """A register row a purchase points at, as the purchase shows it."""
+
+    id: uuid.UUID
+    account_id: uuid.UUID
+    #: The register row's date.
+    on: date
+    #: As the register stores it: spending is negative.
+    amount: Decimal
+    payee: str | None
+    account: str
 
 
 class LetGoIn(ClientDated):
@@ -267,8 +289,19 @@ class WishOut(ApiModel):
     url: str | None
     notes: str | None
     wait_reason: str | None
-    #: The price the person typed when they added it (or last edited).
+    #: The price of one the person typed when they added it (or last edited).
     price: Decimal
+    #: How many are wanted; on a bought row, how many that purchase took.
+    quantity: int
+    #: What they all cost now (`guide.wishlist.line_total` of `price_now`):
+    #: every total shown or summed is this one, never multiplied client-side.
+    total_now: Decimal
+    #: On a bought row split off by a partial purchase, the item it came off.
+    bought_from_id: uuid.UUID | None
+    #: The register row this purchase was, while it is still there.
+    transaction_id: uuid.UUID | None
+    #: That row as it reads now; null when unlinked or since deleted.
+    transaction: LinkedTransactionOut | None
     #: What it costs now (`guide.wishlist.price_now`): the latest price seen,
     #: else `price`. Every current price shown or summed is this one.
     #: Required: a path that forgot it must fail, not show the typed price.
@@ -400,6 +433,8 @@ class WishlistLimits(ApiModel):
     max_tag: int
     #: How long "where it was seen" may be on a price entered by hand.
     max_price_note: int
+    #: How many of one thing an item may want.
+    max_quantity: int
 
 
 class WishlistResponse(ApiModel):
@@ -449,6 +484,10 @@ class EndingPreviewOut(ApiModel):
     figures: FiguresOut
     #: Whether the ending falls in the figures' window.
     in_window: bool
+    #: What the `quantity` previewed cost at today's price, of one times how
+    #: many (`guide.wishlist.line_total`) — what the Bought dialog offers as
+    #: paid.
+    price_of_these: Decimal
 
 
 class AttentionOut(ApiModel):
