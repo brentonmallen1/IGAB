@@ -232,6 +232,8 @@ export function WishlistPage() {
             onQuery={setQuery}
             view={store.view}
             onView={store.setView}
+            cardSize={store.cardSize}
+            onCardSize={store.setCardSize}
             priorityOnly={store.priorityOnly}
             onPriorityOnly={store.setPriorityOnly}
             whose={whose}
@@ -301,6 +303,7 @@ export function WishlistPage() {
           <WishGroups
             groups={groupWishes(shownWanted, store.groupBy, ctx)}
             view={store.view}
+            cardSize={store.cardSize}
             ownerName={ownerName}
             currentId={openId}
             money={formatMoney}

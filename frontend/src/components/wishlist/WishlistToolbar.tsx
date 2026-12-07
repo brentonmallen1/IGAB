@@ -1,5 +1,5 @@
-import { Download, Flag, Group, LayoutGrid, Rows3, Tags, Users } from 'lucide-react'
-import type { WishlistView } from '../../stores/wishlistStore'
+import { Download, Flag, Grid2x2, Grid3x3, Group, Rows3, Square, Tags, Users } from 'lucide-react'
+import type { CardSize, WishlistView } from '../../stores/wishlistStore'
 import { Surface } from '../common/Surface'
 import {
   IconButton,
@@ -23,8 +23,19 @@ const GROUP_OPTIONS: { value: GroupBy; label: string }[] = [
   { value: 'whose', label: 'By whose' },
 ]
 
-const VIEW_OPTIONS: SegmentedOption<WishlistView>[] = [
-  { value: 'cards', label: <LayoutGrid aria-hidden />, ariaLabel: 'Cards', title: 'Cards' },
+/** One choice for how the list is drawn: cards at one of three sizes, or the
+ *  table. The size is a card's, so it shares the view's control rather than
+ *  adding one that does nothing while the table shows. Icons by density. */
+type Layout = CardSize | 'table'
+const LAYOUT_OPTIONS: SegmentedOption<Layout>[] = [
+  { value: 'big', label: <Square aria-hidden />, ariaLabel: 'Big cards', title: 'Big cards' },
+  { value: 'medium', label: <Grid2x2 aria-hidden />, ariaLabel: 'Cards', title: 'Cards' },
+  {
+    value: 'small',
+    label: <Grid3x3 aria-hidden />,
+    ariaLabel: 'Small cards',
+    title: 'Small cards',
+  },
   { value: 'table', label: <Rows3 aria-hidden />, ariaLabel: 'Table', title: 'Table' },
 ]
 
@@ -71,6 +82,8 @@ interface DesktopProps extends SearchProps {
   onSegment: (s: WishSegment) => void
   view: WishlistView
   onView: (v: WishlistView) => void
+  cardSize: CardSize
+  onCardSize: (size: CardSize) => void
   priorityOnly: boolean
   onPriorityOnly: (on: boolean) => void
   whose: OwnerFilter
@@ -86,7 +99,8 @@ interface DesktopProps extends SearchProps {
 /**
  * The wishlist's tools on a desktop: one row in a chrome band under the
  * header. Which list and the search lead; the wanted list's narrowing follows
- * as icon toggles and filter chips, the way the budget's and the reports'
+ * as icon toggles and filter chips, then how it is drawn (three card sizes
+ * or the table), the way the budget's and the reports'
  * filter bars narrow theirs; export and tags sit at the end. Add item and the
  * report are the page's actions, in the header beside the title.
  *
@@ -142,9 +156,13 @@ export function WishlistToolbar(props: DesktopProps) {
               />
               <SegmentedControl
                 label="View"
-                value={props.view}
-                onValueChange={props.onView}
-                options={VIEW_OPTIONS}
+                value={props.view === 'table' ? 'table' : props.cardSize}
+                onValueChange={(v) => {
+                  if (v === 'table') return props.onView('table')
+                  props.onCardSize(v)
+                  props.onView('cards')
+                }}
+                options={LAYOUT_OPTIONS}
               />
             </>
           )}

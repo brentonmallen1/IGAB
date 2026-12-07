@@ -1,15 +1,20 @@
 import { Flag } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import type { Wish } from '../../api/wishlist'
+import type { CardSize } from '../../stores/wishlistStore'
 import { wishHref } from '../../utils/wishLink'
 import { WishPicture } from './WishPicture'
 import { Surface } from '../common/Surface'
-import { Badge, Meter } from '../ui'
+import { Badge, Meter, cn } from '../ui'
 import { AtYourMark } from './AtYourMark'
 import { coolingProgress, coolingShort, coolingText, trendText } from './wishCopy'
 
 interface Props {
   wish: Wish
+  /** Big: a larger name and more room. Small: the name on one line, and only
+   *  the cool-off in short under the price ("12 days left") — the why goes,
+   *  so more of the list fits on a page. Medium is the card as it was. */
+  size?: CardSize
   ownerName: string
   /** The item a link named (`?wish=<id>`). */
   current: boolean
@@ -23,7 +28,8 @@ interface Props {
  * stretched over the card), and a priority wears the accent edge and says so.
  * "At your mark" only to someone the mark is for (`atYourMark`).
  */
-export function WishCard({ wish, ownerName, current, money }: Props) {
+export function WishCard({ wish, size = 'medium', ownerName, current, money }: Props) {
+  const small = size === 'small'
   const progress = coolingProgress(wish)
   const trend = trendText(wish, money)
   return (
@@ -45,12 +51,23 @@ export function WishCard({ wish, ownerName, current, money }: Props) {
           )
         }
       />
-      <div className="flex min-w-0 flex-1 flex-col gap-2xs px-md pt-sm pb-md">
+      <div
+        className={cn(
+          'flex min-w-0 flex-1 flex-col gap-2xs',
+          small ? 'px-sm pt-xs pb-sm' : size === 'big' ? 'px-lg pt-md pb-lg' : 'px-md pt-sm pb-md'
+        )}
+      >
         <div className="flex min-w-0 justify-between gap-sm text-xs text-fg-muted">
           <span className="truncate">{wish.vendor ?? 'No vendor'}</span>
           <span className="shrink-0">{ownerName}</span>
         </div>
-        <h3 className="m-0 text-base font-semibold text-fg">
+        <h3
+          className={cn(
+            'm-0 font-semibold text-fg',
+            small ? 'truncate text-sm' : size === 'big' ? 'text-lg' : 'text-base'
+          )}
+          title={small ? wish.name : undefined}
+        >
           {/* Stretched over the card, so the whole card opens the item and
               the keyboard still lands on one named link. */}
           <Link
@@ -66,7 +83,7 @@ export function WishCard({ wish, ownerName, current, money }: Props) {
           {trend && <span className="text-xs text-fg-muted">{trend}</span>}
           <AtYourMark wish={wish} money={money} className="self-center" />
         </p>
-        {wish.wait_reason && (
+        {!small && wish.wait_reason && (
           <p className="m-0 truncate text-xs text-fg-secondary" title={wish.wait_reason}>
             {wish.wait_reason}
           </p>
@@ -75,7 +92,9 @@ export function WishCard({ wish, ownerName, current, money }: Props) {
           {progress !== null && (
             <Meter value={progress} label="Cool-off" valueText={coolingShort(wish.cooling)} />
           )}
-          <p className="m-0 text-xs text-fg-secondary">{coolingText(wish.cooling)}</p>
+          <p className="m-0 text-xs text-fg-secondary">
+            {small ? coolingShort(wish.cooling) : coolingText(wish.cooling)}
+          </p>
         </div>
       </div>
     </Surface>

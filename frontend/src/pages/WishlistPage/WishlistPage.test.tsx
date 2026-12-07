@@ -279,6 +279,26 @@ describe('WishlistPage', () => {
     expect(within(table).getByText('Jane Doe', { selector: 'th' })).toBeInTheDocument()
   })
 
+  it('draws the cards at three sizes, the small ones without the why', () => {
+    open()
+    expect(screen.getByRole('radio', { name: 'Cards' })).toBeChecked()
+    expect(screen.getByText('Borrowing a pair for the first trip.')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Small cards' }))
+    expect(screen.getByRole('radio', { name: 'Small cards' })).toBeChecked()
+    expect(screen.getByText('Trekking poles')).toBeInTheDocument()
+    expect(screen.queryByText('Borrowing a pair for the first trip.')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Big cards' }))
+    expect(screen.getByText('Borrowing a pair for the first trip.')).toBeInTheDocument()
+
+    // The table keeps the size chosen for when the cards come back.
+    fireEvent.click(screen.getByRole('radio', { name: 'Table' }))
+    expect(screen.getByRole('table', { name: 'Wanted' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('radio', { name: 'Big cards' }))
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+  })
+
   it('priority only narrows to the priorities', () => {
     open()
     const flag = screen.getByRole('button', { name: 'Priorities only' })
