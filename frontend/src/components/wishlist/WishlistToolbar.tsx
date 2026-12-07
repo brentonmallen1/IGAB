@@ -1,8 +1,15 @@
-import { Download, Flag, LayoutGrid, Plus, Rows3 } from 'lucide-react'
+import { Download, Flag, LayoutGrid, Plus, Rows3, Tags } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { WishlistView } from '../../stores/wishlistStore'
 import { Surface } from '../common/Surface'
-import { Button, SearchInput, SegmentedControl, ToggleChip, type SegmentedOption } from '../ui'
+import {
+  Button,
+  IconButton,
+  SearchInput,
+  SegmentedControl,
+  ToggleChip,
+  type SegmentedOption,
+} from '../ui'
 import type { OwnerFilter } from './wishOwner'
 import type { GroupBy, PhoneView, WishSegment } from './wishlistView'
 
@@ -131,14 +138,13 @@ export function WishlistToolbar(props: DesktopProps) {
             options={VIEW_OPTIONS}
           />
         )}
-        <Button
+        <IconButton
+          variant="secondary"
+          icon={<Download aria-hidden />}
+          label={props.onExport === null ? 'Nothing shown to export' : 'Export CSV'}
           onClick={props.onExport ?? undefined}
           disabled={props.onExport === null}
-          title={props.onExport === null ? 'Nothing shown to export' : undefined}
-        >
-          <Download aria-hidden />
-          Export CSV
-        </Button>
+        />
         <Button variant="primary" onClick={props.onAdd}>
           <Plus aria-hidden />
           Add item
@@ -171,9 +177,13 @@ export function WishlistToolbar(props: DesktopProps) {
               options={GROUP_OPTIONS}
             />
           </Labelled>
-          <Button variant="link" className="ms-auto" onClick={props.onManageTags}>
-            Manage tags
-          </Button>
+          <IconButton
+            variant="secondary"
+            className="ms-auto"
+            icon={<Tags aria-hidden />}
+            label="Manage tags"
+            onClick={props.onManageTags}
+          />
         </div>
       )}
     </Surface>

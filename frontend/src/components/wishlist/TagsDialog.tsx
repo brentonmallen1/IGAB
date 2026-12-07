@@ -1,3 +1,4 @@
+import { Merge, Pencil, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { apiErrorMessage } from '../../api/client'
 import {
@@ -9,7 +10,7 @@ import {
 } from '../../api/wishlist'
 import { useUndoToast } from '../../utils/toastUndo'
 import { Dialog } from '../common/Dialog/Dialog'
-import { Button, Field, Input, Select } from '../ui'
+import { Button, Field, IconButton, Input, Select } from '../ui'
 import { tagCounts } from './wishCopy'
 
 interface Props {
@@ -159,37 +160,34 @@ export function TagsDialog({ budgetId, tags, maxTag, onClose }: Props) {
                       <span className="font-medium text-fg">{tag.name}</span>
                       <span className="text-xs text-fg-muted">{tagCounts(tag)}</span>
                     </div>
-                    <Button
+                    <IconButton
                       size="sm"
-                      variant="ghost"
+                      icon={<Pencil aria-hidden />}
+                      label="Rename"
                       onClick={() => {
                         setRowError(undefined)
                         setEditing({ id: tag.id, mode: 'rename', name: tag.name })
                       }}
-                    >
-                      Rename
-                    </Button>
-                    <Button
+                    />
+                    <IconButton
                       size="sm"
-                      variant="ghost"
+                      icon={<Merge aria-hidden />}
+                      label="Merge"
                       disabled={tags.length < 2}
-                      title={tags.length < 2 ? 'There is no other tag to merge into' : undefined}
                       onClick={() => {
                         setRowError(undefined)
                         const other = tags.find((t) => t.id !== tag.id)
                         setEditing({ id: tag.id, mode: 'merge', into: other?.id ?? '' })
                       }}
-                    >
-                      Merge
-                    </Button>
-                    <Button
+                    />
+                    <IconButton
                       size="sm"
-                      variant="remove"
+                      variant="danger"
+                      icon={<Trash2 aria-hidden />}
+                      label="Delete"
                       busy={del.isPending && del.variables === tag.id}
                       onClick={() => remove(tag)}
-                    >
-                      Delete
-                    </Button>
+                    />
                   </div>
                 )}
                 {open?.mode === 'merge' && (
@@ -222,14 +220,7 @@ export function TagsDialog({ budgetId, tags, maxTag, onClose }: Props) {
         </ul>
       )}
 
-      <p className="m-0 text-xs text-fg-muted">
-        Deleting a tag keeps its items; it only takes the tag off them. An item can carry several
-        tags.
-      </p>
-      <p className="m-0 text-xs text-fg-muted">
-        These tags are the wishlist’s own: they never appear in the register, and the register’s
-        tags never appear here.
-      </p>
+      <p className="m-0 text-xs text-fg-muted">Deleting a tag keeps its items</p>
     </Dialog>
   )
 }

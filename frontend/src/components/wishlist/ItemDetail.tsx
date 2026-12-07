@@ -1,4 +1,4 @@
-import { Flag, Pencil, RefreshCw, Trash2 } from 'lucide-react'
+import { Check, Flag, Pencil, RefreshCw, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import type { BudgetMember } from '../../api/budgetMembers'
@@ -27,7 +27,8 @@ import { Dialog } from '../common/Dialog/Dialog'
 import { DialogColumns, DialogSection } from '../common/Dialog/DialogLayout'
 import { Markdown } from '../common/Markdown'
 import { Surface } from '../common/Surface'
-import { Button, Field, Input, Meter, Select } from '../ui'
+import { Button, type Fact, Facts, Field, IconButton, Input, Meter, PanelTabs, Select } from '../ui'
+import { EnvelopeBalance } from './EnvelopeBalance'
 import { EnvelopePicker } from './EnvelopePicker'
 import { NotesEditor } from './NotesEditor'
 import { PriceSparkline } from './PriceSparkline'
@@ -36,12 +37,10 @@ import { WishPicture } from './WishPicture'
 import { WishTagsField } from './WishTagsField'
 import {
   coolingProgress,
-  coolingShort,
   lastCheckedOn,
   linkText,
   priceSeenLine,
-  waitHelp,
-  waitLine,
+  waitFacts,
   waitedText,
   watchStatusLine,
 } from './wishCopy'
@@ -61,10 +60,11 @@ interface Props {
 }
 
 /**
- * One item, opened: what it is and what it costs now, why it is being waited
- * on and how far the wait has run, its notes; beside them, the envelope it
- * would come out of, the price watch and its tags — each saved as it is
- * changed, with an Undo. Opening it marks it noticed, which clears the dot
+ * One item, opened: its tags under its name; what it costs now, why it is
+ * being waited on and how far the wait has run; beside them, in tabs, the
+ * envelope it would come out of, the price watch and its notes — each saved
+ * as it is changed, with an Undo. Whose, the priority flag and Edit sit in
+ * the header as icons. Opening it marks it noticed, which clears the dot
  * beside Wishlist for its current reading.
  */
 export function ItemDetail({
@@ -96,7 +96,6 @@ export function ItemDetail({
   }, [wish.id, notice])
 
   const wanted = wish.status === 'wanted'
-  const memberNames = members.map(userLabel)
   const ownerName = wish.owner_user_id === null ? null : ownerLabel(wish.owner_user_id, members)
   const [tookOver, setTookOver] = useState<string | null>(null)
 
@@ -106,6 +105,9 @@ export function ItemDetail({
 
   // ── notes ──────────────────────────────────────────────────────────────
   const [notes, setNotes] = useState<string | null>(null)
+  // The side panel's tab. The envelope first: what it would come out of is
+  // the one thing about a wish that touches the budget.
+  const [tab, setTab] = useState<'envelope' | 'watch' | 'notes'>('envelope')
   const doneNotes = () => {
     if (notes !== null && notes !== (wish.notes ?? '')) {
       apply({ notes: notes.trim() ? notes : null }, 'Notes saved')
@@ -165,22 +167,25 @@ export function ItemDetail({
   }
 
   const checkNow = () =>
-    check.mutate(wish.id, {
-      onSuccess: (r) =>
-        toast.success(
-          r.price === null
-            ? 'Read its page; it named no price'
-            : `Its page says ${formatMoney(r.price)}`
-        ),
-      onError: (e) => toast.error(apiErrorMessage(e, 'Could not read its page')),
-    })
+    check.mutate(
+      { id: wish.id },
+      {
+        onSuccess: (r) =>
+          toast.success(
+            r.price === null
+              ? 'Read its page; it named no price'
+              : `Its page says ${formatMoney(r.price)}`
+          ),
+        onError: (e) => toast.error(apiErrorMessage(e, 'Could not read its page')),
+      }
+    )
 
   const togglePriority = () =>
     setPriority.mutate(
       { id: wish.id, on: !wish.is_priority },
       {
         onSuccess: (res) => {
-          setTookOver(res.replaced ? tookOverText(res.replaced, memberNames) : null)
+          setTookOver(res.replaced ? tookOverText(res.replaced) : null)
           notify(
             res.item.is_priority
               ? `${wish.name} is ${possessive(ownerName)} priority`
@@ -218,6 +223,18 @@ export function ItemDetail({
   const share = wish.priority_share
   const shareOwner = share ? wishlist.items.find((w) => w.id === share.item_id) : undefined
   const progress = coolingProgress(wish)
+  const wait = waitFacts(wish, formatDayMonth)
+  const endedFacts: Fact[] =
+    wish.status === 'bought'
+      ? [
+          { label: 'Bought', value: wish.bought_on ? formatDate(wish.bought_on) : '—' },
+          { label: 'Wait', value: waitedText(wish.ending) },
+          ...(wish.paid !== null ? [{ label: 'Paid', value: formatMoney(wish.paid) }] : []),
+        ]
+      : [
+          { label: 'Let go', value: wish.let_go_on ? formatDate(wish.let_go_on) : '—' },
+          ...(wish.let_go_reason ? [{ label: 'Why', value: wish.let_go_reason }] : []),
+        ]
 
   const header = (
     <div className="flex flex-col items-end gap-xs phone:items-start">
@@ -243,22 +260,25 @@ export function ItemDetail({
           </Select>
         </Field>
         {wanted && (
-          <Button
+          // On, it is filled: the flag says whose priority it is in its
+          // tooltip, and pressing it again clears it.
+          <IconButton
             size="sm"
+            variant="secondary"
+            icon={<Flag aria-hidden />}
+            label={`${possessive(ownerName).replace(/^the/, 'The')} priority`}
             aria-pressed={wish.is_priority}
             busy={setPriority.isPending}
             onClick={togglePriority}
-          >
-            <Flag aria-hidden />
-            {wish.is_priority
-              ? `${possessive(ownerName).replace(/^the/, 'The')} priority`
-              : `Make it ${possessive(ownerName)} priority`}
-          </Button>
+          />
         )}
-        <Button size="sm" onClick={onEdit}>
-          <Pencil aria-hidden />
-          Edit
-        </Button>
+        <IconButton
+          size="sm"
+          variant="secondary"
+          icon={<Pencil aria-hidden />}
+          label="Edit"
+          onClick={onEdit}
+        />
       </div>
       {tookOver && wish.is_priority && <p className="m-0 text-xs text-fg-muted">{tookOver}</p>}
     </div>
@@ -269,11 +289,19 @@ export function ItemDetail({
       title={wish.name}
       eyebrow={wish.vendor ?? undefined}
       description={
-        wish.url ? (
-          <a href={wish.url} target="_blank" rel="noopener noreferrer">
-            {linkText(wish.url)}
-          </a>
-        ) : undefined
+        <div className="flex flex-col items-start gap-xs">
+          {wish.url && (
+            <a href={wish.url} target="_blank" rel="noopener noreferrer">
+              {linkText(wish.url)}
+            </a>
+          )}
+          <WishTagsField
+            budgetId={budgetId}
+            tags={wishlist.tags}
+            value={wish.tag_ids}
+            onChange={(ids) => apply({ tag_ids: ids }, 'Tags changed')}
+          />
+        </div>
       }
       headerActions={header}
       onClose={onClose}
@@ -281,10 +309,14 @@ export function ItemDetail({
       width="lg"
       footer={
         <div className="flex w-full flex-wrap items-center justify-end gap-sm">
-          <Button variant="danger" className="me-auto" busy={del.isPending} onClick={remove}>
-            <Trash2 aria-hidden />
-            Delete
-          </Button>
+          <IconButton
+            variant="danger"
+            className="me-auto"
+            icon={<Trash2 aria-hidden />}
+            label="Delete"
+            busy={del.isPending}
+            onClick={remove}
+          />
           {wanted ? (
             <>
               {/* Neither outcome is the "primary" one: the wishlist never nudges
@@ -306,169 +338,197 @@ export function ItemDetail({
     >
       <DialogColumns
         aside={
-          <>
-            <DialogSection title="Would come out of">
-              <div className="flex flex-col gap-sm">
-                <Field label="Envelope" hideLabel>
-                  <EnvelopePicker
-                    budgetId={budgetId}
-                    value={wish.envelope?.category_id ?? null}
-                    onChange={(id) =>
-                      apply(
-                        id === null
-                          ? { category_id: null, mark_kind: 'none', mark_value: null }
-                          : { category_id: id },
-                        id === null ? 'No envelope now' : 'Envelope changed'
-                      )
-                    }
-                  />
-                </Field>
-                {wish.envelope && (
-                  <Surface className="flex flex-col gap-xs px-md py-sm text-sm">
-                    <p className="m-0 text-fg">
-                      {wish.envelope.name} holds{' '}
-                      <span className="font-semibold tabular-nums">
-                        {formatMoney(wish.envelope.available)}
-                      </span>{' '}
-                      this month.
-                    </p>
-                    {share && (
-                      <p className="m-0 text-fg-secondary">
-                        {share.name}
-                        {` (${formatMoney(share.price)})`} is{' '}
-                        {possessive(
-                          shareOwner?.owner_user_id
-                            ? ownerLabel(shareOwner.owner_user_id, members)
-                            : null
-                        )}{' '}
-                        priority and comes out of {wish.envelope.name} too.{' '}
-                        {share.left_after >= 0
-                          ? `Buying this first would leave ${formatMoney(share.left_after)} toward it.`
-                          : `Buying this first would leave it ${formatMoney(-share.left_after)} short.`}
-                      </p>
-                    )}
-                  </Surface>
-                )}
-                <p className="m-0 text-xs text-fg-muted">
-                  Only shows you the balance. Nothing is set aside or moved.
-                </p>
-              </div>
-            </DialogSection>
-            {wanted && (
-              <DialogSection title="Price watch">
-                <div className="flex flex-col gap-md">
-                  {watchLine && <p className="m-0 text-sm text-fg-secondary">{watchLine}</p>}
-                  {wish.last_check_error && (
-                    // Quiet: a shop's page that would not load is not news,
-                    // and the next check may well read it.
-                    <div className="flex flex-col items-start gap-2xs">
-                      <p className="m-0 text-xs text-fg-secondary">
-                        The last check couldn’t read its page: {wish.last_check_error}
-                      </p>
-                      {wish.url && readsLinks && (
-                        <Button size="sm" variant="ghost" busy={check.isPending} onClick={checkNow}>
-                          Try again
-                        </Button>
+          <PanelTabs
+            label="Item settings"
+            value={tab}
+            onValueChange={setTab}
+            tabs={[
+              {
+                value: 'envelope',
+                label: 'Envelope',
+                content: (
+                  <div className="flex flex-col gap-sm">
+                    <Field label="Envelope" hideLabel>
+                      <EnvelopePicker
+                        budgetId={budgetId}
+                        value={wish.envelope?.category_id ?? null}
+                        onChange={(id) =>
+                          apply(
+                            id === null
+                              ? { category_id: null, mark_kind: 'none', mark_value: null }
+                              : { category_id: id },
+                            id === null ? 'No envelope now' : 'Envelope changed'
+                          )
+                        }
+                      />
+                    </Field>
+                    <EnvelopeBalance
+                      available={wish.envelope?.available ?? null}
+                      share={
+                        wish.envelope && share
+                          ? {
+                              of: share,
+                              owner: ownerLabel(shareOwner?.owner_user_id ?? null, members),
+                            }
+                          : null
+                      }
+                    />
+                  </div>
+                ),
+              },
+              ...(wanted
+                ? [
+                    {
+                      value: 'watch' as const,
+                      label: 'Price watch',
+                      content: (
+                        <div className="flex flex-col gap-md">
+                          {watchLine && (
+                            <p className="m-0 text-sm text-fg-secondary">{watchLine}</p>
+                          )}
+                          {wish.last_check_error && (
+                            // Quiet: a shop's page that would not load is not news,
+                            // and the next check may well read it.
+                            <div className="flex flex-col items-start gap-2xs">
+                              <p className="m-0 text-xs text-fg-secondary">
+                                The last check couldn’t read its page: {wish.last_check_error}
+                              </p>
+                              {wish.url && readsLinks && (
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  busy={check.isPending}
+                                  onClick={checkNow}
+                                >
+                                  Try again
+                                </Button>
+                              )}
+                            </div>
+                          )}
+                          {!readsLinks && <ReadingOffNote />}
+                          <div className="flex flex-wrap gap-xs">
+                            <Button
+                              size="sm"
+                              busy={check.isPending}
+                              disabled={!wish.url || !readsLinks}
+                              title={
+                                !wish.url
+                                  ? 'Add a link to read its page'
+                                  : !readsLinks
+                                    ? 'Reading links is switched off'
+                                    : undefined
+                              }
+                              onClick={checkNow}
+                            >
+                              <RefreshCw aria-hidden />
+                              Check now
+                            </Button>
+                            <Button
+                              size="sm"
+                              aria-expanded={seen !== null}
+                              onClick={() =>
+                                setSeen((s) => (s ? null : { price: '', on: today(), where: '' }))
+                              }
+                            >
+                              Add a price I saw
+                            </Button>
+                          </div>
+                          {seen && (
+                            <Surface className="flex flex-col gap-sm px-md py-sm">
+                              <div className="grid grid-cols-2 gap-sm">
+                                <Field label="Price" error={seenError}>
+                                  <AmountInput
+                                    autoFocus
+                                    placeholder="0.00"
+                                    value={seen.price}
+                                    onValueChange={(price) => setSeen({ ...seen, price })}
+                                  />
+                                </Field>
+                                <Field label="Seen on">
+                                  <Input
+                                    type="date"
+                                    max={today()}
+                                    value={seen.on}
+                                    onChange={(e) =>
+                                      e.target.value && setSeen({ ...seen, on: e.target.value })
+                                    }
+                                  />
+                                </Field>
+                              </div>
+                              <Field label="Where · optional">
+                                <Input
+                                  placeholder="In store"
+                                  maxLength={wishlist.limits.max_price_note}
+                                  value={seen.where}
+                                  onChange={(e) => setSeen({ ...seen, where: e.target.value })}
+                                />
+                              </Field>
+                              <div className="flex justify-end gap-sm">
+                                <Button size="sm" onClick={() => setSeen(null)}>
+                                  Cancel
+                                </Button>
+                                <Button size="sm" busy={addPrice.isPending} onClick={addSeen}>
+                                  Add the price
+                                </Button>
+                              </div>
+                            </Surface>
+                          )}
+                          <PriceWatchFields
+                            cadence={wish.check_cadence}
+                            onCadence={(c) =>
+                              apply(
+                                { check_cadence: c },
+                                c === 'off' ? 'Price checks off' : `Checked ${c}, first tomorrow`
+                              )
+                            }
+                            markKind={hasEnvelope ? markKind : 'none'}
+                            onMarkKind={onMarkKind}
+                            markValue={markValue}
+                            onMarkValue={setMarkValue}
+                            onMarkValueDone={() => saveMark(markKind, markValue)}
+                            markError={markError}
+                            hasEnvelope={hasEnvelope}
+                            help={`A dot shows ${ownerName === null ? 'for everyone' : `for ${ownerName}`} when the price hits the mark and ${wish.envelope?.name ?? 'the envelope'} covers it`}
+                          />
+                        </div>
+                      ),
+                    },
+                  ]
+                : []),
+              {
+                value: 'notes',
+                label: 'Notes',
+                content: (
+                  <div className="flex items-start gap-sm">
+                    <div className="min-w-0 flex-1">
+                      {notes !== null ? (
+                        <NotesEditor
+                          hideLabel
+                          autoFocus
+                          value={notes}
+                          maxLength={wishlist.limits.max_notes}
+                          onChange={setNotes}
+                        />
+                      ) : wish.notes ? (
+                        <div className="text-sm text-fg">
+                          <Markdown>{wish.notes}</Markdown>
+                        </div>
+                      ) : (
+                        <p className="m-0 text-sm text-fg-muted">No notes yet.</p>
                       )}
                     </div>
-                  )}
-                  {!readsLinks && <ReadingOffNote />}
-                  <div className="flex flex-wrap gap-xs">
-                    <Button
+                    <IconButton
                       size="sm"
-                      busy={check.isPending}
-                      disabled={!wish.url || !readsLinks}
-                      title={
-                        !wish.url
-                          ? 'Add a link to read its page'
-                          : !readsLinks
-                            ? 'Reading links is switched off'
-                            : undefined
-                      }
-                      onClick={checkNow}
-                    >
-                      <RefreshCw aria-hidden />
-                      Check now
-                    </Button>
-                    <Button
-                      size="sm"
-                      aria-expanded={seen !== null}
-                      onClick={() =>
-                        setSeen((s) => (s ? null : { price: '', on: today(), where: '' }))
-                      }
-                    >
-                      Add a price I saw
-                    </Button>
+                      variant="secondary"
+                      icon={notes === null ? <Pencil aria-hidden /> : <Check aria-hidden />}
+                      label={notes === null ? 'Edit notes' : 'Done'}
+                      onClick={() => (notes === null ? setNotes(wish.notes ?? '') : doneNotes())}
+                    />
                   </div>
-                  {seen && (
-                    <Surface className="flex flex-col gap-sm px-md py-sm">
-                      <div className="grid grid-cols-2 gap-sm">
-                        <Field label="Price" error={seenError}>
-                          <AmountInput
-                            autoFocus
-                            placeholder="0.00"
-                            value={seen.price}
-                            onValueChange={(price) => setSeen({ ...seen, price })}
-                          />
-                        </Field>
-                        <Field label="Seen on">
-                          <Input
-                            type="date"
-                            max={today()}
-                            value={seen.on}
-                            onChange={(e) =>
-                              e.target.value && setSeen({ ...seen, on: e.target.value })
-                            }
-                          />
-                        </Field>
-                      </div>
-                      <Field label="Where · optional">
-                        <Input
-                          placeholder="In store"
-                          maxLength={wishlist.limits.max_price_note}
-                          value={seen.where}
-                          onChange={(e) => setSeen({ ...seen, where: e.target.value })}
-                        />
-                      </Field>
-                      <div className="flex justify-end gap-sm">
-                        <Button size="sm" onClick={() => setSeen(null)}>
-                          Cancel
-                        </Button>
-                        <Button size="sm" busy={addPrice.isPending} onClick={addSeen}>
-                          Add the price
-                        </Button>
-                      </div>
-                    </Surface>
-                  )}
-                  <PriceWatchFields
-                    cadence={wish.check_cadence}
-                    onCadence={(c) =>
-                      apply(
-                        { check_cadence: c },
-                        c === 'off' ? 'Price checks off' : `Checked ${c}, first tomorrow`
-                      )
-                    }
-                    markKind={hasEnvelope ? markKind : 'none'}
-                    onMarkKind={onMarkKind}
-                    markValue={markValue}
-                    onMarkValue={setMarkValue}
-                    onMarkValueDone={() => saveMark(markKind, markValue)}
-                    markError={markError}
-                    hasEnvelope={hasEnvelope}
-                    help={`Only when both are true: the price reaches this mark and ${wish.envelope?.name ?? 'the envelope'} holds enough. Then a dot shows beside Wishlist, ${ownerName === null ? 'for everyone' : `for ${ownerName} only`}.`}
-                  />
-                </div>
-              </DialogSection>
-            )}
-            <DialogSection title="Tags">
-              <WishTagsField
-                budgetId={budgetId}
-                tags={wishlist.tags}
-                value={wish.tag_ids}
-                onChange={(ids) => apply({ tag_ids: ids }, 'Tags changed')}
-              />
-            </DialogSection>
-          </>
+                ),
+              },
+            ]}
+          />
         }
       >
         <div className="flex flex-col gap-lg">
@@ -498,58 +558,15 @@ export function ItemDetail({
             title={wanted ? 'The wait' : wish.status === 'bought' ? 'Bought' : 'Let go'}
           >
             {wanted ? (
-              <div className="flex flex-col gap-xs">
+              <div className="flex flex-col gap-sm">
+                <span className="text-lg font-semibold text-fg">{wait.headline}</span>
                 {progress !== null && (
-                  <Meter value={progress} label="Cool-off" valueText={coolingShort(wish.cooling)} />
+                  <Meter value={progress} label="Cool-off" valueText={wait.headline} />
                 )}
-                <p className="m-0 text-sm text-fg">{waitLine(wish, formatDayMonth)}</p>
-                <p className="m-0 text-xs text-fg-muted">
-                  {waitHelp(wish.cooling, formatDayMonth)}
-                </p>
+                <Facts items={wait.facts} />
               </div>
             ) : (
-              <div className="flex flex-col gap-xs text-sm text-fg">
-                <p className="m-0">
-                  {wish.status === 'bought'
-                    ? `Bought ${wish.bought_on ? formatDate(wish.bought_on) : ''} · ${waitedText(wish.ending)}`
-                    : `Let go ${wish.let_go_on ? formatDate(wish.let_go_on) : ''}`}
-                  {wish.status === 'bought' && wish.paid !== null
-                    ? ` · paid ${formatMoney(wish.paid)}`
-                    : ''}
-                </p>
-                {wish.let_go_reason && (
-                  <p className="m-0 text-fg-secondary">“{wish.let_go_reason}”</p>
-                )}
-              </div>
-            )}
-          </DialogSection>
-
-          <DialogSection
-            title="Notes"
-            actions={
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => (notes === null ? setNotes(wish.notes ?? '') : doneNotes())}
-              >
-                {notes === null ? 'Edit' : 'Done'}
-              </Button>
-            }
-          >
-            {notes !== null ? (
-              <NotesEditor
-                hideLabel
-                autoFocus
-                value={notes}
-                maxLength={wishlist.limits.max_notes}
-                onChange={setNotes}
-              />
-            ) : wish.notes ? (
-              <Surface variant="sunken" className="px-md py-sm text-sm text-fg">
-                <Markdown>{wish.notes}</Markdown>
-              </Surface>
-            ) : (
-              <p className="m-0 text-sm text-fg-muted">No notes yet.</p>
+              <Facts items={endedFacts} />
             )}
           </DialogSection>
         </div>

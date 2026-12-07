@@ -42,8 +42,7 @@ interface Props {
 export function ReadingOffNote() {
   return (
     <p className="m-0 text-xs text-fg-secondary">
-      Checking a price reads its page, and reading links is switched off. Turn on “Let the assistant
-      read a pasted link” in <Link to={aiSettingsHref('assistant')}>System → AI</Link>.
+      Reading links is off · <Link to={aiSettingsHref('assistant')}>turn it on in System → AI</Link>
     </p>
   )
 }
@@ -108,11 +107,7 @@ export function PriceWatchFields(props: Props) {
           },
         ]}
       />
-      <p className="m-0 text-xs text-fg-muted">
-        {hasEnvelope
-          ? props.help
-          : 'A mark needs an envelope: choose where it would come out of first.'}
-      </p>
+      <p className="m-0 text-xs text-fg-muted">{hasEnvelope ? props.help : 'Needs an envelope'}</p>
     </div>
   )
 }

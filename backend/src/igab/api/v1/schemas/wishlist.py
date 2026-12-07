@@ -43,10 +43,10 @@ class _ItemFields(ClientDated):
     check_cadence: Cadence | None = None
     mark_kind: MarkKind | None = None
     mark_value: Money | None = Field(default=None, ge=0, max_digits=19, decimal_places=4)
-    #: A picture to fetch from a shop's page and keep as the item's — the
-    #: `image_url` "Fill from link" found. Fetched by the server under the
-    #: link-reading rules; one that cannot be fetched leaves the item saved
-    #: without it, and `picture_note` says why.
+    #: A picture to fetch and keep as the item's: the `image_url` "Fill from
+    #: link" found, or a picture's address the person gave. Fetched by the
+    #: server under the link-reading rules; one that cannot be fetched
+    #: leaves the item saved without it, and `picture_note` says why.
     picture_url: str | None = Field(default=None, max_length=WISH_URL_MAX)
     #: Make it its owner's priority (taking over from theirs), or stop, in
     #: the same undo as the rest of the save. Left out, unchanged.
@@ -169,6 +169,18 @@ class PageSnapshotOut(ApiModel):
     note: str | None
     #: Who took the reading or entered the price, when known.
     user_name: str | None
+
+
+class CheckNowIn(ApiModel):
+    """What the read straight after a save may also do. Left out, a check
+    reads the price and nothing else."""
+
+    #: Keep the product picture the page names, if the item still has none
+    #: when the reading comes back: the add or edit form had no picture and
+    #: the person did not take one away.
+    take_picture: bool = False
+    #: The add's own `change_batch`, so the picture joins that add's undo.
+    batch: uuid.UUID | None = None
 
 
 class RemovedPrice(ApiModel):

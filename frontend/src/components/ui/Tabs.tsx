@@ -1,4 +1,4 @@
-import { useRef, type KeyboardEvent, type ReactNode } from 'react'
+import { useId, useRef, type KeyboardEvent, type ReactNode } from 'react'
 import { cn } from './cn'
 
 export interface TabOption<T extends string> {
@@ -100,5 +100,53 @@ export function Tabs<T extends string>({
         )
       })}
     </div>
+  )
+}
+
+export interface PanelTab<T extends string> extends TabOption<T> {
+  /** What the tab shows when it is selected. */
+  content: ReactNode
+}
+
+export interface PanelTabsProps<T extends string> {
+  /** What the tabs choose between, for a screen reader ("Item settings"). */
+  label: string
+  value: T
+  onValueChange: (value: T) => void
+  tabs: PanelTab<T>[]
+}
+
+/**
+ * Tabs across the top of a panel and the selected one's content under them:
+ * one group of settings at a time instead of every group stacked. Made for a
+ * dialog's side panel (`DialogColumns`' `aside`), where the wishlist item
+ * stacked Envelope, Price watch, Tags and Notes into the tallest thing in the
+ * dialog, every group as loud as the next.
+ *
+ * Controlled, so the owner can open the tab an error is on. A value with no
+ * tab (one that was taken away) shows the first.
+ */
+export function PanelTabs<T extends string>({
+  label,
+  value,
+  onValueChange,
+  tabs,
+}: PanelTabsProps<T>) {
+  const id = useId()
+  const current = tabs.find((t) => t.value === value) ?? tabs[0]
+  return (
+    <>
+      <Tabs
+        label={label}
+        fill
+        value={current.value}
+        onValueChange={onValueChange}
+        options={tabs.map(({ value: v, label: l, inactive }) => ({ value: v, label: l, inactive }))}
+        className="px-sm pt-xs"
+      />
+      <div role="tabpanel" id={id} aria-label={label} className="flex flex-col gap-md p-md">
+        {current.content}
+      </div>
+    </>
   )
 }

@@ -279,6 +279,12 @@ The editor's entry methods are the first; AI Activity and the Assign menu
 drew the same underline by hand, and Reports drew filled pills. Reports and
 AI Activity use it now; the Guide's tabs move with the Guide.
 
+**PanelTabs** is Tabs with the selected panel under them, for a dialog's
+side panel: one group of settings at a time instead of every group stacked.
+The wishlist item (Envelope, Price watch, Notes) and its form (Details,
+Wait, Price watch) use it. Controlled, so a form can open the tab its error
+is on.
+
 ### Banners
 
 A Banner is a notice about this page or section: something to know or to act
@@ -343,6 +349,7 @@ each is in Storybook under "Cards, tables and meters".
 | `edge-mark` | The same mark at the start of a row: a 3px accent bar inside it. A utility in `tailwind.css`, so a table row (`TableRow marked`) and a list row are one edge. |
 | `Table` | A table read across: a raised section, the header in muted small type, rows ruled by a hairline, scrolling sideways inside the section when it is wider than its room. `TableCell quiet` for supporting text, `align="end"` for figures, `clip` for a sentence in a column of short facts (one line, the whole text in its title). `TableGroupRow` heads a group inside the one table, on the sunken band, so a grouped list keeps its columns lined up all the way down instead of becoming a table per group. |
 | `Meter` | How far along something is (a cool-off): a thin grey bar, a native `<progress>`. Grey because how far a wait has run is a fact, not a state. |
+| `Facts` | A few facts, each a label and its value (a `<dl>`): `across` puts them side by side, label over value (a cool-off's added, length and end); `list` puts one to a line, label at the start and figure at the end (an envelope's balance under its picker). No box or edge: a fact is read, not chosen, and a bordered balance under a picker read as a second picker. Use it instead of a sentence strung together with "·" when the reader is looking for one of the facts in it. |
 | `MediaSlot` | Where a thing's picture goes: `card` (a 5:2 band on top of a card), `row` (a phone list, the tap floor's size), `thumb` (a table row), `picture` (a dialog's own picture of the thing, 128px square, beside its name). Without a picture, a sunken well with a picture icon, the same in every theme. `badge` pins a `Badge solid` to its top corner, over the picture. |
 
 - **A mark is never colour alone.** A marked card or row also says so in

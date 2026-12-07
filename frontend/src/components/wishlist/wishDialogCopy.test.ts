@@ -10,9 +10,7 @@ import {
   priceSeenLine,
   similarLine,
   tagCounts,
-  waitHelp,
-  waitLine,
-  watchSummary,
+  waitFacts,
 } from './wishCopy'
 
 /** The words of the item, bought and let-go dialogs, from served facts. */
@@ -37,20 +35,6 @@ const point = (over: Partial<PriceSeen> = {}): PriceSeen => ({
   earlier: null,
   readings: 4,
   ...over,
-})
-
-describe('the price watch, folded', () => {
-  it('says how often and what it will tell you', () => {
-    const none = { kind: 'none' as const, value: null }
-    expect(watchSummary('off', none, money)).toBe('Off. The price is only checked when you ask.')
-    expect(watchSummary('weekly', none, money)).toBe('Checked weekly. Won’t tell you anything.')
-    expect(watchSummary('daily', { kind: 'drop_pct', value: 10 }, money)).toBe(
-      'Checked daily. Tells you when it drops by 10%.'
-    )
-    expect(watchSummary('monthly', { kind: 'at_or_under', value: 99 }, money)).toBe(
-      'Checked monthly. Tells you when it is $99 or less.'
-    )
-  })
 })
 
 describe('the duplicate notice', () => {
@@ -82,9 +66,7 @@ describe('Price now', () => {
   })
 
   it('says it has not moved only once it was read more than once', () => {
-    expect(priceSeenLine(wish(point()), money, dayMonth)).toBe(
-      'Checked Dec 2 · the same as when you added it'
-    )
+    expect(priceSeenLine(wish(point()), money, dayMonth)).toBe('Checked Dec 2 · unchanged')
     expect(priceSeenLine(wish(point({ readings: 1 })), money, dayMonth)).toBe('Checked Dec 2')
   })
 
@@ -106,30 +88,49 @@ describe('Price now', () => {
 })
 
 describe('the wait', () => {
-  it('while cooling: when it ends and how long is left', () => {
+  // The wait was one sentence ("Added Dec 4 · 30-day cool-off ends Jan 3 ·
+  // 28 days left"), which had to be parsed to find a single date in it.
+  it('while cooling: how long is left, over when it started, its length and its end', () => {
     const w = makeWish()
-    expect(waitLine(w, dayMonth)).toBe('Added Nov 26 · 30-day cool-off ends Dec 26 · 20 days left')
-    expect(waitHelp(w.cooling, dayMonth)).toBe(
-      'Bought before Dec 26, it counts as bought early. Nothing more.'
-    )
+    expect(waitFacts(w, dayMonth)).toEqual({
+      headline: '20 days left',
+      facts: [
+        { label: 'Added', value: 'Nov 26' },
+        { label: 'Cool-off', value: '30 days' },
+        { label: 'Ends', value: 'Dec 26' },
+        { label: 'If bought now', value: 'Early' },
+      ],
+    })
   })
 
-  it('once over: how long past it', () => {
+  it('once over: how long past it, and the day it ended', () => {
     const w = makeWish({
       added_on: '2026-10-31',
       cooling: { until: '2026-11-30', days_left: 0, days_past: 5 },
     })
-    expect(waitLine(w, dayMonth)).toBe(
-      'Added Oct 31 · 30-day cool-off ended Nov 30 · 5 days past it'
-    )
-    expect(waitHelp(w.cooling, dayMonth)).toBe('Bought from here, it counts as waited out.')
+    const { headline, facts } = waitFacts(w, dayMonth)
+    expect(headline).toBe('5 days past cool-off')
+    expect(facts.slice(-2)).toEqual([
+      { label: 'Ended', value: 'Nov 30' },
+      { label: 'If bought now', value: 'Waited out' },
+    ])
   })
 
-  it('on its last day, and with none', () => {
+  it('on its last day it still ends; with none, it says none', () => {
     const last = makeWish({ cooling: { until: '2026-12-06', days_left: 0, days_past: 0 } })
-    expect(waitLine(last, dayMonth)).toMatch(/ended Dec 6 · it ended today$/)
+    expect(waitFacts(last, dayMonth)).toMatchObject({
+      headline: 'Cool-off ends today',
+      facts: expect.arrayContaining([{ label: 'Ends', value: 'Dec 6' }]),
+    })
     const none = makeWish({ cooling: { until: null, days_left: 0, days_past: null } })
-    expect(waitLine(none, dayMonth)).toBe('Added Nov 26 · no cool-off')
+    expect(waitFacts(none, dayMonth)).toEqual({
+      headline: 'No cool-off',
+      facts: [
+        { label: 'Added', value: 'Nov 26' },
+        { label: 'Cool-off', value: 'None' },
+        { label: 'If bought now', value: 'Waited out' },
+      ],
+    })
   })
 })
 

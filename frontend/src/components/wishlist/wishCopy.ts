@@ -186,24 +186,6 @@ export function windowLabel(
   return `This year · ${formatDayMonth(`${today.slice(0, 4)}-01-01`)} – ${formatDayMonth(today)}`
 }
 
-/** The price watch folded to a line: "Off. The price is only checked when
- *  you ask." / "Checked weekly. Tells you when it drops by 10%." */
-export function watchSummary(
-  cadence: Wish['check_cadence'],
-  mark: { kind: Wish['mark_kind']; value: number | null },
-  money: Money
-): string {
-  if (cadence === 'off') return 'Off. The price is only checked when you ask.'
-  const checked = `Checked ${cadenceText(cadence).toLowerCase()}.`
-  if (mark.kind === 'drop_pct' && mark.value !== null) {
-    return `${checked} Tells you when it drops by ${Number(mark.value.toFixed(2))}%.`
-  }
-  if (mark.kind === 'at_or_under' && mark.value !== null) {
-    return `${checked} Tells you when it is ${money(mark.value)} or less.`
-  }
-  return `${checked} Won’t tell you anything.`
-}
-
 /** One line naming an item that looks like the one being added: "Ultralight
  *  tent · Trailhead Outfitters · $389 · cooling off, 12 days left". */
 export function similarLine(wish: Wish, money: Money): string {
@@ -225,7 +207,7 @@ export function seenDay(point: Pick<PriceSeen, 'seen_on' | 'seen_at'>): string {
   return point.seen_on ?? toISODate(new Date(point.seen_at))
 }
 
-/** Under "Price now": "Checked Dec 2 · the same as when you added it",
+/** Under "Price now": "Checked Dec 2 · unchanged",
  *  "Seen Dec 2 in store · was $129", or that it has not been checked. */
 export function priceSeenLine(
   wish: Pick<Wish, 'price' | 'price_now' | 'price_seen'>,
@@ -240,33 +222,34 @@ export function priceSeenLine(
   const trend = trendText(wish, money)
   if (trend) return `${when} · ${trend}`
   // Said once it was read more than once: one reading is just the price.
-  return seen.readings > 1 ? `${when} · the same as when you added it` : when
+  return seen.readings > 1 ? `${when} · unchanged` : when
 }
 
-/** The wait, in a line: "Added Oct 31 · 30-day cool-off ended Nov 30 · 5
- *  days past it". */
-export function waitLine(
+/**
+ * The wait, as a headline and its facts: "28 days left" over Added Dec 4,
+ * Cool-off 30 days, Ends Jan 3, If bought now: Early. Once over, "5 days
+ * past cool-off", Ended Nov 30 and Waited out. The headline is the table's
+ * and the phone list's own words (`coolingShort`), so the item says what its
+ * row said.
+ */
+export function waitFacts(
   wish: Pick<Wish, 'added_on' | 'cooling' | 'cooling_days'>,
   dayMonth: DayMonth
-): string {
-  const added = `Added ${dayMonth(wish.added_on)}`
+): { headline: string; facts: { label: string; value: string }[] } {
   const { cooling } = wish
-  if (cooling.until === null) return `${added} · no cool-off`
-  const length = wish.cooling_days ? `${wish.cooling_days}-day cool-off` : 'Cool-off'
-  if (cooling.days_left > 0) {
-    return `${added} · ${length} ends ${dayMonth(cooling.until)} · ${days(cooling.days_left)} left`
+  const facts = [{ label: 'Added', value: dayMonth(wish.added_on) }]
+  if (cooling.until === null) facts.push({ label: 'Cool-off', value: 'None' })
+  else {
+    if (wish.cooling_days !== null) {
+      facts.push({ label: 'Cool-off', value: days(wish.cooling_days) })
+    }
+    // Ended only once it is behind you; on its last day it still ends today.
+    facts.push({ label: cooling.days_past ? 'Ended' : 'Ends', value: dayMonth(cooling.until) })
   }
-  const past = cooling.days_past ? `${days(cooling.days_past)} past it` : 'it ended today'
-  return `${added} · ${length} ended ${dayMonth(cooling.until)} · ${past}`
-}
-
-/** Under the wait: what buying it now would count as. */
-export function waitHelp(cooling: WishCooling, dayMonth: DayMonth): string {
-  if (cooling.until === null) return 'With no cool-off, buying it counts as waited out.'
-  if (cooling.days_left > 0) {
-    return `Bought before ${dayMonth(cooling.until)}, it counts as bought early. Nothing more.`
-  }
-  return 'Bought from here, it counts as waited out.'
+  // What marking it bought today would count as: early only while days are left.
+  const early = cooling.until !== null && cooling.days_left > 0
+  facts.push({ label: 'If bought now', value: early ? 'Early' : 'Waited out' })
+  return { headline: coolingShort(cooling), facts }
 }
 
 export interface OutcomeText {

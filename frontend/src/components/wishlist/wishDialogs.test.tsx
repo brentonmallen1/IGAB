@@ -241,6 +241,30 @@ describe('the item, opened', () => {
     )
   }
 
+  const openTab = (name: string) => fireEvent.click(screen.getByRole('tab', { name }))
+
+  // Every group was stacked in the side panel, and the header's actions
+  // were labelled buttons ("Make it Jane's priority", "Edit", "Delete").
+  it('the side panel is tabs, opening on the envelope; the header acts by icons', () => {
+    openItem()
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual([
+      'Envelope',
+      'Price watch',
+      'Notes',
+    ])
+    expect(screen.getByRole('tab', { name: 'Envelope' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByText('Available this month')).toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: 'Weekly' })).not.toBeInTheDocument()
+    for (const name of ['Jane’s priority', 'Edit', 'Delete']) {
+      expect(screen.getByRole('button', { name })).toHaveTextContent('')
+    }
+  })
+
+  it('a bought item has no price watch tab', () => {
+    openItem(makeWish({ ...poles, status: 'bought', bought_on: '2026-12-05' }))
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Envelope', 'Notes'])
+  })
+
   it('marks it noticed when it opens', () => {
     openItem()
     expect(api.notice).toHaveBeenCalledWith('poles')
@@ -249,17 +273,26 @@ describe('the item, opened', () => {
   it('shows where it is from, the wait, the envelope and its notes', () => {
     openItem()
     expect(screen.getByRole('dialog', { name: 'Trekking poles' })).toBeInTheDocument()
-    expect(
-      screen.getByText('Added 10-31 · 30-day cool-off ended 11-30 · 5 days past it')
-    ).toBeInTheDocument()
-    expect(screen.getByText('Bought from here, it counts as waited out.')).toBeInTheDocument()
+    // The wait in parts, not one sentence to parse: how far past, then each
+    // date under its own label.
+    expect(screen.getByText('5 days past cool-off')).toBeInTheDocument()
+    const facts = screen.getByText('Added').closest('dl')!
+    expect(facts).toHaveTextContent('Added10-31Cool-off30 daysEnded11-30If bought nowWaited out')
+    // The envelope's balance is a figure under the picker, without the
+    // envelope's name again in a box that read as a second picker.
+    expect(screen.getByText('Available this month').closest('div')).toHaveTextContent(
+      /^Available this month\$420/
+    )
+    expect(screen.queryByText(/Hobbies holds \$/)).not.toBeInTheDocument()
     expect(screen.getByText('Borrowing a pair first.')).toBeInTheDocument()
+    openTab('Notes')
     expect(screen.getByText('Carbon').tagName).toBe('STRONG')
   })
 
   it('an edit beside it is saved at once, with an undo', () => {
     api.update.mockImplementation((_v, { onSuccess }) => onSuccess())
     openItem()
+    openTab('Price watch')
     fireEvent.click(screen.getByRole('radio', { name: 'Weekly' }))
     expect(api.update.mock.calls[0][0]).toEqual({ id: 'poles', check_cadence: 'weekly' })
     expect(notify).toHaveBeenCalledWith('Checked weekly, first tomorrow', 'latest')
@@ -267,6 +300,7 @@ describe('the item, opened', () => {
 
   it('choosing a mark saves it with a value to start from', () => {
     openItem()
+    openTab('Price watch')
     fireEvent.click(screen.getByRole('radio', { name: 'Drops by a percent or more' }))
     expect(api.update.mock.calls[0][0]).toEqual({
       id: 'poles',
@@ -277,8 +311,9 @@ describe('the item, opened', () => {
 
   it('notes are edited in place and saved on Done', () => {
     openItem()
-    const notes = screen.getByRole('heading', { name: 'Notes' }).closest('section')!
-    fireEvent.click(within(notes).getByRole('button', { name: 'Edit' }))
+    openTab('Notes')
+    const notes = screen.getByRole('tabpanel')
+    fireEvent.click(within(notes).getByRole('button', { name: 'Edit notes' }))
     fireEvent.change(within(notes).getByRole('textbox'), { target: { value: 'Flick locks' } })
     fireEvent.click(within(notes).getByRole('button', { name: 'Done' }))
     expect(api.update.mock.calls[0][0]).toEqual({ id: 'poles', notes: 'Flick locks' })
@@ -290,7 +325,10 @@ describe('the item, opened', () => {
       onSuccess({ item: { ...poles, is_priority: true }, replaced: desk })
     )
     const { rerender } = openItem()
-    fireEvent.click(screen.getByRole('button', { name: 'Make it Jane’s priority' }))
+    const flag = screen.getByRole('button', { name: 'Jane’s priority' })
+    expect(flag).toHaveAttribute('aria-pressed', 'false')
+    expect(flag).toHaveTextContent('')
+    fireEvent.click(flag)
     expect(api.setPriority.mock.calls[0][0]).toEqual({ id: 'poles', on: true })
     const now = { ...poles, is_priority: true }
     rerender(
@@ -310,11 +348,7 @@ describe('the item, opened', () => {
       'aria-pressed',
       'true'
     )
-    expect(
-      screen.getByText(
-        'Took over from Standing desk frame. Jane, Sam and the household each have one.'
-      )
-    ).toBeInTheDocument()
+    expect(screen.getByText('Replaced Standing desk frame')).toBeInTheDocument()
   })
 
   it('delete asks first, then has an undo', async () => {
@@ -329,6 +363,65 @@ describe('the item, opened', () => {
     expect(api.del).toHaveBeenCalledWith('poles', expect.anything())
     expect(notify).toHaveBeenCalledWith('Deleted Trekking poles', 'latest')
     expect(onClose).toHaveBeenCalled()
+  })
+
+  // The priority sharing the envelope was a paragraph ("Ultralight tent
+  // ($389.00) is the household's priority and comes out of Hobbies too.
+  // Buying this first would leave $31.00 toward it.") with three facts in it.
+  it('a priority sharing the envelope is labelled values, with whose it is as a badge', () => {
+    const tent = makeWish({ id: 'tent', name: 'Ultralight tent', owner_user_id: null })
+    const wish = makeWish({
+      ...poles,
+      priority_share: {
+        item_id: 'tent',
+        name: 'Ultralight tent',
+        price: 389,
+        available: 420,
+        left_after: 31,
+      },
+    })
+    render(
+      <ItemDetail
+        budgetId="b1"
+        wish={wish}
+        wishlist={wishlist([wish, tent])}
+        members={MEMBERS}
+        onClose={vi.fn()}
+        onEdit={vi.fn()}
+        onBought={vi.fn()}
+        onLetGo={vi.fn()}
+        onPutBack={vi.fn()}
+      />
+    )
+    const list = screen.getByText('Available this month').closest('dl')!
+    expect(list).toHaveTextContent(
+      'Available this month$420Shared withUltralight tent · $389Household’s priorityLeft for it after this$31'
+    )
+    expect(screen.queryByText(/comes out of .* too/)).not.toBeInTheDocument()
+  })
+
+  it('a priority the item would leave short says by how much', () => {
+    const wish = makeWish({
+      ...poles,
+      priority_share: {
+        item_id: 'tent',
+        name: 'Ultralight tent',
+        price: 389,
+        available: 420,
+        left_after: -88,
+      },
+    })
+    openItem(wish)
+    expect(screen.getByText('Short for it after this').closest('div')).toHaveTextContent(
+      'Short for it after this$88'
+    )
+  })
+
+  it('a bought or let-go item says how it ended as labelled values', () => {
+    openItem(makeWish({ ...poles, status: 'bought', bought_on: '2026-12-05', paid: 109 }))
+    expect(screen.getByText('Paid').closest('dl')).toHaveTextContent(
+      'Bought2026-12-05Wait—Paid$109'
+    )
   })
 
   it('a let-go item offers Put it back instead of the ways to end it', () => {
@@ -367,16 +460,18 @@ describe('the item, opened', () => {
         reading('check', '2026-12-02T09:40:00Z'),
       ]
       openItem(watched)
+      openTab('Price watch')
       expect(screen.getByText('Checked 12-02 · next check 12-09')).toBeInTheDocument()
     })
 
     it('a check that could not read the page says so quietly, with Try again', () => {
       openItem({ ...watched, last_check_error: 'That page could not be loaded.' })
+      openTab('Price watch')
       expect(
         screen.getByText('The last check couldn’t read its page: That page could not be loaded.')
       ).toBeInTheDocument()
       fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
-      expect(api.check).toHaveBeenCalledWith('poles', expect.anything())
+      expect(api.check).toHaveBeenCalledWith({ id: 'poles' }, expect.anything())
     })
 
     it('with link reading off, says where to turn it on and reads nothing', () => {
@@ -395,7 +490,8 @@ describe('the item, opened', () => {
           />
         </MemoryRouter>
       )
-      expect(screen.getByRole('link', { name: 'System → AI' })).toBeInTheDocument()
+      openTab('Price watch')
+      expect(screen.getByRole('link', { name: 'turn it on in System → AI' })).toBeInTheDocument()
       expect(screen.getByRole('button', { name: /Check now/ })).toBeDisabled()
       expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
     })

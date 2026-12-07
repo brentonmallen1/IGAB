@@ -224,26 +224,13 @@ export function coolOffLabel(length: number): string {
 
 /** Under the cool-off: "30 days is your default. Ends Jan 4." */
 export function coolOffHelp(length: number, defaultDays: number, endsOn: string): string {
-  const isDefault = length === defaultDays ? `${coolOffLabel(length)} is your default. ` : ''
-  if (length === 0) return `${isDefault}No wait: it can be bought straight away.`
-  return `${isDefault}Ends ${endsOn}.`
-}
-
-/** The form's footer: "Cools off until Jan 4. Nothing is bought or set aside." */
-export function footerNote(length: number, endsOn: string): string {
-  const wait = length === 0 ? 'No cool-off.' : `Cools off until ${endsOn}.`
-  return `${wait} Nothing is bought or set aside.`
+  const when = length === 0 ? 'No wait' : `Ends ${endsOn}`
+  return length === defaultDays ? `${when} · your default` : when
 }
 
 /** "Jane's", "the household's": whose priority it would be. */
 export function possessive(ownerName: string | null): string {
   return ownerName === null ? 'the household’s' : `${ownerName}’s`
-}
-
-/** "Jane, Sam and the household each have one." */
-export function eachHaveOne(memberNames: string[]): string {
-  if (memberNames.length === 0) return 'The household has one.'
-  return `${memberNames.join(', ')} and the household each have one.`
 }
 
 /**
@@ -262,13 +249,13 @@ export function priorityHolder(
   )
 }
 
-/** Under the priority switch, before it is set. */
-export function priorityHelp(memberNames: string[], holder: Wish | null): string {
-  const one = eachHaveOne(memberNames)
-  return holder ? `${one} This would take over from ${holder.name}.` : one
+/** Under the priority switch, before it is set: the priority it would
+ *  replace, if that owner has one. */
+export function priorityHelp(holder: Wish | null): string | undefined {
+  return holder ? `Replaces ${holder.name}` : undefined
 }
 
 /** Under the priority toggle, after it took over from another. */
-export function tookOverText(replaced: Pick<Wish, 'name'>, memberNames: string[]): string {
-  return `Took over from ${replaced.name}. ${eachHaveOne(memberNames)}`
+export function tookOverText(replaced: Pick<Wish, 'name'>): string {
+  return `Replaced ${replaced.name}`
 }

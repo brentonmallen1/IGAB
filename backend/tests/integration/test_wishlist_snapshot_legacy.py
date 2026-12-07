@@ -244,8 +244,13 @@ async def test_pins_that_meet_on_the_household_restore_as_one(
             # the household's. The trimmer's owner is then not a member.
             if row["name"] == "Hedge trimmer":
                 row["owner_user_id"] = someone_else
+                # Made first, said outright: both rows are made in the test's
+                # one transaction, where now() is the same for each, and the
+                # tie fell to their random ids — the planter won half the time.
+                row["created_at"] = "2026-06-01T00:00:00+00:00"
             else:
                 row["owner_user_id"] = None
+                row["created_at"] = "2026-06-02T00:00:00+00:00"
             row["is_priority"] = True
             return row
 

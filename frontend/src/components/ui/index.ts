@@ -33,6 +33,7 @@ export {
   type SegmentedOption,
 } from './Choice'
 export { cn } from './cn'
+export { Facts, type Fact, type FactsProps } from './Facts'
 export { Field, type FieldProps } from './Field'
 export { useField } from './fieldContext'
 export { Fab, IconButton, type FabProps, type IconButtonProps } from './IconButton'
@@ -54,5 +55,12 @@ export {
   type TableProps,
   type TableRowProps,
 } from './Table'
-export { Tabs, type TabOption, type TabsProps } from './Tabs'
+export {
+  PanelTabs,
+  Tabs,
+  type PanelTab,
+  type PanelTabsProps,
+  type TabOption,
+  type TabsProps,
+} from './Tabs'
 export { TONE_TINT, type Tone } from './tones'

@@ -1,9 +1,11 @@
 """Wishlist endpoints — thin: parse, authorise, delegate, return.
 
 Reads take the browser's `today`; writes carry it as `client_today`
-(`ClientDated`). A picture is uploaded (PUT …/{id}/picture) or fetched from a
-shop's page when an item is saved with the `picture_url` "Fill from link"
-found; either way it is kept by `services/wishlist_pictures.py`.
+(`ClientDated`). A picture is uploaded (PUT …/{id}/picture), fetched when an
+item is saved with a `picture_url` (the one "Fill from link" found, or one a
+person typed), or taken from the item's page by the read straight after a
+save (`page_readings.check_now`); either way it is kept by
+`services/wishlist_pictures.py`.
 """
 
 import uuid
@@ -50,7 +52,7 @@ from igab.domain.exceptions import InvariantViolation, NotFoundError
 from igab.guide.wishlist import fill_from_page
 from igab.guide.wishlist_service import WishlistService
 from igab.services import web_reader
-from igab.services.price_checks import READING_OFF
+from igab.services.price_checks import READING_OFF, picture_from_link
 from igab.services.settings_service import SettingsService
 from igab.services.wishlist_pictures import PICTURE_MEDIA_TYPE
 
@@ -144,25 +146,6 @@ async def fill_from_link(
     return LinkFillOut(url=url, **fill.__dict__)
 
 
-async def _picture_from_link(
-    settings: SettingsService, service: WishlistService, url: str | None
-) -> tuple[bytes | None, str | None]:
-    """The picture at `url` (a page's product photo), fetched under the
-    link-reading rules — or no picture and why. Never a refusal of the save:
-    the item is what was asked for, and its picture a nicety."""
-    if not url:
-        return None, None
-    reader = await web_reader.reader_of_saved(settings, url)
-    if reader is None:
-        return None, READING_OFF
-    # Nothing is held while the picture downloads.
-    await service.session.commit()
-    try:
-        return await reader.picture(url), None
-    except web.Refused as e:
-        return None, str(e)
-
-
 # ── tags (declared before the item routes so `tags` never reads as an id) ──
 
 
@@ -234,7 +217,7 @@ async def create_item(
     settings: SettingsDep,
     payload: WishCreate,
 ) -> WishOut:
-    picture, note = await _picture_from_link(settings, service, payload.picture_url)
+    picture, note = await picture_from_link(service.session, settings, payload.picture_url)
     try:
         data = payload.model_dump(exclude={"picture_url"})
         if "owner_user_id" not in payload.model_fields_set:
@@ -266,7 +249,7 @@ async def update_item(
 ) -> WishOut:
     try:
         before = (await service.get_item(budget_id, item_id)).url
-        picture, note = await _picture_from_link(settings, service, payload.picture_url)
+        picture, note = await picture_from_link(service.session, settings, payload.picture_url)
         data = payload.model_dump(exclude_unset=True, exclude={"picture_url"})
         try:
             saved = await service.update(budget_id, item_id, data, picture=picture)
