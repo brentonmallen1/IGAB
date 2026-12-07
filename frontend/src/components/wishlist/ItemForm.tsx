@@ -3,7 +3,6 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import type { BudgetMember } from '../../api/budgetMembers'
 import { useBudgetMonth } from '../../api/budgets'
-import { useCategories } from '../../api/categories'
 import { apiErrorMessage } from '../../api/client'
 import {
   useCheckWishPrice,
@@ -38,9 +37,10 @@ import {
   Textarea,
   type SegmentedOption,
 } from '../ui'
+import { EnvelopeBalance } from './EnvelopeBalance'
 import { EnvelopePicker } from './EnvelopePicker'
 import { NotesEditor } from './NotesEditor'
-import { PriceWatchFields } from './PriceWatchFields'
+import { PriceWatchFields, ReadingOffNote } from './PriceWatchFields'
 import { WishPicture } from './WishPicture'
 import { WishTagsField } from './WishTagsField'
 import { similarLine, watchSummary } from './wishCopy'
@@ -77,6 +77,10 @@ interface Props {
 }
 
 const OPTIONAL = <span className="font-normal text-fg-muted"> · optional</span>
+
+/** A picture's address: the server fetches it under the link-reading rules
+ *  and says why when it cannot; this only catches what is plainly not one. */
+const PICTURE_LINK = /^https?:\/\/\S+$/i
 
 /** What Fill from link found, in one line under the link. */
 function filledNote(fill: LinkFill): string {
@@ -119,6 +123,11 @@ export function ItemForm({ budgetId, wishlist, members, meId, editing, onClose, 
   const [dismissed, setDismissed] = useState<string[]>([])
   // A picture chosen while adding waits for the item, then joins its undo.
   const [file, setFile] = useState<File | null>(null)
+  // Taken away in this form: the read after saving then leaves it without.
+  const [pictureGone, setPictureGone] = useState(false)
+  // A picture's own address, typed while its field is open.
+  const [pictureLink, setPictureLink] = useState<string | null>(null)
+  const [pictureLinkError, setPictureLinkError] = useState<string | undefined>()
   const [saving, setSaving] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
 
@@ -156,15 +165,9 @@ export function ItemForm({ budgetId, wishlist, members, meId, editing, onClose, 
   const match = similar.find((s) => !dismissed.includes(s.item.id))?.item ?? null
 
   // ── the envelope's balance, as the budget page reads it this month ─────
-  const { data: categories } = useCategories(budgetId)
   const { data: month } = useBudgetMonth(budgetId, currentMonthStart())
-  const envelopeName = categories?.find((c) => c.id === draft.categoryId)?.name ?? null
   const available =
     month?.category_balances.find((b) => b.category_id === draft.categoryId)?.available ?? null
-  const envelopeHelp =
-    envelopeName === null
-      ? 'Only shows you a balance. Nothing is set aside or moved.'
-      : `${envelopeName}${available === null ? '' : ` holds ${formatMoney(available)} this month`}. Nothing is set aside; this only shows you the balance.`
 
   // ── the wait ───────────────────────────────────────────────────────────
   const addedOn = editing?.added_on ?? today()
@@ -194,9 +197,10 @@ export function ItemForm({ budgetId, wishlist, members, meId, editing, onClose, 
 
   const onPicked = (picked: File | undefined) => {
     if (!picked) return
+    setPictureGone(false)
+    set('pictureUrl', null)
     if (!editing) {
       setFile(picked)
-      set('pictureUrl', null)
       return
     }
     // Editing: the picture is its own change, kept now, like the item's
@@ -208,6 +212,26 @@ export function ItemForm({ budgetId, wishlist, members, meId, editing, onClose, 
         onError: (e) => toast.error(apiErrorMessage(e, 'Could not keep the picture')),
       }
     )
+  }
+
+  /** A picture's own address: shown now, fetched by the server on save. */
+  const applyPictureLink = () => {
+    const link = (pictureLink ?? '').trim()
+    if (!PICTURE_LINK.test(link)) {
+      setPictureLinkError('Enter the picture’s address, starting with https://')
+      return
+    }
+    setPictureLinkError(undefined)
+    setFile(null)
+    setPictureGone(false)
+    set('pictureUrl', link)
+    setPictureLink(null)
+  }
+
+  const takePictureAway = () => {
+    setFile(null)
+    set('pictureUrl', null)
+    setPictureGone(true)
   }
 
   const onFill = () => {
@@ -231,11 +255,16 @@ export function ItemForm({ budgetId, wishlist, members, meId, editing, onClose, 
   }
 
   // ── saving ─────────────────────────────────────────────────────────────
-  const afterSave = (saved: Wish) => {
+  /** After a save. `hadPicture`: the item had one before this form. */
+  const afterSave = (saved: Wish, hadPicture: boolean, batch: string | null = null) => {
     if (saved.picture_note) toast(saved.picture_note)
     // The server's call: a new link is read now, so the item opens with what
-    // its page says.
-    if (saved.read_link) check.mutate(saved.id)
+    // its page says — and, with no picture given or taken away, with the
+    // picture the page names, in the add's own undo.
+    if (saved.read_link) {
+      const givenOrGone = !!file || !!draft.pictureUrl || pictureGone || hadPicture
+      check.mutate({ id: saved.id, take_picture: !givenOrGone, batch })
+    }
   }
 
   const save = async () => {
@@ -251,7 +280,7 @@ export function ItemForm({ budgetId, wishlist, members, meId, editing, onClose, 
     try {
       if (editing) {
         const saved = await update.mutateAsync({ id: editing.id, ...out.body })
-        afterSave(saved)
+        afterSave(saved, !!editing.picture_key)
         notify(`Saved ${saved.name}`, 'latest')
         onOpen(saved.id)
         return
@@ -264,7 +293,7 @@ export function ItemForm({ budgetId, wishlist, members, meId, editing, onClose, 
           toast.error(apiErrorMessage(e, 'The item was added; its picture could not be kept'))
         }
       }
-      afterSave(made)
+      afterSave(made, false, made.change_batch ?? null)
       notify(
         `Added ${made.name} to the wishlist`,
         made.change_batch ? { batch: made.change_batch } : 'latest'
@@ -306,7 +335,7 @@ export function ItemForm({ budgetId, wishlist, members, meId, editing, onClose, 
           .mutateAsync({ id: target.id, file })
           .catch((e) => toast.error(apiErrorMessage(e, 'Its picture could not be kept')))
       }
-      afterSave(saved)
+      afterSave(saved, !!target.picture_key)
       notify(`${saved.name} now has what you typed`, 'latest')
       onOpen(saved.id)
     } catch {
@@ -433,20 +462,23 @@ export function ItemForm({ budgetId, wishlist, members, meId, editing, onClose, 
                     onChange={(ids) => set('tagIds', ids)}
                   />
                 </Field>
-                <Field label={<>Would come out of{OPTIONAL}</>} hint={envelopeHelp}>
-                  <EnvelopePicker
-                    budgetId={budgetId}
-                    value={draft.categoryId}
-                    onChange={(id) =>
-                      setDraft((d) => ({
-                        ...d,
-                        categoryId: id,
-                        // A mark is about the envelope; with none, none.
-                        ...(id === null ? { markKind: 'none' as const, markValue: '' } : {}),
-                      }))
-                    }
-                  />
-                </Field>
+                <div className="flex flex-col gap-sm">
+                  <Field label={<>Would come out of{OPTIONAL}</>}>
+                    <EnvelopePicker
+                      budgetId={budgetId}
+                      value={draft.categoryId}
+                      onChange={(id) =>
+                        setDraft((d) => ({
+                          ...d,
+                          categoryId: id,
+                          // A mark is about the envelope; with none, none.
+                          ...(id === null ? { markKind: 'none' as const, markValue: '' } : {}),
+                        }))
+                      }
+                    />
+                  </Field>
+                  <EnvelopeBalance available={draft.categoryId === null ? null : available} />
+                </div>
               </div>
             </DialogSection>
             <DialogSection title="The wait">
@@ -519,7 +551,19 @@ export function ItemForm({ budgetId, wishlist, members, meId, editing, onClose, 
                 onClick={() => fileInput.current?.click()}
               >
                 <ImagePlus aria-hidden />
-                Change picture
+                Upload a picture
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                aria-expanded={pictureLink !== null}
+                onClick={() => {
+                  setPictureLinkError(undefined)
+                  setPictureLink((l) => (l === null ? '' : null))
+                }}
+              >
+                <Link2 aria-hidden />
+                Picture from a link
               </Button>
               {editing?.picture_key && !fileUrl && !draft.pictureUrl && (
                 <Button
@@ -528,22 +572,18 @@ export function ItemForm({ budgetId, wishlist, members, meId, editing, onClose, 
                   busy={removePicture.isPending}
                   onClick={() =>
                     removePicture.mutate(editing.id, {
-                      onSuccess: () => notify('Picture removed', 'latest'),
+                      onSuccess: () => {
+                        setPictureGone(true)
+                        notify('Picture removed', 'latest')
+                      },
                     })
                   }
                 >
                   Remove picture
                 </Button>
               )}
-              {!editing && hasPicture && (
-                <Button
-                  size="sm"
-                  variant="remove"
-                  onClick={() => {
-                    setFile(null)
-                    set('pictureUrl', null)
-                  }}
-                >
+              {(editing ? !!draft.pictureUrl : hasPicture) && (
+                <Button size="sm" variant="remove" onClick={takePictureAway}>
                   Remove picture
                 </Button>
               )}
@@ -584,6 +624,45 @@ export function ItemForm({ budgetId, wishlist, members, meId, editing, onClose, 
                   />
                 </Field>
               </div>
+              {pictureLink !== null && (
+                <div className="flex flex-col gap-xs">
+                  <div className="flex flex-wrap items-end gap-sm">
+                    <Field label="Picture link" error={pictureLinkError} className="min-w-0 flex-1">
+                      <Input
+                        type="url"
+                        inputMode="url"
+                        autoFocus
+                        placeholder="https://"
+                        value={pictureLink}
+                        maxLength={limits.max_url}
+                        disabled={!wishlist.reads_links}
+                        onChange={(e) => setPictureLink(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault()
+                            applyPictureLink()
+                          }
+                        }}
+                      />
+                    </Field>
+                    <Button
+                      disabled={!wishlist.reads_links || !pictureLink.trim()}
+                      onClick={applyPictureLink}
+                    >
+                      Use it
+                    </Button>
+                  </div>
+                  {wishlist.reads_links ? (
+                    // Under the row, not as the field's hint: a hint makes
+                    // the field taller than its button, and Use it drops.
+                    <p className="m-0 text-xs text-fg-muted">
+                      The address of the picture itself. It is fetched and kept when you save.
+                    </p>
+                  ) : (
+                    <ReadingOffNote needs="Keeping a picture from a link fetches it" />
+                  )}
+                </div>
+              )}
             </div>
           </div>
 

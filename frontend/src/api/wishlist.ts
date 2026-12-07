@@ -649,13 +649,27 @@ export function useWishReadings(budgetId: string, wishId: string | null) {
  *  way the item is refetched: a failure is kept on it (`last_check_error`),
  *  a reading clears that, and both move its next check — and a reading may
  *  reach a mark, which the menu dot answers to. */
+/** A check of a wish's page. `take_picture` is for the read straight after
+ *  a save: the picture the page names becomes the item's if it still has
+ *  none, joined to the add's undo by `batch` (`CheckNowIn`). */
+export interface CheckNow {
+  id: string
+  take_picture?: boolean
+  batch?: string | null
+}
+
 export function useCheckWishPrice(budgetId: string) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (wishId: string) =>
-      apiClient.post<PageReading>(`/${budgetId}/wishlist/${wishId}/readings`).then((r) => r.data),
-    onSettled: (_, __, wishId) => {
-      invalidatePrices(qc, budgetId, wishId)
+    mutationFn: ({ id, ...body }: CheckNow) =>
+      apiClient
+        .post<PageReading>(
+          `/${budgetId}/wishlist/${id}/readings`,
+          body.take_picture ? body : undefined
+        )
+        .then((r) => r.data),
+    onSettled: (_, __, { id }) => {
+      invalidatePrices(qc, budgetId, id)
     },
   })
 }

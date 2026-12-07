@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { Surface } from '../common/Surface'
 import { Badge } from './Badge'
+import { Facts } from './Facts'
 import { MediaSlot } from './MediaSlot'
 import { Meter } from './Meter'
 import { Table, TableCell, TableGroupRow, TableHeaderCell, TableRow } from './Table'
@@ -85,6 +86,27 @@ export const Meters: Story = {
       {[0, 0.25, 0.6, 1].map((v) => (
         <Meter key={v} value={v} label="Cool-off" valueText={`${Math.round(v * 100)}%`} />
       ))}
+    </div>
+  ),
+}
+
+/** Facts: a label over each value, side by side, for a few short ones; one
+ *  to a line, label and figure at either end, for a figure beside a picker. */
+export const FactLists: Story = {
+  render: () => (
+    <div className="flex max-w-[480px] flex-col gap-lg">
+      <div className="flex flex-col gap-xs">
+        <span className="text-lg font-semibold text-fg">28 days left</span>
+        <Meter value={0.07} label="Cool-off" valueText="28 days left" />
+        <Facts
+          items={[
+            { label: 'Added', value: 'Dec 4' },
+            { label: 'Cool-off', value: '30 days' },
+            { label: 'Ends', value: 'Jan 3' },
+          ]}
+        />
+      </div>
+      <Facts layout="list" items={[{ label: 'Available this month', value: '$420.00' }]} />
     </div>
   ),
 }

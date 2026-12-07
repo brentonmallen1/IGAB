@@ -39,11 +39,11 @@ interface Props {
  * where to switch it on. The one switch behind Check now, the daily checks
  * and Fill from link (`ai_web_enabled`, System → AI → Assistant).
  */
-export function ReadingOffNote() {
+export function ReadingOffNote({ needs = 'Checking a price reads its page' }: { needs?: string }) {
   return (
     <p className="m-0 text-xs text-fg-secondary">
-      Checking a price reads its page, and reading links is switched off. Turn on “Let the assistant
-      read a pasted link” in <Link to={aiSettingsHref('assistant')}>System → AI</Link>.
+      {needs}, and reading links is switched off. Turn on “Let the assistant read a pasted link” in{' '}
+      <Link to={aiSettingsHref('assistant')}>System → AI</Link>.
     </p>
   )
 }

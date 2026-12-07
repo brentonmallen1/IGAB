@@ -11,7 +11,7 @@ import {
   similarLine,
   tagCounts,
   waitHelp,
-  waitLine,
+  waitFacts,
   watchSummary,
 } from './wishCopy'
 
@@ -106,30 +106,48 @@ describe('Price now', () => {
 })
 
 describe('the wait', () => {
-  it('while cooling: when it ends and how long is left', () => {
+  // The wait was one sentence ("Added Dec 4 · 30-day cool-off ends Jan 3 ·
+  // 28 days left"), which had to be parsed to find a single date in it.
+  it('while cooling: how long is left, over when it started, its length and its end', () => {
     const w = makeWish()
-    expect(waitLine(w, dayMonth)).toBe('Added Nov 26 · 30-day cool-off ends Dec 26 · 20 days left')
+    expect(waitFacts(w, dayMonth)).toEqual({
+      headline: '20 days left',
+      facts: [
+        { label: 'Added', value: 'Nov 26' },
+        { label: 'Cool-off', value: '30 days' },
+        { label: 'Ends', value: 'Dec 26' },
+      ],
+    })
     expect(waitHelp(w.cooling, dayMonth)).toBe(
       'Bought before Dec 26, it counts as bought early. Nothing more.'
     )
   })
 
-  it('once over: how long past it', () => {
+  it('once over: how long past it, and the day it ended', () => {
     const w = makeWish({
       added_on: '2026-10-31',
       cooling: { until: '2026-11-30', days_left: 0, days_past: 5 },
     })
-    expect(waitLine(w, dayMonth)).toBe(
-      'Added Oct 31 · 30-day cool-off ended Nov 30 · 5 days past it'
-    )
+    const { headline, facts } = waitFacts(w, dayMonth)
+    expect(headline).toBe('5 days past cool-off')
+    expect(facts.at(-1)).toEqual({ label: 'Ended', value: 'Nov 30' })
     expect(waitHelp(w.cooling, dayMonth)).toBe('Bought from here, it counts as waited out.')
   })
 
-  it('on its last day, and with none', () => {
+  it('on its last day it still ends; with none, it says none', () => {
     const last = makeWish({ cooling: { until: '2026-12-06', days_left: 0, days_past: 0 } })
-    expect(waitLine(last, dayMonth)).toMatch(/ended Dec 6 · it ended today$/)
+    expect(waitFacts(last, dayMonth)).toMatchObject({
+      headline: 'Cool-off ends today',
+      facts: expect.arrayContaining([{ label: 'Ends', value: 'Dec 6' }]),
+    })
     const none = makeWish({ cooling: { until: null, days_left: 0, days_past: null } })
-    expect(waitLine(none, dayMonth)).toBe('Added Nov 26 · no cool-off')
+    expect(waitFacts(none, dayMonth)).toEqual({
+      headline: 'No cool-off',
+      facts: [
+        { label: 'Added', value: 'Nov 26' },
+        { label: 'Cool-off', value: 'None' },
+      ],
+    })
   })
 })
 

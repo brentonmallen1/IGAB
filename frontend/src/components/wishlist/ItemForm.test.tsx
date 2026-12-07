@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SimilarWish, Wish, Wishlist } from '../../api/wishlist'
 import { makeWish, makeWishlistFigures } from '../../test-utils/factories'
@@ -204,6 +205,97 @@ describe('adding an item', () => {
   })
 })
 
+describe('a picture from a link', () => {
+  async function add() {
+    type('Item', 'Trekking poles')
+    type('Price', '119')
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Add to the wishlist' }))
+    })
+  }
+
+  it('a picture’s own address is shown, then sent for the server to fetch', async () => {
+    openForm()
+    fireEvent.click(screen.getByRole('button', { name: 'Picture from a link' }))
+    type('Picture link', 'https://trailhead.example/img/poles.jpg')
+    fireEvent.click(screen.getByRole('button', { name: 'Use it' }))
+    expect(screen.getByRole('img', { name: 'The picture from its page' })).toHaveAttribute(
+      'src',
+      'https://trailhead.example/img/poles.jpg'
+    )
+    await add()
+    expect(api.create).toHaveBeenCalledWith(
+      expect.objectContaining({ picture_url: 'https://trailhead.example/img/poles.jpg' })
+    )
+  })
+
+  it('something that is not an address is caught before it is sent', () => {
+    openForm()
+    fireEvent.click(screen.getByRole('button', { name: 'Picture from a link' }))
+    type('Picture link', 'poles.jpg')
+    fireEvent.click(screen.getByRole('button', { name: 'Use it' }))
+    expect(screen.getByText('Enter the picture’s address, starting with https://')).toBeVisible()
+  })
+
+  it('with link reading off, says so instead of taking one', () => {
+    render(
+      <MemoryRouter>
+        <ItemForm
+          budgetId="b1"
+          wishlist={{ ...wishlist(), reads_links: false }}
+          members={MEMBERS}
+          meId="u-jane"
+          editing={null}
+          onClose={onClose}
+          onOpen={onOpen}
+        />
+      </MemoryRouter>
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Picture from a link' }))
+    expect(screen.getByLabelText('Picture link')).toBeDisabled()
+    expect(screen.getByText(/Keeping a picture from a link fetches it/)).toBeInTheDocument()
+  })
+
+  describe('saved with a link and no picture', () => {
+    beforeEach(() => {
+      api.create.mockImplementation(async (body: Partial<Wish>) => ({
+        ...makeWish({ id: 'new', name: body.name }),
+        read_link: true,
+        change_batch: 'batch-1',
+      }))
+    })
+
+    it('the read after the add takes its page’s picture, in the add’s undo', async () => {
+      openForm()
+      await add()
+      expect(api.check).toHaveBeenCalledWith({ id: 'new', take_picture: true, batch: 'batch-1' })
+    })
+
+    it('not when a picture was chosen', async () => {
+      openForm()
+      URL.createObjectURL = vi.fn(() => 'blob:poles')
+      URL.revokeObjectURL = vi.fn()
+      const input = document.querySelector('input[type="file"]') as HTMLInputElement
+      fireEvent.change(input, {
+        target: { files: [new File(['x'], 'p.png', { type: 'image/png' })] },
+      })
+      await add()
+      expect(api.check).toHaveBeenCalledWith(expect.objectContaining({ take_picture: false }))
+    })
+
+    it('not when the person took the picture away', async () => {
+      openForm()
+      fireEvent.click(screen.getByRole('button', { name: 'Picture from a link' }))
+      type('Picture link', 'https://trailhead.example/img/poles.jpg')
+      fireEvent.click(screen.getByRole('button', { name: 'Use it' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Remove picture' }))
+      await add()
+      expect(api.create.mock.calls[0][0]).not.toHaveProperty('picture_url')
+      expect(api.check).toHaveBeenCalledWith(expect.objectContaining({ take_picture: false }))
+    })
+  })
+})
+
 describe('Fill from link', () => {
   it('fills the item, vendor, price and picture, and says to check them', () => {
     api.fill.mockImplementation((_url: string, { onSuccess }) =>
@@ -297,11 +389,11 @@ describe('the price watch', () => {
 
   it('with an envelope, offers the marks and says what the envelope holds', () => {
     openForm(makeWish({ envelope: { category_id: 'c-hobbies', name: 'Hobbies', available: 420 } }))
-    expect(
-      screen.getByText(
-        'Hobbies holds $420.00 this month. Nothing is set aside; this only shows you the balance.'
-      )
-    ).toBeInTheDocument()
+    // A figure beside its label, not a second "Hobbies holds …" under the
+    // picker that read as another picker.
+    const balance = screen.getByText('Available this month').closest('div')!
+    expect(balance).toHaveTextContent('Available this month$420.00')
+    expect(screen.queryByText(/Hobbies holds \$/)).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Set up' }))
     expect(screen.getByRole('radio', { name: 'Drops by a percent or more' })).toBeEnabled()
   })

@@ -66,10 +66,32 @@ ReaderFor = Callable[[SettingsService, str], Awaitable[PageReader | None]]
 @dataclass(frozen=True)
 class CheckResult:
     """How one check went: the reading kept, or why the page could not be
-    read. Never both."""
+    read. Never both. `picture_url` is the product picture the page named,
+    for a caller that may keep it (`check_now`); the watch never does."""
 
     reading: PageSnapshot | None
     error: str | None
+    picture_url: str | None = None
+
+
+async def picture_from_link(
+    session: AsyncSession, settings: SettingsService, url: str | None
+) -> tuple[bytes | None, str | None]:
+    """The picture at `url` (a page's product photo, or one a person gave
+    the address of), fetched under the link-reading rules — or no picture
+    and why. Never a refusal of what asked for it: the item is what was
+    wanted, and its picture a nicety."""
+    if not url:
+        return None, None
+    reader = await web_reader.reader_of_saved(settings, url)
+    if reader is None:
+        return None, READING_OFF
+    # Nothing is held while the picture downloads.
+    await session.commit()
+    try:
+        return await reader.picture(url), None
+    except web.Refused as e:
+        return None, str(e)
 
 
 def due_for_check(today: date) -> ColumnElement[bool]:
@@ -150,4 +172,6 @@ async def check_price(
             fresh.next_check_on = next_check_on(fresh.check_cadence, today)
         await session.flush()
         await session.commit()
-    return CheckResult(reading=reading, error=error)
+    return CheckResult(
+        reading=reading, error=error, picture_url=page.get("image") if page else None
+    )

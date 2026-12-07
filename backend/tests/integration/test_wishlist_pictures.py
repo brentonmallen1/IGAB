@@ -310,6 +310,83 @@ class TestAPictureFromALink:
         assert r.json()["picture_key"]
 
 
+class TestAPictureFromTheReadAfterASave:
+    """Saved with a link and no picture, the read the form makes straight
+    after the save keeps the picture the page names — "grab it from the
+    link" without pressing Fill from link. Only that read: Check now and
+    the nightly watch never add a change nobody made."""
+
+    def _read(self, api_client, budget, item, **body):
+        return api_client.post(f"{_url(budget)}/{item['id']}/readings", json=body or None)
+
+    async def test_an_add_gets_its_pages_picture_in_the_same_undo(self, api_client, budget, net):
+        await _switch_on(api_client)
+        _serving(net, _png(400, 300))
+        item = await _add(api_client, budget, url=TENT)
+        assert item["picture_key"] is None
+        r = await self._read(
+            api_client, budget, item, take_picture=True, batch=item["change_batch"]
+        )
+        assert r.status_code == 200, r.text
+        assert r.json()["price"] == 449.0
+        got = await api_client.get(f"{_url(budget)}/{item['id']}/picture")
+        assert Image.open(io.BytesIO(got.content)).size == (400, 300)
+        # "Add it" is still one ⌘Z, picture and all.
+        await _undo(api_client, budget)
+        items = (await api_client.get(_url(budget), params={"today": TODAY.isoformat()})).json()
+        assert items["items"] == []
+
+    async def test_an_edit_gets_it_as_a_change_of_its_own(self, api_client, budget, net):
+        await _switch_on(api_client)
+        _serving(net, _png())
+        item = await _add(api_client, budget)
+        r = await api_client.patch(
+            f"{_url(budget)}/{item['id']}",
+            json={"url": TENT, "client_today": TODAY.isoformat()},
+        )
+        assert r.json()["read_link"] is True
+        assert (await self._read(api_client, budget, item, take_picture=True)).status_code == 200
+        assert (await _item(api_client, budget, item["id"]))["picture_key"]
+        await _undo(api_client, budget)
+        after = await _item(api_client, budget, item["id"])
+        assert (after["picture_key"], after["url"]) == (None, TENT)
+
+    async def test_check_now_reads_the_price_and_nothing_else(self, api_client, budget, net):
+        await _switch_on(api_client)
+        _serving(net, _png())
+        item = await _add(api_client, budget, url=TENT)
+        assert (await self._read(api_client, budget, item)).status_code == 200
+        assert (await _item(api_client, budget, item["id"]))["picture_key"] is None
+        assert not any(r.url.path.startswith("/img/") for r in net.requests)
+
+    async def test_a_picture_it_already_has_is_kept(self, api_client, budget, net):
+        await _switch_on(api_client)
+        _serving(net, _png(90, 60))
+        item = await _add(api_client, budget, url=TENT)
+        mine = (await _upload(api_client, budget, item, _png(64, 48))).json()["picture_key"]
+        assert (await self._read(api_client, budget, item, take_picture=True)).status_code == 200
+        assert (await _item(api_client, budget, item["id"]))["picture_key"] == mine
+
+    async def test_one_that_cannot_be_kept_leaves_the_reading(self, api_client, budget, net):
+        await _switch_on(api_client)
+        _serving(net, b"<html>not an image</html>")
+        item = await _add(api_client, budget, url=TENT)
+        r = await self._read(api_client, budget, item, take_picture=True)
+        assert r.status_code == 200, r.text
+        assert (await _item(api_client, budget, item["id"]))["picture_key"] is None
+
+    async def test_another_items_add_is_not_joined(self, api_client, budget, net):
+        await _switch_on(api_client)
+        _serving(net, _png())
+        tent = await _add(api_client, budget, name="Tent")
+        poles = await _add(api_client, budget, url=TENT)
+        r = await self._read(
+            api_client, budget, poles, take_picture=True, batch=tent["change_batch"]
+        )
+        assert r.status_code == 200, r.text
+        assert (await _item(api_client, budget, poles["id"]))["picture_key"] is None
+
+
 class TestEndingPreview:
     """What the Bought and Let go dialogs say before anything is marked."""
 

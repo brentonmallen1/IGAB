@@ -27,7 +27,8 @@ import { Dialog } from '../common/Dialog/Dialog'
 import { DialogColumns, DialogSection } from '../common/Dialog/DialogLayout'
 import { Markdown } from '../common/Markdown'
 import { Surface } from '../common/Surface'
-import { Button, Field, Input, Meter, Select } from '../ui'
+import { Button, Facts, Field, Input, Meter, Select } from '../ui'
+import { EnvelopeBalance } from './EnvelopeBalance'
 import { EnvelopePicker } from './EnvelopePicker'
 import { NotesEditor } from './NotesEditor'
 import { PriceSparkline } from './PriceSparkline'
@@ -36,12 +37,11 @@ import { WishPicture } from './WishPicture'
 import { WishTagsField } from './WishTagsField'
 import {
   coolingProgress,
-  coolingShort,
   lastCheckedOn,
   linkText,
   priceSeenLine,
   waitHelp,
-  waitLine,
+  waitFacts,
   waitedText,
   watchStatusLine,
 } from './wishCopy'
@@ -165,15 +165,18 @@ export function ItemDetail({
   }
 
   const checkNow = () =>
-    check.mutate(wish.id, {
-      onSuccess: (r) =>
-        toast.success(
-          r.price === null
-            ? 'Read its page; it named no price'
-            : `Its page says ${formatMoney(r.price)}`
-        ),
-      onError: (e) => toast.error(apiErrorMessage(e, 'Could not read its page')),
-    })
+    check.mutate(
+      { id: wish.id },
+      {
+        onSuccess: (r) =>
+          toast.success(
+            r.price === null
+              ? 'Read its page; it named no price'
+              : `Its page says ${formatMoney(r.price)}`
+          ),
+        onError: (e) => toast.error(apiErrorMessage(e, 'Could not read its page')),
+      }
+    )
 
   const togglePriority = () =>
     setPriority.mutate(
@@ -218,6 +221,7 @@ export function ItemDetail({
   const share = wish.priority_share
   const shareOwner = share ? wishlist.items.find((w) => w.id === share.item_id) : undefined
   const progress = coolingProgress(wish)
+  const wait = waitFacts(wish, formatDayMonth)
 
   const header = (
     <div className="flex flex-col items-end gap-xs phone:items-start">
@@ -323,35 +327,23 @@ export function ItemDetail({
                     }
                   />
                 </Field>
-                {wish.envelope && (
-                  <Surface className="flex flex-col gap-xs px-md py-sm text-sm">
-                    <p className="m-0 text-fg">
-                      {wish.envelope.name} holds{' '}
-                      <span className="font-semibold tabular-nums">
-                        {formatMoney(wish.envelope.available)}
-                      </span>{' '}
-                      this month.
+                <EnvelopeBalance available={wish.envelope?.available ?? null}>
+                  {wish.envelope && share && (
+                    <p className="m-0 text-sm text-fg-secondary">
+                      {share.name}
+                      {` (${formatMoney(share.price)})`} is{' '}
+                      {possessive(
+                        shareOwner?.owner_user_id
+                          ? ownerLabel(shareOwner.owner_user_id, members)
+                          : null
+                      )}{' '}
+                      priority and comes out of {wish.envelope.name} too.{' '}
+                      {share.left_after >= 0
+                        ? `Buying this first would leave ${formatMoney(share.left_after)} toward it.`
+                        : `Buying this first would leave it ${formatMoney(-share.left_after)} short.`}
                     </p>
-                    {share && (
-                      <p className="m-0 text-fg-secondary">
-                        {share.name}
-                        {` (${formatMoney(share.price)})`} is{' '}
-                        {possessive(
-                          shareOwner?.owner_user_id
-                            ? ownerLabel(shareOwner.owner_user_id, members)
-                            : null
-                        )}{' '}
-                        priority and comes out of {wish.envelope.name} too.{' '}
-                        {share.left_after >= 0
-                          ? `Buying this first would leave ${formatMoney(share.left_after)} toward it.`
-                          : `Buying this first would leave it ${formatMoney(-share.left_after)} short.`}
-                      </p>
-                    )}
-                  </Surface>
-                )}
-                <p className="m-0 text-xs text-fg-muted">
-                  Only shows you the balance. Nothing is set aside or moved.
-                </p>
+                  )}
+                </EnvelopeBalance>
               </div>
             </DialogSection>
             {wanted && (
@@ -498,11 +490,12 @@ export function ItemDetail({
             title={wanted ? 'The wait' : wish.status === 'bought' ? 'Bought' : 'Let go'}
           >
             {wanted ? (
-              <div className="flex flex-col gap-xs">
+              <div className="flex flex-col gap-sm">
+                <span className="text-lg font-semibold text-fg">{wait.headline}</span>
                 {progress !== null && (
-                  <Meter value={progress} label="Cool-off" valueText={coolingShort(wish.cooling)} />
+                  <Meter value={progress} label="Cool-off" valueText={wait.headline} />
                 )}
-                <p className="m-0 text-sm text-fg">{waitLine(wish, formatDayMonth)}</p>
+                <Facts items={wait.facts} />
                 <p className="m-0 text-xs text-fg-muted">
                   {waitHelp(wish.cooling, formatDayMonth)}
                 </p>

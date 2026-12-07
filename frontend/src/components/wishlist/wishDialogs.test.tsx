@@ -249,9 +249,17 @@ describe('the item, opened', () => {
   it('shows where it is from, the wait, the envelope and its notes', () => {
     openItem()
     expect(screen.getByRole('dialog', { name: 'Trekking poles' })).toBeInTheDocument()
-    expect(
-      screen.getByText('Added 10-31 · 30-day cool-off ended 11-30 · 5 days past it')
-    ).toBeInTheDocument()
+    // The wait in parts, not one sentence to parse: how far past, then each
+    // date under its own label.
+    expect(screen.getByText('5 days past cool-off')).toBeInTheDocument()
+    const facts = screen.getByText('Added').closest('dl')!
+    expect(facts).toHaveTextContent('Added10-31Cool-off30 daysEnded11-30')
+    // The envelope's balance is a figure under the picker, without the
+    // envelope's name again in a box that read as a second picker.
+    expect(screen.getByText('Available this month').closest('div')).toHaveTextContent(
+      /^Available this month\$420/
+    )
+    expect(screen.queryByText(/Hobbies holds \$/)).not.toBeInTheDocument()
     expect(screen.getByText('Bought from here, it counts as waited out.')).toBeInTheDocument()
     expect(screen.getByText('Borrowing a pair first.')).toBeInTheDocument()
     expect(screen.getByText('Carbon').tagName).toBe('STRONG')
@@ -376,7 +384,7 @@ describe('the item, opened', () => {
         screen.getByText('The last check couldn’t read its page: That page could not be loaded.')
       ).toBeInTheDocument()
       fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
-      expect(api.check).toHaveBeenCalledWith('poles', expect.anything())
+      expect(api.check).toHaveBeenCalledWith({ id: 'poles' }, expect.anything())
     })
 
     it('with link reading off, says where to turn it on and reads nothing', () => {

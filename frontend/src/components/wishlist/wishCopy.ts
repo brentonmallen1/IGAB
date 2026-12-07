@@ -243,21 +243,28 @@ export function priceSeenLine(
   return seen.readings > 1 ? `${when} · the same as when you added it` : when
 }
 
-/** The wait, in a line: "Added Oct 31 · 30-day cool-off ended Nov 30 · 5
- *  days past it". */
-export function waitLine(
+/**
+ * The wait, as a headline and its facts: "28 days left" over Added Dec 4,
+ * Cool-off 30 days, Ends Jan 3. Once over, "5 days past cool-off" and Ended
+ * Nov 30. The headline is the table's and the phone list's own words
+ * (`coolingShort`), so the item says what its row said.
+ */
+export function waitFacts(
   wish: Pick<Wish, 'added_on' | 'cooling' | 'cooling_days'>,
   dayMonth: DayMonth
-): string {
-  const added = `Added ${dayMonth(wish.added_on)}`
+): { headline: string; facts: { label: string; value: string }[] } {
   const { cooling } = wish
-  if (cooling.until === null) return `${added} · no cool-off`
-  const length = wish.cooling_days ? `${wish.cooling_days}-day cool-off` : 'Cool-off'
-  if (cooling.days_left > 0) {
-    return `${added} · ${length} ends ${dayMonth(cooling.until)} · ${days(cooling.days_left)} left`
+  const facts = [{ label: 'Added', value: dayMonth(wish.added_on) }]
+  if (cooling.until === null) {
+    return {
+      headline: coolingShort(cooling),
+      facts: [...facts, { label: 'Cool-off', value: 'None' }],
+    }
   }
-  const past = cooling.days_past ? `${days(cooling.days_past)} past it` : 'it ended today'
-  return `${added} · ${length} ended ${dayMonth(cooling.until)} · ${past}`
+  if (wish.cooling_days !== null) facts.push({ label: 'Cool-off', value: days(wish.cooling_days) })
+  // Ended only once it is behind you; on its last day it still ends today.
+  facts.push({ label: cooling.days_past ? 'Ended' : 'Ends', value: dayMonth(cooling.until) })
+  return { headline: coolingShort(cooling), facts }
 }
 
 /** Under the wait: what buying it now would count as. */
