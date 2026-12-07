@@ -10,6 +10,7 @@ import type { AssignStrategy } from '../../../types'
 import { AssignAutoTab } from './AssignAutoTab'
 import { AssignManualTab } from './AssignManualTab'
 import './AssignDropdown.css'
+import { FOCUS_COMPANION } from '../../../hooks/useFocusTrap'
 
 type Tab = 'auto' | 'manual'
 
@@ -138,6 +139,7 @@ export function AssignDropdown({ anchorRef, onClose, ...contentProps }: Dropdown
   return createPortal(
     <div
       ref={panelRef}
+      {...FOCUS_COMPANION}
       className="assign-dropdown"
       style={{
         position: 'fixed',

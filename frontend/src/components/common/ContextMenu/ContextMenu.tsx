@@ -5,6 +5,7 @@ import { useOutsideDismiss } from '../../../hooks/useOutsideDismiss'
 import { useAnchoredPosition, type AnchorSource } from '../../../hooks/useAnchoredPosition'
 import { SearchInput } from '../../ui'
 import './ContextMenu.css'
+import { FOCUS_COMPANION } from '../../../hooks/useFocusTrap'
 
 /** Matches `.context-menu`'s min-width. The menu sizes to its longest label
  *  above this; the hook measures that and clamps it into the viewport. */
@@ -94,6 +95,7 @@ export function ContextMenu({
   return createPortal(
     <div
       ref={menuRef}
+      {...FOCUS_COMPANION}
       className={`context-menu ${className}`}
       style={{
         position: 'fixed',
