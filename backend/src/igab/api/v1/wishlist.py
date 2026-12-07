@@ -25,6 +25,7 @@ from igab.api.v1.schemas.wishlist import (
     BoughtIn,
     EndingPreviewOut,
     LetGoIn,
+    LinkedTransactionOut,
     LinkFillIn,
     LinkFillOut,
     PriorityIn,
@@ -49,7 +50,7 @@ from igab.dependencies import (
     get_wishlist_service,
 )
 from igab.domain.exceptions import InvariantViolation, NotFoundError
-from igab.guide.wishlist import fill_from_page
+from igab.guide.wishlist import WISH_QUANTITY_MAX, WISH_VENDOR_MAX, fill_from_page
 from igab.guide.wishlist_service import WishlistService
 from igab.services import web_reader
 from igab.services.price_checks import READING_OFF, picture_from_link
@@ -288,15 +289,47 @@ async def mark_bought(
     service: WishlistDep,
     payload: BoughtIn,
 ) -> WishOut:
-    """It was bought. Nothing reaches the register."""
+    """Some or all of it was bought. Nothing reaches the register; a linked
+    transaction is only pointed at. Answers with the bought row — the item
+    itself when all were bought, else the purchase split off it."""
     try:
         return WishOut.model_validate(
             await service.bought(
-                budget_id, item_id, on=payload.on, paid=payload.paid, today=payload.client_today
+                budget_id,
+                item_id,
+                on=payload.on,
+                paid=payload.paid,
+                quantity=payload.quantity,
+                transaction_id=payload.transaction_id,
+                today=payload.client_today,
             )
         )
     except (InvariantViolation, NotFoundError) as e:
         raise _http(e) from e
+
+
+@router.get(
+    "/{budget_id}/wishlist/{item_id}/purchase-candidates",
+    response_model=list[LinkedTransactionOut],
+)
+async def purchase_candidates(
+    budget_id: BudgetAccess,
+    item_id: uuid.UUID,
+    current_user: CurrentUser,
+    service: WishlistDep,
+    on: date,
+    quantity: Annotated[int | None, Query(ge=1, le=WISH_QUANTITY_MAX)] = None,
+    q: Annotated[str | None, Query(max_length=WISH_VENDOR_MAX)] = None,
+) -> list[LinkedTransactionOut]:
+    """Register spending this purchase might be: the likeliest few around
+    `on`, or with `q` the newest whose payee or memo holds it."""
+    try:
+        rows = await service.purchase_candidates(
+            budget_id, item_id, on=on, quantity=quantity, query=q
+        )
+    except (InvariantViolation, NotFoundError) as e:
+        raise _http(e) from e
+    return [LinkedTransactionOut.model_validate(r) for r in rows]
 
 
 @router.post("/{budget_id}/wishlist/{item_id}/let-go", response_model=WishOut)
@@ -382,12 +415,15 @@ async def ending_preview(
     outcome: Literal["bought", "let_go"],
     on: date | None = None,
     today: Today = None,
+    quantity: Annotated[int | None, Query(ge=1, le=WISH_QUANTITY_MAX)] = None,
 ) -> EndingPreviewOut:
     """How the item would end if marked bought on `on` (or let go today),
     and the year's figures as they would then read. Nothing is written."""
     try:
         return EndingPreviewOut.model_validate(
-            await service.ending_preview(budget_id, item_id, outcome=outcome, on=on, today=today)
+            await service.ending_preview(
+                budget_id, item_id, outcome=outcome, on=on, today=today, quantity=quantity
+            )
         )
     except NotFoundError as e:
         raise _http(e) from e

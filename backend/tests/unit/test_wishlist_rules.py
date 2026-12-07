@@ -9,11 +9,13 @@ from uuid import UUID, uuid4
 import pytest
 
 from igab.guide.wishlist import (
+    CandidateInput,
     DotInput,
     FigureInput,
     ShareInput,
     SimilarInput,
     check_bought_on,
+    check_bought_quantity,
     cooling_days_arg,
     cooling_length,
     cooling_state,
@@ -25,6 +27,7 @@ from igab.guide.wishlist import (
     first_check_on,
     from_same_vendor,
     is_cooling,
+    line_total,
     link_error,
     mark_is_for,
     mark_reached,
@@ -35,6 +38,7 @@ from igab.guide.wishlist import (
     priority_share,
     put_back_cooling,
     range_start,
+    rank_purchase_candidates,
     report_series,
     similar_items,
     tags_named,
@@ -993,3 +997,115 @@ class TestFillFromPage:
     def test_a_long_title_is_cut_to_the_name_limit(self):
         f = fill_from_page({**self.PAGE, "title": "x" * 500}, "USD")
         assert f.title is not None and len(f.title) == 200
+
+
+# ── how many, and the register link ──────────────────────────────────────────
+
+
+class TestLineTotal:
+    def test_multiplies_out_to_the_cent(self):
+        assert line_total(Decimal("14.333"), 3) == Decimal("43.00")
+
+    def test_one_is_the_price(self):
+        assert line_total(Decimal("59.50"), 1) == Decimal("59.50")
+
+    def test_zero_price_is_zero(self):
+        assert line_total(Decimal("0"), 4) == Decimal("0.00")
+
+
+class TestMarkCoversEveryOne:
+    """Hobbies holds $50; the mark is $14 or under."""
+
+    def _reached(self, quantity: int, available: str = "50") -> bool:
+        return mark_reached(
+            kind="at_or_under",
+            value=Decimal("14"),
+            mark_from=None,
+            price=Decimal("14"),
+            available=Decimal(available),
+            quantity=quantity,
+        )
+
+    def test_three_fit(self):
+        assert self._reached(3)
+
+    def test_four_do_not_though_each_is_at_the_mark(self):
+        assert not self._reached(4)
+
+    def test_exactly_enough_is_enough(self):
+        assert self._reached(3, available="42")
+
+    def test_a_cent_short_is_short(self):
+        assert not self._reached(3, available="41.99")
+
+
+class TestBoughtQuantity:
+    def test_not_said_is_all_of_them(self):
+        assert check_bought_quantity(None, 3) == 3
+
+    def test_some(self):
+        assert check_bought_quantity(2, 3) == 2
+
+    def test_more_than_wanted_is_refused_not_clamped(self):
+        with pytest.raises(ValueError, match="Only 3 are still wanted"):
+            check_bought_quantity(4, 3)
+
+    def test_one_wanted_reads_singular(self):
+        with pytest.raises(ValueError, match="Only 1 is still wanted"):
+            check_bought_quantity(2, 1)
+
+    def test_none_bought_is_refused(self):
+        with pytest.raises(ValueError):
+            check_bought_quantity(0, 3)
+
+
+class TestPurchaseCandidates:
+    ON = date(2026, 9, 15)
+
+    def _row(self, amount: str, days: int, payee: str | None) -> CandidateInput:
+        return CandidateInput(
+            id=uuid4(), on=self.ON + timedelta(days=days), amount=Decimal(amount), payee=payee
+        )
+
+    def test_amount_and_vendor_together_win(self):
+        right = self._row("28", -1, "Trailhead Outfitters")
+        wrong_payee = self._row("28", -1, "Northwind Grocer")
+        wrong_amount = self._row("61.40", -1, "Trailhead Outfitters")
+        ranked = rank_purchase_candidates(
+            [wrong_payee, wrong_amount, right],
+            on=self.ON,
+            expected=Decimal("28"),
+            vendor="Trailhead Outfitters",
+        )
+        assert ranked[0] == right.id
+
+    def test_outside_the_week_is_never_suggested(self):
+        late = self._row("28", 8, "Trailhead Outfitters")
+        edge = self._row("28", 7, "Trailhead Outfitters")
+        ranked = rank_purchase_candidates(
+            [late, edge], on=self.ON, expected=Decimal("28"), vendor="Trailhead Outfitters"
+        )
+        assert ranked == [edge.id]
+
+    def test_with_no_vendor_the_amount_decides(self):
+        close = self._row("27.50", 0, "Northwind Grocer")
+        far = self._row("90", 0, "Trailhead Outfitters")
+        ranked = rank_purchase_candidates(
+            [far, close], on=self.ON, expected=Decimal("28"), vendor=None
+        )
+        assert ranked == [close.id, far.id]
+
+    def test_a_tie_goes_to_the_nearer_day(self):
+        near = self._row("28", -1, None)
+        far = self._row("28", -5, None)
+        ranked = rank_purchase_candidates(
+            [far, near], on=self.ON, expected=Decimal("28"), vendor=None
+        )
+        assert ranked == [near.id, far.id]
+
+    def test_it_lists_at_most_the_limit(self):
+        rows = [self._row("28", 0, None) for _ in range(9)]
+        assert (
+            len(rank_purchase_candidates(rows, on=self.ON, expected=Decimal("28"), vendor=None))
+            == 5
+        )

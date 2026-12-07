@@ -28,6 +28,8 @@ describe('csvRows', () => {
         Vendor: 'Bytewise',
         Whose: 'Sam Rivera',
         Price: 175,
+        Quantity: 1,
+        Total: 175,
         Tags: 'Home office; Music',
         Added: '2026-11-26',
         Priority: 'Yes',

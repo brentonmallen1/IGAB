@@ -1,5 +1,6 @@
-import { Undo2 } from 'lucide-react'
+import { ArrowUpRight, Undo2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { transactionHref } from '../../utils/transactionHref'
 import { wishHref } from '../../utils/wishLink'
 import { WishPicture } from './WishPicture'
 import type { Wish, WishlistFigures } from '../../api/wishlist'
@@ -11,6 +12,7 @@ import {
   boughtFigure,
   coolOffSetting,
   daysToBuyLabel,
+  eachLine,
   letGoAfterText,
   letGoCountFigure,
   letGoDuringFigure,
@@ -169,6 +171,18 @@ function BoughtTable({ items, ownerName, money, formatDate }: Props) {
             ) : (
               money(wish.paid)
             )}
+            {wish.quantity > 1 && (
+              <span className="block text-xs text-fg-secondary">{wish.quantity} bought</span>
+            )}
+            {wish.transaction && (
+              <Link
+                to={transactionHref(wish.transaction)}
+                className="mt-2xs inline-flex items-center gap-2xs text-xs"
+              >
+                In the register
+                <ArrowUpRight aria-hidden className="size-icon" />
+              </Link>
+            )}
           </TableCell>
           <TableCell quiet className="whitespace-nowrap">
             {wish.bought_on ? formatDate(wish.bought_on) : '—'}
@@ -208,7 +222,12 @@ function LetGoTable({ items, ownerName, money, formatDate, onPutBack, puttingBac
               {ownerName(wish.owner_user_id)}
             </TableCell>
             <TableCell align="end" className="whitespace-nowrap">
-              {money(wish.price_now)}
+              {money(wish.total_now)}
+              {wish.quantity > 1 && (
+                <span className="block text-xs text-fg-secondary tabular-nums">
+                  {eachLine(wish, money)}
+                </span>
+              )}
             </TableCell>
             <TableCell quiet className="whitespace-nowrap">
               {wish.let_go_on ? formatDate(wish.let_go_on) : '—'}
@@ -243,7 +262,7 @@ function PhoneHistoryList({ segment, items, money, formatDate, onPutBack, puttin
       {items.map((wish) => {
         const on = segment === 'bought' ? wish.bought_on : wish.let_go_on
         const how = segment === 'bought' ? waitedText(wish.ending) : letGoAfterText(wish.ending)
-        const amount = segment === 'bought' ? wish.paid : wish.price_now
+        const amount = segment === 'bought' ? wish.paid : wish.total_now
         return (
           <li key={wish.id} className="flex items-center gap-sm border-b border-edge py-sm">
             <Link

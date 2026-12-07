@@ -142,12 +142,24 @@ export interface Wish {
   notes: string | null
   /** Why it is being waited on, in the person's own words. */
   wait_reason: string | null
-  /** The price the person typed. Shown only in the edit form: every current
-   *  price shown or summed is `price_now`. */
+  /** The price of one the person typed. Shown only in the edit form: every
+   *  current price shown is `price_now`, every total `total_now`. */
   price: number
-  /** What it costs now (`guide.wishlist.price_now`): the latest price seen,
+  /** What one costs now (`guide.wishlist.price_now`): the latest price seen,
    *  else `price`. */
   price_now: number
+  /** How many are wanted; on a bought row, how many that purchase took. */
+  quantity: number
+  /** What they all cost now (`guide.wishlist.line_total`). Served, never
+   *  multiplied here: the figures, the envelope check and the chat read the
+   *  same total. */
+  total_now: number
+  /** On a bought row split off by a partial purchase, the item it came off. */
+  bought_from_id: string | null
+  transaction_id: string | null
+  /** The register row this purchase was, as it reads now; null when unlinked
+   *  or since deleted. */
+  transaction: LinkedTransaction | null
   status: WishStatus
   /** This owner's one priority (the household counts as an owner). */
   is_priority: boolean
@@ -195,6 +207,19 @@ export interface Wish {
   change_batch?: string | null
 }
 
+/** A register row a purchase points at. It is only pointed at: linking
+ *  never writes the transaction. */
+export interface LinkedTransaction {
+  id: string
+  account_id: string
+  /** The register row's date. */
+  on: string
+  /** As the register stores it: spending is negative. */
+  amount: number
+  payee: string | null
+  account: string
+}
+
 export interface WishTag {
   id: string
   name: string
@@ -219,6 +244,7 @@ export interface WishlistLimits {
   max_let_go_reason: number
   max_tag: number
   max_price_note: number
+  max_quantity: number
 }
 
 export interface Wishlist {
@@ -263,6 +289,8 @@ interface WishFields {
 export interface WishCreate extends WishFields {
   name: string
   price?: number
+  /** How many are wanted; `price` is of one. Left out, one. */
+  quantity?: number
   /** Left out, the household's usual. */
   cooling_days?: number | null
 }
@@ -270,6 +298,7 @@ export interface WishCreate extends WishFields {
 export interface WishUpdate extends WishFields {
   name?: string
   price?: number
+  quantity?: number
   cooling_until?: string | null
   /** The cool-off as days after the item was added — the other spelling of
    *  `cooling_until`. The server refuses both at once. */
@@ -319,6 +348,9 @@ export interface EndingPreview {
   figures: WishlistFigures
   /** Whether the day falls in the figures' window ("this year"). */
   in_window: boolean
+  /** What the previewed number cost at today's price — the paid the Bought
+   *  dialog offers, multiplied on the server (`line_total`). */
+  price_of_these: number
 }
 
 export function useWishlist(
@@ -439,8 +471,13 @@ export interface BoughtIn {
   id: string
   /** The day it was bought, ISO: never before it was added nor after today. */
   on: string
-  /** Left out is "not said". */
+  /** What this purchase cost all together. Left out is "not said". */
   paid?: number | null
+  /** How many were bought. Left out is all still wanted; fewer splits a
+   *  bought row off and leaves the rest wanted. */
+  quantity?: number
+  /** The register row it was. Only pointed at, never written. */
+  transaction_id?: string | null
   client_today?: string
 }
 
@@ -454,6 +491,34 @@ export function useMarkBought(budgetId: string) {
     'Could not mark it bought',
     { quiet: true }
   )
+}
+
+export interface CandidateQuery {
+  /** The purchase date the suggestions sit around (ISO). */
+  on: string
+  quantity: number
+  /** "Search the register…": any date, payee or memo. Empty for suggestions. */
+  q: string
+}
+
+/** Register spending a purchase might be: the likeliest few around its date,
+ *  or with `q` the newest whose payee or memo holds it. */
+export function usePurchaseCandidates(
+  budgetId: string,
+  wishId: string | null,
+  query: CandidateQuery
+) {
+  return useQuery({
+    queryKey: [ROOT.wishlist, budgetId, 'candidates', wishId, query],
+    queryFn: () =>
+      apiClient
+        .get<LinkedTransaction[]>(`/${budgetId}/wishlist/${wishId}/purchase-candidates`, {
+          params: { on: query.on, quantity: query.quantity, ...(query.q ? { q: query.q } : {}) },
+        })
+        .then((r) => r.data),
+    enabled: !!wishId,
+    staleTime: 30_000,
+  })
 }
 
 export function useLetGo(budgetId: string) {
@@ -572,14 +637,16 @@ export function useEndingPreview(
   budgetId: string,
   id: string | null,
   outcome: WishOutcome,
-  on: string | null
+  on: string | null,
+  /** For Bought: how many. Left out, all still wanted. */
+  quantity?: number
 ) {
   return useQuery({
-    queryKey: [ROOT.wishEnding, budgetId, id, outcome, on],
+    queryKey: [ROOT.wishEnding, budgetId, id, outcome, on, quantity ?? null],
     queryFn: () =>
       apiClient
         .get<EndingPreview>(`/${budgetId}/wishlist/${id}/ending`, {
-          params: { outcome, on: on ?? undefined, today: today() },
+          params: { outcome, on: on ?? undefined, today: today(), quantity },
         })
         .then((r) => r.data),
     enabled: !!id && (outcome === 'let_go' || !!on),

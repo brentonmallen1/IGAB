@@ -28,6 +28,8 @@ const LIMITS: WishlistLimits = {
   max_let_go_reason: 500,
   max_tag: 40,
   max_price_note: 120,
+  max_quantity: 999,
+  max_quantity: 999,
 }
 
 const JANE = 'u-jane'
@@ -55,6 +57,7 @@ describe('what a new item sends', () => {
       vendor: 'Trailhead Outfitters',
       url: null,
       price: 119,
+      quantity: 1,
       notes: null,
       wait_reason: null,
       owner_user_id: JANE,

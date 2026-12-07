@@ -13,7 +13,9 @@ import {
   IconButton,
   Input,
   LockedValue,
+  MediaSlot,
   PanelTabs,
+  QuantityInput,
   RadioGroup,
   SearchInput,
   SegmentedControl,
@@ -686,5 +688,76 @@ describe('Input look', () => {
     expect(item).toHaveClass('h-tap', 'font-semibold', '[--control-font-size:var(--font-size-md)]')
     expect(item).not.toHaveClass('h-control')
     expect(item.className).not.toMatch(/\btext-(sm|base|md|lg)\b/)
+  })
+})
+
+describe('QuantityInput', () => {
+  function Counted({ max = 3 }: { max?: number }) {
+    const [n, setN] = useState(1)
+    return <QuantityInput value={n} onChange={setN} max={max} label="How many" />
+  }
+
+  it('steps, and stops at both ends', () => {
+    render(<Counted />)
+    const box = screen.getByLabelText('How many')
+    expect(screen.getByRole('button', { name: 'One fewer' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'One more' }))
+    fireEvent.click(screen.getByRole('button', { name: 'One more' }))
+    expect(box).toHaveValue('3')
+    expect(screen.getByRole('button', { name: 'One more' })).toBeDisabled()
+  })
+
+  it('a typed number settles into range when the box is left; nonsense goes back', () => {
+    render(<Counted />)
+    const box = screen.getByLabelText('How many')
+    fireEvent.change(box, { target: { value: '12' } })
+    fireEvent.blur(box)
+    expect(box).toHaveValue('3')
+    fireEvent.change(box, { target: { value: 'lots' } })
+    fireEvent.blur(box)
+    expect(box).toHaveValue('3')
+    fireEvent.change(box, { target: { value: '0' } })
+    fireEvent.blur(box)
+    expect(box).toHaveValue('1')
+  })
+})
+
+describe('PanelTabs', () => {
+  const tabs = [
+    { value: 'a' as const, label: 'Short', content: <p>One line</p> },
+    { value: 'b' as const, label: 'Tall', content: <button type="button">Deep</button> },
+  ]
+
+  it('draws every panel, the hidden ones inert and out of the accessibility tree', () => {
+    render(<PanelTabs label="Settings" value="a" onValueChange={vi.fn()} tabs={tabs} />)
+    expect(screen.getByRole('tabpanel')).toHaveTextContent('One line')
+    const hidden = screen.getByText('Deep').closest('[inert]')
+    expect(hidden).toHaveAttribute('aria-hidden', 'true')
+    expect(screen.queryByRole('button', { name: 'Deep' })).not.toBeInTheDocument()
+  })
+
+  it('with one tab draws no strip', () => {
+    render(<PanelTabs label="Settings" value="a" onValueChange={vi.fn()} tabs={[tabs[0]]} />)
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
+    expect(screen.getByText('One line')).toBeInTheDocument()
+  })
+})
+
+describe('MediaSlot tint', () => {
+  it('without a picture, one seed always gets one tint', () => {
+    const { container, rerender } = render(<MediaSlot size="thumb" tintSeed="tent" />)
+    const first = container.querySelector('[data-slot="media"]')!.getAttribute('data-tint')
+    expect(first).not.toBeNull()
+    rerender(<MediaSlot size="thumb" tintSeed="tent" />)
+    expect(container.querySelector('[data-slot="media"]')!.getAttribute('data-tint')).toBe(first)
+  })
+
+  it('a picture is never tinted, and no seed is the plain well', () => {
+    const { container, rerender } = render(
+      <MediaSlot size="thumb" src="/p.webp" alt="Tent" tintSeed="tent" />
+    )
+    expect(container.querySelector('[data-tint]')).toBeNull()
+    rerender(<MediaSlot size="thumb" />)
+    expect(container.querySelector('[data-tint]')).toBeNull()
   })
 })

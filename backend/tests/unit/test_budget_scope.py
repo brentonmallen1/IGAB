@@ -217,6 +217,8 @@ class TestDeferredColumns:
             "transactions.transfer_id",
             "transactions.parent_transaction_id",
             "transactions.linked_transaction_id",
+            # A partial purchase's bought row, pointing at the item it came off.
+            "wishlist_items.bought_from_id",
         }
 
 

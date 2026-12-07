@@ -21,24 +21,27 @@ the first check (`first_check_on`), and the checks move it on
 
 import uuid
 from collections.abc import Iterable
-from dataclasses import asdict
-from datetime import UTC, date, datetime
+from dataclasses import asdict, replace
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import PurePosixPath
 from typing import Any
 
-from sqlalchemy import delete, func, insert, select
+from sqlalchemy import delete, func, insert, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from igab.ai import web
 from igab.db.models import (
+    Account,
     Budget,
     BudgetMember,
     Category,
     CategoryGroup,
     ChangeLog,
     PageSnapshot,
+    Payee,
+    Transaction,
     WishlistItem,
     WishlistTag,
     wishlist_item_tags,
@@ -52,6 +55,7 @@ from igab.guide.detection import budget_service_from
 from igab.guide.repo import GuideRepository, set_state_recorded
 from igab.guide.service import DEFAULT_PREFS, PREFS_KEY
 from igab.guide.wishlist import (
+    CANDIDATE_WINDOW_DAYS,
     DEFAULT_COOLING_DAYS,
     LET_GO_REASON_MAX,
     MAX_COOLING_DAYS,
@@ -59,10 +63,12 @@ from igab.guide.wishlist import (
     WAIT_REASON_MAX,
     WISH_NAME_MAX,
     WISH_NOTES_MAX,
+    WISH_QUANTITY_MAX,
     WISH_TAG_MAX,
     WISH_URL_MAX,
     WISH_VENDOR_MAX,
     WISHLIST_OFF,
+    CandidateInput,
     DotInput,
     FigureInput,
     MarkState,
@@ -72,6 +78,7 @@ from igab.guide.wishlist import (
     SimilarInput,
     added_on,
     check_bought_on,
+    check_bought_quantity,
     cooling_length,
     cooling_state,
     cooling_until_for,
@@ -79,12 +86,14 @@ from igab.guide.wishlist import (
     ending_of,
     ending_preview,
     first_check_on,
+    line_total,
     link_error,
     mark_is_for,
     mark_state,
     price_now,
     priority_share,
     put_back_cooling,
+    rank_purchase_candidates,
     similar_items,
     tags_named,
     wishlist_figures,
@@ -92,6 +101,7 @@ from igab.guide.wishlist import (
 )
 from igab.repositories.category_filters import IS_ASSIGNABLE
 from igab.repositories.settings_repo import SettingsRepository
+from igab.repositories.txn_filters import MATCHABLE_ROW, NOT_DELETED
 from igab.services import web_reader
 from igab.services.budget_service import BudgetService
 from igab.services.change_log import ChangeRecorder, snapshot, snapshots_match
@@ -99,6 +109,9 @@ from igab.services.page_snapshots import PageSnapshotService, trail_of
 from igab.services.settings_service import SettingsService
 from igab.services.wishlist_pictures import WishlistPictures
 from igab.utils.clock import recorded_on, today_server_local
+
+#: How many rows "Search the register…" lists.
+SEARCH_LIMIT = 20
 
 SETTINGS_KEY = "wishlist"
 DEFAULT_SETTINGS: dict[str, int] = {"cooling_days": DEFAULT_COOLING_DAYS}
@@ -114,6 +127,7 @@ LIMITS: dict[str, int] = {
     "max_let_go_reason": LET_GO_REASON_MAX,
     "max_tag": WISH_TAG_MAX,
     "max_price_note": PRICE_NOTE_MAX,
+    "max_quantity": WISH_QUANTITY_MAX,
 }
 
 
@@ -150,6 +164,7 @@ def item_mark(
         mark_from=item.mark_from,
         readings=[(r.seen_at, r.price) for r in readings],
         available=envelope["available"] if envelope else None,
+        quantity=item.quantity,
     )
 
 
@@ -182,12 +197,12 @@ def _price_now(item: WishlistItem, readings: list[PageSnapshot], currency: str) 
 def figure_input(item: WishlistItem, price: Decimal) -> FigureInput:
     """An item as the figures and the report read it — one spelling, shared
     by the page's figures and the Wishlist report. `price` is its price now
-    (`priced`)."""
+    (`priced`), of one; the figures read what they all cost."""
     return FigureInput(
         id=item.id,
         name=item.name,
         status=item.status,
-        price=price,
+        price=line_total(price, item.quantity),
         paid=item.paid,
         owner_user_id=item.owner_user_id,
         added_on=added_on(item.added_on, item.created_at),
@@ -305,6 +320,9 @@ class WishlistService:
         envelopes = await self._envelopes(everything, today)
         tags = await self._tag_ids([i.id for i in items])
         seen, prices = await priced(self.session, budget_id, everything)
+        linked = await self._transactions(
+            budget_id, [i.transaction_id for i in items if i.transaction_id]
+        )
         shares = [_share_input(i, prices[i.id]) for i in everything]
         out = []
         for item in items:
@@ -320,6 +338,8 @@ class WishlistService:
                 {
                     **_fields(item),
                     "price_now": prices[item.id],
+                    "total_now": line_total(prices[item.id], item.quantity),
+                    "transaction": linked.get(item.transaction_id) if item.transaction_id else None,
                     "tag_ids": tags.get(item.id, []),
                     "envelope": envelope,
                     "priority_share": share.__dict__ if share else None,
@@ -503,6 +523,7 @@ class WishlistService:
                 notes=data.get("notes"),
                 wait_reason=_blank_none(data.get("wait_reason")),
                 price=quantize_cents(Decimal(data.get("price") or 0)),
+                quantity=_checked_quantity(data.get("quantity")),
                 category_id=category_id,
                 status="wanted",
                 added_on=added,
@@ -677,11 +698,22 @@ class WishlistService:
         *,
         on: date,
         paid: Decimal | None,
+        quantity: int | None = None,
+        transaction_id: uuid.UUID | None = None,
         today: date | None = None,
     ) -> dict[str, Any]:
-        """It was bought on `on`, for `paid` if they said. Nothing reaches
-        the register: the purchase itself is a transaction they record (or
-        the bank sends) like any other."""
+        """`quantity` of it were bought on `on`, for `paid` all together if
+        they said, as the register's `transaction_id` if they linked one.
+
+        All of them (or `quantity` not said) ends the item as bought. Fewer
+        is a partial purchase: a bought row is split off for those — its own
+        date, price paid and link, pointing back by `bought_from_id` — and
+        the item stays wanted for the rest, keeping its priority and its
+        cool-off. One batch, so ⌘Z takes the purchase back whole.
+
+        Nothing reaches the register. A linked transaction is only pointed
+        at: it is never written, and its category, amount and memo stay as
+        they were."""
         await self.require_enabled(budget_id)
         item = await self.get_item(budget_id, item_id)
         day = recorded_on(None, today)
@@ -689,16 +721,162 @@ class WishlistService:
             raise InvariantViolation("Only an item still wanted can be marked bought")
         try:
             check_bought_on(on, added_on(item.added_on, item.created_at), day)
+            taken = check_bought_quantity(quantity, item.quantity)
         except ValueError as exc:
             raise InvariantViolation(str(exc)) from exc
-        before = snapshot("wishlist_item", item)
-        item.status = "bought"
-        item.bought_on = on
-        item.paid = quantize_cents(paid) if paid is not None else None
-        item.is_priority = False
-        await self.session.flush()
-        await self._record_update(budget_id, item, before)
-        return await self.item_out(budget_id, item.id, day)
+        link = await self._checked_transaction(budget_id, transaction_id)
+        price_paid = quantize_cents(paid) if paid is not None else None
+        if taken == item.quantity:
+            before = snapshot("wishlist_item", item)
+            item.status = "bought"
+            item.bought_on = on
+            item.paid = price_paid
+            item.transaction_id = link
+            item.is_priority = False
+            await self.session.flush()
+            await self._record_update(budget_id, item, before)
+            return await self.item_out(budget_id, item.id, day)
+
+        with self.changes.batch():
+            purchase = WishlistItem(
+                id=uuid.uuid4(),
+                budget_id=budget_id,
+                name=item.name,
+                vendor=item.vendor,
+                owner_user_id=item.owner_user_id,
+                url=item.url,
+                notes=item.notes,
+                wait_reason=item.wait_reason,
+                price=item.price,
+                quantity=taken,
+                category_id=item.category_id,
+                # The file is shared, never copied: pictures are retired,
+                # not deleted, so either row going leaves the other's.
+                picture_path=item.picture_path,
+                status="bought",
+                added_on=item.added_on,
+                cooling_until=item.cooling_until,
+                cooling_days=item.cooling_days,
+                bought_on=on,
+                paid=price_paid,
+                transaction_id=link,
+                bought_from_id=item.id,
+                check_cadence="off",
+                mark_kind="none",
+            )
+            self.session.add(purchase)
+            await self.session.flush()
+            await self.changes.record(
+                budget_id=budget_id,
+                entity_type="wishlist_item",
+                entity_id=purchase.id,
+                action="create",
+                after=snapshot("wishlist_item", purchase),
+            )
+            tags = (await self._tag_ids([item.id])).get(item.id, [])
+            if tags:
+                await self._set_tags(budget_id, purchase, tags)
+            before = snapshot("wishlist_item", item)
+            item.quantity -= taken
+            await self.session.flush()
+            await self._record_update(budget_id, item, before)
+        return await self.item_out(budget_id, purchase.id, day)
+
+    async def _checked_transaction(
+        self, budget_id: uuid.UUID, transaction_id: uuid.UUID | None
+    ) -> uuid.UUID | None:
+        """A live register row of this budget a purchase may point at."""
+        if transaction_id is None:
+            return None
+        found = await self.session.scalar(
+            select(Transaction.id).where(
+                Transaction.id == transaction_id,
+                Transaction.budget_id == budget_id,
+                NOT_DELETED,
+            )
+        )
+        if found is None:
+            raise NotFoundError("Transaction", str(transaction_id))
+        return found
+
+    async def _transactions(
+        self, budget_id: uuid.UUID, ids: list[uuid.UUID]
+    ) -> dict[uuid.UUID, dict[str, Any]]:
+        """The linked register rows, as a purchase shows them. A deleted one
+        is absent and the purchase reads as unlinked."""
+        if not ids:
+            return {}
+        rows = await self.session.execute(
+            select(
+                Transaction.id,
+                Transaction.account_id,
+                Transaction.date,
+                Transaction.amount,
+                Payee.name,
+                Account.name,
+            )
+            .join(Account, Account.id == Transaction.account_id)
+            .outerjoin(Payee, Payee.id == Transaction.payee_id)
+            .where(Transaction.id.in_(set(ids)), Transaction.budget_id == budget_id, NOT_DELETED)
+        )
+        return {
+            tid: {
+                "id": tid,
+                "account_id": account_id,
+                "on": on,
+                "amount": quantize_cents(amount),
+                "payee": payee,
+                "account": account,
+            }
+            for tid, account_id, on, amount, payee, account in rows.all()
+        }
+
+    async def purchase_candidates(
+        self,
+        budget_id: uuid.UUID,
+        item_id: uuid.UUID,
+        *,
+        on: date,
+        quantity: int | None,
+        query: str | None = None,
+    ) -> list[dict[str, Any]]:
+        """Register spending this purchase might be. Without `query`, the
+        likeliest few around `on` (`rank_purchase_candidates`); with one,
+        the newest spending whose payee or memo holds it, any date — the
+        dialog's "Search the register…"."""
+        await self.require_enabled(budget_id)
+        item = await self.get_item(budget_id, item_id)
+        base = (
+            select(Transaction.id, Transaction.date, Transaction.amount, Payee.name)
+            .outerjoin(Payee, Payee.id == Transaction.payee_id)
+            .where(Transaction.budget_id == budget_id, MATCHABLE_ROW, Transaction.amount < 0)
+        )
+        if query and query.strip():
+            needle = f"%{query.strip()}%"
+            rows = await self.session.execute(
+                base.where(or_(Payee.name.ilike(needle), Transaction.memo.ilike(needle)))
+                .order_by(Transaction.date.desc(), Transaction.id)
+                .limit(SEARCH_LIMIT)
+            )
+            ids = [r[0] for r in rows.all()]
+        else:
+            window = timedelta(days=CANDIDATE_WINDOW_DAYS)
+            rows = await self.session.execute(
+                base.where(Transaction.date.between(on - window, on + window))
+            )
+            _, prices = await priced(self.session, budget_id, [item])
+            taken = min(max(1, quantity or item.quantity), item.quantity)
+            ids = rank_purchase_candidates(
+                [
+                    CandidateInput(id=tid, on=day, amount=-amount, payee=payee)
+                    for tid, day, amount, payee in rows.all()
+                ],
+                on=on,
+                expected=line_total(prices[item.id], taken),
+                vendor=item.vendor,
+            )
+        found = await self._transactions(budget_id, ids)
+        return [found[i] for i in ids if i in found]
 
     async def let_go(
         self,
@@ -886,17 +1064,28 @@ class WishlistService:
         on: date | None,
         today: date | None = None,
         window: Range = "year",
+        quantity: int | None = None,
     ) -> dict[str, Any]:
         """How the item would end, and the figures with it so, without
         ending it (`ending_preview`): what the Bought and Let go dialogs say
-        as the day is chosen. Let go is always today. Writes nothing."""
+        as the day is chosen. Let go is always today. Writes nothing.
+
+        For Bought, `quantity` is how many (all when not said), and
+        ``price_of_these`` what that many cost at today's price — what the
+        dialog offers as paid, multiplied here so it is `line_total`'s."""
         item = await self.get_item(budget_id, item_id)
         day = recorded_on(None, today)
         items = await live_items(self.session, budget_id)
         _, prices = await priced(self.session, budget_id, items)
         try:
+            taken = (
+                check_bought_quantity(quantity, item.quantity)
+                if outcome == "bought"
+                else item.quantity
+            )
+            these = line_total(prices[item.id], taken)
             preview = ending_preview(
-                figure_input(item, prices[item.id]),
+                replace(figure_input(item, prices[item.id]), price=these),
                 [figure_input(i, prices[i.id]) for i in items],
                 outcome="bought" if outcome == "bought" else "let_go",
                 on=(on or day) if outcome == "bought" else day,
@@ -909,6 +1098,7 @@ class WishlistService:
             "ending": asdict(preview.ending),
             "figures": {"range": window, **asdict(preview.figures)},
             "in_window": preview.in_window,
+            "price_of_these": these,
         }
 
     async def noticed(
@@ -1234,6 +1424,8 @@ def _apply_words(item: WishlistItem, data: dict[str, Any]) -> None:
         item.notes = data["notes"]
     if data.get("price") is not None:
         item.price = quantize_cents(Decimal(data["price"]))
+    if data.get("quantity") is not None:
+        item.quantity = _checked_quantity(data["quantity"])
     added = added_on(item.added_on, item.created_at)
     if "cooling_until" in data:
         item.cooling_until = data["cooling_until"]
@@ -1277,6 +1469,17 @@ def _blank_none(value: Any) -> Any:
     return value
 
 
+def _checked_quantity(value: Any) -> int:
+    """How many are wanted: a whole number, one or more. The schema refuses
+    anything else first; this is the service's own word for MCP and chat."""
+    if value is None:
+        return 1
+    quantity = int(value)
+    if quantity < 1:
+        raise InvariantViolation("At least one must be wanted")
+    return quantity
+
+
 def _share_input(item: WishlistItem, price: Decimal) -> ShareInput:
     return ShareInput(
         id=item.id,
@@ -1284,7 +1487,7 @@ def _share_input(item: WishlistItem, price: Decimal) -> ShareInput:
         status=item.status,
         is_priority=item.is_priority,
         category_id=item.category_id,
-        price=price,
+        price=line_total(price, item.quantity),
         owner_user_id=item.owner_user_id,
         added_on=added_on(item.added_on, item.created_at),
     )
@@ -1308,6 +1511,9 @@ def _fields(item: WishlistItem) -> dict[str, Any]:
         "notes": item.notes,
         "wait_reason": item.wait_reason,
         "price": item.price,
+        "quantity": item.quantity,
+        "bought_from_id": item.bought_from_id,
+        "transaction_id": item.transaction_id,
         "status": item.status,
         "is_priority": item.is_priority,
         "added_on": added_on(item.added_on, item.created_at),

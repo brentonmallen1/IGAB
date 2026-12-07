@@ -33,6 +33,58 @@ function items(n: number): string {
   return `${n} ${n === 1 ? 'item' : 'items'}`
 }
 
+/** Beside a total of several: "2 × $59.50". Null for one, where the total
+ *  is the price. The total itself is served (`total_now`), never this sum. */
+export function eachLine(wish: Pick<Wish, 'quantity' | 'price_now'>, money: Money): string | null {
+  return wish.quantity > 1 ? `${wish.quantity} × ${money(wish.price_now)}` : null
+}
+
+/** What a price history did, first reading to latest: "Down from $69.50",
+ *  "Up from $49.00", "No change in 6 checks". `since` is the first day,
+ *  already worded. */
+export function priceHistorySummary(
+  points: { price: number }[],
+  money: Money,
+  since: string
+): string {
+  const first = points[0].price
+  const last = points.at(-1)!.price
+  if (last < first) return `Down from ${money(first)} since ${since}`
+  if (last > first) return `Up from ${money(first)} since ${since}`
+  return `No change in ${points.length} checks`
+}
+
+/** Under the price mark: who is told, and that the envelope must cover all
+ *  of them. "A dot shows for Jane when the price of one hits the mark and
+ *  Hobbies covers all 2." `owner` undefined says nobody (the add form, before
+ *  the item is anyone's); null is everyone's, the household's. */
+export function markHelp(
+  owner: string | null | undefined,
+  envelope: string | null,
+  quantity: number
+): string {
+  const who = owner === undefined ? '' : owner === null ? ' for everyone' : ` for ${owner}`
+  const covers = quantity > 1 ? `covers all ${quantity}` : 'covers it'
+  const where = envelope ?? 'the envelope'
+  return `A dot shows${who} when the price of one hits the mark and ${where} ${covers}`
+}
+
+/** A purchase's register link: "Trailhead Outfitters, −$28.00 on Dec 6". */
+export function registerLinkText(
+  txn: { payee: string | null; amount: number; on: string },
+  money: Money,
+  dayMonth: DayMonth
+): string {
+  return `${txn.payee ?? 'No payee'}, ${money(txn.amount)} on ${dayMonth(txn.on)} in the register`
+}
+
+/** Under a partial purchase's outcome: "1 stays wanted, its cool-off and
+ *  priority as they are." */
+export function partialPurchaseText(bought: number, of: number): string {
+  const left = of - bought
+  return `${left} ${left === 1 ? 'stays' : 'stay'} wanted, its cool-off and priority as they are.`
+}
+
 /** Under a card: "Cooling off · 12 days left", "5 days past its cool-off". */
 export function coolingText(cooling: WishCooling): string {
   if (cooling.until === null) return 'No cool-off'
@@ -235,7 +287,7 @@ export function similarLine(wish: Wish, money: Money): string {
       : cooling.days_left > 0
         ? `cooling off, ${days(cooling.days_left)} left`
         : coolingText(cooling).toLowerCase()
-  return [wish.name, wish.vendor, money(wish.price_now), wait].filter(Boolean).join(' · ')
+  return [wish.name, wish.vendor, money(wish.total_now), wait].filter(Boolean).join(' · ')
 }
 
 type DayMonth = (iso: string) => string
@@ -374,13 +426,13 @@ export function boughtSubtitle(
 /** Under a let-go dialog's title: "Trailhead Outfitters · $119 · on the list
  *  35 days". `onList` is served (`ending.days` of the preview). */
 export function letGoSubtitle(
-  wish: Pick<Wish, 'vendor' | 'price_now'>,
+  wish: Pick<Wish, 'vendor' | 'total_now'>,
   onList: number | null,
   money: Money
 ): string {
   const since =
     onList === null ? null : onList === 0 ? 'added today' : `on the list ${days(onList)}`
-  return [wish.vendor, money(wish.price_now), since].filter(Boolean).join(' · ')
+  return [wish.vendor, money(wish.total_now), since].filter(Boolean).join(' · ')
 }
 
 /** A link as the item's header shows it: "trailhead.example/poles-carbon",

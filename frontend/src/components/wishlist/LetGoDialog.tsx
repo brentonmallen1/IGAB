@@ -27,7 +27,7 @@ export function LetGoDialog({ budgetId, wish, limits, onClose, onDone }: Props) 
   const [reason, setReason] = useState('')
   const [submitError, setSubmitError] = useState<string | null>(null)
   const preview = useEndingPreview(budgetId, wish.id, 'let_go', null)
-  const outcome = preview.data ? letGoOutcome(wish.price_now, preview.data, formatMoney) : null
+  const outcome = preview.data ? letGoOutcome(wish.total_now, preview.data, formatMoney) : null
 
   const submit = () => {
     setSubmitError(null)

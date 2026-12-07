@@ -1747,6 +1747,7 @@ class WishlistItem(Base):
             unique=True,
             postgresql_where=text("is_priority AND status = 'wanted' AND NOT is_deleted"),
         ),
+        CheckConstraint("quantity >= 1", name="ck_wishlist_quantity_positive"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=new_uuid)
@@ -1775,8 +1776,28 @@ class WishlistItem(Base):
     #: they are shown, and what the assistant reads back, when the urge
     #: returns.
     wait_reason: Mapped[str | None] = mapped_column(Text)
-    #: What it costs, as the person entered it.
+    #: What one costs, as the person entered it. What they all cost is
+    #: `guide.wishlist.line_total`, never multiplied anywhere else.
     price: Mapped[Decimal] = mapped_column(Numeric(19, 4), default=0, nullable=False)
+    #: How many are wanted; on a bought row, how many that purchase took.
+    quantity: Mapped[int] = mapped_column(Integer, default=1, server_default="1", nullable=False)
+    #: On a bought row split off by a partial purchase, the wanted item it
+    #: came off (`WishlistService.bought`).
+    bought_from_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("wishlist_items.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    #: The register transaction this purchase was, when the person linked
+    #: one. It only points: the transaction is never written, and when it
+    #: goes the purchase stays, unlinked.
+    transaction_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("transactions.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
     #: The envelope it would come out of — read-only, never written to. SET
     #: NULL when the category goes; a soft-deleted one reads as no envelope.
     category_id: Mapped[uuid.UUID | None] = mapped_column(

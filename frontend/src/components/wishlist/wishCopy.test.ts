@@ -11,7 +11,11 @@ import {
   coolOffSetting,
   days,
   daysToBuyLabel,
+  eachLine,
   groupMeta,
+  markHelp,
+  partialPurchaseText,
+  priceHistorySummary,
   cadenceSavedText,
   lastCheckedOn,
   letGoAfterText,
@@ -346,5 +350,47 @@ describe('cadenceSavedText', () => {
 
   it('off is off', () => {
     expect(cadenceSavedText('off', null, dayMonth)).toBe('Price checks off')
+  })
+})
+
+describe('how many', () => {
+  const money = (n: number) => `$${n.toFixed(2)}`
+
+  it('names the price of one beside a total of several, and nothing for one', () => {
+    expect(eachLine({ quantity: 2, price_now: 59.5 }, money)).toBe('2 × $59.50')
+    expect(eachLine({ quantity: 1, price_now: 59.5 }, money)).toBeNull()
+  })
+
+  it('a partial purchase says what stays', () => {
+    expect(partialPurchaseText(2, 3)).toBe('1 stays wanted, its cool-off and priority as they are.')
+    expect(partialPurchaseText(1, 3)).toMatch(/^2 stay wanted/)
+  })
+
+  it('the mark’s help says the envelope must cover all of them', () => {
+    expect(markHelp('Jane', 'Hobbies', 2)).toBe(
+      'A dot shows for Jane when the price of one hits the mark and Hobbies covers all 2'
+    )
+    expect(markHelp(null, null, 1)).toBe(
+      'A dot shows for everyone when the price of one hits the mark and the envelope covers it'
+    )
+    expect(markHelp(undefined, null, 1)).toMatch(/^A dot shows when/)
+  })
+})
+
+describe('priceHistorySummary', () => {
+  const money = (n: number) => `$${n.toFixed(2)}`
+
+  it('says which way it went from the first reading', () => {
+    expect(priceHistorySummary([{ price: 69.5 }, { price: 59.5 }], money, 'Oct 31')).toBe(
+      'Down from $69.50 since Oct 31'
+    )
+    expect(priceHistorySummary([{ price: 49 }, { price: 59.5 }], money, 'Oct 31')).toBe(
+      'Up from $49.00 since Oct 31'
+    )
+  })
+
+  it('a flat line says so, with how many checks', () => {
+    const flat = [{ price: 59.5 }, { price: 62 }, { price: 59.5 }]
+    expect(priceHistorySummary(flat, money, 'Oct 31')).toBe('No change in 3 checks')
   })
 })

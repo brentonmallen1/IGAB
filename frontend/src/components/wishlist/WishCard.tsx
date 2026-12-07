@@ -7,7 +7,7 @@ import { WishPicture } from './WishPicture'
 import { Surface } from '../common/Surface'
 import { Badge, Meter, cn } from '../ui'
 import { AtYourMark } from './AtYourMark'
-import { coolingProgress, coolingShort, coolingText, trendText } from './wishCopy'
+import { coolingProgress, coolingShort, coolingText, eachLine, trendText } from './wishCopy'
 
 interface Props {
   wish: Wish
@@ -32,6 +32,7 @@ export function WishCard({ wish, size = 'medium', ownerName, current, money }: P
   const small = size === 'small'
   const progress = coolingProgress(wish)
   const trend = trendText(wish, money)
+  const each = eachLine(wish, money)
   return (
     <Surface
       as="article"
@@ -79,7 +80,8 @@ export function WishCard({ wish, size = 'medium', ownerName, current, money }: P
           </Link>
         </h3>
         <p className="m-0 flex flex-wrap items-baseline gap-x-sm">
-          <span className="text-base text-fg tabular-nums">{money(wish.price_now)}</span>
+          <span className="text-base text-fg tabular-nums">{money(wish.total_now)}</span>
+          {each && <span className="text-xs text-fg-secondary tabular-nums">{each}</span>}
           {trend && <span className="text-xs text-fg-muted">{trend}</span>}
           <AtYourMark wish={wish} money={money} className="self-center" />
         </p>

@@ -154,6 +154,12 @@ export const PictureSlots: Story = {
         <MediaSlot size="row" />
         <MediaSlot size="thumb" />
       </div>
+      {/* Tinted by each thing's id: every chart colour of the theme. */}
+      <div className="flex flex-wrap items-center gap-md">
+        {['tent', 'poles', 'desk', 'arm', 'keyboard', 'guitar', 'oven', 'knife'].map((seed) => (
+          <MediaSlot key={seed} size="picture" tintSeed={seed} />
+        ))}
+      </div>
     </div>
   ),
 }

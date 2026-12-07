@@ -62,7 +62,7 @@ function PhoneGroup({ group, money }: { group: WishGroup; money: Props['money'] 
                 </span>
               </span>
               <span className="flex shrink-0 flex-col items-end gap-2xs">
-                <span className="tabular-nums">{money(wish.price_now)}</span>
+                <span className="tabular-nums">{money(wish.total_now)}</span>
                 <AtYourMark wish={wish} money={money} />
               </span>
             </Link>

@@ -5,7 +5,7 @@ import { wishHref } from '../../utils/wishLink'
 import { WishPicture } from './WishPicture'
 import { Table, TableCell, TableGroupRow, TableHeaderCell, TableRow } from '../ui'
 import { AtYourMark } from './AtYourMark'
-import { cadenceText, coolingShort, groupMeta, trendText } from './wishCopy'
+import { cadenceText, coolingShort, eachLine, groupMeta, trendText } from './wishCopy'
 import type { WishGroup } from './wishlistView'
 
 interface Props {
@@ -87,6 +87,7 @@ export function WishTable({ groups, ownerName, money }: Props) {
 
 function WishRow({ wish, ownerName, money }: Omit<Props, 'groups'> & { wish: Wish }) {
   const trend = trendText(wish, money)
+  const each = eachLine(wish, money)
   return (
     <TableRow marked={wish.is_priority}>
       <WishNameCell wish={wish} />
@@ -97,7 +98,8 @@ function WishRow({ wish, ownerName, money }: Omit<Props, 'groups'> & { wish: Wis
         {ownerName(wish.owner_user_id)}
       </TableCell>
       <TableCell align="end" className="whitespace-nowrap">
-        {money(wish.price_now)}
+        {money(wish.total_now)}
+        {each && <span className="block text-xs text-fg-secondary tabular-nums">{each}</span>}
         {trend && <span className="block text-xs text-fg-muted">{trend}</span>}
         {/* Under the price, like the trend: inline it crowds the amount. */}
         <AtYourMark wish={wish} money={money} className="mt-2xs flex w-fit ms-auto" />

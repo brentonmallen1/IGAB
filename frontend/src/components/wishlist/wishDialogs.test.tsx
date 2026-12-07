@@ -12,6 +12,8 @@ const api = vi.hoisted(() => ({
   preview: { data: undefined as unknown, error: null as unknown },
   readings: [] as unknown[],
   previewArgs: [] as unknown[][],
+  candidates: [] as unknown[],
+  candidateArgs: [] as unknown[][],
   markBought: vi.fn(),
   letGo: vi.fn(),
   update: vi.fn(),
@@ -35,6 +37,10 @@ vi.mock('../../api/wishlist', () => ({
     return api.preview
   },
   useMarkBought: () => m(api.markBought),
+  usePurchaseCandidates: (...args: unknown[]) => {
+    api.candidateArgs.push(args)
+    return { data: api.candidates, isFetching: false }
+  },
   useLetGo: () => m(api.letGo),
   useUpdateWish: () => m(api.update),
   useSetPriority: () => m(api.setPriority),
@@ -127,6 +133,7 @@ function wishlist(items: Wish[] = [poles]): Wishlist {
       max_let_go_reason: 500,
       max_tag: 40,
       max_price_note: 120,
+      max_quantity: 999,
     },
   }
 }
@@ -140,6 +147,7 @@ const preview = (over: Partial<EndingPreview> = {}): EndingPreview => ({
     let_go_count: 5,
   }),
   in_window: true,
+  price_of_these: 119,
   ...over,
 })
 
@@ -148,6 +156,8 @@ beforeEach(() => {
   for (const f of Object.values(api))
     if (typeof f === 'function') (f as ReturnType<typeof vi.fn>).mockReset()
   api.preview = { data: preview(), error: null }
+  api.candidates = []
+  api.candidateArgs = []
   api.previewArgs = []
   api.readings = []
   notify.mockReset()
@@ -155,12 +165,29 @@ beforeEach(() => {
 })
 
 describe('I bought it', () => {
+  const mugs = makeWish({
+    id: 'mugs',
+    name: 'Camp mugs',
+    price: 14,
+    quantity: 3,
+    added_on: '2026-10-31',
+    cooling: { until: '2026-11-30', days_left: 0, days_past: 5 },
+  })
+  const charge = {
+    id: 't-mugs',
+    account_id: 'a-visa',
+    on: today(),
+    amount: -28,
+    payee: 'Trailhead Outfitters',
+    account: 'Sapphire Visa',
+  }
+
   it('asks the server what each day would count as', () => {
     render(<BoughtDialog budgetId="b1" wish={poles} onClose={vi.fn()} onDone={vi.fn()} />)
-    expect(api.previewArgs.at(-1)).toEqual(['b1', 'poles', 'bought', today()])
+    expect(api.previewArgs.at(-1)).toEqual(['b1', 'poles', 'bought', today(), 1])
     expect(screen.getByText('Waited out, 5 days past the cool-off')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Yesterday' }))
-    expect(api.previewArgs.at(-1)).toEqual(['b1', 'poles', 'bought', yesterday()])
+    expect(api.previewArgs.at(-1)).toEqual(['b1', 'poles', 'bought', yesterday(), 1])
   })
 
   it('shows the server’s refusal of a day, not an outcome', () => {
@@ -176,27 +203,82 @@ describe('I bought it', () => {
     ).toBeInTheDocument()
   })
 
-  it('records the day and what was paid, prefilled with the latest price', () => {
+  it('records the day and what was paid, offered at what it costs now', () => {
     const onDone = vi.fn()
     api.markBought.mockImplementation((_v, { onSuccess }) => onSuccess())
     render(<BoughtDialog budgetId="b1" wish={poles} onClose={vi.fn()} onDone={onDone} />)
-    expect(screen.getByLabelText('Paid · optional')).toHaveValue('119.00')
-    fireEvent.change(screen.getByLabelText('Paid · optional'), { target: { value: '109' } })
+    const paid = screen.getByLabelText('Paid, all together · optional')
+    expect(paid).toHaveValue('119.00')
+    fireEvent.change(paid, { target: { value: '109' } })
     fireEvent.click(screen.getByRole('button', { name: 'Mark as bought' }))
-    expect(api.markBought.mock.calls[0][0]).toEqual({ id: 'poles', on: today(), paid: 109 })
+    expect(api.markBought.mock.calls[0][0]).toEqual({
+      id: 'poles',
+      on: today(),
+      paid: 109,
+      quantity: 1,
+      transaction_id: null,
+    })
     expect(notify).toHaveBeenCalledWith('Marked Trekking poles bought', 'latest')
     expect(onDone).toHaveBeenCalled()
   })
 
   it('an empty Paid is "not said", never zero; an unreadable one is refused', () => {
     render(<BoughtDialog budgetId="b1" wish={poles} onClose={vi.fn()} onDone={vi.fn()} />)
-    fireEvent.change(screen.getByLabelText('Paid · optional'), { target: { value: 'abc' } })
+    const paid = screen.getByLabelText('Paid, all together · optional')
+    fireEvent.change(paid, { target: { value: 'abc' } })
     fireEvent.click(screen.getByRole('button', { name: 'Mark as bought' }))
     expect(api.markBought).not.toHaveBeenCalled()
     expect(screen.getByText('Enter what you paid, like 119.00')).toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText('Paid · optional'), { target: { value: '' } })
+    fireEvent.change(paid, { target: { value: '' } })
     fireEvent.click(screen.getByRole('button', { name: 'Mark as bought' }))
     expect(api.markBought.mock.calls[0][0]).toMatchObject({ paid: null })
+  })
+
+  it('asks how many only when several are wanted', () => {
+    render(<BoughtDialog budgetId="b1" wish={poles} onClose={vi.fn()} onDone={vi.fn()} />)
+    expect(screen.queryByLabelText('How many did you buy')).not.toBeInTheDocument()
+  })
+
+  it('buys some of them: the count, the server’s price for that many, the rest stay', () => {
+    api.preview = { data: preview({ price_of_these: 42 }), error: null }
+    api.markBought.mockImplementation((_v, { onSuccess }) => onSuccess())
+    render(<BoughtDialog budgetId="b1" wish={mugs} onClose={vi.fn()} onDone={vi.fn()} />)
+    // All of them to start, and the button says so.
+    expect(screen.getByRole('button', { name: 'Mark as bought' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'One fewer' }))
+    // The preview is asked for that many; paid follows what it serves.
+    expect(api.previewArgs.at(-1)).toEqual(['b1', 'mugs', 'bought', today(), 2])
+    expect(screen.getByText(/1 stays wanted/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Bought 2 of 3' }))
+    expect(api.markBought.mock.calls[0][0]).toMatchObject({ quantity: 2, paid: 42 })
+    expect(notify).toHaveBeenCalledWith('Marked 2 of 3 Camp mugs bought', 'latest')
+  })
+
+  it('cannot step past what is wanted, and All puts it back', () => {
+    render(<BoughtDialog budgetId="b1" wish={mugs} onClose={vi.fn()} onDone={vi.fn()} />)
+    expect(screen.getByRole('button', { name: 'One more' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'One fewer' }))
+    fireEvent.click(screen.getByRole('button', { name: 'All 3' }))
+    expect(screen.getByLabelText('How many did you buy')).toHaveValue('3')
+  })
+
+  it('links a register transaction, and paid takes its amount until typed over', () => {
+    api.candidates = [charge]
+    render(<BoughtDialog budgetId="b1" wish={mugs} onClose={vi.fn()} onDone={vi.fn()} />)
+    expect(api.candidateArgs.at(-1)).toEqual(['b1', 'mugs', { on: today(), quantity: 3, q: '' }])
+    fireEvent.click(screen.getByRole('radio', { name: /Trailhead Outfitters/ }))
+    expect(screen.getByLabelText('Paid, all together · optional')).toHaveValue('28.00')
+    expect(screen.getByText(/only this purchase points at it/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Mark as bought' }))
+    expect(api.markBought.mock.calls[0][0]).toMatchObject({ transaction_id: 't-mugs', paid: 28 })
+  })
+
+  it('searches the whole register when asked', () => {
+    render(<BoughtDialog budgetId="b1" wish={mugs} onClose={vi.fn()} onDone={vi.fn()} />)
+    fireEvent.change(screen.getByLabelText('Search the register'), {
+      target: { value: 'first try' },
+    })
+    expect(api.candidateArgs.at(-1)?.[2]).toMatchObject({ q: 'first try' })
   })
 })
 
@@ -235,29 +317,31 @@ describe('Let it go', () => {
 
 describe('the item, opened', () => {
   function detail(wish: Wish = poles, handlers: Partial<Record<string, () => void>> = {}) {
+    // In a router: a bought purchase links to its register row.
     return (
-      <ItemDetail
-        budgetId="b1"
-        wish={wish}
-        wishlist={wishlist([wish])}
-        members={MEMBERS}
-        onClose={handlers.onClose ?? vi.fn()}
-        onEdit={handlers.onEdit ?? vi.fn()}
-        onBought={handlers.onBought ?? vi.fn()}
-        onLetGo={handlers.onLetGo ?? vi.fn()}
-        onPutBack={handlers.onPutBack ?? vi.fn()}
-      />
+      <MemoryRouter>
+        <ItemDetail
+          budgetId="b1"
+          wish={wish}
+          wishlist={wishlist([wish])}
+          members={MEMBERS}
+          onClose={handlers.onClose ?? vi.fn()}
+          onEdit={handlers.onEdit ?? vi.fn()}
+          onBought={handlers.onBought ?? vi.fn()}
+          onLetGo={handlers.onLetGo ?? vi.fn()}
+          onPutBack={handlers.onPutBack ?? vi.fn()}
+        />
+      </MemoryRouter>
     )
   }
   const openItem = (wish: Wish = poles, handlers: Partial<Record<string, () => void>> = {}) =>
     render(detail(wish, handlers))
 
   const openTab = (name: string) => fireEvent.click(screen.getByRole('tab', { name }))
+  // The notes are in the main column, not a tab: shown, and edited in place.
   const typeNotes = (text: string) => {
-    openTab('Notes')
-    const panel = screen.getByRole('tabpanel')
-    fireEvent.click(within(panel).getByRole('button', { name: 'Edit notes' }))
-    fireEvent.change(within(panel).getByRole('textbox'), { target: { value: text } })
+    fireEvent.click(screen.getByRole('button', { name: 'Edit notes' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Notes' }), { target: { value: text } })
   }
 
   // Every group was stacked in the side panel, and the header's actions
@@ -267,7 +351,6 @@ describe('the item, opened', () => {
     expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual([
       'Envelope',
       'Price watch',
-      'Notes',
     ])
     expect(screen.getByRole('tab', { name: 'Envelope' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByText('Available this month')).toBeInTheDocument()
@@ -277,9 +360,60 @@ describe('the item, opened', () => {
     }
   })
 
-  it('a bought item has no price watch tab', () => {
+  it('a bought item has no price watch, and one panel needs no tabs', () => {
     openItem(makeWish({ ...poles, status: 'bought', bought_on: '2026-12-05' }))
-    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Envelope', 'Notes'])
+    expect(screen.queryAllByRole('tab')).toEqual([])
+    expect(screen.getByText('Available this month')).toBeInTheDocument()
+  })
+
+  // Only the chosen tab was drawn, so a centred dialog jumped at both edges
+  // whenever the tabs differed in height. Every panel is drawn now, the
+  // others hidden from sight, focus and screen readers.
+  it('keeps the other tab drawn but hidden, so switching does not resize it', () => {
+    openItem()
+    const watch = screen.getByText('Check now', { exact: false }).closest('[inert]')
+    expect(watch).not.toBeNull()
+    expect(watch).toHaveAttribute('aria-hidden', 'true')
+    openTab('Price watch')
+    expect(screen.getByRole('radio', { name: 'Weekly' })).toBeInTheDocument()
+    expect(screen.getByText('Available this month').closest('[inert]')).not.toBeNull()
+  })
+
+  it('shows its notes without opening anything', () => {
+    openItem()
+    expect(screen.queryByRole('tab', { name: 'Notes' })).not.toBeInTheDocument()
+    expect(screen.getByText('Carbon').tagName).toBe('STRONG')
+  })
+
+  it('says how many, what one costs and what they all cost', () => {
+    openItem(makeWish({ ...poles, price: 59.5, quantity: 2, total_now: 119 }))
+    expect(screen.getByText('Each')).toBeInTheDocument()
+    expect(screen.getByText('Total now')).toBeInTheDocument()
+    expect(screen.getByLabelText('How many')).toHaveValue('2')
+    fireEvent.click(screen.getByRole('button', { name: 'One more' }))
+    expect(api.update.mock.calls[0][0]).toEqual({ id: 'poles', quantity: 3 })
+  })
+
+  it('a bought purchase points at its register row', () => {
+    openItem(
+      makeWish({
+        ...poles,
+        status: 'bought',
+        bought_on: '2026-12-05',
+        quantity: 2,
+        transaction_id: 't1',
+        transaction: {
+          id: 't1',
+          account_id: 'a1',
+          on: '2026-12-05',
+          amount: -119,
+          payee: 'Trailhead Outfitters',
+          account: 'Sapphire Visa',
+        },
+      })
+    )
+    const link = screen.getByRole('link', { name: /Trailhead Outfitters, \$-119 on 12-05/ })
+    expect(link).toHaveAttribute('href', '/accounts/a1?highlight=t1')
   })
 
   it('marks it noticed when it opens', () => {
@@ -302,7 +436,6 @@ describe('the item, opened', () => {
     )
     expect(screen.queryByText(/Hobbies holds \$/)).not.toBeInTheDocument()
     expect(screen.getByText('Borrowing a pair first.')).toBeInTheDocument()
-    openTab('Notes')
     expect(screen.getByText('Carbon').tagName).toBe('STRONG')
   })
 
@@ -365,7 +498,7 @@ describe('the item, opened', () => {
   it('notes are edited in place and saved on Done', () => {
     openItem()
     typeNotes('Flick locks')
-    fireEvent.click(within(screen.getByRole('tabpanel')).getByRole('button', { name: 'Done' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
     expect(api.update.mock.calls[0][0]).toEqual({ id: 'poles', notes: 'Flick locks' })
   })
 
@@ -379,13 +512,6 @@ describe('the item, opened', () => {
       fireEvent.click(screen.getByRole('button', { name: /close/i }))
       expect(api.update.mock.calls[0][0]).toEqual({ id: 'poles', notes: 'Flick locks' })
       expect(onClose).toHaveBeenCalled()
-    })
-
-    it('another tab', () => {
-      openItem()
-      typeNotes('Flick locks')
-      openTab('Envelope')
-      expect(api.update.mock.calls[0][0]).toEqual({ id: 'poles', notes: 'Flick locks' })
     })
 
     it('another dialog', () => {
@@ -407,9 +533,7 @@ describe('the item, opened', () => {
 
     it('but nothing is sent when they did not change', () => {
       const { unmount } = openItem()
-      openTab('Notes')
       fireEvent.click(screen.getByRole('button', { name: 'Edit notes' }))
-      openTab('Envelope')
       unmount()
       expect(api.update).not.toHaveBeenCalled()
     })
@@ -427,19 +551,7 @@ describe('the item, opened', () => {
     fireEvent.click(flag)
     expect(api.setPriority.mock.calls[0][0]).toEqual({ id: 'poles', on: true })
     const now = { ...poles, is_priority: true }
-    rerender(
-      <ItemDetail
-        budgetId="b1"
-        wish={now}
-        wishlist={wishlist([now])}
-        members={MEMBERS}
-        onClose={vi.fn()}
-        onEdit={vi.fn()}
-        onBought={vi.fn()}
-        onLetGo={vi.fn()}
-        onPutBack={vi.fn()}
-      />
-    )
+    rerender(detail(now))
     expect(screen.getByRole('button', { name: 'Jane’s priority' })).toHaveAttribute(
       'aria-pressed',
       'true'

@@ -239,7 +239,7 @@ describe('WishlistPage', () => {
   it('shows the price now on the card, the table and the group total', () => {
     // Typed at $300, seen at $275: one price everywhere, the typed one
     // only as the trend's "was".
-    serve(wishlist([{ ...poles, price: 300, price_now: 275 }]))
+    serve(wishlist([{ ...poles, price: 300, price_now: 275, total_now: 275 }]))
     open()
     const outdoors = screen.getByRole('region', { name: /Outdoors/ })
     expect(within(outdoors).getByText('$275.00')).toBeInTheDocument()
@@ -250,6 +250,16 @@ describe('WishlistPage', () => {
     const table = screen.getByRole('table', { name: 'Wanted' })
     expect(within(table).getAllByText('$275.00').length).toBeGreaterThan(0)
     expect(within(table).queryByText('$300.00')).not.toBeInTheDocument()
+  })
+
+  it('shows what several cost all together, and what one costs beside it', () => {
+    // The total is served (`total_now`); the page never multiplies.
+    serve(wishlist([{ ...poles, price: 60, price_now: 59.5, quantity: 2, total_now: 119 }]))
+    open()
+    const outdoors = screen.getByRole('region', { name: /Outdoors/ })
+    expect(within(outdoors).getByText('$119.00')).toBeInTheDocument()
+    expect(within(outdoors).getByText('2 × $59.50')).toBeInTheDocument()
+    expect(within(outdoors).getByText('1 item · $119.00')).toBeInTheDocument()
   })
 
   it('switches to Bought and Let go, each with its own table', () => {
