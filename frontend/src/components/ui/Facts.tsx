@@ -48,7 +48,8 @@ export function Facts({ items, layout = 'across', className }: FactsProps) {
             across ? 'flex min-w-0 flex-col gap-2xs' : 'flex items-baseline justify-between gap-md'
           }
         >
-          <dt className="text-xs text-fg-muted">{fact.label}</dt>
+          {/* In a list the label keeps its line; a long value wraps instead. */}
+          <dt className={cn('text-xs text-fg-muted', !across && 'shrink-0')}>{fact.label}</dt>
           <dd className="m-0 text-sm font-medium text-fg tabular-nums">{fact.value}</dd>
         </div>
       ))}

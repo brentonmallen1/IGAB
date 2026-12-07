@@ -52,7 +52,6 @@ import {
   coolingEnds,
   draftBody,
   draftOf,
-  footerNote,
   newDraft,
   possessive,
   priorityHelp,
@@ -172,7 +171,6 @@ export function ItemForm({ budgetId, wishlist, members, meId, editing, onClose, 
   // ── the wait ───────────────────────────────────────────────────────────
   const addedOn = editing?.added_on ?? today()
   const endsOn = formatDayMonth(coolingEnds(addedOn, draft.coolingDays))
-  const memberNames = members.map(userLabel)
   const ownerName = draft.owner === null ? null : ownerLabel(draft.owner, members)
   const holder = priorityHolder(items, draft.owner, editing?.id ?? null)
 
@@ -364,9 +362,7 @@ export function ItemForm({ budgetId, wishlist, members, meId, editing, onClose, 
       width="lg"
       footer={
         <div className="flex w-full flex-wrap items-center justify-end gap-sm">
-          <p className="m-0 me-auto text-xs text-fg-muted">
-            {footerNote(draft.coolingDays, endsOn)}
-          </p>
+          <p className="m-0 me-auto text-xs text-fg-muted">Nothing is bought or set aside</p>
           {submitError && (
             <p role="alert" className="m-0 basis-full text-sm text-negative">
               {submitError}
@@ -499,7 +495,7 @@ export function ItemForm({ budgetId, wishlist, members, meId, editing, onClose, 
                 <Field
                   inline
                   label={`Make it ${possessive(ownerName)} priority`}
-                  hint={priorityHelp(memberNames, holder)}
+                  hint={priorityHelp(holder)}
                 >
                   <Switch checked={draft.priority} onCheckedChange={(on) => set('priority', on)} />
                 </Field>
@@ -532,7 +528,7 @@ export function ItemForm({ budgetId, wishlist, members, meId, editing, onClose, 
                   onMarkValue={(v) => set('markValue', v)}
                   markError={errors.markValue}
                   hasEnvelope={draft.categoryId !== null}
-                  help="A dot shows beside Wishlist only when the price reaches your mark and the envelope holds enough. Nothing else."
+                  help="A dot shows when the price hits the mark and the envelope covers it"
                   readsLinks={wishlist.reads_links}
                 />
               ) : undefined}
@@ -655,11 +651,9 @@ export function ItemForm({ budgetId, wishlist, members, meId, editing, onClose, 
                   {wishlist.reads_links ? (
                     // Under the row, not as the field's hint: a hint makes
                     // the field taller than its button, and Use it drops.
-                    <p className="m-0 text-xs text-fg-muted">
-                      The address of the picture itself. It is fetched and kept when you save.
-                    </p>
+                    <p className="m-0 text-xs text-fg-muted">The image’s own address</p>
                   ) : (
-                    <ReadingOffNote needs="Keeping a picture from a link fetches it" />
+                    <ReadingOffNote />
                   )}
                 </div>
               )}
@@ -669,7 +663,7 @@ export function ItemForm({ budgetId, wishlist, members, meId, editing, onClose, 
           <Surface variant="sunken" className="px-md py-sm">
             <DialogSection
               title="Why you’re waiting"
-              description="What would make you sure you want it? It’s on the card, and it’s what you’ll read when the cool-off ends."
+              description="What would make you sure you want it?"
             >
               <Field label="Why you’re waiting" hideLabel>
                 <Textarea

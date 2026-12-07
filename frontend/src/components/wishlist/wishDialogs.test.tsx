@@ -253,14 +253,13 @@ describe('the item, opened', () => {
     // date under its own label.
     expect(screen.getByText('5 days past cool-off')).toBeInTheDocument()
     const facts = screen.getByText('Added').closest('dl')!
-    expect(facts).toHaveTextContent('Added10-31Cool-off30 daysEnded11-30')
+    expect(facts).toHaveTextContent('Added10-31Cool-off30 daysEnded11-30If bought nowWaited out')
     // The envelope's balance is a figure under the picker, without the
     // envelope's name again in a box that read as a second picker.
     expect(screen.getByText('Available this month').closest('div')).toHaveTextContent(
       /^Available this month\$420/
     )
     expect(screen.queryByText(/Hobbies holds \$/)).not.toBeInTheDocument()
-    expect(screen.getByText('Bought from here, it counts as waited out.')).toBeInTheDocument()
     expect(screen.getByText('Borrowing a pair first.')).toBeInTheDocument()
     expect(screen.getByText('Carbon').tagName).toBe('STRONG')
   })
@@ -318,11 +317,7 @@ describe('the item, opened', () => {
       'aria-pressed',
       'true'
     )
-    expect(
-      screen.getByText(
-        'Took over from Standing desk frame. Jane, Sam and the household each have one.'
-      )
-    ).toBeInTheDocument()
+    expect(screen.getByText('Replaced Standing desk frame')).toBeInTheDocument()
   })
 
   it('delete asks first, then has an undo', async () => {
@@ -337,6 +332,65 @@ describe('the item, opened', () => {
     expect(api.del).toHaveBeenCalledWith('poles', expect.anything())
     expect(notify).toHaveBeenCalledWith('Deleted Trekking poles', 'latest')
     expect(onClose).toHaveBeenCalled()
+  })
+
+  // The priority sharing the envelope was a paragraph ("Ultralight tent
+  // ($389.00) is the household's priority and comes out of Hobbies too.
+  // Buying this first would leave $31.00 toward it.") with three facts in it.
+  it('a priority sharing the envelope is labelled values, with whose it is as a badge', () => {
+    const tent = makeWish({ id: 'tent', name: 'Ultralight tent', owner_user_id: null })
+    const wish = makeWish({
+      ...poles,
+      priority_share: {
+        item_id: 'tent',
+        name: 'Ultralight tent',
+        price: 389,
+        available: 420,
+        left_after: 31,
+      },
+    })
+    render(
+      <ItemDetail
+        budgetId="b1"
+        wish={wish}
+        wishlist={wishlist([wish, tent])}
+        members={MEMBERS}
+        onClose={vi.fn()}
+        onEdit={vi.fn()}
+        onBought={vi.fn()}
+        onLetGo={vi.fn()}
+        onPutBack={vi.fn()}
+      />
+    )
+    const list = screen.getByText('Available this month').closest('dl')!
+    expect(list).toHaveTextContent(
+      'Available this month$420Shared withUltralight tent · $389Household’s priorityLeft for it after this$31'
+    )
+    expect(screen.queryByText(/comes out of .* too/)).not.toBeInTheDocument()
+  })
+
+  it('a priority the item would leave short says by how much', () => {
+    const wish = makeWish({
+      ...poles,
+      priority_share: {
+        item_id: 'tent',
+        name: 'Ultralight tent',
+        price: 389,
+        available: 420,
+        left_after: -88,
+      },
+    })
+    openItem(wish)
+    expect(screen.getByText('Short for it after this').closest('div')).toHaveTextContent(
+      'Short for it after this$88'
+    )
+  })
+
+  it('a bought or let-go item says how it ended as labelled values', () => {
+    openItem(makeWish({ ...poles, status: 'bought', bought_on: '2026-12-05', paid: 109 }))
+    expect(screen.getByText('Paid').closest('dl')).toHaveTextContent(
+      'Bought2026-12-05Wait—Paid$109'
+    )
   })
 
   it('a let-go item offers Put it back instead of the ways to end it', () => {
@@ -403,7 +457,7 @@ describe('the item, opened', () => {
           />
         </MemoryRouter>
       )
-      expect(screen.getByRole('link', { name: 'System → AI' })).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'turn it on in System → AI' })).toBeInTheDocument()
       expect(screen.getByRole('button', { name: /Check now/ })).toBeDisabled()
       expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
     })

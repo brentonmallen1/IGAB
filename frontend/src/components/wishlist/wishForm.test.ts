@@ -9,8 +9,6 @@ import {
   coolingEnds,
   draftBody,
   draftOf,
-  eachHaveOne,
-  footerNote,
   newDraft,
   parseCoolOffDays,
   possessive,
@@ -170,10 +168,10 @@ describe('the cool-off choices', () => {
   })
 
   it('names the default and when it ends', () => {
-    expect(coolOffHelp(30, 30, 'Jan 4')).toBe('30 days is your default. Ends Jan 4.')
-    expect(coolOffHelp(60, 30, 'Feb 3')).toBe('Ends Feb 3.')
-    expect(coolOffHelp(0, 30, 'Dec 5')).toBe('No wait: it can be bought straight away.')
-    expect(footerNote(30, 'Jan 4')).toBe('Cools off until Jan 4. Nothing is bought or set aside.')
+    expect(coolOffHelp(30, 30, 'Jan 4')).toBe('Ends Jan 4 · your default')
+    expect(coolOffHelp(60, 30, 'Feb 3')).toBe('Ends Feb 3')
+    expect(coolOffHelp(0, 30, 'Dec 5')).toBe('No wait')
+    expect(coolOffHelp(0, 0, 'Dec 5')).toBe('No wait · your default')
   })
 })
 
@@ -205,16 +203,10 @@ describe('the priority', () => {
     expect(priorityHolder(items, JANE, 'desk')).toBeNull()
   })
 
-  it('says each owner has one, and which this would replace', () => {
-    expect(eachHaveOne(['Jane', 'Sam'])).toBe('Jane, Sam and the household each have one.')
-    expect(eachHaveOne(['Jane'])).toBe('Jane and the household each have one.')
-    expect(eachHaveOne([])).toBe('The household has one.')
-    expect(priorityHelp(['Jane', 'Sam'], desk)).toBe(
-      'Jane, Sam and the household each have one. This would take over from Standing desk frame.'
-    )
-    expect(tookOverText(desk, ['Jane', 'Sam'])).toBe(
-      'Took over from Standing desk frame. Jane, Sam and the household each have one.'
-    )
+  it('names the one this would replace, and nothing when there is none', () => {
+    expect(priorityHelp(desk)).toBe('Replaces Standing desk frame')
+    expect(priorityHelp(null)).toBeUndefined()
+    expect(tookOverText(desk)).toBe('Replaced Standing desk frame')
   })
 })
 

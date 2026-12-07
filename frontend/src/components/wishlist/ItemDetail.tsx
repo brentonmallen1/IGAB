@@ -27,7 +27,7 @@ import { Dialog } from '../common/Dialog/Dialog'
 import { DialogColumns, DialogSection } from '../common/Dialog/DialogLayout'
 import { Markdown } from '../common/Markdown'
 import { Surface } from '../common/Surface'
-import { Button, Facts, Field, Input, Meter, Select } from '../ui'
+import { Button, type Fact, Facts, Field, Input, Meter, Select } from '../ui'
 import { EnvelopeBalance } from './EnvelopeBalance'
 import { EnvelopePicker } from './EnvelopePicker'
 import { NotesEditor } from './NotesEditor'
@@ -40,7 +40,6 @@ import {
   lastCheckedOn,
   linkText,
   priceSeenLine,
-  waitHelp,
   waitFacts,
   waitedText,
   watchStatusLine,
@@ -96,7 +95,6 @@ export function ItemDetail({
   }, [wish.id, notice])
 
   const wanted = wish.status === 'wanted'
-  const memberNames = members.map(userLabel)
   const ownerName = wish.owner_user_id === null ? null : ownerLabel(wish.owner_user_id, members)
   const [tookOver, setTookOver] = useState<string | null>(null)
 
@@ -183,7 +181,7 @@ export function ItemDetail({
       { id: wish.id, on: !wish.is_priority },
       {
         onSuccess: (res) => {
-          setTookOver(res.replaced ? tookOverText(res.replaced, memberNames) : null)
+          setTookOver(res.replaced ? tookOverText(res.replaced) : null)
           notify(
             res.item.is_priority
               ? `${wish.name} is ${possessive(ownerName)} priority`
@@ -222,6 +220,17 @@ export function ItemDetail({
   const shareOwner = share ? wishlist.items.find((w) => w.id === share.item_id) : undefined
   const progress = coolingProgress(wish)
   const wait = waitFacts(wish, formatDayMonth)
+  const endedFacts: Fact[] =
+    wish.status === 'bought'
+      ? [
+          { label: 'Bought', value: wish.bought_on ? formatDate(wish.bought_on) : '—' },
+          { label: 'Wait', value: waitedText(wish.ending) },
+          ...(wish.paid !== null ? [{ label: 'Paid', value: formatMoney(wish.paid) }] : []),
+        ]
+      : [
+          { label: 'Let go', value: wish.let_go_on ? formatDate(wish.let_go_on) : '—' },
+          ...(wish.let_go_reason ? [{ label: 'Why', value: wish.let_go_reason }] : []),
+        ]
 
   const header = (
     <div className="flex flex-col items-end gap-xs phone:items-start">
@@ -327,23 +336,17 @@ export function ItemDetail({
                     }
                   />
                 </Field>
-                <EnvelopeBalance available={wish.envelope?.available ?? null}>
-                  {wish.envelope && share && (
-                    <p className="m-0 text-sm text-fg-secondary">
-                      {share.name}
-                      {` (${formatMoney(share.price)})`} is{' '}
-                      {possessive(
-                        shareOwner?.owner_user_id
-                          ? ownerLabel(shareOwner.owner_user_id, members)
-                          : null
-                      )}{' '}
-                      priority and comes out of {wish.envelope.name} too.{' '}
-                      {share.left_after >= 0
-                        ? `Buying this first would leave ${formatMoney(share.left_after)} toward it.`
-                        : `Buying this first would leave it ${formatMoney(-share.left_after)} short.`}
-                    </p>
-                  )}
-                </EnvelopeBalance>
+                <EnvelopeBalance
+                  available={wish.envelope?.available ?? null}
+                  share={
+                    wish.envelope && share
+                      ? {
+                          of: share,
+                          owner: ownerLabel(shareOwner?.owner_user_id ?? null, members),
+                        }
+                      : null
+                  }
+                />
               </div>
             </DialogSection>
             {wanted && (
@@ -447,7 +450,7 @@ export function ItemDetail({
                     onMarkValueDone={() => saveMark(markKind, markValue)}
                     markError={markError}
                     hasEnvelope={hasEnvelope}
-                    help={`Only when both are true: the price reaches this mark and ${wish.envelope?.name ?? 'the envelope'} holds enough. Then a dot shows beside Wishlist, ${ownerName === null ? 'for everyone' : `for ${ownerName} only`}.`}
+                    help={`A dot shows ${ownerName === null ? 'for everyone' : `for ${ownerName}`} when the price hits the mark and ${wish.envelope?.name ?? 'the envelope'} covers it`}
                   />
                 </div>
               </DialogSection>
@@ -496,24 +499,9 @@ export function ItemDetail({
                   <Meter value={progress} label="Cool-off" valueText={wait.headline} />
                 )}
                 <Facts items={wait.facts} />
-                <p className="m-0 text-xs text-fg-muted">
-                  {waitHelp(wish.cooling, formatDayMonth)}
-                </p>
               </div>
             ) : (
-              <div className="flex flex-col gap-xs text-sm text-fg">
-                <p className="m-0">
-                  {wish.status === 'bought'
-                    ? `Bought ${wish.bought_on ? formatDate(wish.bought_on) : ''} · ${waitedText(wish.ending)}`
-                    : `Let go ${wish.let_go_on ? formatDate(wish.let_go_on) : ''}`}
-                  {wish.status === 'bought' && wish.paid !== null
-                    ? ` · paid ${formatMoney(wish.paid)}`
-                    : ''}
-                </p>
-                {wish.let_go_reason && (
-                  <p className="m-0 text-fg-secondary">“{wish.let_go_reason}”</p>
-                )}
-              </div>
+              <Facts items={endedFacts} />
             )}
           </DialogSection>
 

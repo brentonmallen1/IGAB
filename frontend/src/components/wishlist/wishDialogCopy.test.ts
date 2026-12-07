@@ -10,7 +10,6 @@ import {
   priceSeenLine,
   similarLine,
   tagCounts,
-  waitHelp,
   waitFacts,
   watchSummary,
 } from './wishCopy'
@@ -42,13 +41,13 @@ const point = (over: Partial<PriceSeen> = {}): PriceSeen => ({
 describe('the price watch, folded', () => {
   it('says how often and what it will tell you', () => {
     const none = { kind: 'none' as const, value: null }
-    expect(watchSummary('off', none, money)).toBe('Off. The price is only checked when you ask.')
-    expect(watchSummary('weekly', none, money)).toBe('Checked weekly. Won’t tell you anything.')
+    expect(watchSummary('off', none, money)).toBe('Off')
+    expect(watchSummary('weekly', none, money)).toBe('Weekly · no alert')
     expect(watchSummary('daily', { kind: 'drop_pct', value: 10 }, money)).toBe(
-      'Checked daily. Tells you when it drops by 10%.'
+      'Daily · tells you at 10% off'
     )
     expect(watchSummary('monthly', { kind: 'at_or_under', value: 99 }, money)).toBe(
-      'Checked monthly. Tells you when it is $99 or less.'
+      'Monthly · tells you at $99 or less'
     )
   })
 })
@@ -82,9 +81,7 @@ describe('Price now', () => {
   })
 
   it('says it has not moved only once it was read more than once', () => {
-    expect(priceSeenLine(wish(point()), money, dayMonth)).toBe(
-      'Checked Dec 2 · the same as when you added it'
-    )
+    expect(priceSeenLine(wish(point()), money, dayMonth)).toBe('Checked Dec 2 · unchanged')
     expect(priceSeenLine(wish(point({ readings: 1 })), money, dayMonth)).toBe('Checked Dec 2')
   })
 
@@ -116,11 +113,9 @@ describe('the wait', () => {
         { label: 'Added', value: 'Nov 26' },
         { label: 'Cool-off', value: '30 days' },
         { label: 'Ends', value: 'Dec 26' },
+        { label: 'If bought now', value: 'Early' },
       ],
     })
-    expect(waitHelp(w.cooling, dayMonth)).toBe(
-      'Bought before Dec 26, it counts as bought early. Nothing more.'
-    )
   })
 
   it('once over: how long past it, and the day it ended', () => {
@@ -130,8 +125,10 @@ describe('the wait', () => {
     })
     const { headline, facts } = waitFacts(w, dayMonth)
     expect(headline).toBe('5 days past cool-off')
-    expect(facts.at(-1)).toEqual({ label: 'Ended', value: 'Nov 30' })
-    expect(waitHelp(w.cooling, dayMonth)).toBe('Bought from here, it counts as waited out.')
+    expect(facts.slice(-2)).toEqual([
+      { label: 'Ended', value: 'Nov 30' },
+      { label: 'If bought now', value: 'Waited out' },
+    ])
   })
 
   it('on its last day it still ends; with none, it says none', () => {
@@ -146,6 +143,7 @@ describe('the wait', () => {
       facts: [
         { label: 'Added', value: 'Nov 26' },
         { label: 'Cool-off', value: 'None' },
+        { label: 'If bought now', value: 'Waited out' },
       ],
     })
   })

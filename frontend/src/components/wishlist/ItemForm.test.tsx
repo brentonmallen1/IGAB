@@ -174,19 +174,15 @@ describe('adding an item', () => {
 
   it('says when the cool-off would end, and that nothing is bought or set aside', () => {
     openForm()
-    expect(screen.getByText(/30 days is your default\. Ends /)).toBeInTheDocument()
-    expect(screen.getByText(/Nothing is bought or set aside\.$/)).toBeInTheDocument()
+    expect(screen.getByText(/^Ends .* · your default$/)).toBeInTheDocument()
+    expect(screen.getByText('Nothing is bought or set aside')).toBeInTheDocument()
   })
 
   it('names the priority it would take over from, for the owner chosen', () => {
     openForm()
     fireEvent.click(screen.getByRole('radio', { name: 'Household' }))
     expect(screen.getByText('Make it the household’s priority')).toBeInTheDocument()
-    expect(
-      screen.getByText(
-        'Jane, Sam and the household each have one. This would take over from Ultralight tent.'
-      )
-    ).toBeInTheDocument()
+    expect(screen.getByText('Replaces Ultralight tent')).toBeInTheDocument()
   })
 
   it('a picture chosen while adding is sent once the item exists, in its undo', async () => {
@@ -253,7 +249,8 @@ describe('a picture from a link', () => {
     )
     fireEvent.click(screen.getByRole('button', { name: 'Picture from a link' }))
     expect(screen.getByLabelText('Picture link')).toBeDisabled()
-    expect(screen.getByText(/Keeping a picture from a link fetches it/)).toBeInTheDocument()
+    expect(screen.getByText(/Reading links is off/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'turn it on in System → AI' })).toBeInTheDocument()
   })
 
   describe('saved with a link and no picture', () => {
@@ -378,13 +375,11 @@ describe('something like it is already on the list', () => {
 describe('the price watch', () => {
   it('folds to a line, and a mark waits for an envelope', () => {
     openForm()
-    expect(screen.getByText('Off. The price is only checked when you ask.')).toBeInTheDocument()
+    expect(screen.getByText('Off')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Set up' }))
     expect(screen.getByRole('radio', { name: 'Drops by a percent or more' })).toBeDisabled()
     expect(screen.getByRole('radio', { name: 'Is at or under a price' })).toBeDisabled()
-    expect(
-      screen.getByText('A mark needs an envelope: choose where it would come out of first.')
-    ).toBeInTheDocument()
+    expect(screen.getByText('Needs an envelope')).toBeInTheDocument()
   })
 
   it('with an envelope, offers the marks and says what the envelope holds', () => {
