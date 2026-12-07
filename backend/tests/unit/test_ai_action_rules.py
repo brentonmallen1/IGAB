@@ -474,3 +474,70 @@ class TestAWishFromAChat:
     def test_one_too_long_is_kept_whole_for_the_words_check_to_refuse(self):
         # Never cut: `wishlist.words_error` refuses it, for the chat and MCP alike.
         assert rules.wish_notes("x" * 5001) == "x" * 5001
+
+
+class TestOneReadingOfAWishsArguments:
+    """`said_wish`: the chat's `propose_add_wish` and the MCP's
+    `add_wishlist_item` read their arguments through it. Each difference
+    between the two copies it replaced is a parameter, pinned here by name."""
+
+    ARGS = {
+        "name": "  Camping   stove ",
+        "price": "89.999",
+        "vendor": " Trailhead ",
+        "tags": ["Outdoors", None],
+        "cooling_days": 14,
+        "why": " After  the trip ",
+    }
+
+    def test_the_shared_fields_read_the_same_for_both(self):
+        chat = rules.said_wish(
+            {**self.ARGS, "description": "Two burners"}, notes_arg="description", link=None
+        )
+        mcp = rules.said_wish({**self.ARGS, "notes": "Two burners"}, notes_arg="notes", link=None)
+        assert chat == mcp
+        assert (chat.name, chat.price, chat.vendor, chat.tags) == (
+            "Camping stove",
+            Decimal("90.00"),
+            "Trailhead",
+            ("Outdoors",),
+        )
+        assert (chat.cooling_days, chat.wait_reason, chat.notes) == (
+            14,
+            "After the trip",
+            "Two burners",
+        )
+
+    def test_the_chat_reads_notes_from_description_and_the_mcp_from_notes(self):
+        """Each tool keeps its public argument name; the other's is not read."""
+        both = {"name": "Stove", "description": "chat's", "notes": "mcp's"}
+        assert rules.said_wish(both, notes_arg="description", link=None).notes == "chat's"
+        assert rules.said_wish(both, notes_arg="notes", link=None).notes == "mcp's"
+
+    def test_the_link_is_the_one_the_caller_chose(self):
+        """The chat passes `wish_link` (only a link the person pasted); the
+        MCP, with nothing pasted, passes its own `url` argument."""
+        said = rules.said_wish({"name": "Stove"}, notes_arg="notes", link=" https://a.example/s ")
+        assert said.url == "https://a.example/s"
+
+    @pytest.mark.parametrize("link", ["javascript:alert(1)", "ftp://a.example/s"])
+    def test_a_link_that_is_not_a_web_address_is_refused(self, link):
+        with pytest.raises(ValueError, match="web address"):
+            rules.said_wish({"name": "Stove"}, notes_arg="notes", link=link)
+
+    def test_cost_is_the_old_name_for_price(self):
+        said = rules.said_wish({"name": "Stove", "cost": 40}, notes_arg="description", link=None)
+        assert said.price == Decimal("40.00")
+
+    @pytest.mark.parametrize(
+        ("args", "says"),
+        [
+            ({"name": " "}, "Name the thing"),
+            ({"name": "Stove", "price": -1}, "more than zero"),
+            ({"name": "Stove", "cooling_days": 1.5}, "whole number"),
+            ({"name": "Stove", "vendor": "v" * 121}, "Keep the vendor under"),
+        ],
+    )
+    def test_what_cannot_be_added_is_refused_alike(self, args, says):
+        with pytest.raises(ValueError, match=says):
+            rules.said_wish(args, notes_arg="notes", link=None)

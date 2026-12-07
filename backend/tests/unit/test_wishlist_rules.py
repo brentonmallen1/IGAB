@@ -25,6 +25,7 @@ from igab.guide.wishlist import (
     first_check_on,
     from_same_vendor,
     is_cooling,
+    link_error,
     mark_is_for,
     mark_reached,
     mark_state,
@@ -527,6 +528,33 @@ class TestWordsError:
 
     def test_exactly_at_the_limit_is_fine(self):
         assert words_error(name="x" * 200, vendor="v" * 120, notes="n" * 2000) is None
+
+
+class TestAWishsLink:
+    """A wish keeps a web address or none (`link_error`): the list opens it
+    and the price watch reads it. The form, the chat and the MCP all meet
+    this one rule."""
+
+    @pytest.mark.parametrize(
+        "url", [None, "", "   ", "https://trailhead.example/tent", "http://trailhead.example/"]
+    )
+    def test_a_web_address_or_none_is_kept(self, url):
+        assert link_error(url) is None
+
+    @pytest.mark.parametrize(
+        "url",
+        [
+            "javascript:alert(1)",
+            "ftp://files.example/tent.pdf",
+            "data:text/html,hi",
+            "trailhead.example/tent",
+            "https://",
+        ],
+        ids=["javascript", "ftp", "data", "no-scheme", "no-host"],
+    )
+    def test_anything_else_is_refused(self, url):
+        assert "web address" in (link_error(url) or "")
+        assert "web address" in (words_error(name="Tent", url=url) or "")
 
 
 class TestFromSameVendor:

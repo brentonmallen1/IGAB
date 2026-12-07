@@ -10,6 +10,11 @@ nothing and recommends nothing — whether to buy is the person's — and it
 never says a purchase is affordable: the wishlist exists to curb impulse
 spending, and "you can afford it" is the opposite of a pause.
 
+The envelopes the money could come from are offered on purpose, framed as
+trades. Showing where the money would be pulled from, and what that envelope
+then has left for its own job, is how the person sees that an item costs more
+than its price: buying it means giving something up somewhere else.
+
 Pure: figures in, figures out, so every case is a test with no database.
 """
 
@@ -231,10 +236,13 @@ def purchase_impact(
         "priority waits on, what the envelope holds, and what it would leave "
         "toward the priority's price. Then offer to put it on the wishlist so it "
         "waits like the others (propose_add_wish, with tags_on_similar where they "
-        "fit). could_pay lists the asker's own envelopes (own) and others that "
-        "could cover it: suggest only those whose purpose fits this purchase, "
-        "never a bill, a savings goal or a debt payment unless they ask. split is "
-        "the worked way to use what one envelope has and take the rest from "
-        "another."
+        "fit). could_pay lists the asker's own envelopes (own) and others the "
+        "money could come from. Name each as a trade: what that envelope is for "
+        "and what it would have left (available_after), so the cost reads as "
+        "more than the price, since whatever pays for this is not there for its "
+        "own purpose. Suggest only those whose purpose fits this purchase, never "
+        "a bill, a savings goal or a debt payment unless they ask. split is the "
+        "worked way to use what one envelope has and take the rest from another, "
+        "and the same: say what each side gives up."
     )
     return out

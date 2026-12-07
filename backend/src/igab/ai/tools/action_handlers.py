@@ -164,54 +164,45 @@ async def propose_set_assigned(ctx: ToolContext, args: dict) -> dict:
 
 
 async def propose_add_wish(ctx: ToolContext, args: dict) -> dict:
-    """Put something on the wishlist instead of buying it now."""
+    """Put something on the wishlist instead of buying it now.
+
+    Its arguments are read by `actions.said_wish`, the reading the MCP's
+    `add_wishlist_item` shares: notes from `description`, and only a link
+    the person pasted (`wish_link`)."""
     if ctx.actions is None:
         return _NOT_HERE
-    name = " ".join(str(args.get("name") or "").split())
-    why = " ".join(str(args.get("why") or "").split())
-    vendor = " ".join(str(args.get("vendor") or "").split()) or None
+    if not await ctx.wishlist.enabled(ctx.budget_id):
+        return {"status": "not_proposed", "error": wish_rules.WISHLIST_OFF}
     try:
-        # `price`; `cost` is what this argument was called before, and a
-        # model that learned the old name still means the same thing.
-        price = rules.parse_amount(args.get("price", args.get("cost", 0)), allow_zero=True)
-        days = wish_rules.cooling_days_arg(args.get("cooling_days"))
-        notes = rules.wish_notes(args.get("description"))
+        said = rules.said_wish(
+            args, notes_arg="description", link=rules.wish_link(args.get("url"), ctx.said)
+        )
     except ValueError as exc:
         return {"status": "not_proposed", "error": str(exc)}
-    problem = wish_rules.words_error(name=name, vendor=vendor, wait_reason=why, notes=notes)
-    if problem:
-        return {"status": "not_proposed", "error": problem}
-    if not await ctx.wishlist.enabled(ctx.budget_id):
-        return {
-            "status": "not_proposed",
-            "error": "The wishlist is switched off for this budget. It is turned on in Settings.",
-        }
-    asked = args.get("tags") or []
     tags = wish_rules.tags_named(
-        asked if isinstance(asked, list) else [asked],
-        [(t["id"], t["name"]) for t in await ctx.wishlist.list_tags(ctx.budget_id)],
+        said.tags, [(t["id"], t["name"]) for t in await ctx.wishlist.list_tags(ctx.budget_id)]
     )
     result = await _propose(
         ctx,
         "add_wish",
         {
-            "to_name": name,
+            "to_name": said.name,
             # Stored as `amount`, the key every kind shares, which the card
             # and `served` read.
-            "amount": rules.cents(price),
+            "amount": rules.cents(said.price),
             "month": ctx.today.replace(day=1).isoformat(),
             # Only what an unasked apply counts the cooling-off from. A
             # confirmed one counts from the day it is confirmed.
             "proposed_on": ctx.today.isoformat(),
-            "cooling_days": days,
-            "wait_reason": why or None,
-            "vendor": vendor,
+            "cooling_days": said.cooling_days,
+            "wait_reason": said.wait_reason,
+            "vendor": said.vendor,
             # The household's own spellings; one not on its list is left off
             # here, and said so below.
             "tags": tags.names,
             # The page the conversation was about, when there was one.
-            "url": rules.wish_link(args.get("url"), ctx.said),
-            "notes": notes,
+            "url": said.url,
+            "notes": said.notes,
         },
     )
     if tags.unknown:

@@ -47,6 +47,7 @@ from igab.services.price_checks import (
     ReadingOff,
     check_price,
     due_for_check,
+    record_failure,
 )
 from igab.services.settings_service import SettingsService
 
@@ -180,10 +181,17 @@ async def run_price_watch(
                     stop.set()
                     return
                 except Exception:
+                    logger.exception("price watch: checking wish %s failed", item_id)
                     async with db:
                         await session.rollback()
+                        # A failure is written and the next check still
+                        # moves, whatever the failure was.
+                        try:
+                            await record_failure(session, item_id, today=today)
+                        except Exception:
+                            await session.rollback()
+                            logger.exception("price watch: recording wish %s failed", item_id)
                     run.failed += 1
-                    logger.exception("price watch: checking wish %s failed", item_id)
                     return
                 run.checked.append(item_id)
                 if result.reading is not None:

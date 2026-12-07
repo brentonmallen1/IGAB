@@ -2,6 +2,12 @@ from functools import lru_cache
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+#: The development SECRET_KEY: a placeholder the boot guard refuses
+#: (`main._validate_security_config`), at least 32 bytes so PyJWT signs
+#: with it in development and tests without an InsecureKeyLengthWarning on
+#: every token.
+DEV_SECRET_KEY = "dev-secret-change-in-production-not-a-real-key"
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
@@ -22,7 +28,7 @@ class Settings(BaseSettings):
     DB_MAX_OVERFLOW: int = 10
 
     # Security
-    SECRET_KEY: str = "dev-secret-change-in-production"
+    SECRET_KEY: str = DEV_SECRET_KEY
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
     # Non-rotating refresh token: expiry is a hard logout. 90 days keeps the

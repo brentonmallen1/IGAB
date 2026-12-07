@@ -21,8 +21,7 @@ the first check (`first_check_on`), and the checks move it on
 
 import uuid
 from collections.abc import Iterable
-from contextlib import nullcontext
-from dataclasses import asdict, dataclass
+from dataclasses import asdict
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import PurePosixPath
@@ -63,10 +62,12 @@ from igab.guide.wishlist import (
     WISH_TAG_MAX,
     WISH_URL_MAX,
     WISH_VENDOR_MAX,
+    WISHLIST_OFF,
     DotInput,
     FigureInput,
     MarkState,
     Range,
+    SaidWish,
     ShareInput,
     SimilarInput,
     added_on,
@@ -78,6 +79,7 @@ from igab.guide.wishlist import (
     ending_of,
     ending_preview,
     first_check_on,
+    link_error,
     mark_is_for,
     mark_state,
     price_now,
@@ -211,22 +213,6 @@ async def live_items(session: AsyncSession, budget_id: uuid.UUID) -> list[Wishli
     return list(rows.scalars().all())
 
 
-@dataclass(frozen=True)
-class SaidWish:
-    """An item asked for in words, not through the form: by the chat's
-    `add_wish` once confirmed, or the MCP's `add_wishlist_item`. Tags are
-    names, as a person or a model says them."""
-
-    name: str
-    price: Decimal
-    vendor: str | None = None
-    tags: tuple[str, ...] = ()
-    cooling_days: int | None = None
-    wait_reason: str | None = None
-    url: str | None = None
-    notes: str | None = None
-
-
 class WishlistService:
     def __init__(
         self, session: AsyncSession, *, budget_service: BudgetService | None = None
@@ -246,9 +232,9 @@ class WishlistService:
     async def enabled(self, budget_id: uuid.UUID) -> bool:
         return await wishlist_enabled(self.session, budget_id)
 
-    async def _require_enabled(self, budget_id: uuid.UUID) -> None:
+    async def require_enabled(self, budget_id: uuid.UUID) -> None:
         if not await self.enabled(budget_id):
-            raise InvariantViolation("The wishlist is switched off for this budget")
+            raise InvariantViolation(WISHLIST_OFF)
 
     async def settings(self, budget_id: uuid.UUID) -> dict[str, int]:
         return await wishlist_settings(self.session, budget_id)
@@ -483,7 +469,7 @@ class WishlistService:
         ``data`` says whose it is — another member's, or the household's
         with ``owner_user_id`` None. ``picture`` is its photo, kept with it
         in the one recorded change. Touches nothing in the budget."""
-        await self._require_enabled(budget_id)
+        await self.require_enabled(budget_id)
         owner = await self._checked_owner(budget_id, data.get("owner_user_id", added_by))
         # The person's today, not the server's: the day the item was added,
         # which every later "N days after added" edit counts from.
@@ -494,6 +480,8 @@ class WishlistService:
         category_id = await self._checked_category(budget_id, data.get("category_id"))
         tag_ids = await self._checked_tags(budget_id, data.get("tag_ids") or [])
         cadence = data.get("check_cadence") or "off"
+        url = _blank_none(data.get("url"))
+        _refuse_link(url)
 
         item_id = uuid.uuid4()
         # Before the row: the file is named after the item, and a picture
@@ -509,7 +497,7 @@ class WishlistService:
                 name=data["name"].strip(),
                 vendor=_blank_none(data.get("vendor")),
                 owner_user_id=owner,
-                url=_blank_none(data.get("url")),
+                url=url,
                 notes=data.get("notes"),
                 wait_reason=_blank_none(data.get("wait_reason")),
                 price=quantize_cents(Decimal(data.get("price") or 0)),
@@ -523,6 +511,7 @@ class WishlistService:
                 mark_kind=data.get("mark_kind") or "none",
                 mark_value=data.get("mark_value"),
             )
+            _drop_mark_without_envelope(item)
             await self._restart_mark(budget_id, item)
             self.session.add(item)
             await self.session.flush()
@@ -603,8 +592,10 @@ class WishlistService:
         (bought, let go, put back), so an edit never ends an item. The
         priority moves only when `is_priority` is sent, in the same batch. A new
         ``picture`` replaces the old in the same recorded change."""
-        await self._require_enabled(budget_id)
+        await self.require_enabled(budget_id)
         item = await self.get_item(budget_id, item_id)
+        if "url" in data:
+            _refuse_link(_blank_none(data["url"]))
         day = recorded_on(None, data.get("client_today"))
         before = snapshot("wishlist_item", item)
         if picture is not None:
@@ -616,6 +607,12 @@ class WishlistService:
             mark_before = (item.mark_kind, item.mark_value)
             cadence_before = item.check_cadence
             _apply_words(item, data)
+            if "category_id" in data:
+                if data["category_id"] != item.category_id:
+                    item.category_id = await self._checked_category(budget_id, data["category_id"])
+            # After the envelope, in the same record: clearing the envelope
+            # clears the mark with it, and ⌘Z restores both.
+            _drop_mark_without_envelope(item)
             if (item.mark_kind, item.mark_value) != mark_before:
                 await self._restart_mark(budget_id, item)
             if item.check_cadence != cadence_before:
@@ -628,9 +625,6 @@ class WishlistService:
                     # A priority is its owner's; it does not travel with the
                     # item to someone who may already have one.
                     item.is_priority = False
-            if "category_id" in data:
-                if data["category_id"] != item.category_id:
-                    item.category_id = await self._checked_category(budget_id, data["category_id"])
             await self.session.flush()
             await self._record_update(budget_id, item, before)
             if data.get("tag_ids") is not None:
@@ -646,7 +640,9 @@ class WishlistService:
         self, budget_id: uuid.UUID, item: WishlistItem, before: dict[str, Any]
     ) -> None:
         after = snapshot("wishlist_item", item)
-        if snapshots_match(after, before):  # non-empty diff — something changed
+        # `snapshots_match` returns the fields that DIFFER: non-empty means
+        # something changed, and only then is there an edit to record.
+        if snapshots_match(after, before):
             await self.changes.record(
                 budget_id=budget_id,
                 entity_type="wishlist_item",
@@ -657,7 +653,7 @@ class WishlistService:
             )
 
     async def delete(self, budget_id: uuid.UUID, item_id: uuid.UUID) -> None:
-        await self._require_enabled(budget_id)
+        await self.require_enabled(budget_id)
         item = await self.get_item(budget_id, item_id)
         # Soft, never session.delete: a hard-deleted row is beyond undo's
         # reach — the flag is what lets ⌘Z bring the item back exactly.
@@ -684,7 +680,7 @@ class WishlistService:
         """It was bought on `on`, for `paid` if they said. Nothing reaches
         the register: the purchase itself is a transaction they record (or
         the bank sends) like any other."""
-        await self._require_enabled(budget_id)
+        await self.require_enabled(budget_id)
         item = await self.get_item(budget_id, item_id)
         day = recorded_on(None, today)
         if item.status != "wanted":
@@ -711,7 +707,7 @@ class WishlistService:
         today: date | None = None,
     ) -> dict[str, Any]:
         """Let it go today — money wanted and not spent."""
-        await self._require_enabled(budget_id)
+        await self.require_enabled(budget_id)
         item = await self.get_item(budget_id, item_id)
         day = recorded_on(None, today)
         if item.status != "wanted":
@@ -731,7 +727,7 @@ class WishlistService:
         """Back on the list as if just added today: `added_on` moves to
         today and a fresh cool-off of its original length starts
         (`put_back_cooling`). ⌘Z restores the first date with the rest."""
-        await self._require_enabled(budget_id)
+        await self.require_enabled(budget_id)
         item = await self.get_item(budget_id, item_id)
         day = recorded_on(None, today)
         if item.status != "let_go":
@@ -757,7 +753,7 @@ class WishlistService:
         old, and the answer names the one it took over from so the page can
         say so. One batch: ⌘Z puts both back.
         """
-        await self._require_enabled(budget_id)
+        await self.require_enabled(budget_id)
         item = await self.get_item(budget_id, item_id)
         day = recorded_on(None, today)
         replaced = await self._prioritise(budget_id, item, on)
@@ -826,11 +822,18 @@ class WishlistService:
         `join_batch` is the add's own batch (`create`'s `change_batch`): a
         picture chosen in the add form is sent once the item exists, and
         joining keeps "add it, with this picture" one undo. Only that item's
-        add can be joined."""
-        await self._require_enabled(budget_id)
+        add can be joined, and only while it is still the newest change in
+        the budget: undo is LIFO over the log, so a picture joining an add
+        that something else has landed after would make ⌘Z take back the
+        add and its picture around that later change. Then the picture is
+        recorded as its own change."""
+        await self.require_enabled(budget_id)
         item = await self.get_item(budget_id, item_id)
+        joined: uuid.UUID | None = None
         if join_batch is not None:
             await self._check_own_add(budget_id, item_id, join_batch)
+            if await self._newest_batch(budget_id) == join_batch:
+                joined = join_batch
         if content is None and item.picture_path is None:
             return await self.item_out(budget_id, item.id, today)
         before = snapshot("wishlist_item", item)
@@ -839,7 +842,7 @@ class WishlistService:
             await self.pictures.store(budget_id, item.id, content) if content is not None else None
         )
         self.pictures.retire(replaced)
-        with self.changes.batch(join_batch) if join_batch else nullcontext():
+        with self.changes.batch(joined):
             await self.session.flush()
             await self._record_update(budget_id, item, before)
         return await self.item_out(budget_id, item.id, today)
@@ -861,6 +864,16 @@ class WishlistService:
         )
         if not added:
             raise InvariantViolation("A picture can only join the add of its own item.")
+
+    async def _newest_batch(self, budget_id: uuid.UUID) -> uuid.UUID | None:
+        """The batch of the budget's newest change not undone — what ⌘Z
+        would take back first."""
+        return await self.session.scalar(
+            select(ChangeLog.batch_id)
+            .where(ChangeLog.budget_id == budget_id, ChangeLog.undone_at.is_(None))
+            .order_by(ChangeLog.seq.desc())
+            .limit(1)
+        )
 
     async def ending_preview(
         self,
@@ -896,16 +909,30 @@ class WishlistService:
             "in_window": preview.in_window,
         }
 
-    async def noticed(self, budget_id: uuid.UUID, item_id: uuid.UUID, viewer: uuid.UUID) -> None:
+    async def noticed(
+        self,
+        budget_id: uuid.UUID,
+        item_id: uuid.UUID,
+        viewer: uuid.UUID,
+        today: date | None = None,
+    ) -> None:
         """`viewer` opened the item: stamp their own `wishlist_mark_seen`,
         which clears their menu dot for the reading that reached its mark.
 
         Only for someone the item is for — its owner, or any member for a
         household item. Sam opening Jane's item must not clear Jane's dot,
-        and Jane opening a household item leaves Sam's alone. Not recorded —
-        see the module."""
+        and Jane opening a household item leaves Sam's alone.
+
+        And only while its mark is reached (`today`'s envelope balance). The
+        reading that reached it may be older than the open: a price at the
+        mark with the envelope short is not reached, and funding the
+        envelope later reaches it by that older reading. Stamped at the open,
+        the dot would never show for it. Not recorded — see the module."""
         item = await self.get_item(budget_id, item_id)
         if not mark_is_for(viewer, item.owner_user_id):
+            return
+        marks = await self._marks(budget_id, [item], recorded_on(None, today))
+        if not marks[item.id].reached:
             return
         now = datetime.now(UTC)
         await self.session.execute(
@@ -964,10 +991,7 @@ class WishlistService:
         ]
         if not items:
             return False
-        envelopes = await self._envelopes(items, recorded_on(None, today))
-        seen = await PageSnapshotService(self.session).for_wishes(
-            budget_id, [(i.id, i.url) for i in items]
-        )
+        marks = await self._marks(budget_id, items, recorded_on(None, today))
         opened_rows = await self.session.execute(
             select(wishlist_mark_seen.c.wish_id, wishlist_mark_seen.c.seen_at).where(
                 wishlist_mark_seen.c.user_id == viewer,
@@ -977,8 +1001,7 @@ class WishlistService:
         opened = {wish_id: seen_at for wish_id, seen_at in opened_rows}
         rows = []
         for item in items:
-            envelope = envelopes.get(item.category_id) if item.category_id else None
-            mark = item_mark(item, seen.get(item.id, []), envelope)
+            mark = marks[item.id]
             rows.append(
                 DotInput(
                     status=item.status,
@@ -989,6 +1012,24 @@ class WishlistService:
                 )
             )
         return dot_visible_to(viewer, rows)
+
+    async def _marks(
+        self, budget_id: uuid.UUID, items: list[WishlistItem], today: date
+    ) -> dict[uuid.UUID, MarkState]:
+        """Each item's mark (`item_mark`) against `today`'s envelope
+        balances: what the menu dot reads, and what an open is judged by."""
+        envelopes = await self._envelopes(items, today)
+        seen = await PageSnapshotService(self.session).for_wishes(
+            budget_id, [(i.id, i.url) for i in items]
+        )
+        return {
+            i.id: item_mark(
+                i,
+                seen.get(i.id, []),
+                envelopes.get(i.category_id) if i.category_id else None,
+            )
+            for i in items
+        }
 
     # ── an item's tags ───────────────────────────────────────────────────────
 
@@ -1084,7 +1125,7 @@ class WishlistService:
             raise InvariantViolation(f'There is already a tag called "{name}"')
 
     async def create_tag(self, budget_id: uuid.UUID, name: str) -> dict[str, Any]:
-        await self._require_enabled(budget_id)
+        await self.require_enabled(budget_id)
         name = name.strip()
         await self._refuse_taken_name(budget_id, name)
         tag = WishlistTag(budget_id=budget_id, name=name)
@@ -1102,7 +1143,7 @@ class WishlistService:
     async def rename_tag(
         self, budget_id: uuid.UUID, tag_id: uuid.UUID, name: str
     ) -> dict[str, Any]:
-        await self._require_enabled(budget_id)
+        await self.require_enabled(budget_id)
         tag = await self._get_tag(budget_id, tag_id)
         name = name.strip()
         await self._refuse_taken_name(budget_id, name, besides=tag.id)
@@ -1126,7 +1167,7 @@ class WishlistService:
     ) -> dict[str, Any]:
         """Every item carrying `tag_id` carries `into` instead, and
         `tag_id` is deleted. One batch: ⌘Z splits them again."""
-        await self._require_enabled(budget_id)
+        await self.require_enabled(budget_id)
         if tag_id == into:
             raise InvariantViolation("Pick another tag to merge into")
         source = await self._get_tag(budget_id, tag_id)
@@ -1148,7 +1189,7 @@ class WishlistService:
 
     async def delete_tag(self, budget_id: uuid.UUID, tag_id: uuid.UUID) -> None:
         """Take the tag off its items and remove it. The items stay."""
-        await self._require_enabled(budget_id)
+        await self.require_enabled(budget_id)
         await self._delete_tag(budget_id, await self._get_tag(budget_id, tag_id))
 
     async def _delete_tag(self, budget_id: uuid.UUID, tag: WishlistTag) -> None:
@@ -1206,6 +1247,25 @@ def _apply_words(item: WishlistItem, data: dict[str, Any]) -> None:
             setattr(item, key, data[key])
     if "mark_value" in data:
         item.mark_value = data["mark_value"]
+
+
+def _refuse_link(url: str | None) -> None:
+    """The link rule (`link_error`) on the form's path; the chat's and the
+    MCP's meet it in `words_error` before they get here."""
+    problem = link_error(url)
+    if problem:
+        raise InvariantViolation(problem)
+
+
+def _drop_mark_without_envelope(item: WishlistItem) -> None:
+    """A price mark needs an envelope: it is reached when the price meets it
+    AND the envelope holds that price (`mark_state`), so with no envelope it
+    can never be. An item that ends an add or an edit with none keeps no
+    mark — the server's rule, whichever path (form, chat, MCP) saved it."""
+    if item.category_id is None:
+        item.mark_kind = "none"
+        item.mark_value = None
+        item.mark_from = None
 
 
 def _blank_none(value: Any) -> Any:

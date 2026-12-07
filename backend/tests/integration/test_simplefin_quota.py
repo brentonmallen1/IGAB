@@ -203,19 +203,35 @@ async def _api_setup(db_session, api_client, bridge: FakeBridge):
     return budget, sapphire, conn
 
 
-async def test_the_sync_endpoint_passes_the_account_through_to_the_request(db_session, api_client):
+async def test_the_account_sync_endpoint_passes_the_account_through_to_the_request(
+    db_session, api_client
+):
+    bridge = _bridge()
+    budget, sapphire, conn = await _api_setup(db_session, api_client, bridge)
+
+    with PATCH_DECRYPT:
+        r = await api_client.post(f"/api/v1/accounts/{sapphire.id}/simplefin-sync")
+    assert r.status_code == 200, r.text
+    assert bridge.filters == [(SAPPHIRE,)]
+    assert r.json()["account_used"] == 1
+    assert r.json()["global_used"] == 0
+
+
+async def test_the_connection_sync_endpoint_no_longer_takes_an_account(db_session, api_client):
+    """It passed `account_simplefin_id` on without checking the account was
+    the connection's own; one account syncs through the account's route,
+    which finds its connection. Sent anyway, it is ignored: the whole
+    connection is asked for."""
     bridge = _bridge()
     budget, _, conn = await _api_setup(db_session, api_client, bridge)
 
     with PATCH_DECRYPT:
         r = await api_client.post(
             f"/api/v1/simplefin/connections/{conn.id}/sync",
-            params={"account_simplefin_id": SAPPHIRE},
+            params={"account_simplefin_id": "ACT-of-another-connection"},
         )
     assert r.status_code == 200, r.text
-    assert bridge.filters == [(SAPPHIRE,)]
-    assert r.json()["account_used"] == 1
-    assert r.json()["global_used"] == 0
+    assert bridge.filters == [None]
 
 
 async def test_the_sync_endpoint_without_an_account_asks_for_everything(db_session, api_client):

@@ -12,6 +12,7 @@ import pytest
 from sqlalchemy import func, select
 
 from igab.db.models import ChangeLog, wishlist_mark_seen
+from igab.utils.clock import today_utc
 
 from .factories import (
     add_budget_member,
@@ -60,6 +61,32 @@ async def _seen_by(db_session, item) -> set:
 async def _post(api_client, budget, item, action, **body):
     body.setdefault("client_today", TODAY.isoformat())
     return await api_client.post(f"{_url(budget)}/{item['id']}/{action}", json=body)
+
+
+async def _at_its_mark(api_client, budget, **body):
+    """An item out of Hobbies ($420) whose mark is reached: $280 seen, at
+    or under $300."""
+    made = await _add(
+        api_client,
+        budget,
+        category_id=str(budget.hobbies.id),
+        mark_kind="at_or_under",
+        mark_value="300",
+        **body,
+    )
+    seen = today_utc()
+    r = await api_client.post(
+        f"{_url(budget)}/{made['id']}/prices",
+        json={"price": "280", "seen_on": seen.isoformat(), "client_today": seen.isoformat()},
+    )
+    assert r.status_code == 201, r.text
+    return made
+
+
+async def _noticed(api_client, budget, item):
+    return await api_client.post(
+        f"{_url(budget)}/{item['id']}/noticed", params={"today": TODAY.isoformat()}
+    )
 
 
 @pytest.fixture
@@ -134,7 +161,13 @@ class TestAdding:
         assert r.status_code == 422
 
     async def test_a_percent_mark_counts_from_the_price_it_was_set_at(self, api_client, budget):
-        made = await _add(api_client, budget, mark_kind="drop_pct", mark_value="20")
+        made = await _add(
+            api_client,
+            budget,
+            category_id=str(budget.hobbies.id),
+            mark_kind="drop_pct",
+            mark_value="20",
+        )
         assert made["mark_from"] == 300
         r = await api_client.patch(
             f"{_url(budget)}/{made['id']}", json={"price": "280", "mark_value": "25"}
@@ -142,6 +175,33 @@ class TestAdding:
         assert r.json()["mark_from"] == 280
         r = await api_client.patch(f"{_url(budget)}/{made['id']}", json={"mark_kind": "none"})
         assert r.json()["mark_from"] is None
+
+
+class TestALink:
+    """A wish's link is a web address or nothing (`wishlist.link_error`),
+    on the add and the edit alike — the chat and the MCP meet the same rule."""
+
+    @pytest.mark.parametrize(
+        "url", ["javascript:alert(1)", "ftp://files.example/tent.pdf"], ids=["javascript", "ftp"]
+    )
+    async def test_one_that_is_not_a_web_address_is_refused(self, api_client, budget, url):
+        r = await api_client.post(
+            _url(budget), json={"name": "Tent", "url": url, "client_today": TODAY.isoformat()}
+        )
+        assert r.status_code == 409, r.text
+        assert "web address" in r.json()["detail"]
+        made = await _add(api_client, budget, url="https://trailhead.example/tent")
+        r = await api_client.patch(f"{_url(budget)}/{made['id']}", json={"url": url})
+        assert r.status_code == 409, r.text
+        assert (await _list(api_client, budget))["items"][0]["url"] == (
+            "https://trailhead.example/tent"
+        )
+
+    async def test_none_and_blank_are_still_no_link(self, api_client, budget):
+        made = await _add(api_client, budget, url="https://trailhead.example/tent")
+        r = await api_client.patch(f"{_url(budget)}/{made['id']}", json={"url": ""})
+        assert (r.status_code, r.json()["url"]) == (200, None)
+        assert (await _add(api_client, budget, url=None))["url"] is None
 
 
 class TestReading:
@@ -586,10 +646,10 @@ class TestAttention:
     async def test_noticed_stamps_the_opener_and_records_nothing(
         self, api_client, db_session, budget
     ):
-        made = await _add(api_client, budget)
+        made = await _at_its_mark(api_client, budget)
         count = select(func.count()).select_from(ChangeLog).where(ChangeLog.budget_id == budget.id)
         before = await db_session.scalar(count)
-        r = await api_client.post(f"{_url(budget)}/{made['id']}/noticed")
+        r = await _noticed(api_client, budget, made)
         assert r.status_code == 204
         assert await db_session.scalar(count) == before
         assert await _seen_by(db_session, made) == {api_client.test_user.id}
@@ -602,10 +662,10 @@ class TestAttention:
         sam = await create_user(db_session)
         await add_budget_member(db_session, budget, sam)
         await db_session.flush()
-        sams = await _add(api_client, budget, name="Headphones", owner_user_id=str(sam.id))
-        ours = await _add(api_client, budget, name="Pan", owner_user_id=None)
+        sams = await _at_its_mark(api_client, budget, name="Headphones", owner_user_id=str(sam.id))
+        ours = await _at_its_mark(api_client, budget, name="Pan", owner_user_id=None)
         for item in (sams, ours):
-            r = await api_client.post(f"{_url(budget)}/{item['id']}/noticed")
+            r = await _noticed(api_client, budget, item)
             assert r.status_code == 204
         assert await _seen_by(db_session, sams) == set()
         assert await _seen_by(db_session, ours) == {api_client.test_user.id}

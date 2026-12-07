@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError
 
 from igab.api.v1.router import api_router
-from igab.config import settings
+from igab.config import DEV_SECRET_KEY, settings
 from igab.db import query_stats
 from igab.db.session import engine, init_db
 from igab.domain.exceptions import IGABError, NotFoundError
@@ -22,7 +22,13 @@ logger = logging.getLogger(__name__)
 # Booting with any of these means the operator never configured security, so an
 # attacker who reads the public source could forge tokens or log in as admin.
 _INSECURE_SECRET_KEYS = frozenset(
-    {"dev-secret-change-in-production", "changeme-generate-with-openssl-rand-hex-32"}
+    {
+        DEV_SECRET_KEY,
+        # The default before it was lengthened past PyJWT's 32-byte warning;
+        # short anyway, and named so an old .env still reads as a default.
+        "dev-secret-change-in-production",
+        "changeme-generate-with-openssl-rand-hex-32",
+    }
 )
 _INSECURE_ADMIN_PASSWORDS = frozenset({"changeme"})
 

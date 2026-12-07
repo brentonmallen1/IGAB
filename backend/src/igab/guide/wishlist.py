@@ -20,6 +20,7 @@ from typing import Any, Literal
 from urllib.parse import urlsplit
 from uuid import UUID
 
+from igab.ai.web import is_web_link
 from igab.domain.dates import add_months, month_start, month_starts
 from igab.domain.matching import name_similarity
 from igab.domain.money import quantize_cents
@@ -53,6 +54,11 @@ WISH_URL_MAX = 2000
 #: (migration a9e3c5d17f42) joined: 2000 each before, so up to 4002. Under
 #: that, every save of a merged item was refused, notes untouched or not.
 WISH_NOTES_MAX = 5000
+
+#: Said when something is to be added while the budget's wishlist is off —
+#: by the chat's `add_wish` and the MCP's `add_wishlist_item` alike, both
+#: before reading anything else they were given.
+WISHLIST_OFF = "The wishlist is switched off for this budget. It is turned on in Settings."
 
 Status = Literal["wanted", "bought", "let_go"]
 STATUSES: tuple[Status, ...] = ("wanted", "bought", "let_go")
@@ -573,11 +579,44 @@ def words_error(
         return f"Keep the vendor under {WISH_VENDOR_MAX} characters."
     if wait_reason and len(wait_reason) > WAIT_REASON_MAX:
         return f"Keep the reason under {WAIT_REASON_MAX} characters."
-    if url and len(url) > WISH_URL_MAX:
-        return f"Keep the link under {WISH_URL_MAX} characters."
+    problem = link_error(url)
+    if problem:
+        return problem
     if notes and len(notes) > WISH_NOTES_MAX:
         return f"Keep the description under {WISH_NOTES_MAX} characters."
     return None
+
+
+def link_error(url: str | None) -> str | None:
+    """Why a wish cannot keep this link, or None. Blank is no link, which
+    is allowed. Otherwise a web address (`ai.web.is_web_link`) no longer
+    than `WISH_URL_MAX`: the list opens it and the price watch reads it, so
+    a `javascript:` or `ftp:` link is refused on every path that sets one —
+    the form, the chat and the MCP."""
+    if not url or not url.strip():
+        return None
+    if len(url) > WISH_URL_MAX:
+        return f"Keep the link under {WISH_URL_MAX} characters."
+    if not is_web_link(url):
+        return "A link must be a web address, starting http:// or https://."
+    return None
+
+
+@dataclass(frozen=True)
+class SaidWish:
+    """An item asked for in words, not through the form: by the chat's
+    `add_wish` once confirmed, or the MCP's `add_wishlist_item`. Tags are
+    names, as a person or a model says them. Built from a tool's arguments
+    by `ai.actions.said_wish`, the one reading both tools share."""
+
+    name: str
+    price: Decimal
+    vendor: str | None = None
+    tags: tuple[str, ...] = ()
+    cooling_days: int | None = None
+    wait_reason: str | None = None
+    url: str | None = None
+    notes: str | None = None
 
 
 # ── tags named in words ──────────────────────────────────────────────────────

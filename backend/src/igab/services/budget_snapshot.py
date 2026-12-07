@@ -1036,7 +1036,7 @@ async def restore_snapshot_into_budget(
                 file_revision=manifest.alembic_revision,
             )
             report.attachments_dropped = await _reattach(session, held)
-            await _reattach_pictures(session, pictures)
+            await _reattach_pictures(session, budget_id, pictures)
     report.warnings = list(verdict.warnings)
     report.attachments_omitted = manifest.attachments.omitted_count
     return report
@@ -1112,8 +1112,16 @@ async def _read_pictures(session: AsyncSession, budget_id: UUID) -> dict[UUID, s
     return {row.id: row.picture_path for row in rows}
 
 
-async def _reattach_pictures(session: AsyncSession, pictures: dict[UUID, str]) -> None:
-    """Put back the pictures of the items that came back with their ids."""
+async def _reattach_pictures(
+    session: AsyncSession, budget_id: UUID, pictures: dict[UUID, str]
+) -> None:
+    """Put back the pictures of the items that came back with their ids —
+    this budget's items only: an id is matched within the budget it was
+    read from, never on its own."""
     items = Base.metadata.tables["wishlist_items"]
     for item_id, path in pictures.items():
-        await session.execute(update(items).where(items.c.id == item_id).values(picture_path=path))
+        await session.execute(
+            update(items)
+            .where(items.c.id == item_id, budget_predicate(items, budget_id))
+            .values(picture_path=path)
+        )

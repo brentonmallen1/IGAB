@@ -268,11 +268,15 @@ async def sync_connection(
     connection_id: ConnectionAccess,
     current_user: CurrentUser,
     svc: Annotated[SimpleFINService, Depends(get_simplefin_service)],
-    account_simplefin_id: str | None = None,
 ) -> SyncResult:
     """Sync one connection into its own budget. No budget is named: the
-    connection has exactly one."""
-    result = await svc.sync(connection_id, account_simplefin_id=account_simplefin_id)
+    connection has exactly one.
+
+    Every account it serves: one account is synced through
+    `POST /accounts/{id}/simplefin-sync`, which finds the connection that
+    serves it. This route used to take a SimpleFIN account id as well and
+    pass it on unchecked — an account of another connection named here."""
+    result = await svc.sync(connection_id)
     return SyncResult(**result)
 
 

@@ -11,11 +11,14 @@ so nothing has to be fetched.
 """
 
 from datetime import timedelta
+from decimal import Decimal
 
 import pytest
+from sqlalchemy import select
 
 from igab.ai import web
 from igab.config import settings as app_settings
+from igab.db.models import BudgetAssignment
 from igab.utils.clock import today_server_local, today_utc
 
 from .factories import add_budget_member, create_user
@@ -132,7 +135,14 @@ class TestWhereAPercentMarkStarts:
         assert r.json()["mark_from"] == 250
 
     async def test_from_the_item_price_while_nothing_has_been_seen(self, api_client, budget):
-        item = await _add(api_client, budget, mark_kind="drop_pct", mark_value="20", price="300")
+        item = await _add(
+            api_client,
+            budget,
+            category_id=str(budget.hobbies.id),
+            mark_kind="drop_pct",
+            mark_value="20",
+            price="300",
+        )
         assert item["mark_from"] == 300
 
     async def test_a_changed_percentage_starts_again_from_the_latest(self, api_client, budget):
@@ -212,6 +222,38 @@ class TestTheDot:
         await _seen(api_client, budget, item, "100")
         assert await _dot(api_client, budget) is False
 
+    async def test_funding_the_envelope_after_an_open_lights_it(
+        self, api_client, budget, db_session
+    ):
+        """$450 seen, at or under $500, out of Hobbies holding $420: the
+        price meets the mark but the envelope is short, so it is not
+        reached. Opened then, the open used to be stamped — and funding
+        Hobbies to $500 reaches the mark by that same, older reading, so the
+        stamp already covered it and the dot never showed."""
+        item = await _marked(api_client, budget, value="500")
+        await _seen(api_client, budget, item, "450")
+        assert await _dot(api_client, budget) is False
+        r = await api_client.post(
+            f"{_url(budget)}/{item['id']}/noticed", params={"today": TODAY.isoformat()}
+        )
+        assert r.status_code == 204
+
+        hobbies = await db_session.scalar(
+            select(BudgetAssignment).where(BudgetAssignment.category_id == budget.hobbies.id)
+        )
+        hobbies.assigned = Decimal("500.00")
+        await db_session.flush()
+        assert (await _item(api_client, budget, item))["mark"]["reached"] is True
+        assert await _dot(api_client, budget) is True
+
+    async def test_an_open_while_it_is_reached_still_clears_it(self, api_client, budget):
+        item = await _marked(api_client, budget)
+        await _seen(api_client, budget, item, "275")
+        await api_client.post(
+            f"{_url(budget)}/{item['id']}/noticed", params={"today": TODAY.isoformat()}
+        )
+        assert await _dot(api_client, budget) is False
+
     async def test_an_item_no_longer_wanted_never_shows_it(self, api_client, budget):
         item = await _marked(api_client, budget)
         await _seen(api_client, budget, item, "275")
@@ -220,6 +262,52 @@ class TestTheDot:
         )
         assert r.status_code == 200
         assert await _dot(api_client, budget) is False
+
+
+class TestAMarkNeedsAnEnvelope:
+    """A mark is reached when the price meets it AND the envelope holds the
+    price, so with no envelope it never can be. The server keeps none on an
+    item without an envelope, whichever path saved it."""
+
+    async def test_an_add_with_a_mark_and_no_envelope_keeps_none(self, api_client, budget):
+        made = await _add(api_client, budget, mark_kind="drop_pct", mark_value="20")
+        assert (made["mark_kind"], made["mark_value"], made["mark_from"]) == ("none", None, None)
+
+    async def test_a_mark_set_on_an_item_with_no_envelope_is_not_kept(self, api_client, budget):
+        made = await _add(api_client, budget)
+        r = await api_client.patch(
+            f"{_url(budget)}/{made['id']}", json={"mark_kind": "at_or_under", "mark_value": "280"}
+        )
+        assert r.status_code == 200, r.text
+        assert (r.json()["mark_kind"], r.json()["mark_value"]) == ("none", None)
+
+    async def test_clearing_the_envelope_clears_the_mark_and_undo_brings_both_back(
+        self, api_client, budget
+    ):
+        item = await _add(
+            api_client,
+            budget,
+            category_id=str(budget.hobbies.id),
+            mark_kind="drop_pct",
+            mark_value="20",
+        )
+        assert (item["mark_kind"], item["mark_from"]) == ("drop_pct", 300)
+        r = await api_client.patch(f"{_url(budget)}/{item['id']}", json={"category_id": None})
+        assert r.status_code == 200, r.text
+        cleared = r.json()
+        assert cleared["envelope"] is None
+        assert (cleared["mark_kind"], cleared["mark_value"], cleared["mark_from"]) == (
+            "none",
+            None,
+            None,
+        )
+
+        # One record: ⌘Z puts the envelope and the mark back together.
+        r = await api_client.post(f"/api/v1/{budget.id}/changes/undo")
+        assert r.status_code == 200, r.text
+        back = await _item(api_client, budget, item)
+        assert back["envelope"]["category_id"] == str(budget.hobbies.id)
+        assert (back["mark_kind"], back["mark_value"], back["mark_from"]) == ("drop_pct", 20, 300)
 
 
 class TestTheWatchsDates:
