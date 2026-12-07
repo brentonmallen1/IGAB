@@ -194,6 +194,59 @@ def test_migration_rebuilds_the_wishlist(scratch_dbs):  # noqa: F811
                     after={"status": "done", "done_at": "2026-07-02", "cost": "100.0000"},
                 )
             )
+            # A create's `before` and a delete's `after` are JSON null, which
+            # is how the column stores None, and some older rows hold SQL
+            # NULL. v2026.12.3's upgrade died on the first of these on a real
+            # install: "cannot delete from scalar".
+            for entity_id, action, before, after in (
+                (dropped, "create", "'null'::jsonb", """'{"status": "open", "cost": "7"}'"""),
+                (stove, "delete", """'{"status": "open", "cost": "40"}'""", "'null'::jsonb"),
+                (lantern, "create", "NULL", """'{"status": "dropped"}'"""),
+            ):
+                conn.execute(
+                    text(
+                        "INSERT INTO change_log (id, budget_id, entity_type, entity_id, action,"
+                        " source, before, after) VALUES (gen_random_uuid(), :b, 'wishlist_item',"
+                        f" :i, :a, 'manual', {before}, {after})"
+                    ),
+                    {"b": budget_id, "i": entity_id, "a": action},
+                )
+            # What else the old wishlist left in the log: a colour change on
+            # the derived tag, a rename of the keyed group, and the latest
+            # wishlist-settings change (plus a JSON-null one, for the guard).
+            legacy = {
+                "tag": (derived, {"colour": "red"}, {"colour": "blue"}),
+                "category_group": (
+                    group,
+                    {"name": "Wishes", "system_key": "wishlist"},
+                    {"name": "Wishlist", "system_key": "wishlist"},
+                ),
+                "guide_state": (
+                    budget_id,
+                    {"_key": "wishlist", "_value": {"cooling_days": 7, "review_after_days": 90}},
+                    {"_key": "wishlist", "_value": {"cooling_days": 14, "review_after_days": 90}},
+                ),
+            }
+            for entity_type, (entity_id, before, after) in legacy.items():
+                conn.execute(
+                    insert(_t("change_log")).values(
+                        budget_id=budget_id,
+                        entity_type=entity_type,
+                        entity_id=entity_id,
+                        action="update",
+                        before=before,
+                        after=after,
+                    )
+                )
+            conn.execute(
+                text(
+                    "INSERT INTO change_log (id, budget_id, entity_type, entity_id, action,"
+                    " source, before, after) VALUES (gen_random_uuid(), :b, 'guide_state', :b,"
+                    " 'update', 'manual', 'null'::jsonb,"
+                    """ '{"_key": "wishlist", "_value": null}')"""
+                ),
+                {"b": budget_id},
+            )
             # Records with no inverse any more: a project edit and a reorder.
             for entity_type, entity_id in (("wishlist_project", camping), ("wishlist", budget_id)):
                 conn.execute(
@@ -320,6 +373,53 @@ def test_migration_rebuilds_the_wishlist(scratch_dbs):  # noqa: F811
             ).one()
         assert before == {"status": "wanted", "price": "100.0000"}
         assert after == {"status": "bought", "bought_on": "2026-07-02", "price": "100.0000"}
+        with engine.connect() as conn:
+            snapshots = {
+                entity_id: rest
+                for entity_id, *rest in _rows(
+                    conn,
+                    "SELECT entity_id, before, after, jsonb_typeof(before), jsonb_typeof(after)"
+                    " FROM change_log WHERE action IN ('create', 'delete')"
+                    " AND entity_type = 'wishlist_item'",
+                )
+            }
+        # Null sides are left exactly as they were (JSON null stays JSON
+        # null, SQL NULL stays SQL NULL); the other side is rewritten.
+        assert snapshots[dropped] == [None, {"status": "wanted", "price": "7"}, "null", "object"]
+        assert snapshots[stove] == [{"status": "wanted", "price": "40"}, None, "object", "null"]
+        assert snapshots[lantern] == [None, {"status": "let_go"}, None, "object"]
+
+        # ⌘Z must not stop on what the migration took away.
+        with engine.connect() as conn:
+            assert _rows(conn, "SELECT 1 FROM change_log WHERE entity_type = 'tag'") == [], (
+                "the deleted tag's own records go with it"
+            )
+            assert _rows(
+                conn, "SELECT before, after FROM change_log WHERE entity_type = 'category_group'"
+            ) == [
+                (
+                    {"name": "Wishes", "system_key": None},
+                    {"name": "Wishlist", "system_key": None},
+                )
+            ], "undoing the rename must not key the group again"
+            assert sorted(
+                _rows(
+                    conn,
+                    "SELECT before, after FROM change_log WHERE entity_type = 'guide_state'",
+                ),
+                key=lambda r: r[0] is None,
+            ) == [
+                (
+                    {"_key": "wishlist", "_value": {"cooling_days": 7}},
+                    {"_key": "wishlist", "_value": {"cooling_days": 14}},
+                ),
+                (None, {"_key": "wishlist", "_value": None}),
+            ], "the latest record's after matches the stored value, so undo is not stale"
+            assert _one(
+                conn,
+                "SELECT value FROM guide_state WHERE budget_id = :b AND key = 'wishlist'",
+                b=budget_id,
+            ) == {"cooling_days": 14}
         with engine.connect() as conn:
             assert (
                 _rows(

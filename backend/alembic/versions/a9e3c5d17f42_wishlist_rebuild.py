@@ -37,8 +37,15 @@ Also taken out: the `wishlist` key on its category group (the group stays, as
 an ordinary group), the derived `wishlist` category tag and its memberships,
 and the `review_after_days` setting. Change-log snapshots of items are
 rewritten to the new field names and statuses, so ⌘Z still reads them;
-change-log records of projects and of the queue order, which no longer have
-an inverse, are deleted (the downgrade does not bring them back).
+change-log records of projects, of the queue order and of the derived tag,
+which no longer have an inverse, are deleted (the downgrade does not bring
+them back). The group's and the settings' records lose the key and the
+setting too, so undoing them cannot put either back.
+
+Snapshots that are not objects (SQL NULL, and the JSON `null` of a create's
+`before`) are left alone. v2026.12.3 shipped without that guard and failed to
+start on a real install: "cannot delete from scalar". The upgrade runs in one
+transaction, so that failure left the database as it was.
 
 Revision ID: a9e3c5d17f42
 Revises: e4b7c1a9d256
@@ -71,7 +78,9 @@ def _status_case(column: str, mapping: dict[str, str]) -> str:
 def _snapshot_sql(renames: dict[str, str], dropped: Sequence[str], mapping: dict[str, str]) -> str:
     """A jsonb expression over `s` rewriting one change-log snapshot: keys
     renamed (kept only where the old one was present), keys dropped, the
-    status mapped. NULL stays NULL."""
+    status mapped. Anything that is not an object is left as it is: SQL
+    NULL, and the JSON `null` a create's `before` holds (the column stores
+    None as JSON null), which `-` refuses with "cannot delete from scalar"."""
     gone = " - ".join(f"'{k}'" for k in [*renames, *dropped, "status"])
     renamed = " || ".join(
         f"CASE WHEN s ? '{old}' THEN jsonb_build_object('{new}', s -> '{old}')"
@@ -83,7 +92,10 @@ def _snapshot_sql(renames: dict[str, str], dropped: Sequence[str], mapping: dict
         + _status_case("(s ->> 'status')", mapping)
         + ") ELSE '{}'::jsonb END"
     )
-    return f"CASE WHEN s IS NULL THEN NULL ELSE (s - {gone}) || {renamed} || {status} END"
+    return (
+        "CASE WHEN jsonb_typeof(s) IS DISTINCT FROM 'object' THEN s"
+        f" ELSE (s - {gone}) || {renamed} || {status} END"
+    )
 
 
 def _rewrite_change_log(renames: dict[str, str], dropped: Sequence[str], mapping: dict[str, str]):
@@ -269,11 +281,40 @@ def upgrade() -> None:
     op.drop_table("wishlist_projects")
 
     # ── what the old wishlist kept in the budget ──
-    # The group stays, an ordinary group now; only its key goes.
+    # The group stays, an ordinary group now; only its key goes. Its undo
+    # records lose the key too: undoing a rename or a reorder writes the
+    # whole snapshot back, and a keyed group can be neither deleted nor
+    # renamed (category_service.delete_group).
     op.execute("UPDATE category_groups SET system_key = NULL WHERE system_key = 'wishlist'")
+    for side in ("before", "after"):
+        op.execute(
+            f"UPDATE change_log SET {side} = jsonb_set({side}, '{{system_key}}', 'null')"
+            f" WHERE entity_type = 'category_group' AND jsonb_typeof({side}) = 'object'"
+            f" AND {side} ->> 'system_key' = 'wishlist'"
+        )
     # The derived tag: its memberships cascade (category, payee, filter).
+    # Records of the tag itself (its colour could be changed) would leave ⌘Z
+    # stuck on "The affected item no longer exists", so they go with it;
+    # membership records name tags by id and skip the ones that are gone.
+    op.execute(
+        "DELETE FROM change_log WHERE entity_type = 'tag'"
+        " AND entity_id IN (SELECT id FROM tags WHERE system_key = 'wishlist')"
+    )
     op.execute("DELETE FROM tags WHERE system_key = 'wishlist'")
-    op.execute("UPDATE guide_state SET value = value - 'review_after_days' WHERE key = 'wishlist'")
+    op.execute(
+        "UPDATE guide_state SET value = value - 'review_after_days'"
+        " WHERE key = 'wishlist' AND jsonb_typeof(value) = 'object'"
+    )
+    # And from its undo records, or the latest one reads "The setting has
+    # changed since this change": undo compares the stored value whole.
+    for side in ("before", "after"):
+        op.execute(
+            f"UPDATE change_log SET {side} = jsonb_set({side}, '{{_value}}',"
+            f" ({side} -> '_value') - 'review_after_days')"
+            f" WHERE entity_type = 'guide_state' AND jsonb_typeof({side}) = 'object'"
+            f" AND {side} ->> '_key' = 'wishlist'"
+            f" AND jsonb_typeof({side} -> '_value') = 'object'"
+        )
 
     _rewrite_change_log(
         {"cost": "price", "done_at": "bought_on", "dropped_at": "let_go_on"},
