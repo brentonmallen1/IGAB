@@ -1,4 +1,4 @@
-import { ImagePlus, Link2 } from 'lucide-react'
+import { Flag, ImagePlus, Link2, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import type { BudgetMember } from '../../api/budgetMembers'
@@ -30,10 +30,11 @@ import {
   Banner,
   Button,
   Field,
+  IconButton,
   Input,
   MediaSlot,
+  PanelTabs,
   SegmentedControl,
-  Switch,
   Textarea,
   type SegmentedOption,
 } from '../ui'
@@ -43,9 +44,8 @@ import { NotesEditor } from './NotesEditor'
 import { PriceWatchFields, ReadingOffNote } from './PriceWatchFields'
 import { WishPicture } from './WishPicture'
 import { WishTagsField } from './WishTagsField'
-import { similarLine, watchSummary } from './wishCopy'
+import { similarLine } from './wishCopy'
 import {
-  checkMark,
   coolOffChoices,
   coolOffHelp,
   coolOffLabel,
@@ -117,13 +117,16 @@ export function ItemForm({ budgetId, wishlist, members, meId, editing, onClose, 
   )
   const [errors, setErrors] = useState<DraftErrors>({})
   const [submitError, setSubmitError] = useState<string | null>(null)
-  const [watchOpen, setWatchOpen] = useState(false)
+  // The side panel's tab: Details (whose, tags, envelope), Wait, Price watch.
+  const [tab, setTab] = useState<'details' | 'wait' | 'watch'>('details')
   const [fillNote, setFillNote] = useState<string | null>(null)
   const [dismissed, setDismissed] = useState<string[]>([])
   // A picture chosen while adding waits for the item, then joins its undo.
   const [file, setFile] = useState<File | null>(null)
   // Taken away in this form: the read after saving then leaves it without.
   const [pictureGone, setPictureGone] = useState(false)
+  // The saved picture, removed from this form (at once, with its own undo).
+  const [savedRemoved, setSavedRemoved] = useState(false)
   // A picture's own address, typed while its field is open.
   const [pictureLink, setPictureLink] = useState<string | null>(null)
   const [pictureLinkError, setPictureLinkError] = useState<string | undefined>()
@@ -187,8 +190,6 @@ export function ItemForm({ budgetId, wishlist, members, meId, editing, onClose, 
     editing?.cooling_days ?? settings.cooling_days
   ).map((d) => ({ value: String(d), label: coolOffLabel(d) }))
 
-  const markForSummary = checkMark(draft.markKind, draft.markValue, draft.categoryId !== null)
-
   // ── the picture ────────────────────────────────────────────────────────
   const fileUrl = useMemo(() => (file ? URL.createObjectURL(file) : null), [file])
   useEffect(() => () => void (fileUrl && URL.revokeObjectURL(fileUrl)), [fileUrl])
@@ -206,7 +207,10 @@ export function ItemForm({ budgetId, wishlist, members, meId, editing, onClose, 
     setPicture.mutate(
       { id: editing.id, file: picked },
       {
-        onSuccess: () => notify('Picture changed', 'latest'),
+        onSuccess: () => {
+          setSavedRemoved(false)
+          notify('Picture changed', 'latest')
+        },
         onError: (e) => toast.error(apiErrorMessage(e, 'Could not keep the picture')),
       }
     )
@@ -270,7 +274,7 @@ export function ItemForm({ budgetId, wishlist, members, meId, editing, onClose, 
     const out = draftBody(draft, limits, editing)
     if (out.errors) {
       setErrors(out.errors)
-      if (out.errors.markValue) setWatchOpen(true)
+      if (out.errors.markValue) setTab('watch')
       return
     }
     setErrors({})
@@ -347,12 +351,27 @@ export function ItemForm({ budgetId, wishlist, members, meId, editing, onClose, 
     <MediaSlot size="picture" src={fileUrl} alt="The picture you chose" />
   ) : draft.pictureUrl ? (
     <MediaSlot size="picture" src={draft.pictureUrl} alt="The picture from its page" />
-  ) : editing ? (
+  ) : editing && !savedRemoved ? (
     <WishPicture wish={editing} size="picture" alt={`Picture of ${editing.name}`} />
   ) : (
     <MediaSlot size="picture" />
   )
-  const hasPicture = !!(fileUrl || draft.pictureUrl || editing?.picture_key)
+  // What the slot shows: a picture just chosen, one from a link, or the
+  // saved one until it is removed.
+  const pending = !!(fileUrl || draft.pictureUrl)
+  const showsPicture = pending || (!!editing?.picture_key && !savedRemoved)
+  // One Remove: a picture chosen here is dropped (the saved one, if any,
+  // shows again); the saved one is removed at once, with its own undo.
+  const onRemovePicture = () => {
+    if (pending || !editing) return takePictureAway()
+    removePicture.mutate(editing.id, {
+      onSuccess: () => {
+        setPictureGone(true)
+        setSavedRemoved(true)
+        notify('Picture removed', 'latest')
+      },
+    })
+  }
 
   return (
     <Dialog
@@ -438,151 +457,146 @@ export function ItemForm({ budgetId, wishlist, members, meId, editing, onClose, 
 
       <DialogColumns
         aside={
-          <>
-            <DialogSection title="Whose, and where from">
-              <div className="flex flex-col gap-md">
-                <Field label="Whose" group>
-                  <SegmentedControl
-                    size="sm"
-                    label="Whose"
-                    value={draft.owner ?? HOUSEHOLD}
-                    onValueChange={(v) => set('owner', v === HOUSEHOLD ? null : v)}
-                    options={owners}
-                  />
-                </Field>
-                <Field label="Tags" group>
-                  <WishTagsField
-                    budgetId={budgetId}
-                    tags={tags}
-                    value={draft.tagIds}
-                    onChange={(ids) => set('tagIds', ids)}
-                  />
-                </Field>
-                <div className="flex flex-col gap-sm">
-                  <Field label={<>Would come out of{OPTIONAL}</>}>
-                    <EnvelopePicker
-                      budgetId={budgetId}
-                      value={draft.categoryId}
-                      onChange={(id) =>
-                        setDraft((d) => ({
-                          ...d,
-                          categoryId: id,
-                          // A mark is about the envelope; with none, none.
-                          ...(id === null ? { markKind: 'none' as const, markValue: '' } : {}),
-                        }))
-                      }
+          <PanelTabs
+            label="Item settings"
+            value={tab}
+            onValueChange={setTab}
+            tabs={[
+              {
+                value: 'details',
+                label: 'Details',
+                content: (
+                  <>
+                    <Field
+                      label="Whose"
+                      group
+                      hint={draft.priority ? priorityHelp(holder) : undefined}
+                    >
+                      <div className="flex flex-wrap items-center gap-sm">
+                        <SegmentedControl
+                          size="sm"
+                          label="Whose"
+                          value={draft.owner ?? HOUSEHOLD}
+                          onValueChange={(v) => set('owner', v === HOUSEHOLD ? null : v)}
+                          options={owners}
+                        />
+                        <IconButton
+                          size="sm"
+                          variant="secondary"
+                          icon={<Flag aria-hidden />}
+                          label={`${possessive(ownerName).replace(/^the/, 'The')} priority`}
+                          aria-pressed={draft.priority}
+                          onClick={() => set('priority', !draft.priority)}
+                        />
+                      </div>
+                    </Field>
+                    <Field label="Tags" group>
+                      <WishTagsField
+                        budgetId={budgetId}
+                        tags={tags}
+                        value={draft.tagIds}
+                        onChange={(ids) => set('tagIds', ids)}
+                      />
+                    </Field>
+                    <div className="flex flex-col gap-sm">
+                      <Field label={<>Would come out of{OPTIONAL}</>}>
+                        <EnvelopePicker
+                          budgetId={budgetId}
+                          value={draft.categoryId}
+                          onChange={(id) =>
+                            setDraft((d) => ({
+                              ...d,
+                              categoryId: id,
+                              // A mark is about the envelope; with none, none.
+                              ...(id === null ? { markKind: 'none' as const, markValue: '' } : {}),
+                            }))
+                          }
+                        />
+                      </Field>
+                      <EnvelopeBalance available={draft.categoryId === null ? null : available} />
+                    </div>
+                  </>
+                ),
+              },
+              {
+                value: 'wait',
+                label: 'Wait',
+                content: (
+                  <Field
+                    label="Cool-off"
+                    group
+                    hint={coolOffHelp(draft.coolingDays, settings.cooling_days, endsOn)}
+                  >
+                    <SegmentedControl
+                      size="sm"
+                      label="Cool-off"
+                      value={String(draft.coolingDays)}
+                      onValueChange={(v) => set('coolingDays', Number(v))}
+                      options={coolOffs}
                     />
                   </Field>
-                  <EnvelopeBalance available={draft.categoryId === null ? null : available} />
-                </div>
-              </div>
-            </DialogSection>
-            <DialogSection title="The wait">
-              <div className="flex flex-col gap-md">
-                <Field
-                  label="Cool-off"
-                  group
-                  hint={coolOffHelp(draft.coolingDays, settings.cooling_days, endsOn)}
-                >
-                  <SegmentedControl
-                    size="sm"
-                    label="Cool-off"
-                    value={String(draft.coolingDays)}
-                    onValueChange={(v) => set('coolingDays', Number(v))}
-                    options={coolOffs}
+                ),
+              },
+              {
+                value: 'watch',
+                label: 'Price watch',
+                content: (
+                  <PriceWatchFields
+                    cadence={draft.cadence}
+                    onCadence={(c) => set('cadence', c)}
+                    markKind={draft.markKind}
+                    onMarkKind={(k) => set('markKind', k)}
+                    markValue={draft.markValue}
+                    onMarkValue={(v) => set('markValue', v)}
+                    markError={errors.markValue}
+                    hasEnvelope={draft.categoryId !== null}
+                    help="A dot shows when the price hits the mark and the envelope covers it"
+                    readsLinks={wishlist.reads_links}
                   />
-                </Field>
-                <Field
-                  inline
-                  label={`Make it ${possessive(ownerName)} priority`}
-                  hint={priorityHelp(holder)}
-                >
-                  <Switch checked={draft.priority} onCheckedChange={(on) => set('priority', on)} />
-                </Field>
-              </div>
-            </DialogSection>
-            <DialogSection
-              title={<>Price watch{OPTIONAL}</>}
-              description={
-                watchOpen
-                  ? undefined
-                  : watchSummary(
-                      draft.cadence,
-                      'error' in markForSummary ? { kind: 'none', value: null } : markForSummary,
-                      formatMoney
-                    )
-              }
-              actions={
-                <Button size="sm" variant="ghost" onClick={() => setWatchOpen((o) => !o)}>
-                  {watchOpen ? 'Done' : 'Set up'}
-                </Button>
-              }
-            >
-              {watchOpen ? (
-                <PriceWatchFields
-                  cadence={draft.cadence}
-                  onCadence={(c) => set('cadence', c)}
-                  markKind={draft.markKind}
-                  onMarkKind={(k) => set('markKind', k)}
-                  markValue={draft.markValue}
-                  onMarkValue={(v) => set('markValue', v)}
-                  markError={errors.markValue}
-                  hasEnvelope={draft.categoryId !== null}
-                  help="A dot shows when the price hits the mark and the envelope covers it"
-                  readsLinks={wishlist.reads_links}
-                />
-              ) : undefined}
-            </DialogSection>
-          </>
+                ),
+              },
+            ]}
+          />
         }
       >
         <div className="flex flex-col gap-md">
           <div className="flex gap-md phone:flex-col">
-            <div className="flex shrink-0 flex-col items-center gap-2xs">
+            {/* The picture and its three actions as one block: the icons sit
+                in a row under it, its width, so the block is a square with a
+                strip beneath — not a picture trailing a column of links. */}
+            <div className="flex shrink-0 flex-col items-center gap-xs">
               {picture}
-              <Button
-                size="sm"
-                variant="ghost"
-                busy={setPicture.isPending}
-                onClick={() => fileInput.current?.click()}
-              >
-                <ImagePlus aria-hidden />
-                Upload a picture
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                aria-expanded={pictureLink !== null}
-                onClick={() => {
-                  setPictureLinkError(undefined)
-                  setPictureLink((l) => (l === null ? '' : null))
-                }}
-              >
-                <Link2 aria-hidden />
-                Picture from a link
-              </Button>
-              {editing?.picture_key && !fileUrl && !draft.pictureUrl && (
-                <Button
+              <div className="flex w-full justify-center gap-xs">
+                <IconButton
                   size="sm"
-                  variant="remove"
-                  busy={removePicture.isPending}
-                  onClick={() =>
-                    removePicture.mutate(editing.id, {
-                      onSuccess: () => {
-                        setPictureGone(true)
-                        notify('Picture removed', 'latest')
-                      },
-                    })
-                  }
-                >
-                  Remove picture
-                </Button>
-              )}
-              {(editing ? !!draft.pictureUrl : hasPicture) && (
-                <Button size="sm" variant="remove" onClick={takePictureAway}>
-                  Remove picture
-                </Button>
-              )}
+                  variant="secondary"
+                  icon={<ImagePlus aria-hidden />}
+                  label="Upload a picture"
+                  busy={setPicture.isPending}
+                  onClick={() => fileInput.current?.click()}
+                />
+                <IconButton
+                  size="sm"
+                  variant="secondary"
+                  icon={<Link2 aria-hidden />}
+                  label="Picture from a link"
+                  aria-pressed={pictureLink !== null}
+                  onClick={() => {
+                    setPictureLinkError(undefined)
+                    setPictureLink((l) => (l === null ? '' : null))
+                  }}
+                />
+                {showsPicture && (
+                  <IconButton
+                    size="sm"
+                    variant="danger"
+                    icon={<Trash2 aria-hidden />}
+                    label="Remove picture"
+                    busy={removePicture.isPending}
+                    onClick={onRemovePicture}
+                  />
+                )}
+              </div>
               <input
                 ref={fileInput}
                 type="file"

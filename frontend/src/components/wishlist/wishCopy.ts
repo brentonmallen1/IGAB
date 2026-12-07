@@ -186,23 +186,6 @@ export function windowLabel(
   return `This year · ${formatDayMonth(`${today.slice(0, 4)}-01-01`)} – ${formatDayMonth(today)}`
 }
 
-/** The price watch folded to a line: "Off" / "Weekly · tells you at 10% off". */
-export function watchSummary(
-  cadence: Wish['check_cadence'],
-  mark: { kind: Wish['mark_kind']; value: number | null },
-  money: Money
-): string {
-  if (cadence === 'off') return 'Off'
-  const checked = cadenceText(cadence)
-  if (mark.kind === 'drop_pct' && mark.value !== null) {
-    return `${checked} · tells you at ${Number(mark.value.toFixed(2))}% off`
-  }
-  if (mark.kind === 'at_or_under' && mark.value !== null) {
-    return `${checked} · tells you at ${money(mark.value)} or less`
-  }
-  return `${checked} · no alert`
-}
-
 /** One line naming an item that looks like the one being added: "Ultralight
  *  tent · Trailhead Outfitters · $389 · cooling off, 12 days left". */
 export function similarLine(wish: Wish, money: Money): string {

@@ -279,6 +279,12 @@ The editor's entry methods are the first; AI Activity and the Assign menu
 drew the same underline by hand, and Reports drew filled pills. Reports and
 AI Activity use it now; the Guide's tabs move with the Guide.
 
+**PanelTabs** is Tabs with the selected panel under them, for a dialog's
+side panel: one group of settings at a time instead of every group stacked.
+The wishlist item (Envelope, Price watch, Notes) and its form (Details,
+Wait, Price watch) use it. Controlled, so a form can open the tab its error
+is on.
+
 ### Banners
 
 A Banner is a notice about this page or section: something to know or to act

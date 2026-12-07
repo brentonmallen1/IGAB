@@ -55,5 +55,12 @@ export {
   type TableProps,
   type TableRowProps,
 } from './Table'
-export { Tabs, type TabOption, type TabsProps } from './Tabs'
+export {
+  PanelTabs,
+  Tabs,
+  type PanelTab,
+  type PanelTabsProps,
+  type TabOption,
+  type TabsProps,
+} from './Tabs'
 export { TONE_TINT, type Tone } from './tones'

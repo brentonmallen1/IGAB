@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useState } from 'react'
 import { Checkbox, CheckboxField, RadioGroup, SegmentedControl, Switch } from './Choice'
 import { Field } from './Field'
-import { Tabs } from './Tabs'
+import { PanelTabs, Tabs } from './Tabs'
 
 const meta: Meta = { title: 'Primitives/Choice' }
 export default meta
@@ -135,3 +135,35 @@ function Entry() {
 }
 
 export const TabRow: Story = { render: () => <Entry /> }
+
+function Panel() {
+  const [tab, setTab] = useState<'envelope' | 'watch' | 'notes'>('envelope')
+  return (
+    <div className="max-w-[420px] rounded-md bg-sunken">
+      <PanelTabs
+        label="Item settings"
+        value={tab}
+        onValueChange={setTab}
+        tabs={[
+          {
+            value: 'envelope',
+            label: 'Envelope',
+            content: <p className="m-0 text-sm text-fg">Available this month · $474.00</p>,
+          },
+          {
+            value: 'watch',
+            label: 'Price watch',
+            content: <p className="m-0 text-sm text-fg">Checked weekly</p>,
+          },
+          {
+            value: 'notes',
+            label: 'Notes',
+            content: <p className="m-0 text-sm text-fg">Flick locks, not twist locks</p>,
+          },
+        ]}
+      />
+    </div>
+  )
+}
+
+export const TabbedPanel: Story = { render: () => <Panel /> }

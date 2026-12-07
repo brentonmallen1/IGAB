@@ -1,9 +1,10 @@
+import { Undo2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { wishHref } from '../../utils/wishLink'
 import { WishPicture } from './WishPicture'
 import type { Wish, WishlistFigures } from '../../api/wishlist'
 import { Surface } from '../common/Surface'
-import { Button, Table, TableCell, TableHeaderCell, TableRow } from '../ui'
+import { Button, IconButton, Table, TableCell, TableHeaderCell, TableRow } from '../ui'
 import { FigureTile } from './FigureTile'
 import { WishNameCell } from './WishTable'
 import {
@@ -220,15 +221,14 @@ function LetGoTable({ items, ownerName, money, formatDate, onPutBack, puttingBac
             </TableCell>
             <TableCell quiet>{wish.let_go_reason ?? ''}</TableCell>
             <TableCell align="end">
-              <Button
-                variant="ghost"
+              <IconButton
                 size="sm"
+                variant="secondary"
+                icon={<Undo2 aria-hidden />}
+                label={`Put it back: ${wish.name}`}
                 busy={puttingBack === wish.id}
                 onClick={() => onPutBack(wish)}
-                aria-label={`Put it back: ${wish.name}`}
-              >
-                Put it back
-              </Button>
+              />
             </TableCell>
           </TableRow>
         )
@@ -272,15 +272,14 @@ function PhoneHistoryList({ segment, items, money, formatDate, onPutBack, puttin
                 {amount === null ? <span className="text-fg-muted">Not said</span> : money(amount)}
               </span>
               {segment === 'let_go' && (
-                <Button
-                  variant="ghost"
+                <IconButton
                   size="sm"
+                  variant="secondary"
+                  icon={<Undo2 aria-hidden />}
+                  label={`Put it back: ${wish.name}`}
                   busy={puttingBack === wish.id}
                   onClick={() => onPutBack(wish)}
-                  aria-label={`Put it back: ${wish.name}`}
-                >
-                  Put it back
-                </Button>
+                />
               )}
             </span>
           </li>

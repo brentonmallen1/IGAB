@@ -11,7 +11,6 @@ import {
   similarLine,
   tagCounts,
   waitFacts,
-  watchSummary,
 } from './wishCopy'
 
 /** The words of the item, bought and let-go dialogs, from served facts. */
@@ -36,20 +35,6 @@ const point = (over: Partial<PriceSeen> = {}): PriceSeen => ({
   earlier: null,
   readings: 4,
   ...over,
-})
-
-describe('the price watch, folded', () => {
-  it('says how often and what it will tell you', () => {
-    const none = { kind: 'none' as const, value: null }
-    expect(watchSummary('off', none, money)).toBe('Off')
-    expect(watchSummary('weekly', none, money)).toBe('Weekly · no alert')
-    expect(watchSummary('daily', { kind: 'drop_pct', value: 10 }, money)).toBe(
-      'Daily · tells you at 10% off'
-    )
-    expect(watchSummary('monthly', { kind: 'at_or_under', value: 99 }, money)).toBe(
-      'Monthly · tells you at $99 or less'
-    )
-  })
 })
 
 describe('the duplicate notice', () => {

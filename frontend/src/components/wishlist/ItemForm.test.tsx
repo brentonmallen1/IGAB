@@ -11,6 +11,7 @@ const api = vi.hoisted(() => ({
   fill: vi.fn(),
   check: vi.fn(),
   setPicture: vi.fn(),
+  removePicture: vi.fn(),
   similar: [] as SimilarWish[],
 }))
 const notify = vi.hoisted(() => vi.fn())
@@ -21,7 +22,7 @@ vi.mock('../../api/wishlist', () => ({
   useLinkFill: () => ({ mutate: api.fill, isPending: false }),
   useCheckWishPrice: () => ({ mutate: api.check }),
   useSetWishPicture: () => ({ mutate: vi.fn(), mutateAsync: api.setPicture, isPending: false }),
-  useRemoveWishPicture: () => ({ mutate: vi.fn(), isPending: false }),
+  useRemoveWishPicture: () => ({ mutate: api.removePicture, isPending: false }),
   useSimilarWishes: () => ({ data: api.similar }),
   useCreateWishTag: () => ({ mutateAsync: vi.fn() }),
   useWishPicture: () => ({ data: undefined }),
@@ -123,7 +124,8 @@ function type(label: string, value: string) {
 
 beforeEach(() => {
   window.history.replaceState(null, '', '/')
-  for (const f of [api.create, api.update, api.fill, api.check, api.setPicture]) f.mockReset()
+  for (const f of [api.create, api.update, api.fill, api.check, api.setPicture, api.removePicture])
+    f.mockReset()
   notify.mockReset()
   onClose.mockReset()
   onOpen.mockReset()
@@ -174,6 +176,7 @@ describe('adding an item', () => {
 
   it('says when the cool-off would end, and that nothing is bought or set aside', () => {
     openForm()
+    fireEvent.click(screen.getByRole('tab', { name: 'Wait' }))
     expect(screen.getByText(/^Ends .* · your default$/)).toBeInTheDocument()
     expect(screen.getByText('Nothing is bought or set aside')).toBeInTheDocument()
   })
@@ -181,7 +184,13 @@ describe('adding an item', () => {
   it('names the priority it would take over from, for the owner chosen', () => {
     openForm()
     fireEvent.click(screen.getByRole('radio', { name: 'Household' }))
-    expect(screen.getByText('Make it the household’s priority')).toBeInTheDocument()
+    // A flag beside Whose, not a labelled switch; what it replaces shows
+    // once it is on.
+    const flag = screen.getByRole('button', { name: 'The household’s priority' })
+    expect(flag).toHaveTextContent('')
+    expect(screen.queryByText('Replaces Ultralight tent')).not.toBeInTheDocument()
+    fireEvent.click(flag)
+    expect(flag).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByText('Replaces Ultralight tent')).toBeInTheDocument()
   })
 
@@ -293,6 +302,61 @@ describe('a picture from a link', () => {
   })
 })
 
+// The picture's actions were three text links stacked under it, and two
+// different Remove buttons, grey, depending on where the picture came from.
+describe('the picture’s actions', () => {
+  const pick = () => {
+    URL.createObjectURL = vi.fn(() => 'blob:poles')
+    URL.revokeObjectURL = vi.fn()
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement
+    fireEvent.change(input, {
+      target: { files: [new File(['x'], 'p.png', { type: 'image/png' })] },
+    })
+  }
+
+  it('are icons with names, and Remove shows only with a picture, in red', () => {
+    openForm()
+    expect(screen.getByRole('button', { name: 'Upload a picture' })).toHaveTextContent('')
+    expect(screen.getByRole('button', { name: 'Picture from a link' })).toHaveTextContent('')
+    expect(screen.queryByRole('button', { name: 'Remove picture' })).not.toBeInTheDocument()
+    pick()
+    const remove = screen.getByRole('button', { name: 'Remove picture' })
+    expect(remove).toHaveAttribute('data-variant', 'danger')
+    expect(screen.getAllByRole('button', { name: 'Remove picture' })).toHaveLength(1)
+  })
+
+  it('the link button reads as on while its field is open', () => {
+    openForm()
+    const link = screen.getByRole('button', { name: 'Picture from a link' })
+    fireEvent.click(link)
+    expect(link).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByLabelText('Picture link')).toBeInTheDocument()
+  })
+
+  it('editing, Remove drops a picture from a link and the saved one stays', () => {
+    openForm(makeWish({ id: 'poles', picture_key: 'k1' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Picture from a link' }))
+    fireEvent.change(screen.getByLabelText('Picture link'), {
+      target: { value: 'https://trailhead.example/img/poles.jpg' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Use it' }))
+    expect(screen.getByAltText('The picture from its page')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Remove picture' }))
+    expect(api.removePicture).not.toHaveBeenCalled()
+    expect(screen.queryByAltText('The picture from its page')).not.toBeInTheDocument()
+    // The saved one is back in the slot, and can still be removed.
+    expect(screen.getByRole('button', { name: 'Remove picture' })).toBeInTheDocument()
+  })
+
+  it('editing, Remove takes the saved picture away at once', () => {
+    api.removePicture.mockImplementation((_id: string, { onSuccess }) => onSuccess())
+    openForm(makeWish({ id: 'poles', picture_key: 'k1' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove picture' }))
+    expect(api.removePicture).toHaveBeenCalledWith('poles', expect.anything())
+    expect(screen.queryByRole('button', { name: 'Remove picture' })).not.toBeInTheDocument()
+  })
+})
+
 describe('Fill from link', () => {
   it('fills the item, vendor, price and picture, and says to check them', () => {
     api.fill.mockImplementation((_url: string, { onSuccess }) =>
@@ -373,10 +437,15 @@ describe('something like it is already on the list', () => {
 })
 
 describe('the price watch', () => {
-  it('folds to a line, and a mark waits for an envelope', () => {
+  it('is a tab of its own, and a mark waits for an envelope', () => {
     openForm()
-    expect(screen.getByText('Off')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Set up' }))
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual([
+      'Details',
+      'Wait',
+      'Price watch',
+    ])
+    expect(screen.queryByRole('radio', { name: 'Daily' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('tab', { name: 'Price watch' }))
     expect(screen.getByRole('radio', { name: 'Drops by a percent or more' })).toBeDisabled()
     expect(screen.getByRole('radio', { name: 'Is at or under a price' })).toBeDisabled()
     expect(screen.getByText('Needs an envelope')).toBeInTheDocument()
@@ -389,8 +458,23 @@ describe('the price watch', () => {
     const balance = screen.getByText('Available this month').closest('div')!
     expect(balance).toHaveTextContent('Available this month$420.00')
     expect(screen.queryByText(/Hobbies holds \$/)).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Set up' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Price watch' }))
     expect(screen.getByRole('radio', { name: 'Drops by a percent or more' })).toBeEnabled()
+  })
+
+  it('a mark with no value, on save, opens the price watch tab at its error', async () => {
+    openForm(makeWish({ envelope: { category_id: 'c-hobbies', name: 'Hobbies', available: 420 } }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Price watch' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Is at or under a price' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Details' }))
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    })
+    expect(screen.getByRole('tab', { name: 'Price watch' })).toHaveAttribute(
+      'aria-selected',
+      'true'
+    )
+    expect(screen.getByText('Enter a price, like 99.00')).toBeInTheDocument()
   })
 })
 
