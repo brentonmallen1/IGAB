@@ -15,7 +15,7 @@ from collections.abc import Mapping, Sequence
 from datetime import UTC, date, datetime
 from typing import Any
 
-from igab.guide.wishlist import WISH_TAG_MAX, cooling_length
+from igab.guide.wishlist import WISH_TAG_MAX, cooling_length, keep_one_pin_per_owner
 
 #: The revision that rebuilt the wishlist. A file older than this is legacy.
 WISHLIST_REBUILD_REVISION = "a9e3c5d17f42"
@@ -84,20 +84,9 @@ def legacy_wishlist(
                 row["category_id"] = project.get("category_id")
         rows.append(row)
 
-    queue = sorted(
-        (
-            r
-            for r in rows
-            if r.get("is_priority") and r["status"] == "wanted" and not r.get("is_deleted")
-        ),
-        key=lambda r: (r.get("priority") or 0, str(r.get("created_at")), str(r["id"])),
-    )
-    pinned: set[str] = set()
-    for row in queue:
-        owner = str(row.get("owner_user_id"))
-        if owner in pinned:
-            row["is_priority"] = False
-        pinned.add(owner)
+    # As the file names owners; the restore runs it again once they are
+    # mapped to the budget's members (`budget_snapshot`).
+    keep_one_pin_per_owner(rows, lambda r: r.get("owner_user_id"))
 
     tags: dict[str, tuple[str, list[str]]] = {}
     for project_id, project in live.items():

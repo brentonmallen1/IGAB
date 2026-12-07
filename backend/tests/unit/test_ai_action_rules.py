@@ -473,4 +473,4 @@ class TestAWishFromAChat:
 
     def test_one_too_long_is_kept_whole_for_the_words_check_to_refuse(self):
         # Never cut: `wishlist.words_error` refuses it, for the chat and MCP alike.
-        assert rules.wish_notes("x" * 2001) == "x" * 2001
+        assert rules.wish_notes("x" * 5001) == "x" * 5001

@@ -130,10 +130,12 @@ def test_migration_rebuilds_the_wishlist(scratch_dbs):  # noqa: F811
 
             # Two projects whose names agree but for case share one tag; a
             # deleted project makes none.
+            # Whitespace is trimmed as `str.strip()` trims it (the legacy
+            # snapshot path), tabs and newlines included, not only spaces.
             camping = _project(
-                conn, budget_id, "Camping", 0, notes="Lake trip in August", category_id=camp_env
+                conn, budget_id, "Camping", 0, notes="Lake trip in August\n", category_id=camp_env
             )
-            camping_twin = _project(conn, budget_id, "camping", 1)
+            camping_twin = _project(conn, budget_id, "camping\t", 1)
             gone = _project(conn, budget_id, "Kitchen", 2, deleted=True)
 
             tent = _item(
@@ -192,6 +194,64 @@ def test_migration_rebuilds_the_wishlist(scratch_dbs):  # noqa: F811
                     action="update",
                     before={"status": "open", "cost": "100.0000", "priority": 6},
                     after={"status": "done", "done_at": "2026-07-02", "cost": "100.0000"},
+                )
+            )
+            # Undo records the migration's own changes must follow, or the
+            # latest reads "edited since" and ⌘Z stops: the tent's notes gain
+            # the project's, the stove takes the project's envelope, Boots
+            # loses the pin; and a queue move alone becomes a no-op.
+            for entity_id, before, after in (
+                (
+                    tent,
+                    {"name": "Tent", "notes": "Two-person", "project_id": str(camping)},
+                    {
+                        "name": "Trailhead Outfitters tent",
+                        "notes": "Two-person",
+                        "project_id": str(camping),
+                    },
+                ),
+                (
+                    stove,
+                    {
+                        "name": "Stove",
+                        "category_id": None,
+                        "notes": None,
+                        "project_id": str(camping),
+                    },
+                    {
+                        "name": "Camp stove",
+                        "category_id": None,
+                        "notes": None,
+                        "project_id": str(camping),
+                    },
+                ),
+                (
+                    boots,
+                    {"name": "Boot", "is_priority": False, "status": "open"},
+                    {"name": "Boots", "is_priority": True, "status": "open"},
+                ),
+                (headphones, {"priority": 4, "status": "open"}, {"priority": 3, "status": "open"}),
+            ):
+                conn.execute(
+                    insert(_t("change_log")).values(
+                        budget_id=budget_id,
+                        entity_type="wishlist_item",
+                        entity_id=entity_id,
+                        action="update",
+                        before=before,
+                        after=after,
+                    )
+                )
+            # A category's tag set naming the derived tag beside another.
+            other_tag = "00000000-0000-0000-0000-0000000000aa"
+            conn.execute(
+                insert(_t("change_log")).values(
+                    budget_id=budget_id,
+                    entity_type="category_tags",
+                    entity_id=tent_env,
+                    action="update",
+                    before={"_tag_ids": [other_tag]},
+                    after={"_tag_ids": sorted([str(derived), other_tag])},
                 )
             )
             # A create's `before` and a delete's `after` are JSON null, which
@@ -388,6 +448,41 @@ def test_migration_rebuilds_the_wishlist(scratch_dbs):  # noqa: F811
         assert snapshots[dropped] == [None, {"status": "wanted", "price": "7"}, "null", "object"]
         assert snapshots[stove] == [{"status": "wanted", "price": "40"}, None, "object", "null"]
         assert snapshots[lantern] == [None, {"status": "let_go"}, None, "object"]
+
+        with engine.connect() as conn:
+            item_records = {
+                entity_id: (before, after)
+                for entity_id, before, after in _rows(
+                    conn,
+                    "SELECT entity_id, before, after FROM change_log"
+                    " WHERE entity_type = 'wishlist_item' AND action = 'update'"
+                    " AND entity_id IN (:t, :s, :b, :h)",
+                    t=tent,
+                    s=stove,
+                    b=boots,
+                    h=headphones,
+                )
+            }
+        merged = "Two-person\n\nLake trip in August"
+        assert item_records[tent] == (
+            {"name": "Tent", "notes": merged},
+            {"name": "Trailhead Outfitters tent", "notes": merged},
+        ), "the latest record matches the item, so ⌘Z is not stale"
+        assert item_records[stove] == (
+            {"name": "Stove", "category_id": str(camp_env), "notes": "Lake trip in August"},
+            {"name": "Camp stove", "category_id": str(camp_env), "notes": "Lake trip in August"},
+        )
+        assert item_records[boots] == (
+            {"name": "Boot", "is_priority": False, "status": "wanted"},
+            {"name": "Boots", "is_priority": False, "status": "wanted"},
+        ), "the pin it lost is out of its records, so ⌘Z neither stalls nor re-pins it"
+        assert headphones not in item_records, "a queue move alone is gone: undo would do nothing"
+        with engine.connect() as conn:
+            assert _rows(
+                conn, "SELECT before, after FROM change_log WHERE entity_type = 'category_tags'"
+            ) == [({"_tag_ids": [other_tag]}, {"_tag_ids": [other_tag]})], (
+                "the deleted tag's id is out of the tag set, so undo compares clean"
+            )
 
         # ⌘Z must not stop on what the migration took away.
         with engine.connect() as conn:

@@ -67,6 +67,7 @@ from igab.domain.snapshot_format import (
     predates_revision,
 )
 from igab.domain.targets import normalize_legacy_target
+from igab.guide.wishlist import keep_one_pin_per_owner
 from igab.guide.wishlist_legacy import WISHLIST_REBUILD_REVISION, legacy_wishlist
 from igab.repositories.tag_repo import seed_system_tags
 from igab.services.account_type_service import ensure_account_types_seeded
@@ -565,16 +566,12 @@ async def _load(
 
     # A file from before the wishlist rebuild: its items are read the way
     # the migration rewrote every live wishlist, and its projects become tags.
-    legacy_tags: list[tuple[str, list[str]]] = []
-    rows_for: dict[str, list[dict[str, Any]]] = {}
-    if predates_revision(file_revision, WISHLIST_REBUILD_REVISION, migration_history()):
-        rows_for["wishlist_items"], legacy_tags = legacy_wishlist(
-            table_rows(archive, "wishlist_items"), table_rows(archive, "wishlist_projects")
-        )
-
+    old_wishlist = predates_revision(file_revision, WISHLIST_REBUILD_REVISION, migration_history())
     # The people a row may name (a wish's owner): the budget's members as
     # they stand now, whichever way in this is.
     remap["users"] = await _members(session, budget_id)
+    wishes, legacy_tags = _wishlist_rows(archive, old_wishlist, remap["users"])
+    rows_for = {"wishlist_items": wishes}
 
     counts: dict[str, int] = {"budgets": 1}
     for table in carried_tables():
@@ -585,6 +582,8 @@ async def _load(
         )
     if legacy_tags:
         await _insert_legacy_wishlist_tags(session, budget_id, legacy_tags, remap)
+    if old_wishlist:
+        await _retire_old_wishlist_keys(session, budget_id)
 
     for table in carried_tables():
         if deferred_columns(table):
@@ -793,6 +792,47 @@ async def _insert_table(
         await session.execute(insert(table), chunk)
         total += len(chunk)
     return total
+
+
+def _wishlist_rows(
+    archive: zipfile.ZipFile, old_wishlist: bool, members: Mapping[str, UUID]
+) -> tuple[list[dict[str, Any]], list[tuple[str, list[str]]]]:
+    """The file's wishlist items as they will be inserted, and the tags an
+    old file's projects became.
+
+    A file from before the rebuild is read the way the migration rewrote
+    every live wishlist (`legacy_wishlist`). Either way, a wish whose owner
+    is not a member lands as the household's, so pins from two people can
+    meet on one owner: one pin per owner is decided again on the owners the
+    rows will have, or the insert fails on uq_wishlist_priority_per_owner.
+    """
+    tags: list[tuple[str, list[str]]] = []
+    if old_wishlist:
+        rows, tags = legacy_wishlist(
+            table_rows(archive, "wishlist_items"), table_rows(archive, "wishlist_projects")
+        )
+    else:
+        rows = table_rows(archive, "wishlist_items")
+    keep_one_pin_per_owner(rows, lambda r: members.get(str(r.get("owner_user_id"))))
+    return rows, tags
+
+
+async def _retire_old_wishlist_keys(session: AsyncSession, budget_id: UUID) -> None:
+    """What the rebuild took out of every budget, taken out of one restored
+    from an older file: the key on the Wishlist group (a keyed group can be
+    neither renamed nor deleted) and the derived tag, whose memberships
+    cascade."""
+    await session.execute(
+        text(
+            "UPDATE category_groups SET system_key = NULL"
+            " WHERE budget_id = :b AND system_key = 'wishlist'"
+        ),
+        {"b": budget_id},
+    )
+    await session.execute(
+        text("DELETE FROM tags WHERE budget_id = :b AND system_key = 'wishlist'"),
+        {"b": budget_id},
+    )
 
 
 async def _insert_legacy_wishlist_tags(
