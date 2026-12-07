@@ -159,7 +159,7 @@ export function NodeCard({
       {((node.appLinks && node.appLinks.length > 0) || node.tool) && (
         <div className="guide-node__links">
           {node.tool && (
-            <Link to={guideToolHref(node.tool)} className="guide-node__link guide-node__link--tool">
+            <Link to={guideToolHref(node.tool)} className="guide-node__link">
               {TOOLS[node.tool].linkLabel}
             </Link>
           )}

@@ -433,12 +433,8 @@ function UpcomingStep({
                 <div className="import-review__cat">
                   <span className="import-review__cat-n">
                     {row.held.payee}
-                    {row.held.is_transfer && (
-                      <span className="import-review__hidden">transfer</span>
-                    )}
-                    {row.schedule === null && (
-                      <span className="import-review__hidden">no longer upcoming</span>
-                    )}
+                    {row.held.is_transfer && <span>transfer</span>}
+                    {row.schedule === null && <span>no longer upcoming</span>}
                   </span>
                   <span className="import-review__cat-g">
                     {formatDate(row.held.date)} · {row.held.account_name} ·{' '}

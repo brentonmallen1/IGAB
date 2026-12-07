@@ -349,13 +349,6 @@
   max-width: 60ch;
 }
 
-/* Local time hint next to UTC sync hour */
-.settings-row__local-time {
-  font-size: var(--font-size-xs);
-  color: var(--text-muted);
-  white-space: nowrap;
-}
-
 /* A settings row that is a Field (components/ui): the row's spacing and its
    place in the ruling. Spacing only, so the Field's own grid is untouched:
    `.settings-row` is a flex row and, unlayered, would override it. */
@@ -438,13 +431,6 @@
    ruling still applies between adjacent rows. */
 .settings-subsection > :is(.settings-row, .settings-field) {
   padding: var(--spacing-xs) 0;
-}
-
-/* A section title with its help trigger beside it — the reports' pattern. */
-.settings-section__title-help {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--spacing-xs);
 }
 
 /* ── phone: list → detail ────────────────────────────────────────────── */

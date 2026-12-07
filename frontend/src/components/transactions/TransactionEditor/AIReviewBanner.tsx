@@ -46,7 +46,6 @@ export function AIReviewBanner({ job, budgetId, splitOffer, onApplySplit, onNavi
   return (
     <Banner
       tone={tone}
-      className="txn-editor__ai-banner"
       title={
         // The specific reason, not just "it failed": the headline, then what
         // to do, then — only when asked — the evidence. A model without

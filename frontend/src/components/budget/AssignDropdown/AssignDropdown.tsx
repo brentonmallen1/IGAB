@@ -74,7 +74,7 @@ export function AssignDropdownContent({
   }
 
   return (
-    <div ref={rootRef} className="assign-dropdown__content" onKeyDown={handleKeyDown}>
+    <div ref={rootRef} onKeyDown={handleKeyDown}>
       <Tabs
         label="How to assign"
         fill

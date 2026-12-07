@@ -590,7 +590,6 @@ export function LiabilityPage() {
 
         <Surface
           as="section"
-          className="liability-page__section"
           header={
             <div className="liability-page__section-header">
               <h2>Paydown</h2>
@@ -662,7 +661,6 @@ export function LiabilityPage() {
 
         <Surface
           as="section"
-          className="liability-page__section"
           header={
             <div className="liability-page__section-header">
               <h2>Amortization schedule</h2>

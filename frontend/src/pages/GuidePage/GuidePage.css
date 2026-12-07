@@ -713,38 +713,13 @@
   gap: var(--spacing-md);
 }
 
-.tool__field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-xs);
-  font-size: var(--font-size-xs);
-  color: var(--text-secondary);
-}
-
 .tool__field--wide {
   grid-column: 1 / -1;
-}
-
-.tool__field--inline {
-  flex-direction: row;
-  align-items: center;
-  gap: var(--spacing-sm);
 }
 
 .tool__hint {
   color: var(--text-muted);
   font-weight: 400;
-}
-
-/* A field fills its column. */
-.tool__field input,
-.tool__field select,
-.tool__field textarea {
-  width: 100%;
-}
-
-.tool__field--inline input {
-  width: 120px;
 }
 
 .tool__nudge,
@@ -836,30 +811,11 @@
   border-top: 1px solid var(--border-subtle);
 }
 
-.guide-roadmap__note {
-  margin: 0;
-  font-size: var(--font-size-sm);
-  color: var(--text-secondary);
-  line-height: 1.6;
-  max-width: 62ch;
-}
-
 .guide-roadmap__meta {
   margin: 0;
   font-size: var(--font-size-2xs);
   color: var(--text-muted);
   line-height: 1.5;
-}
-
-.guide-roadmap__source {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--text-muted);
-}
-
-.guide-roadmap__source:hover {
-  color: var(--color-accent);
 }
 
 .guide-empty {
@@ -913,11 +869,6 @@
 }
 
 /* ─── Map: the roadmap as an actual flowchart ────────────────────────────── */
-
-/* The reading views are a 760px column; the chart wants the room. */
-.guide-roadmap--wide {
-  max-width: none;
-}
 
 /* The map is a raised card (the `surface` class paints it) holding a chrome
    toolbar and a sunken well for the canvas. Three steps — page, card, well —
@@ -1159,49 +1110,6 @@
   color: var(--text-muted);
 }
 
-/* ─── Reading a box ──────────────────────────────────────────────────────── */
-
-.flow-detail__overlay {
-  align-items: center;
-  justify-content: center;
-  padding: var(--spacing-lg);
-}
-
-.flow-detail {
-  width: min(560px, 100%);
-  max-height: var(--panel-max-h);
-  overflow-y: auto;
-  background: var(--surface-overlay);
-  border: 1px solid var(--border-color);
-  border-radius: var(--border-radius);
-  padding: var(--spacing-lg);
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-md);
-  /* The node inside already draws its own left rule; the panel supplies the
-     stage colour so the box you clicked stays identifiable. */
-  --stage-color: var(--color-accent);
-}
-
-.flow-detail__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--spacing-md);
-}
-
-.flow-detail__head button {
-  background: none;
-  border: none;
-  color: var(--text-muted);
-  cursor: pointer;
-  display: flex;
-}
-
-.flow-detail__head button:hover {
-  color: var(--text-primary);
-}
-
 @media (max-width: 768px) {
   .flow__viewport {
     height: min(calc(var(--app-h) * 0.64), 560px);
@@ -1211,12 +1119,6 @@
   }
   .flow__toolbar {
     justify-content: flex-end;
-  }
-  .flow-detail {
-    width: 100%;
-    border: none;
-    padding: 0;
-    max-height: none;
   }
 }
 
@@ -1277,27 +1179,6 @@
   /* Zoom buttons plus the view switch outgrew a phone; wrap rather than
      push the switch past the edge. */
   flex-wrap: wrap;
-}
-
-.guide-icon-button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  background: none;
-  border: 1px solid transparent;
-  border-radius: var(--border-radius);
-  color: var(--text-muted);
-  cursor: pointer;
-  transition:
-    color var(--transition-fast),
-    border-color var(--transition-fast);
-}
-
-.guide-icon-button:hover {
-  color: var(--color-accent);
-  border-color: var(--border-color);
 }
 
 /* ─── Shared dialog ──────────────────────────────────────────────────────── */
@@ -1596,40 +1477,6 @@
   flex-direction: column;
   align-items: flex-end;
   gap: var(--spacing-xs);
-}
-
-.guide-checkup__run {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--spacing-xs);
-  padding: var(--spacing-sm) var(--spacing-md);
-  background: var(--color-accent);
-  color: var(--bg-primary);
-  border: none;
-  border-radius: var(--border-radius);
-  font-size: var(--font-size-sm);
-  font-weight: 500;
-  cursor: pointer;
-  min-height: var(--tap-min, 32px);
-}
-
-.guide-checkup__run:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-
-/* The quiet sibling: same geometry as the accent button beside it — the
-   1px border is paid for out of the padding so the pair stays one height. */
-.guide-checkup__run--secondary {
-  padding: calc(var(--spacing-sm) - 1px) calc(var(--spacing-md) - 1px);
-  background: var(--bg-secondary);
-  color: var(--text-primary);
-  border: 1px solid var(--border-color);
-}
-
-.guide-checkup__run--secondary:hover {
-  background: var(--bg-hover);
-  border-color: var(--color-accent);
 }
 
 .guide-checkup__last,
@@ -1936,8 +1783,7 @@
   font-weight: 500;
 }
 
-.guide-report__detail,
-.guide-report__names {
+.guide-report__detail {
   margin: 0;
   font-size: var(--font-size-xs);
   color: var(--text-muted);

@@ -58,7 +58,6 @@ export function ImportPage() {
   return (
     <div className="import-page">
       <Surface
-        className="import-card"
         header={
           <div>
             <span className="section-label surface__title">Import Transactions</span>

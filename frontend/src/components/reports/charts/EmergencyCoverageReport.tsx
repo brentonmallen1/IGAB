@@ -100,7 +100,7 @@ export function EmergencyCoverageReport({ budgetId }: Props) {
   )
 
   return (
-    <div className="coverage-report">
+    <div>
       <div className="coverage-report__section surface">
         <ReportHeader>
           <h2 className="report-section__title">Emergency Fund</h2>

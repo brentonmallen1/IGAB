@@ -38,6 +38,9 @@
   animation: bottom-sheet-rise var(--transition-base);
   outline: none;
   transition: transform var(--transition-fast);
+  /* A sheet is edge to edge: a panel inside it (a Dialog on a phone) takes
+     the sheet's whole width, not the overlay's gutter (base.css). */
+  --dialog-max-w: 100%;
 }
 
 /* top + bottom define the height, so it re-solves the instant --vv-* change

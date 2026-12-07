@@ -109,7 +109,7 @@ function RestoreModal({
       }
     >
       <form id="snapshot-restore-form" className="dialog-form bkp-modal__body" onSubmit={submit}>
-        <p className="bkp-modal__warn">
+        <p>
           <AlertTriangle size={16} className="bkp-modal__warn-icon" aria-hidden="true" />
           Everything in this budget is replaced with the {totalRows(inspection.row_counts)} rows in
           this file, taken {inspection.exported_at.slice(0, 10)}. The budget keeps its name, who it

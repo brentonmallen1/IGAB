@@ -247,7 +247,6 @@ function ViewEditor({
       title={isEdit ? 'Edit View' : 'New View'}
       onClose={onClose}
       historyKey="budget-view"
-      className="view-editor"
       width="lg"
       footer={
         <div className="dialog-actions">

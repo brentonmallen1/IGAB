@@ -29,7 +29,7 @@ export function CatchOuts<T extends CatchOutItem>({
     <ul className="catch-outs">
       {items.map((c) => (
         <li key={c.id} className="catch-outs__item surface surface--raised">
-          <div className="catch-outs__text">
+          <div>
             <h4 className="catch-outs__title">{c.title}</h4>
             <p className="catch-outs__detail">{c.detail}</p>
           </div>

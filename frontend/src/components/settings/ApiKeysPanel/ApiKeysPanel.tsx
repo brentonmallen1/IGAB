@@ -279,7 +279,7 @@ function NewKeyDialog({
       onClose={onClose}
       width="md"
       footer={
-        <div className="dialog-buttons">
+        <div>
           {/* Enabled, with the reason in the footer when it cannot go
               through — the dialog standard: a disabled button that will not
               say why is the thing this repo stopped shipping. */}
@@ -343,7 +343,7 @@ function IssuedKeyDialog({ issued, onClose }: { issued: ApiKeyCreated; onClose: 
       onClose={onClose}
       width="lg"
       footer={
-        <div className="dialog-buttons">
+        <div>
           <Button variant="primary" onClick={onClose}>
             Done
           </Button>

@@ -30,7 +30,7 @@ export function Collapsible({
   // --surface-chrome read as a divider: a card payment sat unseen behind it.
   const hiding = !isOpen && count !== undefined && count > 0
   return (
-    <div className={`collapsible ${className}`}>
+    <div className={className || undefined}>
       <button
         data-raw-control="row"
         className={`collapsible__header${hiding ? ' collapsible__header--hiding' : ''}`}
@@ -41,7 +41,7 @@ export function Collapsible({
         <span className="collapsible__chevron">
           {isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
         </span>
-        <span className="collapsible__title">{title}</span>
+        <span>{title}</span>
         {count !== undefined && <span className="collapsible__count">{count}</span>}
         {meta !== undefined && <span className="collapsible__meta">{meta}</span>}
       </button>

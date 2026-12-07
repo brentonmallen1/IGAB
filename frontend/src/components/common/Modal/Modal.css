@@ -34,6 +34,9 @@
   .overlay {
     padding: 0;
     align-items: stretch;
-    justify-content: stretch;
+    /* A full-width panel fills the row either way; one narrower than the
+       window (a confirmation at --dialog-max-w) sits centred, not flush left
+       with the whole gutter on its right. `stretch` is `flex-start` here. */
+    justify-content: center;
   }
 }

@@ -57,7 +57,6 @@ export function GlossaryPanel() {
       </header>
 
       <SearchInput
-        className="guide-glossary__search"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         onClear={() => setQuery('')}

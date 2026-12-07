@@ -52,13 +52,7 @@ export function ManageViewsModal({ budgetId, onClose }: Props) {
   }
 
   return (
-    <Dialog
-      title="Manage Views"
-      onClose={onClose}
-      historyKey="manage-views"
-      className="manage-views-modal"
-      width="md"
-    >
+    <Dialog title="Manage Views" onClose={onClose} historyKey="manage-views" width="md">
       <p className="dialog-form__hint">
         A view arranges the same categories under groups you define — the same budget read a
         different way. Your own category groups are never changed, so you can switch back at any

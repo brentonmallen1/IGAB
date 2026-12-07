@@ -7,8 +7,7 @@
      (Dialog.css), so this panel is sized by the same tokens as every Dialog:
      md for an entry, lg for an edit with its details, xl for a review with
      the receipt beside it. */
-  width: var(--dialog-w);
-  max-width: calc(100vw - 32px);
+  width: min(var(--dialog-w), var(--dialog-max-w));
   max-height: calc(var(--app-h) - 120px);
   display: flex;
   flex-direction: column;
@@ -358,7 +357,6 @@
 @media (max-width: 768px) {
   .txn-editor {
     width: 100%;
-    max-width: none;
     /* 100% of .overlay, which is already --app-h — so the footer (Delete /
        Cancel / Save) clears the keyboard with no measurement here at all. */
     height: 100%;

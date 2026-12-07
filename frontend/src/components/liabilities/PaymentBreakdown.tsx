@@ -54,7 +54,6 @@ export function PaymentBreakdown({
   return (
     <Surface
       as="section"
-      className="liability-page__section"
       header={
         <div className="liability-page__section-header">
           <h2>What you pay each month</h2>

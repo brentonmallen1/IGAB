@@ -101,7 +101,7 @@ export function TagsPanel({ budgetId }: TagsPanelProps) {
   }
 
   return (
-    <div className="tags-panel">
+    <div>
       {notices.map((n) => (
         <Banner
           key={n.key}

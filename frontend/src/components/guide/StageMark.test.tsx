@@ -41,6 +41,23 @@ describe('StageMark', () => {
     expect(mutate).toHaveBeenCalledWith({ stageId: 'foundation', state: null })
   })
 
+  it('spins only the pressed button while the save is in flight', () => {
+    // All three buttons used to share setStep.isPending, so pressing Skip
+    // spun Mark done too.
+    vi.mocked(useSetGuideStep).mockReturnValue({
+      mutate,
+      isPending: true,
+      isError: false,
+      variables: { stageId: 'foundation', state: 'skipped' },
+    } as unknown as ReturnType<typeof useSetGuideStep>)
+    render(<StageMark budgetId="b1" stageId="foundation" />)
+    const skip = screen.getByRole('button', { name: 'Skip' })
+    const done = screen.getByRole('button', { name: 'Mark done' })
+    expect(skip).toHaveAttribute('aria-busy', 'true')
+    expect(done).not.toHaveAttribute('aria-busy')
+    expect(done).toBeDisabled()
+  })
+
   it('a collapsed row shows an existing mark but offers nothing', () => {
     const { container, rerender } = render(
       <StageMark budgetId="b1" stageId="foundation" showControls={false} />

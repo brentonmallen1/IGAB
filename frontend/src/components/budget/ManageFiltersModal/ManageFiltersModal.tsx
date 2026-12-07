@@ -64,13 +64,7 @@ export function ManageFiltersModal({ budgetId, onClose }: Props) {
   }
 
   return (
-    <Dialog
-      title="Manage Filters"
-      onClose={onClose}
-      historyKey="manage-filters"
-      className="manage-filters-modal"
-      width="lg"
-    >
+    <Dialog title="Manage Filters" onClose={onClose} historyKey="manage-filters" width="lg">
       {/* The filters the person made are what this is for; the built-in
           ones are settings — which sit on the bar, and in what order. */}
       <DialogColumns

@@ -51,7 +51,7 @@ export function SyncLogsPanel() {
   }
 
   return (
-    <div className="sync-logs">
+    <div>
       <p className="sync-logs__blurb">
         The last {runs.length} sync{runs.length === 1 ? '' : 's'}, newest first. Kept for 30 days.
       </p>

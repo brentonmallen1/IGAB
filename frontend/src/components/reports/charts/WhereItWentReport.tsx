@@ -208,7 +208,6 @@ export function WhereItWentReport({ budgetId }: Props) {
         <SegmentedControl
           label="Show as"
           size="sm"
-          className="wiw__views"
           value={view}
           onValueChange={setWhereItWentView}
           options={VIEWS.map((v) => {

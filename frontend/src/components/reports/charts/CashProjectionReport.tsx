@@ -45,8 +45,7 @@ import {
 import { monthRange } from '../../../utils/reportMonths'
 import './CashProjectionReport.css'
 import { ReportHeader } from '../ReportHeader'
-import { Banner } from '../../ui'
-import { SegmentedControl } from '../../ui'
+import { Banner, SegmentedControl } from '../../ui'
 
 interface Props {
   budgetId: string

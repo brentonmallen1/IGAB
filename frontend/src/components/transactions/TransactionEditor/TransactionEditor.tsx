@@ -1243,11 +1243,7 @@ export function TransactionEditor({
     ) : null
 
   return (
-    <Modal
-      onClose={onClose}
-      className="txn-editor-overlay"
-      historyKey={isMobile ? 'txn-editor' : undefined}
-    >
+    <Modal onClose={onClose} historyKey={isMobile ? 'txn-editor' : undefined}>
       <form
         // The sizes are Dialog's (`dialog--*` sets --dialog-w from the
         // --dialog-w-* tokens): an entry is one group, an edit has the details

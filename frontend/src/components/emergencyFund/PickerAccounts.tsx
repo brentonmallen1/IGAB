@@ -31,7 +31,7 @@ export function PickerAccounts({
           {candidates.map((c) => {
             const id = `${base}-${c.id}`
             return (
-              <li key={c.id} className="ef-picker__account">
+              <li key={c.id}>
                 <label className="ef-picker__account-row" htmlFor={id}>
                   <Checkbox
                     id={id}

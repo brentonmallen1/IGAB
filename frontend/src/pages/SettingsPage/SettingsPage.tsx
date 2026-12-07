@@ -622,8 +622,8 @@ export function SettingsPage() {
                   ))}
                 </div>
 
-                <form className="settings-add-form" onSubmit={handleAddAccount}>
-                  <div className="settings-add-form__row">
+                <form onSubmit={handleAddAccount}>
+                  <div>
                     <Input
                       type="text"
                       aria-label="Account name"

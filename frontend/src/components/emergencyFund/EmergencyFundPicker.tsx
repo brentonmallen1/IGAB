@@ -132,7 +132,7 @@ export function EmergencyFundPicker({ budgetId, from, onClose }: Props) {
       ) : !loaded || !envelopes || !accounts || !external ? (
         <p className="dialog-form__hint">Loading…</p>
       ) : (
-        <form id={formId} className="dialog-form ef-picker" onSubmit={submit} noValidate>
+        <form id={formId} className="dialog-form" onSubmit={submit} noValidate>
           <p className="dialog-form__hint">
             Nothing is guessed: the fund is exactly what you choose here.{' '}
             <GuideTabLink tab="aside" anchor="emergency-fund">

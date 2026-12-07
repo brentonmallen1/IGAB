@@ -82,7 +82,7 @@ export function TargetCoverDialog({
         </div>
       }
     >
-      <div className="dialog__body dialog-form target-cover-dialog">
+      <div className="dialog__body dialog-form">
         <p className="dialog-form__hint">
           {rows.length === 1 ? 'This category has' : 'These categories have'} spent everything they
           were given. Target counts money that covered spending toward the target; Cover + target

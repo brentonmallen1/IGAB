@@ -8,6 +8,7 @@ import { useCurrentUser } from '../../../api/auth'
 import { buildChatList, tabTitle, type ChatListEntry } from './chatList'
 import { NEW_CHAT } from './standingNote'
 import { useDeleteChat } from './useDeleteChat'
+import { aiActivityTabPath } from '../../../pages/AIActivityPage/aiActivityTabs'
 import { Button, IconButton, SearchInput } from '../../ui'
 
 /**
@@ -168,7 +169,7 @@ export function ChatSwitcher({ budgetId }: { budgetId: string | null }) {
             )}
           </div>
 
-          <Link to="/ai-activity?tab=chats" className="chat-switcher__all" onClick={close}>
+          <Link to={aiActivityTabPath('chats')} className="chat-switcher__all" onClick={close}>
             All chats in AI Activity
           </Link>
         </div>

@@ -440,7 +440,10 @@ technically fits. A form squeezed into 520px became one tall column that
 scrolled on a screen with room to spare, and nothing showed that it scrolled.
 
 `<Dialog width>` is required. The sizes are `--dialog-w-*` in `base.css`, and
-panels that still build their own overlay use the same variables:
+panels that still build their own overlay use the same variables. A narrow
+window caps every one of them at `--dialog-max-w` (the window less a
+`--spacing-lg` gutter each side): a hand-built panel writes
+`width: min(var(--dialog-w-*), var(--dialog-max-w))`, never a gutter of its own.
 
 | Size | Width | For |
 |---|---|---|

@@ -249,17 +249,15 @@ function JobRow({
               differ. */}
           <JobAccount job={job} budgetId={budgetId} />
           <JobCategory job={job} budgetId={budgetId} />
-          <span className="ai-activity__kind">
-            {job.kind === 'receipt' ? 'Receipt scan' : 'Text entry'}
-          </span>
+          <span>{job.kind === 'receipt' ? 'Receipt scan' : 'Text entry'}</span>
           {job.model && <span className="ai-activity__model">{job.model}</span>}
-          <span className="ai-activity__time">{formatDateTime(job.created_at)}</span>
+          <span>{formatDateTime(job.created_at)}</span>
           {/* From the first attempt, not only retries: a job that failed once
               and is waiting out its backoff looked idle, which read as
               "it doesn't retry". */}
           {job.attempts >= 1 &&
             (job.status === 'queued' || job.status === 'processing' || job.status === 'error') && (
-              <span className="ai-activity__attempts">
+              <span>
                 attempt {job.attempts}/{job.max_attempts}
               </span>
             )}

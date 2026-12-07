@@ -16,7 +16,7 @@ import { sectionHref } from '../SettingsPage/settingsSections'
  */
 export function RestoreSection() {
   return (
-    <Surface as="section" className="selector-card selector-card--restore">
+    <Surface as="section">
       <div className="selector-card__body selector-card__body--row">
         <DatabaseBackup size={18} className="selector-card__icon" aria-hidden="true" />
         <div>

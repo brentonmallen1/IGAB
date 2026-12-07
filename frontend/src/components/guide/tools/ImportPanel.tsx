@@ -116,7 +116,7 @@ export function ImportPanel(props: {
       </div>
     ) : (
       <div className="dialog-actions planner__import-footer">
-        <Field inline label="Add under" className="planner__import-destination">
+        <Field inline label="Add under">
           <Select
             size="sm"
             value={destination}

@@ -67,7 +67,7 @@ export function MoneyExplorer({ state, onChange, families }: Props) {
   const labelOf = (key: string) => types.find((t) => t.key === key)?.label ?? key
 
   return (
-    <div className="calc money-explorer">
+    <div className="calc">
       <div className="money-explorer__controls">
         <SegmentedControl
           label="Kind of move"
@@ -218,10 +218,7 @@ function Answer({
   const figures = figureLines(data.figures)
   const held = heldLine(data, formatMoney)
   return (
-    <div
-      className={`tool__results money-explorer__answer ${stale ? 'tool__results--stale' : ''}`}
-      aria-live="polite"
-    >
+    <div className={`tool__results ${stale ? 'tool__results--stale' : ''}`} aria-live="polite">
       <h4 className="money-explorer__heading">Moving {amount}</h4>
       <ul className="money-explorer__legs">
         {data.legs.map((leg) => (

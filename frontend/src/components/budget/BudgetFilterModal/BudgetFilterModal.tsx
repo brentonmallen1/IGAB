@@ -143,7 +143,6 @@ export function BudgetFilterModal({ budgetId, filterId, onClose }: Props) {
       title={isEdit ? 'Edit Filter' : 'New Filter'}
       onClose={onClose}
       historyKey="budget-filter"
-      className="filter-modal"
       width="lg"
       footer={
         <div className="dialog-actions">

@@ -9,8 +9,7 @@
   border-radius: var(--border-radius);
   box-shadow: var(--shadow-lg);
   /* Dialog's `lg`: a table read across, four to six columns. */
-  width: var(--dialog-w-lg);
-  max-width: calc(100vw - 32px);
+  width: min(var(--dialog-w-lg), var(--dialog-max-w));
   max-height: calc(var(--app-h) - 120px);
   display: flex;
   flex-direction: column;
@@ -209,7 +208,6 @@
 @media (max-width: 768px) {
   .category-txns {
     width: 100%;
-    max-width: none;
     height: var(--app-h);
     max-height: none;
     border-radius: 0;

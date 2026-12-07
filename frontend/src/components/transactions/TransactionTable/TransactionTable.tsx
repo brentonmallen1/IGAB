@@ -725,7 +725,10 @@ export function TransactionTable({ accountId, budgetId, highlightId, onInteracti
         onEdit={() => setEditingScheduledTxn(s)}
         onEnter={() => enterScheduled.mutate(s.id)}
         onSkip={() => skipScheduled.mutate(s.id)}
-        busy={enterScheduled.isPending || skipScheduled.isPending}
+        busy={
+          (enterScheduled.isPending && enterScheduled.variables === s.id) ||
+          (skipScheduled.isPending && skipScheduled.variables === s.id)
+        }
       />
     )
   }
@@ -817,7 +820,7 @@ export function TransactionTable({ accountId, budgetId, highlightId, onInteracti
                 variant="ghost"
                 size="sm"
                 onClick={() => rejectMatch.mutate(match.id)}
-                busy={rejectMatch.isPending}
+                busy={rejectMatch.isPending && rejectMatch.variables === match.id}
               >
                 <X aria-hidden />
                 Dismiss
@@ -848,7 +851,7 @@ export function TransactionTable({ accountId, budgetId, highlightId, onInteracti
                 variant="ghost"
                 size="sm"
                 onClick={() => rejectMatch.mutate(match.id)}
-                busy={rejectMatch.isPending}
+                busy={rejectMatch.isPending && rejectMatch.variables === match.id}
               >
                 <X aria-hidden />
                 Dismiss
@@ -1207,7 +1210,7 @@ export function TransactionTable({ accountId, budgetId, highlightId, onInteracti
           ))}
           <button
             data-raw-control="sort"
-            className={`txn-col txn-col--amount txn-col--header-center txn-sort-header ${view.column === 'amount' ? 'txn-sort-header--active' : ''}`}
+            className={`txn-col txn-col--header-center txn-sort-header ${view.column === 'amount' ? 'txn-sort-header--active' : ''}`}
             onClick={() => handleSort('amount')}
           >
             Outflow
@@ -1270,7 +1273,6 @@ export function TransactionTable({ accountId, budgetId, highlightId, onInteracti
 
           <div
             ref={attachBody}
-            className="transaction-table__body"
             style={{ height: virtualizer.getTotalSize(), position: 'relative' }}
           >
             {virtualItems.map((vi) => {

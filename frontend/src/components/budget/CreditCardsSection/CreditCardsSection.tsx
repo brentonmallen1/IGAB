@@ -378,15 +378,9 @@ function ReserveHistory({
       >
         <div className="credit-cards__history-row credit-cards__history-head" role="row">
           <span role="columnheader">Month</span>
-          <span role="columnheader" className="credit-cards__col--num">
-            Change
-          </span>
-          <span role="columnheader" className="credit-cards__col--num">
-            Set aside
-          </span>
-          <span role="columnheader" className="credit-cards__col--num">
-            Balance
-          </span>
+          <span role="columnheader">Change</span>
+          <span role="columnheader">Set aside</span>
+          <span role="columnheader">Balance</span>
         </div>
         {months.map((m, i) => {
           const year = m.month.slice(0, 4)
@@ -432,13 +426,13 @@ function ReserveHistory({
                     {formatMonth(m.month)}
                   </button>
                 </span>
-                <span role="cell" className="credit-cards__col--num tabular">
+                <span role="cell" className="tabular">
                   {m.reserve_delta === 0 ? '—' : formatMoney(m.reserve_delta)}
                 </span>
-                <span role="cell" className="credit-cards__col--num tabular">
+                <span role="cell" className="tabular">
                   {formatMoney(m.set_aside)}
                 </span>
-                <span role="cell" className="credit-cards__col--num tabular">
+                <span role="cell" className="tabular">
                   {formatMoney(m.balance)}
                 </span>
               </div>

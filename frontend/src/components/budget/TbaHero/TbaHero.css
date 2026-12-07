@@ -74,7 +74,7 @@
 
 .tba-history-modal {
   /* Dialog's `md`: a short list of moves. */
-  width: min(var(--dialog-w-md), calc(100vw - 2 * var(--spacing-lg)));
+  width: min(var(--dialog-w-md), var(--dialog-max-w));
   max-height: min(var(--panel-max-h), 640px);
   display: flex;
   flex-direction: column;
@@ -118,15 +118,6 @@
 
 .tba-drawer__section + .tba-drawer__section {
   border-top: 1px solid var(--border-subtle);
-}
-
-.tba-drawer__section-title {
-  font-size: var(--font-size-xs);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  color: var(--text-muted);
-  margin-bottom: var(--spacing-sm);
 }
 
 .tba-drawer__future {

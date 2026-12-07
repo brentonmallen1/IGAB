@@ -28,7 +28,7 @@ export function MemoryNote({ budgetId, memory }: { budgetId: string; memory: Cha
       <span className="chat-memory__text">
         <span className="chat-memory__label">{from ? `Remembered for ${from}` : 'Remembered'}</span>{' '}
         {memoryLine(memory, formatMoney)}
-        {memory.note && <span className="chat-memory__why"> — “{memory.note}”</span>}
+        {memory.note && <span> — “{memory.note}”</span>}
       </span>
       <Button
         variant="link"
