@@ -46,7 +46,10 @@ vi.mock('../../api/liabilities', () => ({
   useUpdateLiability: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useDeleteLiability: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }))
-vi.mock('../../hooks/useFocusTrap', () => ({ useFocusTrap: () => ({ current: null }) }))
+vi.mock('../../hooks/useFocusTrap', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../hooks/useFocusTrap')>()),
+  useFocusTrap: () => ({ current: null }),
+}))
 vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() } }))
 
 function companion(overrides: Partial<Liability> = {}): Liability {

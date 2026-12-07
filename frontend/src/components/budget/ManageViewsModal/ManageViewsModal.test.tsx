@@ -24,7 +24,10 @@ vi.mock('../../../api/budgetViews', () => ({
   useDeleteBudgetView: () => ({ mutateAsync: deleteMutate, isPending: false }),
 }))
 vi.mock('../../../stores/confirmStore', () => ({ confirmAsync }))
-vi.mock('../../../hooks/useFocusTrap', () => ({ useFocusTrap: () => ({ current: null }) }))
+vi.mock('../../../hooks/useFocusTrap', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../hooks/useFocusTrap')>()),
+  useFocusTrap: () => ({ current: null }),
+}))
 
 import { useUIStore } from '../../../stores/uiStore'
 import { ManageViewsModal } from './ManageViewsModal'

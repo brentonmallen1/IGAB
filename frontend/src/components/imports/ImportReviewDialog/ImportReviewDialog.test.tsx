@@ -176,7 +176,10 @@ vi.mock('../../../api/scheduledTransactions', () => ({
   useScheduledTransactions: () => ({ data: schedules }),
   useUpdateScheduledTransaction: () => ({ mutateAsync: updateSchedule, isPending: false }),
 }))
-vi.mock('../../../hooks/useFocusTrap', () => ({ useFocusTrap: () => ({ current: null }) }))
+vi.mock('../../../hooks/useFocusTrap', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../hooks/useFocusTrap')>()),
+  useFocusTrap: () => ({ current: null }),
+}))
 vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() } }))
 
 function summary(over: Partial<YnabImportResult> = {}): YnabImportResult {
