@@ -512,11 +512,18 @@ class TestWordsError:
             ({"name": "Stove", "vendor": "v" * 121}, "Keep the vendor under 120"),
             ({"name": "Stove", "wait_reason": "r" * 501}, "Keep the reason under 500"),
             ({"name": "Stove", "url": "https://a.example/" + "p" * 2000}, "Keep the link under"),
-            ({"name": "Stove", "notes": "n" * 2001}, "Keep the description under 2000"),
+            ({"name": "Stove", "notes": "n" * 5001}, "Keep the description under 5000"),
         ],
     )
     def test_too_long_is_refused(self, words, said):
         assert said in (words_error(**words) or "")
+
+    def test_notes_joined_from_a_project_still_save(self):
+        # The rebuild appended a project's notes (2000 at most) to its items'
+        # own (2000 at most); with a 2000 cap every save of such an item was
+        # refused, since the form always sends the notes.
+        merged = "n" * 2000 + "\n\n" + "p" * 2000
+        assert words_error(name="Stove", notes=merged) is None
 
     def test_exactly_at_the_limit_is_fine(self):
         assert words_error(name="x" * 200, vendor="v" * 120, notes="n" * 2000) is None

@@ -37,8 +37,18 @@ Also taken out: the `wishlist` key on its category group (the group stays, as
 an ordinary group), the derived `wishlist` category tag and its memberships,
 and the `review_after_days` setting. Change-log snapshots of items are
 rewritten to the new field names and statuses, so ⌘Z still reads them;
-change-log records of projects and of the queue order, which no longer have
-an inverse, are deleted (the downgrade does not bring them back).
+change-log records of projects, of the queue order and of the derived tag,
+which no longer have an inverse, are deleted (the downgrade does not bring
+them back). The group's and the settings' records lose the key and the
+setting too, so undoing them cannot put either back, and tag-set records
+lose the derived tag's id. An item's records take the notes, envelope and
+cleared pin the item itself took, so the latest one still matches it; a
+record left the same on both sides (an affirm, a queue move) goes.
+
+Snapshots that are not objects (SQL NULL, and the JSON `null` of a create's
+`before`) are left alone. v2026.12.3 shipped without that guard and failed to
+start on a real install: "cannot delete from scalar". The upgrade runs in one
+transaction, so that failure left the database as it was.
 
 Revision ID: a9e3c5d17f42
 Revises: e4b7c1a9d256
@@ -58,6 +68,14 @@ depends_on: str | Sequence[str] | None = None
 #: What the partial index coalesces a household item's owner to.
 NIL_UUID = "00000000-0000-0000-0000-000000000000"
 
+
+def _trim(sql: str) -> str:
+    """Whitespace off both ends, as `str.strip()` takes it in
+    `guide.wishlist_legacy` (the same mapping for snapshot files). `btrim`
+    takes only spaces, so "Garden\\t" made two tags here and one there."""
+    return rf"regexp_replace({sql}, '^\s+|\s+$', '', 'g')"
+
+
 #: Old status → new, and back.
 STATUS_UP = {"open": "wanted", "done": "bought", "dropped": "let_go"}
 STATUS_DOWN = {new: old for old, new in STATUS_UP.items()}
@@ -71,7 +89,9 @@ def _status_case(column: str, mapping: dict[str, str]) -> str:
 def _snapshot_sql(renames: dict[str, str], dropped: Sequence[str], mapping: dict[str, str]) -> str:
     """A jsonb expression over `s` rewriting one change-log snapshot: keys
     renamed (kept only where the old one was present), keys dropped, the
-    status mapped. NULL stays NULL."""
+    status mapped. Anything that is not an object is left as it is: SQL
+    NULL, and the JSON `null` a create's `before` holds (the column stores
+    None as JSON null), which `-` refuses with "cannot delete from scalar"."""
     gone = " - ".join(f"'{k}'" for k in [*renames, *dropped, "status"])
     renamed = " || ".join(
         f"CASE WHEN s ? '{old}' THEN jsonb_build_object('{new}', s -> '{old}')"
@@ -83,7 +103,10 @@ def _snapshot_sql(renames: dict[str, str], dropped: Sequence[str], mapping: dict
         + _status_case("(s ->> 'status')", mapping)
         + ") ELSE '{}'::jsonb END"
     )
-    return f"CASE WHEN s IS NULL THEN NULL ELSE (s - {gone}) || {renamed} || {status} END"
+    return (
+        "CASE WHEN jsonb_typeof(s) IS DISTINCT FROM 'object' THEN s"
+        f" ELSE (s - {gone}) || {renamed} || {status} END"
+    )
 
 
 def _rewrite_change_log(renames: dict[str, str], dropped: Sequence[str], mapping: dict[str, str]):
@@ -93,6 +116,182 @@ def _rewrite_change_log(renames: dict[str, str], dropped: Sequence[str], mapping
             f"UPDATE change_log SET {side} = (SELECT {expr} FROM (SELECT {side} AS s) AS t)"
             " WHERE entity_type = 'wishlist_item'"
         )
+
+
+def _carry_projects_into_items() -> None:
+    """A live project's notes and envelope onto its items, and onto their
+    undo records."""
+    # A project's notes travel to each of its items, after the item's own.
+    extra = _trim("p.notes")
+    op.execute(
+        f"""
+        UPDATE wishlist_items i
+           SET notes = CASE
+                 WHEN i.notes IS NULL OR {_trim("i.notes")} = '' THEN {extra}
+                 ELSE i.notes || E'\\n\\n' || {extra}
+               END
+          FROM wishlist_projects p
+         WHERE p.id = i.project_id AND NOT p.is_deleted
+           AND p.notes IS NOT NULL AND {extra} <> ''
+        """
+    )
+    # An item with no envelope of its own takes its project's.
+    op.execute(
+        """
+        UPDATE wishlist_items i
+           SET category_id = p.category_id
+          FROM wishlist_projects p
+         WHERE p.id = i.project_id AND NOT p.is_deleted
+           AND i.category_id IS NULL AND p.category_id IS NOT NULL
+        """
+    )
+    # The item's undo records take the same two changes from the project
+    # they name, or the latest one reads "edited since" and ⌘Z stops on it,
+    # and undoing an old delete would write the pre-migration notes and
+    # envelope back over these.
+    for side in ("before", "after"):
+        own = f"(c.{side} ->> 'notes')"
+        op.execute(
+            f"""
+            UPDATE change_log c
+               SET {side} = c.{side}
+                 || CASE WHEN c.{side} ? 'notes' AND p.notes IS NOT NULL AND {extra} <> ''
+                    THEN jsonb_build_object('notes', CASE
+                           WHEN {own} IS NULL OR {_trim(own)} = '' THEN {extra}
+                           ELSE {own} || E'\\n\\n' || {extra}
+                         END)
+                    ELSE '{{}}'::jsonb END
+                 || CASE WHEN c.{side} ? 'category_id' AND c.{side} ->> 'category_id' IS NULL
+                          AND p.category_id IS NOT NULL
+                    THEN jsonb_build_object('category_id', p.category_id::text)
+                    ELSE '{{}}'::jsonb END
+              FROM wishlist_projects p
+             WHERE c.entity_type = 'wishlist_item' AND jsonb_typeof(c.{side}) = 'object'
+               AND c.{side} ->> 'project_id' = p.id::text AND NOT p.is_deleted
+            """
+        )
+
+
+def _one_priority_per_owner() -> None:
+    """Each owner keeps its first pin among items still wanted, by the old
+    queue order; then the index that holds it to one."""
+    # Each owner's first pin by the old queue order stays; the rest clear.
+    op.execute(
+        f"""
+        CREATE TEMP TABLE wishlist_unpinned ON COMMIT DROP AS
+        SELECT id FROM (
+          SELECT id, row_number() OVER (
+                   PARTITION BY budget_id, coalesce(owner_user_id, '{NIL_UUID}'::uuid)
+                   ORDER BY priority, created_at, id
+                 ) AS n
+            FROM wishlist_items
+           WHERE is_priority AND status = 'wanted' AND NOT is_deleted
+        ) ranked
+        WHERE n > 1
+        """
+    )
+    op.execute(
+        "UPDATE wishlist_items SET is_priority = false"
+        " WHERE id IN (SELECT id FROM wishlist_unpinned)"
+    )
+    # Its undo records lose the pin too, for the reason the notes' records
+    # follow them; undo would also refuse a second priority on restore.
+    for side in ("before", "after"):
+        op.execute(
+            f"UPDATE change_log SET {side} = jsonb_set({side}, '{{is_priority}}', 'false')"
+            f" WHERE entity_type = 'wishlist_item' AND jsonb_typeof({side}) = 'object'"
+            f" AND {side} ->> 'is_priority' = 'true'"
+            " AND entity_id IN (SELECT id FROM wishlist_unpinned)"
+        )
+    op.execute("DROP TABLE wishlist_unpinned")
+    op.execute(
+        "CREATE UNIQUE INDEX uq_wishlist_priority_per_owner ON wishlist_items"
+        f" (budget_id, coalesce(owner_user_id, '{NIL_UUID}'::uuid))"
+        " WHERE is_priority AND status = 'wanted' AND NOT is_deleted"
+    )
+
+
+def _retire_from_the_budget() -> None:
+    """The group key, the derived tag and the retired setting, with the
+    undo records that would put them back or stop on them."""
+    # The group stays, an ordinary group now; only its key goes. Its undo
+    # records lose the key too: undoing a rename or a reorder writes the
+    # whole snapshot back, and a keyed group can be neither deleted nor
+    # renamed (category_service.delete_group).
+    op.execute("UPDATE category_groups SET system_key = NULL WHERE system_key = 'wishlist'")
+    for side in ("before", "after"):
+        op.execute(
+            f"UPDATE change_log SET {side} = jsonb_set({side}, '{{system_key}}', 'null')"
+            f" WHERE entity_type = 'category_group' AND jsonb_typeof({side}) = 'object'"
+            f" AND {side} ->> 'system_key' = 'wishlist'"
+        )
+    # The derived tag: its memberships cascade (category, payee, filter).
+    # Records of the tag itself (its colour could be changed) would leave ⌘Z
+    # stuck on "The affected item no longer exists", so they go with it;
+    # membership records name tags by id and skip the ones that are gone.
+    op.execute(
+        "DELETE FROM change_log WHERE entity_type = 'tag'"
+        " AND entity_id IN (SELECT id FROM tags WHERE system_key = 'wishlist')"
+    )
+    # Tag-set records (a category's, a payee's, a filter's) name it by id in
+    # `_tag_ids`, and undo compares that list with the set as it stands
+    # before restoring anything: with the id left in, "The tags have changed
+    # since this change". The category inspector sent the whole set, the
+    # derived tag included, so these exist wherever a tagged envelope was.
+    gone = "(SELECT id::text FROM tags WHERE system_key = 'wishlist')"
+    for side in ("before", "after"):
+        ids = (
+            f"(CASE WHEN jsonb_typeof({side} -> '_tag_ids') = 'array'"
+            f" THEN {side} -> '_tag_ids' ELSE '[]'::jsonb END)"
+        )
+        op.execute(
+            f"""
+            UPDATE change_log
+               SET {side} = jsonb_set({side}, '{{_tag_ids}}', coalesce(
+                     (SELECT jsonb_agg(e ORDER BY o)
+                        FROM jsonb_array_elements({ids}) WITH ORDINALITY AS a(e, o)
+                       WHERE (e #>> '{{}}') NOT IN {gone}),
+                     '[]'::jsonb))
+             WHERE jsonb_typeof({side}) = 'object'
+               AND EXISTS (SELECT 1 FROM jsonb_array_elements_text({ids}) AS t(id)
+                            WHERE t.id IN {gone})
+            """
+        )
+    op.execute("DELETE FROM tags WHERE system_key = 'wishlist'")
+    op.execute(
+        "UPDATE guide_state SET value = value - 'review_after_days'"
+        " WHERE key = 'wishlist' AND jsonb_typeof(value) = 'object'"
+    )
+    # And from its undo records, or the latest one reads "The setting has
+    # changed since this change": undo compares the stored value whole.
+    for side in ("before", "after"):
+        op.execute(
+            f"UPDATE change_log SET {side} = jsonb_set({side}, '{{_value}}',"
+            f" ({side} -> '_value') - 'review_after_days')"
+            f" WHERE entity_type = 'guide_state' AND jsonb_typeof({side}) = 'object'"
+            f" AND {side} ->> '_key' = 'wishlist'"
+            f" AND jsonb_typeof({side} -> '_value') = 'object'"
+        )
+
+
+def _settle_change_log() -> None:
+    """Item records in the new names; records with no inverse any more go."""
+    _rewrite_change_log(
+        {"cost": "price", "done_at": "bought_on", "dropped_at": "let_go_on"},
+        ("project_id", "owns_envelope", "priority", "last_affirmed_at", "affirmed_on"),
+        STATUS_UP,
+    )
+    # Projects and the queue order have no inverse any more: a live record
+    # of either at the top of the log would stop ⌘Z there for good
+    # ("Unknown entity type"). Their history goes with them.
+    op.execute("DELETE FROM change_log WHERE entity_type IN ('wishlist_project', 'wishlist')")
+    # A record that only moved what is gone (an affirm, a queue move, a
+    # project change) now says the same on both sides: ⌘Z on it would report
+    # an undo and change nothing.
+    op.execute(
+        "DELETE FROM change_log WHERE entity_type = 'wishlist_item' AND action = 'update'"
+        " AND before IS NOT DISTINCT FROM after"
+    )
 
 
 def upgrade() -> None:
@@ -194,13 +393,13 @@ def upgrade() -> None:
         INSERT INTO wishlist_tags (id, budget_id, name)
         SELECT gen_random_uuid(), budget_id, name
           FROM (
-            SELECT DISTINCT ON (budget_id, lower(left(btrim(name), 60)))
-                   budget_id, left(btrim(name), 60) AS name
+            SELECT DISTINCT ON (budget_id, lower(left({name}, 60)))
+                   budget_id, left({name}, 60) AS name
               FROM wishlist_projects
-             WHERE NOT is_deleted AND btrim(name) <> ''
-             ORDER BY budget_id, lower(left(btrim(name), 60)), sort_order, created_at, id
+             WHERE NOT is_deleted AND {name} <> ''
+             ORDER BY budget_id, lower(left({name}, 60)), sort_order, created_at, id
           ) first
-        """
+        """.format(name=_trim("name"))
     )
     op.execute(
         """
@@ -210,56 +409,12 @@ def upgrade() -> None:
           JOIN wishlist_projects p ON p.id = i.project_id AND NOT p.is_deleted
           JOIN wishlist_tags t
             ON t.budget_id = p.budget_id
-           AND lower(t.name) = lower(left(btrim(p.name), 60))
-        """
+           AND lower(t.name) = lower(left({name}, 60))
+        """.format(name=_trim("p.name"))
     )
-    # A project's notes travel to each of its items, after the item's own.
-    op.execute(
-        """
-        UPDATE wishlist_items i
-           SET notes = CASE
-                 WHEN i.notes IS NULL OR btrim(i.notes) = '' THEN p.notes
-                 ELSE i.notes || E'\\n\\n' || p.notes
-               END
-          FROM wishlist_projects p
-         WHERE p.id = i.project_id AND NOT p.is_deleted
-           AND p.notes IS NOT NULL AND btrim(p.notes) <> ''
-        """
-    )
-    # An item with no envelope of its own takes its project's.
-    op.execute(
-        """
-        UPDATE wishlist_items i
-           SET category_id = p.category_id
-          FROM wishlist_projects p
-         WHERE p.id = i.project_id AND NOT p.is_deleted
-           AND i.category_id IS NULL AND p.category_id IS NOT NULL
-        """
-    )
+    _carry_projects_into_items()
 
-    # ── one priority per owner ──
-    # Each owner's first pin by the old queue order stays; the rest clear.
-    op.execute(
-        f"""
-        UPDATE wishlist_items SET is_priority = false
-         WHERE id IN (
-           SELECT id FROM (
-             SELECT id, row_number() OVER (
-                      PARTITION BY budget_id, coalesce(owner_user_id, '{NIL_UUID}'::uuid)
-                      ORDER BY priority, created_at, id
-                    ) AS n
-               FROM wishlist_items
-              WHERE is_priority AND status = 'wanted' AND NOT is_deleted
-           ) ranked
-           WHERE n > 1
-         )
-        """
-    )
-    op.execute(
-        "CREATE UNIQUE INDEX uq_wishlist_priority_per_owner ON wishlist_items"
-        f" (budget_id, coalesce(owner_user_id, '{NIL_UUID}'::uuid))"
-        " WHERE is_priority AND status = 'wanted' AND NOT is_deleted"
-    )
+    _one_priority_per_owner()
 
     op.drop_index("ix_wishlist_items_project_id", table_name="wishlist_items")
     for column in ("project_id", "owns_envelope", "priority", "last_affirmed_at", "affirmed_on"):
@@ -268,22 +423,8 @@ def upgrade() -> None:
     op.drop_index("ix_wishlist_projects_budget_id", table_name="wishlist_projects")
     op.drop_table("wishlist_projects")
 
-    # ── what the old wishlist kept in the budget ──
-    # The group stays, an ordinary group now; only its key goes.
-    op.execute("UPDATE category_groups SET system_key = NULL WHERE system_key = 'wishlist'")
-    # The derived tag: its memberships cascade (category, payee, filter).
-    op.execute("DELETE FROM tags WHERE system_key = 'wishlist'")
-    op.execute("UPDATE guide_state SET value = value - 'review_after_days' WHERE key = 'wishlist'")
-
-    _rewrite_change_log(
-        {"cost": "price", "done_at": "bought_on", "dropped_at": "let_go_on"},
-        ("project_id", "owns_envelope", "priority", "last_affirmed_at", "affirmed_on"),
-        STATUS_UP,
-    )
-    # Projects and the queue order have no inverse any more: a live record
-    # of either at the top of the log would stop ⌘Z there for good
-    # ("Unknown entity type"). Their history goes with them.
-    op.execute("DELETE FROM change_log WHERE entity_type IN ('wishlist_project', 'wishlist')")
+    _retire_from_the_budget()
+    _settle_change_log()
 
 
 def downgrade() -> None:

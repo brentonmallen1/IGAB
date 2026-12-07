@@ -12,7 +12,7 @@ here; it is the budget page's figure, handed in.
 """
 
 from collections import Counter
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 from decimal import Decimal
@@ -49,7 +49,10 @@ LET_GO_REASON_MAX = 500
 #: How long an item's link and its notes may be: the form's limit and the
 #: assistant's, from one number each.
 WISH_URL_MAX = 2000
-WISH_NOTES_MAX = 2000
+#: Room for an item's own notes and its old project's, which the rebuild
+#: (migration a9e3c5d17f42) joined: 2000 each before, so up to 4002. Under
+#: that, every save of a merged item was refused, notes untouched or not.
+WISH_NOTES_MAX = 5000
 
 Status = Literal["wanted", "bought", "let_go"]
 STATUSES: tuple[Status, ...] = ("wanted", "bought", "let_go")
@@ -294,6 +297,35 @@ def priority_share(
 
 
 # ── the price watch's schedule ───────────────────────────────────────────────
+
+
+def keep_one_pin_per_owner(
+    rows: Sequence[dict[str, Any]], owner_of: Callable[[dict[str, Any]], Any]
+) -> None:
+    """Clear, in place, every pin past each owner's first among items still
+    wanted, by the old queue order (`priority`, where a row still has it,
+    then when made) — `uq_wishlist_priority_per_owner` as rows about to be
+    inserted must meet it.
+
+    `owner_of` says whose a row will be once inserted. A snapshot's owners
+    are mapped to the target budget's members first, and someone who is not
+    one becomes the household: two people's pins can meet there, so the
+    check must use the owner the row will have, not the one in the file.
+    """
+    queue = sorted(
+        (
+            r
+            for r in rows
+            if r.get("is_priority") and r.get("status") == "wanted" and not r.get("is_deleted")
+        ),
+        key=lambda r: (r.get("priority") or 0, str(r.get("created_at")), str(r["id"])),
+    )
+    pinned: set[str] = set()
+    for row in queue:
+        owner = str(owner_of(row))
+        if owner in pinned:
+            row["is_priority"] = False
+        pinned.add(owner)
 
 
 def next_check_on(cadence: str, checked_on: date) -> date | None:

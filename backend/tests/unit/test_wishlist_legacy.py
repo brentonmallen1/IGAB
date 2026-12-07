@@ -33,8 +33,9 @@ def _item(iid, name, priority, **extra):
 
 
 PROJECTS = [
-    _project("p1", "Camping", 0, notes="Lake trip in August", category_id=CAMP_ENV),
-    _project("p2", "camping", 1),
+    # Trimmed as the migration trims: tabs and newlines too, not only spaces.
+    _project("p1", "Camping", 0, notes="Lake trip in August\n", category_id=CAMP_ENV),
+    _project("p2", "camping\t", 1),
     _project("p3", "Kitchen", 2, is_deleted=True, notes="never seen"),
 ]
 ITEMS = [
