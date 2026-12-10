@@ -6,9 +6,13 @@ tests/fixtures/realtyapi/ (invented house, invented figures). On those, a
 first check reads five estimators:
 
     Zestimate 512,300 · Redfin 503,900.01 · Quantarium 499,000
-    Cotality 400,000 · Collateral 506,000          → average 484,240.00
+    Cotality 400,000 · Collateral 506,000
 
-(2,421,200.01 / 5 = 484,240.002, to the cent.)
+    → median 503,900.01 (the default, and what is recorded)
+    → mean   484,240.00 (2,421,200.01 / 5 = 484,240.002, to the cent)
+
+Cotality's low figure is the median's reason: it pulls the mean 20k under
+the other four.
 """
 
 import json
@@ -40,7 +44,8 @@ from .test_price_watch import _factory
 
 FIXTURES = Path(__file__).resolve().parent.parent / "fixtures" / "realtyapi"
 TODAY = date(2026, 12, 9)
-AVERAGE = Decimal("484240.00")
+MEDIAN = Decimal("503900.01")
+MEAN = Decimal("484240.00")
 ADDRESS = "41 Harborstone Lane, Springfield"
 
 
@@ -149,6 +154,7 @@ class TestSettings:
         assert body["key_source"] == "none"
         assert body["cadence"] == "monthly"
         assert body["providers"] == ["zillow", "redfin", "realtor"]
+        assert body["blend"] == "median"
         assert (body["check_cost"], body["houses"], body["monthly_cost"]) == (3, 0, 0)
         assert body["estimator_labels"]["cotality"] == "Cotality"
         assert [p["key"] for p in body["catalog"]] == ["zillow", "redfin", "realtor"]
@@ -197,19 +203,34 @@ class TestSettings:
         assert r.status_code == 409
         assert "SIMPLEFIN_ENCRYPTION_KEY" in r.json()["detail"]
 
-    async def test_cadence_and_sites_are_undoable(self, api_client, db_session, sites):
+    async def test_cadence_sites_and_blend_are_undoable(self, api_client, db_session, sites):
         budget = await create_budget(db_session, api_client.test_user)
         url = f"/api/v1/{budget.id}/property-valuations/settings"
-        r = await api_client.put(url, json={"cadence": "weekly", "providers": ["zillow"]})
-        assert (r.json()["cadence"], r.json()["providers"], r.json()["check_cost"]) == (
+        r = await api_client.put(
+            url, json={"cadence": "weekly", "providers": ["zillow"], "blend": "mean"}
+        )
+        got = r.json()
+        assert (got["cadence"], got["providers"], got["blend"], got["check_cost"]) == (
             "weekly",
             ["zillow"],
+            "mean",
             1,
         )
         undone = await _undo(api_client, budget)
         assert undone["entity_type"] == "property_settings"
         body = (await api_client.get(url)).json()
-        assert (body["cadence"], body["providers"]) == ("monthly", ["zillow", "redfin", "realtor"])
+        assert (body["cadence"], body["providers"], body["blend"]) == (
+            "monthly",
+            ["zillow", "redfin", "realtor"],
+            "median",
+        )
+
+    async def test_an_unknown_blend_is_refused(self, api_client, db_session, sites):
+        budget = await create_budget(db_session, api_client.test_user)
+        r = await api_client.put(
+            f"/api/v1/{budget.id}/property-valuations/settings", json={"blend": "mode"}
+        )
+        assert r.status_code == 422
 
     async def test_the_monthly_cost_counts_tracked_houses(self, api_client, db_session, sites):
         budget, _ = await _setup(api_client, db_session)
@@ -237,7 +258,8 @@ class TestAddress:
         body = (await api_client.get(f"/api/v1/{budget.id}/assets/{asset.id}/property")).json()
         assert body["profile"]["address"] == ADDRESS
         assert body["profile"]["enabled"] is True
-        assert body["series"] == [] and body["average"] == [] and body["details"] is None
+        assert body["series"] == [] and body["details"] is None
+        assert body["blends"] == {"median": [], "mean": []}
 
     async def test_the_first_address_undoes_away(self, api_client, db_session, sites):
         budget, asset = await _setup(api_client, db_session)
@@ -311,22 +333,39 @@ class TestCheckNow:
             "2026-12-01",
             "2026-12-09",
         ]
-        assert Decimal(str(body["recorded_value"])) == AVERAGE
-        assert Decimal(str(body["average"][-1]["value"])) == AVERAGE
+        assert Decimal(str(body["recorded_value"])) == MEDIAN
+        assert body["blend"] == "median"
+        assert Decimal(str(body["blends"]["median"][-1]["value"])) == MEDIAN
+        assert Decimal(str(body["blends"]["mean"][-1]["value"])) == MEAN
         assert body["details"]["facts"]["year_built"] == 1987
         assert body["profile"]["backfilled_at"] is not None
         assert body["profile"]["next_check_on"] == "2027-01-09"  # monthly
 
-    async def test_the_average_reaches_the_register_and_the_backfill_does_not(
+    async def test_the_estimate_reaches_the_register_and_the_backfill_does_not(
         self, api_client, db_session, sites
     ):
         """Ten years on the chart; one point in the register — net worth
         before tracking began stays unknown."""
         budget, asset = await _setup(api_client, db_session)
         await _check(api_client, budget, asset)
-        assert await _register(db_session, asset) == [(TODAY, AVERAGE, "estimate")]
+        assert await _register(db_session, asset) == [(TODAY, MEDIAN, "estimate")]
         await db_session.refresh(asset)
-        assert (asset.manual_value, asset.value_as_of) == (AVERAGE, TODAY)
+        assert (asset.manual_value, asset.value_as_of) == (MEDIAN, TODAY)
+
+    async def test_a_budget_that_chose_the_mean_records_the_mean(
+        self, api_client, db_session, sites
+    ):
+        """Both lines are served either way; the choice decides only which
+        one reaches the register."""
+        budget, asset = await _setup(api_client, db_session)
+        await api_client.put(
+            f"/api/v1/{budget.id}/property-valuations/settings", json={"blend": "mean"}
+        )
+        body = (await _check(api_client, budget, asset)).json()
+        assert body["blend"] == "mean"
+        assert Decimal(str(body["recorded_value"])) == MEAN
+        assert Decimal(str(body["blends"]["median"][-1]["value"])) == MEDIAN
+        assert await _register(db_session, asset) == [(TODAY, MEAN, "estimate")]
 
     async def test_the_balance_is_kept(self, api_client, db_session, sites):
         budget, asset = await _setup(api_client, db_session)
@@ -387,7 +426,7 @@ class TestCheckNow:
         self, api_client, db_session, sites
     ):
         """Zillow has to be unlocked on a RealtyAPI account; until it is, the
-        other sites still land and the house still gets an average."""
+        other sites still land and the house still gets an estimate."""
         sites.fail["zillow"] = 403
         budget, asset = await _setup(api_client, db_session)
         body = (await _check(api_client, budget, asset)).json()
@@ -398,8 +437,10 @@ class TestCheckNow:
         assert body["profile"]["last_error"] is None
         # Zillow's history is still owed: the next check tries it again.
         assert body["profile"]["backfilled_at"] is None
-        # (503,900.01 + 499,000 + 400,000 + 506,000) / 4
-        assert Decimal(str(body["recorded_value"])) == Decimal("477225.00")
+        # Four left: the median is the middle pair, (499,000 + 503,900.01) / 2
+        # = 501,450.005, half-even to .00.
+        assert Decimal(str(body["recorded_value"])) == Decimal("501450.00")
+        assert Decimal(str(body["blends"]["mean"][-1]["value"])) == Decimal("477225.00")
 
     async def test_nothing_landing_is_the_houses_error_and_records_nothing(
         self, api_client, db_session, sites
@@ -481,13 +522,13 @@ async def _run(db_session, today=TODAY):
 
 
 class TestScheduledRun:
-    async def test_a_due_house_is_read_and_its_average_recorded_unlogged(self, db_session, sites):
+    async def test_a_due_house_is_read_and_its_estimate_recorded_unlogged(self, db_session, sites):
         """Nobody pressed anything: a ⌘Z the next morning must take back what
         the person last did, not the night's estimate."""
         budget, asset, profile = await _tracked(db_session)
         run = await _run(db_session)
         assert run.checked == [profile.id]
-        assert await _register(db_session, asset) == [(TODAY, AVERAGE, "estimate")]
+        assert await _register(db_session, asset) == [(TODAY, MEDIAN, "estimate")]
         logged = await db_session.scalar(
             select(func.count()).select_from(ChangeLog).where(ChangeLog.budget_id == budget.id)
         )

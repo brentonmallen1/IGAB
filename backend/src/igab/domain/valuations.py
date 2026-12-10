@@ -1,16 +1,22 @@
-"""A house's estimated value: several estimators, one average.
+"""A house's estimated value: several estimators, one blended figure.
 
 RealtyAPI reaches five independent valuation models for a US house — Zillow's
 Zestimate, Redfin's estimate, and the three Realtor.com shows (Quantarium,
 Cotality, Collateral Analytics). Each keeps its own dated series
-(`AssetValuation`); the household sees every line and an average, and the
-average is what reaches the value register and so net worth.
+(`AssetValuation`); the household sees every line plus the median and the
+mean, and the one the budget chose (`BlendMethod`) is what reaches the value
+register and so net worth.
 
-The average weighs each ESTIMATOR equally, not each site: Realtor.com's three
-are three separate models that one page happens to show, not one opinion
+The median is the default because one model running well off the others
+is normal, not rare: on the house the feature was built against, Cotality
+read about a fifth below the other four, which dragged the mean below the
+price the house sold for while the median sat with the pack.
+
+Both weigh each ESTIMATOR equally, not each site: Realtor.com's three are
+three separate models that one page happens to show, not one opinion
 counted three times. A series whose newest figure is older than
 `STALE_AFTER_DAYS` on the day asked about drops out rather than pulling the
-average toward last season's number — Zillow's backfill is monthly, Realtor's
+figure toward last season's number — Zillow's backfill is monthly, Realtor's
 roughly monthly, so a live series always has a point inside the window.
 
 Pure: no session, no I/O. The service and the served chart both call this,
@@ -21,12 +27,19 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
+from statistics import median
+from typing import Literal, get_args
 
 from igab.domain.money import quantize_cents
 
 #: A series' figure stops counting toward the average this many days after
 #: its date.
 STALE_AFTER_DAYS = 45
+
+#: How the estimators' figures on a day become one.
+BlendMethod = Literal["median", "mean"]
+BLEND_METHODS: tuple[BlendMethod, ...] = get_args(BlendMethod)
+DEFAULT_BLEND: BlendMethod = "median"
 
 
 @dataclass(frozen=True, order=True)
@@ -50,12 +63,15 @@ def latest_on(points: Sequence[ValuePoint], day: date, stale_after: int) -> Deci
 def blend_on(
     series: Mapping[str, Sequence[ValuePoint]],
     day: date,
+    *,
+    method: BlendMethod,
     stale_after: int = STALE_AFTER_DAYS,
 ) -> Decimal | None:
-    """The average of every estimator's current figure on `day`, to the
-    cent, or None when no estimator has one. Figures at or below zero are
-    not estimates of a house and are refused upstream; one reaching here
-    raises rather than averaging a house down to nothing."""
+    """Every estimator's current figure on `day`, blended by `method` to
+    the cent, or None when no estimator has one. An even count's median is
+    the mean of the middle two. Figures at or below zero are not estimates
+    of a house and are refused upstream; one reaching here raises rather
+    than blending a house down to nothing."""
     figures: list[Decimal] = []
     for name, points in series.items():
         figure = latest_on(points, day, stale_after)
@@ -66,21 +82,25 @@ def blend_on(
         figures.append(figure)
     if not figures:
         return None
+    if method == "median":
+        return quantize_cents(median(figures))
     return quantize_cents(sum(figures, Decimal(0)) / len(figures))
 
 
 def blended_series(
     series: Mapping[str, Sequence[ValuePoint]],
     days: Iterable[date] | None = None,
+    *,
+    method: BlendMethod,
     stale_after: int = STALE_AFTER_DAYS,
 ) -> list[ValuePoint]:
-    """The average line: `blend_on` at each day in `days` — by default every
+    """A blended line: `blend_on` at each day in `days` — by default every
     day any estimator has a point — skipping days with no live estimator."""
     if days is None:
         days = {p.date for points in series.values() for p in points}
     out: list[ValuePoint] = []
     for day in sorted(set(days)):
-        value = blend_on(series, day, stale_after)
+        value = blend_on(series, day, method=method, stale_after=stale_after)
         if value is not None:
             out.append(ValuePoint(day, value))
     return out

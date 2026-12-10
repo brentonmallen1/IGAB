@@ -3,7 +3,7 @@
 Every house with an address and tracking on, in a budget whose cadence is not
 off, that is due today or has never been read, is checked through
 `services.property_valuations.check_property` — the same reading Check now
-takes. What differs is one step: the average this run records into the value
+takes. What differs is one step: the estimate this run records into the value
 register is **not** recorded in the change log. Nobody did it; a ⌘Z the next
 morning should take back what the person last did, not the night's estimate.
 That is this job's named exclusion from the universal-recording rule
@@ -107,10 +107,10 @@ async def run_property_valuations(
                     await session.commit()
                     run.refused.append(profile_id)
                     continue
-                average, _ = await pv.average_to_record(session, asset, today)
-                if average is not None:
+                estimate, _ = await pv.estimate_to_record(session, asset, today)
+                if estimate is not None:
                     await AssetRepository(session).upsert_value(
-                        asset, today, average, source=pv.ESTIMATE_SOURCE
+                        asset, today, estimate, source=pv.ESTIMATE_SOURCE
                     )
                 await session.commit()
                 run.checked.append(profile_id)

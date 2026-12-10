@@ -2543,6 +2543,9 @@ class PropertyValuationSettings(Base):
     cadence: Mapped[str] = mapped_column(String(10), nullable=False, default="monthly")
     #: Provider keys (`integrations.realtyapi.providers.PROVIDERS`) to ask.
     providers: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    #: `domain.valuations.BLEND_METHODS`: how the estimators become the
+    #: figure recorded into the register.
+    blend: Mapped[str] = mapped_column(String(10), nullable=False, default="median")
     credits_limit: Mapped[int | None] = mapped_column(Integer)
     credits_remaining: Mapped[int | None] = mapped_column(Integer)
     credits_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

@@ -3,16 +3,16 @@
 A check of one house asks each chosen site in turn (`providers.PROVIDERS`),
 keeps every estimator's figure in its own series (`AssetValuation`), keeps
 each site's facts and history (`PropertyProfile.details`), and records the
-average of the estimators (`domain.valuations.blend_on`) into the asset's
-value register — the register is what net worth reads, so the average is
-what moves it.
+estimators blended as the budget chose — median or mean
+(`domain.valuations.blend_on`) — into the asset's value register. The
+register is what net worth reads, so the blended figure is what moves it.
 
 Rules, each pinned by a test:
 
 - **A site that fails does not sink the others.** Its outcome is kept on its
   own (`provider_status`) and the rest still land. `last_error` is set only
   when nothing landed at all.
-- **The average never overwrites a figure typed by hand on the same day.**
+- **The estimate never overwrites a figure typed by hand on the same day.**
   A person who entered today's appraisal meant it; the estimate waits for
   tomorrow. On any other day the newest point wins, as it always has.
 - **Backfill fills the chart, never the register.** Zillow's ten years and
@@ -52,7 +52,14 @@ from igab.db.models import (
     PropertyValuationSettings,
 )
 from igab.domain.dates import CHECK_CADENCES, CheckCadence, next_check_on
-from igab.domain.valuations import ValuePoint, blend_on, blended_series
+from igab.domain.valuations import (
+    BLEND_METHODS,
+    DEFAULT_BLEND,
+    BlendMethod,
+    ValuePoint,
+    blend_on,
+    blended_series,
+)
 from igab.integrations.realtyapi.client import RealtyAPIClient, RealtyAPIError
 from igab.integrations.realtyapi.parsers import (
     PropertyDetails,
@@ -73,7 +80,7 @@ from igab.integrations.realtyapi.providers import (
 )
 from igab.services import secrets
 
-#: The source the average is recorded under in the value register.
+#: The source the blended estimate is recorded under in the value register.
 ESTIMATE_SOURCE = "estimate"
 DEFAULT_CADENCE = "monthly"
 #: How long a low balance is believed before asking again (module docstring).
@@ -99,7 +106,10 @@ async def get_settings(session: AsyncSession, budget_id: uuid.UUID) -> PropertyV
     if row is not None:
         return row
     return PropertyValuationSettings(
-        budget_id=budget_id, cadence=DEFAULT_CADENCE, providers=list(PROVIDER_KEYS)
+        budget_id=budget_id,
+        cadence=DEFAULT_CADENCE,
+        providers=list(PROVIDER_KEYS),
+        blend=DEFAULT_BLEND,
     )
 
 
@@ -173,10 +183,6 @@ def forget_site_ids(profile: PropertyProfile) -> None:
 
 @dataclass
 class CheckResult:
-    #: The register point the average was recorded as, if it was.
-    recorded: AssetValueSnapshot | None = None
-    #: Why the average was not recorded, when it could have been.
-    skipped_register: str | None = None
     landed: list[str] = field(default_factory=list)
     failed: dict[str, str] = field(default_factory=dict)
 
@@ -278,8 +284,8 @@ async def check_property(
     """Read every chosen site for one house and store what landed. Raises
     `CheckRefused` before any request when there is no key or too few
     credits; a site's own failure is kept, not raised. Does not record to
-    the change log and does not write the register — `record_average`
-    does, so Check now and the scheduled run differ only in that step."""
+    the change log and does not write the register — `estimate_to_record`
+    and its caller do, so Check now and the scheduled run differ only in that step."""
     now = now or datetime.now(UTC)
     key = api_key(row)
     if key is None:
@@ -338,13 +344,15 @@ async def check_property(
 HAND_POINT_KEPT = "A value was entered by hand today, so today's estimate was not recorded over it."
 
 
-async def average_to_record(
+async def estimate_to_record(
     session: AsyncSession, asset: Asset, today: date
 ) -> tuple[Decimal | None, str | None]:
-    """The average to record in the register today, or why not: there is
-    no live estimate, or a person typed today's value by hand."""
-    average = blend_on(await value_series(session, asset.id), today)
-    if average is None:
+    """The blended estimate to record in the register today, by the
+    budget's chosen method, or why not: there is no live estimate, or a
+    person typed today's value by hand."""
+    row = await get_settings(session, asset.budget_id)
+    estimate = blend_on(await value_series(session, asset.id), today, method=blend_of(row))
+    if estimate is None:
         return None, None
     hand = await session.scalar(
         select(AssetValueSnapshot.id).where(
@@ -355,7 +363,7 @@ async def average_to_record(
     )
     if hand is not None:
         return None, HAND_POINT_KEPT
-    return average, None
+    return estimate, None
 
 
 # ── what is served ───────────────────────────────────────────────────────────
@@ -365,7 +373,9 @@ async def average_to_record(
 class PropertyView:
     profile: PropertyProfile | None
     series: dict[str, dict[str, list[ValuePoint]]]
-    average: list[ValuePoint]
+    #: The budget's method — the line that is recorded — and both lines.
+    blend: BlendMethod
+    blends: dict[BlendMethod, list[ValuePoint]]
     details: PropertyDetails | None
 
 
@@ -384,7 +394,8 @@ async def property_view(session: AsyncSession, asset: Asset) -> PropertyView:
     return PropertyView(
         profile=profile,
         series={"value": values, "rent": rents},
-        average=blended_series(values),
+        blend=blend_of(await get_settings(session, asset.budget_id)),
+        blends={m: blended_series(values, method=m) for m in BLEND_METHODS},
         details=details,
     )
 
@@ -393,6 +404,12 @@ def cadence_of(row: PropertyValuationSettings) -> CheckCadence:
     """The row's cadence, read as one of `CHECK_CADENCES` — "off" for
     anything else, so a bad value stops checks rather than spending."""
     return next((c for c in CHECK_CADENCES if c == row.cadence), "off")
+
+
+def blend_of(row: PropertyValuationSettings) -> BlendMethod:
+    """The row's blend, read as one of `BLEND_METHODS` — the default for
+    anything else."""
+    return next((m for m in BLEND_METHODS if m == row.blend), DEFAULT_BLEND)
 
 
 def provider_catalog() -> list[dict]:

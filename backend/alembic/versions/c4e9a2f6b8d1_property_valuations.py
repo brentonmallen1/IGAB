@@ -1,7 +1,8 @@
 """Houses' estimated values read from RealtyAPI.
 
 - `property_valuation_settings`: a budget's key (encrypted), cadence, chosen
-  sites, and the account's last-seen credit balance. One row per budget.
+  sites, how the estimators are blended (median or mean), and the account's
+  last-seen credit balance. One row per budget.
 - `property_profiles`: a house's address, its tracking switch, the sites'
   cached ids, each site's latest outcome and page details, and when it is
   next due. One row per asset.
@@ -58,6 +59,7 @@ def upgrade() -> None:
             nullable=False,
             server_default=sa.text("'[]'::jsonb"),
         ),
+        sa.Column("blend", sa.String(10), nullable=False, server_default="median"),
         sa.Column("credits_limit", sa.Integer()),
         sa.Column("credits_remaining", sa.Integer()),
         sa.Column("credits_seen_at", sa.DateTime(timezone=True)),

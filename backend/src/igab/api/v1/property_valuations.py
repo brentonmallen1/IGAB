@@ -24,6 +24,7 @@ from sqlalchemy import select
 from igab.api.route import CommitRoute
 from igab.api.v1.schemas.base import ClientDated
 from igab.api.v1.schemas.property_valuation import (
+    BlendsOut,
     EstimatorSeriesOut,
     PropertyCheckOut,
     PropertyKeyUpdate,
@@ -38,6 +39,7 @@ from igab.api.v1.schemas.property_valuation import (
 )
 from igab.db.models import Asset, PropertyProfile
 from igab.dependencies import BudgetAccess, CurrentUser, SessionDep, get_change_recorder
+from igab.domain.valuations import ValuePoint
 from igab.integrations.realtyapi.providers import (
     ESTIMATOR_LABELS,
     check_cost,
@@ -67,6 +69,7 @@ async def _settings_out(session, budget_id: uuid.UUID) -> PropertyValuationSetti
         store_key_problem=secrets.key_problem(),
         cadence=pv.cadence_of(row),
         providers=providers,
+        blend=pv.blend_of(row),
         catalog=[ProviderOut(**p) for p in pv.provider_catalog()],
         estimator_labels=ESTIMATOR_LABELS,
         houses=houses,
@@ -103,6 +106,8 @@ async def update_property_settings(
         row.cadence = body.cadence
     if body.providers is not None:
         row.providers = sorted(set(body.providers))
+    if body.blend is not None:
+        row.blend = body.blend
     after = snapshot("property_settings", row)
     if snapshots_match(after, before):
         await recorder.record(
@@ -162,6 +167,10 @@ async def _house(session, budget_id: uuid.UUID, asset_id: uuid.UUID) -> Asset:
     return asset
 
 
+def _points(points: list[ValuePoint]) -> list[ValuePointOut]:
+    return [ValuePointOut(date=p.date, value=p.value) for p in points]
+
+
 async def _property_out(session, asset: Asset) -> PropertyOut:
     view = await pv.property_view(session, asset)
     profile = view.profile
@@ -170,7 +179,7 @@ async def _property_out(session, asset: Asset) -> PropertyOut:
             estimator=estimator,
             label=ESTIMATOR_LABELS.get(estimator, estimator.replace("_", " ").title()),
             kind=kind,
-            points=[ValuePointOut(date=p.date, value=p.value) for p in points],
+            points=_points(points),
         )
         for kind in SERIES_KINDS
         for estimator, points in sorted(view.series[kind].items())
@@ -194,7 +203,8 @@ async def _property_out(session, asset: Asset) -> PropertyOut:
             else None
         ),
         series=series,
-        average=[ValuePointOut(date=p.date, value=p.value) for p in view.average],
+        blend=view.blend,
+        blends=BlendsOut(median=_points(view.blends["median"]), mean=_points(view.blends["mean"])),
         details=view.details,
     )
 
@@ -273,7 +283,7 @@ async def check_property_now(
     recorder: Recorder,
 ) -> PropertyCheckOut:
     """Read the house now. The readings are kept whatever happens; the
-    average recorded into the register is recorded in the change log, so
+    estimate recorded into the register is recorded in the change log, so
     ⌘Z takes it back."""
     asset = await _house(session, budget_id, asset_id)
     profile = await session.scalar(
@@ -293,15 +303,15 @@ async def check_property_now(
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     except secrets.SimpleFINKeyMismatch as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
-    average, note = await pv.average_to_record(session, asset, today)
-    if average is not None:
+    estimate, note = await pv.estimate_to_record(session, asset, today)
+    if estimate is not None:
         await record_value_point(
             AssetRepository(session),
             recorder,
             budget_id,
             asset,
             today,
-            average,
+            estimate,
             source=pv.ESTIMATE_SOURCE,
         )
     out = await _property_out(session, asset)
@@ -309,6 +319,6 @@ async def check_property_now(
         **out.model_dump(),
         landed=result.landed,
         failed=result.failed,
-        recorded_value=average,
+        recorded_value=estimate,
         register_note=note,
     )

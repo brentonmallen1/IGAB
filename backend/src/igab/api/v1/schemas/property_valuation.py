@@ -6,6 +6,7 @@ from pydantic import Field
 
 from igab.api.v1.schemas.base import ApiModel
 from igab.domain.dates import CheckCadence
+from igab.domain.valuations import BlendMethod
 from igab.integrations.realtyapi.parsers import PropertyDetails
 from igab.integrations.realtyapi.providers import ProviderKey
 
@@ -28,6 +29,8 @@ class PropertyValuationSettingsOut(ApiModel):
     store_key_problem: str | None
     cadence: CheckCadence
     providers: list[ProviderKey]
+    #: How the estimators become the figure recorded into the register.
+    blend: BlendMethod
     catalog: list[ProviderOut]
     #: Every estimator's display name, keyed as the series are.
     estimator_labels: dict[str, str]
@@ -45,6 +48,7 @@ class PropertyValuationSettingsOut(ApiModel):
 class PropertyValuationSettingsUpdate(ApiModel):
     cadence: CheckCadence | None = None
     providers: list[ProviderKey] | None = None
+    blend: BlendMethod | None = None
 
 
 class PropertyKeyUpdate(ApiModel):
@@ -81,6 +85,11 @@ class PropertyProfileOut(ApiModel):
     backfilled_at: datetime.datetime | None
 
 
+class BlendsOut(ApiModel):
+    median: list[ValuePointOut]
+    mean: list[ValuePointOut]
+
+
 class PropertyOut(ApiModel):
     """Everything the house's page draws from the online readings."""
 
@@ -88,10 +97,12 @@ class PropertyOut(ApiModel):
     profile: PropertyProfileOut | None
     #: One per estimator and kind, oldest point first.
     series: list[EstimatorSeriesOut]
-    #: The average of the estimators (`domain.valuations.blended_series`) —
-    #: the same arithmetic that records into the value register. Served, so
-    #: the line drawn is the figure recorded.
-    average: list[ValuePointOut]
+    #: The budget's blend — which of `blends` is recorded into the register.
+    blend: BlendMethod
+    #: The estimators blended each way (`domain.valuations.blended_series`),
+    #: the same arithmetic that records into the register. Served, so the
+    #: line drawn is the figure recorded.
+    blends: BlendsOut
     #: Facts, sale history and tax history merged across sites.
     details: PropertyDetails | None
 

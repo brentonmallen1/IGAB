@@ -274,7 +274,7 @@ SNAPSHOT_FIELDS: dict[str, tuple[str, ...]] = {
     # last reading are the check's bookkeeping, not something undo restores.
     "property_profile": ("asset_id", "address", "enabled"),
     # Never `api_key_encrypted` — a credential has no place in the log.
-    "property_settings": ("cadence", "providers"),
+    "property_settings": ("cadence", "providers", "blend"),
     "wish_price": (
         "wish_id",
         "price",
