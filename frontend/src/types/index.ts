@@ -24,6 +24,10 @@ export type NumberFormat = 'comma_dot' | 'dot_comma' | 'space_comma'
 export type DateFormat = 'mdy' | 'dmy' | 'ymd'
 export type TimeFormat = '12h' | '24h'
 
+/** Which API key a value-checking service uses on a budget
+ *  (`services/provider_keys.KeySource`): never the key itself. */
+export type KeySource = 'budget' | 'environment' | 'none'
+
 export interface Budget {
   id: string
   name: string

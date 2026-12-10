@@ -156,6 +156,11 @@ SNAPSHOT_OMITTED: Mapping[str, str] = MappingProxyType(
         "could not be read elsewhere anyway. A restore in place leaves the "
         "budget's own settings standing (PRESERVED_ON_RESTORE); a copy starts "
         "from the defaults and the server's REALTY_API_KEY.",
+        "vehicle_valuation_settings": "The budget's CarAPI key and cadence, "
+        "left behind for the RealtyAPI settings' reason: the key is a "
+        "credential. A restore in place leaves them standing "
+        "(PRESERVED_ON_RESTORE); a copy starts from the defaults and the "
+        "server's CAR_API_KEY.",
         "api_key_budgets": "Which read-only keys may reach this budget. "
         "Authorization, like budget_members: carrying it would point the "
         "exporter's assistant keys at the importer's budget. The key itself "
@@ -199,6 +204,8 @@ REDACT_ON_NEW_BUDGET: Mapping[tuple[str, str], Any] = MappingProxyType(
         # twice for one figure. Tracking is switched back on by a person, in
         # the copy, if they want it there.
         ("property_profiles", "enabled"): False,
+        # The same for a car: one CarAPI allowance, spent once per figure.
+        ("vehicle_profiles", "enabled"): False,
     }
 )
 

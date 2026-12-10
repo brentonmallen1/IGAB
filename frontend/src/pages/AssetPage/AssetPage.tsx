@@ -27,6 +27,11 @@ import {
   TrackOnlineBanner,
 } from '../../components/assets/property/PropertySection'
 import { useLiabilitiesReport } from '../../api/reports'
+import { useAssetVehicle, useVehicleSettings } from '../../api/vehicleValues'
+import {
+  TrackCarOnlineBanner,
+  VehicleSection,
+} from '../../components/assets/vehicle/VehicleSection'
 import { AssetSettingsModal } from '../../components/assets/AssetSettingsModal'
 import { DatedAmountForm } from '../../components/common/DatedAmountForm/DatedAmountForm'
 import { Pill } from '../../components/common/Pill/Pill'
@@ -85,6 +90,9 @@ export function AssetPage() {
   const isHouse = asset?.asset_type === 'property'
   const { data: readings } = useAssetProperty(budgetId, isHouse ? (assetId ?? null) : null)
   const { data: propertySettings } = usePropertySettings(isHouse ? budgetId : null)
+  const isCar = asset?.asset_type === 'vehicle'
+  const { data: carReadings } = useAssetVehicle(budgetId, isCar ? (assetId ?? null) : null)
+  const { data: carSettings } = useVehicleSettings(isCar ? budgetId : null)
 
   const addValue = useAddAssetValue(budgetId ?? '')
   const updateValue = useUpdateAssetValue(budgetId ?? '')
@@ -146,9 +154,10 @@ export function AssetPage() {
   }
 
   const tracked = isHouse && !!readings?.profile && !!propertySettings
-  // A tracked house draws its own chart (the estimators, the blends and the
+  const carTracked = isCar && !!carReadings?.profile && !!carSettings
+  // A tracked house or car draws its own chart (the estimators and the
   // register); this one stays for everything else.
-  const showValueChart = chartData.length > 1 && !tracked
+  const showValueChart = chartData.length > 1 && !tracked && !carTracked
   const equity = equityOf(asset.current_value, asset.id, liabilities)
   const stale = isStaleValue(asset.value_as_of)
   const firstValue = values.length > 0 ? values[values.length - 1].value : null
@@ -371,7 +380,21 @@ export function AssetPage() {
           />
         )}
 
-        {tracked && readings && propertySettings ? (
+        {isCar && carReadings && !carReadings.profile && (
+          <TrackCarOnlineBanner onDescribe={() => setShowSettings(true)} />
+        )}
+
+        {carTracked && carReadings && carSettings ? (
+          <VehicleSection
+            budgetId={budgetId}
+            assetId={asset.id}
+            readings={carReadings}
+            settings={carSettings}
+            recorded={values}
+            acquiredOn={asset.acquired_on}
+            register={registerTable}
+          />
+        ) : tracked && readings && propertySettings ? (
           <PropertySection
             budgetId={budgetId}
             assetId={asset.id}

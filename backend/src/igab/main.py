@@ -73,6 +73,10 @@ def _configure_logging() -> None:
     # SQLAlchemy at INFO echoes every statement; the app's own level should
     # not drag the whole query log in with it.
     logging.getLogger("sqlalchemy.engine").setLevel(logging.WARNING)
+    # httpx logs every request URL at INFO. RealtyAPI's carry the house's
+    # address and CarAPI's the key itself (its `token` parameter), neither
+    # of which belongs in a log.
+    logging.getLogger("httpx").setLevel(logging.WARNING)
 
 
 #: Built once, at import, so the mount and the lifespan below hold the SAME

@@ -918,6 +918,8 @@ PRESERVED_ON_RESTORE: Mapping[str, str] = MappingProxyType(
         "are not in the file (SNAPSHOT_OMITTED: the key is a credential), so "
         "deleting them here would leave every restore with property values "
         "unconfigured and the key to paste in again.",
+        "vehicle_valuation_settings": "The budget's CarAPI key and cadence, "
+        "kept for the RealtyAPI settings' reason.",
     }
 )
 

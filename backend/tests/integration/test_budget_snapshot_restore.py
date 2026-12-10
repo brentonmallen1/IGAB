@@ -301,9 +301,36 @@ class TestARestorePutsTheBudgetBack:
         assert (await db_session.scalar(select(func.count()).select_from(profiles))) == 1
         assets = _table("assets")
         bought = await db_session.scalar(
-            select(assets.c.acquired_on).where(assets.c.budget_id == full.id)
+            select(assets.c.acquired_on).where(
+                assets.c.budget_id == full.id, assets.c.name == "Maple St House"
+            )
         )
         assert bought == date(2019, 5, 3)
+
+    async def test_the_car_value_key_and_cadence_survive_a_restore(
+        self, api_client, db_session, snapshot_store
+    ):
+        """As the property settings: the CarAPI key stays out of the file
+        and survives a restore in place; the car's description travels."""
+        full = await build_full_budget(db_session, api_client.test_user)
+        body = await _export(api_client, full.id)
+        with zipfile.ZipFile(io.BytesIO(body)) as archive:
+            assert "tables/vehicle_valuation_settings.ndjson" not in archive.namelist()
+            assert "tables/vehicle_profiles.ndjson" in archive.namelist()
+
+        await _restore(api_client, full.id, body, confirm=full.budget.name)
+
+        table = _table("vehicle_valuation_settings")
+        row = (
+            await db_session.execute(
+                select(table.c.api_key_encrypted, table.c.cadence).where(
+                    table.c.budget_id == full.id
+                )
+            )
+        ).one()
+        assert row == ("not-a-real-ciphertext", "weekly")
+        profiles = _table("vehicle_profiles")
+        assert (await db_session.scalar(select(func.count()).select_from(profiles))) == 1
 
     async def test_a_connection_removed_since_the_export_is_not_named(
         self, api_client, db_session, snapshot_store

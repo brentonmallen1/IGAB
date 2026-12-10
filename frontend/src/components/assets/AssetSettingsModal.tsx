@@ -6,6 +6,8 @@ import { useAssetProperty, useSetAssetProperty } from '../../api/propertyValues'
 import { confirmAsync } from '../../stores/confirmStore'
 import { parseAmountInput } from '../../utils/money'
 import { Dialog } from '../common/Dialog/Dialog'
+import { CarFields } from './vehicle/CarFields'
+import { useCarForm } from './vehicle/useCarForm'
 import { Button, CheckboxField, Field, Input, Select } from '../ui'
 
 const TYPES = [
@@ -31,9 +33,11 @@ interface Props {
  * a failed save.
  *
  * A property also takes its address and whether its value is read online
- * (Settings › Property values). Saving reads nothing: the first reading is
- * Check now on its page, or the next scheduled run. Its Bought-on date is
- * where net worth starts counting its estimate history.
+ * (Settings › Property values); a vehicle its VIN or its year, make and
+ * model, and its mileage (Settings › Car values) — a new VIN is decoded on
+ * save, the one read Save makes. Otherwise saving reads nothing: the
+ * first reading is Check now on its page, or the next scheduled run. A house's Bought-on
+ * date is where net worth starts counting its estimate history.
  */
 export function AssetSettingsModal({ budgetId, asset, onClose, onDeleted }: Props) {
   const createAsset = useCreateAsset(budgetId)
@@ -60,6 +64,8 @@ export function AssetSettingsModal({ budgetId, asset, onClose, onDeleted }: Prop
     setAddress(profile.address)
     setTrack(profile.enabled)
   }
+
+  const carForm = useCarForm(budgetId, asset?.asset_type === 'vehicle' ? asset.id : null)
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -111,6 +117,13 @@ export function AssetSettingsModal({ budgetId, asset, onClose, onDeleted }: Prop
         return
       }
     }
+    if (assetType === 'vehicle') {
+      const problem = await carForm.save(saved.id)
+      if (problem) {
+        setError(problem)
+        return
+      }
+    }
     onClose()
   }
 
@@ -130,7 +143,8 @@ export function AssetSettingsModal({ budgetId, asset, onClose, onDeleted }: Prop
     onDeleted?.()
   }
 
-  const pending = createAsset.isPending || updateAsset.isPending || setProperty.isPending
+  const pending =
+    createAsset.isPending || updateAsset.isPending || setProperty.isPending || carForm.pending
 
   return (
     <Dialog
@@ -198,6 +212,7 @@ export function AssetSettingsModal({ budgetId, asset, onClose, onDeleted }: Prop
             />
           </>
         )}
+        {assetType === 'vehicle' && <CarFields form={carForm} />}
         {!asset && (
           // The worth and the day it was true are one statement, so they
           // share a row (a column on a phone).

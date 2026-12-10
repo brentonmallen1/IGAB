@@ -9,8 +9,7 @@ import { GENERAL_SAVINGS_MONTH, GENERAL_SAVINGS_REQUESTS } from './asideExampleM
 import { envelopeLeft } from './savingsMonth'
 import './SavingsModesExample.css'
 import { SegmentedControl } from '../../ui'
-
-const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+import { upperFirst } from '../../../utils/upperFirst'
 
 /** Zero reads as "nothing", not "−$0.00". */
 function savedText(value: number, formatMoney: (n: number) => string) {
@@ -38,7 +37,7 @@ export function SavingsModesExample() {
           onValueChange={setMode}
           options={SAVINGS_MODE_OPTIONS.map((option) => ({
             value: option.mode,
-            label: sentence(option.short),
+            label: upperFirst(option.short),
           }))}
         />
       </div>

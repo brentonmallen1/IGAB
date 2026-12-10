@@ -60,7 +60,9 @@ export function useAssetValues(budgetId: string | null, assetId: string | null) 
   })
 }
 
-function invalidateAssetData(qc: ReturnType<typeof useQueryClient>, budgetId: string) {
+/** Everything a change to an asset's value moves. Check now on a house or a
+ *  car writes a value too, so it invalidates the same. */
+export function invalidateAssetData(qc: ReturnType<typeof useQueryClient>, budgetId: string) {
   qc.invalidateQueries({ queryKey: [ROOT.assets, budgetId] })
   qc.invalidateQueries({ queryKey: [ROOT.assetValues, budgetId] })
   // A value moves net worth; the link moves equity on the liability pages.

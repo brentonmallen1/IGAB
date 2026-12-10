@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import toast from 'react-hot-toast'
 import { apiErrorMessage } from '../../../api/client'
 import {
@@ -8,43 +7,18 @@ import {
   useSetPropertyKey,
   useUpdatePropertySettings,
   type BlendMethod,
-  type PropertyValuationSettings,
   type ProviderKey,
 } from '../../../api/propertyValues'
 import { useFormatters } from '../../../hooks/useFormatters'
-import {
-  Banner,
-  Button,
-  CheckboxField,
-  Field,
-  Input,
-  LockedValue,
-  Meter,
-  SegmentedControl,
-} from '../../ui'
-import { CHECK_CADENCE_OPTIONS } from '../../../utils/checkCadence'
-import { creditsSpent, monthsOfCredits } from './propertySettingsView'
+import { Banner, CheckboxField, Field, Meter, SegmentedControl } from '../../ui'
+import { CheckCadenceField } from '../valueChecks/CheckCadenceField'
+import { ProviderKeyField } from '../valueChecks/ProviderKeyField'
+import { creditsSpent, monthsOfCredits } from '../valueChecks/valueChecksView'
 
 const BLEND_HINT: Record<BlendMethod, string> = {
   median: 'The middle estimate. One site far off the others does not move it.',
   mean: 'The average of every estimate. Each site pulls on it equally.',
 }
-
-const KEY_STATE: Record<PropertyValuationSettings['key_source'], { shown: string; hint: string }> =
-  {
-    budget: {
-      shown: 'Saved on this budget',
-      hint: 'Stored encrypted and never shown again. Replace it, or remove it to use the server’s.',
-    },
-    environment: {
-      shown: 'The server’s key (REALTY_API_KEY)',
-      hint: 'A key saved here is used for this budget instead.',
-    },
-    none: {
-      shown: 'No key',
-      hint: 'Get one at realtyapi.io. Zillow has to be unlocked on that account before it answers.',
-    },
-  }
 
 /**
  * Settings › Property values: the RealtyAPI key, how often houses are read,
@@ -58,8 +32,6 @@ export function PropertyValuesPanel({ budgetId }: { budgetId: string }) {
   const update = useUpdatePropertySettings(budgetId)
   const setKey = useSetPropertyKey(budgetId)
   const { formatDateTime } = useFormatters()
-  const [editingKey, setEditingKey] = useState(false)
-  const [keyText, setKeyText] = useState('')
 
   if (!settings) return null
 
@@ -68,23 +40,11 @@ export function PropertyValuesPanel({ budgetId }: { budgetId: string }) {
       onError: (err) => toast.error(apiErrorMessage(err, 'Could not save')),
     })
 
-  async function saveKey(apiKey: string | null) {
-    try {
-      await setKey.mutateAsync(apiKey)
-      setEditingKey(false)
-      setKeyText('')
-    } catch (err) {
-      toast.error(apiErrorMessage(err, 'Could not save the key'))
-    }
-  }
-
   const toggleSite = (site: ProviderKey, on: boolean) => {
     const next = on ? [...settings.providers, site] : settings.providers.filter((p) => p !== site)
     save({ providers: next })
   }
 
-  const keyState = KEY_STATE[settings.key_source]
-  const houses = `${settings.houses} ${settings.houses === 1 ? 'house' : 'houses'}`
   const months = monthsOfCredits(settings.credits_remaining, settings.monthly_cost)
 
   return (
@@ -95,68 +55,24 @@ export function PropertyValuesPanel({ budgetId }: { budgetId: string }) {
           sooner, add credits or change plan on your RealtyAPI account.
         </Banner>
       )}
-      {settings.store_key_problem && (
-        <Banner tone="warning" title="A key cannot be saved on this budget">
-          {settings.store_key_problem}
-        </Banner>
-      )}
 
-      <Field label="API key" hint={keyState.hint} className="settings-field">
-        {editingKey ? (
-          <form
-            className="flex flex-wrap items-center gap-sm"
-            onSubmit={(e) => {
-              e.preventDefault()
-              if (keyText.trim()) saveKey(keyText.trim())
-            }}
-          >
-            <Input
-              className="min-w-0 flex-1"
-              type="password"
-              autoComplete="off"
-              autoFocus
-              value={keyText}
-              onChange={(e) => setKeyText(e.target.value)}
-              placeholder="Paste the key"
-            />
-            <Button type="submit" variant="primary" busy={setKey.isPending}>
-              Save
-            </Button>
-            <Button onClick={() => setEditingKey(false)}>Cancel</Button>
-          </form>
-        ) : (
-          <div className="flex flex-wrap items-center gap-sm">
-            <LockedValue className="min-w-0 flex-1">{keyState.shown}</LockedValue>
-            <Button disabled={!!settings.store_key_problem} onClick={() => setEditingKey(true)}>
-              {settings.key_source === 'budget' ? 'Replace' : 'Add a key'}
-            </Button>
-            {settings.key_source === 'budget' && (
-              <Button variant="danger" busy={setKey.isPending} onClick={() => saveKey(null)}>
-                Remove
-              </Button>
-            )}
-          </div>
-        )}
-      </Field>
+      <ProviderKeyField
+        source={settings.key_source}
+        storeProblem={settings.store_key_problem}
+        envVar="REALTY_API_KEY"
+        getOne="Get one at realtyapi.io. Zillow has to be unlocked on that account before it answers."
+        pending={setKey.isPending}
+        save={setKey.mutateAsync}
+      />
 
-      <Field
-        inline="desktop"
-        group
-        className="settings-field"
-        label="Check"
-        hint={
-          settings.cadence === 'off'
-            ? 'Nothing is read on a schedule. Check now on a house still works.'
-            : `About ${settings.monthly_cost} credits a month: ${settings.check_cost} a check, ${houses} tracked.`
-        }
-      >
-        <SegmentedControl
-          label="How often houses are read"
-          value={settings.cadence}
-          onValueChange={(cadence) => save({ cadence })}
-          options={CHECK_CADENCE_OPTIONS}
-        />
-      </Field>
+      <CheckCadenceField
+        cadence={settings.cadence}
+        monthlyCost={settings.monthly_cost}
+        checkCost={settings.check_cost}
+        noun={['house', 'houses']}
+        tracked={settings.houses}
+        onChange={(cadence) => save({ cadence })}
+      />
 
       <Field
         inline="desktop"

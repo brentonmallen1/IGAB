@@ -15,6 +15,8 @@ import type {
   PropertyReadings,
   ValuePoint,
 } from '../../../api/propertyValues'
+import { dayToTime, timeToDay } from '../../../utils/dates'
+import { upperFirst } from '../../../utils/upperFirst'
 
 export type ChartRange = '1y' | '5y' | '10y'
 
@@ -27,18 +29,6 @@ export const CHART_RANGES: { value: ChartRange; label: string; years: number }[]
 /** The chart's data keys for the lines that are not an estimator. */
 export const BLEND_KEY: Record<BlendMethod, string> = { median: 'blend:median', mean: 'blend:mean' }
 export const RECORDED_KEY = 'recorded'
-
-/** Midnight UTC of an ISO day: the chart's x. UTC both ways, so a day never
- *  slides across a timezone boundary on its way to a tick. */
-export function dayToTime(day: string): number {
-  return Date.parse(`${day}T00:00:00Z`)
-}
-
-export function timeToDay(t: number): string {
-  const d = new Date(t)
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`
-}
 
 /** The first day the range shows: `years` before `today`. */
 export function rangeStart(today: string, range: ChartRange): string {
@@ -200,7 +190,7 @@ export function sourceRows(series: EstimatorSeries[], blend: ValuePoint[]): Sour
 /** "SINGLE_FAMILY" → "Single family": the sites' enum, read as words. */
 export function homeType(raw: string): string {
   const words = raw.replace(/[_-]+/g, ' ').trim().toLowerCase()
-  return words.charAt(0).toUpperCase() + words.slice(1)
+  return upperFirst(words)
 }
 
 /**

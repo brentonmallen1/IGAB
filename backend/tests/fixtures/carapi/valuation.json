@@ -1,0 +1,9 @@
+{
+  "make": "toyota",
+  "model": "camry",
+  "year": 2019,
+  "valuationPrice": 21400,
+  "currency": "USD",
+  "country": "US",
+  "mileage": 67592
+}

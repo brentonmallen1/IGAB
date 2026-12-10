@@ -33,3 +33,8 @@ class UndoConflict(IGABError):
     def __init__(self, message: str, fields: list[str] | None = None):
         super().__init__(message)
         self.fields = fields or []
+
+
+class CheckRefused(IGABError):
+    """A paid valuation check that was not attempted — no key, too few
+    credits, nothing chosen. The text says why and is shown."""

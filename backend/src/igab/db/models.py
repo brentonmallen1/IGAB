@@ -2609,8 +2609,95 @@ class PropertyProfile(Base):
     )
 
 
+class VehicleValuationSettings(Base):
+    """A budget's settings for reading cars' estimated values from CarAPI
+    (`services/vehicle_valuations.py`): the key and how often. At most one
+    row per budget; a budget with no row reads the defaults.
+
+    The key is Fernet-encrypted like RealtyAPI's, never served and never
+    carried in a snapshot (`NOT_CARRIED_COLUMNS`). With no key here the
+    installation's `CAR_API_KEY` is used.
+
+    The balance is CarAPI's own, from `X-RateLimit-Remaining` and
+    `X-RateLimit-Reset` on its newest response: the free plan is a monthly
+    allowance, and a check is refused before it would overspend it
+    (`domain.credits`).
+    """
+
+    __tablename__ = "vehicle_valuation_settings"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=new_uuid)
+    budget_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("budgets.id", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
+    )
+    api_key_encrypted: Mapped[str | None] = mapped_column(Text)
+    #: `domain.dates.CHECK_CADENCES`.
+    cadence: Mapped[str] = mapped_column(String(10), nullable=False, default="monthly")
+    credits_remaining: Mapped[int | None] = mapped_column(Integer)
+    #: When CarAPI says the allowance resets.
+    credits_renew_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    credits_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+
+class VehicleProfile(Base):
+    """What a car is, for reading its estimated value online, and what the
+    last reading found. One per asset, made when the car is first described.
+
+    CarAPI prices a make, model and year — no trim — so those three are
+    what it is asked, with the odometer when one is given. They come one of
+    two ways: typed, sent as written (CarAPI matches them against its own
+    list, `mercedes-benz`, `3-series`, and an unknown pair is a 404 that says
+    so); or decoded from `vin` when it was saved, which also gives `fuel`
+    (sent with each check) and the `decoded` facts the car's page shows. A
+    VIN is decoded once; the figures never re-read it. The odometer is the
+    household's figure in miles with the day it was read; CarAPI takes km,
+    and the client converts.
+    """
+
+    __tablename__ = "vehicle_profiles"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=new_uuid)
+    asset_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("assets.id", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
+    )
+    make: Mapped[str] = mapped_column(String(60), nullable=False)
+    model: Mapped[str] = mapped_column(String(100), nullable=False)
+    year: Mapped[int] = mapped_column(Integer, nullable=False)
+    odometer_miles: Mapped[int | None] = mapped_column(Integer)
+    odometer_on: Mapped[_PyDate | None] = mapped_column(Date)
+    #: Set when the car was named by its VIN; then make, model and year are
+    #: the decode's, and `fuel` and `decoded` with them.
+    vin: Mapped[str | None] = mapped_column(String(17))
+    fuel: Mapped[str | None] = mapped_column(String(20))
+    #: `carapi.client.Decoded.details()`: engine, transmission, body …
+    decoded: Mapped[dict | None] = mapped_column(JSONB)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    next_check_on: Mapped[_PyDate | None] = mapped_column(Date)
+    last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_error: Mapped[str | None] = mapped_column(Text)
+    last_error_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+
 class AssetValuation(Base):
-    """One estimator's figure for a house on a day — the per-source series
+    """One estimator's figure for a house or a car on a day — the per-source series
     the value chart draws one line each from.
 
     Apart from `AssetValueSnapshot` on purpose: that register is one point a

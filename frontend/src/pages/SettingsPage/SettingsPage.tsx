@@ -2,6 +2,9 @@ import { MyAccountSettings } from '../../components/settings/MyAccountSettings'
 import { useSimpleFINConfig, useSimpleFINConnections } from '../../api/simplefin'
 import { usePropertySettings } from '../../api/propertyValues'
 import { PropertyValuesPanel } from '../../components/settings/PropertyValuesPanel/PropertyValuesPanel'
+import { VehicleValuesPanel } from '../../components/settings/VehicleValuesPanel/VehicleValuesPanel'
+import { checksHint } from '../../components/settings/valueChecks/valueChecksView'
+import { useVehicleSettings } from '../../api/vehicleValues'
 import { SimpleFINPanel } from '../../components/settings/SimpleFINPanel/SimpleFINPanel'
 import { userLabel } from '../../utils/userLabel'
 import { useState, type ReactNode } from 'react'
@@ -231,6 +234,7 @@ export function SettingsPage() {
   const { data: sfConfig } = useSimpleFINConfig()
   const { data: bankConnections } = useSimpleFINConnections(budgetId)
   const { data: propertySettings } = usePropertySettings(budgetId)
+  const { data: vehicleSettings } = useVehicleSettings(budgetId)
   const sections = visibleSettingsSections({
     budgetId,
     isAdmin: !!me?.is_admin,
@@ -265,14 +269,8 @@ export function SettingsPage() {
         : bankConnections.length === 0
           ? 'Not set up'
           : `${bankConnections.length} ${bankConnections.length === 1 ? 'bank' : 'banks'}`,
-    'property-values':
-      propertySettings == null
-        ? undefined
-        : propertySettings.key_source === 'none'
-          ? 'Not set up'
-          : propertySettings.cadence === 'off'
-            ? 'Off'
-            : propertySettings.cadence[0].toUpperCase() + propertySettings.cadence.slice(1),
+    'property-values': propertySettings && checksHint(propertySettings),
+    'vehicle-values': vehicleSettings && checksHint(vehicleSettings),
   }
 
   const panels: Partial<Record<SettingsSectionId, SectionPanel>> = {
@@ -727,6 +725,7 @@ export function SettingsPage() {
       ? {
           simplefin: { body: <SimpleFINPanel budgetId={budgetId} /> },
           'property-values': { body: <PropertyValuesPanel budgetId={budgetId} /> },
+          'vehicle-values': { body: <VehicleValuesPanel budgetId={budgetId} /> },
         }
       : {}),
   }

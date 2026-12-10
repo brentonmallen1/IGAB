@@ -11,9 +11,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiClient } from './client'
 import { ROOT } from './queryKeys'
 import { today } from '../utils/dates'
+import { invalidateAssetData } from './assets'
 
 export type { CheckCadence } from '../utils/checkCadence'
 import type { CheckCadence } from '../utils/checkCadence'
+import type { KeySource } from '../types'
 export type ProviderKey = 'zillow' | 'redfin' | 'realtor'
 /** How the estimators become one figure (backend domain/valuations.BLEND_METHODS). */
 export type BlendMethod = 'median' | 'mean'
@@ -31,7 +33,7 @@ export interface PropertyProvider {
 
 export interface PropertyValuationSettings {
   /** Which key a check would use — the key itself is never served. */
-  key_source: 'budget' | 'environment' | 'none'
+  key_source: KeySource
   /** Why a key cannot be stored on this budget, or null. */
   store_key_problem: string | null
   cadence: CheckCadence
@@ -252,10 +254,7 @@ export function useCheckProperty(budgetId: string) {
     onSuccess: () => {
       invalidateProperty(qc, budgetId)
       // The estimate moves the asset's value, net worth and equity.
-      qc.invalidateQueries({ queryKey: [ROOT.assets, budgetId] })
-      qc.invalidateQueries({ queryKey: [ROOT.assetValues, budgetId] })
-      qc.invalidateQueries({ queryKey: [ROOT.reports] })
-      qc.invalidateQueries({ queryKey: [ROOT.liabilities, budgetId] })
+      invalidateAssetData(qc, budgetId)
     },
   })
 }

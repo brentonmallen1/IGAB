@@ -16,6 +16,8 @@ SCHEDULED_TRANSACTIONS_STARTUP_JOB = "process_scheduled_transactions_startup"
 PRICE_WATCH_JOB = "wishlist_price_watch"
 #: The daily read of houses whose estimated value is tracked online.
 PROPERTY_VALUES_JOB = "property_valuations"
+#: The daily read of cars whose estimated value is tracked online.
+VEHICLE_VALUES_JOB = "vehicle_valuations"
 
 
 async def _schema_behind_code(session) -> str | None:
@@ -236,6 +238,17 @@ async def run_property_valuations() -> None:
         logger.exception("Property valuations failed")
 
 
+async def run_vehicle_valuations() -> None:
+    """Daily: read the cars whose value is tracked online and due
+    (`tasks/vehicle_valuations.py`). Logged, never raised."""
+    from igab.tasks.vehicle_valuations import run_scheduled_vehicle_valuations
+
+    try:
+        await run_scheduled_vehicle_valuations()
+    except Exception:
+        logger.exception("Vehicle valuations failed")
+
+
 async def _sweep_attachments() -> None:
     from igab.tasks.attachment_sweep import sweep_attachments
 
@@ -329,6 +342,17 @@ def start_scheduler() -> None:
         hour=6,
         minute=30,
         id=PROPERTY_VALUES_JOB,
+        replace_existing=True,
+        coalesce=True,
+        misfire_grace_time=3600,
+    )
+    # Beside the houses, for the same reasons.
+    scheduler.add_job(
+        run_vehicle_valuations,
+        trigger="cron",
+        hour=6,
+        minute=40,
+        id=VEHICLE_VALUES_JOB,
         replace_existing=True,
         coalesce=True,
         misfire_grace_time=3600,

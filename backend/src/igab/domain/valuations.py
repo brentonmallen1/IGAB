@@ -192,3 +192,21 @@ def counted_series(
         estimates_begin=estimates_begin,
         paid=paid if paid_point in kept else None,
     )
+
+
+@dataclass(frozen=True)
+class RangePoint:
+    date: date
+    low: Decimal
+    high: Decimal
+
+
+def daily_range(series: Mapping[str, Sequence[ValuePoint]]) -> list[RangePoint]:
+    """The lowest and highest figure the estimators gave on each day any of
+    them gave one, oldest first. A car's two CarAPI figures are a range, not
+    a blend: the high end is its best case, the figure recorded."""
+    by_day: dict[date, list[Decimal]] = {}
+    for points in series.values():
+        for p in points:
+            by_day.setdefault(p.date, []).append(p.value)
+    return [RangePoint(d, min(v), max(v)) for d, v in sorted(by_day.items())]

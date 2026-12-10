@@ -50,6 +50,7 @@ export type SettingsSectionId =
   | 'updates'
   | 'simplefin'
   | 'property-values'
+  | 'vehicle-values'
   | 'sync-logs'
   | 'ai'
   | 'users'
@@ -188,6 +189,16 @@ export const SETTINGS_SECTIONS: SettingsSectionDef[] = [
       'Reading what this budget’s houses are worth from Zillow, Redfin and Realtor.com: the key, how often, which sites, and what it costs.',
     keywords:
       'house home zillow redfin realtor realtyapi estimate zestimate appraisal asset credits',
+  },
+  {
+    id: 'vehicle-values',
+    label: 'Car values',
+    page: 'settings',
+    group: 'this-budget',
+    needsBudget: true,
+    description:
+      'Reading what this budget’s cars are worth from CarAPI: the key, how often, and what it costs.',
+    keywords: 'car vehicle truck auto carapi valuation kbb blue book estimate asset credits',
   },
   // ── Data & access ──
   {

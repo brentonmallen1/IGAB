@@ -40,7 +40,8 @@ from igab.api.v1.schemas.property_valuation import (
 )
 from igab.db.models import Asset, PropertyProfile
 from igab.dependencies import BudgetAccess, CurrentUser, SessionDep, get_change_recorder
-from igab.domain.valuations import ValuePoint
+from igab.domain.exceptions import CheckRefused
+from igab.domain.valuations import ESTIMATE_SOURCE, ValuePoint
 from igab.integrations.realtyapi.providers import (
     ESTIMATOR_LABELS,
     check_cost,
@@ -321,7 +322,7 @@ async def check_property_now(
         result = await pv.check_property(
             session, asset, profile, row, today=today, now=datetime.now(UTC)
         )
-    except pv.CheckRefused as exc:
+    except CheckRefused as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     except secrets.SimpleFINKeyMismatch as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
@@ -338,7 +339,7 @@ async def check_property_now(
                 asset,
                 today,
                 estimate,
-                source=pv.ESTIMATE_SOURCE,
+                source=ESTIMATE_SOURCE,
             )
     out = await _property_out(session, asset)
     return PropertyCheckOut(

@@ -112,6 +112,10 @@ vi.mock('../../../api/propertyValues', () => ({
   useAssetProperty: () => ({ data: undefined }),
   useSetAssetProperty: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }))
+vi.mock('../../../api/vehicleValues', () => ({
+  useAssetVehicle: () => ({ data: undefined }),
+  useSetAssetVehicle: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}))
 vi.mock('../../../api/liabilities', () => ({
   useCreateLiability: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useUpdateLiability: () => ({ mutateAsync: vi.fn(), isPending: false }),
