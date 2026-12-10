@@ -552,6 +552,10 @@ interface ReportState {
   /** Where it went's table or treemap. Persisted, like the range: someone who
    *  reads the treemap finds the treemap next time. */
   whereItWentView: WhereItWentView
+  /** Asset ids the Net Worth report leaves out (`exclude_assets`). Persisted,
+   *  like the range; an id another budget's, or one since deleted, names
+   *  nothing on the server and changes nothing. */
+  netWorthLeftOut: string[]
   drillDown: DrillDownContext | null
 
   setActiveTab: (tab: ReportTab) => void
@@ -559,6 +563,7 @@ interface ReportState {
    *  name a retired tab (`RETIRED_REPORT_TABS`). False when no tab answers. */
   openTab: (id: string) => boolean
   setWhereItWentView: (view: WhereItWentView) => void
+  setNetWorthLeftOut: (ids: string[]) => void
   setRangeMonths: (months: number) => void
   setNavFavorites: (on: boolean) => void
   setHistoryCategoryId: (id: string) => void
@@ -598,6 +603,7 @@ export const useReportStore = create<ReportState>()(
       runwaySpending: null,
       runwayMoney: null,
       whereItWentView: 'table',
+      netWorthLeftOut: [],
       drillDown: null,
 
       setActiveTab: (tab) => set({ activeTab: tab, drillDown: null }),
@@ -610,6 +616,7 @@ export const useReportStore = create<ReportState>()(
       },
       // The same rows either way, so an open drill still lists what it did.
       setWhereItWentView: (view) => set({ whereItWentView: view }),
+      setNetWorthLeftOut: (ids) => set({ netWorthLeftOut: ids }),
       // Clears the drill for the same reason a filter change does: the open
       // panel's window was resolved against the window that just moved.
       setRangeMonths: (months) => set({ rangeMonths: months, drillDown: null }),
@@ -648,6 +655,7 @@ export const useReportStore = create<ReportState>()(
         runwaySpending: s.runwaySpending,
         runwayMoney: s.runwayMoney,
         whereItWentView: s.whereItWentView,
+        netWorthLeftOut: s.netWorthLeftOut,
       }),
       // A state persisted before a filter field existed arrives without it,
       // and `filters.tagIds.length` on undefined is a blank Reports page for

@@ -21,11 +21,12 @@ import { COLOR_NEGATIVE, COLOR_NET, COLOR_POSITIVE } from './chartColors'
 import { ReportInfoButton, ReportScopeNote } from '../ReportInfoButton'
 import { ReportExportButton } from '../ReportExportButton/ReportExportButton'
 import { ReportRangeSelect } from './rangeSelect'
-import { useReportMonths } from '../../../stores/reportStore'
+import { useReportMonths, useReportStore } from '../../../stores/reportStore'
+import { MultiSelectCombobox } from '../ReportFilters/MultiSelectCombobox'
 import { arrivalMarks, likeForLikeLine } from '../../../utils/trackingStart'
 import { arrivalLines } from './arrivalLines'
 import { TrackingStartNote } from './TrackingStartNote'
-import { staleNote, statedNote } from './netWorthView'
+import { assetPicker, leftOutAfter, leftOutNote, staleNote, statedNote } from './netWorthView'
 import { ReportHeader } from '../ReportHeader'
 
 interface Props {
@@ -37,7 +38,9 @@ export function NetWorthReport({ budgetId }: Props) {
   const { formatMoney, formatMonthShort, formatDate } = useFormatters()
   const moneyAxis = useMoneyAxis()
   const months = useReportMonths()
-  const { data, isLoading, isError, error, refetch } = useNetWorthReport(budgetId, months)
+  const leftOut = useReportStore((s) => s.netWorthLeftOut)
+  const setLeftOut = useReportStore((s) => s.setNetWorthLeftOut)
+  const { data, isLoading, isError, error, refetch } = useNetWorthReport(budgetId, months, leftOut)
   const captureRef = useRef<HTMLDivElement>(null)
 
   if (isLoading) return <div className="report-loading">Loading…</div>
@@ -56,6 +59,9 @@ export function NetWorthReport({ budgetId }: Props) {
     ? statedNote(data.stated_values, 'manual_debt', formatMoney, formatDate)
     : null
   const stale = data ? staleNote(data.stale_balances, data.stale_after_days, formatDate) : null
+  const assets = data?.assets ?? []
+  const picker = assetPicker(assets)
+  const leavesOut = leftOutNote(assets)
 
   const chartData = points.map((p) => ({
     date: formatMonthShort(p.date),
@@ -97,9 +103,23 @@ export function NetWorthReport({ budgetId }: Props) {
             A home whose value is read online counts from the day it was bought: the price paid
             until its estimates begin, then the estimates. Its page says when that is.
           </p>
+          <p>
+            <strong>Assets</strong> chooses which stated values this chart counts — to see net worth
+            without the house, say. The Overview always counts every one.
+          </p>
           <ReportScopeNote report="net-worth" />
         </ReportInfoButton>
         <div className="flex-row ms-auto">
+          {assets.length > 0 && (
+            <MultiSelectCombobox
+              label="Assets"
+              placeholder="All"
+              title="Which assets this report counts"
+              options={picker.options}
+              selectedIds={picker.selectedIds}
+              onChange={(ids) => setLeftOut(leftOutAfter(ids, assets))}
+            />
+          )}
           <ReportRangeSelect />
           <ReportExportButton
             reportId="net-worth"
@@ -128,6 +148,7 @@ export function NetWorthReport({ budgetId }: Props) {
             <MetricCard label="Total Liabilities" value={formatMoney(latest.total_liabilities)} />
           </MetricRow>
         )}
+        {leavesOut && <p className="report-section__subtitle">{leavesOut}</p>}
         {debtsNote && <p className="report-section__subtitle">{debtsNote}</p>}
         {assetsNote && <p className="report-section__subtitle">{assetsNote}</p>}
 

@@ -6,6 +6,7 @@ import type { NetWorthReport } from '../../../types'
  */
 
 type Stated = NetWorthReport['stated_values'][number]
+type ReportAsset = NetWorthReport['assets'][number]
 type Stale = NetWorthReport['stale_balances'][number]
 
 function asOf(date: string | null, formatDate: (d: string) => string): string {
@@ -51,4 +52,34 @@ export function staleNote(
     )
     .join(', ')
   return `Unchanged for ${days}+ days, so flat on the chart because nothing updated ${stale.length === 1 ? 'it' : 'them'}: ${each}.`
+}
+
+/**
+ * The Assets picker: every served asset as an option, and the ones counted
+ * as selected — or none selected while everything counts, which the picker
+ * shows as "All". Choosing none, or every one, counts everything.
+ */
+export function assetPicker(assets: ReportAsset[]): {
+  options: { id: string; label: string }[]
+  selectedIds: string[]
+} {
+  const leftOut = assets.some((a) => !a.counted)
+  return {
+    options: assets.map((a) => ({ id: a.id, label: a.name })),
+    selectedIds: leftOut ? assets.filter((a) => a.counted).map((a) => a.id) : [],
+  }
+}
+
+/** What to leave out after the picker chose `chosen`: the rest, or nothing
+ *  when it chose none. */
+export function leftOutAfter(chosen: string[], assets: ReportAsset[]): string[] {
+  if (chosen.length === 0) return []
+  return assets.filter((a) => !chosen.includes(a.id)).map((a) => a.id)
+}
+
+/** "Leaves out Cedar Wagon." — null when everything counts. */
+export function leftOutNote(assets: ReportAsset[]): string | null {
+  const names = assets.filter((a) => !a.counted).map((a) => a.name)
+  if (names.length === 0) return null
+  return `Leaves out ${names.join(', ')}.`
 }

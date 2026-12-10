@@ -1115,6 +1115,9 @@ export interface NetWorthReport {
     value: number
     as_of: string | null
   }[]
+  /** Every asset with a value, and whether this report counts it (served:
+   *  backend `ReportService.net_worth`). The picker's options. */
+  assets: { id: string; name: string; counted: boolean }[]
   /** Figures in today's net worth unmoved for 60+ days
    *  (`tracking_start.STALE_AFTER_DAYS`). */
   stale_balances: {

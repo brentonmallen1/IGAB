@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { staleNote, statedNote } from './netWorthView'
+import { assetPicker, leftOutAfter, leftOutNote, staleNote, statedNote } from './netWorthView'
 
 const money = (n: number) => `$${n.toLocaleString('en-US')}`
 const day = (d: string) => `<${d}>`
@@ -77,5 +77,38 @@ describe('staleNote', () => {
 
   it('none is no note', () => {
     expect(staleNote([], 60, day)).toBeNull()
+  })
+})
+
+describe('the Assets picker', () => {
+  const house = { id: 'h', name: 'Harborstone House', counted: true }
+  const wagon = { id: 'w', name: 'Cedar Wagon', counted: true }
+
+  it('shows "All" while everything counts', () => {
+    expect(assetPicker([house, wagon])).toEqual({
+      options: [
+        { id: 'h', label: 'Harborstone House' },
+        { id: 'w', label: 'Cedar Wagon' },
+      ],
+      selectedIds: [],
+    })
+  })
+
+  it('selects what counts once something is left out', () => {
+    expect(assetPicker([house, { ...wagon, counted: false }]).selectedIds).toEqual(['h'])
+  })
+
+  it('leaves out what was not chosen', () => {
+    expect(leftOutAfter(['h'], [house, wagon])).toEqual(['w'])
+  })
+
+  it('counts everything when nothing, or everything, is chosen', () => {
+    expect(leftOutAfter([], [house, wagon])).toEqual([])
+    expect(leftOutAfter(['h', 'w'], [house, wagon])).toEqual([])
+  })
+
+  it('names what is left out, and says nothing otherwise', () => {
+    expect(leftOutNote([house, { ...wagon, counted: false }])).toBe('Leaves out Cedar Wagon.')
+    expect(leftOutNote([house, wagon])).toBeNull()
   })
 })

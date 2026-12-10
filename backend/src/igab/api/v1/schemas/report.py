@@ -305,6 +305,12 @@ class StaleBalance(ApiModel):
     last_changed: date | None
 
 
+class NetWorthAsset(ApiModel):
+    id: str
+    name: str
+    counted: bool
+
+
 class NetWorthResponse(ApiModel):
     points: list[NetWorthPoint]
     unmanaged_liability_total: Decimal = Decimal("0")
@@ -318,6 +324,9 @@ class NetWorthResponse(ApiModel):
     #: `like_for_like_change`.
     entered_total: Decimal
     stated_values: list[StatedValueOut]
+    #: Every asset with a value, and whether this report counts it — the
+    #: reader can leave any out (`exclude_assets`).
+    assets: list[NetWorthAsset]
     stale_balances: list[StaleBalance]
     #: `tracking_start.STALE_AFTER_DAYS`, served so the page's copy states the
     #: threshold the list was built with rather than a second copy of it.
