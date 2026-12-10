@@ -1,0 +1,43 @@
+{
+  "message": "200: Success",
+  "source": "fictional",
+  "zillowURL": "https://www.zillow.com/homedetails/1000001_zpid/",
+  "propertyDetails": {
+    "zpid": 1000001,
+    "streetAddress": "41 Harborstone Lane",
+    "city": "Springfield",
+    "zestimate": 512300,
+    "zestimateLowPercent": 6,
+    "zestimateHighPercent": 7,
+    "rentZestimate": 2650,
+    "bedrooms": 3,
+    "bathrooms": 2.5,
+    "livingArea": 1840,
+    "lotAreaValue": 0.21,
+    "lotAreaUnits": "Acres",
+    "yearBuilt": 1987,
+    "homeType": "SINGLE_FAMILY",
+    "homeStatus": "SOLD",
+    "price": 498000,
+    "lastSoldPrice": 498000,
+    "propertyTaxRate": 1.1,
+    "monthlyHoaFee": null,
+    "resoFacts": { "taxAssessedValue": 451000 },
+    "priceHistory": [
+      {
+        "date": "2025-02-25",
+        "event": "Sold",
+        "price": 498000,
+        "source": "Harborstone MLS",
+        "buyerAgent": { "name": "Sam Rivera" },
+        "sellerAgent": { "name": "Jane Doe" }
+      },
+      { "date": "2024-10-28", "event": "Listed for sale", "price": 515000, "source": "Harborstone MLS" },
+      { "date": "2018-05-18", "event": "Sold", "price": 402000, "source": "Public Record" }
+    ],
+    "taxHistory": [
+      { "time": 1765324800000, "taxPaid": 5210.4, "value": 451000 },
+      { "time": 1733788800000, "taxPaid": 5080.1, "value": 438000 }
+    ]
+  }
+}

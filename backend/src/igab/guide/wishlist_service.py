@@ -47,7 +47,7 @@ from igab.db.models import (
     wishlist_item_tags,
     wishlist_mark_seen,
 )
-from igab.domain.dates import month_start
+from igab.domain.dates import first_check_on, month_start
 from igab.domain.exceptions import InvariantViolation, NotFoundError
 from igab.domain.money import quantize_cents
 from igab.domain.price_seen import NOTE_MAX as PRICE_NOTE_MAX
@@ -86,7 +86,6 @@ from igab.guide.wishlist import (
     dot_visible_to,
     ending_of,
     ending_preview,
-    first_check_on,
     line_total,
     link_error,
     mark_is_for,

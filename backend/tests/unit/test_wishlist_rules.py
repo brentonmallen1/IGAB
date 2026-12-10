@@ -8,6 +8,7 @@ from uuid import UUID, uuid4
 
 import pytest
 
+from igab.domain.dates import first_check_on, next_check_on
 from igab.guide.wishlist import (
     WISH_QUANTITY_MAX,
     CandidateInput,
@@ -26,7 +27,6 @@ from igab.guide.wishlist import (
     ending_of,
     ending_preview,
     fill_from_page,
-    first_check_on,
     from_same_vendor,
     is_cooling,
     line_total,
@@ -34,7 +34,6 @@ from igab.guide.wishlist import (
     mark_is_for,
     mark_reached,
     mark_state,
-    next_check_on,
     outcome_of,
     price_now,
     priority_share,

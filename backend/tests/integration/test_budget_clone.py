@@ -19,6 +19,8 @@ from igab.db.models import (
     BudgetAssignment,
     Category,
     Payee,
+    PropertyProfile,
+    PropertyValuationSettings,
     ScheduledTransaction,
     Transaction,
 )
@@ -217,6 +219,37 @@ class TestStructureOnly:
             .all()
         )
         assert [(k.date, k.value) for k in kept] == [(date(2026, 8, 1), Decimal("425000.0000"))]
+
+    async def test_a_tracked_house_arrives_untracked_and_without_the_key(
+        self, db_session, api_client
+    ):
+        """A copy reading the same house would bill the same RealtyAPI
+        account twice for one figure, so the copy keeps the address and
+        switches tracking off; the key and cadence stay with the source."""
+        budget, *_ = await _source(db_session, api_client)
+        asset = Asset(budget_id=budget.id, name="House", asset_type="property")
+        db_session.add(asset)
+        await db_session.flush()
+        db_session.add(
+            PropertyProfile(asset_id=asset.id, address="41 Harborstone Lane", enabled=True)
+        )
+        db_session.add(
+            PropertyValuationSettings(
+                budget_id=budget.id, api_key_encrypted="x", cadence="weekly", providers=[]
+            )
+        )
+        await db_session.commit()
+
+        copy_id = (await _clone(api_client, budget, structure_only=True))["budget_id"]
+        copied = (
+            await db_session.execute(
+                select(PropertyProfile.address, PropertyProfile.enabled)
+                .join(Asset, PropertyProfile.asset_id == Asset.id)
+                .where(Asset.budget_id == copy_id)
+            )
+        ).all()
+        assert copied == [("41 Harborstone Lane", False)]
+        assert await _count(db_session, PropertyValuationSettings, copy_id) == 0
 
 
 class TestAccess:

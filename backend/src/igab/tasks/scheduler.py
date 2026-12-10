@@ -14,6 +14,8 @@ SCHEDULED_TRANSACTIONS_JOB = "process_scheduled_transactions"
 SCHEDULED_TRANSACTIONS_STARTUP_JOB = "process_scheduled_transactions_startup"
 #: The daily read of wishes' pages whose price is watched on a schedule.
 PRICE_WATCH_JOB = "wishlist_price_watch"
+#: The daily read of houses whose estimated value is tracked online.
+PROPERTY_VALUES_JOB = "property_valuations"
 
 
 async def _schema_behind_code(session) -> str | None:
@@ -222,6 +224,18 @@ async def run_price_watch() -> None:
         logger.exception("Wishlist price watch failed")
 
 
+async def run_property_valuations() -> None:
+    """Daily: read the houses whose value is tracked online and due
+    (`tasks/property_valuations.py`). Logged, never raised: whatever is
+    still due is read tomorrow."""
+    from igab.tasks.property_valuations import run_scheduled_property_valuations
+
+    try:
+        await run_scheduled_property_valuations()
+    except Exception:
+        logger.exception("Property valuations failed")
+
+
 async def _sweep_attachments() -> None:
     from igab.tasks.attachment_sweep import sweep_attachments
 
@@ -302,6 +316,19 @@ def start_scheduler() -> None:
         hour=9,
         minute=40,
         id=PRICE_WATCH_JOB,
+        replace_existing=True,
+        coalesce=True,
+        misfire_grace_time=3600,
+    )
+    # Early morning in the household's zone, away from the bills at
+    # midnight and the price watch: a value is owed on no date, and a house
+    # the server missed is simply read the next day.
+    scheduler.add_job(
+        run_property_valuations,
+        trigger="cron",
+        hour=6,
+        minute=30,
+        id=PROPERTY_VALUES_JOB,
         replace_existing=True,
         coalesce=True,
         misfire_grace_time=3600,

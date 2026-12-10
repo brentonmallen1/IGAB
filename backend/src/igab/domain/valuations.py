@@ -1,0 +1,86 @@
+"""A house's estimated value: several estimators, one average.
+
+RealtyAPI reaches five independent valuation models for a US house — Zillow's
+Zestimate, Redfin's estimate, and the three Realtor.com shows (Quantarium,
+Cotality, Collateral Analytics). Each keeps its own dated series
+(`AssetValuation`); the household sees every line and an average, and the
+average is what reaches the value register and so net worth.
+
+The average weighs each ESTIMATOR equally, not each site: Realtor.com's three
+are three separate models that one page happens to show, not one opinion
+counted three times. A series whose newest figure is older than
+`STALE_AFTER_DAYS` on the day asked about drops out rather than pulling the
+average toward last season's number — Zillow's backfill is monthly, Realtor's
+roughly monthly, so a live series always has a point inside the window.
+
+Pure: no session, no I/O. The service and the served chart both call this,
+so the line drawn and the figure recorded are the same arithmetic.
+"""
+
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass
+from datetime import date
+from decimal import Decimal
+
+from igab.domain.money import quantize_cents
+
+#: A series' figure stops counting toward the average this many days after
+#: its date.
+STALE_AFTER_DAYS = 45
+
+
+@dataclass(frozen=True, order=True)
+class ValuePoint:
+    date: date
+    value: Decimal
+
+
+def latest_on(points: Sequence[ValuePoint], day: date, stale_after: int) -> Decimal | None:
+    """The series' newest figure on or before `day`, if it is no older than
+    `stale_after` days. `points` in any order."""
+    best: ValuePoint | None = None
+    for p in points:
+        if p.date <= day and (best is None or p.date > best.date):
+            best = p
+    if best is None or (day - best.date).days > stale_after:
+        return None
+    return best.value
+
+
+def blend_on(
+    series: Mapping[str, Sequence[ValuePoint]],
+    day: date,
+    stale_after: int = STALE_AFTER_DAYS,
+) -> Decimal | None:
+    """The average of every estimator's current figure on `day`, to the
+    cent, or None when no estimator has one. Figures at or below zero are
+    not estimates of a house and are refused upstream; one reaching here
+    raises rather than averaging a house down to nothing."""
+    figures: list[Decimal] = []
+    for name, points in series.items():
+        figure = latest_on(points, day, stale_after)
+        if figure is None:
+            continue
+        if figure <= 0:
+            raise ValueError(f"{name} has a non-positive estimate on {day}: {figure}")
+        figures.append(figure)
+    if not figures:
+        return None
+    return quantize_cents(sum(figures, Decimal(0)) / len(figures))
+
+
+def blended_series(
+    series: Mapping[str, Sequence[ValuePoint]],
+    days: Iterable[date] | None = None,
+    stale_after: int = STALE_AFTER_DAYS,
+) -> list[ValuePoint]:
+    """The average line: `blend_on` at each day in `days` — by default every
+    day any estimator has a point — skipping days with no live estimator."""
+    if days is None:
+        days = {p.date for points in series.values() for p in points}
+    out: list[ValuePoint] = []
+    for day in sorted(set(days)):
+        value = blend_on(series, day, stale_after)
+        if value is not None:
+            out.append(ValuePoint(day, value))
+    return out

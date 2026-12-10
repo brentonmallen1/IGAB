@@ -29,8 +29,8 @@ from sqlalchemy.sql.elements import ColumnElement
 
 from igab.ai import web
 from igab.db.models import PageSnapshot, WishlistItem
+from igab.domain.dates import next_check_on
 from igab.domain.exceptions import InvariantViolation
-from igab.guide.wishlist import next_check_on
 from igab.services import web_reader
 from igab.services.page_loaders import COULD_NOT_LOAD, Loaded
 from igab.services.page_snapshots import PageSnapshotService

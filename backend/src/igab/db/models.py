@@ -2513,6 +2513,126 @@ class AssetValueSnapshot(Base):
     asset: Mapped["Asset"] = relationship(back_populates="values")
 
 
+class PropertyValuationSettings(Base):
+    """A budget's settings for reading houses' estimated values from
+    RealtyAPI (`services/property_valuations.py`): the key, how often, and
+    which sites. At most one row per budget, made the first time the
+    settings are saved; a budget with no row reads the defaults.
+
+    The key is Fernet-encrypted with the bank-sync key (`services.secrets`),
+    never served and never carried in a snapshot (`NOT_CARRIED_COLUMNS`).
+    With no key here the installation's `REALTY_API_KEY` is used.
+
+    The credit figures are the provider's own, read from the headers of the
+    newest response — RealtyAPI bills by the request, and a check that
+    errors still costs, so the balance is shown beside the cadence that
+    spends it.
+    """
+
+    __tablename__ = "property_valuation_settings"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=new_uuid)
+    budget_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("budgets.id", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
+    )
+    api_key_encrypted: Mapped[str | None] = mapped_column(Text)
+    #: `domain.dates.CHECK_CADENCES`.
+    cadence: Mapped[str] = mapped_column(String(10), nullable=False, default="monthly")
+    #: Provider keys (`integrations.realtyapi.providers.PROVIDERS`) to ask.
+    providers: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    credits_limit: Mapped[int | None] = mapped_column(Integer)
+    credits_remaining: Mapped[int | None] = mapped_column(Integer)
+    credits_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+
+class PropertyProfile(Base):
+    """Where a house is, for reading its estimated value online, and what
+    the last reading found. One per asset, made when an address is first
+    given.
+
+    The provider ids are lookups cached so a routine check does not pay to
+    find the house again; changing the address clears them.
+
+    `details` is each site's latest facts, sale history and tax history,
+    keyed by site (`integrations.realtyapi.parsers.PropertyDetails`): a
+    site's entry is replaced when it answers and kept when it fails, and the
+    merged view is shown, never summed. `provider_status` keeps each site's
+    latest outcome apart, so a site the key cannot reach says so on its own
+    row instead of failing the whole check.
+    """
+
+    __tablename__ = "property_profiles"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=new_uuid)
+    asset_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("assets.id", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
+    )
+    address: Mapped[str] = mapped_column(String(300), nullable=False)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    zpid: Mapped[str | None] = mapped_column(String(40))
+    redfin_property_id: Mapped[str | None] = mapped_column(String(40))
+    redfin_listing_id: Mapped[str | None] = mapped_column(String(40))
+    next_check_on: Mapped[_PyDate | None] = mapped_column(Date)
+    last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_error: Mapped[str | None] = mapped_column(Text)
+    last_error_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    #: {provider: {"ok": bool, "error": str | None, "at": iso}} — each site's
+    #: latest outcome.
+    provider_status: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    backfilled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    details: Mapped[dict | None] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+
+class AssetValuation(Base):
+    """One estimator's figure for a house on a day — the per-source series
+    the value chart draws one line each from.
+
+    Apart from `AssetValueSnapshot` on purpose: that register is one point a
+    day and is what net worth reads, so five estimators writing into it
+    would overwrite each other and sum into nonsense. Here every estimator
+    keeps its own series; their average is what reaches the register
+    (`services/property_valuations.py`). `kind` is 'value' or 'rent'.
+    """
+
+    __tablename__ = "asset_valuations"
+    __table_args__ = (
+        UniqueConstraint("asset_id", "kind", "estimator", "date", name="uq_asset_valuation_day"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=new_uuid)
+    asset_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("assets.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    kind: Mapped[str] = mapped_column(String(10), nullable=False, default="value")
+    estimator: Mapped[str] = mapped_column(String(30), nullable=False)
+    date: Mapped[_PyDate] = mapped_column(Date, nullable=False)
+    value: Mapped[Decimal] = mapped_column(Numeric(19, 4), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
 class Liability(Base):
     """A first-class liability, independent of whether a full Account exists.
 

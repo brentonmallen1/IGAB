@@ -49,6 +49,10 @@ class Settings(BaseSettings):
     OLLAMA_HOST: str = "http://localhost:11434"
     OLLAMA_MODEL: str = "llama3.2"
 
+    # RealtyAPI (property values). The installation's key, used by any
+    # budget that has not stored its own (`services/property_valuations.py`).
+    REALTY_API_KEY: str = ""
+
     # Attachments storage
     ATTACHMENTS_DIR: str = "/data/attachments"
 

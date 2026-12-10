@@ -1,0 +1,10 @@
+{
+  "message": "Property details by Property ID and Listing ID fetched successfully",
+  "status": "success",
+  "details": {
+    "aboveTheFold": {
+      "mainHouseInfo": { "listingId": 2000002 },
+      "homeViewFactsDTO": { "propertyId": 3000003 }
+    }
+  }
+}

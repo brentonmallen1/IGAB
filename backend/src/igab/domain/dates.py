@@ -17,6 +17,7 @@ try/except around a calendar edge.
 import calendar
 from dataclasses import dataclass
 from datetime import date, timedelta
+from typing import Literal, get_args
 
 
 def add_months(d: date, months: int) -> date:
@@ -326,3 +327,38 @@ def weekday_counts(start: date, end: date) -> list[int]:
     for i in range(rest):
         counts[(start.weekday() + i) % 7] += 1
     return counts
+
+
+#: How often something read from another site is checked again: a wish's
+#: price page (`guide/wishlist.py`), a house's estimated value
+#: (`services/property_valuations.py`). One spelling for both, so "weekly"
+#: means the same seven days wherever it is chosen.
+CheckCadence = Literal["off", "daily", "weekly", "monthly"]
+CHECK_CADENCES: tuple[CheckCadence, ...] = get_args(CheckCadence)
+
+
+def next_check_on(cadence: str, checked_on: date) -> date | None:
+    """When an item checked on `checked_on` is next due: a day, a week, or
+    the same day next month — clamped, so a check on Jan 31 is next due on
+    Feb 28 (`add_months`). Counted from the day the check ran,
+    not from the day it was due: a server that was down for a week checks
+    once when it comes back, then keeps the cadence from there. None while
+    the cadence is off."""
+    if cadence == "daily":
+        return checked_on + timedelta(days=1)
+    if cadence == "weekly":
+        return checked_on + timedelta(days=7)
+    if cadence == "monthly":
+        return add_months(checked_on, 1)
+    return None
+
+
+def first_check_on(cadence: str, today: date) -> date | None:
+    """When an item whose cadence was just set (or changed) is first due:
+    tomorrow, whatever the cadence. Never today: saving the form must not
+    send a request to another site as a side effect, and "Check now" is
+    there for a reading this minute.
+    None while the cadence is off."""
+    if cadence not in CHECK_CADENCES or cadence == "off":
+        return None
+    return today + timedelta(days=1)

@@ -150,6 +150,12 @@ SNAPSHOT_OMITTED: Mapping[str, str] = MappingProxyType(
         "budget syncing through its source's connection would have one feed "
         "writing the same rows into both. A restore leaves the budget's own "
         "connections standing (PRESERVED_ON_RESTORE).",
+        "property_valuation_settings": "The budget's RealtyAPI key, cadence and "
+        "sites. The key is a credential, and the file is something the person "
+        "hands to someone else -- encrypted with this installation's key, it "
+        "could not be read elsewhere anyway. A restore in place leaves the "
+        "budget's own settings standing (PRESERVED_ON_RESTORE); a copy starts "
+        "from the defaults and the server's REALTY_API_KEY.",
         "api_key_budgets": "Which read-only keys may reach this budget. "
         "Authorization, like budget_members: carrying it would point the "
         "exporter's assistant keys at the importer's budget. The key itself "
@@ -189,6 +195,10 @@ REDACT_ON_NEW_BUDGET: Mapping[tuple[str, str], Any] = MappingProxyType(
         # says nothing about it, and a later link should behave normally.
         ("accounts", "simplefin_sync_enabled"): True,
         ("accounts", "first_sync_complete"): False,
+        # A copy reading the same house would bill the same RealtyAPI account
+        # twice for one figure. Tracking is switched back on by a person, in
+        # the copy, if they want it there.
+        ("property_profiles", "enabled"): False,
     }
 )
 
