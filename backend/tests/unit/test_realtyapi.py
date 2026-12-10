@@ -273,6 +273,49 @@ class TestClient:
         assert caught.value.kind == kind
         assert caught.value.site == "Zillow"
 
+    @pytest.mark.parametrize(
+        ("status", "body", "remaining", "kind"),
+        [
+            # As the docs give them (docs/status-codes, the OpenAPI spec).
+            (402, {}, None, "credits"),
+            (429, {"error": "Rate limit exceeded", "retryAfter": 60}, "40", "rate"),
+            (401, {"error": "Invalid API key"}, None, "auth"),
+            (403, {"error": "Access denied to this endpoint"}, "40", "locked"),
+            # A spent quota under another code would have read "unlock Zillow"
+            # or "slow down".
+            (403, {"message": "You have exceeded the MONTHLY quota for Requests"}, None, "credits"),
+            (429, {"error": "Too many requests"}, "0", "credits"),
+            (403, {}, "0", "credits"),
+            # Inside a 200, as RealtyAPI's other errors arrive.
+            (200, {"message": "429: You have exceeded the monthly quota"}, None, "credits"),
+            (200, {"error": "No credits remaining on the API key"}, None, "credits"),
+            (200, {"error": "Invalid API key"}, None, "auth"),
+            # A balance of 0 does not turn a real miss into a credits error:
+            # the last credit was spent on this very answer.
+            (200, {"message": "404: address required"}, "0", "not_found"),
+        ],
+    )
+    async def test_the_kind_is_read_from_the_words_then_the_balance_then_the_code(
+        self, status, body, remaining, kind
+    ):
+        headers = {"x-credits-remaining": remaining} if remaining is not None else {}
+        handler = lambda r: httpx.Response(status, json=body, headers=headers)  # noqa: E731
+        async with _client_for(handler) as client:
+            with pytest.raises(RealtyAPIError) as caught:
+                await client.zillow_property("41 Harborstone Lane")
+        assert caught.value.kind == kind
+
+    async def test_every_message_reads_as_a_sentence(self):
+        """No "(no status)", no raw codes standing alone, no site wording."""
+        for kind in ("auth", "locked", "credits", "rate", "not_found", "unavailable", "failed"):
+            text = str(RealtyAPIError(kind, "Zillow"))
+            assert text.endswith(".") and "no status" not in text and "{" not in text
+        assert str(RealtyAPIError("failed", "Zillow", 418)) == (
+            "Zillow could not be read (error 418). The next check will try again."
+        )
+        credits = str(RealtyAPIError("credits", "Zillow"))
+        assert "used all its credits" in credits and "renew" in credits
+
     async def test_an_error_never_names_the_address_or_key(self):
         def handler(request: httpx.Request) -> httpx.Response:
             return httpx.Response(

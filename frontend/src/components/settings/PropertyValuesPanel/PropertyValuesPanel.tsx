@@ -23,7 +23,7 @@ import {
   SegmentedControl,
 } from '../../ui'
 import { CHECK_CADENCE_OPTIONS } from '../../../utils/checkCadence'
-import { monthsOfCredits } from './propertySettingsView'
+import { creditsSpent, monthsOfCredits } from './propertySettingsView'
 
 const BLEND_HINT: Record<BlendMethod, string> = {
   median: 'The middle estimate. One site far off the others does not move it.',
@@ -89,6 +89,12 @@ export function PropertyValuesPanel({ budgetId }: { budgetId: string }) {
 
   return (
     <>
+      {creditsSpent(settings.credits_remaining) && (
+        <Banner tone="warning" title="No RealtyAPI credits left">
+          Checks wait until the credits renew at the start of the account’s billing period. To check
+          sooner, add credits or change plan on your RealtyAPI account.
+        </Banner>
+      )}
       {settings.store_key_problem && (
         <Banner tone="warning" title="A key cannot be saved on this budget">
           {settings.store_key_problem}
