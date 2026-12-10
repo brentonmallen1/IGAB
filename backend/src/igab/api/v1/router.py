@@ -29,6 +29,7 @@ from igab.api.v1 import (
     imports,
     liabilities,
     page_readings,
+    property_valuations,
     reconciliation,
     reports,
     scheduled_transactions,
@@ -49,6 +50,7 @@ api_router.include_router(budget_members.router, tags=["budget-members"])
 api_router.include_router(budgets.router, tags=["budgets"])
 api_router.include_router(accounts.router, tags=["accounts"])
 api_router.include_router(assets.router, tags=["assets"])
+api_router.include_router(property_valuations.router, tags=["property-valuations"])
 api_router.include_router(account_types.router, tags=["account-types"])
 api_router.include_router(categories.router, tags=["categories"])
 api_router.include_router(category_plans.router, tags=["category-plans"])

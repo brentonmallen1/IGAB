@@ -6,6 +6,7 @@ from typing import Literal
 from pydantic import Field, model_validator
 
 from igab.api.v1.schemas.base import ApiModel, ClientDated
+from igab.domain.dates import CheckCadence
 from igab.guide.wishlist import (
     LET_GO_REASON_MAX,
     MAX_COOLING_DAYS,
@@ -20,7 +21,7 @@ from igab.guide.wishlist import (
 
 Money = Decimal
 Status = Literal["wanted", "bought", "let_go"]
-Cadence = Literal["off", "daily", "weekly", "monthly"]
+Cadence = CheckCadence
 MarkKind = Literal["none", "drop_pct", "at_or_under"]
 
 

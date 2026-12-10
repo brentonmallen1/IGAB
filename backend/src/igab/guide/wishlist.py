@@ -21,7 +21,7 @@ from urllib.parse import urlsplit
 from uuid import UUID
 
 from igab.ai.web import is_web_link
-from igab.domain.dates import add_months, month_start, month_starts
+from igab.domain.dates import month_start, month_starts
 from igab.domain.matching import name_similarity
 from igab.domain.money import quantize_cents
 
@@ -64,7 +64,6 @@ WISHLIST_OFF = "The wishlist is switched off for this budget. It is turned on in
 
 Status = Literal["wanted", "bought", "let_go"]
 STATUSES: tuple[Status, ...] = ("wanted", "bought", "let_go")
-CADENCES = ("off", "daily", "weekly", "monthly")
 MARK_KINDS = ("none", "drop_pct", "at_or_under")
 
 #: The report and the figures' two windows.
@@ -343,33 +342,6 @@ def keep_one_pin_per_owner(
         if owner in pinned:
             row["is_priority"] = False
         pinned.add(owner)
-
-
-def next_check_on(cadence: str, checked_on: date) -> date | None:
-    """When an item checked on `checked_on` is next due: a day, a week, or
-    the same day next month — clamped, so a check on Jan 31 is next due on
-    Feb 28 (`domain.dates.add_months`). Counted from the day the check ran,
-    not from the day it was due: a server that was down for a week checks
-    once when it comes back, then keeps the cadence from there. None while
-    the cadence is off."""
-    if cadence == "daily":
-        return checked_on + timedelta(days=1)
-    if cadence == "weekly":
-        return checked_on + timedelta(days=7)
-    if cadence == "monthly":
-        return add_months(checked_on, 1)
-    return None
-
-
-def first_check_on(cadence: str, today: date) -> date | None:
-    """When an item whose cadence was just set (or changed) is first due:
-    tomorrow, whatever the cadence. Never today: saving the form must not
-    send a request to a shop as a side effect, and "Check now" is there for
-    a reading this minute. A new link is read at once anyway (`read_link`).
-    None while the cadence is off."""
-    if cadence not in ("daily", "weekly", "monthly"):
-        return None
-    return today + timedelta(days=1)
 
 
 # ── price marks and the menu dot ─────────────────────────────────────────────

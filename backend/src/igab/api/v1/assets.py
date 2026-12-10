@@ -24,6 +24,7 @@ from igab.api.v1.schemas.asset import (
 from igab.db.models import Asset, Liability
 from igab.dependencies import BudgetAccess, CurrentUser, SessionDep, get_change_recorder
 from igab.repositories.asset_repo import AssetRepository
+from igab.services.asset_values import record_derived_move, record_value_point
 from igab.services.change_log import ChangeRecorder, snapshot, snapshots_match
 from igab.utils.clock import recorded_on
 
@@ -36,24 +37,6 @@ def _repo(session: SessionDep) -> AssetRepository:
 
 RepoDep = Annotated[AssetRepository, Depends(_repo)]
 Recorder = Annotated[ChangeRecorder, Depends(get_change_recorder)]
-
-
-async def _record_derived_move(
-    recorder: ChangeRecorder, budget_id: uuid.UUID, asset: Asset, before: dict
-) -> None:
-    """A value-point operation drags (`manual_value`, `value_as_of`) along;
-    recording the pair's move as an explicit asset update in the same batch
-    is what lets undo restore it by field instead of re-deriving."""
-    after = snapshot("asset", asset)
-    if snapshots_match(after, before):  # non-empty diff — the pair moved
-        await recorder.record(
-            budget_id=budget_id,
-            entity_type="asset",
-            entity_id=asset.id,
-            action="update",
-            before=before,
-            after=after,
-        )
 
 
 async def _owned(repo: AssetRepository, budget_id: uuid.UUID, asset_id: uuid.UUID) -> Asset:
@@ -205,35 +188,7 @@ async def add_value(
 ) -> AssetValueOut:
     asset = await _owned(repo, budget_id, asset_id)
     value_date = recorded_on(body.date, body.client_today)
-    # One batch: the point and the derived pair it drags along undo as a
-    # unit. A second entry on the same date replaces the first, so the
-    # record is an update with the replaced figure as `before`.
-    with recorder.batch():
-        existing = next((v for v in await repo.get_values(asset.id) if v.date == value_date), None)
-        point_before = snapshot("asset_value", existing) if existing is not None else None
-        asset_before = snapshot("asset", asset)
-        point = await repo.upsert_value(asset, value_date, body.value)
-        point_after = snapshot("asset_value", point)
-        # Derived pair first, point last: ⌘Z's toast names a batch's newest
-        # row, and "add a value point" is what the person did.
-        await _record_derived_move(recorder, budget_id, asset, asset_before)
-        if point_before is None:
-            await recorder.record(
-                budget_id=budget_id,
-                entity_type="asset_value",
-                entity_id=point.id,
-                action="create",
-                after=point_after,
-            )
-        elif snapshots_match(point_after, point_before):
-            await recorder.record(
-                budget_id=budget_id,
-                entity_type="asset_value",
-                entity_id=point.id,
-                action="update",
-                before=point_before,
-                after=point_after,
-            )
+    point = await record_value_point(repo, recorder, budget_id, asset, value_date, body.value)
     return AssetValueOut.model_validate(point)
 
 
@@ -258,7 +213,7 @@ async def edit_value(
                 status_code=status.HTTP_404_NOT_FOUND, detail="Value point not found"
             )
         point_after = snapshot("asset_value", point)
-        await _record_derived_move(recorder, budget_id, asset, asset_before)
+        await record_derived_move(recorder, budget_id, asset, asset_before)
         if point_before is not None and snapshots_match(point_after, point_before):
             await recorder.record(
                 budget_id=budget_id,
@@ -296,7 +251,7 @@ async def remove_value(
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND, detail="Value point not found"
             )
-        await _record_derived_move(recorder, budget_id, asset, asset_before)
+        await record_derived_move(recorder, budget_id, asset, asset_before)
         await recorder.record(
             budget_id=budget_id,
             entity_type="asset_value",

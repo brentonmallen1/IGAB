@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import toast from 'react-hot-toast'
 import { useCreateAsset, useDeleteAsset, useUpdateAsset, type Asset } from '../../api/assets'
+import { apiErrorMessage } from '../../api/client'
+import { useAssetProperty, useSetAssetProperty } from '../../api/propertyValues'
 import { confirmAsync } from '../../stores/confirmStore'
 import { parseAmountInput } from '../../utils/money'
 import { Dialog } from '../common/Dialog/Dialog'
-import { Button, Field, Input, Select } from '../ui'
+import { Button, CheckboxField, Field, Input, Select } from '../ui'
 
 const TYPES = [
   { value: 'property', label: 'Property' },
@@ -27,6 +29,10 @@ interface Props {
  * value point, because an asset with no point contributes nothing to net
  * worth and a create that quietly produced an invisible asset would read as
  * a failed save.
+ *
+ * A property also takes its address and whether its value is read online
+ * (Settings › Property values). Saving reads nothing: the first reading is
+ * Check now on its page, or the next scheduled run.
  */
 export function AssetSettingsModal({ budgetId, asset, onClose, onDeleted }: Props) {
   const createAsset = useCreateAsset(budgetId)
@@ -39,28 +45,69 @@ export function AssetSettingsModal({ budgetId, asset, onClose, onDeleted }: Prop
   const [asOf, setAsOf] = useState('')
   const [error, setError] = useState<string | null>(null)
 
+  const setProperty = useSetAssetProperty(budgetId)
+  const { data: readings } = useAssetProperty(budgetId, asset?.id ?? null)
+  const profile = readings?.profile ?? null
+  const [address, setAddress] = useState('')
+  const [track, setTrack] = useState(true)
+  // The saved address, once it loads: adjusted while rendering, as React
+  // suggests for state that follows a prop, rather than in an effect.
+  const [loadedProfile, setLoadedProfile] = useState<typeof profile>(null)
+  if (profile && profile !== loadedProfile && loadedProfile === null) {
+    setLoadedProfile(profile)
+    setAddress(profile.address)
+    setTrack(profile.enabled)
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (!name.trim()) {
       setError('Give it a name')
       return
     }
+    const isProperty = assetType === 'property'
+    // No address is fine: the house is simply not read. Whether one is whole
+    // is the server's to say (`ADDRESS_TOO_SHORT`).
+    const where = address.trim()
     setError(null)
+    let saved: Asset
     try {
       if (asset) {
-        await updateAsset.mutateAsync({ id: asset.id, name: name.trim(), asset_type: assetType })
+        saved = await updateAsset.mutateAsync({
+          id: asset.id,
+          name: name.trim(),
+          asset_type: assetType,
+        })
       } else {
         const parsed = value ? parseAmountInput(value) : NaN
-        await createAsset.mutateAsync({
+        saved = await createAsset.mutateAsync({
           name: name.trim(),
           asset_type: assetType,
           ...(isNaN(parsed) ? {} : { value: parsed, value_as_of: asOf || null }),
         })
       }
-      onClose()
     } catch {
       setError('Could not save')
+      return
     }
+    // An address with nothing new to say is not saved again; a cleared one
+    // with tracking off leaves the old address standing, switched off.
+    const changed = profile
+      ? (where !== '' && where !== profile.address) || track !== profile.enabled
+      : where !== ''
+    if (isProperty && changed) {
+      try {
+        await setProperty.mutateAsync({
+          assetId: saved.id,
+          address: where || profile!.address,
+          enabled: track,
+        })
+      } catch (err) {
+        setError(apiErrorMessage(err, 'Saved, but the address was not'))
+        return
+      }
+    }
+    onClose()
   }
 
   async function handleDelete() {
@@ -79,7 +126,7 @@ export function AssetSettingsModal({ budgetId, asset, onClose, onDeleted }: Prop
     onDeleted?.()
   }
 
-  const pending = createAsset.isPending || updateAsset.isPending
+  const pending = createAsset.isPending || updateAsset.isPending || setProperty.isPending
 
   return (
     <Dialog
@@ -119,6 +166,24 @@ export function AssetSettingsModal({ budgetId, asset, onClose, onDeleted }: Prop
             ))}
           </Select>
         </Field>
+        {assetType === 'property' && (
+          <>
+            <Field label="Address" hint="Street, city, state and ZIP, as a listing would write it.">
+              <Input
+                value={address}
+                autoComplete="street-address"
+                onChange={(e) => setAddress(e.target.value)}
+                placeholder="Optional"
+              />
+            </Field>
+            <CheckboxField
+              label="Read its value online"
+              hint="Zillow, Redfin and Realtor.com, on the schedule in Settings › Property values. Saving reads nothing."
+              checked={track}
+              onCheckedChange={setTrack}
+            />
+          </>
+        )}
         {!asset && (
           // The worth and the day it was true are one statement, so they
           // share a row (a column on a phone).

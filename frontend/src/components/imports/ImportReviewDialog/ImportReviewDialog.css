@@ -2,13 +2,6 @@
    panel is --surface-overlay and every block inside it is a sunken well, so
    the sections separate visibly instead of merging into one flat field. */
 
-/* Five steps outgrow a phone: the row scrolls sideways rather than
-   widening the dialog. */
-.import-review__rail {
-  max-width: 100%;
-  overflow-x: auto;
-}
-
 /* The step's number, ringed in the tab's own colour. */
 .import-review__step-n {
   display: inline-flex;

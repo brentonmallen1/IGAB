@@ -100,6 +100,7 @@ const CONTEXT_FIELDS: Record<string, string[]> = {
   category_target: ['category_id'],
   liability_snapshot: ['liability_id'],
   asset_value: ['asset_id'],
+  property_profile: ['asset_id'],
   wish_price: ['wish_id'],
 }
 
@@ -131,6 +132,9 @@ const FIGURE_SUMMARY: Record<string, (snap: Snap) => string> = {
   category_target: (s) => (s.target_amount ? `Goal ${money(s.target_amount)}` : ''),
   liability_snapshot: (s) => datedFigure(s.balance, s.date),
   asset_value: (s) => datedFigure(s.value, s.date),
+  property_profile: (s) =>
+    s.address ? `${s.address as string}${s.enabled === false ? ' · not tracked' : ''}` : '',
+  property_settings: (s) => (s.cadence ? `Checked ${s.cadence as string}` : ''),
   wish_price: (s) => datedFigure(s.price, s.seen_on),
   reconciliation: (s) => (s.statement_balance ? `Statement ${money(s.statement_balance)}` : ''),
   card_ending: (s) => (s.last4 ? `Card ending ${s.last4 as string}` : ''),

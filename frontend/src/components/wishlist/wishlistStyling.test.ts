@@ -15,8 +15,15 @@ import { SRC, TAILWIND_SOURCES } from '../../test-utils/tailwind'
  * and no reaching past the surfaces for a raw `--bg-*` variable.
  */
 // The Wishlist report too: rebuilt with the wishlist, held to the same.
-// Its chart's colours are recharts props naming the chart tokens.
-const FOLDERS = ['components/wishlist', 'pages/WishlistPage', 'components/reports/wishlist']
+// Its chart's colours are recharts props naming the chart tokens. Property
+// values were built on the design system from their first line as well.
+const FOLDERS = [
+  'components/wishlist',
+  'pages/WishlistPage',
+  'components/reports/wishlist',
+  'components/assets/property',
+  'components/settings/PropertyValuesPanel',
+]
 
 function files(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -39,7 +46,7 @@ const RULES: [string, RegExp][] = [
   ['reads a raw --bg-* variable', /var\(--bg-/],
 ]
 
-describe('the wishlist styles itself only through the design system', () => {
+describe('the rebuilt areas style themselves only through the design system', () => {
   const all = FOLDERS.flatMap((f) => files(join(SRC, f))).map((p) => relative(SRC, p))
 
   it('scans every folder, and Tailwind does too', () => {

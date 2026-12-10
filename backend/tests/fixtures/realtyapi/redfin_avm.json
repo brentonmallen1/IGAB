@@ -1,0 +1,13 @@
+{
+  "message": "AVM fetched successfully",
+  "status": "success",
+  "data": {
+    "__root": {
+      "avmInfo": {
+        "propertyId": 3000003,
+        "predictedValue": 503900.01,
+        "lastSoldPrice": 498000
+      }
+    }
+  }
+}

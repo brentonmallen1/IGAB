@@ -273,6 +273,33 @@ class TestARestorePutsTheBudgetBack:
         ).scalar_one()
         assert pointer == full.connection_id
 
+    async def test_the_property_value_key_and_cadence_survive_a_restore(
+        self, api_client, db_session, snapshot_store
+    ):
+        """The file leaves the RealtyAPI settings behind — the key is a
+        credential — so a restore that cleared the budget would end with
+        the key gone and the cadence back to its default. The houses'
+        addresses and readings do travel, and come back."""
+        full = await build_full_budget(db_session, api_client.test_user)
+        body = await _export(api_client, full.id)
+        with zipfile.ZipFile(io.BytesIO(body)) as archive:
+            assert "tables/property_valuation_settings.ndjson" not in archive.namelist()
+            assert "tables/property_profiles.ndjson" in archive.namelist()
+
+        await _restore(api_client, full.id, body, confirm=full.budget.name)
+
+        table = _table("property_valuation_settings")
+        row = (
+            await db_session.execute(
+                select(table.c.api_key_encrypted, table.c.cadence).where(
+                    table.c.budget_id == full.id
+                )
+            )
+        ).one()
+        assert row == ("not-a-real-ciphertext", "weekly")
+        profiles = _table("property_profiles")
+        assert (await db_session.scalar(select(func.count()).select_from(profiles))) == 1
+
     async def test_a_connection_removed_since_the_export_is_not_named(
         self, api_client, db_session, snapshot_store
     ):

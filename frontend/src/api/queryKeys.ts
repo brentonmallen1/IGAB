@@ -48,6 +48,7 @@ export const ROOT = {
   archivedCategories: 'archivedCategories',
   assetValues: 'asset-values',
   assets: 'assets',
+  assetProperty: 'asset-property',
   assignPreview: 'assignPreview',
   assignStrategies: 'assignStrategies',
   attachmentBlob: 'attachmentBlob',
@@ -133,6 +134,7 @@ export const ROOT = {
   transferCandidates: 'transfer-candidates',
   users: 'users',
   wishlist: 'wishlist',
+  propertySettings: 'property-settings',
 } as const
 
 export type QueryRoot = (typeof ROOT)[keyof typeof ROOT]

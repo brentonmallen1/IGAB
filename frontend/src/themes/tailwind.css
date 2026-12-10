@@ -28,6 +28,8 @@
 @source "../components/wishlist";
 @source "../pages/WishlistPage";
 @source "../components/reports/wishlist";
+@source "../components/assets/property";
+@source "../components/settings/PropertyValuesPanel";
 
 @theme inline reference {
   /* Clear the defaults: only the scale below exists. */

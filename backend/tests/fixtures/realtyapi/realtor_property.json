@@ -1,0 +1,39 @@
+{
+  "message": "Success",
+  "source": "realtor.com",
+  "detail": {
+    "status": "sold",
+    "last_sold_price": 498000,
+    "last_sold_date": "2025-02-25",
+    "list_price": 515000,
+    "advertisers": [{ "name": "Jane Doe", "type": "seller" }],
+    "estimates": {
+      "current_values": [
+        { "source": { "type": "quantarium", "name": "Quantarium" }, "estimate": 499000, "isbest_homevalue": true },
+        { "source": { "type": "corelogic", "name": "Cotality" }, "estimate": 400000 },
+        { "source": { "type": "collateral", "name": "Collateral Analytics" }, "estimate": 506000 }
+      ],
+      "historical_values": [
+        {
+          "source": { "type": "quantarium", "name": "Quantarium" },
+          "estimates": [
+            { "estimate": 499000, "date": "2026-12-02" },
+            { "estimate": 495000, "date": "2026-11-02" }
+          ]
+        },
+        {
+          "source": { "type": "corelogic", "name": "Cotality" },
+          "estimates": [{ "estimate": 400000, "date": "2026-11-09" }]
+        }
+      ],
+      "forecast_values": []
+    },
+    "property_history": [
+      { "date": "2025-02-25", "event_name": "Sold", "price": 498000, "source_name": "Harborstone MLS" },
+      { "date": "2024-10-28", "event_name": "Listed", "price": 515000, "source_name": "Harborstone MLS" }
+    ],
+    "tax_history": [
+      { "year": 2025, "tax": 5210, "assessment": { "building": null, "land": null, "total": 451000 } }
+    ]
+  }
+}

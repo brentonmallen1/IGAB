@@ -51,6 +51,8 @@ from igab.db.models import (
     LiabilityBalanceSnapshot,
     PageSnapshot,
     Payee,
+    PropertyProfile,
+    PropertyValuationSettings,
     ReconciliationSnapshot,
     ScheduledTransaction,
     Tag,
@@ -96,6 +98,15 @@ ENTITY_MODELS: dict[str, type] = {
     "wish_price": PageSnapshot,
     "liability": Liability,
     "asset": Asset,
+    # Where a house is, for reading its value online. A hard row: undoing
+    # the first address removes it (the readings stay — they are the
+    # asset's, `AssetValuation`).
+    "property_profile": PropertyProfile,
+    # The budget's cadence and sites. Only updates are recorded: the row is
+    # made unrecorded the first time anything is saved
+    # (`property_valuations.ensure_settings`), so undo can never delete the
+    # stored key along with it. The key itself is never recorded.
+    "property_settings": PropertyValuationSettings,
     "scheduled_transaction": ScheduledTransaction,
     "budget_view": BudgetView,
     "budget_filter": BudgetFilter,
@@ -259,6 +270,25 @@ SNAPSHOT_FIELDS: dict[str, tuple[str, ...]] = {
     # restores it by field instead of re-running the derivation.
     "asset": ("name", "asset_type", "manual_value", "value_as_of"),
     "asset_value": ("asset_id", "date", "value", "source"),
+    # The person's fields only: the cached site ids, the next check and the
+    # last reading are the check's bookkeeping, not something undo restores.
+    # The site ids, the one-time history flag and the details belong to the
+    # address: a new address clears them (`forget_site_ids`), so undoing it
+    # must put them back, or the old house comes back with no Details tab
+    # and pays its one-time credits again.
+    "property_profile": (
+        "asset_id",
+        "address",
+        "enabled",
+        "zpid",
+        "redfin_property_id",
+        "redfin_listing_id",
+        "backfilled_at",
+        "details",
+        "provider_status",
+    ),
+    # Never `api_key_encrypted` — a credential has no place in the log.
+    "property_settings": ("cadence", "providers", "blend"),
     "wish_price": (
         "wish_id",
         "price",

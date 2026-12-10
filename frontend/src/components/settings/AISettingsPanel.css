@@ -67,11 +67,7 @@
 
 /* ── tabs: what each part of AI is for ─────────────────────────────── */
 
-/* Five tabs outgrow a phone: the row scrolls sideways rather than
-   widening the page. */
 .ai-tabs {
-  max-width: 100%;
-  overflow-x: auto;
   margin-top: var(--spacing-md);
 }
 

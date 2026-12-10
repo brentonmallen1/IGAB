@@ -49,6 +49,7 @@ export type SettingsSectionId =
   | 'data'
   | 'updates'
   | 'simplefin'
+  | 'property-values'
   | 'sync-logs'
   | 'ai'
   | 'users'
@@ -176,6 +177,17 @@ export const SETTINGS_SECTIONS: SettingsSectionDef[] = [
     needsBudget: true,
     description: 'The banks this budget syncs from, and when each one runs.',
     keywords: 'bank sync connection',
+  },
+  {
+    id: 'property-values',
+    label: 'Property values',
+    page: 'settings',
+    group: 'this-budget',
+    needsBudget: true,
+    description:
+      'Reading what this budget’s houses are worth from Zillow, Redfin and Realtor.com: the key, how often, which sites, and what it costs.',
+    keywords:
+      'house home zillow redfin realtor realtyapi estimate zestimate appraisal asset credits',
   },
   // ── Data & access ──
   {

@@ -1,0 +1,23 @@
+{
+  "message": "200: Success",
+  "source": "fictional",
+  "GraphType": "zestimate_history",
+  "RecentFirst": true,
+  "DataPoints": {
+    "streetAddress": "41 Harborstone Lane",
+    "homeValueChartData": [
+      {
+        "name": "This home",
+        "points": [
+          { "x": 1796083200000, "y": 512300 },
+          { "x": 1793491200000, "y": 509000 },
+          { "x": 1790812800000, "y": 505000 }
+        ]
+      },
+      {
+        "name": "Sale",
+        "points": [{ "x": 1525132800000, "y": 402000 }]
+      }
+    ]
+  }
+}

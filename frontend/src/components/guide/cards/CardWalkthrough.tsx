@@ -32,7 +32,6 @@ export function CardWalkthrough({ example }: Props) {
     <div className="card-walk">
       <Tabs
         label={`Months of ${example.title}`}
-        className="card-walk__months"
         value={String(at)}
         onValueChange={(v) => setAt(Number(v))}
         options={example.months.map((m, i) => ({ value: String(i), label: m.label }))}

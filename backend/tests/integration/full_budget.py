@@ -34,6 +34,7 @@ from igab.db.models import (
     AIMessage,
     ApiKey,
     ApiKeyBudget,
+    AssetValuation,
     Budget,
     BudgetFilter,
     BudgetFilterCategory,
@@ -54,6 +55,8 @@ from igab.db.models import (
     ImportBatch,
     ImportPlanMonth,
     PageSnapshot,
+    PropertyProfile,
+    PropertyValuationSettings,
     ReconciliationSnapshot,
     SyncRun,
     SyncRunAccount,
@@ -251,6 +254,25 @@ async def build_full_budget(session: AsyncSession, owner: User) -> FullBudget:
     )
     await asset_repo.upsert_value(asset, TODAY, Decimal("300000.00"))
     managed.linked_asset_id = asset.id
+    # Its value read online: the budget's settings, the house's address,
+    # and one estimator's figure. The key is a placeholder ciphertext — the
+    # snapshot must leave it behind whatever it holds.
+    session.add(
+        PropertyValuationSettings(
+            budget_id=budget.id,
+            api_key_encrypted="not-a-real-ciphertext",
+            cadence="weekly",
+            providers=["zillow", "realtor"],
+        )
+    )
+    session.add(
+        PropertyProfile(asset_id=asset.id, address="41 Harborstone Lane, Springfield", enabled=True)
+    )
+    session.add(
+        AssetValuation(
+            asset_id=asset.id, kind="value", estimator="zillow", date=TODAY, value=Decimal("301000")
+        )
+    )
     await session.flush()
 
     tag = await create_tag(session, budget)

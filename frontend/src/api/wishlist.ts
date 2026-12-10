@@ -17,7 +17,8 @@ import type { WishlistFigures, WishlistRange } from '../types'
 // Money arrives as a JSON number, like every `ApiModel` response.
 
 export type WishStatus = 'wanted' | 'bought' | 'let_go'
-export type CheckCadence = 'off' | 'daily' | 'weekly' | 'monthly'
+export type { CheckCadence } from '../utils/checkCadence'
+import type { CheckCadence } from '../utils/checkCadence'
 export type MarkKind = 'none' | 'drop_pct' | 'at_or_under'
 export type { WishDaysToBuy, WishlistFigures, WishlistRange } from '../types'
 

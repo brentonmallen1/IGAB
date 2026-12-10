@@ -80,44 +80,52 @@ export function Tabs<T extends string>({
     refs.current[to]?.focus()
   }
 
+  // A row wider than its space scrolls sideways instead of running off the
+  // edge. The scroller is a wrapper, not the tablist: a scroller clips at its
+  // padding box, and the selected tab's underline sits one pixel into the
+  // tablist's border, so overflow on the tablist itself cut it short. Guide
+  // tools, the card walkthrough, AI settings and the import rail each set
+  // their own overflow on the tablist before this.
   return (
-    <div
-      role="tablist"
-      aria-label={label}
-      className={cn('flex border-b border-edge', fill ? 'w-full' : 'w-fit', className)}
-    >
-      {options.map((o, i) => {
-        const selected = o.value === value
-        return (
-          <button
-            key={o.value}
-            ref={(el) => {
-              refs.current[i] = el
-            }}
-            type="button"
-            role="tab"
-            id={idPrefix ? tabId(idPrefix, o.value) : undefined}
-            aria-controls={idPrefix && selected ? tabPanelId(idPrefix) : undefined}
-            aria-selected={selected}
-            aria-disabled={o.inactive}
-            tabIndex={selected ? 0 : -1}
-            onClick={() => onValueChange(o.value)}
-            onKeyDown={(e) => onKeyDown(e, i)}
-            className={cn(
-              '-mb-px inline-flex h-control cursor-pointer items-center justify-center gap-xs',
-              'whitespace-nowrap border-b-2 border-transparent px-md text-sm font-medium',
-              'rounded-t-control text-fg-secondary transition-colors duration-150 hover:text-fg',
-              'aria-selected:border-accent aria-selected:bg-accent/12 aria-selected:text-accent',
-              'aria-disabled:cursor-default aria-disabled:opacity-50 aria-disabled:hover:text-fg-secondary',
-              '[&_svg]:size-icon [&_svg]:shrink-0',
-              fill && 'min-w-0 flex-1 phone:px-xs',
-              'phone:min-h-tap'
-            )}
-          >
-            {o.label}
-          </button>
-        )
-      })}
+    <div className={cn('max-w-full overflow-x-auto', fill ? 'w-full' : 'w-fit')}>
+      <div
+        role="tablist"
+        aria-label={label}
+        className={cn('flex border-b border-edge', fill ? 'w-full' : 'w-fit', className)}
+      >
+        {options.map((o, i) => {
+          const selected = o.value === value
+          return (
+            <button
+              key={o.value}
+              ref={(el) => {
+                refs.current[i] = el
+              }}
+              type="button"
+              role="tab"
+              id={idPrefix ? tabId(idPrefix, o.value) : undefined}
+              aria-controls={idPrefix && selected ? tabPanelId(idPrefix) : undefined}
+              aria-selected={selected}
+              aria-disabled={o.inactive}
+              tabIndex={selected ? 0 : -1}
+              onClick={() => onValueChange(o.value)}
+              onKeyDown={(e) => onKeyDown(e, i)}
+              className={cn(
+                '-mb-px inline-flex h-control cursor-pointer items-center justify-center gap-xs',
+                'whitespace-nowrap border-b-2 border-transparent px-md text-sm font-medium',
+                'rounded-t-control text-fg-secondary transition-colors duration-150 hover:text-fg',
+                'aria-selected:border-accent aria-selected:bg-accent/12 aria-selected:text-accent',
+                'aria-disabled:cursor-default aria-disabled:opacity-50 aria-disabled:hover:text-fg-secondary',
+                '[&_svg]:size-icon [&_svg]:shrink-0',
+                fill && 'min-w-0 flex-1 phone:px-xs',
+                'phone:min-h-tap'
+              )}
+            >
+              {o.label}
+            </button>
+          )
+        })}
+      </div>
     </div>
   )
 }

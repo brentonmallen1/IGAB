@@ -103,7 +103,11 @@ class TestEveryTableIsClassified:
         # 36 still (2026-12-06): `wishlist_projects` left and `wishlist_tags`
         # took its place — the wishlist's own tags, which projects became.
         # Cascade on budget delete; carried by snapshots.
-        assert counted[Scope.OWNED] == 36
+        # 37: `property_valuation_settings` joined (2026-12-09) — a budget's
+        # RealtyAPI key, cadence and sites. Cascades on budget delete;
+        # SNAPSHOT_OMITTED (the key is a credential) and PRESERVED_ON_RESTORE,
+        # as the bank connections are.
+        assert counted[Scope.OWNED] == 37
         # 12: `asset_value_snapshots` rides in as its child, and
         # `budget_filter_tags` joined (2026-09-06) — a filter's tag axis,
         # scoped through its filter like `budget_filter_categories`.
@@ -122,7 +126,12 @@ class TestEveryTableIsClassified:
         # carries, anchored through the item. Carried by snapshots.
         # 18: `wishlist_mark_seen` joined (2026-12-06) — when each person
         # last opened an item, anchored through it. Left out of snapshots.
-        assert counted[Scope.CHILD] == 18
+        # 20: `property_profiles` and `asset_valuations` joined (2026-12-09),
+        # both anchored through their asset — a house's address and site
+        # bookkeeping, and every estimator's dated figure. Carried by
+        # snapshots; a copy in another budget arrives with tracking off
+        # (REDACT_ON_NEW_BUDGET), so two budgets never bill one house twice.
+        assert counted[Scope.CHILD] == 20
         # 4: `import_account_mappings` joined as global (2026-09-06) — the
         # import mapping step's memory, keyed by account name and per user. It
         # exists to outlive the budget an import built, so budget scope is the

@@ -914,6 +914,10 @@ PRESERVED_ON_RESTORE: Mapping[str, str] = MappingProxyType(
         "be deleting them for good -- every restore would end with the bank "
         "disconnected and a new setup token to fetch. Restored accounts that "
         "named one go on naming it (_standing_rows).",
+        "property_valuation_settings": "The budget's RealtyAPI key and cadence "
+        "are not in the file (SNAPSHOT_OMITTED: the key is a credential), so "
+        "deleting them here would leave every restore with property values "
+        "unconfigured and the key to paste in again.",
     }
 )
 

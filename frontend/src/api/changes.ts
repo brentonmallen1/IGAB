@@ -40,6 +40,8 @@ export interface Change {
     | 'liability_snapshot'
     | 'asset'
     | 'asset_value'
+    | 'property_profile'
+    | 'property_settings'
     | 'wish_price'
     | 'scheduled_transaction'
     | 'budget_view'
@@ -337,6 +339,9 @@ export function invalidateAfterUndo(
   qc.invalidateQueries({ queryKey: [ROOT.liabilityAmortization] })
   qc.invalidateQueries({ queryKey: [ROOT.assets] })
   qc.invalidateQueries({ queryKey: [ROOT.assetValues] })
+  // A house's address and readings, and the budget's property-value settings.
+  qc.invalidateQueries({ queryKey: [ROOT.assetProperty] })
+  qc.invalidateQueries({ queryKey: [ROOT.propertySettings] })
 
   // Tags and their memberships.
   qc.invalidateQueries({ queryKey: [ROOT.tags] })
