@@ -170,22 +170,25 @@ def counted_series(
     else's house. With no purchase date, or no check yet, the register is
     all there is.
     """
-    begin = blended_series(estimates, method=method, stale_after=stale_after)
+    blend = blended_series(estimates, method=method, stale_after=stale_after)
+    estimates_begin = blend[0].date if blend else None
     started = next((p.date for p in register if p.estimated), None)
     history: list[ValuePoint] = []
     paid_point: ValuePoint | None = None
     if bought_on is not None and started is not None and bought_on < started:
-        days = {p.date for p in begin if bought_on < p.date < started}
-        if paid is None:
-            days.add(bought_on)
-        else:
+        days = {p.date for p in blend if bought_on < p.date < started}
+        # The price paid fills only the years the estimates do not reach;
+        # once they begin, the purchase day reads the blend like any other.
+        if paid is not None and (estimates_begin is None or bought_on < estimates_begin):
             paid_point = ValuePoint(bought_on, paid)
             history.append(paid_point)
+        else:
+            days.add(bought_on)
         history += blended_series(estimates, days, method=method, stale_after=stale_after)
     typed = {p.date for p in register}
     kept = [p for p in history if p.date not in typed]
     return CountedSeries(
         points=sorted([*kept, *(ValuePoint(p.date, p.value) for p in register)]),
-        estimates_begin=begin[0].date if begin else None,
+        estimates_begin=estimates_begin,
         paid=paid if paid_point in kept else None,
     )

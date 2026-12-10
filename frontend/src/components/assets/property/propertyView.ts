@@ -209,8 +209,8 @@ export function homeType(raw: string): string {
  * from served facts: the server decides what counts (`counted_series`).
  *
  * - no purchase date: ask for one;
- * - bought before the estimates, price paid known: say the price counts
- *   until they begin;
+ * - price paid served (bought before the estimates begin): say it counts
+ *   until they do;
  * - counted from after the purchase (no price on record): say so, and how
  *   to count it from the purchase.
  */
@@ -224,7 +224,7 @@ export function netWorthStartNote(
     return 'Add the date you bought it (Edit) to count its estimate history in net worth.'
   }
   if (!start?.counted_from || !start.estimates_begin) return null
-  if (start.paid !== null && start.estimates_begin > acquiredOn) {
+  if (start.paid !== null) {
     return `Estimates begin ${date(start.estimates_begin)}. Until then net worth counts the ${money(start.paid)} paid.`
   }
   if (start.counted_from > acquiredOn) {

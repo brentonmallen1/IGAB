@@ -193,6 +193,7 @@ class TestCountedSeries:
         "redfin": pts(("2026-10-15", "530000")),
     }
     CHECK = RegisterPoint(date(2026, 11, 10), Decimal("525000"), estimated=True)
+    CHECK_POINT = ValuePoint(date(2026, 11, 10), Decimal("525000"))
 
     def counted(self, bought, register=(CHECK,), paid=None, method="mean"):
         return counted_series(
@@ -231,6 +232,23 @@ class TestCountedSeries:
         """Not zero-then-a-jump made up for the gap: from the first estimate."""
         counted = self.counted("2016-06-01")
         assert (counted.counted_from, counted.paid) == (date(2026, 9, 1), None)
+
+    def test_bought_once_the_estimates_have_begun_reads_the_blend_not_the_price(self):
+        """The price paid fills only the years the estimates do not reach."""
+        counted = self.counted("2026-09-20", paid="480000")
+        assert counted.points[0] == ValuePoint(date(2026, 9, 20), Decimal("500000.00"))
+        assert counted.paid is None
+
+    def test_no_estimates_at_all_counts_the_price_paid_until_the_first_check(self):
+        counted = counted_series(
+            [self.CHECK],
+            {},
+            method="mean",
+            bought_on=date(2016, 6, 1),
+            paid=Decimal("402000"),
+        )
+        assert counted.points == [ValuePoint(date(2016, 6, 1), Decimal("402000")), self.CHECK_POINT]
+        assert (counted.estimates_begin, counted.paid) == (None, Decimal("402000"))
 
     def test_a_value_typed_on_the_purchase_day_wins_over_the_price_paid(self):
         typed = RegisterPoint(date(2016, 6, 1), Decimal("410000"), estimated=False)

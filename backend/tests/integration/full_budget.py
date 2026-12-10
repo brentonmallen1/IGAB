@@ -250,7 +250,10 @@ async def build_full_budget(session: AsyncSession, owner: User) -> FullBudget:
 
     asset_repo = AssetRepository(session)
     asset = await asset_repo.create(
-        budget_id=budget.id, name="Maple St House", asset_type="property"
+        budget_id=budget.id,
+        name="Maple St House",
+        asset_type="property",
+        acquired_on=date(2019, 5, 3),
     )
     await asset_repo.upsert_value(asset, TODAY, Decimal("300000.00"))
     managed.linked_asset_id = asset.id
