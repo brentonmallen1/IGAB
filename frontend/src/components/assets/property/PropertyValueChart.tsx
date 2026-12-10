@@ -14,7 +14,9 @@ import { BLEND_LABEL, BLEND_METHODS } from '../../../api/propertyValues'
 import { useFormatters } from '../../../hooks/useFormatters'
 import { useMoneyAxis } from '../../../hooks/useMoneyAxis'
 import { useIsMobile } from '../../../hooks/useMediaQuery'
+import { dayToTime, timeToDay } from '../../../utils/dates'
 import { ChartTooltip } from '../../reports/charts/ChartTooltip'
+import { LineSwatch } from '../valueOnline/LineSwatch'
 import { COLOR_NET, chartColor } from '../../reports/charts/chartColors'
 import { Button, SegmentedControl, cn } from '../../ui'
 import {
@@ -23,13 +25,11 @@ import {
   MARKER_LABEL,
   RECORDED_KEY,
   chartRows,
-  dayToTime,
   estimatorSlot,
   eventMarkers,
   markerRows,
   rangeStart,
   rangeTicks,
-  timeToDay,
   valueSeries,
   type ChartRange,
 } from './propertyView'
@@ -226,7 +226,7 @@ export function PropertyValueChart({ readings, recorded, order, today }: Props) 
                 onFocus={() => setPointed(s.estimator)}
                 onBlur={() => setPointed(null)}
               >
-                <Swatch
+                <LineSwatch
                   color={off ? 'var(--text-muted)' : chartColor(estimatorSlot(s.estimator, order))}
                 />
                 {s.label}
@@ -238,32 +238,15 @@ export function PropertyValueChart({ readings, recorded, order, today }: Props) 
       <ul className="m-0 flex list-none flex-wrap gap-x-lg gap-y-xs p-0 text-xs text-fg-secondary">
         {BLEND_METHODS.map((m: BlendMethod) => (
           <li key={m} className="flex items-center gap-xs">
-            <Swatch color={COLOR_NET} dashed={m !== chosen} thick={m === chosen} />
+            <LineSwatch color={COLOR_NET} dashed={m !== chosen} thick={m === chosen} />
             {BLEND_LABEL[m]} of the sources{m === chosen ? ' — recorded' : ''}
           </li>
         ))}
         <li className="flex items-center gap-xs">
-          <Swatch color="var(--text-primary)" />
+          <LineSwatch color="var(--text-primary)" />
           In the register
         </li>
       </ul>
     </figure>
-  )
-}
-
-/** A line sample in a key: SVG attributes, so the colour stays a token. */
-function Swatch({ color, dashed, thick }: { color: string; dashed?: boolean; thick?: boolean }) {
-  return (
-    <svg aria-hidden width="16" height="6" viewBox="0 0 16 6" className="shrink-0">
-      <line
-        x1="0"
-        y1="3"
-        x2="16"
-        y2="3"
-        stroke={color}
-        strokeWidth={thick ? 3 : 2}
-        strokeDasharray={dashed ? '4 3' : undefined}
-      />
-    </svg>
   )
 }

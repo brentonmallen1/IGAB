@@ -1,7 +1,4 @@
-import { RefreshCw } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import toast from 'react-hot-toast'
-import { apiErrorMessage } from '../../../api/client'
 import {
   BLEND_LABEL,
   useCheckProperty,
@@ -12,7 +9,6 @@ import {
 import { useFormatters } from '../../../hooks/useFormatters'
 import { useIsMobile } from '../../../hooks/useMediaQuery'
 import { today as localToday } from '../../../utils/dates'
-import { useUndoToast } from '../../../utils/toastUndo'
 import { Surface } from '../../common/Surface'
 import {
   Badge,
@@ -27,6 +23,8 @@ import {
   type Fact,
 } from '../../ui'
 import { PropertyValueChart } from './PropertyValueChart'
+import { ValueOnlineHeader } from '../valueOnline/ValueOnlineHeader'
+import { checkOutcome } from '../valueOnline/valueOnline'
 import { homeType, netWorthStartNote, rentSeries, sourceRows, valueSeries } from './propertyView'
 
 type Tab = 'register' | 'sources' | 'details' | 'sales' | 'tax' | 'rent'
@@ -59,8 +57,7 @@ export function PropertySection({
   register,
 }: Props) {
   const check = useCheckProperty(budgetId)
-  const notify = useUndoToast()
-  const { formatMoney, formatDate, formatDateTime } = useFormatters()
+  const { formatMoney, formatDate } = useFormatters()
   const [tab, setTab] = useState<Tab>('register')
   const isMobile = useIsMobile()
 
@@ -81,24 +78,18 @@ export function PropertySection({
   ]
 
   async function handleCheck() {
-    try {
-      const result = await check.mutateAsync(assetId)
-      const failed = Object.keys(result.failed).length
-      if (result.recorded_value !== null) {
-        notify(
-          `Recorded ${formatMoney(result.recorded_value)}${failed ? ` · ${failed} site${failed === 1 ? '' : 's'} failed` : ''}`,
-          'latest'
-        )
-      } else if (result.register_note) {
-        toast(result.register_note)
-      } else if (result.landed.length === 0) {
-        toast.error(result.profile?.last_error ?? 'No site answered.')
-      } else {
-        toast.success('Read')
-      }
-    } catch (err) {
-      toast.error(apiErrorMessage(err, 'Could not check the value'))
-    }
+    const result = await check.mutateAsync(assetId)
+    const failed = Object.keys(result.failed).length
+    return checkOutcome(
+      {
+        recorded_value: result.recorded_value,
+        register_note: result.register_note,
+        landed: result.landed.length,
+        failed: failed ? `${failed} site${failed === 1 ? '' : 's'} failed` : null,
+        last_error: result.profile?.last_error ?? 'No site answered.',
+      },
+      formatMoney
+    )
   }
 
   // Short labels on a phone, where five long ones ran off the edge.
@@ -118,35 +109,16 @@ export function PropertySection({
 
   return (
     <Surface variant="raised" className="flex flex-col gap-md p-lg">
-      <div className="flex items-start gap-sm">
-        <div className="flex min-w-0 flex-col gap-2xs">
-          <h2 className="m-0 flex items-center gap-sm text-base font-semibold text-fg">
-            Value online
-            {!profile.enabled && <Badge tone="warning">Tracking off</Badge>}
-          </h2>
-          <span className="text-sm text-fg-secondary">{profile.address}</span>
-        </div>
-        <Button className="ms-auto shrink-0" busy={check.isPending} onClick={handleCheck}>
-          <RefreshCw aria-hidden />
-          Check now
-        </Button>
-      </div>
-
-      <Facts
-        items={[
-          {
-            label: 'Last checked',
-            value: profile.last_checked_at ? formatDateTime(profile.last_checked_at) : 'Never',
-          },
-          {
-            label: 'Next check',
-            value:
-              settings.cadence === 'off' || !profile.enabled
-                ? 'Off'
-                : profile.next_check_on
-                  ? formatDate(profile.next_check_on)
-                  : 'Next run',
-          },
+      <ValueOnlineHeader
+        subtitle={profile.address}
+        enabled={profile.enabled}
+        cadence={settings.cadence}
+        lastCheckedAt={profile.last_checked_at}
+        nextCheckOn={profile.next_check_on}
+        lastError={profile.last_error}
+        checking={check.isPending}
+        onCheck={handleCheck}
+        facts={[
           {
             label: 'Sites',
             value: (
@@ -168,11 +140,6 @@ export function PropertySection({
           },
         ]}
       />
-      {profile.last_error && (
-        <Banner tone="negative" title="The last check read nothing">
-          {profile.last_error}
-        </Banner>
-      )}
 
       <PropertyValueChart
         readings={readings}

@@ -250,3 +250,16 @@ export function yesterday(): string {
   d.setDate(d.getDate() - 1)
   return toISODate(d)
 }
+
+/** Midnight UTC of an ISO day: a time-scaled chart's x. UTC both ways, so a
+ *  day never slides across a timezone boundary on its way to a tick. Used by
+ *  the house and car value charts. */
+export function dayToTime(day: string): number {
+  return Date.parse(`${day}T00:00:00Z`)
+}
+
+export function timeToDay(t: number): string {
+  const d = new Date(t)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`
+}

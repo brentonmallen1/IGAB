@@ -9,6 +9,8 @@
  */
 import { describe, expect, it } from 'vitest'
 import {
+  dayToTime,
+  timeToDay,
   addMonths,
   formatDateTimeWithOptions,
   formatDateWithOptions,
@@ -217,5 +219,11 @@ describe('monthAfterResume', () => {
 
   it('does nothing inside the same month', () => {
     expect(monthAfterResume('2026-11-01', true, '2026-11-01')).toBeNull()
+  })
+})
+
+describe('dayToTime / timeToDay', () => {
+  it('round-trips a day through UTC, whatever the local zone', () => {
+    expect(timeToDay(dayToTime('2026-12-09'))).toBe('2026-12-09')
   })
 })

@@ -30,6 +30,10 @@
 @source "../components/reports/wishlist";
 @source "../components/assets/property";
 @source "../components/settings/PropertyValuesPanel";
+@source "../components/assets/vehicle";
+@source "../components/assets/valueOnline";
+@source "../components/settings/VehicleValuesPanel";
+@source "../components/settings/valueChecks";
 
 @theme inline reference {
   /* Clear the defaults: only the scale below exists. */

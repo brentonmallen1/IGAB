@@ -11,6 +11,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiClient } from './client'
 import { ROOT } from './queryKeys'
 import { today } from '../utils/dates'
+import { invalidateAssetData } from './assets'
 
 export type { CheckCadence } from '../utils/checkCadence'
 import type { CheckCadence } from '../utils/checkCadence'
@@ -252,10 +253,7 @@ export function useCheckProperty(budgetId: string) {
     onSuccess: () => {
       invalidateProperty(qc, budgetId)
       // The estimate moves the asset's value, net worth and equity.
-      qc.invalidateQueries({ queryKey: [ROOT.assets, budgetId] })
-      qc.invalidateQueries({ queryKey: [ROOT.assetValues, budgetId] })
-      qc.invalidateQueries({ queryKey: [ROOT.reports] })
-      qc.invalidateQueries({ queryKey: [ROOT.liabilities, budgetId] })
+      invalidateAssetData(qc, budgetId)
     },
   })
 }

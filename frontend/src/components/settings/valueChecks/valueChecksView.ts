@@ -1,3 +1,10 @@
+/**
+ * What the Settings panels for reading values online (Property values, Car
+ * values) say about a service's credits and schedule. One module for both:
+ * every figure is served, and these only put it in words.
+ */
+import type { CheckCadence } from '../../../utils/checkCadence'
+
 /** The account has nothing left: checks are refused until the credits renew. */
 export function creditsSpent(remaining: number | null): boolean {
   return remaining !== null && remaining <= 0
@@ -17,4 +24,17 @@ export function monthsOfCredits(remaining: number | null, monthlyCost: number): 
   if (months >= 12) return 'over a year'
   if (months === 0) return 'less than a month'
   return `${months} ${months === 1 ? 'month' : 'months'}`
+}
+
+/**
+ * The nav's one-word fact for a value-checking section: whether a key is
+ * set up, and how often it reads.
+ */
+export function checksHint(settings: {
+  key_source: 'budget' | 'environment' | 'none'
+  cadence: CheckCadence
+}): string {
+  if (settings.key_source === 'none') return 'Not set up'
+  if (settings.cadence === 'off') return 'Off'
+  return settings.cadence[0].toUpperCase() + settings.cadence.slice(1)
 }

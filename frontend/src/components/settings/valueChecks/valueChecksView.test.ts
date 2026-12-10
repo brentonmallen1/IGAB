@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { creditsSpent, monthsOfCredits } from './propertySettingsView'
+import { checksHint, creditsSpent, monthsOfCredits } from './valueChecksView'
 
 describe('monthsOfCredits', () => {
   it('is nothing when nothing is spent on a schedule, or the balance is unknown', () => {
@@ -29,5 +29,16 @@ describe('creditsSpent', () => {
     expect(creditsSpent(-1)).toBe(true)
     expect(creditsSpent(1)).toBe(false)
     expect(creditsSpent(null)).toBe(false)
+  })
+})
+
+describe('checksHint', () => {
+  it('says a section with no key is not set up, whatever its cadence', () => {
+    expect(checksHint({ key_source: 'none', cadence: 'weekly' })).toBe('Not set up')
+  })
+
+  it('names the cadence, or Off', () => {
+    expect(checksHint({ key_source: 'environment', cadence: 'off' })).toBe('Off')
+    expect(checksHint({ key_source: 'budget', cadence: 'monthly' })).toBe('Monthly')
   })
 })

@@ -5,7 +5,6 @@ import {
   BLEND_KEY,
   RECORDED_KEY,
   chartRows,
-  dayToTime,
   estimatorSlot,
   eventMarkers,
   homeType,
@@ -13,9 +12,9 @@ import {
   rangeStart,
   rangeTicks,
   sourceRows,
-  timeToDay,
   valueSeries,
 } from './propertyView'
+import { dayToTime, timeToDay } from '../../../utils/dates'
 
 const ORDER = ['zillow', 'redfin', 'quantarium', 'cotality', 'collateral']
 
@@ -40,10 +39,6 @@ function readings(s: EstimatorSeries[]): PropertyReadings {
 }
 
 describe('days and times', () => {
-  it('round-trips a day through UTC, whatever the local zone', () => {
-    expect(timeToDay(dayToTime('2026-12-09'))).toBe('2026-12-09')
-  })
-
   it('starts a range whole years back', () => {
     expect(rangeStart('2026-12-09', '1y')).toBe('2025-12-09')
     expect(rangeStart('2026-12-09', '10y')).toBe('2016-12-09')
