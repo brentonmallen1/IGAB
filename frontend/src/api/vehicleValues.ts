@@ -32,10 +32,25 @@ export interface VehicleValuationSettings {
   supported_list_url: string
 }
 
+/** What a VIN decode said beyond make, model and year. */
+export interface VehicleDecoded {
+  engine_kw?: number | null
+  transmission?: string | null
+  body?: string | null
+  drivetrain?: string | null
+  color?: string | null
+  made_in?: string | null
+}
+
 export interface VehicleProfile {
   make: string
   model: string
   year: number
+  /** Set when the car was named by its VIN; make, model and year are then
+   *  the decode's (backend `set_vehicle`). */
+  vin: string | null
+  fuel: string | null
+  decoded: VehicleDecoded | null
   odometer_miles: number | null
   odometer_on: string | null
   enabled: boolean
@@ -67,10 +82,12 @@ export interface VehicleCheckResult extends VehicleReadings {
   register_note: string | null
 }
 
-export type VehicleProfileUpdate = Pick<
-  VehicleProfile,
-  'make' | 'model' | 'year' | 'odometer_miles' | 'odometer_on' | 'enabled'
->
+/** A car named by its VIN (decoded on save, once), or by year, make and
+ *  model. With a VIN, the server takes the three from the decode. */
+export type VehicleProfileUpdate = (
+  { vin: string } | Pick<VehicleProfile, 'make' | 'model' | 'year'>
+) &
+  Pick<VehicleProfile, 'odometer_miles' | 'odometer_on' | 'enabled'>
 
 export function useVehicleSettings(budgetId: string | null) {
   return useQuery({

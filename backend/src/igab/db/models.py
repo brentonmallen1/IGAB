@@ -2652,12 +2652,15 @@ class VehicleProfile(Base):
     """What a car is, for reading its estimated value online, and what the
     last reading found. One per asset, made when the car is first described.
 
-    CarAPI prices a make, model and year — no trim, no VIN — so those three
-    are all it is asked, with the odometer when one is given. The make and
-    model are sent as typed: CarAPI matches them against its own list
-    (`mercedes-benz`, `3-series`), and an unknown pair is a 404 that says so.
-    The odometer is the household's figure in miles with the day it was
-    read; CarAPI takes km, and the client converts.
+    CarAPI prices a make, model and year — no trim — so those three are
+    what it is asked, with the odometer when one is given. They come one of
+    two ways: typed, sent as written (CarAPI matches them against its own
+    list, `mercedes-benz`, `3-series`, and an unknown pair is a 404 that says
+    so); or decoded from `vin` when it was saved, which also gives `fuel`
+    (sent with each check) and the `decoded` facts the car's page shows. A
+    VIN is decoded once; the figures never re-read it. The odometer is the
+    household's figure in miles with the day it was read; CarAPI takes km,
+    and the client converts.
     """
 
     __tablename__ = "vehicle_profiles"
@@ -2674,6 +2677,12 @@ class VehicleProfile(Base):
     year: Mapped[int] = mapped_column(Integer, nullable=False)
     odometer_miles: Mapped[int | None] = mapped_column(Integer)
     odometer_on: Mapped[_PyDate | None] = mapped_column(Date)
+    #: Set when the car was named by its VIN; then make, model and year are
+    #: the decode's, and `fuel` and `decoded` with them.
+    vin: Mapped[str | None] = mapped_column(String(17))
+    fuel: Mapped[str | None] = mapped_column(String(20))
+    #: `carapi.client.Decoded.details()`: engine, transmission, body …
+    decoded: Mapped[dict | None] = mapped_column(JSONB)
     enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     next_check_on: Mapped[_PyDate | None] = mapped_column(Date)
     last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

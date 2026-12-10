@@ -3,11 +3,11 @@ import toast from 'react-hot-toast'
 import { useCreateAsset, useDeleteAsset, useUpdateAsset, type Asset } from '../../api/assets'
 import { apiErrorMessage } from '../../api/client'
 import { useAssetProperty, useSetAssetProperty } from '../../api/propertyValues'
-import { useAssetVehicle, useSetAssetVehicle } from '../../api/vehicleValues'
-import { today } from '../../utils/dates'
 import { confirmAsync } from '../../stores/confirmStore'
 import { parseAmountInput } from '../../utils/money'
 import { Dialog } from '../common/Dialog/Dialog'
+import { CarFields } from './vehicle/CarFields'
+import { useCarForm } from './vehicle/useCarForm'
 import { Button, CheckboxField, Field, Input, Select } from '../ui'
 
 const TYPES = [
@@ -33,9 +33,10 @@ interface Props {
  * a failed save.
  *
  * A property also takes its address and whether its value is read online
- * (Settings › Property values); a vehicle its year, make, model and
- * mileage (Settings › Car values). Saving reads nothing: the first reading
- * is Check now on its page, or the next scheduled run. A house's Bought-on
+ * (Settings › Property values); a vehicle its VIN or its year, make and
+ * model, and its mileage (Settings › Car values) — a new VIN is decoded on
+ * save, the one read Save makes. Otherwise saving reads nothing: the
+ * first reading is Check now on its page, or the next scheduled run. A house's Bought-on
  * date is where net worth starts counting its estimate history.
  */
 export function AssetSettingsModal({ budgetId, asset, onClose, onDeleted }: Props) {
@@ -64,62 +65,7 @@ export function AssetSettingsModal({ budgetId, asset, onClose, onDeleted }: Prop
     setTrack(profile.enabled)
   }
 
-  const setVehicle = useSetAssetVehicle(budgetId)
-  const { data: carReadings } = useAssetVehicle(
-    budgetId,
-    asset?.asset_type === 'vehicle' ? asset.id : null
-  )
-  const car = carReadings?.profile ?? null
-  const [year, setYear] = useState('')
-  const [make, setMake] = useState('')
-  const [model, setModel] = useState('')
-  const [miles, setMiles] = useState('')
-  const [trackCar, setTrackCar] = useState(true)
-  const [loadedCar, setLoadedCar] = useState<typeof car>(null)
-  if (car && car !== loadedCar && loadedCar === null) {
-    setLoadedCar(car)
-    setYear(String(car.year))
-    setMake(car.make)
-    setModel(car.model)
-    setMiles(car.odometer_miles === null ? '' : String(car.odometer_miles))
-    setTrackCar(car.enabled)
-  }
-
-  async function saveCar(assetId: string): Promise<string | null> {
-    const described = [year, make, model].map((v) => v.trim())
-    // Nothing written: the car is simply not read.
-    if (!car && described.every((v) => v === '')) return null
-    if (described.some((v) => v === '')) return 'Give the year, make and model to read its value'
-    const odometer = miles.trim() === '' ? null : Number(miles.replace(/,/g, ''))
-    if (odometer !== null && (!Number.isInteger(odometer) || odometer < 0)) {
-      return 'Mileage is a whole number of miles'
-    }
-    const body = {
-      year: Number(described[0]),
-      make: described[1],
-      model: described[2],
-      odometer_miles: odometer,
-      // The mileage is as of the day it was typed; unchanged, it keeps its day.
-      odometer_on: car && odometer === car.odometer_miles ? (car.odometer_on ?? today()) : today(),
-      enabled: trackCar,
-    }
-    if (
-      car &&
-      body.year === car.year &&
-      body.make === car.make &&
-      body.model === car.model &&
-      body.odometer_miles === car.odometer_miles &&
-      body.enabled === car.enabled
-    ) {
-      return null
-    }
-    try {
-      await setVehicle.mutateAsync({ assetId, ...body })
-      return null
-    } catch (err) {
-      return apiErrorMessage(err, 'Saved, but the car’s description was not')
-    }
-  }
+  const carForm = useCarForm(budgetId, asset?.asset_type === 'vehicle' ? asset.id : null)
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -172,7 +118,7 @@ export function AssetSettingsModal({ budgetId, asset, onClose, onDeleted }: Prop
       }
     }
     if (assetType === 'vehicle') {
-      const problem = await saveCar(saved.id)
+      const problem = await carForm.save(saved.id)
       if (problem) {
         setError(problem)
         return
@@ -198,7 +144,7 @@ export function AssetSettingsModal({ budgetId, asset, onClose, onDeleted }: Prop
   }
 
   const pending =
-    createAsset.isPending || updateAsset.isPending || setProperty.isPending || setVehicle.isPending
+    createAsset.isPending || updateAsset.isPending || setProperty.isPending || carForm.pending
 
   return (
     <Dialog
@@ -266,52 +212,7 @@ export function AssetSettingsModal({ budgetId, asset, onClose, onDeleted }: Prop
             />
           </>
         )}
-        {assetType === 'vehicle' && (
-          <>
-            <div className="dialog-form__row">
-              <Field label="Year">
-                <Input
-                  type="number"
-                  inputMode="numeric"
-                  min="1990"
-                  value={year}
-                  onChange={(e) => setYear(e.target.value)}
-                  placeholder="Optional"
-                />
-              </Field>
-              <Field label="Make">
-                <Input
-                  value={make}
-                  onChange={(e) => setMake(e.target.value)}
-                  placeholder="Toyota"
-                />
-              </Field>
-              <Field label="Model">
-                <Input
-                  value={model}
-                  onChange={(e) => setModel(e.target.value)}
-                  placeholder="Camry"
-                />
-              </Field>
-            </div>
-            <Field label="Mileage" hint="Miles on the odometer today. CarAPI prices by it.">
-              <Input
-                type="number"
-                inputMode="numeric"
-                min="0"
-                value={miles}
-                onChange={(e) => setMiles(e.target.value)}
-                placeholder="Optional"
-              />
-            </Field>
-            <CheckboxField
-              label="Read its value online"
-              hint="From CarAPI, on the schedule in Settings › Car values. The higher of its two figures is recorded. Saving reads nothing."
-              checked={trackCar}
-              onCheckedChange={setTrackCar}
-            />
-          </>
-        )}
+        {assetType === 'vehicle' && <CarFields form={carForm} />}
         {!asset && (
           // The worth and the day it was true are one statement, so they
           // share a row (a column on a phone).

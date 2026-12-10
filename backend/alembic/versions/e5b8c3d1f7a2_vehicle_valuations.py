@@ -2,7 +2,8 @@
 
 - `vehicle_valuation_settings`: a budget's key (encrypted), cadence, and the
   account's last-seen allowance. One row per budget.
-- `vehicle_profiles`: a car's make, model, year and odometer, its tracking
+- `vehicle_profiles`: a car's make, model, year and odometer — typed, or
+  decoded from its VIN with its fuel and the decode's facts — its tracking
   switch, and when it is next due. One row per asset.
 
 The readings go in `asset_valuations` beside a house's, one series per
@@ -69,6 +70,9 @@ def upgrade() -> None:
         sa.Column("year", sa.Integer(), nullable=False),
         sa.Column("odometer_miles", sa.Integer()),
         sa.Column("odometer_on", sa.Date()),
+        sa.Column("vin", sa.String(17)),
+        sa.Column("fuel", sa.String(20)),
+        sa.Column("decoded", postgresql.JSONB()),
         sa.Column("enabled", sa.Boolean(), nullable=False, server_default=sa.true()),
         sa.Column("next_check_on", sa.Date()),
         sa.Column("last_checked_at", sa.DateTime(timezone=True)),

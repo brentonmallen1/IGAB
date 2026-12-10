@@ -8,7 +8,7 @@ settings and a car's description are recorded for undo, the key never is
 
 import uuid
 from datetime import UTC, datetime
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
@@ -19,6 +19,7 @@ from igab.api.v1.schemas.property_valuation import EstimatorSeriesOut, ValuePoin
 from igab.api.v1.schemas.vehicle_valuation import (
     RangePointOut,
     VehicleCheckOut,
+    VehicleDecodedOut,
     VehicleKeyUpdate,
     VehicleOut,
     VehicleProfileOut,
@@ -26,12 +27,13 @@ from igab.api.v1.schemas.vehicle_valuation import (
     VehicleValuationSettingsOut,
     VehicleValuationSettingsUpdate,
 )
-from igab.db.models import Asset, VehicleProfile
+from igab.db.models import Asset, VehicleProfile, VehicleValuationSettings
 from igab.dependencies import BudgetAccess, CurrentUser, SessionDep, get_change_recorder
 from igab.domain.dates import monthly_spend
 from igab.domain.exceptions import CheckRefused
 from igab.domain.valuations import ESTIMATE_SOURCE
-from igab.integrations.carapi.client import CHECK_COST, SUPPORTED_LIST_URL
+from igab.domain.vin import VIN_PROBLEM, normalize_vin
+from igab.integrations.carapi.client import CHECK_COST, SUPPORTED_LIST_URL, CarAPIError
 from igab.repositories.asset_repo import AssetRepository
 from igab.services import secrets
 from igab.services import vehicle_valuations as vv
@@ -131,6 +133,9 @@ async def clear_vehicle_key(
 # ── a car ────────────────────────────────────────────────────────────────────
 
 NOT_A_CAR = "Only a vehicle's value can be read from CarAPI."
+NO_DECODED_YEAR = (
+    "CarAPI decoded the VIN but not its model year. Give the year, make and model instead."
+)
 
 
 async def _car(session, budget_id: uuid.UUID, asset_id: uuid.UUID) -> Asset:
@@ -149,6 +154,9 @@ async def _vehicle_out(session, asset: Asset) -> VehicleOut:
                 make=p.make,
                 model=p.model,
                 year=p.year,
+                vin=p.vin,
+                fuel=p.fuel,
+                decoded=VehicleDecodedOut(**p.decoded) if p.decoded else None,
                 odometer_miles=p.odometer_miles,
                 odometer_on=p.odometer_on,
                 enabled=p.enabled,
@@ -180,6 +188,60 @@ async def get_vehicle(
     return await _vehicle_out(session, await _car(session, budget_id, asset_id))
 
 
+def _unprocessable(detail: str) -> HTTPException:
+    return HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=detail)
+
+
+async def _identity(
+    body: VehicleProfileUpdate,
+    profile: VehicleProfile | None,
+    row: VehicleValuationSettings,
+) -> dict[str, Any]:
+    """The car's make, model, year, VIN, fuel and decode: typed, kept from
+    the VIN already saved, or decoded from a new one."""
+    raw_vin = (body.vin or "").strip()
+    if not raw_vin:
+        assert body.make and body.model and body.year  # the schema's rule
+        return {
+            "make": " ".join(body.make.split()),
+            "model": " ".join(body.model.split()),
+            "year": body.year,
+            "vin": None,
+            "fuel": None,
+            "decoded": None,
+        }
+    vin = normalize_vin(raw_vin)
+    if vin is None:
+        raise _unprocessable(VIN_PROBLEM)
+    if profile is not None and profile.vin == vin:
+        return {
+            "make": profile.make,
+            "model": profile.model,
+            "year": profile.year,
+            "vin": vin,
+            "fuel": profile.fuel,
+            "decoded": profile.decoded,
+        }
+    try:
+        decoded = await vv.decode_vin(row, vin)
+    except CheckRefused as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    except secrets.SimpleFINKeyMismatch as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    except CarAPIError as exc:
+        raise _unprocessable(str(exc)) from exc
+    if decoded.year is None:
+        raise _unprocessable(NO_DECODED_YEAR)
+    return {
+        "make": decoded.make,
+        "model": decoded.model,
+        "year": decoded.year,
+        "vin": vin,
+        "fuel": decoded.fuel,
+        "decoded": decoded.details() or None,
+    }
+
+
 @router.put("/{budget_id}/assets/{asset_id}/vehicle", response_model=VehicleOut)
 async def set_vehicle(
     budget_id: BudgetAccess,
@@ -189,29 +251,30 @@ async def set_vehicle(
     session: SessionDep,
     recorder: Recorder,
 ) -> VehicleOut:
-    """Describe the car and switch tracking on or off. Saving never reads
-    anything: the first check is the next scheduled run, or Check now."""
+    """Describe the car and switch tracking on or off. A new VIN is decoded
+    here, once — one credit — and the car takes the decode's make, model,
+    year and fuel; a VIN already saved is not decoded again. Nothing else is
+    read: the first check is the next scheduled run, or Check now."""
     asset = await _car(session, budget_id, asset_id)
     if asset.asset_type != "vehicle":
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=NOT_A_CAR)
-    if body.year > today_server_local().year + 1:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=NOT_A_CAR)
+    # The scheduled run joins on the settings row; make it now.
+    row = await vv.ensure_settings(session, budget_id)
+    profile = await session.scalar(
+        select(VehicleProfile).where(VehicleProfile.asset_id == asset.id)
+    )
+    identity = await _identity(body, profile, row)
+    if identity["year"] > today_server_local().year + 1:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="That model year has not been made yet.",
         )
-    # The scheduled run joins on the settings row; make it now.
-    await vv.ensure_settings(session, budget_id)
     fields = {
-        "make": " ".join(body.make.split()),
-        "model": " ".join(body.model.split()),
-        "year": body.year,
+        **identity,
         "odometer_miles": body.odometer_miles,
         "odometer_on": body.odometer_on if body.odometer_miles is not None else None,
         "enabled": body.enabled,
     }
-    profile = await session.scalar(
-        select(VehicleProfile).where(VehicleProfile.asset_id == asset.id)
-    )
     if profile is None:
         profile = VehicleProfile(asset_id=asset.id, **fields)
         session.add(profile)

@@ -12,8 +12,10 @@ a blend (`domain.valuations.daily_range`):
   the best case and show the range beside it (2026-12-10);
 - the lower is the bottom of the range, drawn as a band under the line.
 
-Both price the base model: CarAPI has no trim and no VIN, so the range is
-two models' disagreement about one car, not a dealer's spread.
+Both price the base model: CarAPI has no trim, so the range is two models'
+disagreement about one car, not a dealer's spread. A car named by its VIN is
+decoded once when described (`decode_vin`, one credit); its fuel then
+refines both figures, and nothing else of the decode is sent.
 
 Rules, each pinned by a test:
 
@@ -52,9 +54,11 @@ from igab.domain.exceptions import CheckRefused
 from igab.domain.valuations import RangePoint, ValuePoint, daily_range
 from igab.integrations.carapi.client import (
     CHECK_COST,
+    DECODE_COST,
     Car,
     CarAPIClient,
     CarAPIError,
+    Decoded,
 )
 from igab.repositories.property_filters import IS_TRACKED_CAR
 from igab.services import provider_keys
@@ -128,10 +132,12 @@ async def bring_checks_forward(session: AsyncSession, budget_id: uuid.UUID, toda
         profile.next_check_on = due
 
 
-def credits_refusal(row: VehicleValuationSettings, now: datetime) -> str | None:
+def credits_refusal(
+    row: VehicleValuationSettings, now: datetime, cost: int = CHECK_COST
+) -> str | None:
     return domain_credits_refusal(
         service="CarAPI",
-        cost=CHECK_COST,
+        cost=cost,
         remaining=row.credits_remaining,
         seen_at=row.credits_seen_at,
         now=now,
@@ -152,8 +158,50 @@ class VehicleCheck:
 
 def car_of(profile: VehicleProfile) -> Car:
     return Car(
-        make=profile.make, model=profile.model, year=profile.year, miles=profile.odometer_miles
+        make=profile.make,
+        model=profile.model,
+        year=profile.year,
+        miles=profile.odometer_miles,
+        fuel=profile.fuel,
     )
+
+
+def _remember_allowance(row: VehicleValuationSettings, client: CarAPIClient, now: datetime) -> None:
+    """The newest allowance CarAPI announced, kept for the next pre-check."""
+    if client.allowance is not None:
+        row.credits_remaining = client.allowance.remaining
+        row.credits_renew_at = client.allowance.renews_at
+        row.credits_seen_at = now
+
+
+def _usable_key(row: VehicleValuationSettings, now: datetime, cost: int) -> str:
+    """The key to ask with, or `CheckRefused` before any request: no key, or
+    fewer credits than the call needs."""
+    key = api_key(row)
+    if key is None:
+        raise CheckRefused(NO_KEY)
+    if (refusal := credits_refusal(row, now, cost)) is not None:
+        raise CheckRefused(refusal)
+    return key
+
+
+async def decode_vin(
+    row: VehicleValuationSettings,
+    vin: str,
+    *,
+    now: datetime | None = None,
+    transport: httpx.AsyncBaseTransport | None = None,
+) -> Decoded:
+    """The car a VIN names, for describing it once. Raises `CheckRefused`
+    before any request, and `CarAPIError` when CarAPI cannot decode it.
+    `vin` is already normalized (`domain.vin.normalize_vin`)."""
+    now = now or datetime.now(UTC)
+    key = _usable_key(row, now, DECODE_COST)
+    async with CarAPIClient(key, transport=transport) as client:
+        try:
+            return await client.decode(vin)
+        finally:
+            _remember_allowance(row, client, now)
 
 
 async def check_vehicle(
@@ -171,11 +219,7 @@ async def check_vehicle(
     figure's own failure is kept, not raised. Does not write the register —
     `estimate_to_record` and its caller do."""
     now = now or datetime.now(UTC)
-    key = api_key(row)
-    if key is None:
-        raise CheckRefused(NO_KEY)
-    if (refusal := credits_refusal(row, now)) is not None:
-        raise CheckRefused(refusal)
+    key = _usable_key(row, now, CHECK_COST)
 
     result = VehicleCheck()
     car = car_of(profile)
@@ -187,10 +231,7 @@ async def check_vehicle(
                 result.failed = str(exc)
                 if exc.kind == "credits":
                     break
-        if client.allowance is not None:
-            row.credits_remaining = client.allowance.remaining
-            row.credits_renew_at = client.allowance.renews_at
-            row.credits_seen_at = now
+        _remember_allowance(row, client, now)
 
     await store_readings(
         session, asset.id, [("value", e, ValuePoint(today, v)) for e, v in result.landed.items()]

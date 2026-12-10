@@ -14,10 +14,15 @@ The higher is the car's **best case** and the lower the bottom of its range
 (`services/vehicle_valuations.py`). Neither is a trim's value: CarAPI prices
 the base model.
 
+A car may instead be named by its VIN: `/v1/vin-decode/{vin}`, one credit,
+once, gives the make, model, model year and fuel a check then asks with,
+and the engine, transmission and body shown on the car's page. Only the
+fuel reaches the two figures (see `VALUATION_FUELS`).
+
 The key travels as the `token` query parameter — CarAPI documents no header
 — so it is in every request URL. httpx logs request URLs at INFO, and that
-logger is held at WARNING in `main.py` so neither the key nor RealtyAPI's
-addresses reach the server's log. Neither is ever put into an error's text.
+logger is held at WARNING in `main.py` so neither the key, a VIN, nor
+RealtyAPI's addresses reach the server's log. Neither is ever put into an error's text.
 
 Every answer carries the allowance left in `X-RateLimit-Remaining` and its
 renewal in `X-RateLimit-Reset`; the client keeps the newest pair. A spent
@@ -50,6 +55,18 @@ SUPPORTED_LIST_URL = "https://docs.carapi.dev/endpoints/vehicle-valuation/suppor
 
 #: Credits a check spends: the valuation and the cost of ownership.
 CHECK_COST = 2
+#: Credits a VIN decode spends. A car is decoded once, when its VIN is given.
+DECODE_COST = 1
+#: CarAPI advises up to 90 s for a VIN it has not decoded before.
+DECODE_TIMEOUT_S = 90.0
+
+#: The fuels each endpoint accepts. A decoded fuel outside an endpoint's
+#: list is not sent to it. Engine power (`kw`) is never sent: a live probe
+#: (2026-12-10) found it narrows a US valuation to nothing — a 404, billed —
+#: and leaves the US cost of ownership unchanged. Fuel alone refines the
+#: valuation.
+VALUATION_FUELS = frozenset({"petrol", "diesel", "electric", "hybrid", "lpg", "cng", "hydrogen"})
+OWNERSHIP_FUELS = frozenset({"petrol", "diesel", "electric", "hybrid", "phev", "lpg"})
 
 #: CarAPI's 403 is a missing or refused token, not a locked site.
 VOICE = Voice(
@@ -58,6 +75,16 @@ VOICE = Voice(
     codes={403: "auth"},
     not_found=(
         "CarAPI does not list this make, model and year. Use the names on its supported list."
+    ),
+)
+
+#: A VIN CarAPI cannot read: 400 is a malformed one, 404 one it does not know.
+DECODE_VOICE = Voice(
+    service="CarAPI",
+    settings="Settings → Car values",
+    codes={403: "auth", 400: "not_found"},
+    not_found=(
+        "CarAPI could not decode this VIN. Check it, or give the year, make and model instead."
     ),
 )
 
@@ -72,8 +99,8 @@ def km(miles: int) -> int:
 class CarAPIError(ProviderError):
     """One call could not be read, told in CarAPI's voice."""
 
-    def __init__(self, kind: ErrorKind, code: int | None = None) -> None:
-        super().__init__(VOICE, kind, SITE, code)
+    def __init__(self, kind: ErrorKind, code: int | None = None, voice: Voice = VOICE) -> None:
+        super().__init__(voice, kind, SITE, code)
 
 
 @dataclass(frozen=True)
@@ -88,6 +115,38 @@ class Car:
     model: str
     year: int
     miles: int | None = None
+    #: From a decoded VIN; sent where the endpoint accepts it.
+    fuel: str | None = None
+
+
+@dataclass(frozen=True)
+class Decoded:
+    """What a VIN decode says about a car. The make, model, year and fuel
+    are what a check asks with; the rest is shown on the car's page."""
+
+    make: str
+    model: str
+    year: int | None
+    fuel: str | None = None
+    engine_kw: int | None = None
+    transmission: str | None = None
+    body: str | None = None
+    drivetrain: str | None = None
+    color: str | None = None
+    made_in: str | None = None
+
+    def details(self) -> dict[str, str | int]:
+        """The facts beyond make, model and year, for the profile's
+        `decoded` column; the absent ones left out."""
+        facts = {
+            "engine_kw": self.engine_kw,
+            "transmission": self.transmission,
+            "body": self.body,
+            "drivetrain": self.drivetrain,
+            "color": self.color,
+            "made_in": self.made_in,
+        }
+        return {k: v for k, v in facts.items() if v is not None}
 
 
 def _int_header(headers: httpx.Headers, name: str) -> int | None:
@@ -143,6 +202,46 @@ def parse_ownership(payload: Any) -> Decimal:
     return value
 
 
+def _text(raw: Any) -> str | None:
+    return raw.strip() or None if isinstance(raw, str) else None
+
+
+def parse_decode(payload: Any) -> Decoded:
+    """`specifications` and `manufacturer`. The model year is the year of
+    `registrationDate`, which a decode gives as the model year's first day."""
+    spec = payload.get("specifications") if isinstance(payload, dict) else None
+    if not isinstance(spec, dict):
+        raise CarAPIError("bad_response", voice=DECODE_VOICE)
+    make, model = _text(spec.get("make")), _text(spec.get("model"))
+    if make is None or model is None:
+        raise CarAPIError("not_found", voice=DECODE_VOICE)
+    registered = _text(spec.get("registrationDate")) or ""
+    year = int(registered[:4]) if registered[:4].isdigit() else None
+    power = spec.get("enginePower")
+    kw = (
+        int(power)
+        if isinstance(power, int | float)
+        and not isinstance(power, bool)
+        and power > 0
+        and spec.get("enginePowerUnit") in (None, "kW")
+        else None
+    )
+    fuel = _text(spec.get("fuel"))
+    maker = payload.get("manufacturer")
+    return Decoded(
+        make=make,
+        model=model,
+        year=year,
+        fuel=fuel.lower() if fuel else None,
+        engine_kw=kw,
+        transmission=_text(spec.get("transmission")),
+        body=_text(spec.get("bodyStyle")),
+        drivetrain=_text(spec.get("drivetrain")),
+        color=_text(spec.get("color")),
+        made_in=_text(maker.get("country")) if isinstance(maker, dict) else None,
+    )
+
+
 class CarAPIClient:
     """One check's worth of requests. Use as `async with`; `transport` is for
     tests (`httpx.MockTransport`)."""
@@ -163,14 +262,23 @@ class CarAPIClient:
             await self._http.aclose()
             self._http = None
 
-    async def _get(self, path: str, params: dict[str, str]) -> Any:
+    async def _get(
+        self,
+        path: str,
+        params: dict[str, str],
+        *,
+        voice: Voice = VOICE,
+        timeout: float | None = None,
+    ) -> Any:
         assert self._http is not None, "use CarAPIClient as `async with`"
         try:
             response = await self._http.get(
-                f"{BASE_URL}{path}", params={**params, "token": self._token}
+                f"{BASE_URL}{path}",
+                params={**params, "token": self._token},
+                **({"timeout": timeout} if timeout is not None else {}),
             )
         except httpx.HTTPError as exc:
-            raise CarAPIError("unavailable") from exc
+            raise CarAPIError("unavailable", voice=voice) from exc
         remaining = _int_header(response.headers, "x-ratelimit-remaining")
         renews_at = _time_header(response.headers, "x-ratelimit-reset")
         if remaining is not None or renews_at is not None:
@@ -180,10 +288,10 @@ class CarAPIClient:
         except ValueError:
             payload = None
         if response.status_code != 200:
-            kind = classify(VOICE, response.status_code, error_text(payload), remaining)
-            raise CarAPIError(kind, response.status_code)
+            kind = classify(voice, response.status_code, error_text(payload), remaining)
+            raise CarAPIError(kind, response.status_code, voice=voice)
         if payload is None or (isinstance(payload, dict) and payload.get("error")):
-            raise CarAPIError("bad_response")
+            raise CarAPIError("bad_response", voice=voice)
         return payload
 
     def _car(self, car: Car) -> dict[str, str]:
@@ -198,8 +306,20 @@ class CarAPIClient:
         params = self._car(car)
         if car.miles is not None:
             params["mileage"] = str(km(car.miles))
+        if car.fuel in VALUATION_FUELS:
+            params["fuel"] = car.fuel
         return parse_valuation(await self._get("/vehicle-valuation", params))
 
     async def ownership(self, car: Car) -> Decimal:
         params = {**self._car(car), "currency": CURRENCY}
+        if car.fuel in OWNERSHIP_FUELS:
+            params["fuel"] = car.fuel
         return parse_ownership(await self._get("/cost-of-ownership", params))
+
+    async def decode(self, vin: str) -> Decoded:
+        """The car a VIN names. `vin` is already normalized
+        (`domain.vin.normalize_vin`), so it is safe in the path."""
+        payload = await self._get(
+            f"/vin-decode/{vin}", {}, voice=DECODE_VOICE, timeout=DECODE_TIMEOUT_S
+        )
+        return parse_decode(payload)

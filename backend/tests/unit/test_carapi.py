@@ -1,5 +1,5 @@
-"""CarAPI (carapi.dev): the two figures a car check reads, and how its
-failures are told. Fixtures under tests/fixtures/carapi/ are hand-written to
+"""CarAPI (carapi.dev): the two figures a car check reads, a VIN's decode,
+and how their failures are told. Fixtures under tests/fixtures/carapi/ are hand-written to
 the documented shapes; the figures are invented."""
 
 import json
@@ -10,12 +10,15 @@ from pathlib import Path
 import httpx
 import pytest
 
+from igab.domain.vin import normalize_vin
 from igab.integrations.carapi.client import VOICE as CARAPI
 from igab.integrations.carapi.client import (
     Car,
     CarAPIClient,
     CarAPIError,
+    Decoded,
     km,
+    parse_decode,
     parse_ownership,
     parse_valuation,
 )
@@ -104,7 +107,14 @@ class FakeCarAPI:
 
     def handler(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
-        name = "valuation" if request.url.path.endswith("vehicle-valuation") else "ownership"
+        path = request.url.path
+        name = (
+            "vin_decode"
+            if "/vin-decode/" in path
+            else "valuation"
+            if path.endswith("vehicle-valuation")
+            else "ownership"
+        )
         headers = {"X-RateLimit-Remaining": "41", "X-RateLimit-Reset": "2027-01-01T00:00:00.000Z"}
         code = self.status.get(name, 200)
         return httpx.Response(code, json=self.body or _fixture(name), headers=headers)
@@ -149,3 +159,110 @@ class TestClient:
             await _ask(fake)
         assert "tok-secret" not in str(caught.value)
         assert caught.value.kind == "auth"
+
+
+#: Invented: valid characters, no one's car.
+VIN = "4T1BF1FK5KUB7X2R9"
+
+
+class TestVin:
+    @pytest.mark.parametrize(
+        "typed", [VIN, VIN.lower(), " 4T1B F1FK5K UB7X2R9 ", "4T1-BF1FK5-KUB7X2R9"]
+    )
+    def test_spaces_dashes_and_case_are_forgiven(self, typed):
+        assert normalize_vin(typed) == VIN
+
+    @pytest.mark.parametrize(
+        "typed",
+        [
+            "",
+            VIN[:-1],  # 16
+            VIN + "1",  # 18
+            "4T1BF1FK5KUB7X2O9",  # O reads as 0 and is never used
+            "4T1BF1FK5KUB7X2I9",
+            "4T1BF1FK5KUB7X2Q9",
+            "4T1BF1FK5KUB7X2R?",
+        ],
+    )
+    def test_what_cannot_be_a_vin_is_refused(self, typed):
+        assert normalize_vin(typed) is None
+
+
+class TestDecode:
+    def test_the_car_its_model_year_fuel_and_facts(self):
+        decoded = parse_decode(_fixture("vin_decode"))
+        assert decoded == Decoded(
+            make="Toyota",
+            model="Camry",
+            year=2019,
+            fuel="petrol",
+            engine_kw=151,
+            transmission="automatic",
+            body="sedan",
+            made_in="United States",
+        )
+        assert decoded.details() == {
+            "engine_kw": 151,
+            "transmission": "automatic",
+            "body": "sedan",
+            "made_in": "United States",
+        }
+
+    def test_no_registration_date_is_no_year(self):
+        payload = _fixture("vin_decode")
+        payload["specifications"]["registrationDate"] = None
+        assert parse_decode(payload).year is None
+
+    def test_power_in_another_unit_is_not_read_as_kilowatts(self):
+        payload = _fixture("vin_decode")
+        payload["specifications"]["enginePowerUnit"] = "hp"
+        assert parse_decode(payload).engine_kw is None
+
+    @pytest.mark.parametrize("spec", [{"make": None, "model": "Camry"}, {"make": "Toyota"}])
+    def test_a_decode_without_make_and_model_names_no_car(self, spec):
+        with pytest.raises(CarAPIError) as caught:
+            parse_decode({"specifications": spec})
+        assert caught.value.kind == "not_found"
+        assert "could not decode this VIN" in str(caught.value)
+
+    async def test_the_vin_goes_in_the_path_and_the_token_in_the_query(self):
+        fake = FakeCarAPI()
+        async with CarAPIClient("tok-secret", transport=httpx.MockTransport(fake.handler)) as c:
+            decoded = await c.decode(VIN)
+        assert decoded.model == "Camry"
+        assert fake.requests[0].url.path == f"/v1/vin-decode/{VIN}"
+        assert dict(fake.requests[0].url.params) == {"token": "tok-secret"}
+
+    @pytest.mark.parametrize("code", [400, 404])
+    async def test_a_vin_carapi_cannot_read_says_so(self, code):
+        fake = FakeCarAPI(status={"vin_decode": code}, body={"error": "VIN not found"})
+        async with CarAPIClient("tok-secret", transport=httpx.MockTransport(fake.handler)) as c:
+            with pytest.raises(CarAPIError) as caught:
+                await c.decode(VIN)
+        assert caught.value.kind == "not_found"
+        assert "give the year, make and model instead" in str(caught.value)
+        assert VIN not in str(caught.value)
+
+
+class TestFuel:
+    """A live probe (2026-12-10): fuel refines a US valuation; engine power
+    narrows it to a 404, billed. So fuel is sent and power never is."""
+
+    async def _params(self, which: str, fuel: str | None):
+        fake = FakeCarAPI()
+        car = Car(make="Toyota", model="Camry", year=2019, miles=42000, fuel=fuel)
+        async with CarAPIClient("tok", transport=httpx.MockTransport(fake.handler)) as c:
+            await (c.valuation(car) if which == "valuation" else c.ownership(car))
+        return fake.requests[0].url.params
+
+    @pytest.mark.parametrize("which", ["valuation", "ownership"])
+    async def test_a_decoded_fuel_is_sent_and_power_never(self, which):
+        params = await self._params(which, "petrol")
+        assert params["fuel"] == "petrol"
+        assert "kw" not in params
+
+    @pytest.mark.parametrize(
+        ("which", "fuel"), [("valuation", "phev"), ("ownership", "hydrogen"), ("valuation", None)]
+    )
+    async def test_a_fuel_the_endpoint_does_not_take_is_left_out(self, which, fuel):
+        assert "fuel" not in await self._params(which, fuel)

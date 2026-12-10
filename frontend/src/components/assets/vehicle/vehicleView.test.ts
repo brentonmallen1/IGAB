@@ -7,6 +7,8 @@ import {
   RECORDED_KEY,
   carChartRows,
   carName,
+  carUpdate,
+  decodedFacts,
   latestRange,
   rangeHeadline,
 } from './vehicleView'
@@ -76,5 +78,112 @@ describe('carChartRows', () => {
         [LOW_KEY]: 19800,
       },
     ])
+  })
+})
+
+describe('decodedFacts', () => {
+  it('is nothing for a car named by year, make and model', () => {
+    expect(decodedFacts({ vin: null, fuel: null, decoded: null })).toEqual([])
+  })
+
+  it('lists the VIN, then what the decode knew, as labels', () => {
+    expect(
+      decodedFacts({
+        vin: '4T1BF1FK5KUB7X2R9',
+        fuel: 'petrol',
+        decoded: { engine_kw: 151, transmission: 'automatic', body: 'sedan', drivetrain: 'awd' },
+      })
+    ).toEqual([
+      { label: 'VIN', value: '4T1BF1FK5KUB7X2R9' },
+      { label: 'Fuel', value: 'Petrol' },
+      { label: 'Engine', value: '151 kW · 202 hp' },
+      { label: 'Transmission', value: 'Automatic' },
+      { label: 'Body', value: 'Sedan' },
+      { label: 'Drivetrain', value: 'AWD' },
+    ])
+  })
+
+  it('leaves out what the decode did not know', () => {
+    expect(decodedFacts({ vin: '4T1BF1FK5KUB7X2R9', fuel: null, decoded: null })).toEqual([
+      { label: 'VIN', value: '4T1BF1FK5KUB7X2R9' },
+    ])
+  })
+})
+
+describe('carUpdate', () => {
+  const TODAY = '2026-12-10'
+  const draft = {
+    naming: 'names' as const,
+    vin: '',
+    year: '2019',
+    make: 'Toyota',
+    model: 'Camry',
+    miles: '42000',
+    track: true,
+  }
+  const saved = {
+    make: 'Toyota',
+    model: 'Camry',
+    year: 2019,
+    vin: null,
+    fuel: null,
+    decoded: null,
+    odometer_miles: 42000,
+    odometer_on: '2026-11-01',
+    enabled: true,
+    next_check_on: null,
+    last_checked_at: null,
+    last_error: null,
+    last_error_at: null,
+  }
+
+  it('sends the three names, with the mileage as of today', () => {
+    expect(carUpdate(draft, null, TODAY)).toEqual({
+      body: {
+        year: 2019,
+        make: 'Toyota',
+        model: 'Camry',
+        odometer_miles: 42000,
+        odometer_on: TODAY,
+        enabled: true,
+      },
+    })
+  })
+
+  it('sends only the VIN when named by it, whatever the names hold', () => {
+    const update = carUpdate({ ...draft, naming: 'vin', vin: ' 4T1BF1FK5KUB7X2R9 ' }, null, TODAY)
+    expect(update).toEqual({
+      body: { vin: '4T1BF1FK5KUB7X2R9', odometer_miles: 42000, odometer_on: TODAY, enabled: true },
+    })
+  })
+
+  it('sends nothing for a new car left blank, either way', () => {
+    expect(carUpdate({ ...draft, year: '', make: '', model: '' }, null, TODAY)).toBeNull()
+    expect(carUpdate({ ...draft, naming: 'vin' }, null, TODAY)).toBeNull()
+  })
+
+  it('sends nothing when nothing moved, and keeps the mileage’s day', () => {
+    expect(carUpdate(draft, saved, TODAY)).toBeNull()
+    const vinCar = { ...saved, vin: '4T1BF1FK5KUB7X2R9' }
+    expect(carUpdate({ ...draft, naming: 'vin', vin: vinCar.vin }, vinCar, TODAY)).toBeNull()
+    const moved = carUpdate({ ...draft, track: false }, saved, TODAY)
+    expect(moved && 'body' in moved && moved.body.odometer_on).toBe('2026-11-01')
+  })
+
+  it('sends the names when a car named by VIN is renamed by them', () => {
+    const vinCar = { ...saved, vin: '4T1BF1FK5KUB7X2R9' }
+    expect(carUpdate(draft, vinCar, TODAY)).not.toBeNull()
+  })
+
+  it('says what is missing', () => {
+    expect(carUpdate({ ...draft, model: ' ' }, null, TODAY)).toEqual({
+      problem: 'Give the year, make and model to read its value',
+    })
+    expect(carUpdate({ ...draft, naming: 'vin' }, saved, TODAY)).toEqual({
+      problem: 'Give the VIN, or name it by year, make and model',
+    })
+    expect(carUpdate({ ...draft, miles: '4.5' }, null, TODAY)).toEqual({
+      problem: 'Mileage is a whole number of miles',
+    })
   })
 })

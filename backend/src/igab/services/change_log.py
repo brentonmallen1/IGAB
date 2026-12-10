@@ -303,6 +303,11 @@ SNAPSHOT_FIELDS: dict[str, tuple[str, ...]] = {
         "year",
         "odometer_miles",
         "odometer_on",
+        # A VIN's decode with it, so undoing a VIN change puts back the car
+        # the old VIN named — no decode runs on undo.
+        "vin",
+        "fuel",
+        "decoded",
         "enabled",
     ),
     # Never `api_key_encrypted`.

@@ -2,7 +2,7 @@ import datetime
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from igab.api.v1.schemas.base import ApiModel
 from igab.api.v1.schemas.property_valuation import EstimatorSeriesOut
@@ -37,10 +37,26 @@ class VehicleKeyUpdate(ApiModel):
     api_key: str = Field(min_length=8, max_length=200)
 
 
+class VehicleDecodedOut(ApiModel):
+    """What a VIN decode said beyond make, model and year."""
+
+    engine_kw: int | None = None
+    transmission: str | None = None
+    body: str | None = None
+    drivetrain: str | None = None
+    color: str | None = None
+    made_in: str | None = None
+
+
 class VehicleProfileOut(ApiModel):
     make: str
     model: str
     year: int
+    #: Set when the car was named by its VIN; make, model and year are then
+    #: the decode's.
+    vin: str | None
+    fuel: str | None
+    decoded: VehicleDecodedOut | None
     odometer_miles: int | None
     odometer_on: datetime.date | None
     enabled: bool
@@ -82,11 +98,22 @@ FIRST_YEAR = 1990
 
 
 class VehicleProfileUpdate(ApiModel):
-    make: str = Field(min_length=1, max_length=60)
-    model: str = Field(min_length=1, max_length=100)
+    """A car named by its VIN, or by year, make and model. With a VIN the
+    three are the decode's and any sent are ignored."""
+
+    #: Normalized and checked in the endpoint (`domain.vin`), which says why.
+    vin: str | None = Field(default=None, max_length=40)
+    make: str | None = Field(default=None, min_length=1, max_length=60)
+    model: str | None = Field(default=None, min_length=1, max_length=100)
     #: Checked against next year in the endpoint, which knows the date.
-    year: int = Field(ge=FIRST_YEAR)
+    year: int | None = Field(default=None, ge=FIRST_YEAR)
     #: CarAPI takes up to 1,000,000 km.
     odometer_miles: int | None = Field(default=None, ge=0, le=600_000)
     odometer_on: datetime.date | None = None
     enabled: bool = True
+
+    @model_validator(mode="after")
+    def _named(self) -> "VehicleProfileUpdate":
+        if not (self.vin or "").strip() and None in (self.make, self.model, self.year):
+            raise ValueError("Give the car's VIN, or its year, make and model.")
+        return self

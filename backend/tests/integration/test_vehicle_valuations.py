@@ -55,10 +55,21 @@ class FakeCarAPI:
         self.calls: Counter[str] = Counter()
         self.fail: dict[str, tuple[int, dict]] = {}
         self.remaining = 60
+        self.requests: list[httpx.Request] = []
+        #: An answer in place of the fixture, by endpoint.
+        self.payloads: dict[str, dict] = {}
 
     def handler(self, request: httpx.Request) -> httpx.Response:
-        name = "valuation" if request.url.path.endswith("vehicle-valuation") else "ownership"
+        path = request.url.path
+        name = (
+            "vin_decode"
+            if "/vin-decode/" in path
+            else "valuation"
+            if path.endswith("vehicle-valuation")
+            else "ownership"
+        )
         self.calls[name] += 1
+        self.requests.append(request)
         self.remaining -= 1
         headers = {
             "X-RateLimit-Remaining": str(self.remaining),
@@ -67,7 +78,7 @@ class FakeCarAPI:
         if name in self.fail:
             code, body = self.fail[name]
             return httpx.Response(code, json=body, headers=headers)
-        return httpx.Response(200, json=_fixture(name), headers=headers)
+        return httpx.Response(200, json=self.payloads.get(name) or _fixture(name), headers=headers)
 
     @property
     def total(self) -> int:
@@ -346,3 +357,132 @@ class TestScheduledRun:
         await db_session.refresh(profile)
         assert profile.next_check_on == date(2027, 1, 10)
         assert "No CarAPI key" in profile.last_error
+
+
+#: Invented: valid characters, no one's car (tests/fixtures/carapi/vin_decode.json).
+VIN = "4T1BF1FK5KUB7X2R9"
+
+
+async def _describe(api_client, budget, asset, **body):
+    return await api_client.put(f"/api/v1/{budget.id}/assets/{asset.id}/vehicle", json=body)
+
+
+class TestDescribeByVin:
+    async def _car(self, api_client, db_session):
+        budget = await create_budget(db_session, api_client.test_user)
+        return budget, await _car(db_session, budget)
+
+    async def test_a_vin_is_decoded_once_into_the_car(self, api_client, db_session, carapi):
+        budget, asset = await self._car(api_client, db_session)
+        r = await _describe(
+            api_client, budget, asset, vin=" 4t1bf1fk5kub7x2r9 ", odometer_miles=42000
+        )
+        assert r.status_code == 200, r.text
+        profile = r.json()["profile"]
+        assert (profile["vin"], profile["make"], profile["model"], profile["year"]) == (
+            VIN,
+            "Toyota",
+            "Camry",
+            2019,
+        )
+        assert profile["fuel"] == "petrol"
+        assert profile["decoded"]["engine_kw"] == 151
+        assert profile["decoded"]["body"] == "sedan"
+        assert carapi.calls == Counter({"vin_decode": 1})
+        settings = (await api_client.get(f"/api/v1/{budget.id}/vehicle-valuations/settings")).json()
+        assert settings["credits_remaining"] == 59
+
+    async def test_a_vin_already_saved_is_not_decoded_again(self, api_client, db_session, carapi):
+        budget, asset = await self._car(api_client, db_session)
+        await _describe(api_client, budget, asset, vin=VIN)
+        r = await _describe(api_client, budget, asset, vin=VIN, odometer_miles=43000)
+        assert r.json()["profile"]["odometer_miles"] == 43000
+        assert r.json()["profile"]["decoded"]["engine_kw"] == 151
+        assert carapi.calls["vin_decode"] == 1
+
+    async def test_the_typed_names_are_ignored_beside_a_vin(self, api_client, db_session, carapi):
+        budget, asset = await self._car(api_client, db_session)
+        r = await _describe(
+            api_client, budget, asset, vin=VIN, make="Honda", model="Civic", year=2010
+        )
+        assert (r.json()["profile"]["make"], r.json()["profile"]["year"]) == ("Toyota", 2019)
+
+    async def test_naming_it_by_year_make_and_model_drops_the_decode(
+        self, api_client, db_session, carapi
+    ):
+        budget, asset = await self._car(api_client, db_session)
+        await _describe(api_client, budget, asset, vin=VIN)
+        r = await _describe(api_client, budget, asset, **CAR)
+        profile = r.json()["profile"]
+        assert (profile["vin"], profile["fuel"], profile["decoded"]) == (None, None, None)
+
+    @pytest.mark.parametrize("vin", ["4T1BF1FK5KUB7X2O9", "SHORT", "4T1BF1FK5KUB7X2R9X"])
+    async def test_what_cannot_be_a_vin_is_refused_before_any_request(
+        self, api_client, db_session, carapi, vin
+    ):
+        budget, asset = await self._car(api_client, db_session)
+        r = await _describe(api_client, budget, asset, vin=vin)
+        assert r.status_code == 422
+        assert "17 letters and digits" in r.json()["detail"]
+        assert carapi.total == 0
+
+    async def test_neither_a_vin_nor_the_three_names_is_refused(
+        self, api_client, db_session, carapi
+    ):
+        budget, asset = await self._car(api_client, db_session)
+        r = await _describe(api_client, budget, asset, make="Toyota", model="Camry")
+        assert r.status_code == 422
+        assert carapi.total == 0
+
+    async def test_a_vin_carapi_cannot_decode_saves_nothing(self, api_client, db_session, carapi):
+        carapi.fail["vin_decode"] = (404, {"error": "VIN not found"})
+        budget, asset = await self._car(api_client, db_session)
+        r = await _describe(api_client, budget, asset, vin=VIN)
+        assert r.status_code == 422
+        assert "could not decode this VIN" in r.json()["detail"]
+        assert VIN not in r.json()["detail"]
+        assert (
+            await db_session.scalar(
+                select(VehicleProfile).where(VehicleProfile.asset_id == asset.id)
+            )
+            is None
+        )
+
+    async def test_a_decode_with_no_model_year_asks_for_the_names(
+        self, api_client, db_session, carapi
+    ):
+        payload = _fixture("vin_decode")
+        payload["specifications"]["registrationDate"] = None
+        carapi.payloads["vin_decode"] = payload
+        budget, asset = await self._car(api_client, db_session)
+        r = await _describe(api_client, budget, asset, vin=VIN)
+        assert r.status_code == 422 and "model year" in r.json()["detail"]
+
+    async def test_no_key_refuses_the_decode(self, api_client, db_session, carapi, monkeypatch):
+        monkeypatch.setattr(app_settings, "CAR_API_KEY", "")
+        budget, asset = await self._car(api_client, db_session)
+        r = await _describe(api_client, budget, asset, vin=VIN)
+        assert r.status_code == 409 and "No CarAPI key" in r.json()["detail"]
+        assert carapi.total == 0
+
+    async def test_a_check_asks_with_the_decoded_fuel_never_the_power(
+        self, api_client, db_session, carapi
+    ):
+        budget, asset = await self._car(api_client, db_session)
+        await _describe(api_client, budget, asset, vin=VIN, odometer_miles=42000)
+        assert (await _check(api_client, budget, asset)).status_code == 200
+        for request in carapi.requests[1:]:
+            assert request.url.params["fuel"] == "petrol"
+            assert "kw" not in request.url.params
+            assert request.url.params["model"] == "camry"
+
+    async def test_undo_puts_back_the_car_the_vin_replaced(self, api_client, db_session, carapi):
+        budget, asset = await _setup(api_client, db_session)
+        await _describe(api_client, budget, asset, vin=VIN)
+        r = await api_client.post(f"/api/v1/{budget.id}/changes/undo")
+        assert r.status_code == 200, r.text
+        body = (await api_client.get(f"/api/v1/{budget.id}/assets/{asset.id}/vehicle")).json()
+        profile = body["profile"]
+        assert (profile["vin"], profile["fuel"], profile["decoded"]) == (None, None, None)
+        assert (profile["make"], profile["model"]) == ("Toyota", "Camry")
+        assert carapi.calls["vin_decode"] == 1

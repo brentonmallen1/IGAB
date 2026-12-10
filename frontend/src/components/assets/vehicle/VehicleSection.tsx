@@ -23,7 +23,7 @@ import { ValueOnlineHeader } from '../valueOnline/ValueOnlineHeader'
 import { checkOutcome } from '../valueOnline/valueOnline'
 import { VehicleValueChart } from './VehicleValueChart'
 import { sourceRows } from '../property/propertyView'
-import { carName, latestRange } from './vehicleView'
+import { carName, decodedFacts, latestRange } from './vehicleView'
 
 type Tab = 'register' | 'sources' | 'details'
 
@@ -74,6 +74,7 @@ export function VehicleSection({
     : []
   const details: Fact[] = [
     ...(acquiredOn ? [{ label: 'Bought', value: formatDate(acquiredOn) }] : []),
+    ...decodedFacts(profile),
     {
       label: 'Odometer',
       value:
@@ -159,8 +160,8 @@ export function TrackCarOnlineBanner({ onDescribe }: { onDescribe: () => void })
       title="Read this car's value online"
       actions={<Button onClick={onDescribe}>Describe the car</Button>}
     >
-      With its year, make, model and mileage, CarAPI’s figures are read on the schedule in Settings
-      › Car values, and the higher one is recorded as its value — the best case.
+      With its VIN, or its year, make and model, CarAPI’s figures are read on the schedule in
+      Settings › Car values, and the higher one is recorded as its value — the best case.
     </Banner>
   )
 }
