@@ -93,6 +93,10 @@ export function NetWorthReport({ budgetId }: Props) {
             {data?.stale_after_days ?? 60} days is listed under the chart — flat there means nothing
             updated it.
           </p>
+          <p>
+            A home whose value is read online counts from the day it was bought: the price paid
+            until its estimates begin, then the estimates. Its page says when that is.
+          </p>
           <ReportScopeNote report="net-worth" />
         </ReportInfoButton>
         <div className="flex-row ms-auto">

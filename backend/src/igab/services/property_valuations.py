@@ -57,7 +57,9 @@ from igab.domain.dates import CHECK_CADENCES, CheckCadence, first_check_on, next
 from igab.domain.valuations import (
     BLEND_METHODS,
     DEFAULT_BLEND,
+    ESTIMATE_SOURCE,
     BlendMethod,
+    CountedSeries,
     ValuePoint,
     blend_method,
     blend_on,
@@ -68,12 +70,12 @@ from igab.integrations.realtyapi.parsers import (
     PropertyDetails,
     ProviderReading,
     last_sale,
-    merge_details,
     parse_realtor,
     parse_redfin_avm,
     parse_redfin_lookup,
     parse_zillow_chart,
     parse_zillow_property,
+    stored_details,
 )
 from igab.integrations.realtyapi.providers import (
     PROVIDER_KEYS,
@@ -83,9 +85,8 @@ from igab.integrations.realtyapi.providers import (
 )
 from igab.repositories.property_filters import IS_TRACKED_HOUSE
 from igab.services import secrets
+from igab.services.tracking_start import counted_by_asset
 
-#: The source the blended estimate is recorded under in the value register.
-ESTIMATE_SOURCE = "estimate"
 DEFAULT_CADENCE = "monthly"
 #: How long a low balance is believed before asking again (module docstring).
 CREDITS_TRUSTED_FOR = timedelta(days=7)
@@ -425,6 +426,9 @@ class PropertyView:
     blend: BlendMethod
     blends: dict[BlendMethod, list[ValuePoint]]
     details: PropertyDetails | None
+    #: What net worth reads for the house and how it begins; None with no
+    #: purchase date or no estimate history (`tracking_start.counted_by_asset`).
+    counted: CountedSeries | None
 
 
 async def property_view(session: AsyncSession, asset: Asset) -> PropertyView:
@@ -434,13 +438,18 @@ async def property_view(session: AsyncSession, asset: Asset) -> PropertyView:
     values = await value_series(session, asset.id, "value")
     rents = await value_series(session, asset.id, "rent")
     stored = (profile.details if profile is not None else None) or {}
-    details = _merged(stored) if stored else None
+    details = stored_details(stored) if stored else None
     return PropertyView(
         profile=profile,
         series={"value": values, "rent": rents},
         blend=blend_of(await get_settings(session, asset.budget_id)),
         blends={m: blended_series(values, method=m) for m in BLEND_METHODS},
         details=details,
+        counted=(
+            await counted_by_asset(session, asset.budget_id, {asset.id: asset.acquired_on})
+        ).get(asset.id)
+        if asset.acquired_on is not None
+        else None,
     )
 
 
@@ -450,12 +459,7 @@ def _keep_details(asset: Asset, profile: PropertyProfile, details: dict, today: 
     gave: net worth counts the estimate history from it."""
     profile.details = details
     if asset.acquired_on is None and details:
-        asset.acquired_on = last_sale(_merged(details), today)
-
-
-def _merged(stored: dict) -> PropertyDetails:
-    """The sites' stored pages read back as one view of the house."""
-    return merge_details({site: PropertyDetails.model_validate(d) for site, d in stored.items()})
+        asset.acquired_on = last_sale(stored_details(details), today)
 
 
 def cadence_of(row: PropertyValuationSettings) -> CheckCadence:

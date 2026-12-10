@@ -10,6 +10,7 @@ import type {
   BlendMethod,
   EstimatorSeries,
   EventKind,
+  NetWorthStart,
   PriceEvent,
   PropertyReadings,
   ValuePoint,
@@ -200,4 +201,34 @@ export function sourceRows(series: EstimatorSeries[], blend: ValuePoint[]): Sour
 export function homeType(raw: string): string {
   const words = raw.replace(/[_-]+/g, ' ').trim().toLowerCase()
   return words.charAt(0).toUpperCase() + words.slice(1)
+}
+
+/**
+ * The line under the house's Bought fact saying where net worth starts
+ * counting it, when that is not simply the day it was bought. Composed
+ * from served facts: the server decides what counts (`counted_series`).
+ *
+ * - no purchase date: ask for one;
+ * - bought before the estimates, price paid known: say the price counts
+ *   until they begin;
+ * - counted from after the purchase (no price on record): say so, and how
+ *   to count it from the purchase.
+ */
+export function netWorthStartNote(
+  acquiredOn: string | null,
+  start: NetWorthStart | null,
+  money: (n: number) => string,
+  date: (d: string) => string
+): string | null {
+  if (!acquiredOn) {
+    return 'Add the date you bought it (Edit) to count its estimate history in net worth.'
+  }
+  if (!start?.counted_from || !start.estimates_begin) return null
+  if (start.paid !== null && start.estimates_begin > acquiredOn) {
+    return `Estimates begin ${date(start.estimates_begin)}. Until then net worth counts the ${money(start.paid)} paid.`
+  }
+  if (start.counted_from > acquiredOn) {
+    return `Estimates begin ${date(start.estimates_begin)}, so net worth counts the house from then. To count it from ${date(acquiredOn)}, add what you paid as a value on that date.`
+  }
+  return null
 }

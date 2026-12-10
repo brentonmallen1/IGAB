@@ -27,7 +27,7 @@ import {
   type Fact,
 } from '../../ui'
 import { PropertyValueChart } from './PropertyValueChart'
-import { homeType, rentSeries, sourceRows, valueSeries } from './propertyView'
+import { homeType, netWorthStartNote, rentSeries, sourceRows, valueSeries } from './propertyView'
 
 type Tab = 'register' | 'sources' | 'details' | 'sales' | 'tax' | 'rent'
 
@@ -74,6 +74,7 @@ export function PropertySection({
   const chosenBlend = readings.blends[readings.blend]
   // The site's name as the settings' catalog serves it.
   const siteLabel = (site: string) => settings.catalog.find((p) => p.key === site)?.label ?? site
+  const startNote = netWorthStartNote(acquiredOn, readings.net_worth_start, formatMoney, formatDate)
   const facts = [
     ...(acquiredOn ? [{ label: 'Bought', value: formatDate(acquiredOn) }] : []),
     ...(details ? houseFacts(details.facts, formatMoney, formatDate) : []),
@@ -104,7 +105,7 @@ export function PropertySection({
   const tabs: { value: Tab; label: string }[] = [
     { value: 'register', label: isMobile ? 'Register' : 'Value register' },
     { value: 'sources', label: 'Sources' },
-    ...(facts.length ? [{ value: 'details' as const, label: 'Details' }] : []),
+    ...(facts.length || startNote ? [{ value: 'details' as const, label: 'Details' }] : []),
     ...(details?.price_history.length
       ? [{ value: 'sales' as const, label: isMobile ? 'Sales' : 'Sale history' }]
       : []),
@@ -223,11 +224,7 @@ export function PropertySection({
       {current === 'details' && (
         <>
           <Facts items={facts} />
-          {!acquiredOn && (
-            <p className="text-sm text-fg-muted">
-              Add the date you bought it (Edit) to count its estimate history in net worth.
-            </p>
-          )}
+          {startNote && <p className="text-sm text-fg-muted">{startNote}</p>}
         </>
       )}
       {current === 'sales' && details && (

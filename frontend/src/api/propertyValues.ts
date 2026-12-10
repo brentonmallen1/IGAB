@@ -127,6 +127,18 @@ export interface PropertyReadings {
   /** Served: the estimators blended each way. */
   blends: Record<BlendMethod, ValuePoint[]>
   details: PropertyDetails | null
+  /** Where net worth starts counting the house, and why there — served by
+   *  backend `counted_series`; null with no purchase date or no estimates. */
+  net_worth_start: NetWorthStart | null
+}
+
+export interface NetWorthStart {
+  /** The first day net worth counts the house. */
+  counted_from: string | null
+  /** The first day an estimator has a figure. */
+  estimates_begin: string | null
+  /** The price paid, when it is what net worth counts until the estimates begin. */
+  paid: number | null
 }
 
 export interface PropertyCheckResult extends PropertyReadings {

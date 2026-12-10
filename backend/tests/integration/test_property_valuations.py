@@ -750,7 +750,8 @@ class TestNetWorthHistory:
         Dec 2   Quantarium 499,000
 
     so with every series live on Nov 30 the median is 495,000 and the mean
-    (509k + 495k + 400k) / 3 = 468,000.
+    (509k + 495k + 400k) / 3 = 468,000. The page's last sale is Feb 25 2025
+    at 498,000 — the price paid, for a house bought before the estimates.
     """
 
     async def test_the_purchase_date_is_filled_from_the_last_sale(
@@ -860,3 +861,61 @@ class TestNetWorthHistory:
             Decimal("520000.00"),  # the appraisal, not the estimates
             MEDIAN,
         ]
+
+    async def _start(self, api_client, budget, asset):
+        r = await api_client.get(f"/api/v1/{budget.id}/assets/{asset.id}/property")
+        return r.json()["net_worth_start"]
+
+    async def _september(self, api_client, budget):
+        r = await api_client.get(
+            f"/api/v1/{budget.id}/reports/net-worth",
+            params={"months": 6, "client_today": TODAY.isoformat()},
+        )
+        by_month = {p["date"][:7]: Decimal(str(p["asset_value_total"])) for p in r.json()["points"]}
+        return by_month["2026-09"]
+
+    async def test_bought_before_the_estimates_counts_the_price_paid_until_they_begin(
+        self, api_client, db_session, sites
+    ):
+        budget, asset = await _setup(api_client, db_session)
+        await _check(api_client, budget, asset)  # fills Feb 25 2025 from the sale
+        assert await self._september(api_client, budget) == Decimal("498000")
+        assert (await _stated_by_month(api_client, budget))[0] == Decimal("505000.00")
+        start = await self._start(api_client, budget, asset)
+        assert start["counted_from"] == "2025-02-25"
+        assert start["estimates_begin"] == "2026-10-01"
+        assert Decimal(str(start["paid"])) == Decimal("498000")
+
+    async def test_bought_before_the_estimates_with_no_sale_on_record(
+        self, api_client, db_session, sites
+    ):
+        """Counted from the first estimate, and the page says so."""
+        budget, asset = await _setup(api_client, db_session)
+        await _bought(api_client, budget, asset, date(2016, 6, 1))
+        await _check(api_client, budget, asset)
+        assert await self._september(api_client, budget) == 0
+        start = await self._start(api_client, budget, asset)
+        assert (start["counted_from"], start["paid"]) == ("2026-10-01", None)
+
+    async def test_what_was_paid_typed_on_the_day_counts_from_then(
+        self, api_client, db_session, sites
+    ):
+        budget, asset = await _setup(api_client, db_session)
+        await _bought(api_client, budget, asset, date(2016, 6, 1))
+        await _check(api_client, budget, asset)
+        r = await api_client.post(
+            f"/api/v1/{budget.id}/assets/{asset.id}/values",
+            json={"value": 402000, "date": "2016-06-01", "client_today": TODAY.isoformat()},
+        )
+        assert r.status_code == 201, r.text
+        assert await self._september(api_client, budget) == Decimal("402000")
+        # …and the estimates still count once they begin.
+        assert (await _stated_by_month(api_client, budget))[0] == Decimal("505000.00")
+        start = await self._start(api_client, budget, asset)
+        assert (start["counted_from"], start["paid"]) == ("2016-06-01", None)
+
+    async def test_no_purchase_date_serves_no_start(self, api_client, db_session, sites):
+        budget, asset = await _setup(api_client, db_session)
+        await _check(api_client, budget, asset)
+        await _bought(api_client, budget, asset, None)
+        assert await self._start(api_client, budget, asset) is None

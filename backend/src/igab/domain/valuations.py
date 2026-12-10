@@ -19,9 +19,10 @@ counted three times. A series whose newest figure is older than
 figure toward last season's number — Zillow's backfill is monthly, Realtor's
 roughly monthly, so a live series always has a point inside the window.
 
-Before the first check, the blended history counts in net worth from the
-day the house was bought (`history_points`): estimates from before then
-are about someone else's house.
+Before the first check, the history counts in net worth from the day the
+house was bought (`counted_series`) — the price paid until the estimates
+begin, when it is known — and estimates from before then are about someone
+else's house.
 
 Pure: no session, no I/O. The service, the served chart and net worth all
 call this, so the line drawn, the figure recorded and the figure counted
@@ -45,6 +46,9 @@ STALE_AFTER_DAYS = 45
 BlendMethod = Literal["median", "mean"]
 BLEND_METHODS: tuple[BlendMethod, ...] = get_args(BlendMethod)
 DEFAULT_BLEND: BlendMethod = "median"
+
+#: The source the blended estimate is recorded under in the value register.
+ESTIMATE_SOURCE = "estimate"
 
 
 def blend_method(stored: str | None) -> BlendMethod:
@@ -117,26 +121,71 @@ def blended_series(
     return out
 
 
-def history_points(
-    series: Mapping[str, Sequence[ValuePoint]],
+@dataclass(frozen=True)
+class RegisterPoint:
+    """A point in an asset's value register, and whether a check recorded
+    it (an estimate) or a person typed it."""
+
+    date: date
+    value: Decimal
+    estimated: bool
+
+
+@dataclass(frozen=True)
+class CountedSeries:
+    """What net worth reads for a house, and how it begins — served so the
+    house page can say why it starts where it does."""
+
+    points: list[ValuePoint]
+    #: The first day an estimator has a figure, by the chosen blend.
+    estimates_begin: date | None
+    #: The price paid, when it is what the series opens with.
+    paid: Decimal | None
+
+    @property
+    def counted_from(self) -> date | None:
+        return self.points[0].date if self.points else None
+
+
+def counted_series(
+    register: Sequence[RegisterPoint],
+    estimates: Mapping[str, Sequence[ValuePoint]],
     *,
     method: BlendMethod,
-    since: date | None,
-    until: date | None,
+    bought_on: date | None,
+    paid: Decimal | None,
     stale_after: int = STALE_AFTER_DAYS,
-) -> list[ValuePoint]:
-    """The blended estimate history a house counts in net worth before its
-    register begins: from `since` (the day it was bought) up to but not
-    including `until` (its first register point).
+) -> CountedSeries:
+    """The series net worth reads for an asset with an estimate history.
 
-    A point on `since` itself, so the house enters on the day it was bought
-    rather than at the next estimator date; then the blend on every
-    estimator date inside the window. Nothing without both bounds or when
-    the window is empty — a house with no purchase date, or one first
-    valued on the day it was bought, counts from its register as before."""
-    if since is None or until is None or since >= until:
-        return []
-    days = {since} | {
-        p.date for points in series.values() for p in points if since < p.date < until
-    }
-    return blended_series(series, days, method=method, stale_after=stale_after)
+    The register as it stands, and before the first check (its first
+    estimated point) the history from the day it was bought: the price paid
+    on that day when it is known, then the blend on every estimator date. A
+    house bought before the estimates begin counts the price paid until they
+    do, or — with no price — from the first estimate. A value typed into the
+    register wins on its own day, and the newest dated figure counts from
+    there, as it does anywhere in the register.
+
+    Nothing from before the purchase: those estimates are about someone
+    else's house. With no purchase date, or no check yet, the register is
+    all there is.
+    """
+    begin = blended_series(estimates, method=method, stale_after=stale_after)
+    started = next((p.date for p in register if p.estimated), None)
+    history: list[ValuePoint] = []
+    paid_point: ValuePoint | None = None
+    if bought_on is not None and started is not None and bought_on < started:
+        days = {p.date for p in begin if bought_on < p.date < started}
+        if paid is None:
+            days.add(bought_on)
+        else:
+            paid_point = ValuePoint(bought_on, paid)
+            history.append(paid_point)
+        history += blended_series(estimates, days, method=method, stale_after=stale_after)
+    typed = {p.date for p in register}
+    kept = [p for p in history if p.date not in typed]
+    return CountedSeries(
+        points=sorted([*kept, *(ValuePoint(p.date, p.value) for p in register)]),
+        estimates_begin=begin[0].date if begin else None,
+        paid=paid if paid_point in kept else None,
+    )

@@ -32,6 +32,7 @@ from igab.integrations.realtyapi.parsers import (
     parse_redfin_lookup,
     parse_zillow_chart,
     parse_zillow_property,
+    price_paid,
 )
 from igab.integrations.realtyapi.providers import (
     PROVIDER_KEYS,
@@ -429,3 +430,33 @@ class TestLastSale:
 
     def test_no_sale_is_no_date(self):
         assert last_sale(self.details(("2024-10-28", "Listed")), date(2026, 12, 9)) is None
+
+
+class TestPricePaid:
+    """What the household paid: the priced sale nearest the Bought-on date."""
+
+    def details(self, *events: tuple[str, str, int | None]) -> PropertyDetails:
+        return PropertyDetails(
+            price_history=[
+                PriceEvent(date=date.fromisoformat(d), event=e, price=p) for d, e, p in events
+            ]
+        )
+
+    def test_the_sale_on_the_day(self):
+        d = self.details(("2025-02-25", "Sold", 498000), ("2018-05-18", "Sold", 402000))
+        assert price_paid(d, date(2025, 2, 25)) == Decimal("498000")
+
+    def test_a_closing_date_a_few_days_off_the_record(self):
+        d = self.details(("2025-02-25", "Sold", 498000))
+        assert price_paid(d, date(2025, 3, 3)) == Decimal("498000")
+
+    def test_a_sale_over_a_month_away_is_someone_elses(self):
+        d = self.details(("2018-05-18", "Sold", 402000))
+        assert price_paid(d, date(2025, 2, 25)) is None
+
+    def test_an_asking_price_is_not_a_price_paid(self):
+        d = self.details(("2025-02-20", "Listed for sale", 515000))
+        assert price_paid(d, date(2025, 2, 25)) is None
+
+    def test_a_sale_with_no_price_says_nothing(self):
+        assert price_paid(self.details(("2025-02-25", "Sold", None)), date(2025, 2, 25)) is None

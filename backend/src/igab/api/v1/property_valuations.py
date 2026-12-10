@@ -26,6 +26,7 @@ from igab.api.v1.schemas.base import ClientDated
 from igab.api.v1.schemas.property_valuation import (
     BlendsOut,
     EstimatorSeriesOut,
+    NetWorthStartOut,
     PropertyCheckOut,
     PropertyKeyUpdate,
     PropertyOut,
@@ -213,6 +214,15 @@ async def _property_out(session, asset: Asset) -> PropertyOut:
         blend=view.blend,
         blends=BlendsOut(median=_points(view.blends["median"]), mean=_points(view.blends["mean"])),
         details=view.details,
+        net_worth_start=(
+            NetWorthStartOut(
+                counted_from=view.counted.counted_from,
+                estimates_begin=view.counted.estimates_begin,
+                paid=view.counted.paid,
+            )
+            if view.counted is not None
+            else None
+        ),
     )
 
 

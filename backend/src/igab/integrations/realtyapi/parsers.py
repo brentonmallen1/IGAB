@@ -115,6 +115,25 @@ def last_sale(details: PropertyDetails, today: date) -> date | None:
     )
 
 
+#: How far the sale on record may sit from the Bought-on date a person typed
+#: and still be their purchase: a closing date and the public record's date
+#: are often days apart.
+PAID_WITHIN_DAYS = 31
+
+
+def price_paid(details: PropertyDetails, bought_on: date) -> Decimal | None:
+    """The price of the sale nearest `bought_on`, within `PAID_WITHIN_DAYS` —
+    what the household paid. None when no priced sale is that close."""
+    sales = [
+        e
+        for e in details.price_history
+        if e.kind == "sold" and e.price and abs((e.date - bought_on).days) <= PAID_WITHIN_DAYS
+    ]
+    if not sales:
+        return None
+    return min(sales, key=lambda e: abs((e.date - bought_on).days)).price
+
+
 @dataclass
 class ProviderReading:
     """What one site said in one check."""
@@ -156,6 +175,14 @@ def merge_details(by_site: dict[str, PropertyDetails]) -> PropertyDetails:
         facts=PropertyFacts(**facts),
         price_history=sorted(price, key=attrgetter("date"), reverse=True),
         tax_history=sorted(tax, key=attrgetter("year"), reverse=True),
+    )
+
+
+def stored_details(stored: dict | None) -> PropertyDetails:
+    """A profile's stored pages (`PropertyProfile.details`, per site) read
+    back as one view of the house."""
+    return merge_details(
+        {site: PropertyDetails.model_validate(d) for site, d in (stored or {}).items()}
     )
 
 

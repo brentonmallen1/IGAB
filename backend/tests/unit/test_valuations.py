@@ -12,11 +12,12 @@ from igab.domain.valuations import (
     BLEND_METHODS,
     DEFAULT_BLEND,
     STALE_AFTER_DAYS,
+    RegisterPoint,
     ValuePoint,
     blend_method,
     blend_on,
     blended_series,
-    history_points,
+    counted_series,
     latest_on,
 )
 
@@ -183,53 +184,87 @@ class TestBlendMethod:
         assert blend_method(stored) == DEFAULT_BLEND
 
 
-class TestHistoryPoints:
-    """What net worth counts before a house's register begins: from the day
-    it was bought up to its first register point."""
+class TestCountedSeries:
+    """What net worth reads for a house: the register, and before the first
+    check the history from the day it was bought."""
 
     SERIES = {
         "zillow": pts(("2026-09-01", "500000"), ("2026-10-01", "510000"), ("2026-11-01", "520000")),
         "redfin": pts(("2026-10-15", "530000")),
     }
+    CHECK = RegisterPoint(date(2026, 11, 10), Decimal("525000"), estimated=True)
 
-    def window(self, since, until, method="mean"):
-        return history_points(
+    def counted(self, bought, register=(CHECK,), paid=None, method="mean"):
+        return counted_series(
+            list(register),
             self.SERIES,
             method=method,
-            since=date.fromisoformat(since) if since else None,
-            until=date.fromisoformat(until) if until else None,
+            bought_on=date.fromisoformat(bought) if bought else None,
+            paid=Decimal(paid) if paid else None,
         )
 
-    def test_a_point_on_the_purchase_day_then_every_estimator_date(self):
-        assert self.window("2026-09-20", "2026-11-05") == [
+    def test_a_point_on_the_purchase_day_then_every_estimator_date_then_the_register(self):
+        assert self.counted("2026-09-20").points == [
             ValuePoint(date(2026, 9, 20), Decimal("500000.00")),
             ValuePoint(date(2026, 10, 1), Decimal("510000.00")),
             ValuePoint(date(2026, 10, 15), Decimal("520000.00")),  # (510k + 530k) / 2
             ValuePoint(date(2026, 11, 1), Decimal("525000.00")),  # (520k + 530k) / 2
+            ValuePoint(date(2026, 11, 10), Decimal("525000")),
         ]
 
     def test_nothing_from_before_the_purchase(self):
-        assert self.window("2026-10-10", "2026-12-01")[0] == ValuePoint(
-            date(2026, 10, 10), Decimal("510000.00")
+        assert self.counted("2026-10-10").counted_from == date(2026, 10, 10)
+
+    def test_bought_before_the_estimates_counts_the_price_paid_until_they_begin(self):
+        counted = self.counted("2016-06-01", paid="402000")
+        assert counted.points[:2] == [
+            ValuePoint(date(2016, 6, 1), Decimal("402000")),
+            ValuePoint(date(2026, 9, 1), Decimal("500000.00")),
+        ]
+        assert (counted.counted_from, counted.estimates_begin, counted.paid) == (
+            date(2016, 6, 1),
+            date(2026, 9, 1),
+            Decimal("402000"),
         )
 
-    def test_the_register_day_and_after_are_left_to_the_register(self):
-        days = [p.date for p in self.window("2026-09-01", "2026-10-15")]
-        assert days == [date(2026, 9, 1), date(2026, 10, 1)]
+    def test_bought_before_the_estimates_with_no_price_counts_from_the_first(self):
+        """Not zero-then-a-jump made up for the gap: from the first estimate."""
+        counted = self.counted("2016-06-01")
+        assert (counted.counted_from, counted.paid) == (date(2026, 9, 1), None)
 
-    def test_a_purchase_day_with_no_live_estimate_waits_for_one(self):
-        """Bought long before the estimates begin: the house counts from the
-        first estimate, not as zero-then-a-jump made up for the gap."""
-        assert self.window("2025-02-25", "2026-10-02")[0].date == date(2026, 9, 1)
+    def test_a_value_typed_on_the_purchase_day_wins_over_the_price_paid(self):
+        typed = RegisterPoint(date(2016, 6, 1), Decimal("410000"), estimated=False)
+        counted = self.counted("2016-06-01", register=(typed, self.CHECK), paid="402000")
+        assert counted.points[0] == ValuePoint(date(2016, 6, 1), Decimal("410000"))
+        assert counted.paid is None
+
+    def test_an_early_typed_value_does_not_cut_the_history_off(self):
+        """The history runs to the first CHECK, not the first register point:
+        a purchase price typed years ago used to leave no history at all."""
+        typed = RegisterPoint(date(2026, 9, 5), Decimal("505000"), estimated=False)
+        days = [p.date for p in self.counted("2026-09-01", register=(typed, self.CHECK)).points]
+        assert days == [
+            date(2026, 9, 1),
+            date(2026, 9, 5),
+            date(2026, 10, 1),
+            date(2026, 10, 15),
+            date(2026, 11, 1),
+            date(2026, 11, 10),
+        ]
 
     @pytest.mark.parametrize(
-        ("since", "until"),
+        ("bought", "register"),
         [
-            (None, "2026-11-01"),  # no purchase date
-            ("2026-10-01", None),  # no register yet
-            ("2026-10-01", "2026-10-01"),  # valued the day it was bought
-            ("2026-11-01", "2026-10-01"),  # valued before it was bought
+            (None, (CHECK,)),  # no purchase date
+            ("2026-10-01", ()),  # never checked
+            ("2026-11-10", (CHECK,)),  # first checked the day it was bought
+            ("2026-12-01", (CHECK,)),  # checked before it was bought
         ],
     )
-    def test_no_window_counts_nothing(self, since, until):
-        assert self.window(since, until) == []
+    def test_no_window_leaves_the_register_as_it_is(self, bought, register):
+        assert self.counted(bought, register=register).points == [
+            ValuePoint(p.date, p.value) for p in register
+        ]
+
+    def test_the_estimates_begin_on_the_first_blended_day(self):
+        assert self.counted(None).estimates_begin == date(2026, 9, 1)

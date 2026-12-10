@@ -22,6 +22,7 @@ from igab.db.models import (
     AssetValueSnapshot,
     Liability,
     LiabilityBalanceSnapshot,
+    PropertyProfile,
     PropertyValuationSettings,
     Transaction,
 )
@@ -32,7 +33,15 @@ from igab.domain.activity_class import (
     apply_class_joins,
 )
 from igab.domain.tracking_start import Entry, StatedValue, place_entries
-from igab.domain.valuations import ValuePoint, blend_method, history_points
+from igab.domain.valuations import (
+    ESTIMATE_SOURCE,
+    CountedSeries,
+    RegisterPoint,
+    ValuePoint,
+    blend_method,
+    counted_series,
+)
+from igab.integrations.realtyapi.parsers import price_paid, stored_details
 from igab.repositories.txn_filters import BALANCE_ROW, LEAF, LIVE_ACCOUNT, NOT_DELETED, POSTED
 
 ZERO = Decimal("0")
@@ -47,10 +56,10 @@ async def stated_values(session: AsyncSession, budget_id: uuid.UUID) -> list[Sta
     account, and without this they would vanish from net worth.
 
     An asset with a purchase date and an estimate history (a tracked house)
-    counts that history from the purchase date up to its first register
-    point, blended as the budget chose (`domain.valuations.history_points`).
-    Served, never stored: the register stays what was checked or typed, and
-    switching median to mean moves the history with it.
+    counts that history from the purchase date up to its first check
+    (`counted_series`, via `counted_by_asset`). Served, never stored: the
+    register stays what was checked or typed, and switching median to mean
+    moves the history with it.
     """
     assets = (
         await session.execute(
@@ -96,8 +105,8 @@ async def stated_values(session: AsyncSession, budget_id: uuid.UUID) -> list[Sta
         ).all():
             debt_points[liability_id].append((day, balance))
     bought = {a.id: a.acquired_on for a in assets if a.acquired_on is not None}
-    if bought:
-        await _prepend_history(session, budget_id, bought, asset_points)
+    for asset_id, counted in (await counted_by_asset(session, budget_id, bought)).items():
+        asset_points[asset_id] = [(p.date, p.value) for p in counted.points]
     return [
         *(
             StatedValue(
@@ -122,15 +131,15 @@ async def stated_values(session: AsyncSession, budget_id: uuid.UUID) -> list[Sta
     ]
 
 
-async def _prepend_history(
-    session: AsyncSession,
-    budget_id: uuid.UUID,
-    bought: dict[uuid.UUID, date],
-    asset_points: dict[uuid.UUID, list[tuple[date, Decimal]]],
-) -> None:
-    """Put each bought asset's blended estimate history in front of its
-    register points, in place."""
-    series: dict[uuid.UUID, dict[str, list[ValuePoint]]] = {}
+async def counted_by_asset(
+    session: AsyncSession, budget_id: uuid.UUID, bought: dict[uuid.UUID, date]
+) -> dict[uuid.UUID, CountedSeries]:
+    """What net worth reads for each bought asset that has an estimate
+    history (`domain.valuations.counted_series`). Assets with none are left
+    out: their register is all there is."""
+    if not bought:
+        return {}
+    estimates: dict[uuid.UUID, dict[str, list[ValuePoint]]] = {}
     for asset_id, estimator, day, value in (
         await session.execute(
             select(
@@ -143,9 +152,33 @@ async def _prepend_history(
             .order_by(AssetValuation.date)
         )
     ).all():
-        series.setdefault(asset_id, {}).setdefault(estimator, []).append(ValuePoint(day, value))
-    if not series:
-        return
+        estimates.setdefault(asset_id, {}).setdefault(estimator, []).append(ValuePoint(day, value))
+    if not estimates:
+        return {}
+    register: dict[uuid.UUID, list[RegisterPoint]] = {a: [] for a in estimates}
+    for asset_id, day, value, source in (
+        await session.execute(
+            select(
+                AssetValueSnapshot.asset_id,
+                AssetValueSnapshot.date,
+                AssetValueSnapshot.value,
+                AssetValueSnapshot.source,
+            )
+            .where(AssetValueSnapshot.asset_id.in_(estimates))
+            .order_by(AssetValueSnapshot.date)
+        )
+    ).all():
+        register[asset_id].append(RegisterPoint(day, value, source == ESTIMATE_SOURCE))
+    pages = {
+        asset_id: details
+        for asset_id, details in (
+            await session.execute(
+                select(PropertyProfile.asset_id, PropertyProfile.details).where(
+                    PropertyProfile.asset_id.in_(estimates)
+                )
+            )
+        ).all()
+    }
     method = blend_method(
         await session.scalar(
             select(PropertyValuationSettings.blend).where(
@@ -153,15 +186,17 @@ async def _prepend_history(
             )
         )
     )
-    for asset_id, by_estimator in series.items():
-        register = asset_points[asset_id]
-        history = history_points(
+    out: dict[uuid.UUID, CountedSeries] = {}
+    for asset_id, by_estimator in estimates.items():
+        details = stored_details(pages.get(asset_id))
+        out[asset_id] = counted_series(
+            register[asset_id],
             by_estimator,
             method=method,
-            since=bought[asset_id],
-            until=register[0][0] if register else None,
+            bought_on=bought[asset_id],
+            paid=price_paid(details, bought[asset_id]),
         )
-        asset_points[asset_id] = [(p.date, p.value) for p in history] + register
+    return out
 
 
 async def opening_entries(
