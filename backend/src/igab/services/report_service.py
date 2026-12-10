@@ -151,7 +151,7 @@ class BalanceSheets(NamedTuple):
     entries: list[list[Entry]]
     stated: list[StatedValue]
     #: Assets the reader chose to leave out of this report — not in `stated`.
-    left_out: list[StatedValue] = []
+    left_out: tuple[StatedValue, ...] = ()
 
 
 class SpendingRows(NamedTuple):
@@ -555,8 +555,10 @@ class ReportService:
         ).all()
         balances = await self.accounts.balances_through(budget_id, cutoffs)
         every = await stated_values(self.session, budget_id)
-        left_out = [s for s in every if s.kind == "stated_asset" and s.id in leave_out]
-        stated = [s for s in every if s not in left_out]
+        # Only an asset can be left out: a debt id in `leave_out` changes nothing.
+        left_out = tuple(s for s in every if s.kind == "stated_asset" and s.id in leave_out)
+        dropped = {s.id for s in left_out}
+        stated = [s for s in every if s.id not in dropped]
         sheets = [
             balance_sheet(
                 accounts,
@@ -610,6 +612,7 @@ class ReportService:
             budget_id, [_month_end(m) for m in grid], today, since=grid[0], leave_out=leave_out
         )
         arrived = [entered(bucket) for bucket in drawn.entries]
+        left_out = {s.id for s in drawn.left_out}
         values: list[Decimal] = [sheet["net_worth"] for sheet in drawn.sheets]
         points = [
             {"date": month, **sheet, "entered": total, "entries": [e.__dict__ for e in bucket]}
@@ -630,7 +633,7 @@ class ReportService:
             # Every asset that has ever had a value, counted or left out —
             # the report's picker, and what it says is missing.
             "assets": [
-                {"id": s.id, "name": s.name, "counted": s not in drawn.left_out}
+                {"id": s.id, "name": s.name, "counted": s.id not in left_out}
                 for s in sorted(
                     (*drawn.stated, *drawn.left_out), key=lambda s: (s.name.lower(), s.id)
                 )

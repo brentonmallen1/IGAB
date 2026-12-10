@@ -22,6 +22,11 @@ interface Props {
   /** Dimmed and inert — used when the active report ignores this filter */
   disabled?: boolean
   title?: string
+  /** What the trigger says, and whether it reads as narrowed, when the
+   *  caller's selection means something other than a filter's (where none
+   *  ticked is "All"): a picker of what counts says "All" with every one
+   *  ticked. */
+  summary?: { label: string; active: boolean }
 }
 
 /**
@@ -38,6 +43,7 @@ export function MultiSelectCombobox({
   label,
   disabled = false,
   title,
+  summary,
 }: Props) {
   const [open, setOpen] = useState(false)
   const triggerRef = useRef<HTMLDivElement>(null)
@@ -68,8 +74,10 @@ export function MultiSelectCombobox({
   }, [open])
 
   const count = selectedIds.length
-  const displayLabel =
-    count === 0
+  const active = summary?.active ?? count > 0
+  const displayLabel = summary
+    ? summary.label
+    : count === 0
       ? placeholder
       : count === 1
         ? (options.find((o) => o.id === selectedIds[0])?.label ?? '1 selected')
@@ -115,7 +123,7 @@ export function MultiSelectCombobox({
       {label && <span className="msc__label">{label}</span>}
       <div
         ref={triggerRef}
-        className={`msc__trigger ${open ? 'msc__trigger--open' : ''} ${count > 0 ? 'msc__trigger--active' : ''}`}
+        className={`msc__trigger ${open ? 'msc__trigger--open' : ''} ${active ? 'msc__trigger--active' : ''}`}
         onClick={measureAndOpen}
         role="button"
         tabIndex={disabled ? -1 : 0}

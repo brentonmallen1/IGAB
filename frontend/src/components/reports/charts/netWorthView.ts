@@ -55,31 +55,40 @@ export function staleNote(
 }
 
 /**
- * The Assets picker: every served asset as an option, and the ones counted
- * as selected — or none selected while everything counts, which the picker
- * shows as "All". Choosing none, or every one, counts everything.
+ * The Assets picker: every served asset as an option, ticked while it
+ * counts — so unticking one leaves it out, and any of them, the only one
+ * included, can be. The trigger says "All", "None", the one name, or how
+ * many of how many count.
  */
 export function assetPicker(assets: ReportAsset[]): {
   options: { id: string; label: string }[]
   selectedIds: string[]
+  summary: { label: string; active: boolean }
 } {
-  const leftOut = assets.some((a) => !a.counted)
+  const counted = assets.filter((a) => a.counted)
+  const label =
+    counted.length === assets.length
+      ? 'All'
+      : counted.length === 0
+        ? 'None'
+        : counted.length === 1
+          ? counted[0].name
+          : `${counted.length} of ${assets.length}`
   return {
     options: assets.map((a) => ({ id: a.id, label: a.name })),
-    selectedIds: leftOut ? assets.filter((a) => a.counted).map((a) => a.id) : [],
+    selectedIds: counted.map((a) => a.id),
+    summary: { label, active: counted.length < assets.length },
   }
 }
 
-/** What to leave out after the picker chose `chosen`: the rest, or nothing
- *  when it chose none. */
+/** What to leave out after the picker ticked `chosen`: every asset not ticked. */
 export function leftOutAfter(chosen: string[], assets: ReportAsset[]): string[] {
-  if (chosen.length === 0) return []
   return assets.filter((a) => !chosen.includes(a.id)).map((a) => a.id)
 }
 
-/** "Leaves out Cedar Wagon." — null when everything counts. */
+/** "Leaves out: Cedar Wagon" — null when everything counts. */
 export function leftOutNote(assets: ReportAsset[]): string | null {
   const names = assets.filter((a) => !a.counted).map((a) => a.name)
   if (names.length === 0) return null
-  return `Leaves out ${names.join(', ')}.`
+  return `Leaves out: ${names.join(', ')}`
 }

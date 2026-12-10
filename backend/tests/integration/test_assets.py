@@ -12,6 +12,7 @@ pair fall back rather than strand.
 from datetime import date, timedelta
 from decimal import Decimal
 
+from igab.db.models import LiabilityBalanceSnapshot
 from igab.repositories.asset_repo import AssetRepository
 from igab.services.tracking_start import stated_values
 
@@ -332,3 +333,51 @@ async def test_the_overview_card_counts_every_asset(api_client, db_session):
         )
     ).json()
     assert D(dashboard["net_worth"]) == D(without["points"][-1]["net_worth"]) + D("42000.00")
+
+
+async def test_an_asset_left_out_is_not_reported_stale(api_client, db_session):
+    budget = await _budget(db_session, api_client.test_user)
+    house = await _asset(db_session, budget, name="Harborstone House")
+    await AssetRepository(db_session).upsert_value(
+        house, TODAY - timedelta(days=200), D("300000.00")
+    )
+    whole = await _net_worth(api_client, budget)
+    assert "Harborstone House" in {s["name"] for s in whole["stale_balances"]}
+    without = await _net_worth(api_client, budget, house.id)
+    assert "Harborstone House" not in {s["name"] for s in without["stale_balances"]}
+
+
+async def test_a_debt_id_leaves_nothing_out(api_client, db_session):
+    """Only an asset can be left out; a debt with no account still counts."""
+    budget = await _budget(db_session, api_client.test_user)
+    loan = await create_liability(db_session, budget, "Family loan", manual_balance=D("5000.00"))
+    db_session.add(
+        LiabilityBalanceSnapshot(
+            liability_id=loan.id, date=TODAY - timedelta(days=10), balance=D("5000.00")
+        )
+    )
+    await db_session.commit()
+    assert await _net_worth(api_client, budget, loan.id) == await _net_worth(api_client, budget)
+
+
+async def test_every_asset_can_be_left_out(api_client, db_session):
+    """A budget whose only asset is the house can still see itself without it."""
+    budget = await _budget(db_session, api_client.test_user)
+    house = await _asset(db_session, budget, name="Harborstone House")
+    await AssetRepository(db_session).upsert_value(house, TODAY - timedelta(days=10), D("1.00"))
+    without = await _net_worth(api_client, budget, house.id)
+    assert D(without["points"][-1]["net_worth"]) == D("1000.00")
+    assert without["assets"] == [
+        {"id": str(house.id), "name": "Harborstone House", "counted": False}
+    ]
+
+
+async def test_a_sold_asset_stays_in_the_picker(api_client, db_session):
+    """Worth nothing now, but it counted earlier in the window."""
+    budget = await _budget(db_session, api_client.test_user)
+    wagon = await _asset(db_session, budget, name="Cedar Wagon", asset_type="vehicle")
+    repo = AssetRepository(db_session)
+    await repo.upsert_value(wagon, TODAY - timedelta(days=40), D("18000.00"))
+    await repo.upsert_value(wagon, TODAY - timedelta(days=5), D("0.00"))
+    body = await _net_worth(api_client, budget)
+    assert [a["name"] for a in body["assets"]] == ["Cedar Wagon"]

@@ -21,7 +21,7 @@ import { COLOR_NEGATIVE, COLOR_NET, COLOR_POSITIVE } from './chartColors'
 import { ReportInfoButton, ReportScopeNote } from '../ReportInfoButton'
 import { ReportExportButton } from '../ReportExportButton/ReportExportButton'
 import { ReportRangeSelect } from './rangeSelect'
-import { useReportMonths, useReportStore } from '../../../stores/reportStore'
+import { useNetWorthLeftOut, useReportMonths, useReportStore } from '../../../stores/reportStore'
 import { MultiSelectCombobox } from '../ReportFilters/MultiSelectCombobox'
 import { arrivalMarks, likeForLikeLine } from '../../../utils/trackingStart'
 import { arrivalLines } from './arrivalLines'
@@ -38,7 +38,7 @@ export function NetWorthReport({ budgetId }: Props) {
   const { formatMoney, formatMonthShort, formatDate } = useFormatters()
   const moneyAxis = useMoneyAxis()
   const months = useReportMonths()
-  const leftOut = useReportStore((s) => s.netWorthLeftOut)
+  const leftOut = useNetWorthLeftOut(budgetId)
   const setLeftOut = useReportStore((s) => s.setNetWorthLeftOut)
   const { data, isLoading, isError, error, refetch } = useNetWorthReport(budgetId, months, leftOut)
   const captureRef = useRef<HTMLDivElement>(null)
@@ -61,7 +61,7 @@ export function NetWorthReport({ budgetId }: Props) {
   const stale = data ? staleNote(data.stale_balances, data.stale_after_days, formatDate) : null
   const assets = data?.assets ?? []
   const picker = assetPicker(assets)
-  const leavesOut = leftOutNote(assets)
+  const leftOutLine = leftOutNote(assets)
 
   const chartData = points.map((p) => ({
     date: formatMonthShort(p.date),
@@ -113,11 +113,11 @@ export function NetWorthReport({ budgetId }: Props) {
           {assets.length > 0 && (
             <MultiSelectCombobox
               label="Assets"
-              placeholder="All"
               title="Which assets this report counts"
               options={picker.options}
               selectedIds={picker.selectedIds}
-              onChange={(ids) => setLeftOut(leftOutAfter(ids, assets))}
+              summary={picker.summary}
+              onChange={(ids) => setLeftOut(budgetId, leftOutAfter(ids, assets))}
             />
           )}
           <ReportRangeSelect />
@@ -148,7 +148,7 @@ export function NetWorthReport({ budgetId }: Props) {
             <MetricCard label="Total Liabilities" value={formatMoney(latest.total_liabilities)} />
           </MetricRow>
         )}
-        {leavesOut && <p className="report-section__subtitle">{leavesOut}</p>}
+        {leftOutLine && <p className="report-section__subtitle">{leftOutLine}</p>}
         {debtsNote && <p className="report-section__subtitle">{debtsNote}</p>}
         {assetsNote && <p className="report-section__subtitle">{assetsNote}</p>}
 

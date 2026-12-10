@@ -84,31 +84,43 @@ describe('the Assets picker', () => {
   const house = { id: 'h', name: 'Harborstone House', counted: true }
   const wagon = { id: 'w', name: 'Cedar Wagon', counted: true }
 
-  it('shows "All" while everything counts', () => {
+  it('ticks every asset that counts, and says "All" while every one does', () => {
     expect(assetPicker([house, wagon])).toEqual({
       options: [
         { id: 'h', label: 'Harborstone House' },
         { id: 'w', label: 'Cedar Wagon' },
       ],
-      selectedIds: [],
+      selectedIds: ['h', 'w'],
+      summary: { label: 'All', active: false },
     })
   })
 
-  it('selects what counts once something is left out', () => {
-    expect(assetPicker([house, { ...wagon, counted: false }]).selectedIds).toEqual(['h'])
+  it('names the one that counts, or how many of how many', () => {
+    const three = [house, { ...wagon, counted: false }, { id: 'b', name: 'Boat', counted: true }]
+    expect(assetPicker([house, { ...wagon, counted: false }]).summary).toEqual({
+      label: 'Harborstone House',
+      active: true,
+    })
+    expect(assetPicker(three).summary.label).toBe('2 of 3')
   })
 
-  it('leaves out what was not chosen', () => {
+  it('unticking the only asset leaves it out, and says "None"', () => {
+    // It used to: an empty choice meant "count everything", so a budget whose
+    // only asset was the house could never see itself without it.
+    expect(leftOutAfter([], [house])).toEqual(['h'])
+    expect(assetPicker([{ ...house, counted: false }]).summary).toEqual({
+      label: 'None',
+      active: true,
+    })
+  })
+
+  it('leaves out what is not ticked, and nothing when everything is', () => {
     expect(leftOutAfter(['h'], [house, wagon])).toEqual(['w'])
-  })
-
-  it('counts everything when nothing, or everything, is chosen', () => {
-    expect(leftOutAfter([], [house, wagon])).toEqual([])
     expect(leftOutAfter(['h', 'w'], [house, wagon])).toEqual([])
   })
 
   it('names what is left out, and says nothing otherwise', () => {
-    expect(leftOutNote([house, { ...wagon, counted: false }])).toBe('Leaves out Cedar Wagon.')
+    expect(leftOutNote([house, { ...wagon, counted: false }])).toBe('Leaves out: Cedar Wagon')
     expect(leftOutNote([house, wagon])).toBeNull()
   })
 })
