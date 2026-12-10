@@ -19,8 +19,13 @@ counted three times. A series whose newest figure is older than
 figure toward last season's number — Zillow's backfill is monthly, Realtor's
 roughly monthly, so a live series always has a point inside the window.
 
-Pure: no session, no I/O. The service and the served chart both call this,
-so the line drawn and the figure recorded are the same arithmetic.
+Before the first check, the blended history counts in net worth from the
+day the house was bought (`history_points`): estimates from before then
+are about someone else's house.
+
+Pure: no session, no I/O. The service, the served chart and net worth all
+call this, so the line drawn, the figure recorded and the figure counted
+are the same arithmetic.
 """
 
 from collections.abc import Iterable, Mapping, Sequence
@@ -40,6 +45,12 @@ STALE_AFTER_DAYS = 45
 BlendMethod = Literal["median", "mean"]
 BLEND_METHODS: tuple[BlendMethod, ...] = get_args(BlendMethod)
 DEFAULT_BLEND: BlendMethod = "median"
+
+
+def blend_method(stored: str | None) -> BlendMethod:
+    """A stored blend read as one of `BLEND_METHODS` — the default for
+    anything else, including no settings row at all."""
+    return next((m for m in BLEND_METHODS if m == stored), DEFAULT_BLEND)
 
 
 @dataclass(frozen=True, order=True)
@@ -104,3 +115,28 @@ def blended_series(
         if value is not None:
             out.append(ValuePoint(day, value))
     return out
+
+
+def history_points(
+    series: Mapping[str, Sequence[ValuePoint]],
+    *,
+    method: BlendMethod,
+    since: date | None,
+    until: date | None,
+    stale_after: int = STALE_AFTER_DAYS,
+) -> list[ValuePoint]:
+    """The blended estimate history a house counts in net worth before its
+    register begins: from `since` (the day it was bought) up to but not
+    including `until` (its first register point).
+
+    A point on `since` itself, so the house enters on the day it was bought
+    rather than at the next estimator date; then the blend on every
+    estimator date inside the window. Nothing without both bounds or when
+    the window is empty — a house with no purchase date, or one first
+    valued on the day it was bought, counts from its register as before."""
+    if since is None or until is None or since >= until:
+        return []
+    days = {since} | {
+        p.date for points in series.values() for p in points if since < p.date < until
+    }
+    return blended_series(series, days, method=method, stale_after=stale_after)

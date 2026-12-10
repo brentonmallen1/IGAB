@@ -25,6 +25,7 @@ from igab.integrations.realtyapi.parsers import (
     TaxYear,
     estimator_key,
     event_kind,
+    last_sale,
     merge_details,
     parse_realtor,
     parse_redfin_avm,
@@ -402,3 +403,29 @@ class TestEventKind:
         stored = {"date": "2026-03-01", "event": "Listed for sale", "price": "520000"}
         event = PriceEvent.model_validate(stored)
         assert event.model_dump(mode="json")["kind"] == "listed"
+
+
+class TestLastSale:
+    """The purchase date a tracked house is given when nobody said one."""
+
+    def details(self, *events: tuple[str, str]) -> PropertyDetails:
+        return PropertyDetails(
+            price_history=[PriceEvent(date=date.fromisoformat(d), event=e) for d, e in events]
+        )
+
+    def test_the_newest_sale(self):
+        d = self.details(
+            ("2025-02-25", "Sold"), ("2024-10-28", "Listed for sale"), ("2018-05-18", "Sold")
+        )
+        assert last_sale(d, date(2026, 12, 9)) == date(2025, 2, 25)
+
+    def test_a_listing_after_the_sale_is_not_a_sale(self):
+        d = self.details(("2026-06-01", "Listed for sale"), ("2025-02-25", "Sold"))
+        assert last_sale(d, date(2026, 12, 9)) == date(2025, 2, 25)
+
+    def test_a_sale_dated_after_today_is_ignored(self):
+        d = self.details(("2027-01-15", "Sold"), ("2025-02-25", "Sold"))
+        assert last_sale(d, date(2026, 12, 9)) == date(2025, 2, 25)
+
+    def test_no_sale_is_no_date(self):
+        assert last_sale(self.details(("2024-10-28", "Listed")), date(2026, 12, 9)) is None

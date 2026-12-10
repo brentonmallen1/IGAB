@@ -268,7 +268,7 @@ SNAPSHOT_FIELDS: dict[str, tuple[str, ...]] = {
     # point, but they snapshot anyway: a value-point operation records the
     # pair's move as an explicit asset update in the same batch, so undo
     # restores it by field instead of re-running the derivation.
-    "asset": ("name", "asset_type", "manual_value", "value_as_of"),
+    "asset": ("name", "asset_type", "manual_value", "value_as_of", "acquired_on"),
     "asset_value": ("asset_id", "date", "value", "source"),
     # The person's fields only: the cached site ids, the next check and the
     # last reading are the check's bookkeeping, not something undo restores.

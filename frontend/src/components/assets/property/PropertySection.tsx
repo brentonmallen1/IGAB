@@ -38,6 +38,8 @@ interface Props {
   settings: PropertyValuationSettings
   /** The value register, any order: the chart's recorded line. */
   recorded: ValuePoint[]
+  /** When the household bought the house (`Asset.acquired_on`). */
+  acquiredOn: string | null
   /** The register table: the first tab. */
   register: ReactNode
 }
@@ -53,6 +55,7 @@ export function PropertySection({
   readings,
   settings,
   recorded,
+  acquiredOn,
   register,
 }: Props) {
   const check = useCheckProperty(budgetId)
@@ -71,7 +74,10 @@ export function PropertySection({
   const chosenBlend = readings.blends[readings.blend]
   // The site's name as the settings' catalog serves it.
   const siteLabel = (site: string) => settings.catalog.find((p) => p.key === site)?.label ?? site
-  const facts = details ? houseFacts(details.facts, formatMoney, formatDate) : []
+  const facts = [
+    ...(acquiredOn ? [{ label: 'Bought', value: formatDate(acquiredOn) }] : []),
+    ...(details ? houseFacts(details.facts, formatMoney, formatDate) : []),
+  ]
 
   async function handleCheck() {
     try {
@@ -214,7 +220,16 @@ export function PropertySection({
             ))}
         </Table>
       )}
-      {current === 'details' && <Facts items={facts} />}
+      {current === 'details' && (
+        <>
+          <Facts items={facts} />
+          {!acquiredOn && (
+            <p className="text-sm text-fg-muted">
+              Add the date you bought it (Edit) to count its estimate history in net worth.
+            </p>
+          )}
+        </>
+      )}
       {current === 'sales' && details && (
         <Table
           label="Sale history"

@@ -13,8 +13,10 @@ from igab.domain.valuations import (
     DEFAULT_BLEND,
     STALE_AFTER_DAYS,
     ValuePoint,
+    blend_method,
     blend_on,
     blended_series,
+    history_points,
     latest_on,
 )
 
@@ -169,3 +171,65 @@ class TestBlendedSeries:
             date(2026, 1, 1),
             date(2026, 12, 1),
         ]
+
+
+class TestBlendMethod:
+    @pytest.mark.parametrize("stored", ["median", "mean"])
+    def test_a_known_method_is_read_as_itself(self, stored):
+        assert blend_method(stored) == stored
+
+    @pytest.mark.parametrize("stored", [None, "", "average", "MEDIAN"])
+    def test_anything_else_is_the_default(self, stored):
+        assert blend_method(stored) == DEFAULT_BLEND
+
+
+class TestHistoryPoints:
+    """What net worth counts before a house's register begins: from the day
+    it was bought up to its first register point."""
+
+    SERIES = {
+        "zillow": pts(("2026-09-01", "500000"), ("2026-10-01", "510000"), ("2026-11-01", "520000")),
+        "redfin": pts(("2026-10-15", "530000")),
+    }
+
+    def window(self, since, until, method="mean"):
+        return history_points(
+            self.SERIES,
+            method=method,
+            since=date.fromisoformat(since) if since else None,
+            until=date.fromisoformat(until) if until else None,
+        )
+
+    def test_a_point_on_the_purchase_day_then_every_estimator_date(self):
+        assert self.window("2026-09-20", "2026-11-05") == [
+            ValuePoint(date(2026, 9, 20), Decimal("500000.00")),
+            ValuePoint(date(2026, 10, 1), Decimal("510000.00")),
+            ValuePoint(date(2026, 10, 15), Decimal("520000.00")),  # (510k + 530k) / 2
+            ValuePoint(date(2026, 11, 1), Decimal("525000.00")),  # (520k + 530k) / 2
+        ]
+
+    def test_nothing_from_before_the_purchase(self):
+        assert self.window("2026-10-10", "2026-12-01")[0] == ValuePoint(
+            date(2026, 10, 10), Decimal("510000.00")
+        )
+
+    def test_the_register_day_and_after_are_left_to_the_register(self):
+        days = [p.date for p in self.window("2026-09-01", "2026-10-15")]
+        assert days == [date(2026, 9, 1), date(2026, 10, 1)]
+
+    def test_a_purchase_day_with_no_live_estimate_waits_for_one(self):
+        """Bought long before the estimates begin: the house counts from the
+        first estimate, not as zero-then-a-jump made up for the gap."""
+        assert self.window("2025-02-25", "2026-10-02")[0].date == date(2026, 9, 1)
+
+    @pytest.mark.parametrize(
+        ("since", "until"),
+        [
+            (None, "2026-11-01"),  # no purchase date
+            ("2026-10-01", None),  # no register yet
+            ("2026-10-01", "2026-10-01"),  # valued the day it was bought
+            ("2026-11-01", "2026-10-01"),  # valued before it was bought
+        ],
+    )
+    def test_no_window_counts_nothing(self, since, until):
+        assert self.window(since, until) == []

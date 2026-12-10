@@ -105,6 +105,16 @@ class PropertyDetails(BaseModel):
     tax_history: list[TaxYear] = []
 
 
+def last_sale(details: PropertyDetails, today: date) -> date | None:
+    """The day of the house's newest sale on or before `today` — taken as
+    the day the household bought it, when they have not said. A sale dated
+    after today is a site's error, not a purchase."""
+    return max(
+        (e.date for e in details.price_history if e.kind == "sold" and e.date <= today),
+        default=None,
+    )
+
+
 @dataclass
 class ProviderReading:
     """What one site said in one check."""

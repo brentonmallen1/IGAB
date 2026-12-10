@@ -406,8 +406,9 @@ class TestCheckNow:
     async def test_the_estimate_reaches_the_register_and_the_backfill_does_not(
         self, api_client, db_session, sites
     ):
-        """Ten years on the chart; one point in the register — net worth
-        before tracking began stays unknown."""
+        """Ten years on the chart; one point in the register. The history
+        reaches net worth by being read (`TestNetWorthHistory`), never by
+        being written here."""
         budget, asset = await _setup(api_client, db_session)
         await _check(api_client, budget, asset)
         assert await _register(db_session, asset) == [(TODAY, MEDIAN, "estimate")]
@@ -710,3 +711,152 @@ class TestScheduledRun:
         assert "No RealtyAPI key" in profile.last_error
         assert profile.next_check_on == TODAY + timedelta(days=7)
         assert sites.total == 0
+
+
+# ── net worth before the first check ─────────────────────────────────────────
+
+
+async def _bought(api_client, budget, asset, day):
+    r = await api_client.patch(
+        f"/api/v1/{budget.id}/assets/{asset.id}",
+        json={"acquired_on": day.isoformat() if day else None},
+    )
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+async def _stated_by_month(api_client, budget):
+    """The house's figure at each month-end of Oct, Nov, Dec 2026 (Dec is
+    today, the 9th)."""
+    r = await api_client.get(
+        f"/api/v1/{budget.id}/reports/net-worth",
+        params={"months": 3, "client_today": TODAY.isoformat()},
+    )
+    assert r.status_code == 200, r.text
+    by_month = {p["date"][:7]: Decimal(str(p["asset_value_total"])) for p in r.json()["points"]}
+    return [by_month["2026-10"], by_month["2026-11"], by_month["2026-12"]]
+
+
+class TestNetWorthHistory:
+    """The estimate history counts from the day the house was bought to its
+    first register point. On the fixtures the history before today's check
+    is:
+
+        Oct 1   Zillow 505,000
+        Nov 1   Zillow 509,000
+        Nov 2   Quantarium 495,000
+        Nov 9   Cotality 400,000
+        Dec 1   Zillow 512,300
+        Dec 2   Quantarium 499,000
+
+    so with every series live on Nov 30 the median is 495,000 and the mean
+    (509k + 495k + 400k) / 3 = 468,000.
+    """
+
+    async def test_the_purchase_date_is_filled_from_the_last_sale(
+        self, api_client, db_session, sites
+    ):
+        """The newer of the two sales on the page — 2018's was the seller's."""
+        budget, asset = await _setup(api_client, db_session)
+        await _check(api_client, budget, asset)
+        await db_session.refresh(asset)
+        assert asset.acquired_on == date(2025, 2, 25)
+
+    async def test_a_date_a_person_gave_is_never_overwritten(self, api_client, db_session, sites):
+        budget, asset = await _setup(api_client, db_session)
+        await _bought(api_client, budget, asset, date(2026, 10, 15))
+        await _check(api_client, budget, asset)
+        await db_session.refresh(asset)
+        assert asset.acquired_on == date(2026, 10, 15)
+
+    async def test_undoing_check_now_also_clears_the_filled_date(
+        self, api_client, db_session, sites
+    ):
+        """One press, one undo: the point and the date it filled go together."""
+        budget, asset = await _setup(api_client, db_session)
+        await _check(api_client, budget, asset)
+        await _undo(api_client, budget)
+        await db_session.refresh(asset)
+        assert asset.acquired_on is None
+        assert await _register(db_session, asset) == []
+
+    async def test_the_history_counts_from_the_purchase_date(self, api_client, db_session, sites):
+        budget, asset = await _setup(api_client, db_session)
+        await _bought(api_client, budget, asset, date(2026, 10, 15))
+        await _check(api_client, budget, asset)
+        assert await _stated_by_month(api_client, budget) == [
+            Decimal("505000.00"),  # Zillow alone on Oct 15
+            Decimal("495000.00"),
+            MEDIAN,  # today: the register
+        ]
+        assert await _register(db_session, asset) == [(TODAY, MEDIAN, "estimate")]
+
+    async def test_the_house_enters_on_the_day_it_was_bought(self, api_client, db_session, sites):
+        budget, asset = await _setup(api_client, db_session)
+        await _bought(api_client, budget, asset, date(2026, 10, 15))
+        await _check(api_client, budget, asset)
+        body = (
+            await api_client.get(
+                f"/api/v1/{budget.id}/reports/net-worth",
+                params={"months": 3, "client_today": TODAY.isoformat()},
+            )
+        ).json()
+        entries = [e for p in body["points"] for e in p["entries"] if e["kind"] == "stated_asset"]
+        assert [(e["day"], Decimal(str(e["amount"]))) for e in entries] == [
+            ("2026-10-15", Decimal("505000.00"))
+        ]
+
+    async def test_nothing_counts_before_the_purchase_date(self, api_client, db_session, sites):
+        budget, asset = await _setup(api_client, db_session)
+        await _bought(api_client, budget, asset, date(2026, 11, 5))
+        await _check(api_client, budget, asset)
+        months = await _stated_by_month(api_client, budget)
+        assert months[0] == 0  # October: someone else's house
+        assert months[1] == Decimal("495000.00")
+
+    async def test_without_a_purchase_date_the_register_is_all_that_counts(
+        self, api_client, db_session, sites
+    ):
+        budget, asset = await _setup(api_client, db_session)
+        await _check(api_client, budget, asset)
+        cleared = await _bought(api_client, budget, asset, None)
+        assert cleared["acquired_on"] is None
+        assert await _stated_by_month(api_client, budget) == [0, 0, MEDIAN]
+
+    async def test_leaving_the_date_out_of_an_edit_keeps_it(self, api_client, db_session, sites):
+        budget, asset = await _setup(api_client, db_session)
+        await _bought(api_client, budget, asset, date(2026, 10, 15))
+        r = await api_client.patch(
+            f"/api/v1/{budget.id}/assets/{asset.id}", json={"name": "Harborstone Home"}
+        )
+        assert r.json()["acquired_on"] == "2026-10-15"
+
+    async def test_choosing_the_mean_moves_the_history(self, api_client, db_session, sites):
+        """Served, not stored: the register keeps the median it recorded,
+        the months before it follow the choice."""
+        budget, asset = await _setup(api_client, db_session)
+        await _bought(api_client, budget, asset, date(2026, 10, 15))
+        await _check(api_client, budget, asset)
+        await api_client.put(
+            f"/api/v1/{budget.id}/property-valuations/settings", json={"blend": "mean"}
+        )
+        months = await _stated_by_month(api_client, budget)
+        assert months[1] == Decimal("468000.00")
+        assert months[2] == MEDIAN
+
+    async def test_a_value_typed_inside_the_history_wins_from_its_date(
+        self, api_client, db_session, sites
+    ):
+        budget, asset = await _setup(api_client, db_session)
+        await _bought(api_client, budget, asset, date(2026, 10, 15))
+        await _check(api_client, budget, asset)
+        r = await api_client.post(
+            f"/api/v1/{budget.id}/assets/{asset.id}/values",
+            json={"value": 520000, "date": "2026-11-20", "client_today": TODAY.isoformat()},
+        )
+        assert r.status_code == 201, r.text
+        assert await _stated_by_month(api_client, budget) == [
+            Decimal("505000.00"),
+            Decimal("520000.00"),  # the appraisal, not the estimates
+            MEDIAN,
+        ]

@@ -15,9 +15,11 @@ Rules, each pinned by a test:
 - **The estimate never overwrites a figure typed by hand on the same day.**
   A person who entered today's appraisal meant it; the estimate waits for
   tomorrow. On any other day the newest point wins, as it always has.
-- **Backfill fills the chart, never the register.** Zillow's ten years and
-  Realtor.com's five reach `AssetValuation` only. Net worth before tracking
-  began stays "no honest number" (`Asset`'s docstring).
+- **Backfill fills the chart and net worth, never the register.** Zillow's
+  ten years and Realtor.com's five reach `AssetValuation` only. Net worth
+  reads their blend from the day the house was bought (`Asset.acquired_on`,
+  filled from the last sale when empty) to its first register point
+  (`tracking_start.stated_values`); before the purchase, nothing.
 - **Credits are not spent blind.** A check that the last-seen balance cannot
   cover is refused before a request is made — for a week after that balance
   was read. After that the balance may have renewed, and the only way to
@@ -57,6 +59,7 @@ from igab.domain.valuations import (
     DEFAULT_BLEND,
     BlendMethod,
     ValuePoint,
+    blend_method,
     blend_on,
     blended_series,
 )
@@ -64,6 +67,7 @@ from igab.integrations.realtyapi.client import RealtyAPIClient, RealtyAPIError
 from igab.integrations.realtyapi.parsers import (
     PropertyDetails,
     ProviderReading,
+    last_sale,
     merge_details,
     parse_realtor,
     parse_redfin_avm,
@@ -364,7 +368,7 @@ async def check_property(
             row.credits_seen_at = now
 
     await _store_points(session, asset.id, points)
-    profile.details = details
+    _keep_details(asset, profile, details, today)
     profile.provider_status = status
     profile.last_checked_at = now
     profile.next_check_on = next_check_on(cadence_of(row), today)
@@ -430,11 +434,7 @@ async def property_view(session: AsyncSession, asset: Asset) -> PropertyView:
     values = await value_series(session, asset.id, "value")
     rents = await value_series(session, asset.id, "rent")
     stored = (profile.details if profile is not None else None) or {}
-    details = (
-        merge_details({site: PropertyDetails.model_validate(d) for site, d in stored.items()})
-        if stored
-        else None
-    )
+    details = _merged(stored) if stored else None
     return PropertyView(
         profile=profile,
         series={"value": values, "rent": rents},
@@ -444,6 +444,20 @@ async def property_view(session: AsyncSession, asset: Asset) -> PropertyView:
     )
 
 
+def _keep_details(asset: Asset, profile: PropertyProfile, details: dict, today: date) -> None:
+    """Store the sites' pages, and the purchase date from the last sale
+    when the house has none. Filled once and never over a date a person
+    gave: net worth counts the estimate history from it."""
+    profile.details = details
+    if asset.acquired_on is None and details:
+        asset.acquired_on = last_sale(_merged(details), today)
+
+
+def _merged(stored: dict) -> PropertyDetails:
+    """The sites' stored pages read back as one view of the house."""
+    return merge_details({site: PropertyDetails.model_validate(d) for site, d in stored.items()})
+
+
 def cadence_of(row: PropertyValuationSettings) -> CheckCadence:
     """The row's cadence, read as one of `CHECK_CADENCES` — "off" for
     anything else, so a bad value stops checks rather than spending."""
@@ -451,9 +465,7 @@ def cadence_of(row: PropertyValuationSettings) -> CheckCadence:
 
 
 def blend_of(row: PropertyValuationSettings) -> BlendMethod:
-    """The row's blend, read as one of `BLEND_METHODS` — the default for
-    anything else."""
-    return next((m for m in BLEND_METHODS if m == row.blend), DEFAULT_BLEND)
+    return blend_method(row.blend)
 
 
 def provider_catalog() -> list[dict]:

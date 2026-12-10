@@ -18,9 +18,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from igab.db.models import (
     Account,
     Asset,
+    AssetValuation,
     AssetValueSnapshot,
     Liability,
     LiabilityBalanceSnapshot,
+    PropertyValuationSettings,
     Transaction,
 )
 from igab.domain.activity_class import (
@@ -30,6 +32,7 @@ from igab.domain.activity_class import (
     apply_class_joins,
 )
 from igab.domain.tracking_start import Entry, StatedValue, place_entries
+from igab.domain.valuations import ValuePoint, blend_method, history_points
 from igab.repositories.txn_filters import BALANCE_ROW, LEAF, LIVE_ACCOUNT, NOT_DELETED, POSTED
 
 ZERO = Decimal("0")
@@ -42,10 +45,16 @@ async def stated_values(session: AsyncSession, budget_id: uuid.UUID) -> list[Sta
     Managed debts are counted through their linked account and must not
     appear here — that would count them twice. Unmanaged ones have no
     account, and without this they would vanish from net worth.
+
+    An asset with a purchase date and an estimate history (a tracked house)
+    counts that history from the purchase date up to its first register
+    point, blended as the budget chose (`domain.valuations.history_points`).
+    Served, never stored: the register stays what was checked or typed, and
+    switching median to mean moves the history with it.
     """
     assets = (
         await session.execute(
-            select(Asset.id, Asset.name, Asset.manual_value).where(
+            select(Asset.id, Asset.name, Asset.manual_value, Asset.acquired_on).where(
                 Asset.budget_id == budget_id,
                 Asset.is_deleted == False,  # noqa: E712
             )
@@ -86,6 +95,9 @@ async def stated_values(session: AsyncSession, budget_id: uuid.UUID) -> list[Sta
             )
         ).all():
             debt_points[liability_id].append((day, balance))
+    bought = {a.id: a.acquired_on for a in assets if a.acquired_on is not None}
+    if bought:
+        await _prepend_history(session, budget_id, bought, asset_points)
     return [
         *(
             StatedValue(
@@ -108,6 +120,48 @@ async def stated_values(session: AsyncSession, budget_id: uuid.UUID) -> list[Sta
             for d in debts
         ),
     ]
+
+
+async def _prepend_history(
+    session: AsyncSession,
+    budget_id: uuid.UUID,
+    bought: dict[uuid.UUID, date],
+    asset_points: dict[uuid.UUID, list[tuple[date, Decimal]]],
+) -> None:
+    """Put each bought asset's blended estimate history in front of its
+    register points, in place."""
+    series: dict[uuid.UUID, dict[str, list[ValuePoint]]] = {}
+    for asset_id, estimator, day, value in (
+        await session.execute(
+            select(
+                AssetValuation.asset_id,
+                AssetValuation.estimator,
+                AssetValuation.date,
+                AssetValuation.value,
+            )
+            .where(AssetValuation.asset_id.in_(bought), AssetValuation.kind == "value")
+            .order_by(AssetValuation.date)
+        )
+    ).all():
+        series.setdefault(asset_id, {}).setdefault(estimator, []).append(ValuePoint(day, value))
+    if not series:
+        return
+    method = blend_method(
+        await session.scalar(
+            select(PropertyValuationSettings.blend).where(
+                PropertyValuationSettings.budget_id == budget_id
+            )
+        )
+    )
+    for asset_id, by_estimator in series.items():
+        register = asset_points[asset_id]
+        history = history_points(
+            by_estimator,
+            method=method,
+            since=bought[asset_id],
+            until=register[0][0] if register else None,
+        )
+        asset_points[asset_id] = [(p.date, p.value) for p in history] + register
 
 
 async def opening_entries(
