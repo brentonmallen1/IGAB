@@ -16,7 +16,7 @@ import { useMoneyAxis } from '../../../hooks/useMoneyAxis'
 import { useIsMobile } from '../../../hooks/useMediaQuery'
 import { ChartTooltip } from '../../reports/charts/ChartTooltip'
 import { COLOR_NET, chartColor } from '../../reports/charts/chartColors'
-import { Checkbox, SegmentedControl } from '../../ui'
+import { Button, SegmentedControl, cn } from '../../ui'
 import {
   BLEND_KEY,
   BLEND_LABEL,
@@ -206,26 +206,35 @@ export function PropertyValueChart({ readings, recorded, order, today }: Props) 
         aria-label="Sources"
         className="m-0 flex list-none flex-wrap gap-x-lg gap-y-xs p-0 text-xs text-fg-secondary"
       >
-        {series.map((s) => (
-          <li key={s.estimator}>
-            {/* Pointing at a source lights its line; ticking it hides or
-                shows it. Quiet on purpose: the blend is the figure. */}
-            <label
-              className="flex cursor-pointer items-center gap-xs"
-              onMouseEnter={() => setPointed(s.estimator)}
-              onMouseLeave={() => setPointed(null)}
-            >
-              <Checkbox
-                checked={!hidden.has(s.estimator)}
-                onCheckedChange={() => toggle(s.estimator)}
+        {series.map((s) => {
+          const off = hidden.has(s.estimator)
+          return (
+            <li key={s.estimator}>
+              {/* The entry is the control: pointing at it lights its line,
+                  pressing it hides or shows the line. Quiet on purpose — the
+                  blend is the figure; a checkbox beside each was noise. */}
+              <Button
+                variant="link"
+                size="sm"
+                className={cn(
+                  'gap-xs font-normal text-fg-secondary hover:not-disabled:text-fg hover:not-disabled:no-underline',
+                  off && 'text-fg-muted line-through'
+                )}
+                aria-label={off ? `${s.label}, hidden — show` : `${s.label} — hide`}
+                onClick={() => toggle(s.estimator)}
+                onMouseEnter={() => setPointed(s.estimator)}
+                onMouseLeave={() => setPointed(null)}
                 onFocus={() => setPointed(s.estimator)}
                 onBlur={() => setPointed(null)}
-              />
-              <Swatch color={chartColor(estimatorSlot(s.estimator, order))} />
-              {s.label}
-            </label>
-          </li>
-        ))}
+              >
+                <Swatch
+                  color={off ? 'var(--text-muted)' : chartColor(estimatorSlot(s.estimator, order))}
+                />
+                {s.label}
+              </Button>
+            </li>
+          )
+        })}
       </ul>
       <ul className="m-0 flex list-none flex-wrap gap-x-lg gap-y-xs p-0 text-xs text-fg-secondary">
         {BLEND_METHODS.map((m: BlendMethod) => (
