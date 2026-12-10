@@ -552,6 +552,11 @@ interface ReportState {
   /** Where it went's table or treemap. Persisted, like the range: someone who
    *  reads the treemap finds the treemap next time. */
   whereItWentView: WhereItWentView
+  /** Asset ids the Net Worth report leaves out (`exclude_assets`), per
+   *  budget, so a choice made in one budget never rewrites another's.
+   *  Persisted, like the range; an id since deleted names nothing on the
+   *  server and changes nothing. */
+  netWorthLeftOut: Record<string, string[]>
   drillDown: DrillDownContext | null
 
   setActiveTab: (tab: ReportTab) => void
@@ -559,6 +564,7 @@ interface ReportState {
    *  name a retired tab (`RETIRED_REPORT_TABS`). False when no tab answers. */
   openTab: (id: string) => boolean
   setWhereItWentView: (view: WhereItWentView) => void
+  setNetWorthLeftOut: (budgetId: string, ids: string[]) => void
   setRangeMonths: (months: number) => void
   setNavFavorites: (on: boolean) => void
   setHistoryCategoryId: (id: string) => void
@@ -598,6 +604,7 @@ export const useReportStore = create<ReportState>()(
       runwaySpending: null,
       runwayMoney: null,
       whereItWentView: 'table',
+      netWorthLeftOut: {},
       drillDown: null,
 
       setActiveTab: (tab) => set({ activeTab: tab, drillDown: null }),
@@ -610,6 +617,8 @@ export const useReportStore = create<ReportState>()(
       },
       // The same rows either way, so an open drill still lists what it did.
       setWhereItWentView: (view) => set({ whereItWentView: view }),
+      setNetWorthLeftOut: (budgetId, ids) =>
+        set((s) => ({ netWorthLeftOut: { ...s.netWorthLeftOut, [budgetId]: ids } })),
       // Clears the drill for the same reason a filter change does: the open
       // panel's window was resolved against the window that just moved.
       setRangeMonths: (months) => set({ rangeMonths: months, drillDown: null }),
@@ -648,6 +657,7 @@ export const useReportStore = create<ReportState>()(
         runwaySpending: s.runwaySpending,
         runwayMoney: s.runwayMoney,
         whereItWentView: s.whereItWentView,
+        netWorthLeftOut: s.netWorthLeftOut,
       }),
       // A state persisted before a filter field existed arrives without it,
       // and `filters.tagIds.length` on undefined is a blank Reports page for
@@ -672,11 +682,22 @@ export const useReportStore = create<ReportState>()(
           // The only guard: ReportsPage once kept its own copy of this check.
           activeTab: opened?.activeTab ?? 'overview',
           filters: { ...filters, ...opened?.filters },
+          // A development build kept one list for every budget.
+          netWorthLeftOut: Array.isArray(saved.netWorthLeftOut)
+            ? {}
+            : (saved.netWorthLeftOut ?? current.netWorthLeftOut),
         }
       },
     }
   )
 )
+
+const NOTHING_LEFT_OUT: string[] = []
+
+/** The asset ids this budget's Net Worth report leaves out. */
+export function useNetWorthLeftOut(budgetId: string): string[] {
+  return useReportStore((s) => s.netWorthLeftOut[budgetId] ?? NOTHING_LEFT_OUT)
+}
 
 /**
  * The scope the filter bar has set, in the shape every report hook takes.

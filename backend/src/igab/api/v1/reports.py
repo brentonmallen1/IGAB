@@ -332,8 +332,12 @@ async def net_worth_report(
     report_svc: Annotated[ReportService, Depends(get_report_service)],
     today: ReaderToday,
     months: ReportMonths = 12,
+    exclude_assets: str | None = Query(None),
 ) -> NetWorthResponse:
-    data = await report_svc.net_worth(budget_id, months, today)
+    """`exclude_assets`: comma-separated asset ids this report leaves out.
+    An id that names no asset of this budget changes nothing."""
+    leave_out = frozenset(str(i) for i in parse_uuid_list(exclude_assets) or [])
+    data = await report_svc.net_worth(budget_id, months, today, leave_out=leave_out)
     points = data["points"]
     return NetWorthResponse.model_validate(
         {

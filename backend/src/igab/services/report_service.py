@@ -150,6 +150,8 @@ class BalanceSheets(NamedTuple):
     sheets: list[dict]
     entries: list[list[Entry]]
     stated: list[StatedValue]
+    #: Assets the reader chose to leave out of this report — not in `stated`.
+    left_out: tuple[StatedValue, ...] = ()
 
 
 class SpendingRows(NamedTuple):
@@ -510,7 +512,12 @@ class ReportService:
     # ─── Net Worth History ────────────────────────────────────────────────────
 
     async def _balance_sheets(
-        self, budget_id: uuid.UUID, as_of: list[date], today: date, since: date
+        self,
+        budget_id: uuid.UUID,
+        as_of: list[date],
+        today: date,
+        since: date,
+        leave_out: frozenset[str] = frozenset(),
     ) -> BalanceSheets:
         """The balance sheet (`balance_sheet`) at the end of each day in
         `as_of`, ascending — net worth's one rule — with what began being
@@ -527,6 +534,11 @@ class ReportService:
         reader's day, so every evening west of UTC the card's "now" missed the
         clamp's, and its stated debts and asset values fell back to their step
         functions.
+
+        `leave_out` names stated assets the reader chose not to count on the
+        Net Worth report: their values, entries and staleness all leave with
+        them. Only that report passes it; the Overview card and composition
+        always count everything.
         """
         cutoffs = [min(day, today) for day in as_of]
         accounts = (
@@ -542,7 +554,11 @@ class ReportService:
             )
         ).all()
         balances = await self.accounts.balances_through(budget_id, cutoffs)
-        stated = await stated_values(self.session, budget_id)
+        every = await stated_values(self.session, budget_id)
+        # Only an asset can be left out: a debt id in `leave_out` changes nothing.
+        left_out = tuple(s for s in every if s.kind == "stated_asset" and s.id in leave_out)
+        dropped = {s.id for s in left_out}
+        stated = [s for s in every if s.id not in dropped]
         sheets = [
             balance_sheet(
                 accounts,
@@ -554,7 +570,7 @@ class ReportService:
             for i, cutoff in enumerate(cutoffs)
         ]
         entries = await entries_by_point(self.session, budget_id, cutoffs, since, today, stated)
-        return BalanceSheets(sheets, entries, stated)
+        return BalanceSheets(sheets, entries, stated, left_out)
 
     async def net_worth_history(
         self,
@@ -578,6 +594,7 @@ class ReportService:
         budget_id: uuid.UUID,
         months: int = 12,
         today: date | None = None,
+        leave_out: frozenset[str] = frozenset(),
     ) -> dict:
         """The Net Worth report: its points (`net_worth_history`), the change
         over them both as drawn and like-for-like (`tracking_start.like_for_like`
@@ -592,9 +609,10 @@ class ReportService:
         today = reader_today(today)
         grid = report_window(today, months).axis
         drawn = await self._balance_sheets(
-            budget_id, [_month_end(m) for m in grid], today, since=grid[0]
+            budget_id, [_month_end(m) for m in grid], today, since=grid[0], leave_out=leave_out
         )
         arrived = [entered(bucket) for bucket in drawn.entries]
+        left_out = {s.id for s in drawn.left_out}
         values: list[Decimal] = [sheet["net_worth"] for sheet in drawn.sheets]
         points = [
             {"date": month, **sheet, "entered": total, "entries": [e.__dict__ for e in bucket]}
@@ -611,6 +629,15 @@ class ReportService:
                 {"kind": s.kind, "id": s.id, "name": s.name, "value": s.current, "as_of": s.as_of}
                 for s in drawn.stated
                 if s.current > 0
+            ],
+            # Every asset that has ever had a value, counted or left out —
+            # the report's picker, and what it says is missing.
+            "assets": [
+                {"id": s.id, "name": s.name, "counted": s.id not in left_out}
+                for s in sorted(
+                    (*drawn.stated, *drawn.left_out), key=lambda s: (s.name.lower(), s.id)
+                )
+                if s.kind == "stated_asset" and (s.points or s.current > 0)
             ],
             "stale_after_days": STALE_AFTER_DAYS,
             "stale_balances": await self._stale_balances(

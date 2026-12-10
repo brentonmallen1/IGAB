@@ -6,6 +6,7 @@ import type { NetWorthReport } from '../../../types'
  */
 
 type Stated = NetWorthReport['stated_values'][number]
+type ReportAsset = NetWorthReport['assets'][number]
 type Stale = NetWorthReport['stale_balances'][number]
 
 function asOf(date: string | null, formatDate: (d: string) => string): string {
@@ -51,4 +52,43 @@ export function staleNote(
     )
     .join(', ')
   return `Unchanged for ${days}+ days, so flat on the chart because nothing updated ${stale.length === 1 ? 'it' : 'them'}: ${each}.`
+}
+
+/**
+ * The Assets picker: every served asset as an option, ticked while it
+ * counts — so unticking one leaves it out, and any of them, the only one
+ * included, can be. The trigger says "All", "None", the one name, or how
+ * many of how many count.
+ */
+export function assetPicker(assets: ReportAsset[]): {
+  options: { id: string; label: string }[]
+  selectedIds: string[]
+  summary: { label: string; active: boolean }
+} {
+  const counted = assets.filter((a) => a.counted)
+  const label =
+    counted.length === assets.length
+      ? 'All'
+      : counted.length === 0
+        ? 'None'
+        : counted.length === 1
+          ? counted[0].name
+          : `${counted.length} of ${assets.length}`
+  return {
+    options: assets.map((a) => ({ id: a.id, label: a.name })),
+    selectedIds: counted.map((a) => a.id),
+    summary: { label, active: counted.length < assets.length },
+  }
+}
+
+/** What to leave out after the picker ticked `chosen`: every asset not ticked. */
+export function leftOutAfter(chosen: string[], assets: ReportAsset[]): string[] {
+  return assets.filter((a) => !chosen.includes(a.id)).map((a) => a.id)
+}
+
+/** "Leaves out: Cedar Wagon" — null when everything counts. */
+export function leftOutNote(assets: ReportAsset[]): string | null {
+  const names = assets.filter((a) => !a.counted).map((a) => a.name)
+  if (names.length === 0) return null
+  return `Leaves out: ${names.join(', ')}`
 }

@@ -166,10 +166,17 @@ export function useReportRange(budgetId: string | null) {
 
 // ─── Net Worth ─────────────────────────────────────────────────────────────
 
-export function useNetWorthReport(budgetId: string | null, months = 12) {
+/** `leftOut`: asset ids the report does not count (`exclude_assets`). */
+export function useNetWorthReport(
+  budgetId: string | null,
+  months = 12,
+  leftOut: readonly string[] = []
+) {
+  const exclude = [...leftOut].sort().join(',')
   return useQuery({
-    queryKey: [ROOT.reports, 'net-worth', budgetId, months],
-    queryFn: () => fetchReport<NetWorthReport>(budgetId, 'net-worth', { months }),
+    queryKey: [ROOT.reports, 'net-worth', budgetId, months, exclude],
+    queryFn: () =>
+      fetchReport<NetWorthReport>(budgetId, 'net-worth', { months, exclude_assets: exclude }),
     enabled: !!budgetId,
     staleTime: STALE,
   })
