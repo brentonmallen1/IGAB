@@ -360,7 +360,7 @@ class TestScheduledRun:
 
 
 #: Invented: valid characters, no one's car (tests/fixtures/carapi/vin_decode.json).
-VIN = "4T1BF1FK5KUB7X2R9"
+VIN = "4T1BF1FK3KUB7X2R9"
 
 
 async def _describe(api_client, budget, asset, **body):
@@ -375,7 +375,7 @@ class TestDescribeByVin:
     async def test_a_vin_is_decoded_once_into_the_car(self, api_client, db_session, carapi):
         budget, asset = await self._car(api_client, db_session)
         r = await _describe(
-            api_client, budget, asset, vin=" 4t1bf1fk5kub7x2r9 ", odometer_miles=42000
+            api_client, budget, asset, vin=" 4t1bf1fk3kub7x2r9 ", odometer_miles=42000
         )
         assert r.status_code == 200, r.text
         profile = r.json()["profile"]
@@ -389,6 +389,8 @@ class TestDescribeByVin:
         assert profile["decoded"]["engine_kw"] == 151
         assert profile["decoded"]["body"] == "sedan"
         assert carapi.calls == Counter({"vin_decode": 1})
+        # Typed in lower case with spaces; CarAPI is sent the capitals.
+        assert carapi.requests[0].url.path.endswith(f"/vin-decode/{VIN}")
         settings = (await api_client.get(f"/api/v1/{budget.id}/vehicle-valuations/settings")).json()
         assert settings["credits_remaining"] == 59
 
@@ -416,7 +418,7 @@ class TestDescribeByVin:
         profile = r.json()["profile"]
         assert (profile["vin"], profile["fuel"], profile["decoded"]) == (None, None, None)
 
-    @pytest.mark.parametrize("vin", ["4T1BF1FK5KUB7X2O9", "SHORT", "4T1BF1FK5KUB7X2R9X"])
+    @pytest.mark.parametrize("vin", ["4T1BF1FK3KUB7X2O9", "SHORT", "4T1BF1FK3KUB7X2R9X"])
     async def test_what_cannot_be_a_vin_is_refused_before_any_request(
         self, api_client, db_session, carapi, vin
     ):
@@ -424,6 +426,15 @@ class TestDescribeByVin:
         r = await _describe(api_client, budget, asset, vin=vin)
         assert r.status_code == 422
         assert "17 letters and digits" in r.json()["detail"]
+        assert carapi.total == 0
+
+    async def test_a_mistyped_vin_is_caught_by_its_check_digit_before_any_request(
+        self, api_client, db_session, carapi
+    ):
+        budget, asset = await self._car(api_client, db_session)
+        r = await _describe(api_client, budget, asset, vin="4T1BF1FK5KUB7X2R9")
+        assert r.status_code == 422
+        assert "check digit" in r.json()["detail"]
         assert carapi.total == 0
 
     async def test_neither_a_vin_nor_the_three_names_is_refused(

@@ -206,6 +206,13 @@ def _text(raw: Any) -> str | None:
     return raw.strip() or None if isinstance(raw, str) else None
 
 
+def _label(raw: Any) -> str | None:
+    """A decoded fact in words: some arrive as codes (`ALL_WHEEL_DRIVE`),
+    which read as "all wheel drive". Plain text and initials ("SUV") stay."""
+    text = _text(raw)
+    return text.replace("_", " ").lower() if text and "_" in text else text
+
+
 def parse_decode(payload: Any) -> Decoded:
     """`specifications` and `manufacturer`. The model year is the year of
     `registrationDate`, which a decode gives as the model year's first day."""
@@ -234,10 +241,10 @@ def parse_decode(payload: Any) -> Decoded:
         year=year,
         fuel=fuel.lower() if fuel else None,
         engine_kw=kw,
-        transmission=_text(spec.get("transmission")),
-        body=_text(spec.get("bodyStyle")),
-        drivetrain=_text(spec.get("drivetrain")),
-        color=_text(spec.get("color")),
+        transmission=_label(spec.get("transmission")),
+        body=_label(spec.get("bodyStyle")),
+        drivetrain=_label(spec.get("drivetrain")),
+        color=_label(spec.get("color")),
         made_in=_text(maker.get("country")) if isinstance(maker, dict) else None,
     )
 
@@ -318,7 +325,7 @@ class CarAPIClient:
 
     async def decode(self, vin: str) -> Decoded:
         """The car a VIN names. `vin` is already normalized
-        (`domain.vin.normalize_vin`), so it is safe in the path."""
+        (`domain.vin.read_vin`), so it is safe in the path."""
         payload = await self._get(
             f"/vin-decode/{vin}", {}, voice=DECODE_VOICE, timeout=DECODE_TIMEOUT_S
         )

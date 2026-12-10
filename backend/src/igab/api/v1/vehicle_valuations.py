@@ -32,7 +32,7 @@ from igab.dependencies import BudgetAccess, CurrentUser, SessionDep, get_change_
 from igab.domain.dates import monthly_spend
 from igab.domain.exceptions import CheckRefused
 from igab.domain.valuations import ESTIMATE_SOURCE
-from igab.domain.vin import VIN_PROBLEM, normalize_vin
+from igab.domain.vin import VinRefused, read_vin
 from igab.integrations.carapi.client import CHECK_COST, SUPPORTED_LIST_URL, CarAPIError
 from igab.repositories.asset_repo import AssetRepository
 from igab.services import secrets
@@ -210,9 +210,10 @@ async def _identity(
             "fuel": None,
             "decoded": None,
         }
-    vin = normalize_vin(raw_vin)
-    if vin is None:
-        raise _unprocessable(VIN_PROBLEM)
+    try:
+        vin = read_vin(raw_vin)
+    except VinRefused as exc:
+        raise _unprocessable(str(exc)) from exc
     if profile is not None and profile.vin == vin:
         return {
             "make": profile.make,

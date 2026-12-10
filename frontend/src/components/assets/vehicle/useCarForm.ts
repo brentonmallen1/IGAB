@@ -36,7 +36,9 @@ export interface CarForm {
 /**
  * A vehicle's description in the asset dialog: the saved one once it
  * loads, and its save. Whether a VIN is one is the server's to say
- * (`domain/vin.py`), and the decode is the server's to do.
+ * (`domain/vin.py`, which also forgives case and separators), and the
+ * decode is the server's to do. The VIN is shown in capitals as it is
+ * typed, only so it reads as the one on the card.
  */
 export function useCarForm(budgetId: string, assetId: string | null): CarForm {
   const setVehicle = useSetAssetVehicle(budgetId)
@@ -80,7 +82,7 @@ export function useCarForm(budgetId: string, assetId: string | null): CarForm {
     naming,
     setNaming,
     vin,
-    setVin,
+    setVin: (typed: string) => setVin(typed.toUpperCase()),
     year,
     setYear,
     make,

@@ -89,12 +89,12 @@ describe('decodedFacts', () => {
   it('lists the VIN, then what the decode knew, as labels', () => {
     expect(
       decodedFacts({
-        vin: '4T1BF1FK5KUB7X2R9',
+        vin: '4T1BF1FK3KUB7X2R9',
         fuel: 'petrol',
         decoded: { engine_kw: 151, transmission: 'automatic', body: 'sedan', drivetrain: 'awd' },
       })
     ).toEqual([
-      { label: 'VIN', value: '4T1BF1FK5KUB7X2R9' },
+      { label: 'VIN', value: '4T1BF1FK3KUB7X2R9' },
       { label: 'Fuel', value: 'Petrol' },
       { label: 'Engine', value: '151 kW · 202 hp' },
       { label: 'Transmission', value: 'Automatic' },
@@ -104,8 +104,8 @@ describe('decodedFacts', () => {
   })
 
   it('leaves out what the decode did not know', () => {
-    expect(decodedFacts({ vin: '4T1BF1FK5KUB7X2R9', fuel: null, decoded: null })).toEqual([
-      { label: 'VIN', value: '4T1BF1FK5KUB7X2R9' },
+    expect(decodedFacts({ vin: '4T1BF1FK3KUB7X2R9', fuel: null, decoded: null })).toEqual([
+      { label: 'VIN', value: '4T1BF1FK3KUB7X2R9' },
     ])
   })
 })
@@ -151,9 +151,9 @@ describe('carUpdate', () => {
   })
 
   it('sends only the VIN when named by it, whatever the names hold', () => {
-    const update = carUpdate({ ...draft, naming: 'vin', vin: ' 4T1BF1FK5KUB7X2R9 ' }, null, TODAY)
+    const update = carUpdate({ ...draft, naming: 'vin', vin: ' 4T1BF1FK3KUB7X2R9 ' }, null, TODAY)
     expect(update).toEqual({
-      body: { vin: '4T1BF1FK5KUB7X2R9', odometer_miles: 42000, odometer_on: TODAY, enabled: true },
+      body: { vin: '4T1BF1FK3KUB7X2R9', odometer_miles: 42000, odometer_on: TODAY, enabled: true },
     })
   })
 
@@ -164,14 +164,14 @@ describe('carUpdate', () => {
 
   it('sends nothing when nothing moved, and keeps the mileage’s day', () => {
     expect(carUpdate(draft, saved, TODAY)).toBeNull()
-    const vinCar = { ...saved, vin: '4T1BF1FK5KUB7X2R9' }
+    const vinCar = { ...saved, vin: '4T1BF1FK3KUB7X2R9' }
     expect(carUpdate({ ...draft, naming: 'vin', vin: vinCar.vin }, vinCar, TODAY)).toBeNull()
     const moved = carUpdate({ ...draft, track: false }, saved, TODAY)
     expect(moved && 'body' in moved && moved.body.odometer_on).toBe('2026-11-01')
   })
 
   it('sends the names when a car named by VIN is renamed by them', () => {
-    const vinCar = { ...saved, vin: '4T1BF1FK5KUB7X2R9' }
+    const vinCar = { ...saved, vin: '4T1BF1FK3KUB7X2R9' }
     expect(carUpdate(draft, vinCar, TODAY)).not.toBeNull()
   })
 

@@ -34,7 +34,7 @@ export function CarFields({ form }: { form: CarForm }) {
           hint={
             decodedAs
               ? `Decoded as a ${decodedAs}.`
-              : 'On the registration, the insurance card, or the dashboard by the windshield. Saving decodes it once, for one CarAPI credit.'
+              : 'On the registration, the insurance card, or the dashboard by the windshield. Saving decodes it once, for one CarAPI credit; a mistyped VIN is caught first, for free.'
           }
         >
           <Input

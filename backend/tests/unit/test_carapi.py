@@ -10,7 +10,14 @@ from pathlib import Path
 import httpx
 import pytest
 
-from igab.domain.vin import normalize_vin
+from igab.domain.vin import (
+    VIN_MISTYPED,
+    VIN_PROBLEM,
+    VinRefused,
+    check_digit,
+    normalize_vin,
+    read_vin,
+)
 from igab.integrations.carapi.client import VOICE as CARAPI
 from igab.integrations.carapi.client import (
     Car,
@@ -161,13 +168,13 @@ class TestClient:
         assert caught.value.kind == "auth"
 
 
-#: Invented: valid characters, no one's car.
-VIN = "4T1BF1FK5KUB7X2R9"
+#: Invented: valid characters and a check digit that holds, no one's car.
+VIN = "4T1BF1FK3KUB7X2R9"
 
 
 class TestVin:
     @pytest.mark.parametrize(
-        "typed", [VIN, VIN.lower(), " 4T1B F1FK5K UB7X2R9 ", "4T1-BF1FK5-KUB7X2R9"]
+        "typed", [VIN, VIN.lower(), " 4T1B F1FK3K UB7X2R9 ", "4t1-bf1fk3-kub7x2r9"]
     )
     def test_spaces_dashes_and_case_are_forgiven(self, typed):
         assert normalize_vin(typed) == VIN
@@ -178,14 +185,41 @@ class TestVin:
             "",
             VIN[:-1],  # 16
             VIN + "1",  # 18
-            "4T1BF1FK5KUB7X2O9",  # O reads as 0 and is never used
-            "4T1BF1FK5KUB7X2I9",
-            "4T1BF1FK5KUB7X2Q9",
-            "4T1BF1FK5KUB7X2R?",
+            "4T1BF1FK3KUB7X2O9",  # O reads as 0 and is never used
+            "4T1BF1FK3KUB7X2I9",
+            "4T1BF1FK3KUB7X2Q9",
+            "4T1BF1FK3KUB7X2R?",
         ],
     )
     def test_what_cannot_be_a_vin_is_refused(self, typed):
         assert normalize_vin(typed) is None
+
+    @pytest.mark.parametrize(
+        "vin, digit",
+        [
+            ("1HGCM82633A004352", "3"),  # the textbook example VIN
+            (VIN, "3"),
+            ("11111111111111111", "1"),
+            ("1M8GDM9AXKP042788", "X"),  # a remainder of 10 reads X
+        ],
+    )
+    def test_the_check_digit(self, vin, digit):
+        assert check_digit(vin) == digit
+
+    def test_read_vin_forgives_case_and_separators(self):
+        assert read_vin(" 4t1b-f1fk3k ub7x2r9 ") == VIN
+
+    def test_one_mistyped_character_is_caught_by_the_check_digit(self):
+        mistyped = VIN[:12] + "8" + VIN[13:]  # well formed, so only the digit can tell
+        assert normalize_vin(mistyped) == mistyped
+        with pytest.raises(VinRefused, match="check digit") as caught:
+            read_vin(mistyped)
+        assert str(caught.value) == VIN_MISTYPED
+
+    def test_what_cannot_be_a_vin_says_so_before_the_check_digit(self):
+        with pytest.raises(VinRefused) as caught:
+            read_vin("4T1BF1FK3KUB7X2O9")
+        assert str(caught.value) == VIN_PROBLEM
 
 
 class TestDecode:
@@ -212,6 +246,14 @@ class TestDecode:
         payload = _fixture("vin_decode")
         payload["specifications"]["registrationDate"] = None
         assert parse_decode(payload).year is None
+
+    def test_coded_facts_read_as_words(self):
+        # A live decode gave the drivetrain as a code.
+        payload = _fixture("vin_decode")
+        payload["specifications"]["drivetrain"] = "ALL_WHEEL_DRIVE"
+        payload["specifications"]["bodyStyle"] = "SUV"
+        decoded = parse_decode(payload)
+        assert (decoded.drivetrain, decoded.body) == ("all wheel drive", "SUV")
 
     def test_power_in_another_unit_is_not_read_as_kilowatts(self):
         payload = _fixture("vin_decode")

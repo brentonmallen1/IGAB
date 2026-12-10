@@ -194,7 +194,7 @@ async def decode_vin(
 ) -> Decoded:
     """The car a VIN names, for describing it once. Raises `CheckRefused`
     before any request, and `CarAPIError` when CarAPI cannot decode it.
-    `vin` is already normalized (`domain.vin.normalize_vin`)."""
+    `vin` is already normalized (`domain.vin.read_vin`)."""
     now = now or datetime.now(UTC)
     key = _usable_key(row, now, DECODE_COST)
     async with CarAPIClient(key, transport=transport) as client:
