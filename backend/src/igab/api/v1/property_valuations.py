@@ -26,6 +26,7 @@ from igab.api.v1.schemas.base import ClientDated
 from igab.api.v1.schemas.property_valuation import (
     BlendsOut,
     EstimatorSeriesOut,
+    NetWorthStartOut,
     PropertyCheckOut,
     PropertyKeyUpdate,
     PropertyOut,
@@ -48,7 +49,7 @@ from igab.integrations.realtyapi.providers import (
 from igab.repositories.asset_repo import AssetRepository
 from igab.services import property_valuations as pv
 from igab.services import secrets
-from igab.services.asset_values import record_value_point
+from igab.services.asset_values import record_derived_move, record_value_point
 from igab.services.change_log import ChangeRecorder, snapshot, snapshots_match
 from igab.utils.clock import recorded_on, today_server_local
 
@@ -213,6 +214,15 @@ async def _property_out(session, asset: Asset) -> PropertyOut:
         blend=view.blend,
         blends=BlendsOut(median=_points(view.blends["median"]), mean=_points(view.blends["mean"])),
         details=view.details,
+        net_worth_start=(
+            NetWorthStartOut(
+                counted_from=view.counted.counted_from,
+                estimates_begin=view.counted.estimates_begin,
+                paid=view.counted.paid,
+            )
+            if view.counted is not None
+            else None
+        ),
     )
 
 
@@ -306,6 +316,7 @@ async def check_property_now(
         )
     row = await pv.ensure_settings(session, budget_id)
     today = recorded_on(None, body.client_today)
+    asset_before = snapshot("asset", asset)
     try:
         result = await pv.check_property(
             session, asset, profile, row, today=today, now=datetime.now(UTC)
@@ -315,16 +326,20 @@ async def check_property_now(
     except secrets.SimpleFINKeyMismatch as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     estimate, note = await pv.estimate_to_record(session, asset, today, result)
-    if estimate is not None:
-        await record_value_point(
-            AssetRepository(session),
-            recorder,
-            budget_id,
-            asset,
-            today,
-            estimate,
-            source=pv.ESTIMATE_SOURCE,
-        )
+    # One batch: a purchase date filled from the last sale and the point
+    # recorded undo together, as the one press they came from.
+    with recorder.batch():
+        await record_derived_move(recorder, budget_id, asset, asset_before)
+        if estimate is not None:
+            await record_value_point(
+                AssetRepository(session),
+                recorder,
+                budget_id,
+                asset,
+                today,
+                estimate,
+                source=pv.ESTIMATE_SOURCE,
+            )
     out = await _property_out(session, asset)
     return PropertyCheckOut(
         **out.model_dump(),

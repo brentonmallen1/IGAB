@@ -19,6 +19,9 @@ class AssetOut(ApiModel):
     #: number that moves net worth UP carries its provenance everywhere.
     current_value: Decimal | None
     value_as_of: datetime.date | None
+    #: When the household bought it. A tracked house's estimate history
+    #: counts in net worth from this day (`tracking_start.stated_values`).
+    acquired_on: datetime.date | None
     created_at: datetime.datetime
     updated_at: datetime.datetime
 
@@ -30,11 +33,14 @@ class AssetCreate(ClientDated):
     #: as any later one.
     value: Decimal | None = Field(default=None, ge=0)
     value_as_of: datetime.date | None = None
+    acquired_on: datetime.date | None = None
 
 
 class AssetUpdate(ApiModel):
     name: str | None = Field(default=None, min_length=1, max_length=100)
     asset_type: str | None = None
+    #: Sent as null to clear it; left out to leave it.
+    acquired_on: datetime.date | None = None
 
 
 class AssetValueOut(ApiModel):

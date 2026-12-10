@@ -32,7 +32,8 @@ interface Props {
  *
  * A property also takes its address and whether its value is read online
  * (Settings › Property values). Saving reads nothing: the first reading is
- * Check now on its page, or the next scheduled run.
+ * Check now on its page, or the next scheduled run. Its Bought-on date is
+ * where net worth starts counting its estimate history.
  */
 export function AssetSettingsModal({ budgetId, asset, onClose, onDeleted }: Props) {
   const createAsset = useCreateAsset(budgetId)
@@ -43,6 +44,7 @@ export function AssetSettingsModal({ budgetId, asset, onClose, onDeleted }: Prop
   const [assetType, setAssetType] = useState<string>(asset?.asset_type ?? 'property')
   const [value, setValue] = useState('')
   const [asOf, setAsOf] = useState('')
+  const [boughtOn, setBoughtOn] = useState(asset?.acquired_on ?? '')
   const [error, setError] = useState<string | null>(null)
 
   const setProperty = useSetAssetProperty(budgetId)
@@ -77,12 +79,14 @@ export function AssetSettingsModal({ budgetId, asset, onClose, onDeleted }: Prop
           id: asset.id,
           name: name.trim(),
           asset_type: assetType,
+          acquired_on: boughtOn || null,
         })
       } else {
         const parsed = value ? parseAmountInput(value) : NaN
         saved = await createAsset.mutateAsync({
           name: name.trim(),
           asset_type: assetType,
+          acquired_on: boughtOn || null,
           ...(isNaN(parsed) ? {} : { value: parsed, value_as_of: asOf || null }),
         })
       }
@@ -165,6 +169,16 @@ export function AssetSettingsModal({ budgetId, asset, onClose, onDeleted }: Prop
               </option>
             ))}
           </Select>
+        </Field>
+        <Field
+          label="Bought on"
+          hint={
+            assetType === 'property'
+              ? 'Net worth counts the estimates from this day. A check fills it from the last sale if left empty.'
+              : undefined
+          }
+        >
+          <Input type="date" value={boughtOn} onChange={(e) => setBoughtOn(e.target.value)} />
         </Field>
         {assetType === 'property' && (
           <>

@@ -18,9 +18,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from igab.db.models import (
     Account,
     Asset,
+    AssetValuation,
     AssetValueSnapshot,
     Liability,
     LiabilityBalanceSnapshot,
+    PropertyProfile,
+    PropertyValuationSettings,
     Transaction,
 )
 from igab.domain.activity_class import (
@@ -30,6 +33,15 @@ from igab.domain.activity_class import (
     apply_class_joins,
 )
 from igab.domain.tracking_start import Entry, StatedValue, place_entries
+from igab.domain.valuations import (
+    ESTIMATE_SOURCE,
+    CountedSeries,
+    RegisterPoint,
+    ValuePoint,
+    blend_method,
+    counted_series,
+)
+from igab.integrations.realtyapi.parsers import price_paid, stored_details
 from igab.repositories.txn_filters import BALANCE_ROW, LEAF, LIVE_ACCOUNT, NOT_DELETED, POSTED
 
 ZERO = Decimal("0")
@@ -42,10 +54,16 @@ async def stated_values(session: AsyncSession, budget_id: uuid.UUID) -> list[Sta
     Managed debts are counted through their linked account and must not
     appear here — that would count them twice. Unmanaged ones have no
     account, and without this they would vanish from net worth.
+
+    An asset with a purchase date and an estimate history (a tracked house)
+    counts that history from the purchase date up to its first check
+    (`counted_series`, via `counted_by_asset`). Served, never stored: the
+    register stays what was checked or typed, and switching median to mean
+    moves the history with it.
     """
     assets = (
         await session.execute(
-            select(Asset.id, Asset.name, Asset.manual_value).where(
+            select(Asset.id, Asset.name, Asset.manual_value, Asset.acquired_on).where(
                 Asset.budget_id == budget_id,
                 Asset.is_deleted == False,  # noqa: E712
             )
@@ -86,6 +104,9 @@ async def stated_values(session: AsyncSession, budget_id: uuid.UUID) -> list[Sta
             )
         ).all():
             debt_points[liability_id].append((day, balance))
+    bought = {a.id: a.acquired_on for a in assets if a.acquired_on is not None}
+    for asset_id, counted in (await counted_by_asset(session, budget_id, bought)).items():
+        asset_points[asset_id] = [(p.date, p.value) for p in counted.points]
     return [
         *(
             StatedValue(
@@ -108,6 +129,74 @@ async def stated_values(session: AsyncSession, budget_id: uuid.UUID) -> list[Sta
             for d in debts
         ),
     ]
+
+
+async def counted_by_asset(
+    session: AsyncSession, budget_id: uuid.UUID, bought: dict[uuid.UUID, date]
+) -> dict[uuid.UUID, CountedSeries]:
+    """What net worth reads for each bought asset that has an estimate
+    history (`domain.valuations.counted_series`). Assets with none are left
+    out: their register is all there is."""
+    if not bought:
+        return {}
+    estimates: dict[uuid.UUID, dict[str, list[ValuePoint]]] = {}
+    for asset_id, estimator, day, value in (
+        await session.execute(
+            select(
+                AssetValuation.asset_id,
+                AssetValuation.estimator,
+                AssetValuation.date,
+                AssetValuation.value,
+            )
+            .where(AssetValuation.asset_id.in_(bought), AssetValuation.kind == "value")
+            .order_by(AssetValuation.date)
+        )
+    ).all():
+        estimates.setdefault(asset_id, {}).setdefault(estimator, []).append(ValuePoint(day, value))
+    if not estimates:
+        return {}
+    register: dict[uuid.UUID, list[RegisterPoint]] = {a: [] for a in estimates}
+    for asset_id, day, value, source in (
+        await session.execute(
+            select(
+                AssetValueSnapshot.asset_id,
+                AssetValueSnapshot.date,
+                AssetValueSnapshot.value,
+                AssetValueSnapshot.source,
+            )
+            .where(AssetValueSnapshot.asset_id.in_(estimates))
+            .order_by(AssetValueSnapshot.date)
+        )
+    ).all():
+        register[asset_id].append(RegisterPoint(day, value, source == ESTIMATE_SOURCE))
+    pages = {
+        asset_id: details
+        for asset_id, details in (
+            await session.execute(
+                select(PropertyProfile.asset_id, PropertyProfile.details).where(
+                    PropertyProfile.asset_id.in_(estimates)
+                )
+            )
+        ).all()
+    }
+    method = blend_method(
+        await session.scalar(
+            select(PropertyValuationSettings.blend).where(
+                PropertyValuationSettings.budget_id == budget_id
+            )
+        )
+    )
+    out: dict[uuid.UUID, CountedSeries] = {}
+    for asset_id, by_estimator in estimates.items():
+        details = stored_details(pages.get(asset_id))
+        out[asset_id] = counted_series(
+            register[asset_id],
+            by_estimator,
+            method=method,
+            bought_on=bought[asset_id],
+            paid=price_paid(details, bought[asset_id]),
+        )
+    return out
 
 
 async def opening_entries(

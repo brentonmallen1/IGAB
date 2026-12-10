@@ -26,7 +26,9 @@ What counts as entering (`Entry.kind`):
   because it moves an account already on the chart — a card linked in June
   with history to September is not "added" four times.
 - **stated_asset** — the first dated value of an asset with no account (a
-  home, a vehicle): positive.
+  home, a vehicle): positive. A tracked house with a purchase date enters on
+  that date, at its blended estimate then, because its estimate history is
+  part of its series (`services.tracking_start.stated_values`).
 - **manual_debt** — the first dated balance of a debt with no account:
   negative. One with no dated balance at all enters on the day the sheet first
   counts it, today, since that is the only day it is counted.

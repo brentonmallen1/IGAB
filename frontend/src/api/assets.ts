@@ -21,6 +21,10 @@ export interface Asset {
    *  worth UP carries its provenance everywhere it appears. */
   current_value: number | null
   value_as_of: string | null
+  /** When the household bought it. A tracked house's estimate history
+   *  counts in net worth from this day (served by the asset endpoints;
+   *  the rule is backend `tracking_start.stated_values`). */
+  acquired_on: string | null
   created_at: string
   updated_at: string
 }
@@ -73,6 +77,7 @@ export function useCreateAsset(budgetId: string) {
       asset_type?: string | null
       value?: number | null
       value_as_of?: string | null
+      acquired_on?: string | null
     }) => {
       // client_today on every date-stamping mutation: the server cannot know
       // this browser's timezone, and its own clock is already tomorrow every
@@ -90,7 +95,16 @@ export function useCreateAsset(budgetId: string) {
 export function useUpdateAsset(budgetId: string) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async ({ id, ...body }: { id: string; name?: string; asset_type?: string }) => {
+    mutationFn: async ({
+      id,
+      ...body
+    }: {
+      id: string
+      name?: string
+      asset_type?: string
+      /** null clears it; left out leaves it. */
+      acquired_on?: string | null
+    }) => {
       const { data } = await apiClient.patch<Asset>(`/${budgetId}/assets/${id}`, body)
       return data
     },

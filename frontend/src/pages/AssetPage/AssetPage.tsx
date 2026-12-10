@@ -378,6 +378,7 @@ export function AssetPage() {
             readings={readings}
             settings={propertySettings}
             recorded={values}
+            acquiredOn={asset.acquired_on}
             register={registerTable}
           />
         ) : (

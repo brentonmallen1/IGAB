@@ -27,7 +27,7 @@ import {
   type Fact,
 } from '../../ui'
 import { PropertyValueChart } from './PropertyValueChart'
-import { homeType, rentSeries, sourceRows, valueSeries } from './propertyView'
+import { homeType, netWorthStartNote, rentSeries, sourceRows, valueSeries } from './propertyView'
 
 type Tab = 'register' | 'sources' | 'details' | 'sales' | 'tax' | 'rent'
 
@@ -38,6 +38,8 @@ interface Props {
   settings: PropertyValuationSettings
   /** The value register, any order: the chart's recorded line. */
   recorded: ValuePoint[]
+  /** When the household bought the house (`Asset.acquired_on`). */
+  acquiredOn: string | null
   /** The register table: the first tab. */
   register: ReactNode
 }
@@ -53,6 +55,7 @@ export function PropertySection({
   readings,
   settings,
   recorded,
+  acquiredOn,
   register,
 }: Props) {
   const check = useCheckProperty(budgetId)
@@ -71,7 +74,11 @@ export function PropertySection({
   const chosenBlend = readings.blends[readings.blend]
   // The site's name as the settings' catalog serves it.
   const siteLabel = (site: string) => settings.catalog.find((p) => p.key === site)?.label ?? site
-  const facts = details ? houseFacts(details.facts, formatMoney, formatDate) : []
+  const startNote = netWorthStartNote(acquiredOn, readings.net_worth_start, formatMoney, formatDate)
+  const facts = [
+    ...(acquiredOn ? [{ label: 'Bought', value: formatDate(acquiredOn) }] : []),
+    ...(details ? houseFacts(details.facts, formatMoney, formatDate) : []),
+  ]
 
   async function handleCheck() {
     try {
@@ -98,7 +105,7 @@ export function PropertySection({
   const tabs: { value: Tab; label: string }[] = [
     { value: 'register', label: isMobile ? 'Register' : 'Value register' },
     { value: 'sources', label: 'Sources' },
-    ...(facts.length ? [{ value: 'details' as const, label: 'Details' }] : []),
+    ...(facts.length || startNote ? [{ value: 'details' as const, label: 'Details' }] : []),
     ...(details?.price_history.length
       ? [{ value: 'sales' as const, label: isMobile ? 'Sales' : 'Sale history' }]
       : []),
@@ -214,7 +221,12 @@ export function PropertySection({
             ))}
         </Table>
       )}
-      {current === 'details' && <Facts items={facts} />}
+      {current === 'details' && (
+        <>
+          <Facts items={facts} />
+          {startNote && <p className="text-sm text-fg-muted">{startNote}</p>}
+        </>
+      )}
       {current === 'sales' && details && (
         <Table
           label="Sale history"

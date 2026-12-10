@@ -90,6 +90,19 @@ class BlendsOut(ApiModel):
     mean: list[ValuePointOut]
 
 
+class NetWorthStartOut(ApiModel):
+    """How a tracked house's figure in net worth begins
+    (`domain.valuations.counted_series`)."""
+
+    #: The first day net worth counts the house.
+    counted_from: datetime.date | None
+    #: The first day an estimator has a figure.
+    estimates_begin: datetime.date | None
+    #: The price paid, when net worth counts it from the purchase until the
+    #: estimates begin.
+    paid: Decimal | None
+
+
 class PropertyOut(ApiModel):
     """Everything the house's page draws from the online readings."""
 
@@ -105,6 +118,9 @@ class PropertyOut(ApiModel):
     blends: BlendsOut
     #: Facts, sale history and tax history merged across sites.
     details: PropertyDetails | None
+    #: Where net worth starts counting the house, and why there — None with
+    #: no purchase date or no estimate history.
+    net_worth_start: NetWorthStartOut | None
 
 
 class PropertyCheckOut(PropertyOut):

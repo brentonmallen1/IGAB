@@ -63,7 +63,12 @@ async def create_asset(
 ) -> AssetOut:
     # One batch: an asset born with a value undoes as a unit.
     with recorder.batch():
-        asset = await repo.create(budget_id=budget_id, name=body.name, asset_type=body.asset_type)
+        asset = await repo.create(
+            budget_id=budget_id,
+            name=body.name,
+            asset_type=body.asset_type,
+            acquired_on=body.acquired_on,
+        )
         seeded = None
         if body.value is not None:
             seeded = await repo.upsert_value(
@@ -114,6 +119,8 @@ async def update_asset(
         asset.name = body.name
     if body.asset_type is not None:
         asset.asset_type = body.asset_type
+    if "acquired_on" in body.model_fields_set:
+        asset.acquired_on = body.acquired_on
     after = snapshot("asset", asset)
     if snapshots_match(after, before):  # non-empty diff — something changed
         await recorder.record(
@@ -269,6 +276,7 @@ def _out(asset: Asset) -> AssetOut:
         asset_type=asset.asset_type,
         current_value=asset.manual_value,
         value_as_of=asset.value_as_of,
+        acquired_on=asset.acquired_on,
         created_at=asset.created_at,
         updated_at=asset.updated_at,
     )

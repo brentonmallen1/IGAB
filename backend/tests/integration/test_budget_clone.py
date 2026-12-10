@@ -268,7 +268,9 @@ class TestStructureOnly:
         account twice for one figure, so the copy keeps the address and
         switches tracking off; the key and cadence stay with the source."""
         budget, *_ = await _source(db_session, api_client)
-        asset = Asset(budget_id=budget.id, name="House", asset_type="property")
+        asset = Asset(
+            budget_id=budget.id, name="House", asset_type="property", acquired_on=date(2019, 5, 3)
+        )
         db_session.add(asset)
         await db_session.flush()
         db_session.add(
@@ -290,6 +292,11 @@ class TestStructureOnly:
             )
         ).all()
         assert copied == [("41 Harborstone Lane", False)]
+        # The purchase date travels: it decides what the copy's net worth counts.
+        bought = await db_session.scalar(
+            select(Asset.acquired_on).where(Asset.budget_id == copy_id)
+        )
+        assert bought == date(2019, 5, 3)
         assert await _count(db_session, PropertyValuationSettings, copy_id) == 0
 
 

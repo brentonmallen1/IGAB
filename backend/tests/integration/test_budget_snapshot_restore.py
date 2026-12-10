@@ -12,7 +12,7 @@ The destructive one, so the confirmation is typing the budget's name.
 import io
 import json
 import zipfile
-from datetime import timedelta
+from datetime import date, timedelta
 
 import pytest
 from sqlalchemy import func, select
@@ -299,6 +299,11 @@ class TestARestorePutsTheBudgetBack:
         assert row == ("not-a-real-ciphertext", "weekly")
         profiles = _table("property_profiles")
         assert (await db_session.scalar(select(func.count()).select_from(profiles))) == 1
+        assets = _table("assets")
+        bought = await db_session.scalar(
+            select(assets.c.acquired_on).where(assets.c.budget_id == full.id)
+        )
+        assert bought == date(2019, 5, 3)
 
     async def test_a_connection_removed_since_the_export_is_not_named(
         self, api_client, db_session, snapshot_store

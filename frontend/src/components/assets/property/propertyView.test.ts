@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { EstimatorSeries, PropertyReadings } from '../../../api/propertyValues'
 import {
+  netWorthStartNote,
   BLEND_KEY,
   RECORDED_KEY,
   chartRows,
@@ -34,6 +35,7 @@ function readings(s: EstimatorSeries[]): PropertyReadings {
     blend: 'median',
     blends: { median: [], mean: [] },
     details: null,
+    net_worth_start: null,
   }
 }
 
@@ -199,5 +201,45 @@ describe('homeType', () => {
     ['Condo', 'Condo'],
   ])('%s reads as %s', (raw, words) => {
     expect(homeType(raw)).toBe(words)
+  })
+})
+
+describe('netWorthStartNote', () => {
+  const money = (n: number) => `$${n.toLocaleString('en-US')}`
+  const day = (d: string) => `<${d}>`
+  const start = (counted_from: string, estimates_begin: string, paid: number | null = null) => ({
+    counted_from,
+    estimates_begin,
+    paid,
+  })
+
+  it('asks for a purchase date when there is none', () => {
+    expect(netWorthStartNote(null, null, money, day)).toMatch(/Add the date you bought it/)
+  })
+
+  it('says the price paid counts until the estimates begin', () => {
+    expect(
+      netWorthStartNote('2012-06-01', start('2012-06-01', '2016-03-01', 402000), money, day)
+    ).toBe('Estimates begin <2016-03-01>. Until then net worth counts the $402,000 paid.')
+  })
+
+  it('says where counting starts when there is no price, and how to start earlier', () => {
+    expect(netWorthStartNote('2012-06-01', start('2016-03-01', '2016-03-01'), money, day)).toBe(
+      'Estimates begin <2016-03-01>, so net worth counts the house from then. To count it from <2012-06-01>, add what you paid as a value on that date.'
+    )
+  })
+
+  it('says nothing when the house counts from the day it was bought', () => {
+    expect(netWorthStartNote('2020-06-01', start('2020-06-01', '2016-03-01'), money, day)).toBe(
+      null
+    )
+    // A value typed on the purchase day: counted from then, no price needed.
+    expect(netWorthStartNote('2012-06-01', start('2012-06-01', '2016-03-01'), money, day)).toBe(
+      null
+    )
+  })
+
+  it('says nothing before the house has been checked', () => {
+    expect(netWorthStartNote('2012-06-01', null, money, day)).toBe(null)
   })
 })

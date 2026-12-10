@@ -2468,10 +2468,15 @@ class Asset(Base):
     # 'property' | 'vehicle' | 'other'. Nullable like Liability.liability_type.
     asset_type: Mapped[str | None] = mapped_column(String(30))
     # Denormalised from the newest snapshot; NULL until the first value point
-    # is recorded, and an asset with no point contributes NOTHING to net
-    # worth — before tracking began there is no honest number to show.
+    # is recorded. Before its first point an asset contributes NOTHING to net
+    # worth — unless it is a tracked house with a purchase date, whose
+    # estimate history counts from `acquired_on` (`tracking_start.stated_values`).
     manual_value: Mapped[Decimal | None] = mapped_column(Numeric(19, 4))
     value_as_of: Mapped[_PyDate | None] = mapped_column(Date)
+    # When the household bought it. Estimate history from before this day is
+    # about someone else's house; nothing before it counts. A tracked house's
+    # check fills it from the last sale when empty, and never overwrites it.
+    acquired_on: Mapped[_PyDate | None] = mapped_column(Date)
     is_deleted: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
@@ -2611,8 +2616,10 @@ class AssetValuation(Base):
     Apart from `AssetValueSnapshot` on purpose: that register is one point a
     day and is what net worth reads, so five estimators writing into it
     would overwrite each other and sum into nonsense. Here every estimator
-    keeps its own series; their average is what reaches the register
-    (`services/property_valuations.py`). `kind` is 'value' or 'rent'.
+    keeps its own series; their blend (median or mean, the budget's choice)
+    is what reaches the register on each check (`services/property_valuations.py`),
+    and the blend of the history before the first check is what net worth
+    reads from the purchase date (`Asset.acquired_on`). `kind` is 'value' or 'rent'.
     """
 
     __tablename__ = "asset_valuations"
