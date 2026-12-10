@@ -82,6 +82,10 @@ async def record_value_point(
     return point
 
 
+#: Why a check's estimate was not recorded: `typed_on` said a person had.
+HAND_POINT_KEPT = "A value was entered by hand today, so today's estimate was not recorded over it."
+
+
 async def typed_on(session: AsyncSession, asset_id: uuid.UUID, day: date) -> bool:
     """Whether a person entered the asset's value for `day` by hand. A
     check's estimate never records over it: a person who typed today's

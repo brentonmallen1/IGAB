@@ -230,13 +230,38 @@ class TestCheckNow:
         assert "did not answer" in body["failed"]
         assert Decimal(str(body["recorded_value"])) == BEST
 
-    async def test_an_unknown_car_says_so(self, api_client, db_session, carapi):
+    async def test_an_unknown_car_says_so_and_stops_being_checked(
+        self, api_client, db_session, carapi
+    ):
+        """Each 404 is billed: checking it again tomorrow would spend the
+        same two credits on the same answer."""
         carapi.fail["valuation"] = (404, {"error": "Vehicle valuation not found"})
         carapi.fail["ownership"] = (404, {"error": "not found"})
         budget, asset = await _setup(api_client, db_session)
         body = (await _check(api_client, budget, asset)).json()
         assert body["recorded_value"] is None
-        assert "supported list" in body["profile"]["last_error"]
+        error = body["profile"]["last_error"]
+        assert "does not list a 2019 Toyota Camry" in error and "supported list" in error
+        assert body["profile"]["enabled"] is False
+        run = await run_vehicle_valuations(TODAY, session_factory=_factory(db_session))
+        assert run.checked == [] and carapi.total == 2
+        # Saving the car again (with names from the list) turns checks back on.
+        r = await api_client.put(
+            f"/api/v1/{budget.id}/assets/{asset.id}/vehicle", json={**CAR, "enabled": True}
+        )
+        assert r.json()["profile"]["enabled"] is True
+
+    async def test_one_figure_not_found_keeps_the_car_checked(self, api_client, db_session, carapi):
+        carapi.fail["valuation"] = (404, {"error": "Vehicle valuation not found"})
+        budget, asset = await _setup(api_client, db_session)
+        body = (await _check(api_client, budget, asset)).json()
+        assert body["profile"]["enabled"] is True
+
+    async def test_names_are_sent_hyphenated(self, api_client, db_session, carapi):
+        budget, asset = await _setup(api_client, db_session, make="Land Rover", model="Range Rover")
+        await _check(api_client, budget, asset)
+        params = carapi.requests[0].url.params
+        assert (params["make"], params["model"]) == ("land-rover", "range-rover")
 
     async def test_a_spent_allowance_stops_at_the_first_call(self, api_client, db_session, carapi):
         carapi.fail["valuation"] = (429, _fixture("quota_exceeded"))
@@ -360,7 +385,7 @@ class TestScheduledRun:
 
 
 #: Invented: valid characters, no one's car (tests/fixtures/carapi/vin_decode.json).
-VIN = "4T1BF1FK3KUB7X2R9"
+VIN = "1FAKECAR2TEST0001"
 
 
 async def _describe(api_client, budget, asset, **body):
@@ -375,7 +400,7 @@ class TestDescribeByVin:
     async def test_a_vin_is_decoded_once_into_the_car(self, api_client, db_session, carapi):
         budget, asset = await self._car(api_client, db_session)
         r = await _describe(
-            api_client, budget, asset, vin=" 4t1bf1fk3kub7x2r9 ", odometer_miles=42000
+            api_client, budget, asset, vin=" 1fakecar2test0001 ", odometer_miles=42000
         )
         assert r.status_code == 200, r.text
         profile = r.json()["profile"]
@@ -418,7 +443,7 @@ class TestDescribeByVin:
         profile = r.json()["profile"]
         assert (profile["vin"], profile["fuel"], profile["decoded"]) == (None, None, None)
 
-    @pytest.mark.parametrize("vin", ["4T1BF1FK3KUB7X2O9", "SHORT", "4T1BF1FK3KUB7X2R9X"])
+    @pytest.mark.parametrize("vin", ["1FAKECAR2TEST0O01", "SHORT", "1FAKECAR2TEST0001X"])
     async def test_what_cannot_be_a_vin_is_refused_before_any_request(
         self, api_client, db_session, carapi, vin
     ):
@@ -432,7 +457,7 @@ class TestDescribeByVin:
         self, api_client, db_session, carapi
     ):
         budget, asset = await self._car(api_client, db_session)
-        r = await _describe(api_client, budget, asset, vin="4T1BF1FK5KUB7X2R9")
+        r = await _describe(api_client, budget, asset, vin="1FAKECAR5TEST0001")
         assert r.status_code == 422
         assert "check digit" in r.json()["detail"]
         assert carapi.total == 0
@@ -468,6 +493,41 @@ class TestDescribeByVin:
         budget, asset = await self._car(api_client, db_session)
         r = await _describe(api_client, budget, asset, vin=VIN)
         assert r.status_code == 422 and "model year" in r.json()["detail"]
+
+    async def test_a_failed_decode_still_keeps_the_credits_it_reported(
+        self, api_client, db_session, carapi
+    ):
+        """The request is refused, but the balance CarAPI reported is kept —
+        or the next pre-check works from a stale one."""
+        carapi.fail["vin_decode"] = (404, {"error": "VIN not found"})
+        budget, asset = await self._car(api_client, db_session)
+        r = await _describe(api_client, budget, asset, vin=VIN)
+        assert r.status_code == 422
+        settings = (await api_client.get(f"/api/v1/{budget.id}/vehicle-valuations/settings")).json()
+        assert settings["credits_remaining"] == 59
+
+    async def test_too_few_credits_refuses_the_decode_before_any_request(
+        self, api_client, db_session, carapi
+    ):
+        budget, asset = await self._car(api_client, db_session)
+        row = await vv.ensure_settings(db_session, budget.id)
+        row.credits_remaining = 0
+        row.credits_seen_at = datetime.now(UTC)
+        row.credits_renew_at = datetime.now(UTC) + timedelta(days=10)
+        await db_session.flush()
+        r = await _describe(api_client, budget, asset, vin=VIN)
+        assert r.status_code == 409
+        assert carapi.total == 0
+
+    async def test_a_decoded_year_before_carapis_first_is_refused(
+        self, api_client, db_session, carapi
+    ):
+        payload = _fixture("vin_decode")
+        payload["specifications"]["registrationDate"] = "1987-01-01"
+        carapi.payloads["vin_decode"] = payload
+        budget, asset = await self._car(api_client, db_session)
+        r = await _describe(api_client, budget, asset, vin=VIN)
+        assert r.status_code == 422 and "from 1990" in r.json()["detail"]
 
     async def test_no_key_refuses_the_decode(self, api_client, db_session, carapi, monkeypatch):
         monkeypatch.setattr(app_settings, "CAR_API_KEY", "")

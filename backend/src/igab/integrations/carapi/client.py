@@ -88,6 +88,14 @@ DECODE_VOICE = Voice(
     ),
 )
 
+
+def slug(name: str) -> str:
+    """A make or model as CarAPI's supported list spells it: lower case,
+    words joined by hyphens ("3 Series" → "3-series"). Sent with a space,
+    it is a billed 404."""
+    return "-".join(name.lower().split())
+
+
 KM_PER_MILE = Decimal("1.609344")
 
 
@@ -303,8 +311,8 @@ class CarAPIClient:
 
     def _car(self, car: Car) -> dict[str, str]:
         return {
-            "make": car.make.strip().lower(),
-            "model": car.model.strip().lower(),
+            "make": slug(car.make),
+            "model": slug(car.model),
             "year": str(car.year),
             "country": COUNTRY,
         }

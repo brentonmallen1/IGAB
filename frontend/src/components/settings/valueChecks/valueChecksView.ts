@@ -4,6 +4,8 @@
  * every figure is served, and these only put it in words.
  */
 import type { CheckCadence } from '../../../utils/checkCadence'
+import { upperFirst } from '../../../utils/upperFirst'
+import type { KeySource } from '../../../types'
 
 /** The account has nothing left: checks are refused until the credits renew. */
 export function creditsSpent(remaining: number | null): boolean {
@@ -30,11 +32,8 @@ export function monthsOfCredits(remaining: number | null, monthlyCost: number): 
  * The nav's one-word fact for a value-checking section: whether a key is
  * set up, and how often it reads.
  */
-export function checksHint(settings: {
-  key_source: 'budget' | 'environment' | 'none'
-  cadence: CheckCadence
-}): string {
+export function checksHint(settings: { key_source: KeySource; cadence: CheckCadence }): string {
   if (settings.key_source === 'none') return 'Not set up'
   if (settings.cadence === 'off') return 'Off'
-  return settings.cadence[0].toUpperCase() + settings.cadence.slice(1)
+  return upperFirst(settings.cadence)
 }

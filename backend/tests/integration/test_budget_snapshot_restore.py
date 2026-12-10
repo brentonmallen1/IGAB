@@ -301,7 +301,9 @@ class TestARestorePutsTheBudgetBack:
         assert (await db_session.scalar(select(func.count()).select_from(profiles))) == 1
         assets = _table("assets")
         bought = await db_session.scalar(
-            select(assets.c.acquired_on).where(assets.c.budget_id == full.id)
+            select(assets.c.acquired_on).where(
+                assets.c.budget_id == full.id, assets.c.name == "Maple St House"
+            )
         )
         assert bought == date(2019, 5, 3)
 

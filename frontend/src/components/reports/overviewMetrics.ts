@@ -1,6 +1,7 @@
 /** Pure metric math for the Overview dashboard cards. Extracted from
  * OverviewReport so the delta/rate math is unit-testable. */
 import type { OverviewRunway } from '../../types'
+import { upperFirst } from '../../utils/upperFirst'
 
 /** Percent change in spending vs the prior period; null when there was no
  * prior spending to compare against — not 0, which would read "unchanged".
@@ -30,7 +31,7 @@ export function runwayFallback(
   ]
   if (reasons.length === 0) return null
   const said = reasons.join(', ')
-  return said[0].toUpperCase() + said.slice(1)
+  return upperFirst(said)
 }
 
 /**

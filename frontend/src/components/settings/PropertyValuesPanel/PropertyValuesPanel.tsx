@@ -11,28 +11,13 @@ import {
 } from '../../../api/propertyValues'
 import { useFormatters } from '../../../hooks/useFormatters'
 import { Banner, CheckboxField, Field, Meter, SegmentedControl } from '../../ui'
-import { CHECK_CADENCE_OPTIONS } from '../../../utils/checkCadence'
-import { ProviderKeyField, type KeySource } from '../valueChecks/ProviderKeyField'
+import { CheckCadenceField } from '../valueChecks/CheckCadenceField'
+import { ProviderKeyField } from '../valueChecks/ProviderKeyField'
 import { creditsSpent, monthsOfCredits } from '../valueChecks/valueChecksView'
 
 const BLEND_HINT: Record<BlendMethod, string> = {
   median: 'The middle estimate. One site far off the others does not move it.',
   mean: 'The average of every estimate. Each site pulls on it equally.',
-}
-
-const KEY_STATE: Record<KeySource, { shown: string; hint: string }> = {
-  budget: {
-    shown: 'Saved on this budget',
-    hint: 'Stored encrypted and never shown again. Replace it, or remove it to use the server’s.',
-  },
-  environment: {
-    shown: 'The server’s key (REALTY_API_KEY)',
-    hint: 'A key saved here is used for this budget instead.',
-  },
-  none: {
-    shown: 'No key',
-    hint: 'Get one at realtyapi.io. Zillow has to be unlocked on that account before it answers.',
-  },
 }
 
 /**
@@ -60,7 +45,6 @@ export function PropertyValuesPanel({ budgetId }: { budgetId: string }) {
     save({ providers: next })
   }
 
-  const houses = `${settings.houses} ${settings.houses === 1 ? 'house' : 'houses'}`
   const months = monthsOfCredits(settings.credits_remaining, settings.monthly_cost)
 
   return (
@@ -71,38 +55,24 @@ export function PropertyValuesPanel({ budgetId }: { budgetId: string }) {
           sooner, add credits or change plan on your RealtyAPI account.
         </Banner>
       )}
-      {settings.store_key_problem && (
-        <Banner tone="warning" title="A key cannot be saved on this budget">
-          {settings.store_key_problem}
-        </Banner>
-      )}
 
       <ProviderKeyField
         source={settings.key_source}
         storeProblem={settings.store_key_problem}
-        states={KEY_STATE}
+        envVar="REALTY_API_KEY"
+        getOne="Get one at realtyapi.io. Zillow has to be unlocked on that account before it answers."
         pending={setKey.isPending}
         save={setKey.mutateAsync}
       />
 
-      <Field
-        inline="desktop"
-        group
-        className="settings-field"
-        label="Check"
-        hint={
-          settings.cadence === 'off'
-            ? 'Nothing is read on a schedule. Check now on a house still works.'
-            : `About ${settings.monthly_cost} credits a month: ${settings.check_cost} a check, ${houses} tracked.`
-        }
-      >
-        <SegmentedControl
-          label="How often houses are read"
-          value={settings.cadence}
-          onValueChange={(cadence) => save({ cadence })}
-          options={CHECK_CADENCE_OPTIONS}
-        />
-      </Field>
+      <CheckCadenceField
+        cadence={settings.cadence}
+        monthlyCost={settings.monthly_cost}
+        checkCost={settings.check_cost}
+        noun={['house', 'houses']}
+        tracked={settings.houses}
+        onChange={(cadence) => save({ cadence })}
+      />
 
       <Field
         inline="desktop"

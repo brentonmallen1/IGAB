@@ -16,6 +16,7 @@ import type {
   ValuePoint,
 } from '../../../api/propertyValues'
 import { dayToTime, timeToDay } from '../../../utils/dates'
+import { upperFirst } from '../../../utils/upperFirst'
 
 export type ChartRange = '1y' | '5y' | '10y'
 
@@ -189,7 +190,7 @@ export function sourceRows(series: EstimatorSeries[], blend: ValuePoint[]): Sour
 /** "SINGLE_FAMILY" → "Single family": the sites' enum, read as words. */
 export function homeType(raw: string): string {
   const words = raw.replace(/[_-]+/g, ' ').trim().toLowerCase()
-  return words.charAt(0).toUpperCase() + words.slice(1)
+  return upperFirst(words)
 }
 
 /**

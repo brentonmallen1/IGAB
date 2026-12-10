@@ -1,17 +1,17 @@
 import datetime
 from decimal import Decimal
-from typing import Literal
 
 from pydantic import Field, model_validator
 
 from igab.api.v1.schemas.base import ApiModel
 from igab.api.v1.schemas.property_valuation import EstimatorSeriesOut
 from igab.domain.dates import CheckCadence
+from igab.services.provider_keys import KeySource
 
 
 class VehicleValuationSettingsOut(ApiModel):
     #: Which key a check would use. The key itself is never served.
-    key_source: Literal["budget", "environment", "none"]
+    key_source: KeySource
     #: Why a key cannot be stored on this budget, or None.
     store_key_problem: str | None
     cadence: CheckCadence

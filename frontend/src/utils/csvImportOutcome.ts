@@ -7,6 +7,7 @@
  * result twice. Pure, so every branch is a one-line test.
  */
 import type { CsvImportResult, CsvPreview, CsvPreviewRow } from '../api/imports'
+import { upperFirst } from './upperFirst'
 
 function plural(n: number, word: string) {
   return `${n} ${word}${n === 1 ? '' : 's'}`
@@ -62,5 +63,5 @@ export function resultMessage(result: CsvImportResult): string {
   if (result.review > 0) parts.push(`${result.review} to review`)
   if (parts.length === 0) return 'Nothing new to import — every row was already here'
   const text = parts.join(' · ')
-  return text.charAt(0).toUpperCase() + text.slice(1)
+  return upperFirst(text)
 }

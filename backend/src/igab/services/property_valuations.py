@@ -83,7 +83,7 @@ from igab.integrations.realtyapi.providers import (
 )
 from igab.repositories.property_filters import IS_TRACKED_HOUSE
 from igab.services import provider_keys
-from igab.services.asset_values import store_readings, typed_on
+from igab.services.asset_values import HAND_POINT_KEPT, store_readings, typed_on
 from igab.services.provider_keys import KeySource
 from igab.services.tracking_start import counted_by_asset
 
@@ -345,9 +345,6 @@ async def check_property(
         profile.last_error_at = now
     await session.flush()
     return result
-
-
-HAND_POINT_KEPT = "A value was entered by hand today, so today's estimate was not recorded over it."
 
 
 async def estimate_to_record(

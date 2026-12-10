@@ -13,10 +13,11 @@ import { today } from '../utils/dates'
 import { invalidateAssetData } from './assets'
 import type { CheckCadence } from '../utils/checkCadence'
 import type { EstimatorSeries } from './propertyValues'
+import type { KeySource } from '../types'
 
 export interface VehicleValuationSettings {
   /** Which key a check would use — the key itself is never served. */
-  key_source: 'budget' | 'environment' | 'none'
+  key_source: KeySource
   /** Why a key cannot be stored on this budget, or null. */
   store_key_problem: string | null
   cadence: CheckCadence

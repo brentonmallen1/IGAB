@@ -43,7 +43,6 @@ export function CarFields({ form }: { form: CarForm }) {
             autoCapitalize="characters"
             autoComplete="off"
             spellCheck={false}
-            maxLength={24}
             className="font-mono"
             placeholder="17 letters and digits"
           />
@@ -54,7 +53,6 @@ export function CarFields({ form }: { form: CarForm }) {
             <Input
               type="number"
               inputMode="numeric"
-              min="1990"
               value={form.year}
               onChange={(e) => form.setYear(e.target.value)}
             />

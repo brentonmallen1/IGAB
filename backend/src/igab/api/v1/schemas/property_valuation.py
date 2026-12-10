@@ -9,6 +9,7 @@ from igab.domain.dates import CheckCadence
 from igab.domain.valuations import BlendMethod
 from igab.integrations.realtyapi.parsers import PropertyDetails
 from igab.integrations.realtyapi.providers import ProviderKey
+from igab.services.provider_keys import KeySource
 
 
 class ProviderOut(ApiModel):
@@ -23,7 +24,7 @@ class ProviderOut(ApiModel):
 
 class PropertyValuationSettingsOut(ApiModel):
     #: Which key a check would use. The key itself is never served.
-    key_source: Literal["budget", "environment", "none"]
+    key_source: KeySource
     #: Why a key cannot be stored on this budget (the server has no
     #: encryption key), or None.
     store_key_problem: str | None

@@ -55,6 +55,7 @@ from igab.domain.valuations import RangePoint, ValuePoint, daily_range
 from igab.integrations.carapi.client import (
     CHECK_COST,
     DECODE_COST,
+    VOICE,
     Car,
     CarAPIClient,
     CarAPIError,
@@ -62,7 +63,7 @@ from igab.integrations.carapi.client import (
 )
 from igab.repositories.property_filters import IS_TRACKED_CAR
 from igab.services import provider_keys
-from igab.services.asset_values import store_readings, typed_on
+from igab.services.asset_values import HAND_POINT_KEPT, store_readings, typed_on
 from igab.services.provider_keys import KeySource
 
 DEFAULT_CADENCE = "monthly"
@@ -136,7 +137,7 @@ def credits_refusal(
     row: VehicleValuationSettings, now: datetime, cost: int = CHECK_COST
 ) -> str | None:
     return domain_credits_refusal(
-        service="CarAPI",
+        service=VOICE.service,
         cost=cost,
         remaining=row.credits_remaining,
         seen_at=row.credits_seen_at,
@@ -223,15 +224,22 @@ async def check_vehicle(
 
     result = VehicleCheck()
     car = car_of(profile)
+    kinds: set[str] = set()
     async with CarAPIClient(key, transport=transport) as client:
         for estimator, ask in ((VALUATION, client.valuation), (OWNERSHIP, client.ownership)):
             try:
                 result.landed[estimator] = await ask(car)
             except CarAPIError as exc:
                 result.failed = str(exc)
+                kinds.add(exc.kind)
                 if exc.kind == "credits":
                     break
         _remember_allowance(row, client, now)
+    if not result.landed and kinds == {"not_found"}:
+        # Neither figure knows the car, and each 404 is billed: asking again
+        # tomorrow would spend the same credits on the same answer.
+        result.failed = not_listed(car)
+        profile.enabled = False
 
     await store_readings(
         session, asset.id, [("value", e, ValuePoint(today, v)) for e, v in result.landed.items()]
@@ -248,7 +256,12 @@ async def check_vehicle(
     return result
 
 
-HAND_POINT_KEPT = "A value was entered by hand today, so today's estimate was not recorded over it."
+def not_listed(car: Car) -> str:
+    return (
+        f"CarAPI does not list a {car.year} {car.make} {car.model}, so its checks are off. "
+        "Use the names on its supported list (linked in Settings → Car values), "
+        "then save the car to turn them back on."
+    )
 
 
 async def estimate_to_record(

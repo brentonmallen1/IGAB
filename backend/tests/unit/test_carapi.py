@@ -28,6 +28,7 @@ from igab.integrations.carapi.client import (
     parse_decode,
     parse_ownership,
     parse_valuation,
+    slug,
 )
 from igab.integrations.provider_errors import classify
 from igab.integrations.realtyapi.client import VOICE as REALTYAPI
@@ -168,13 +169,13 @@ class TestClient:
         assert caught.value.kind == "auth"
 
 
-#: Invented: valid characters and a check digit that holds, no one's car.
-VIN = "4T1BF1FK3KUB7X2R9"
+#: Invented, and plainly so: valid characters and a check digit that holds.
+VIN = "1FAKECAR2TEST0001"
 
 
 class TestVin:
     @pytest.mark.parametrize(
-        "typed", [VIN, VIN.lower(), " 4T1B F1FK3K UB7X2R9 ", "4t1-bf1fk3-kub7x2r9"]
+        "typed", [VIN, VIN.lower(), " 1FAK ECAR2T EST0001 ", "1fake-car2-test0001"]
     )
     def test_spaces_dashes_and_case_are_forgiven(self, typed):
         assert normalize_vin(typed) == VIN
@@ -185,10 +186,10 @@ class TestVin:
             "",
             VIN[:-1],  # 16
             VIN + "1",  # 18
-            "4T1BF1FK3KUB7X2O9",  # O reads as 0 and is never used
-            "4T1BF1FK3KUB7X2I9",
-            "4T1BF1FK3KUB7X2Q9",
-            "4T1BF1FK3KUB7X2R?",
+            "1FAKECAR2TEST0O01",  # O reads as 0 and is never used
+            "1FAKECAR2TEST0I01",
+            "1FAKECAR2TEST0Q01",
+            "1FAKECAR2TEST000?",
         ],
     )
     def test_what_cannot_be_a_vin_is_refused(self, typed):
@@ -198,7 +199,7 @@ class TestVin:
         "vin, digit",
         [
             ("1HGCM82633A004352", "3"),  # the textbook example VIN
-            (VIN, "3"),
+            (VIN, "2"),
             ("11111111111111111", "1"),
             ("1M8GDM9AXKP042788", "X"),  # a remainder of 10 reads X
         ],
@@ -207,7 +208,7 @@ class TestVin:
         assert check_digit(vin) == digit
 
     def test_read_vin_forgives_case_and_separators(self):
-        assert read_vin(" 4t1b-f1fk3k ub7x2r9 ") == VIN
+        assert read_vin(" 1fake-car2 test0001 ") == VIN
 
     def test_one_mistyped_character_is_caught_by_the_check_digit(self):
         mistyped = VIN[:12] + "8" + VIN[13:]  # well formed, so only the digit can tell
@@ -218,8 +219,17 @@ class TestVin:
 
     def test_what_cannot_be_a_vin_says_so_before_the_check_digit(self):
         with pytest.raises(VinRefused) as caught:
-            read_vin("4T1BF1FK3KUB7X2O9")
+            read_vin("1FAKECAR2TEST0O01")
         assert str(caught.value) == VIN_PROBLEM
+
+
+class TestSlug:
+    @pytest.mark.parametrize(
+        ("typed", "sent"),
+        [("3 Series", "3-series"), (" Mercedes-Benz ", "mercedes-benz"), ("Camry", "camry")],
+    )
+    def test_names_are_sent_as_the_supported_list_spells_them(self, typed, sent):
+        assert slug(typed) == sent
 
 
 class TestDecode:

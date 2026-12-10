@@ -15,6 +15,7 @@
 
 import type { AccountTypeInfo } from '../api/accountTypes'
 import { BUILTIN_ACCOUNT_TYPES } from '../constants/accountTypes'
+import { upperFirst } from './upperFirst'
 
 /** Kinds that only ever appear on an unmanaged liability — no account type
  *  corresponds to them, so the registry cannot answer. */
@@ -29,10 +30,7 @@ const UNMANAGED_KIND_LABELS: Record<string, string> = {
 }
 
 function humanise(key: string): string {
-  return key
-    .split('_')
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(' ')
+  return key.split('_').map(upperFirst).join(' ')
 }
 
 export function liabilityTypeLabel(

@@ -24,7 +24,7 @@ from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from decimal import Decimal
-from typing import Any, Protocol
+from typing import Any
 
 import httpx
 from sqlalchemy import Select
@@ -42,15 +42,6 @@ logger = logging.getLogger(__name__)
 PER_RUN = 20
 
 SessionFactory = Callable[[], AbstractAsyncContextManager[AsyncSession]]
-
-
-class CheckedProfile(Protocol):
-    """What the loop reads and writes on a house's or a car's profile."""
-
-    asset_id: Any
-    next_check_on: date | None
-    last_error: str | None
-    last_error_at: datetime | None
 
 
 @dataclass(frozen=True)

@@ -10,7 +10,7 @@ import {
   carUpdate,
   decodedFacts,
   latestRange,
-  rangeHeadline,
+  rangeFacts,
 } from './vehicleView'
 
 const money = (n: number) => `$${n.toLocaleString('en-US')}`
@@ -35,17 +35,22 @@ describe('latestRange', () => {
   })
 })
 
-describe('rangeHeadline', () => {
+describe('rangeFacts', () => {
   it('leads with the best case and gives the range it tops', () => {
-    expect(rangeHeadline({ date: '2026-12-10', low: 19800, high: 21400 }, money)).toBe(
-      'Best case $21,400 · range $19,800–$21,400'
-    )
+    expect(rangeFacts({ date: '2026-12-10', low: 19800, high: 21400 }, money)).toEqual([
+      { label: 'Best case', value: '$21,400' },
+      { label: 'Range', value: '$19,800–$21,400' },
+    ])
   })
 
   it('is one figure when only one landed, or both agreed', () => {
-    expect(rangeHeadline({ date: '2026-12-10', low: 21400, high: 21400 }, money)).toBe(
-      'Best case $21,400'
-    )
+    expect(rangeFacts({ date: '2026-12-10', low: 21400, high: 21400 }, money)).toEqual([
+      { label: 'Best case', value: '$21,400' },
+    ])
+  })
+
+  it('is nothing before the first check', () => {
+    expect(rangeFacts(null, money)).toEqual([])
   })
 })
 
@@ -89,12 +94,12 @@ describe('decodedFacts', () => {
   it('lists the VIN, then what the decode knew, as labels', () => {
     expect(
       decodedFacts({
-        vin: '4T1BF1FK3KUB7X2R9',
+        vin: '1FAKECAR2TEST0001',
         fuel: 'petrol',
         decoded: { engine_kw: 151, transmission: 'automatic', body: 'sedan', drivetrain: 'awd' },
       })
     ).toEqual([
-      { label: 'VIN', value: '4T1BF1FK3KUB7X2R9' },
+      { label: 'VIN', value: '1FAKECAR2TEST0001' },
       { label: 'Fuel', value: 'Petrol' },
       { label: 'Engine', value: '151 kW · 202 hp' },
       { label: 'Transmission', value: 'Automatic' },
@@ -104,8 +109,8 @@ describe('decodedFacts', () => {
   })
 
   it('leaves out what the decode did not know', () => {
-    expect(decodedFacts({ vin: '4T1BF1FK3KUB7X2R9', fuel: null, decoded: null })).toEqual([
-      { label: 'VIN', value: '4T1BF1FK3KUB7X2R9' },
+    expect(decodedFacts({ vin: '1FAKECAR2TEST0001', fuel: null, decoded: null })).toEqual([
+      { label: 'VIN', value: '1FAKECAR2TEST0001' },
     ])
   })
 })
@@ -151,9 +156,9 @@ describe('carUpdate', () => {
   })
 
   it('sends only the VIN when named by it, whatever the names hold', () => {
-    const update = carUpdate({ ...draft, naming: 'vin', vin: ' 4T1BF1FK3KUB7X2R9 ' }, null, TODAY)
+    const update = carUpdate({ ...draft, naming: 'vin', vin: ' 1FAKECAR2TEST0001 ' }, null, TODAY)
     expect(update).toEqual({
-      body: { vin: '4T1BF1FK3KUB7X2R9', odometer_miles: 42000, odometer_on: TODAY, enabled: true },
+      body: { vin: '1FAKECAR2TEST0001', odometer_miles: 42000, odometer_on: TODAY, enabled: true },
     })
   })
 
@@ -164,14 +169,14 @@ describe('carUpdate', () => {
 
   it('sends nothing when nothing moved, and keeps the mileage’s day', () => {
     expect(carUpdate(draft, saved, TODAY)).toBeNull()
-    const vinCar = { ...saved, vin: '4T1BF1FK3KUB7X2R9' }
+    const vinCar = { ...saved, vin: '1FAKECAR2TEST0001' }
     expect(carUpdate({ ...draft, naming: 'vin', vin: vinCar.vin }, vinCar, TODAY)).toBeNull()
     const moved = carUpdate({ ...draft, track: false }, saved, TODAY)
     expect(moved && 'body' in moved && moved.body.odometer_on).toBe('2026-11-01')
   })
 
   it('sends the names when a car named by VIN is renamed by them', () => {
-    const vinCar = { ...saved, vin: '4T1BF1FK3KUB7X2R9' }
+    const vinCar = { ...saved, vin: '1FAKECAR2TEST0001' }
     expect(carUpdate(draft, vinCar, TODAY)).not.toBeNull()
   })
 

@@ -17,6 +17,7 @@ from igab.api.route import CommitRoute
 from igab.api.v1.schemas.base import ClientDated
 from igab.api.v1.schemas.property_valuation import EstimatorSeriesOut, ValuePointOut
 from igab.api.v1.schemas.vehicle_valuation import (
+    FIRST_YEAR,
     RangePointOut,
     VehicleCheckOut,
     VehicleDecodedOut,
@@ -136,6 +137,8 @@ NOT_A_CAR = "Only a vehicle's value can be read from CarAPI."
 NO_DECODED_YEAR = (
     "CarAPI decoded the VIN but not its model year. Give the year, make and model instead."
 )
+#: The typed year's floor is the schema's; a decoded one meets the same.
+TOO_OLD = f"CarAPI values cars from {FIRST_YEAR} on."
 
 
 async def _car(session, budget_id: uuid.UUID, asset_id: uuid.UUID) -> Asset:
@@ -192,6 +195,15 @@ def _unprocessable(detail: str) -> HTTPException:
     return HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=detail)
 
 
+#: A request refused before CarAPI is asked: no key, too few credits, or a
+#: key this server cannot read.
+REFUSED = (CheckRefused, secrets.SimpleFINKeyMismatch)
+
+
+def _conflict(exc: Exception) -> HTTPException:
+    return HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+
+
 async def _identity(
     body: VehicleProfileUpdate,
     profile: VehicleProfile | None,
@@ -225,14 +237,14 @@ async def _identity(
         }
     try:
         decoded = await vv.decode_vin(row, vin)
-    except CheckRefused as exc:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
-    except secrets.SimpleFINKeyMismatch as exc:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    except REFUSED as exc:
+        raise _conflict(exc) from exc
     except CarAPIError as exc:
         raise _unprocessable(str(exc)) from exc
     if decoded.year is None:
         raise _unprocessable(NO_DECODED_YEAR)
+    if decoded.year < FIRST_YEAR:
+        raise _unprocessable(TOO_OLD)
     return {
         "make": decoded.make,
         "model": decoded.model,
@@ -264,7 +276,14 @@ async def set_vehicle(
     profile = await session.scalar(
         select(VehicleProfile).where(VehicleProfile.asset_id == asset.id)
     )
-    identity = await _identity(body, profile, row)
+    try:
+        identity = await _identity(body, profile, row)
+    except HTTPException:
+        # A decode that answered — even with a refusal — reported the credits
+        # left on the settings row. Keep that, or the next pre-check works
+        # from a stale balance and asks CarAPI again.
+        await session.commit()
+        raise
     if identity["year"] > today_server_local().year + 1:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -331,10 +350,8 @@ async def check_vehicle_now(
         result = await vv.check_vehicle(
             session, asset, profile, row, today=today, now=datetime.now(UTC)
         )
-    except CheckRefused as exc:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
-    except secrets.SimpleFINKeyMismatch as exc:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    except REFUSED as exc:
+        raise _conflict(exc) from exc
     estimate, note = await vv.estimate_to_record(session, asset, today, result)
     if estimate is not None:
         await record_value_point(

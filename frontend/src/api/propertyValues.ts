@@ -15,6 +15,7 @@ import { invalidateAssetData } from './assets'
 
 export type { CheckCadence } from '../utils/checkCadence'
 import type { CheckCadence } from '../utils/checkCadence'
+import type { KeySource } from '../types'
 export type ProviderKey = 'zillow' | 'redfin' | 'realtor'
 /** How the estimators become one figure (backend domain/valuations.BLEND_METHODS). */
 export type BlendMethod = 'median' | 'mean'
@@ -32,7 +33,7 @@ export interface PropertyProvider {
 
 export interface PropertyValuationSettings {
   /** Which key a check would use — the key itself is never served. */
-  key_source: 'budget' | 'environment' | 'none'
+  key_source: KeySource
   /** Why a key cannot be stored on this budget, or null. */
   store_key_problem: string | null
   cadence: CheckCadence

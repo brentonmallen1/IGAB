@@ -1,4 +1,5 @@
 import { toISODate } from './dates'
+import { upperFirst } from './upperFirst'
 
 export interface TransactionFilters {
   text?: string
@@ -80,10 +81,6 @@ function startOfWeek(d: Date): Date {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate() - dow)
 }
 
-function capitalize(s: string): string {
-  return s.charAt(0).toUpperCase() + s.slice(1)
-}
-
 interface DateTokenMatch {
   startDate: string
   endDate: string
@@ -115,7 +112,7 @@ function matchDateTokens(tokens: string[], i: number, now: Date): DateTokenMatch
   if (lower === 'this' || lower === 'last') {
     const period = tokens[i + 1]?.toLowerCase()
     if (!period || !PERIOD_WORDS.has(period)) return null
-    const label = `${capitalize(lower)} ${period}`
+    const label = `${upperFirst(lower)} ${period}`
     if (period === 'week') {
       const monday = startOfWeek(now)
       if (lower === 'last') monday.setDate(monday.getDate() - 7)
@@ -149,7 +146,7 @@ function matchDateTokens(tokens: string[], i: number, now: Date): DateTokenMatch
     return {
       startDate: toISODate(new Date(startYear, startMonth, 1)),
       endDate: toISODate(new Date(endYear, endMonth + 1, 0)),
-      label: `${capitalize(rangeMatch[1])}–${capitalize(rangeMatch[2])}`,
+      label: `${upperFirst(rangeMatch[1])}–${upperFirst(rangeMatch[2])}`,
       consumed: 1,
     }
   }
@@ -178,7 +175,7 @@ function matchDateTokens(tokens: string[], i: number, now: Date): DateTokenMatch
     return {
       startDate: toISODate(new Date(year, month, 1)),
       endDate: toISODate(new Date(year, month + 1, 0)),
-      label: yearToken ? `${capitalize(lower)} ${yearToken}` : capitalize(lower),
+      label: yearToken ? `${upperFirst(lower)} ${yearToken}` : upperFirst(lower),
       consumed: yearToken ? 2 : 1,
     }
   }
@@ -275,7 +272,7 @@ function resolveDateSpan(text: string, now: Date): DateSpan | null {
   if (raw === 'today' || raw === 'yesterday') {
     const offset = raw === 'today' ? 0 : -1
     const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset)
-    return { start: d, end: d, label: capitalize(raw) }
+    return { start: d, end: d, label: upperFirst(raw) }
   }
 
   if (raw in MONTH_NAMES) {

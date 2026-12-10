@@ -23,7 +23,7 @@ import { ValueOnlineHeader } from '../valueOnline/ValueOnlineHeader'
 import { checkOutcome } from '../valueOnline/valueOnline'
 import { VehicleValueChart } from './VehicleValueChart'
 import { sourceRows } from '../property/propertyView'
-import { carName, decodedFacts, latestRange } from './vehicleView'
+import { carName, decodedFacts, latestRange, rangeFacts } from './vehicleView'
 
 type Tab = 'register' | 'sources' | 'details'
 
@@ -64,14 +64,6 @@ export function VehicleSection({
 
   const latest = latestRange(readings.range)
   const sources = readings.series.filter((s) => s.points.length > 0)
-  const rangeFacts: Fact[] = latest
-    ? [
-        { label: 'Best case', value: formatMoney(latest.high) },
-        ...(latest.low !== latest.high
-          ? [{ label: 'Range', value: `${formatMoney(latest.low)}–${formatMoney(latest.high)}` }]
-          : []),
-      ]
-    : []
   const details: Fact[] = [
     ...(acquiredOn ? [{ label: 'Bought', value: formatDate(acquiredOn) }] : []),
     ...decodedFacts(profile),
@@ -117,7 +109,7 @@ export function VehicleSection({
         lastError={profile.last_error}
         checking={check.isPending}
         onCheck={handleCheck}
-        facts={rangeFacts}
+        facts={rangeFacts(latest, formatMoney)}
       />
 
       <VehicleValueChart range={readings.range} recorded={recorded} />

@@ -7,6 +7,7 @@ import type { ValuePoint } from '../../../api/propertyValues'
 import type { RangePoint, VehicleProfile, VehicleProfileUpdate } from '../../../api/vehicleValues'
 import type { Fact } from '../../ui'
 import { dayToTime } from '../../../utils/dates'
+import { upperFirst } from '../../../utils/upperFirst'
 
 /** "2019 Toyota Camry", as the person wrote the names. */
 export function carName(p: Pick<VehicleProfile, 'year' | 'make' | 'model'>): string {
@@ -15,9 +16,11 @@ export function carName(p: Pick<VehicleProfile, 'year' | 'make' | 'model'>): str
 
 const HP_PER_KW = 1.341
 
-/** "petrol" → "Petrol": CarAPI's lower-case words, as labels. */
+/** "petrol" → "Petrol", "all wheel drive" → "All wheel drive": CarAPI's
+ *  lower-case words, as labels. A code of three letters or fewer ("awd",
+ *  "suv") reads in capitals. */
 function word(raw: string): string {
-  return raw.charAt(0).toUpperCase() + raw.slice(1)
+  return raw.length <= 3 ? raw.toUpperCase() : upperFirst(raw)
 }
 
 /**
@@ -38,7 +41,7 @@ export function decodedFacts(p: Pick<VehicleProfile, 'vin' | 'fuel' | 'decoded'>
   }
   if (d.transmission) out.push({ label: 'Transmission', value: word(d.transmission) })
   if (d.body) out.push({ label: 'Body', value: word(d.body) })
-  if (d.drivetrain) out.push({ label: 'Drivetrain', value: d.drivetrain.toUpperCase() })
+  if (d.drivetrain) out.push({ label: 'Drivetrain', value: word(d.drivetrain) })
   if (d.color) out.push({ label: 'Colour', value: word(d.color) })
   if (d.made_in) out.push({ label: 'Made in', value: d.made_in })
   return out
@@ -50,13 +53,15 @@ export function latestRange(range: RangePoint[]): RangePoint | null {
 }
 
 /**
- * The headline over the car's chart: the best case, which is what is
- * recorded and counted in net worth, and the range it tops. One figure when
- * only one landed or both agreed.
+ * The facts over the car's chart: the best case, which is what is recorded
+ * and counted in net worth, and the range it tops — left out when only one
+ * figure landed or both agreed. Nothing before the first check.
  */
-export function rangeHeadline(r: RangePoint, money: (n: number) => string): string {
-  if (r.low === r.high) return `Best case ${money(r.high)}`
-  return `Best case ${money(r.high)} · range ${money(r.low)}–${money(r.high)}`
+export function rangeFacts(r: RangePoint | null, money: (n: number) => string): Fact[] {
+  if (r === null) return []
+  const best = { label: 'Best case', value: money(r.high) }
+  if (r.low === r.high) return [best]
+  return [best, { label: 'Range', value: `${money(r.low)}–${money(r.high)}` }]
 }
 
 export const BAND_KEY = 'band'
