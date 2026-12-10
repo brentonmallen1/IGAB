@@ -1,0 +1,6 @@
+{
+  "code": "quota_exceeded",
+  "error": "API quota exceeded",
+  "message": "You have reached your API request limit. Your quota will reset on 2027-01-01",
+  "resetDate": "2027-01-01T00:00:00.000Z"
+}

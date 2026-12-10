@@ -107,7 +107,10 @@ class TestEveryTableIsClassified:
         # RealtyAPI key, cadence and sites. Cascades on budget delete;
         # SNAPSHOT_OMITTED (the key is a credential) and PRESERVED_ON_RESTORE,
         # as the bank connections are.
-        assert counted[Scope.OWNED] == 37
+        # 38: `vehicle_valuation_settings` joined (2026-12-10) — a budget's
+        # CarAPI key, cadence and credit balance. Cascades on budget delete;
+        # SNAPSHOT_OMITTED and PRESERVED_ON_RESTORE, as the property settings.
+        assert counted[Scope.OWNED] == 38
         # 12: `asset_value_snapshots` rides in as its child, and
         # `budget_filter_tags` joined (2026-09-06) — a filter's tag axis,
         # scoped through its filter like `budget_filter_categories`.
@@ -131,7 +134,10 @@ class TestEveryTableIsClassified:
         # bookkeeping, and every estimator's dated figure. Carried by
         # snapshots; a copy in another budget arrives with tracking off
         # (REDACT_ON_NEW_BUDGET), so two budgets never bill one house twice.
-        assert counted[Scope.CHILD] == 20
+        # 21: `vehicle_profiles` joined (2026-12-10) — a car's year, make,
+        # model and odometer, anchored through its asset. Carried by
+        # snapshots; a copy arrives with tracking off, as a house's does.
+        assert counted[Scope.CHILD] == 21
         # 4: `import_account_mappings` joined as global (2026-09-06) — the
         # import mapping step's memory, keyed by account name and per user. It
         # exists to outlive the budget an import built, so budget scope is the

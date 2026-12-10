@@ -60,6 +60,7 @@ HARD_ROW_NATURAL_KEY: dict[str, tuple[str, ...]] = {
     "card_ending": ("budget_id", "last4"),
     "asset_value": ("asset_id", "date"),
     "property_profile": ("asset_id",),
+    "vehicle_profile": ("asset_id",),
     # Nothing else can take a hand price's place: two entered for the same
     # past day even share a `seen_at` (`hand_sort_at`). Only the row itself,
     # already back, counts as present.
@@ -79,6 +80,7 @@ HARD_ROW_PARENT: dict[str, tuple[type, str]] = {
     "liability_snapshot": (Liability, "liability_id"),
     "asset_value": (Asset, "asset_id"),
     "property_profile": (Asset, "asset_id"),
+    "vehicle_profile": (Asset, "asset_id"),
     "wish_price": (WishlistItem, "wish_id"),
     "card_ending": (Account, "account_id"),
 }

@@ -1,4 +1,5 @@
-"""Recording a point in an asset's value register, with its undo records.
+"""Recording a point in an asset's value register, with its undo records —
+and keeping an online check's readings beside it.
 
 One home for the sequence, because two paths write a point a person can
 undo: typing a value (`api/v1/assets.add_value`) and pressing Check now on a
@@ -11,7 +12,12 @@ import uuid
 from datetime import date
 from decimal import Decimal
 
-from igab.db.models import Asset, AssetValueSnapshot
+from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from igab.db.models import Asset, AssetValuation, AssetValueSnapshot
+from igab.domain.valuations import ESTIMATE_SOURCE, ValuePoint
 from igab.repositories.asset_repo import AssetRepository
 from igab.services.change_log import ChangeRecorder, snapshot, snapshots_match
 
@@ -74,3 +80,42 @@ async def record_value_point(
                 after=point_after,
             )
     return point
+
+
+async def typed_on(session: AsyncSession, asset_id: uuid.UUID, day: date) -> bool:
+    """Whether a person entered the asset's value for `day` by hand. A
+    check's estimate never records over it: a person who typed today's
+    appraisal meant it, and the estimate waits for tomorrow."""
+    return (
+        await session.scalar(
+            select(AssetValueSnapshot.id).where(
+                AssetValueSnapshot.asset_id == asset_id,
+                AssetValueSnapshot.date == day,
+                AssetValueSnapshot.source != ESTIMATE_SOURCE,
+            )
+        )
+    ) is not None
+
+
+async def store_readings(
+    session: AsyncSession, asset_id: uuid.UUID, rows: list[tuple[str, str, ValuePoint]]
+) -> None:
+    """Upsert an online check's (kind, estimator, point) readings into
+    `AssetValuation` — a day's second reading replaces its first. A house's
+    and a car's checks both keep their figures this way."""
+    if not rows:
+        return
+    latest: dict[tuple[str, str, date], Decimal] = {}
+    for kind, estimator, point in rows:
+        latest[(kind, estimator, point.date)] = point.value
+    stmt = insert(AssetValuation).values(
+        [
+            {"asset_id": asset_id, "kind": k, "estimator": e, "date": d, "value": v}
+            for (k, e, d), v in latest.items()
+        ]
+    )
+    await session.execute(
+        stmt.on_conflict_do_update(
+            constraint="uq_asset_valuation_day", set_={"value": stmt.excluded.value}
+        )
+    )

@@ -59,6 +59,8 @@ from igab.db.models import (
     Transaction,
     TransactionAttachment,
     TransactionMatch,
+    VehicleProfile,
+    VehicleValuationSettings,
     WishlistItem,
     WishlistTag,
     new_uuid,
@@ -107,6 +109,9 @@ ENTITY_MODELS: dict[str, type] = {
     # (`property_valuations.ensure_settings`), so undo can never delete the
     # stored key along with it. The key itself is never recorded.
     "property_settings": PropertyValuationSettings,
+    # The same two for a car read from CarAPI, recorded the same ways.
+    "vehicle_profile": VehicleProfile,
+    "vehicle_settings": VehicleValuationSettings,
     "scheduled_transaction": ScheduledTransaction,
     "budget_view": BudgetView,
     "budget_filter": BudgetFilter,
@@ -289,6 +294,19 @@ SNAPSHOT_FIELDS: dict[str, tuple[str, ...]] = {
     ),
     # Never `api_key_encrypted` — a credential has no place in the log.
     "property_settings": ("cadence", "providers", "blend"),
+    # The person's fields only; the next check and the last reading are the
+    # check's bookkeeping.
+    "vehicle_profile": (
+        "asset_id",
+        "make",
+        "model",
+        "year",
+        "odometer_miles",
+        "odometer_on",
+        "enabled",
+    ),
+    # Never `api_key_encrypted`.
+    "vehicle_settings": ("cadence",),
     "wish_price": (
         "wish_id",
         "price",

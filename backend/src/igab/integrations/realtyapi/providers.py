@@ -15,6 +15,8 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Literal, get_args
 
+from igab.domain.dates import monthly_spend
+
 ProviderKey = Literal["zillow", "redfin", "realtor"]
 PROVIDER_KEYS: tuple[ProviderKey, ...] = get_args(ProviderKey)
 
@@ -52,15 +54,6 @@ ESTIMATOR_LABELS: dict[str, str] = {
     "collateral": "Collateral Analytics",
 }
 
-#: Checks a month at each cadence, for the cost estimate — a year's checks
-#: over twelve, so "weekly" is 52/12, not four.
-CHECKS_PER_MONTH: dict[str, float] = {
-    "off": 0.0,
-    "daily": 365 / 12,
-    "weekly": 52 / 12,
-    "monthly": 1.0,
-}
-
 
 def check_cost(providers: Iterable[str]) -> int:
     """Credits one routine check of one house spends."""
@@ -69,5 +62,4 @@ def check_cost(providers: Iterable[str]) -> int:
 
 def monthly_cost(providers: Iterable[str], cadence: str, houses: int) -> int:
     """Credits a month the cadence spends across `houses`, rounded up."""
-    per = check_cost(providers) * CHECKS_PER_MONTH.get(cadence, 0.0) * houses
-    return int(-(-per // 1))
+    return monthly_spend(check_cost(providers), cadence, houses)

@@ -12,15 +12,12 @@ So success is decided from the body as well as the status: a `message` that
 starts with a three-digit code other than 200, a `status` other than
 "success", or an `error` key is a failure, whatever the status line said.
 
-**What kind of failure is read from the words as well as the code.** The docs
+**What kind of failure is read from the words as well as the code**
+(`integrations/provider_errors.classify`, shared with CarAPI). The docs
 (docs/status-codes, the OpenAPI spec) give 402 for "no credits remaining",
 429 `{"error": "Rate limit exceeded"}`, 401 `{"error": "Invalid API key"}` —
 but they do not say how a spent free plan answers, and the same failure has
-arrived as a 200 with the code in its `message`. A quota message under a 403
-or a 429 would otherwise have told the household to unlock a site or to wait
-a minute. So words about credits decide first, then a balance of 0 on a 403
-or 429, then the error's other words, then the status code. The text itself
-is never shown: it is the site's wording, and it may echo the request.
+arrived as a 200 with the code in its `message`.
 
 Neither the key nor the address is ever logged or put into an error's text:
 the address is a house the household lives in, and error texts are stored
@@ -29,55 +26,38 @@ and shown.
 
 import re
 from dataclasses import dataclass
-from typing import Any, Literal
+from typing import Any
 
 import httpx
 
-from igab.domain.exceptions import IGABError
+from igab.integrations.provider_errors import (
+    ErrorKind,
+    ProviderError,
+    Voice,
+    classify,
+    error_text,
+)
 
 API_KEY_HEADER = "x-realtyapi-key"
 TIMEOUT_S = 60.0
 
-ErrorKind = Literal[
-    "auth", "locked", "credits", "rate", "not_found", "unavailable", "bad_response", "failed"
-]
-
-_MESSAGES: dict[ErrorKind, str] = {
-    "auth": "The RealtyAPI key was refused. Check the key in Settings → Property values.",
-    "locked": "This key cannot use {site}. Unlock it on your RealtyAPI account.",
-    "credits": (
-        "The RealtyAPI account has used all its credits for this billing period. "
-        "Checks start again when the credits renew, or add more on your RealtyAPI account."
-    ),
-    "rate": "RealtyAPI is limiting requests right now. The next check will try again.",
-    "not_found": "{site} has no house at this address.",
-    "unavailable": "{site} did not answer. The next check will try again.",
-    "bad_response": "{site} answered in a shape this version does not read.",
-    "failed": "{site} could not be read{code}. The next check will try again.",
-}
-
-#: The site's own words for a failure, read before its status code
-#: (module docstring). First match wins; credits before rate, because
-#: "exceeded the monthly quota" is not a request to slow down.
-_TEXT_KINDS: tuple[tuple[re.Pattern[str], ErrorKind], ...] = (
-    (re.compile(r"credit|quota|payment|billing|subscri|upgrade your plan", re.I), "credits"),
-    (re.compile(r"rate.?limit|too many requests|slow down|throttl", re.I), "rate"),
-    (re.compile(r"api.?key|unauthori[sz]ed", re.I), "auth"),
+#: How RealtyAPI's failures are told (`provider_errors`). Its 403 is a site
+#: this key has not unlocked — Zillow is not on by default.
+VOICE = Voice(
+    service="RealtyAPI",
+    settings="Settings → Property values",
+    codes={403: "locked"},
+    not_found="{site} has no house at this address.",
 )
 
 _CODE = re.compile(r"^\s*(\d{3})\s*:")
 
 
-class RealtyAPIError(IGABError):
-    """One site could not be read. `kind` is what the household can act on;
-    the text is fit to store and show (no key, no address)."""
+class RealtyAPIError(ProviderError):
+    """One site could not be read, told in RealtyAPI's voice."""
 
     def __init__(self, kind: ErrorKind, site: str, code: int | None = None) -> None:
-        self.kind = kind
-        self.site = site
-        self.code = code
-        shown = f" (error {code})" if code else ""
-        super().__init__(_MESSAGES[kind].format(site=site, code=shown))
+        super().__init__(VOICE, kind, site, code)
 
 
 @dataclass(frozen=True)
@@ -92,43 +72,6 @@ def _int_header(headers: httpx.Headers, name: str) -> int | None:
         return int(raw) if raw is not None else None
     except ValueError:
         return None
-
-
-def _kind_for(code: int) -> ErrorKind:
-    if code == 401:
-        return "auth"
-    if code == 403:
-        return "locked"
-    if code == 402:
-        return "credits"
-    if code == 429:
-        return "rate"
-    if code == 404:
-        return "not_found"
-    if code >= 500:
-        return "unavailable"
-    return "failed"
-
-
-def _error_text(payload: Any) -> str:
-    """The words a failed response gave, for classifying only."""
-    if not isinstance(payload, dict):
-        return ""
-    parts = [payload.get(k) for k in ("error", "message", "detail")]
-    return " ".join(p for p in parts if isinstance(p, str))
-
-
-def classify(code: int, text: str, remaining: int | None) -> ErrorKind:
-    """What a failure is: words about credits, then a spent balance on a
-    403/429, then its other words, then its status code (module docstring)."""
-    words = next((kind for pattern, kind in _TEXT_KINDS if pattern.search(text)), None)
-    if words == "credits":
-        return "credits"
-    # Nothing left and turned away: the quota, whatever the words say — a
-    # spent plan answering "Too many requests" is not asking to slow down.
-    if remaining is not None and remaining <= 0 and code in (403, 429):
-        return "credits"
-    return words or _kind_for(code)
 
 
 def failure_in_body(payload: Any) -> int | None:
@@ -191,7 +134,7 @@ class RealtyAPIClient:
         except ValueError:
             payload = None
         if response.status_code != 200:
-            kind = classify(response.status_code, _error_text(payload), remaining)
+            kind = classify(VOICE, response.status_code, error_text(payload), remaining)
             raise RealtyAPIError(kind, name, response.status_code)
         if payload is None:
             raise RealtyAPIError("bad_response", name)
@@ -199,7 +142,7 @@ class RealtyAPIClient:
         if code is not None:
             if not code:
                 raise RealtyAPIError("bad_response", name)
-            raise RealtyAPIError(classify(code, _error_text(payload), remaining), name, code)
+            raise RealtyAPIError(classify(VOICE, code, error_text(payload), remaining), name, code)
         return payload
 
     # ── the five calls a check makes ─────────────────────────────────────────

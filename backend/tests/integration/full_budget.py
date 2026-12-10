@@ -63,6 +63,8 @@ from igab.db.models import (
     TransactionAttachment,
     TransactionMatch,
     User,
+    VehicleProfile,
+    VehicleValuationSettings,
     WishlistItem,
     WishlistTag,
     category_tags,
@@ -274,6 +276,23 @@ async def build_full_budget(session: AsyncSession, owner: User) -> FullBudget:
     session.add(
         AssetValuation(
             asset_id=asset.id, kind="value", estimator="zillow", date=TODAY, value=Decimal("301000")
+        )
+    )
+    # A car read from CarAPI: its own settings row and description.
+    car = await asset_repo.create(budget_id=budget.id, name="Cedar Wagon", asset_type="vehicle")
+    session.add(
+        VehicleValuationSettings(
+            budget_id=budget.id, api_key_encrypted="not-a-real-ciphertext", cadence="weekly"
+        )
+    )
+    session.add(
+        VehicleProfile(
+            asset_id=car.id,
+            make="Toyota",
+            model="Camry",
+            year=2019,
+            odometer_miles=42000,
+            enabled=True,
         )
     )
     await session.flush()

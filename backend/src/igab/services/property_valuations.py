@@ -36,28 +36,26 @@ exclusion at the job (`tasks/property_valuations.py`).
 import uuid
 from collections import defaultdict
 from dataclasses import dataclass, field
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime
 from decimal import Decimal
-from typing import Literal
 
 import httpx
 from sqlalchemy import func, select
-from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from igab.config import settings as app_config
 from igab.db.models import (
     Asset,
     AssetValuation,
-    AssetValueSnapshot,
     PropertyProfile,
     PropertyValuationSettings,
 )
-from igab.domain.dates import CHECK_CADENCES, CheckCadence, first_check_on, next_check_on
+from igab.domain.credits import credits_refusal as domain_credits_refusal
+from igab.domain.dates import CheckCadence, check_cadence, first_check_on, next_check_on
+from igab.domain.exceptions import CheckRefused
 from igab.domain.valuations import (
     BLEND_METHODS,
     DEFAULT_BLEND,
-    ESTIMATE_SOURCE,
     BlendMethod,
     CountedSeries,
     ValuePoint,
@@ -84,20 +82,16 @@ from igab.integrations.realtyapi.providers import (
     check_cost,
 )
 from igab.repositories.property_filters import IS_TRACKED_HOUSE
-from igab.services import secrets
+from igab.services import provider_keys
+from igab.services.asset_values import store_readings, typed_on
+from igab.services.provider_keys import KeySource
 from igab.services.tracking_start import counted_by_asset
 
 DEFAULT_CADENCE = "monthly"
-#: How long a low balance is believed before asking again (module docstring).
-CREDITS_TRUSTED_FOR = timedelta(days=7)
 
 NO_KEY = (
     "No RealtyAPI key. Add one in Settings → Property values, or set REALTY_API_KEY on the server."
 )
-
-
-class CheckRefused(Exception):
-    """A check that was not attempted; the text says why and is shown."""
 
 
 # ── settings ─────────────────────────────────────────────────────────────────
@@ -129,22 +123,13 @@ async def ensure_settings(session: AsyncSession, budget_id: uuid.UUID) -> Proper
     return row
 
 
-KeySource = Literal["budget", "environment", "none"]
-
-
 def key_source(row: PropertyValuationSettings) -> KeySource:
     """'budget' | 'environment' | 'none' — which key a check would use."""
-    if row.api_key_encrypted:
-        return "budget"
-    if app_config.REALTY_API_KEY.strip():
-        return "environment"
-    return "none"
+    return provider_keys.key_source(row.api_key_encrypted, app_config.REALTY_API_KEY)
 
 
 def api_key(row: PropertyValuationSettings) -> str | None:
-    if row.api_key_encrypted:
-        return secrets.decrypt(row.api_key_encrypted)
-    return app_config.REALTY_API_KEY.strip() or None
+    return provider_keys.api_key(row.api_key_encrypted, app_config.REALTY_API_KEY)
 
 
 def chosen_providers(row: PropertyValuationSettings) -> list[ProviderKey]:
@@ -203,16 +188,14 @@ class CheckResult:
 
 
 def credits_refusal(row: PropertyValuationSettings, cost: int, now: datetime) -> str | None:
-    """Why a check costing `cost` should not be tried, or None."""
-    if row.credits_remaining is None or row.credits_seen_at is None:
-        return None
-    if now - row.credits_seen_at > CREDITS_TRUSTED_FOR:
-        return None
-    if row.credits_remaining >= cost:
-        return None
-    return (
-        f"This check needs {cost} RealtyAPI credits and the account has "
-        f"{row.credits_remaining} left. Checks start again when the credits renew."
+    """Why a check costing `cost` should not be tried, or None
+    (`domain.credits`)."""
+    return domain_credits_refusal(
+        service="RealtyAPI",
+        cost=cost,
+        remaining=row.credits_remaining,
+        seen_at=row.credits_seen_at,
+        now=now,
     )
 
 
@@ -274,29 +257,6 @@ async def _read_site(
     if site == "realtor":
         return parse_realtor(await client.realtor_property(profile.address))
     raise ValueError(f"unknown site {site!r}")
-
-
-async def _store_points(
-    session: AsyncSession, asset_id: uuid.UUID, rows: list[tuple[str, str, ValuePoint]]
-) -> None:
-    """Upsert (kind, estimator, point) rows — a day's second reading
-    replaces its first."""
-    if not rows:
-        return
-    latest: dict[tuple[str, str, date], Decimal] = {}
-    for kind, estimator, point in rows:
-        latest[(kind, estimator, point.date)] = point.value
-    stmt = insert(AssetValuation).values(
-        [
-            {"asset_id": asset_id, "kind": k, "estimator": e, "date": d, "value": v}
-            for (k, e, d), v in latest.items()
-        ]
-    )
-    await session.execute(
-        stmt.on_conflict_do_update(
-            constraint="uq_asset_valuation_day", set_={"value": stmt.excluded.value}
-        )
-    )
 
 
 async def value_series(
@@ -368,7 +328,7 @@ async def check_property(
             row.credits_remaining = client.credits.remaining
             row.credits_seen_at = now
 
-    await _store_points(session, asset.id, points)
+    await store_readings(session, asset.id, points)
     _keep_details(asset, profile, details, today)
     profile.provider_status = status
     profile.last_checked_at = now
@@ -403,14 +363,7 @@ async def estimate_to_record(
     estimate = blend_on(await value_series(session, asset.id), today, method=blend_of(row))
     if estimate is None:
         return None, None
-    hand = await session.scalar(
-        select(AssetValueSnapshot.id).where(
-            AssetValueSnapshot.asset_id == asset.id,
-            AssetValueSnapshot.date == today,
-            AssetValueSnapshot.source != ESTIMATE_SOURCE,
-        )
-    )
-    if hand is not None:
+    if await typed_on(session, asset.id, today):
         return None, HAND_POINT_KEPT
     return estimate, None
 
@@ -463,9 +416,7 @@ def _keep_details(asset: Asset, profile: PropertyProfile, details: dict, today: 
 
 
 def cadence_of(row: PropertyValuationSettings) -> CheckCadence:
-    """The row's cadence, read as one of `CHECK_CADENCES` — "off" for
-    anything else, so a bad value stops checks rather than spending."""
-    return next((c for c in CHECK_CADENCES if c == row.cadence), "off")
+    return check_cadence(row.cadence)
 
 
 def blend_of(row: PropertyValuationSettings) -> BlendMethod:

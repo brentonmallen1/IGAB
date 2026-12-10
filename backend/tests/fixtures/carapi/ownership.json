@@ -1,0 +1,17 @@
+{
+  "make": "toyota",
+  "model": "camry",
+  "year": 2019,
+  "country": "US",
+  "assumptions": {
+    "kmPerYear": 19300,
+    "years": 5,
+    "currentValue": 19800,
+    "currency": "USD",
+    "fuelPriceFlat": true
+  },
+  "totals": { "total": 31200, "perYear": 6240, "perMonth": 520, "perKm": 0.323 },
+  "perYear": [
+    { "year": 1, "calendarYear": 2027, "vehicleAge": 8, "depreciation": 1600, "fuel": 1900, "insurance": 1500, "maintenance": 900, "taxesAndFees": 300, "total": 6200 }
+  ]
+}

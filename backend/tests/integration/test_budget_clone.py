@@ -24,6 +24,8 @@ from igab.db.models import (
     PropertyValuationSettings,
     ScheduledTransaction,
     Transaction,
+    VehicleProfile,
+    VehicleValuationSettings,
 )
 from igab.domain.payee_names import STARTING_BALANCE_PAYEE
 
@@ -298,6 +300,34 @@ class TestStructureOnly:
         )
         assert bought == date(2019, 5, 3)
         assert await _count(db_session, PropertyValuationSettings, copy_id) == 0
+
+    async def test_a_tracked_car_arrives_untracked_and_without_the_key(
+        self, db_session, api_client
+    ):
+        """As a house: a copy reading the same car would spend the same
+        CarAPI credits twice for one figure."""
+        budget, *_ = await _source(db_session, api_client)
+        asset = Asset(budget_id=budget.id, name="Cedar Wagon", asset_type="vehicle")
+        db_session.add(asset)
+        await db_session.flush()
+        db_session.add(
+            VehicleProfile(asset_id=asset.id, make="Toyota", model="Camry", year=2019, enabled=True)
+        )
+        db_session.add(
+            VehicleValuationSettings(budget_id=budget.id, api_key_encrypted="x", cadence="weekly")
+        )
+        await db_session.commit()
+
+        copy_id = (await _clone(api_client, budget, structure_only=True))["budget_id"]
+        copied = (
+            await db_session.execute(
+                select(VehicleProfile.model, VehicleProfile.enabled)
+                .join(Asset, VehicleProfile.asset_id == Asset.id)
+                .where(Asset.budget_id == copy_id)
+            )
+        ).all()
+        assert copied == [("Camry", False)]
+        assert await _count(db_session, VehicleValuationSettings, copy_id) == 0
 
 
 class TestAccess:

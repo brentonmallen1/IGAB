@@ -330,11 +330,32 @@ def weekday_counts(start: date, end: date) -> list[int]:
 
 
 #: How often something read from another site is checked again: a wish's
-#: price page (`guide/wishlist.py`), a house's estimated value
-#: (`services/property_valuations.py`). One spelling for both, so "weekly"
-#: means the same seven days wherever it is chosen.
+#: price page (`guide/wishlist.py`), a house's or a car's estimated value
+#: (`services/property_valuations.py`, `services/vehicle_valuations.py`).
+#: One spelling for all, so "weekly" means the same seven days wherever it
+#: is chosen.
 CheckCadence = Literal["off", "daily", "weekly", "monthly"]
 CHECK_CADENCES: tuple[CheckCadence, ...] = get_args(CheckCadence)
+
+#: Checks a month at each cadence, for what a paid check costs a month.
+CHECKS_PER_MONTH: dict[CheckCadence, float] = {
+    "off": 0.0,
+    "daily": 365 / 12,
+    "weekly": 52 / 12,
+    "monthly": 1.0,
+}
+
+
+def check_cadence(stored: str | None) -> CheckCadence:
+    """A stored cadence read as one of `CHECK_CADENCES` — "off" for anything
+    else, so a bad value stops checks rather than spending."""
+    return next((c for c in CHECK_CADENCES if c == stored), "off")
+
+
+def monthly_spend(per_check: int, cadence: str, items: int) -> int:
+    """Credits a month `items` checks at `cadence` spend, rounded up."""
+    per = per_check * CHECKS_PER_MONTH[check_cadence(cadence)] * items
+    return int(-(-per // 1))
 
 
 def next_check_on(cadence: str, checked_on: date) -> date | None:

@@ -53,6 +53,10 @@ class Settings(BaseSettings):
     # budget that has not stored its own (`services/property_valuations.py`).
     REALTY_API_KEY: str = ""
 
+    # CarAPI (car values). The installation's key, used by any budget that
+    # has not stored its own (`services/vehicle_valuations.py`).
+    CAR_API_KEY: str = ""
+
     # Attachments storage
     ATTACHMENTS_DIR: str = "/data/attachments"
 

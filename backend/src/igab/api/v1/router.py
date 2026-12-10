@@ -39,6 +39,7 @@ from igab.api.v1 import (
     tags,
     transactions,
     users,
+    vehicle_valuations,
     wishlist,
 )
 
@@ -51,6 +52,7 @@ api_router.include_router(budgets.router, tags=["budgets"])
 api_router.include_router(accounts.router, tags=["accounts"])
 api_router.include_router(assets.router, tags=["assets"])
 api_router.include_router(property_valuations.router, tags=["property-valuations"])
+api_router.include_router(vehicle_valuations.router, tags=["vehicle-valuations"])
 api_router.include_router(account_types.router, tags=["account-types"])
 api_router.include_router(categories.router, tags=["categories"])
 api_router.include_router(category_plans.router, tags=["category-plans"])
