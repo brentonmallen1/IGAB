@@ -24,6 +24,7 @@ from igab.integrations.realtyapi.parsers import (
     PropertyFacts,
     TaxYear,
     estimator_key,
+    event_kind,
     merge_details,
     parse_realtor,
     parse_redfin_avm,
@@ -35,7 +36,6 @@ from igab.integrations.realtyapi.providers import (
     PROVIDER_KEYS,
     PROVIDERS,
     check_cost,
-    link_cost,
     monthly_cost,
 )
 
@@ -302,11 +302,6 @@ class TestCosts:
         assert check_cost([]) == 0
         assert check_cost(["homes"]) == 0  # not a site this reads
 
-    def test_the_first_check_pays_for_lookups_and_history(self):
-        # Redfin's id lookup, Zillow's value and rent histories.
-        assert link_cost(PROVIDER_KEYS) == 3
-        assert link_cost(["realtor"]) == 0
-
     @pytest.mark.parametrize(
         ("cadence", "houses", "credits"),
         [
@@ -328,3 +323,39 @@ class TestCosts:
             "cotality",
             "collateral",
         }
+
+
+class TestEventKind:
+    """The spellings the three sites were seen to use. The client marks the
+    chart from the served kind, so this is the only reading of them."""
+
+    @pytest.mark.parametrize(
+        ("event", "kind"),
+        [
+            ("Listed for sale", "listed"),
+            ("Listed For Sale", "listed"),
+            ("For Sale", "listed"),
+            ("Listed", "listed"),
+            ("Relisted", "listed"),
+            ("Pending sale", "pending"),
+            ("Pending", "pending"),
+            ("Contingent", "pending"),
+            ("Sold", "sold"),
+            ("Listing removed", "removed"),
+            ("ListingRemoved", "removed"),
+            ("Off Market", "removed"),
+        ],
+    )
+    def test_a_sale_event(self, event, kind):
+        assert event_kind(event) == kind
+
+    @pytest.mark.parametrize(
+        "event", ["Price change", "PriceChange", "Price Changed", "Listed For Rent", "Event"]
+    )
+    def test_history_that_is_not_a_marker(self, event):
+        assert event_kind(event) is None
+
+    def test_the_kind_is_served_and_survives_a_stored_row_without_it(self):
+        stored = {"date": "2026-03-01", "event": "Listed for sale", "price": "520000"}
+        event = PriceEvent.model_validate(stored)
+        assert event.model_dump(mode="json")["kind"] == "listed"

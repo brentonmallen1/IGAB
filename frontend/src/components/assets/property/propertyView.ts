@@ -9,6 +9,7 @@
 import type {
   BlendMethod,
   EstimatorSeries,
+  EventKind,
   PriceEvent,
   PropertyReadings,
   ValuePoint,
@@ -25,8 +26,6 @@ export const CHART_RANGES: { value: ChartRange; label: string; years: number }[]
 /** The chart's data keys for the lines that are not an estimator. */
 export const BLEND_KEY: Record<BlendMethod, string> = { median: 'blend:median', mean: 'blend:mean' }
 export const RECORDED_KEY = 'recorded'
-
-export const BLEND_LABEL: Record<BlendMethod, string> = { median: 'Median', mean: 'Mean' }
 
 /** Midnight UTC of an ISO day: the chart's x. UTC both ways, so a day never
  *  slides across a timezone boundary on its way to a tick. */
@@ -51,13 +50,9 @@ export function rangeStart(today: string, range: ChartRange): string {
 /** The value series (not rent), in the served estimator order so each keeps
  *  its colour whichever others are present. Unknown estimators go last. */
 export function valueSeries(readings: PropertyReadings, order: string[]): EstimatorSeries[] {
-  const rank = (e: string) => {
-    const i = order.indexOf(e)
-    return i < 0 ? order.length : i
-  }
   return readings.series
     .filter((s) => s.kind === 'value' && s.points.length > 0)
-    .sort((a, b) => rank(a.estimator) - rank(b.estimator))
+    .sort((a, b) => estimatorSlot(a.estimator, order) - estimatorSlot(b.estimator, order))
 }
 
 export function rentSeries(readings: PropertyReadings): EstimatorSeries[] {
@@ -129,39 +124,17 @@ export function rangeTicks(from: string, today: string, range: ChartRange): numb
   return ticks
 }
 
-/** The sale events the chart marks. A price change or a rental listing is
- *  history, kept in the Sale history tab, but not a marker. */
-export type MarkerKind = 'listed' | 'pending' | 'sold' | 'removed'
-
-export const MARKER_LABEL: Record<MarkerKind, string> = {
+export const MARKER_LABEL: Record<EventKind, string> = {
   listed: 'Listed',
   pending: 'Pending',
   sold: 'Sold',
   removed: 'Removed',
 }
 
-/**
- * Which marker a site's event name is, or null. The sites spell one event
- * several ways — "Listed for sale", "Listed For Sale", "For Sale", "Listed";
- * "Listing removed", "ListingRemoved", "Off Market" — so the name is read
- * with its case and spacing taken out.
- */
-export function markerKind(event: string): MarkerKind | null {
-  const e = event.toLowerCase().replace(/[^a-z]/g, '')
-  if (e === 'sold') return 'sold'
-  if (e.startsWith('pending') || e === 'contingent') return 'pending'
-  if (e === 'listingremoved' || e === 'offmarket' || e === 'removed') return 'removed'
-  if (e.includes('rent')) return null
-  if (e === 'listed' || e === 'relisted' || e === 'forsale' || e === 'listedforsale') {
-    return 'listed'
-  }
-  return null
-}
-
 export interface EventMarker {
   t: number
   date: string
-  kind: MarkerKind
+  kind: EventKind
   price: number | null
 }
 
@@ -171,7 +144,7 @@ export function eventMarkers(history: PriceEvent[], from: string): EventMarker[]
   const seen = new Set<string>()
   const out: EventMarker[] = []
   for (const e of history) {
-    const kind = markerKind(e.event)
+    const kind = e.kind
     if (kind === null || e.date < from) continue
     const key = `${e.date}:${kind}`
     if (seen.has(key)) continue

@@ -66,12 +66,9 @@ export function AssetSettingsModal({ budgetId, asset, onClose, onDeleted }: Prop
       return
     }
     const isProperty = assetType === 'property'
+    // No address is fine: the house is simply not read. Whether one is whole
+    // is the server's to say (`ADDRESS_TOO_SHORT`).
     const where = address.trim()
-    // No address is fine: the house is simply not read. A fragment is not.
-    if (isProperty && where.length > 0 && where.length < 5) {
-      setError('Give the whole address: street, city, state and ZIP')
-      return
-    }
     setError(null)
     let saved: Asset
     try {

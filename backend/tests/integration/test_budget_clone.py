@@ -15,6 +15,7 @@ from sqlalchemy import func, select
 from igab.db.models import (
     Account,
     Asset,
+    AssetValuation,
     AssetValueSnapshot,
     BudgetAssignment,
     Category,
@@ -219,6 +220,46 @@ class TestStructureOnly:
             .all()
         )
         assert [(k.date, k.value) for k in kept] == [(date(2026, 8, 1), Decimal("425000.0000"))]
+
+    async def test_a_house_keeps_each_estimators_newest_reading(self, db_session, api_client):
+        """Online estimates are position history too: each estimator (and
+        each kind) keeps only its newest reading in a structure-only copy."""
+        budget, *_ = await _source(db_session, api_client)
+        asset = Asset(budget_id=budget.id, name="House", asset_type="property")
+        db_session.add(asset)
+        await db_session.flush()
+        for kind, estimator, when, value in (
+            ("value", "zillow", date(2026, 6, 1), "400000"),
+            ("value", "zillow", date(2026, 8, 1), "410000"),
+            ("value", "redfin", date(2026, 7, 1), "405000"),
+            ("rent", "zillow", date(2026, 5, 1), "2400"),
+            ("rent", "zillow", date(2026, 8, 1), "2500"),
+        ):
+            db_session.add(
+                AssetValuation(
+                    asset_id=asset.id,
+                    kind=kind,
+                    estimator=estimator,
+                    date=when,
+                    value=Decimal(value),
+                )
+            )
+        await db_session.commit()
+
+        copy_id = (await _clone(api_client, budget, structure_only=True))["budget_id"]
+        kept = (
+            await db_session.execute(
+                select(AssetValuation.kind, AssetValuation.estimator, AssetValuation.date)
+                .join(Asset, AssetValuation.asset_id == Asset.id)
+                .where(Asset.budget_id == copy_id)
+                .order_by(AssetValuation.kind, AssetValuation.estimator)
+            )
+        ).all()
+        assert [tuple(k) for k in kept] == [
+            ("rent", "zillow", date(2026, 8, 1)),
+            ("value", "redfin", date(2026, 7, 1)),
+            ("value", "zillow", date(2026, 8, 1)),
+        ]
 
     async def test_a_tracked_house_arrives_untracked_and_without_the_key(
         self, db_session, api_client

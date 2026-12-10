@@ -30,6 +30,7 @@ from sqlalchemy.orm import aliased
 from igab.db.budget_scope import budget_predicate, delete_order
 from igab.db.models import (
     Account,
+    AssetValuation,
     AssetValueSnapshot,
     Base,
     LiabilityBalanceSnapshot,
@@ -221,3 +222,25 @@ async def _trim_position_history(session: AsyncSession, budget_id: UUID, as_of: 
             .exists()
         )
         await session.execute(delete(model).where(owner_column.in_(mine), has_newer))
+
+    # A tracked house's online estimates are history of the same kind: each
+    # estimator keeps its newest reading, so the copy's chart and blend start
+    # from where the source stands rather than ten years back.
+    assets = select(Base.metadata.tables["assets"].c.id).where(
+        Base.metadata.tables["assets"].c.budget_id == budget_id
+    )
+    newer_reading = aliased(AssetValuation)
+    await session.execute(
+        delete(AssetValuation).where(
+            AssetValuation.asset_id.in_(assets),
+            select(newer_reading.id)
+            .where(
+                newer_reading.asset_id == AssetValuation.asset_id,
+                newer_reading.kind == AssetValuation.kind,
+                newer_reading.estimator == AssetValuation.estimator,
+                tuple_(newer_reading.date, newer_reading.id)
+                > tuple_(AssetValuation.date, AssetValuation.id),
+            )
+            .exists(),
+        )
+    )

@@ -2,12 +2,12 @@ import { useState } from 'react'
 import toast from 'react-hot-toast'
 import { apiErrorMessage } from '../../../api/client'
 import {
+  BLEND_LABEL,
   BLEND_METHODS,
   usePropertySettings,
   useSetPropertyKey,
   useUpdatePropertySettings,
   type BlendMethod,
-  type CheckCadence,
   type PropertyValuationSettings,
   type ProviderKey,
 } from '../../../api/propertyValues'
@@ -22,24 +22,12 @@ import {
   Meter,
   SegmentedControl,
 } from '../../ui'
+import { CHECK_CADENCE_OPTIONS } from '../../../utils/checkCadence'
 import { monthsOfCredits } from './propertySettingsView'
 
-const CADENCES: { value: CheckCadence; label: string }[] = [
-  { value: 'off', label: 'Off' },
-  { value: 'daily', label: 'Daily' },
-  { value: 'weekly', label: 'Weekly' },
-  { value: 'monthly', label: 'Monthly' },
-]
-
-const BLEND_COPY: Record<BlendMethod, { label: string; hint: string }> = {
-  median: {
-    label: 'Median',
-    hint: 'The middle estimate. One site far off the others does not move it.',
-  },
-  mean: {
-    label: 'Mean',
-    hint: 'The average of every estimate. Each site pulls on it equally.',
-  },
+const BLEND_HINT: Record<BlendMethod, string> = {
+  median: 'The middle estimate. One site far off the others does not move it.',
+  mean: 'The average of every estimate. Each site pulls on it equally.',
 }
 
 const KEY_STATE: Record<PropertyValuationSettings['key_source'], { shown: string; hint: string }> =
@@ -160,7 +148,7 @@ export function PropertyValuesPanel({ budgetId }: { budgetId: string }) {
           label="How often houses are read"
           value={settings.cadence}
           onValueChange={(cadence) => save({ cadence })}
-          options={CADENCES}
+          options={CHECK_CADENCE_OPTIONS}
         />
       </Field>
 
@@ -169,13 +157,13 @@ export function PropertyValuesPanel({ budgetId }: { budgetId: string }) {
         group
         className="settings-field"
         label="Recorded value"
-        hint={`${BLEND_COPY[settings.blend].hint} Both lines are drawn on the house's chart; this one goes into its value register and net worth.`}
+        hint={`${BLEND_HINT[settings.blend]} Both lines are drawn on the house's chart; this one goes into its value register and net worth.`}
       >
         <SegmentedControl
           label="How the estimates become one value"
           value={settings.blend}
           onValueChange={(blend) => save({ blend })}
-          options={BLEND_METHODS.map((m) => ({ value: m, label: BLEND_COPY[m].label }))}
+          options={BLEND_METHODS.map((m) => ({ value: m, label: BLEND_LABEL[m] }))}
         />
       </Field>
 

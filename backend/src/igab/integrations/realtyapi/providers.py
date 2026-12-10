@@ -67,11 +67,6 @@ def check_cost(providers: Iterable[str]) -> int:
     return sum(PROVIDERS[p].per_check for p in providers if p in PROVIDERS)
 
 
-def link_cost(providers: Iterable[str]) -> int:
-    """Credits the first check of a house spends on top of `check_cost`."""
-    return sum(PROVIDERS[p].once for p in providers if p in PROVIDERS)
-
-
 def monthly_cost(providers: Iterable[str], cadence: str, houses: int) -> int:
     """Credits a month the cadence spends across `houses`, rounded up."""
     per = check_cost(providers) * CHECKS_PER_MONTH.get(cadence, 0.0) * houses

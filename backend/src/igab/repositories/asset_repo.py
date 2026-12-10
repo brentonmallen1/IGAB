@@ -71,11 +71,14 @@ class AssetRepository(BaseRepository[Asset]):
         self, asset: Asset, snapshot_id: uuid.UUID, value: Decimal
     ) -> AssetValueSnapshot | None:
         """Correct one point's figure. The date is identity here (one point
-        per day); moving a point is a delete plus a new entry."""
+        per day); moving a point is a delete plus a new entry. A corrected
+        point is typed, whatever wrote it first: a fixed online estimate
+        left as "estimate" was overwritten by the next check that day."""
         snapshot = await self.session.get(AssetValueSnapshot, snapshot_id)
         if snapshot is None or snapshot.asset_id != asset.id:
             return None
         snapshot.value = value
+        snapshot.source = "manual"
         await self.session.flush()
         await self._rederive(asset)
         return snapshot

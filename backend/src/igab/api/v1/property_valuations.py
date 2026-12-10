@@ -50,7 +50,7 @@ from igab.services import property_valuations as pv
 from igab.services import secrets
 from igab.services.asset_values import record_value_point
 from igab.services.change_log import ChangeRecorder, snapshot, snapshots_match
-from igab.utils.clock import recorded_on
+from igab.utils.clock import recorded_on, today_server_local
 
 router = APIRouter(route_class=CommitRoute)
 SERIES_KINDS: tuple[Literal["value", "rent"], ...] = ("value", "rent")
@@ -108,6 +108,8 @@ async def update_property_settings(
         row.providers = sorted(set(body.providers))
     if body.blend is not None:
         row.blend = body.blend
+    if row.cadence != before["cadence"]:
+        await pv.bring_checks_forward(session, budget_id, today_server_local())
     after = snapshot("property_settings", row)
     if snapshots_match(after, before):
         await recorder.record(
@@ -158,6 +160,11 @@ async def clear_property_key(
 
 
 # ── a house ──────────────────────────────────────────────────────────────────
+
+#: The one check on an address. The asset dialog shows this text, rather than
+#: repeating the rule: it used to test the length itself as well.
+MIN_ADDRESS = 5
+ADDRESS_TOO_SHORT = "Give the whole address: street, city, state and ZIP."
 
 
 async def _house(session, budget_id: uuid.UUID, asset_id: uuid.UUID) -> Asset:
@@ -237,6 +244,10 @@ async def set_property(
     # house tracked under the defaults is not invisible to the job.
     await pv.ensure_settings(session, budget_id)
     address = " ".join(body.address.split())
+    if len(address) < MIN_ADDRESS:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=ADDRESS_TOO_SHORT
+        )
     profile = await session.scalar(
         select(PropertyProfile).where(PropertyProfile.asset_id == asset.id)
     )
@@ -303,7 +314,7 @@ async def check_property_now(
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     except secrets.SimpleFINKeyMismatch as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
-    estimate, note = await pv.estimate_to_record(session, asset, today)
+    estimate, note = await pv.estimate_to_record(session, asset, today, result)
     if estimate is not None:
         await record_value_point(
             AssetRepository(session),

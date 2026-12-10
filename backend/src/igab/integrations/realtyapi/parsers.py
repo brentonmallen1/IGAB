@@ -15,11 +15,13 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from decimal import Decimal, InvalidOperation
 from operator import attrgetter
-from typing import Any
+from typing import Any, Literal
 
 # The wire base, not plain BaseModel: these shapes are served as they are
 # (`api/v1/schemas/property_valuation.py`), and ApiModel is what sends money
 # as a JSON number — one definition of each shape, not a served mirror.
+from pydantic import computed_field
+
 from igab.api.v1.schemas.base import ApiModel as BaseModel
 from igab.domain.valuations import ValuePoint
 from igab.integrations.realtyapi.client import RealtyAPIError
@@ -46,12 +48,44 @@ class PropertyFacts(BaseModel):
     hoa_monthly: Decimal | None = None
 
 
+#: The sale events the chart marks. A price change or a rental listing is
+#: history, kept in the Sale history tab, but not one of these.
+EventKind = Literal["listed", "pending", "sold", "removed"]
+
+
+def event_kind(event: str) -> EventKind | None:
+    """Which kind of sale event a site's event name is, or None. The sites
+    spell one event several ways — "Listed for sale", "Listed For Sale",
+    "For Sale", "Listed"; "Listing removed", "ListingRemoved", "Off Market" —
+    so the name is read with its case and spacing taken out. The last-sold
+    fact and the chart's markers both read this."""
+    e = re.sub(r"[^a-z]", "", event.lower())
+    if e == "sold":
+        return "sold"
+    if e.startswith("pending") or e == "contingent":
+        return "pending"
+    if e in ("listingremoved", "offmarket", "removed"):
+        return "removed"
+    if "rent" in e:
+        return None
+    if e in ("listed", "relisted", "forsale", "listedforsale"):
+        return "listed"
+    return None
+
+
 class PriceEvent(BaseModel):
     date: date
     event: str
     price: Decimal | None = None
     #: Where the site says the event came from (an MLS, "Public Record").
     source: str | None = None
+
+    @computed_field
+    @property
+    def kind(self) -> EventKind | None:
+        """Served, so the client marks what the server already decided;
+        computed, so details stored before it existed carry it too."""
+        return event_kind(self.event)
 
 
 class TaxYear(BaseModel):
@@ -224,7 +258,7 @@ def parse_zillow_property(payload: dict[str, Any]) -> ProviderReading:
         for e in home.get("priceHistory") or []
         if isinstance(e, dict) and (day := _day(e.get("date"))) is not None
     ]
-    sold = next((e for e in events if e.event.lower() == "sold"), None)
+    sold = next((e for e in events if e.kind == "sold"), None)
     if sold is not None:
         facts.last_sold_on = sold.date
     taxes = [

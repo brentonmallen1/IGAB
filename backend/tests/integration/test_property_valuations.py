@@ -38,6 +38,7 @@ from igab.integrations.realtyapi.client import RealtyAPIClient
 from igab.repositories.asset_repo import AssetRepository
 from igab.services import property_valuations as pv
 from igab.tasks.property_valuations import run_property_valuations
+from igab.utils.clock import today_server_local
 
 from .factories import create_budget, create_user
 from .test_price_watch import _factory
@@ -239,6 +240,31 @@ class TestSettings:
         body = (await api_client.get(url)).json()
         assert (body["houses"], body["monthly_cost"]) == (1, 13)
 
+    async def test_a_profile_on_an_asset_that_is_no_longer_a_property_is_not_counted(
+        self, api_client, db_session, sites
+    ):
+        """The cost estimate and the scheduled run share one predicate; the
+        estimate used to count a house the run would never read."""
+        budget, asset = await _setup(api_client, db_session)
+        asset.asset_type = "vehicle"
+        await db_session.flush()
+        url = f"/api/v1/{budget.id}/property-valuations/settings"
+        await api_client.put(url, json={"cadence": "weekly"})
+        assert (await api_client.get(url)).json()["houses"] == 0
+
+    async def test_a_new_cadence_starts_again_from_tomorrow(self, api_client, db_session, sites):
+        """Monthly to daily must not wait out the month already scheduled."""
+        budget, asset = await _setup(api_client, db_session)
+        await _check(api_client, budget, asset, today=today_server_local())
+        profile = await db_session.scalar(
+            select(PropertyProfile).where(PropertyProfile.asset_id == asset.id)
+        )
+        assert profile.next_check_on > today_server_local() + timedelta(days=20)
+        url = f"/api/v1/{budget.id}/property-valuations/settings"
+        await api_client.put(url, json={"cadence": "daily"})
+        await db_session.refresh(profile)
+        assert profile.next_check_on == today_server_local() + timedelta(days=1)
+
 
 # ── a house ──────────────────────────────────────────────────────────────────
 
@@ -292,6 +318,42 @@ class TestAddress:
             .select_from(AssetValuation)
             .where(AssetValuation.asset_id == asset.id)
         )
+
+    async def test_undoing_a_new_address_puts_back_the_old_houses_ids(
+        self, api_client, db_session, sites
+    ):
+        """Otherwise the old house came back with no Details tab and paid its
+        one-time lookups again."""
+        budget, asset = await _setup(api_client, db_session)
+        await _check(api_client, budget, asset)
+        await _undo(api_client, budget)  # the register point Check now wrote
+        await api_client.put(
+            f"/api/v1/{budget.id}/assets/{asset.id}/property",
+            json={"address": "7 Cascade Point Road, Springfield"},
+        )
+        undone = await _undo(api_client, budget)
+        assert (undone["entity_type"], undone["action"]) == ("property_profile", "update")
+        profile = await db_session.scalar(
+            select(PropertyProfile).where(PropertyProfile.asset_id == asset.id)
+        )
+        await db_session.refresh(profile)
+        assert profile.address == ADDRESS
+        assert (profile.zpid, profile.redfin_listing_id) == ("1000001", "2000002")
+        assert profile.backfilled_at is not None and profile.details
+        sites.calls.clear()
+        await _check(api_client, budget, asset, today=TODAY + timedelta(days=7))
+        assert sites.total == 3
+
+    @pytest.mark.parametrize("address", ["12 B", "1   2     ", "    "])
+    async def test_a_fragment_is_not_an_address(self, api_client, db_session, sites, address):
+        """Counted after the spacing is tidied, so padding cannot pass it."""
+        budget = await create_budget(db_session, api_client.test_user)
+        asset = await _house(db_session, budget)
+        r = await api_client.put(
+            f"/api/v1/{budget.id}/assets/{asset.id}/property", json={"address": address}
+        )
+        assert r.status_code == 422
+        assert r.json()["detail"].startswith("Give the whole address")
 
     async def test_whitespace_in_the_address_is_tidied(self, api_client, db_session, sites):
         budget = await create_budget(db_session, api_client.test_user)
@@ -411,6 +473,36 @@ class TestCheckNow:
         assert "by hand" in body["register_note"]
         assert await _register(db_session, asset) == [(TODAY, Decimal("530000.0000"), "manual")]
 
+    async def test_a_corrected_estimate_is_typed_and_kept(self, api_client, db_session, sites):
+        """Fixing today's estimate with the register's pencil makes it a
+        typed value, so a second check that day does not write over it."""
+        budget, asset = await _setup(api_client, db_session)
+        await _check(api_client, budget, asset)
+        point = await db_session.scalar(
+            select(AssetValueSnapshot.id).where(AssetValueSnapshot.asset_id == asset.id)
+        )
+        r = await api_client.patch(
+            f"/api/v1/{budget.id}/assets/{asset.id}/values/{point}", json={"value": 520000}
+        )
+        assert r.status_code == 200, r.text
+        body = (await _check(api_client, budget, asset)).json()
+        assert body["recorded_value"] is None and "by hand" in body["register_note"]
+        assert await _register(db_session, asset) == [(TODAY, Decimal("520000.0000"), "manual")]
+
+    async def test_undoing_a_correction_makes_it_an_estimate_again(
+        self, api_client, db_session, sites
+    ):
+        budget, asset = await _setup(api_client, db_session)
+        await _check(api_client, budget, asset)
+        point = await db_session.scalar(
+            select(AssetValueSnapshot.id).where(AssetValueSnapshot.asset_id == asset.id)
+        )
+        await api_client.patch(
+            f"/api/v1/{budget.id}/assets/{asset.id}/values/{point}", json={"value": 520000}
+        )
+        await _undo(api_client, budget)
+        assert await _register(db_session, asset) == [(TODAY, MEDIAN, "estimate")]
+
     async def test_an_estimate_from_yesterday_is_replaced_by_todays(
         self, api_client, db_session, sites
     ):
@@ -452,6 +544,36 @@ class TestCheckNow:
         assert "did not answer" in body["profile"]["last_error"]
         assert body["recorded_value"] is None
         assert await _register(db_session, asset) == []
+
+    async def test_a_check_where_nothing_landed_records_no_older_reading(
+        self, api_client, db_session, sites
+    ):
+        """Yesterday's readings are still inside the blend's window, but a
+        check that read nothing must not record them as today's value."""
+        budget, asset = await _setup(api_client, db_session)
+        await _check(api_client, budget, asset, today=TODAY - timedelta(days=1))
+        sites.fail.update({"zillow": 503, "redfin": 503, "realtor": 503})
+        body = (await _check(api_client, budget, asset)).json()
+        assert body["recorded_value"] is None
+        assert [row[0] for row in await _register(db_session, asset)] == [TODAY - timedelta(days=1)]
+
+    async def test_zillows_history_waits_for_zillow_to_be_chosen(
+        self, api_client, db_session, sites
+    ):
+        """A house first checked without Zillow is still owed its ten years
+        once Zillow is chosen."""
+        budget, asset = await _setup(api_client, db_session)
+        url = f"/api/v1/{budget.id}/property-valuations/settings"
+        await api_client.put(url, json={"providers": ["redfin", "realtor"]})
+        body = (await _check(api_client, budget, asset)).json()
+        assert body["profile"]["backfilled_at"] is None
+        assert sites.calls[("zillow", "/graph_charts")] == 0
+        await api_client.put(url, json={"providers": ["zillow", "redfin", "realtor"]})
+        body = (await _check(api_client, budget, asset, today=TODAY + timedelta(days=7))).json()
+        assert sites.calls[("zillow", "/graph_charts")] == 2
+        assert body["profile"]["backfilled_at"] is not None
+        # Redfin's ids were found the first time and not looked up again.
+        assert sites.calls[("redfin", "/detailsbyaddress")] == 1
 
     async def test_no_key_is_refused_before_any_request(
         self, api_client, db_session, sites, monkeypatch
@@ -552,6 +674,13 @@ class TestScheduledRun:
     async def test_a_retired_house_is_not_read(self, db_session, sites):
         _, asset, _ = await _tracked(db_session)
         asset.is_deleted = True
+        await db_session.flush()
+        assert (await _run(db_session)).checked == []
+        assert sites.total == 0
+
+    async def test_an_asset_that_is_no_longer_a_property_is_not_read(self, db_session, sites):
+        _, asset, _ = await _tracked(db_session)
+        asset.asset_type = "vehicle"
         await db_session.flush()
         assert (await _run(db_session)).checked == []
         assert sites.total == 0

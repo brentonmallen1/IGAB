@@ -3,10 +3,10 @@ import { useState, type ReactNode } from 'react'
 import toast from 'react-hot-toast'
 import { apiErrorMessage } from '../../../api/client'
 import {
+  BLEND_LABEL,
   useCheckProperty,
   type PropertyReadings,
   type PropertyValuationSettings,
-  type ProviderKey,
   type ValuePoint,
 } from '../../../api/propertyValues'
 import { useFormatters } from '../../../hooks/useFormatters'
@@ -27,15 +27,9 @@ import {
   type Fact,
 } from '../../ui'
 import { PropertyValueChart } from './PropertyValueChart'
-import { BLEND_LABEL, homeType, rentSeries, sourceRows, valueSeries } from './propertyView'
+import { homeType, rentSeries, sourceRows, valueSeries } from './propertyView'
 
 type Tab = 'register' | 'sources' | 'details' | 'sales' | 'tax' | 'rent'
-
-const SITE_LABEL: Record<ProviderKey, string> = {
-  zillow: 'Zillow',
-  redfin: 'Redfin',
-  realtor: 'Realtor.com',
-}
 
 interface Props {
   budgetId: string
@@ -75,6 +69,8 @@ export function PropertySection({
   const rents = rentSeries(readings)
   const details = readings.details
   const chosenBlend = readings.blends[readings.blend]
+  // The site's name as the settings' catalog serves it.
+  const siteLabel = (site: string) => settings.catalog.find((p) => p.key === site)?.label ?? site
   const facts = details ? houseFacts(details.facts, formatMoney, formatDate) : []
 
   async function handleCheck() {
@@ -155,7 +151,7 @@ export function PropertySection({
                       key={site}
                       tone={!status ? 'neutral' : status.ok ? 'positive' : 'negative'}
                     >
-                      {SITE_LABEL[site]}
+                      {siteLabel(site)}
                       {status && !status.ok ? ' — failed' : ''}
                     </Badge>
                   )
@@ -210,7 +206,7 @@ export function PropertySection({
             .filter((site) => profile.provider_status[site]?.ok === false)
             .map((site) => (
               <TableRow key={`failed-${site}`}>
-                <TableCell>{SITE_LABEL[site]}</TableCell>
+                <TableCell>{siteLabel(site)}</TableCell>
                 <TableCell colSpan={3} quiet>
                   {profile.provider_status[site]?.error}
                 </TableCell>
@@ -334,6 +330,8 @@ function houseFacts(
   }
   if (f.year_built !== null) out.push({ label: 'Built', value: String(f.year_built) })
   if (f.home_type) out.push({ label: 'Type', value: homeType(f.home_type) })
+  // Served only while the house is on the market.
+  if (f.list_price !== null) out.push({ label: 'Asking', value: money(f.list_price) })
   if (f.last_sold_price !== null) {
     out.push({
       label: 'Last sold',

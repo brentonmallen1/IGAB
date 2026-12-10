@@ -30,6 +30,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from igab.db.models import Asset, PropertyProfile, PropertyValuationSettings
 from igab.domain.dates import next_check_on
 from igab.repositories.asset_repo import AssetRepository
+from igab.repositories.property_filters import IS_TRACKED_HOUSE
 from igab.services import property_valuations as pv
 
 logger = logging.getLogger(__name__)
@@ -53,9 +54,7 @@ def _due(today: date):
         .join(Asset, Asset.id == PropertyProfile.asset_id)
         .join(PropertyValuationSettings, PropertyValuationSettings.budget_id == Asset.budget_id)
         .where(
-            Asset.is_deleted == False,  # noqa: E712
-            Asset.asset_type == "property",
-            PropertyProfile.enabled == True,  # noqa: E712
+            IS_TRACKED_HOUSE,
             PropertyValuationSettings.cadence != "off",
             or_(PropertyProfile.next_check_on.is_(None), PropertyProfile.next_check_on <= today),
         )
@@ -89,7 +88,7 @@ async def run_property_valuations(
                     continue
                 row = await pv.get_settings(session, asset.budget_id)
                 try:
-                    await pv.check_property(
+                    result = await pv.check_property(
                         session,
                         asset,
                         profile,
@@ -107,7 +106,7 @@ async def run_property_valuations(
                     await session.commit()
                     run.refused.append(profile_id)
                     continue
-                estimate, _ = await pv.estimate_to_record(session, asset, today)
+                estimate, _ = await pv.estimate_to_record(session, asset, today, result)
                 if estimate is not None:
                     await AssetRepository(session).upsert_value(
                         asset, today, estimate, source=pv.ESTIMATE_SOURCE

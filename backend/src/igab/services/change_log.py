@@ -272,7 +272,21 @@ SNAPSHOT_FIELDS: dict[str, tuple[str, ...]] = {
     "asset_value": ("asset_id", "date", "value", "source"),
     # The person's fields only: the cached site ids, the next check and the
     # last reading are the check's bookkeeping, not something undo restores.
-    "property_profile": ("asset_id", "address", "enabled"),
+    # The site ids, the one-time history flag and the details belong to the
+    # address: a new address clears them (`forget_site_ids`), so undoing it
+    # must put them back, or the old house comes back with no Details tab
+    # and pays its one-time credits again.
+    "property_profile": (
+        "asset_id",
+        "address",
+        "enabled",
+        "zpid",
+        "redfin_property_id",
+        "redfin_listing_id",
+        "backfilled_at",
+        "details",
+        "provider_status",
+    ),
     # Never `api_key_encrypted` — a credential has no place in the log.
     "property_settings": ("cadence", "providers", "blend"),
     "wish_price": (

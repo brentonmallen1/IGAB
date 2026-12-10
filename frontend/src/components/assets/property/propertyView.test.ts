@@ -8,7 +8,6 @@ import {
   estimatorSlot,
   eventMarkers,
   homeType,
-  markerKind,
   markerRows,
   rangeStart,
   rangeTicks,
@@ -118,42 +117,21 @@ describe('chartRows', () => {
   })
 })
 
-describe('markerKind', () => {
-  // The spellings the three sites were seen to use.
-  it.each([
-    ['Listed for sale', 'listed'],
-    ['Listed For Sale', 'listed'],
-    ['For Sale', 'listed'],
-    ['Listed', 'listed'],
-    ['Relisted', 'listed'],
-    ['Pending sale', 'pending'],
-    ['Pending', 'pending'],
-    ['Contingent', 'pending'],
-    ['Sold', 'sold'],
-    ['Listing removed', 'removed'],
-    ['ListingRemoved', 'removed'],
-    ['Off Market', 'removed'],
-  ])('%s is a %s marker', (event, kind) => {
-    expect(markerKind(event)).toBe(kind)
-  })
-
-  it.each(['Price change', 'PriceChange', 'Price Changed', 'Listed For Rent', 'Event'])(
-    '%s is history, not a marker',
-    (event) => {
-      expect(markerKind(event)).toBeNull()
-    }
-  )
-})
-
 describe('eventMarkers', () => {
   it('marks the window only, oldest first, one per kind a day', () => {
     const markers = eventMarkers(
       [
-        { date: '2026-06-01', event: 'Sold', price: 500000, source: null },
-        { date: '2026-03-01', event: 'Listed for sale', price: 520000, source: null },
-        { date: '2026-03-01', event: 'Listed', price: 520000, source: null },
-        { date: '2026-04-01', event: 'Price change', price: 510000, source: null },
-        { date: '2019-01-01', event: 'Sold', price: 300000, source: null },
+        { date: '2026-06-01', event: 'Sold', price: 500000, source: null, kind: 'sold' },
+        {
+          date: '2026-03-01',
+          event: 'Listed for sale',
+          price: 520000,
+          source: null,
+          kind: 'listed',
+        },
+        { date: '2026-03-01', event: 'Listed', price: 520000, source: null, kind: 'listed' },
+        { date: '2026-04-01', event: 'Price change', price: 510000, source: null, kind: null },
+        { date: '2019-01-01', event: 'Sold', price: 300000, source: null, kind: 'sold' },
       ],
       '2021-12-09'
     )

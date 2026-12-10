@@ -10,7 +10,7 @@ import {
   YAxis,
 } from 'recharts'
 import type { BlendMethod, PropertyReadings, ValuePoint } from '../../../api/propertyValues'
-import { BLEND_METHODS } from '../../../api/propertyValues'
+import { BLEND_LABEL, BLEND_METHODS } from '../../../api/propertyValues'
 import { useFormatters } from '../../../hooks/useFormatters'
 import { useMoneyAxis } from '../../../hooks/useMoneyAxis'
 import { useIsMobile } from '../../../hooks/useMediaQuery'
@@ -19,7 +19,6 @@ import { COLOR_NET, chartColor } from '../../reports/charts/chartColors'
 import { Button, SegmentedControl, cn } from '../../ui'
 import {
   BLEND_KEY,
-  BLEND_LABEL,
   CHART_RANGES,
   MARKER_LABEL,
   RECORDED_KEY,

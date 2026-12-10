@@ -118,5 +118,6 @@ class PropertyCheckOut(PropertyOut):
 
 
 class PropertyProfileUpdate(ApiModel):
-    address: str = Field(min_length=5, max_length=300)
+    #: Checked in `set_property` once its spacing is tidied (`ADDRESS_TOO_SHORT`).
+    address: str = Field(max_length=300)
     enabled: bool = True

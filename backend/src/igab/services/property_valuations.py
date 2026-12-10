@@ -51,7 +51,7 @@ from igab.db.models import (
     PropertyProfile,
     PropertyValuationSettings,
 )
-from igab.domain.dates import CHECK_CADENCES, CheckCadence, next_check_on
+from igab.domain.dates import CHECK_CADENCES, CheckCadence, first_check_on, next_check_on
 from igab.domain.valuations import (
     BLEND_METHODS,
     DEFAULT_BLEND,
@@ -76,8 +76,8 @@ from igab.integrations.realtyapi.providers import (
     PROVIDERS,
     ProviderKey,
     check_cost,
-    link_cost,
 )
+from igab.repositories.property_filters import IS_TRACKED_HOUSE
 from igab.services import secrets
 
 #: The source the blended estimate is recorded under in the value register.
@@ -155,14 +155,24 @@ async def tracked_houses(session: AsyncSession, budget_id: uuid.UUID) -> int:
             select(func.count())
             .select_from(PropertyProfile)
             .join(Asset, Asset.id == PropertyProfile.asset_id)
-            .where(
-                Asset.budget_id == budget_id,
-                Asset.is_deleted == False,  # noqa: E712
-                PropertyProfile.enabled == True,  # noqa: E712
-            )
+            .where(Asset.budget_id == budget_id, IS_TRACKED_HOUSE)
         )
         or 0
     )
+
+
+async def bring_checks_forward(session: AsyncSession, budget_id: uuid.UUID, today: date) -> None:
+    """A changed cadence starts again from tomorrow, as a wishlist item's
+    does (`first_check_on`): monthly to daily must not wait out the month."""
+    cadence = cadence_of(await get_settings(session, budget_id))
+    due = first_check_on(cadence, today)
+    profiles = await session.scalars(
+        select(PropertyProfile)
+        .join(Asset, Asset.id == PropertyProfile.asset_id)
+        .where(Asset.budget_id == budget_id, IS_TRACKED_HOUSE)
+    )
+    for profile in profiles:
+        profile.next_check_on = due
 
 
 def forget_site_ids(profile: PropertyProfile) -> None:
@@ -201,6 +211,21 @@ def credits_refusal(row: PropertyValuationSettings, cost: int, now: datetime) ->
     )
 
 
+def _linked(profile: PropertyProfile, site: str) -> bool:
+    """Whether a site's one-time step is done for this house: Zillow's
+    history pulled, Redfin's ids found. Realtor has none."""
+    if site == "zillow":
+        return profile.backfilled_at is not None
+    if site == "redfin":
+        return bool(profile.redfin_property_id and profile.redfin_listing_id)
+    return True
+
+
+def link_cost_due(profile: PropertyProfile, sites: list[ProviderKey]) -> int:
+    """Credits this house's next check spends on one-time steps not yet done."""
+    return sum(PROVIDERS[s].once for s in sites if not _linked(profile, s))
+
+
 async def _read_site(
     client: RealtyAPIClient, site: str, profile: PropertyProfile, backfill: bool
 ) -> ProviderReading:
@@ -223,7 +248,7 @@ async def _read_site(
                 reading.history.extend((kind, "zillow", p) for p in points)
         return reading
     if site == "redfin":
-        if not (profile.redfin_property_id and profile.redfin_listing_id):
+        if not _linked(profile, "redfin"):
             found = parse_redfin_lookup(await client.redfin_lookup(profile.address))
             profile.redfin_property_id, profile.redfin_listing_id = found
         property_id = profile.redfin_property_id or ""
@@ -294,7 +319,7 @@ async def check_property(
     if not sites:
         raise CheckRefused("No sites are chosen in Settings → Property values.")
     backfill = profile.backfilled_at is None
-    cost = check_cost(sites) + (link_cost(sites) if backfill else 0)
+    cost = check_cost(sites) + link_cost_due(profile, sites)
     if (refusal := credits_refusal(row, cost, now)) is not None:
         raise CheckRefused(refusal)
 
@@ -330,9 +355,9 @@ async def check_property(
     if result.landed:
         profile.last_error = None
         profile.last_error_at = None
+        # Only Zillow's ten years are the one-time history. A house first
+        # checked without Zillow is still owed them when Zillow is chosen.
         if backfill and "zillow" in result.landed:
-            profile.backfilled_at = now
-        elif backfill and "zillow" not in sites:
             profile.backfilled_at = now
     else:
         profile.last_error = next(iter(result.failed.values()), "Nothing could be read.")
@@ -345,11 +370,14 @@ HAND_POINT_KEPT = "A value was entered by hand today, so today's estimate was no
 
 
 async def estimate_to_record(
-    session: AsyncSession, asset: Asset, today: date
+    session: AsyncSession, asset: Asset, today: date, result: CheckResult
 ) -> tuple[Decimal | None, str | None]:
     """The blended estimate to record in the register today, by the
-    budget's chosen method, or why not: there is no live estimate, or a
+    budget's chosen method, or why not: no site answered this check (older
+    readings would be recorded as today's), there is no live estimate, or a
     person typed today's value by hand."""
+    if not result.landed:
+        return None, None
     row = await get_settings(session, asset.budget_id)
     estimate = blend_on(await value_series(session, asset.id), today, method=blend_of(row))
     if estimate is None:

@@ -2,15 +2,9 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import type { CheckCadence, MarkKind } from '../../api/wishlist'
 import { aiSettingsHref } from '../../pages/SettingsPage/settingsSections'
+import { CHECK_CADENCE_OPTIONS } from '../../utils/checkCadence'
 import { AmountInput } from '../common/AmountInput/AmountInput'
-import { Field, Input, RadioGroup, SegmentedControl, type SegmentedOption } from '../ui'
-
-const CADENCES: SegmentedOption<CheckCadence>[] = [
-  { value: 'off', label: 'Off' },
-  { value: 'daily', label: 'Daily' },
-  { value: 'weekly', label: 'Weekly' },
-  { value: 'monthly', label: 'Monthly' },
-]
+import { Field, Input, RadioGroup, SegmentedControl } from '../ui'
 
 interface Props {
   cadence: CheckCadence
@@ -83,7 +77,7 @@ export function PriceWatchFields(props: Props) {
           label="Check the price"
           value={props.cadence}
           onValueChange={props.onCadence}
-          options={CADENCES}
+          options={CHECK_CADENCE_OPTIONS}
         />
       </Field>
       {props.readsLinks === false && props.cadence !== 'off' && <ReadingOffNote />}

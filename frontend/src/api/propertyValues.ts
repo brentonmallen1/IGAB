@@ -12,11 +12,13 @@ import { apiClient } from './client'
 import { ROOT } from './queryKeys'
 import { today } from '../utils/dates'
 
-export type CheckCadence = 'off' | 'daily' | 'weekly' | 'monthly'
+export type { CheckCadence } from '../utils/checkCadence'
+import type { CheckCadence } from '../utils/checkCadence'
 export type ProviderKey = 'zillow' | 'redfin' | 'realtor'
 /** How the estimators become one figure (backend domain/valuations.BLEND_METHODS). */
 export type BlendMethod = 'median' | 'mean'
 export const BLEND_METHODS: readonly BlendMethod[] = ['median', 'mean']
+export const BLEND_LABEL: Record<BlendMethod, string> = { median: 'Median', mean: 'Mean' }
 
 export interface PropertyProvider {
   key: ProviderKey
@@ -92,11 +94,17 @@ export interface PropertyFacts {
   hoa_monthly: number | null
 }
 
+/** The sale events the chart marks — served by `event_kind` in
+ *  integrations/realtyapi/parsers.py, which reads the sites' spellings. */
+export type EventKind = 'listed' | 'pending' | 'sold' | 'removed'
+
 export interface PriceEvent {
   date: string
   event: string
   price: number | null
   source: string | null
+  /** Served (`PriceEvent.kind`); null for a price change or a rental. */
+  kind: EventKind | null
 }
 
 export interface TaxYear {
