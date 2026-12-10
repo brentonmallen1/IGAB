@@ -575,6 +575,20 @@ class TestCheckNow:
         # Redfin's ids were found the first time and not looked up again.
         assert sites.calls[("redfin", "/detailsbyaddress")] == 1
 
+    async def test_no_credits_stops_the_check_at_the_first_site(
+        self, api_client, db_session, sites
+    ):
+        """Every site would answer the same, and each asking may be billed."""
+        sites.fail["zillow"] = 402
+        budget, asset = await _setup(api_client, db_session)
+        body = (await _check(api_client, budget, asset)).json()
+        assert sites.total == 1
+        assert body["landed"] == [] and set(body["failed"]) == {"zillow", "redfin", "realtor"}
+        assert "used all its credits" in body["profile"]["last_error"]
+        status = body["profile"]["provider_status"]
+        assert all(not s["ok"] and "credits" in s["error"] for s in status.values())
+        assert body["recorded_value"] is None
+
     async def test_no_key_is_refused_before_any_request(
         self, api_client, db_session, sites, monkeypatch
     ):

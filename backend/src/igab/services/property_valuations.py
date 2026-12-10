@@ -206,9 +206,21 @@ def credits_refusal(row: PropertyValuationSettings, cost: int, now: datetime) ->
     if row.credits_remaining >= cost:
         return None
     return (
-        f"This check needs {cost} RealtyAPI credits and the account had "
-        f"{row.credits_remaining} left. It will try again once they renew."
+        f"This check needs {cost} RealtyAPI credits and the account has "
+        f"{row.credits_remaining} left. Checks start again when the credits renew."
     )
+
+
+def _record_failure(
+    result: CheckResult,
+    status: dict,
+    failed: list[ProviderKey],
+    exc: RealtyAPIError,
+    now: datetime,
+) -> None:
+    for site in failed:
+        result.failed[site] = str(exc)
+        status[site] = {"ok": False, "error": str(exc), "at": now.isoformat()}
 
 
 def _linked(profile: PropertyProfile, site: str) -> bool:
@@ -328,12 +340,16 @@ async def check_property(
     details = dict(profile.details or {})
     status = dict(profile.provider_status or {})
     async with RealtyAPIClient(key, transport=transport) as client:
-        for site in sites:
+        for i, site in enumerate(sites):
             try:
                 reading = await _read_site(client, site, profile, backfill)
             except RealtyAPIError as exc:
-                result.failed[site] = str(exc)
-                status[site] = {"ok": False, "error": str(exc), "at": now.isoformat()}
+                # An account with no credits answers every site the same way,
+                # and may bill each asking; the rest are not asked.
+                out_of_credits = exc.kind == "credits"
+                _record_failure(result, status, sites[i:] if out_of_credits else [site], exc, now)
+                if out_of_credits:
+                    break
                 continue
             result.landed.append(site)
             status[site] = {"ok": True, "error": None, "at": now.isoformat()}
