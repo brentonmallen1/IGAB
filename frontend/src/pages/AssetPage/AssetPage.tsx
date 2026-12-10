@@ -21,6 +21,11 @@ import {
   useUpdateAssetValue,
 } from '../../api/assets'
 import { useLiabilities } from '../../api/liabilities'
+import { useAssetProperty, usePropertySettings } from '../../api/propertyValues'
+import {
+  PropertySection,
+  TrackOnlineBanner,
+} from '../../components/assets/property/PropertySection'
 import { useLiabilitiesReport } from '../../api/reports'
 import { AssetSettingsModal } from '../../components/assets/AssetSettingsModal'
 import { DatedAmountForm } from '../../components/common/DatedAmountForm/DatedAmountForm'
@@ -38,6 +43,13 @@ import { isStaleValue } from '../../utils/assetValues'
 import { parseAmountInput } from '../../utils/money'
 import './AssetPage.css'
 import { useMoneyAxis } from '../../hooks/useMoneyAxis'
+import { useIsMobile } from '../../hooks/useMediaQuery'
+
+/** Where a register point came from (backend services/asset_values). */
+const SOURCE_LABEL: Record<string, string> = {
+  manual: 'Typed',
+  estimate: 'Online estimate',
+}
 
 const TYPE_LABEL: Record<string, string> = {
   property: 'Property',
@@ -61,12 +73,18 @@ export function AssetPage() {
   const navigate = useNavigate()
   const { formatMoney, formatMoneyOrDash, formatDate } = useFormatters()
   const moneyAxis = useMoneyAxis()
+  // A phone's register has no room for the Source column; the row actions
+  // were pushed off its edge.
+  const isMobile = useIsMobile()
   const notify = useUndoToast()
 
   const { data: assets = [], isLoading } = useAssets(budgetId)
   const asset = assets.find((a) => a.id === assetId) ?? null
   const { data: liabilities = [] } = useLiabilities(budgetId)
   const { data: values = [] } = useAssetValues(budgetId, assetId ?? null)
+  const isHouse = asset?.asset_type === 'property'
+  const { data: readings } = useAssetProperty(budgetId, isHouse ? (assetId ?? null) : null)
+  const { data: propertySettings } = usePropertySettings(isHouse ? budgetId : null)
 
   const addValue = useAddAssetValue(budgetId ?? '')
   const updateValue = useUpdateAssetValue(budgetId ?? '')
@@ -127,11 +145,99 @@ export function AssetPage() {
     )
   }
 
+  const tracked = isHouse && !!readings?.profile && !!propertySettings
+  // A tracked house draws its own chart (the estimators, the blends and the
+  // register); this one stays for everything else.
+  const showValueChart = chartData.length > 1 && !tracked
   const equity = equityOf(asset.current_value, asset.id, liabilities)
   const stale = isStaleValue(asset.value_as_of)
   const firstValue = values.length > 0 ? values[values.length - 1].value : null
   const change =
     asset.current_value !== null && firstValue !== null ? asset.current_value - firstValue : null
+
+  const registerTable =
+    values.length === 0 ? (
+      <p className="asset-page__empty-note">
+        No values recorded. Until one is, this asset contributes nothing to net worth — there is no
+        honest number to show.
+      </p>
+    ) : (
+      <table className="asset-page__register">
+        <thead>
+          <tr>
+            <th scope="col">As of</th>
+            <th scope="col" className="asset-page__num">
+              Value
+            </th>
+            <th scope="col" className="asset-page__num">
+              Change
+            </th>
+            {!isMobile && <th scope="col">Source</th>}
+            <th scope="col">
+              <span className="sr-only">Actions</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {values.map((v, i) => {
+            const prev = values[i + 1]
+            const delta = prev ? v.value - prev.value : null
+            return (
+              <tr key={v.id}>
+                <td>{formatDate(v.date)}</td>
+                <td className="asset-page__num tabular">
+                  {editingId === v.id ? (
+                    <input
+                      className="asset-page__edit-input"
+                      data-raw-control="in-place"
+                      aria-label={`Value on ${formatDate(v.date)}`}
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      inputMode="decimal"
+                      value={editValue}
+                      autoFocus
+                      onChange={(e) => setEditValue(e.target.value)}
+                      onBlur={() => commitEdit(v.id)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') commitEdit(v.id)
+                        if (e.key === 'Escape') setEditingId(null)
+                      }}
+                    />
+                  ) : (
+                    formatMoney(v.value)
+                  )}
+                </td>
+                <td className="asset-page__num tabular asset-page__delta">
+                  {delta === null ? '—' : `${delta >= 0 ? '+' : ''}${formatMoney(delta)}`}
+                </td>
+                {!isMobile && (
+                  <td className="asset-page__delta">{SOURCE_LABEL[v.source] ?? v.source}</td>
+                )}
+                <td className="asset-page__row-actions">
+                  <IconButton
+                    size="sm"
+                    label={`Correct the ${v.date} value`}
+                    icon={<Pencil />}
+                    onClick={() => {
+                      setEditingId(v.id)
+                      setEditValue(String(v.value))
+                    }}
+                  />
+                  <IconButton
+                    size="sm"
+                    variant="remove"
+                    label={`Remove the ${v.date} value`}
+                    icon={<Trash2 />}
+                    onClick={() => handleDeletePoint(v.id, formatDate(v.date))}
+                  />
+                </td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+    )
 
   async function handleAddValue(value: number, date: string | null) {
     await addValue.mutateAsync({ assetId: asset!.id, value, ...(date ? { date } : {}) })
@@ -214,7 +320,7 @@ export function AssetPage() {
           )}
         </MetricRow>
 
-        {chartData.length > 1 && (
+        {showValueChart && (
           <Surface variant="raised" className="asset-page__section">
             <div className="asset-page__section-header">
               <h2>Value over time</h2>
@@ -258,92 +364,33 @@ export function AssetPage() {
           </Surface>
         )}
 
-        <Surface variant="raised" className="asset-page__section">
-          <div className="asset-page__section-header">
-            <h2>Value register</h2>
-            <span className="asset-page__section-sub">
-              Every value this asset was ever given — reviewable, correctable.
-            </span>
-          </div>
-          {values.length === 0 ? (
-            <p className="asset-page__empty-note">
-              No values recorded. Until one is, this asset contributes nothing to net worth — there
-              is no honest number to show.
-            </p>
-          ) : (
-            <table className="asset-page__register">
-              <thead>
-                <tr>
-                  <th scope="col">As of</th>
-                  <th scope="col" className="asset-page__num">
-                    Value
-                  </th>
-                  <th scope="col" className="asset-page__num">
-                    Change
-                  </th>
-                  <th scope="col">
-                    <span className="sr-only">Actions</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {values.map((v, i) => {
-                  const prev = values[i + 1]
-                  const delta = prev ? v.value - prev.value : null
-                  return (
-                    <tr key={v.id}>
-                      <td>{formatDate(v.date)}</td>
-                      <td className="asset-page__num tabular">
-                        {editingId === v.id ? (
-                          <input
-                            className="asset-page__edit-input"
-                            data-raw-control="in-place"
-                            aria-label={`Value on ${formatDate(v.date)}`}
-                            type="number"
-                            min="0"
-                            step="0.01"
-                            inputMode="decimal"
-                            value={editValue}
-                            autoFocus
-                            onChange={(e) => setEditValue(e.target.value)}
-                            onBlur={() => commitEdit(v.id)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') commitEdit(v.id)
-                              if (e.key === 'Escape') setEditingId(null)
-                            }}
-                          />
-                        ) : (
-                          formatMoney(v.value)
-                        )}
-                      </td>
-                      <td className="asset-page__num tabular asset-page__delta">
-                        {delta === null ? '—' : `${delta >= 0 ? '+' : ''}${formatMoney(delta)}`}
-                      </td>
-                      <td className="asset-page__row-actions">
-                        <IconButton
-                          size="sm"
-                          label={`Correct the ${v.date} value`}
-                          icon={<Pencil />}
-                          onClick={() => {
-                            setEditingId(v.id)
-                            setEditValue(String(v.value))
-                          }}
-                        />
-                        <IconButton
-                          size="sm"
-                          variant="remove"
-                          label={`Remove the ${v.date} value`}
-                          icon={<Trash2 />}
-                          onClick={() => handleDeletePoint(v.id, formatDate(v.date))}
-                        />
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          )}
-        </Surface>
+        {isHouse && readings && !readings.profile && propertySettings && (
+          <TrackOnlineBanner
+            blend={propertySettings.blend}
+            onAddAddress={() => setShowSettings(true)}
+          />
+        )}
+
+        {tracked && readings && propertySettings ? (
+          <PropertySection
+            budgetId={budgetId}
+            assetId={asset.id}
+            readings={readings}
+            settings={propertySettings}
+            recorded={values}
+            register={registerTable}
+          />
+        ) : (
+          <Surface variant="raised" className="asset-page__section">
+            <div className="asset-page__section-header">
+              <h2>Value register</h2>
+              <span className="asset-page__section-sub">
+                Every value this asset was ever given — reviewable, correctable.
+              </span>
+            </div>
+            {registerTable}
+          </Surface>
+        )}
 
         <Surface variant="raised" className="asset-page__section">
           <div className="asset-page__section-header">
