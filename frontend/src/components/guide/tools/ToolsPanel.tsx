@@ -39,7 +39,6 @@ export function ToolsPanel() {
           value={activeTool}
           onValueChange={setActiveTool}
           options={TOOL_LIST.map((t) => ({ value: t.id, label: t.label }))}
-          className="guide-tools__tabs"
         />
       </header>
 

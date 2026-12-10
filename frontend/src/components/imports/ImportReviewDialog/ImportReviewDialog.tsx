@@ -542,7 +542,6 @@ function StepRail({
   return (
     <Tabs
       label="Review steps"
-      className="import-review__rail"
       value={String(current)}
       onValueChange={(v) => onPick(Number(v))}
       options={steps.map((id, i) => ({

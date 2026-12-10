@@ -28,13 +28,6 @@
   flex-wrap: wrap;
 }
 
-/* Seven calculators: on a narrow window the row scrolls sideways. */
-.guide-tools__tabs {
-  max-width: 100%;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
 .guide-tools__title {
   margin: 0 0 var(--spacing-xs);
   font-size: var(--font-size-lg);

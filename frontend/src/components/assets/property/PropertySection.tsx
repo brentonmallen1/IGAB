@@ -29,7 +29,7 @@ import {
 import { PropertyValueChart } from './PropertyValueChart'
 import { BLEND_LABEL, homeType, rentSeries, sourceRows, valueSeries } from './propertyView'
 
-type Tab = 'register' | 'sources' | 'sales' | 'tax' | 'rent'
+type Tab = 'register' | 'sources' | 'details' | 'sales' | 'tax' | 'rent'
 
 const SITE_LABEL: Record<ProviderKey, string> = {
   zillow: 'Zillow',
@@ -50,8 +50,8 @@ interface Props {
 
 /**
  * A tracked house's value read online: when it was read, by which sites,
- * Check now, the house's facts, the estimators' chart, and its history in
- * tabs — the register first among them.
+ * Check now, the estimators' chart, and the rest in tabs — the register
+ * first, the house's facts behind their own tab so they don't crowd the chart.
  */
 export function PropertySection({
   budgetId,
@@ -75,6 +75,7 @@ export function PropertySection({
   const rents = rentSeries(readings)
   const details = readings.details
   const chosenBlend = readings.blends[readings.blend]
+  const facts = details ? houseFacts(details.facts, formatMoney, formatDate) : []
 
   async function handleCheck() {
     try {
@@ -101,6 +102,7 @@ export function PropertySection({
   const tabs: { value: Tab; label: string }[] = [
     { value: 'register', label: isMobile ? 'Register' : 'Value register' },
     { value: 'sources', label: 'Sources' },
+    ...(facts.length ? [{ value: 'details' as const, label: 'Details' }] : []),
     ...(details?.price_history.length
       ? [{ value: 'sales' as const, label: isMobile ? 'Sales' : 'Sale history' }]
       : []),
@@ -169,8 +171,6 @@ export function PropertySection({
         </Banner>
       )}
 
-      {details && <Facts items={houseFacts(details.facts, formatMoney, formatDate)} />}
-
       <PropertyValueChart
         readings={readings}
         recorded={recorded}
@@ -218,6 +218,7 @@ export function PropertySection({
             ))}
         </Table>
       )}
+      {current === 'details' && <Facts items={facts} />}
       {current === 'sales' && details && (
         <Table
           label="Sale history"

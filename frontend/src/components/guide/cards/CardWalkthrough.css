@@ -10,10 +10,6 @@
   gap: var(--spacing-md);
 }
 
-.card-walk__months {
-  overflow-x: auto;
-}
-
 .card-walk__steps {
   display: flex;
   flex-direction: column;
