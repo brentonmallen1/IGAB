@@ -644,6 +644,33 @@ class TestServedTransactionCategory:
         ).json()
         assert [self._fields(j) for j in history["jobs"]] == [expected]
 
+    async def test_the_rows_date_is_served_and_follows_a_redate(
+        self, api_client, db_session, attachments_dir
+    ):
+        """`transaction_date` picks the month whose envelope balances the
+        row's category picker shows. It is the row's date now, not the
+        draft's, and None with no row."""
+        budget, account = await _setup(api_client, db_session)
+        groceries, _ = await self._groceries(db_session, budget)
+        txn = await self._filed(db_session, budget, account, groceries)
+        job = await self._job_for(db_session, budget, txn.id)
+        orphan = await self._job_for(db_session, budget, None, status="queued")
+
+        def dates(body):
+            return {j["id"]: j["transaction_date"] for j in body["jobs"]}
+
+        listed = (await api_client.get(f"/api/v1/{budget.id}/ai/jobs")).json()
+        assert dates(listed) == {str(job.id): "2026-08-02", str(orphan.id): None}
+        waiting = (
+            await api_client.get(f"/api/v1/{budget.id}/ai/jobs", params={"needs_review": "true"})
+        ).json()
+        assert dates(waiting)[str(job.id)] == "2026-08-02"
+
+        txn.date = date(2026, 7, 30)
+        await db_session.commit()
+        detail = (await api_client.get(f"/api/v1/{budget.id}/ai/jobs/{job.id}")).json()
+        assert detail["transaction_date"] == "2026-07-30"
+
     async def test_a_split_parent_reads_split_not_uncategorized(
         self, api_client, db_session, attachments_dir
     ):

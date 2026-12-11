@@ -381,3 +381,108 @@ async def test_a_sold_asset_stays_in_the_picker(api_client, db_session):
     await repo.upsert_value(wagon, TODAY - timedelta(days=5), D("0.00"))
     body = await _net_worth(api_client, budget)
     assert [a["name"] for a in body["assets"]] == ["Cedar Wagon"]
+
+
+# ── valued_online: the sidebar's pen vs globe ─────────────────────────────
+#
+# The sidebar called every valued asset "Manually valued", including houses
+# and cars whose figure is read online. `valued_online` is built from the
+# tracked-house/car predicates (`property_filters.IS_VALUED_ONLINE`), served on
+# every path.
+
+
+async def _tracked_house(db_session, budget, *, enabled=True):
+    from igab.db.models import PropertyProfile
+
+    asset = await _asset(db_session, budget, asset_type="property")
+    db_session.add(PropertyProfile(asset_id=asset.id, address="1 Elm Row", enabled=enabled))
+    await db_session.flush()
+    return asset
+
+
+async def _tracked_car(db_session, budget, *, enabled=True):
+    from igab.db.models import VehicleProfile
+
+    asset = await _asset(db_session, budget, name="Hatchback", asset_type="vehicle")
+    db_session.add(
+        VehicleProfile(asset_id=asset.id, make="Toyota", model="Camry", year=2019, enabled=enabled)
+    )
+    await db_session.flush()
+    return asset
+
+
+async def _served(api_client, budget):
+    resp = await api_client.get(f"/api/v1/{budget.id}/assets")
+    assert resp.status_code == 200
+    return {a["name"]: a["valued_online"] for a in resp.json()}
+
+
+async def test_valued_online_is_true_for_a_tracked_house_and_car(api_client, db_session):
+    budget = await _budget(db_session, api_client.test_user)
+    await _tracked_house(db_session, budget)
+    await _tracked_car(db_session, budget)
+    await _asset(db_session, budget, name="Piano", asset_type="other")
+
+    assert await _served(api_client, budget) == {
+        "Maple St House": True,
+        "Hatchback": True,
+        "Piano": False,
+    }
+
+
+async def test_valued_online_is_false_when_tracking_is_switched_off(api_client, db_session):
+    budget = await _budget(db_session, api_client.test_user)
+    await _tracked_house(db_session, budget, enabled=False)
+    await _tracked_car(db_session, budget, enabled=False)
+
+    assert await _served(api_client, budget) == {"Maple St House": False, "Hatchback": False}
+
+
+async def test_valued_online_follows_a_type_change_on_the_update_response(api_client, db_session):
+    """A house retyped as "other" keeps its profile but is no longer checked
+    (`IS_TRACKED_HOUSE` requires the type). The PATCH response must say so,
+    not the value loaded before the edit."""
+    budget = await _budget(db_session, api_client.test_user)
+    house = await _tracked_house(db_session, budget)
+
+    get = await api_client.get(f"/api/v1/{budget.id}/assets/{house.id}")
+    assert get.json()["valued_online"] is True
+
+    resp = await api_client.patch(
+        f"/api/v1/{budget.id}/assets/{house.id}", json={"asset_type": "other"}
+    )
+    assert resp.status_code == 200
+    assert resp.json()["asset_type"] == "other"
+    assert resp.json()["valued_online"] is False
+    assert await _served(api_client, budget) == {"Maple St House": False}
+
+
+async def test_valued_online_is_false_for_a_house_with_no_profile(api_client, db_session):
+    """Typed as a property but never given an address: nothing reads it."""
+    budget = await _budget(db_session, api_client.test_user)
+    await _asset(db_session, budget, asset_type="property")
+
+    assert await _served(api_client, budget) == {"Maple St House": False}
+
+
+async def test_valued_online_ignores_a_paused_schedule(api_client, db_session):
+    """Cadence "off" stops the scheduler (`_due`) but not Check now: the value
+    still comes from online, so the globe stays. See `IS_VALUED_ONLINE`."""
+    from igab.db.models import PropertyValuationSettings, VehicleValuationSettings
+
+    budget = await _budget(db_session, api_client.test_user)
+    await _tracked_house(db_session, budget)
+    await _tracked_car(db_session, budget)
+    db_session.add(PropertyValuationSettings(budget_id=budget.id, cadence="off"))
+    db_session.add(VehicleValuationSettings(budget_id=budget.id, cadence="off"))
+    await db_session.flush()
+
+    assert await _served(api_client, budget) == {"Maple St House": True, "Hatchback": True}
+
+
+async def test_valued_online_is_served_on_create(api_client, db_session):
+    budget = await _budget(db_session, api_client.test_user)
+    for body in ({"name": "Boat"}, {"name": "Cabin", "value": "1000.00"}):
+        resp = await api_client.post(f"/api/v1/{budget.id}/assets", json=body)
+        assert resp.status_code == 201, resp.text
+        assert resp.json()["valued_online"] is False

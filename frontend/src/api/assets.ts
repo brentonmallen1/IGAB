@@ -25,6 +25,10 @@ export interface Asset {
    *  counts in net worth from this day (served by the asset endpoints;
    *  the rule is backend `tracking_start.stated_values`). */
   acquired_on: string | null
+  /** Its value is read online — a tracked house or car. Served: the rule is
+   *  `IS_VALUED_ONLINE` in backend/.../repositories/property_filters.py, the
+   *  scheduler's own predicate. The client holds no profile to work it out. */
+  valued_online: boolean
   created_at: string
   updated_at: string
 }

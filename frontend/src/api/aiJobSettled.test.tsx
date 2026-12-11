@@ -37,6 +37,7 @@ function job(status: AIJobStatus, over: Partial<AIJob> = {}): AIJob {
     needs_review: true,
     transaction_account_id: 'a1',
     transaction_category_id: null,
+    transaction_date: null,
     transaction_is_split: false,
     card_ending_account_id: null,
     attachment_id: null,

@@ -1,4 +1,5 @@
 import type { ComboboxOption } from '../Combobox/Combobox'
+import { withHints, type HintOf } from '../../../utils/categoryHints'
 import { PickerField } from '../PickerField/PickerField'
 
 export interface CategoryComboboxGroup {
@@ -12,6 +13,9 @@ interface Props {
   groups: CategoryComboboxGroup[]
   /** Ungrouped options pinned before the categories (e.g. "Ready to Assign") */
   topOptions?: ComboboxOption[]
+  /** Each category's figure, drawn after its name — its Available, from
+   *  `useCategoryAvailable` (hooks). Top options carry their own `hint`. */
+  hintOf?: HintOf
   /** Offer an explicit "none" choice that selects null */
   allowNone?: boolean
   noneLabel?: string
@@ -32,6 +36,7 @@ export function CategoryCombobox({
   onChange,
   groups,
   topOptions,
+  hintOf,
   allowNone = false,
   noneLabel = 'No category',
   placeholder,
@@ -42,7 +47,10 @@ export function CategoryCombobox({
 }: Props) {
   const options: ComboboxOption[] = [
     ...(topOptions ?? []),
-    ...groups.flatMap((g) => g.cats.map((c) => ({ id: c.id, label: c.name, group: g.group.name }))),
+    ...withHints(
+      groups.flatMap((g) => g.cats.map((c) => ({ id: c.id, label: c.name, group: g.group.name }))),
+      hintOf
+    ),
   ]
   return (
     <PickerField

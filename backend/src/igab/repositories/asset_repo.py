@@ -10,23 +10,53 @@ the one with no provenance (`Liability.manual_balance`'s standing defect).
 import uuid
 from datetime import date
 from decimal import Decimal
+from typing import Any
 
-from sqlalchemy import select, update
+from sqlalchemy import Select, select, update
+from sqlalchemy.orm import with_expression
 
 from igab.db.models import Asset, AssetValueSnapshot, Liability
 from igab.repositories.base import BaseRepository
+from igab.repositories.property_filters import IS_VALUED_ONLINE
 
 
 class AssetRepository(BaseRepository[Asset]):
     model = Asset
 
+    @staticmethod
+    def with_valued_online[T: tuple[Any, ...]](stmt: Select[T]) -> Select[T]:
+        """Load `Asset.valued_online`. The only way to populate it: `AssetOut`
+        requires the field, so a path that skips this raises instead of
+        calling a tracked house "Manually valued".
+
+        Callers add `populate_existing=True`. It is load-bearing: the field
+        is a fact about the profile tables, and SQLAlchemy leaves a
+        with_expression attribute alone on a row the session already holds.
+        """
+        return stmt.options(with_expression(Asset.valued_online, IS_VALUED_ONLINE))
+
     async def get_all(self, budget_id: uuid.UUID) -> list[Asset]:
         result = await self.session.execute(
-            select(Asset)
+            self.with_valued_online(select(Asset))
             .where(Asset.budget_id == budget_id, Asset.is_deleted == False)  # noqa: E712
             .order_by(Asset.name)
+            .execution_options(populate_existing=True)
         )
         return list(result.scalars().all())
+
+    async def get(self, id: uuid.UUID) -> Asset | None:
+        """A live asset with `valued_online` loaded. Autoflush is off here:
+        flush pending edits first, or `populate_existing` reads them away."""
+        result = await self.session.execute(
+            self.with_valued_online(select(Asset))
+            .where(Asset.id == id, Asset.is_deleted == False)  # noqa: E712
+            .execution_options(populate_existing=True)
+        )
+        return result.scalar_one_or_none()
+
+    async def create(self, **kwargs: Any) -> Asset:
+        # The base create's `session.refresh` leaves the served field unset.
+        return await self.get_or_raise((await super().create(**kwargs)).id)
 
     async def get_values(self, asset_id: uuid.UUID) -> list[AssetValueSnapshot]:
         """Newest first — the order the value register reads in."""

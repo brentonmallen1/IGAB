@@ -22,6 +22,10 @@ class AssetOut(ApiModel):
     #: When the household bought it. A tracked house's estimate history
     #: counts in net worth from this day (`tracking_start.stated_values`).
     acquired_on: datetime.date | None
+    #: Its value is read online, a tracked house or car
+    #: (`property_filters.IS_VALUED_ONLINE`). Required: a path that did not
+    #: load it raises instead of calling a tracked house "Manually valued".
+    valued_online: bool
     created_at: datetime.datetime
     updated_at: datetime.datetime
 

@@ -59,12 +59,6 @@
   color: var(--text-muted);
 }
 
-.selection-sheet__option-hint {
-  font-size: var(--font-size-xs);
-  color: var(--text-muted);
-  flex-shrink: 0;
-}
-
 .selection-sheet__check {
   color: var(--color-accent);
   flex-shrink: 0;

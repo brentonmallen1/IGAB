@@ -5,6 +5,7 @@ import { useMoveHistory, useMoveMoney } from '../../../api/budgets'
 import { useCategories, useCategoryGroups } from '../../../api/categories'
 import { CategoryCombobox } from '../../common/CategoryCombobox/CategoryCombobox'
 import { useFormatters } from '../../../hooks/useFormatters'
+import { useCategoryAvailable } from '../../../hooks/useCategoryAvailable'
 import { useCategoryLabels } from '../../../hooks/useCategoryLabels'
 import { moveEndpointName } from '../../../utils/categoryLabels'
 import { AmountInput } from '../../common/AmountInput/AmountInput'
@@ -57,6 +58,9 @@ export function MoveMoneyForm({
   onClose,
 }: Props) {
   const { formatMoney } = useFormatters()
+  // Every envelope's Available, and Ready to Assign, for the month the move
+  // is made in — what there is to take from, or what the money joins.
+  const { hintOf, readyToAssignHint } = useCategoryAvailable(budgetId, month)
   const isCover = available < 0
   const { data: categories = [] } = useCategories(budgetId)
   const { data: groups = [] } = useCategoryGroups(budgetId)
@@ -128,7 +132,8 @@ export function MoveMoneyForm({
             value={otherId}
             onChange={(id) => setOtherId(id ?? TBA)}
             groups={groupedOthers}
-            topOptions={[{ id: TBA, label: 'Ready to Assign' }]}
+            hintOf={hintOf}
+            topOptions={[{ id: TBA, label: 'Ready to Assign', ...readyToAssignHint }]}
             sheetTitle={isCover ? 'Cover from' : 'Move to'}
             aria-label={isCover ? 'Cover from' : 'Move to'}
           />

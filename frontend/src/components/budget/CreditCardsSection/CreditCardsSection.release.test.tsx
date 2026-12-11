@@ -25,6 +25,15 @@ const moveMoney = vi.fn(() => Promise.resolve())
 const accounts = vi.hoisted(() => ({
   current: [] as { id: string; uncategorized_count: number }[],
 }))
+vi.mock('../../../hooks/useCategoryAvailable', () => ({
+  useCategoryAvailable: () => ({
+    balances: new Map(),
+    hintOf: () => undefined,
+    hintFor: () => undefined,
+    readyToAssignHint: undefined,
+    readServerBalance: async () => null,
+  }),
+}))
 vi.mock('../../../api/budgets', () => ({
   useBudgetMonth: () => ({ data: month.current }),
   useSetAssignment: () => ({ mutate: vi.fn() }),

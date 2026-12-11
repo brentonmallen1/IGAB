@@ -1,4 +1,6 @@
 import { filingCategoryOptions, groupedCategorySections } from '../../../utils/categoryPickers'
+import { withHints } from '../../../utils/categoryHints'
+import { useCategoryAvailable } from '../../../hooks/useCategoryAvailable'
 import {
   CREATE_NEW_PARTNER,
   awaitingPartnerChoice,
@@ -257,9 +259,12 @@ export function TransactionEditor({
   }
   const splitLinesPending = editingExistingSplit && !linesSeeded
   const [splitSheetOpen, setSplitSheetOpen] = useState(false)
+  // Each envelope's Available in the month the transaction is dated in — it
+  // follows the date box, so re-dating a row shows the other month's figures.
+  const { hintOf } = useCategoryAvailable(budgetId, date)
   const splitCategoryOptions = useMemo(
-    () => filingCategoryOptions(categories, categoryGroups),
-    [categories, categoryGroups]
+    () => withHints(filingCategoryOptions(categories, categoryGroups), hintOf),
+    [categories, categoryGroups, hintOf]
   )
 
   // Tab state: entry method in add mode
@@ -946,6 +951,7 @@ export function TransactionEditor({
                 value={categoryId || null}
                 onChange={(id) => setCategoryId(id ?? '')}
                 groups={groupedCategories}
+                hintOf={hintOf}
                 allowNone
               />
             </Field>
@@ -998,6 +1004,7 @@ export function TransactionEditor({
                       value={s.categoryId}
                       onChange={(id) => updateSplit(s.tempId, { categoryId: id })}
                       groups={groupedCategories}
+                      hintOf={hintOf}
                       allowNone
                       noneLabel="Category…"
                       sheetTitle="Split category"
@@ -1071,6 +1078,7 @@ export function TransactionEditor({
             value={categoryId || null}
             onChange={categoryGuess.choose}
             groups={groupedCategories}
+            hintOf={hintOf}
             allowNone
           />
         </Field>

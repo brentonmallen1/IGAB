@@ -59,6 +59,9 @@ import { sumAmounts } from '../../../utils/money'
 import { transactionDisplayPayee } from '../../../utils/transferDisplay'
 import type { ClearedStatus, MergeKeep, ScheduledTransaction, Transaction } from '../../../types'
 import { filingCategoryOptions } from '../../../utils/categoryPickers'
+import { withHints } from '../../../utils/categoryHints'
+import { useCategoryAvailable } from '../../../hooks/useCategoryAvailable'
+import { selectionMonth } from './selectionMonth'
 import { categoryDisplay, categoryNames } from '../../../utils/categoryLabels'
 import { useCategoryLabels } from '../../../hooks/useCategoryLabels'
 import { countsAsPendingReview, inReviewSection, nextHeldForReview } from './reviewSection'
@@ -701,9 +704,21 @@ export function TransactionTable({ accountId, budgetId, highlightId, onInteracti
   // Bulk categorize files every selected row, so it offers what any filing
   // picker does. It used to map the raw list: every card's envelope was on
   // offer, and the server refuses a row filed to one.
+  // Its envelope balances are the selection's month's, when the rows share
+  // one (selectionMonth); across months the picker shows names only.
+  const bulkMonth = useMemo(() => {
+    if (selectedTransactionIds.size === 0) return null
+    const dateOf = new Map(transactions.map((t) => [t.id, t.date]))
+    return selectionMonth([...selectedTransactionIds].map((id) => dateOf.get(id)))
+  }, [transactions, selectedTransactionIds])
+  const { hintOf: bulkHintOf } = useCategoryAvailable(bulkMonth ? budgetId : null, bulkMonth ?? '')
   const categoryComboboxOptions = useMemo(
-    () => filingCategoryOptions(categories, categoryGroups),
-    [categories, categoryGroups]
+    () =>
+      withHints(
+        filingCategoryOptions(categories, categoryGroups),
+        bulkMonth ? bulkHintOf : undefined
+      ),
+    [categories, categoryGroups, bulkMonth, bulkHintOf]
   )
 
   const todayISO = today()

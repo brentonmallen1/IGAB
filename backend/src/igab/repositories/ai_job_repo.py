@@ -58,6 +58,10 @@ TRANSACTION_ACCOUNT_EXPR = _of_live_transaction(Transaction.account_id)
 #: comment for why the draft's category is not an answer to that question.
 TRANSACTION_CATEGORY_EXPR = _of_live_transaction(Transaction.category_id)
 
+#: The date the job's transaction is dated now, for the month whose envelope
+#: balances its category picker shows.
+TRANSACTION_DATE_EXPR = _of_live_transaction(Transaction.date)
+
 #: Whether the job's transaction is a split parent, whose own category is
 #: NULL by construction. False with no transaction: there is nothing to
 #: split, and a required boolean must not read NULL.
@@ -108,6 +112,7 @@ class AIJobRepository(BaseRepository[AIJob]):
             with_expression(AIJob.needs_review, NEEDS_REVIEW_EXPR),
             with_expression(AIJob.transaction_account_id, TRANSACTION_ACCOUNT_EXPR),
             with_expression(AIJob.transaction_category_id, TRANSACTION_CATEGORY_EXPR),
+            with_expression(AIJob.transaction_date, TRANSACTION_DATE_EXPR),
             with_expression(AIJob.transaction_is_split, TRANSACTION_IS_SPLIT_EXPR),
             with_expression(AIJob.card_ending_account_id, CARD_ENDING_ACCOUNT_EXPR),
         )

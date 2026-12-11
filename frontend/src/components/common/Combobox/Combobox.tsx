@@ -11,6 +11,11 @@ export interface ComboboxOption {
   id: string
   label: string
   group?: string
+  /** A small right-aligned figure after the label, e.g. an envelope's
+   *  Available. Shown, never searched: typing matches the label only. */
+  hint?: string
+  /** `negative` draws the hint as a deficit (an overspent envelope). */
+  hintTone?: 'negative'
 }
 
 interface Props {
@@ -37,6 +42,14 @@ interface Props {
 /** As wide as the control, but never too narrow to read a name in — a
  *  module constant so the hook sees one stable object. */
 const DROPDOWN = { width: 'trigger', minWidth: DROPDOWN_MIN_WIDTH } as const
+
+/** An option's hint, drawn after its label — the one look for it, shared by
+ *  this dropdown and the phone's SelectionSheet. Nothing when there's none. */
+export function OptionHint({ option }: { option: ComboboxOption }) {
+  if (!option.hint) return null
+  const tone = option.hintTone === 'negative' ? ' combobox__option-hint--negative' : ''
+  return <span className={`combobox__option-hint${tone}`}>{option.hint}</span>
+}
 
 export function Combobox({
   value,
@@ -338,7 +351,8 @@ export function Combobox({
                           role="option"
                           aria-selected={opt.id === value}
                         >
-                          {opt.label}
+                          <span className="combobox__option-label">{opt.label}</span>
+                          <OptionHint option={opt} />
                         </li>
                       )
                     })}

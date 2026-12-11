@@ -204,3 +204,38 @@ describe('Combobox whose options arrive after it', () => {
     expect(getByRole('combobox')).toHaveValue('Entertainment')
   })
 })
+
+describe('Combobox option hints', () => {
+  const HINTED = [
+    { id: 'g', label: 'Groceries', hint: '$240.00' },
+    { id: 'd', label: 'Dining Out', hint: '-$12.50', hintTone: 'negative' as const },
+    { id: 'p', label: 'Paycheck' },
+  ]
+
+  function open() {
+    const utils = render(<Combobox value={null} options={HINTED} onChange={vi.fn()} autoFocus />)
+    const hintOf = (label: string) => {
+      const row = Array.from(document.querySelectorAll<HTMLElement>('.combobox__option')).find(
+        (o) => o.querySelector('.combobox__option-label')?.textContent === label
+      )
+      return row?.querySelector<HTMLElement>('.combobox__option-hint') ?? null
+    }
+    return { input: utils.container.querySelector('input')!, hintOf }
+  }
+
+  it('draws the figure after the name, toned when overspent', () => {
+    const { hintOf } = open()
+    expect(hintOf('Groceries')?.textContent).toBe('$240.00')
+    expect(hintOf('Groceries')?.className).not.toContain('negative')
+    expect(hintOf('Dining Out')?.className).toContain('combobox__option-hint--negative')
+    expect(hintOf('Paycheck')).toBeNull()
+  })
+
+  it('searches the name only, never the figure', () => {
+    const { input } = open()
+    fireEvent.change(input, { target: { value: '240' } })
+    expect(document.querySelectorAll('.combobox__option')).toHaveLength(0)
+    fireEvent.change(input, { target: { value: 'groc' } })
+    expect(document.querySelectorAll('.combobox__option')).toHaveLength(1)
+  })
+})

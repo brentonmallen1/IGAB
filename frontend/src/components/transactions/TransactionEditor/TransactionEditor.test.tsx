@@ -118,6 +118,15 @@ vi.mock('../../../api/attachments', () => ({
   ATTACHMENT_ACCEPT: 'image/*,application/pdf',
   isAttachableFile: () => true,
 }))
+vi.mock('../../../hooks/useCategoryAvailable', () => ({
+  useCategoryAvailable: () => ({
+    balances: new Map(),
+    hintOf: () => undefined,
+    hintFor: () => undefined,
+    readyToAssignHint: undefined,
+    readServerBalance: async () => null,
+  }),
+}))
 vi.mock('../../../api/budgets', () => ({ confirmFutureOverspend: confirmOverspend }))
 vi.mock('../../attachments/AttachmentPanel', () => ({ AttachmentPanel: () => null }))
 // A marker, so the review tests can see which form the receipt takes.

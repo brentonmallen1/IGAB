@@ -1,9 +1,10 @@
 import { filingCategoryOptions } from '../../../utils/categoryPickers'
+import { withHints } from '../../../utils/categoryHints'
 import { rowMayCarryCategory } from '../../../utils/rowCategoryRule'
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
 import toast from 'react-hot-toast'
 import { useUndoToast } from '../../../utils/toastUndo'
-import { useCategoryAvailable } from './useCategoryAvailable'
+import { useCategoryAvailable } from '../../../hooks/useCategoryAvailable'
 import { AvailableChangeToast } from './AvailableChangeToast'
 import {
   CalendarDays,
@@ -236,7 +237,7 @@ export function QuickAddSheet() {
   // tracking account). It waited for an account from when one was
   // pre-selected; with none chosen until Save, the envelope's balance never
   // showed while the envelope was being picked.
-  const { balances, hintFor, readServerBalance } = useCategoryAvailable(
+  const { balances, hintOf, hintFor, readServerBalance } = useCategoryAvailable(
     open && canCategorize ? budgetId : null,
     date
   )
@@ -244,11 +245,11 @@ export function QuickAddSheet() {
 
   const categoryOptions = useMemo<SelectionSheetOption[]>(
     () =>
-      filingCategoryOptions(categories, categoryGroups).map((o) => ({
-        ...o,
-        hint: canCategorize ? hintFor(o.id) : undefined,
-      })),
-    [categories, categoryGroups, canCategorize, hintFor]
+      withHints(
+        filingCategoryOptions(categories, categoryGroups),
+        canCategorize ? hintOf : undefined
+      ),
+    [categories, categoryGroups, canCategorize, hintOf]
   )
 
   function handlePayeePicked(id: string | null) {

@@ -196,8 +196,11 @@ export interface AssetRow {
   name: string
   balance: number
   target: SidebarRowTarget
-  /** Stated (manually valued) rows carry the pen icon, like unmanaged debts. */
-  icon: 'manual' | null
+  /** A valued Asset's source: `manual` (the pen, like unmanaged debts) when
+   *  its value is typed in, `online` when a house or car check reads it. Every
+   *  valued Asset used to say "Manually valued", including the tracked ones.
+   *  Null for an account, whose balance is its ledger. */
+  icon: 'manual' | 'online' | null
   /** Which account's bank connection this row shows, or null when no account
    *  backs it. The row builders drop the `Account` object, which is why the
    *  sidebar's Assets and Debts sections showed no cloud while the on-budget
@@ -210,6 +213,7 @@ interface ValuedAssetLike {
   id: string
   name: string
   current_value: number | null
+  valued_online: boolean
 }
 
 /** Every asset, exactly once — the Debts rule mirrored:
@@ -241,7 +245,7 @@ export function buildAssetRows(
       name: asset.name,
       balance: asset.current_value ?? 0,
       target: { kind: 'asset', assetId: asset.id },
-      icon: 'manual',
+      icon: asset.valued_online ? 'online' : 'manual',
       // A valued Asset is never an account, so there is no connection to show.
       syncAccountId: null,
     })

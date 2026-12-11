@@ -7,6 +7,8 @@ import { apiErrorMessage } from '../../../api/client'
 import { useUpdateTransaction } from '../../../api/transactions'
 import { aiSuggestedCategory } from '../../../components/ai/draftNotes'
 import { filingCategoryOptions } from '../../../utils/categoryPickers'
+import { withHints } from '../../../utils/categoryHints'
+import { useCategoryAvailable } from '../../../hooks/useCategoryAvailable'
 import { buildCategoryLabels } from '../../../utils/categoryLabels'
 import { JobField } from './JobField'
 
@@ -32,7 +34,14 @@ export function JobCategory({ job, budgetId }: { job: AIJob; budgetId: string })
   const { data: groups = [] } = useCategoryGroups(budgetId, true)
   const update = useUpdateTransaction(budgetId)
 
-  const options = useMemo(() => filingCategoryOptions(categories, groups), [categories, groups])
+  // Each envelope's Available in the month the row is dated in (served
+  // `transaction_date`), asked only where the picker is offered.
+  const pickable = job.needs_review && !!job.transaction_date
+  const { hintOf } = useCategoryAvailable(pickable ? budgetId : null, job.transaction_date ?? '')
+  const options = useMemo(
+    () => withHints(filingCategoryOptions(categories, groups), pickable ? hintOf : undefined),
+    [categories, groups, pickable, hintOf]
+  )
   const labels = useMemo(() => buildCategoryLabels(categories, groups), [categories, groups])
 
   // Nothing is filed without a row: a queued scan, one waiting for an

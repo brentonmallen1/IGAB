@@ -55,6 +55,15 @@ vi.mock('../../../api/accounts', () => ({
 }))
 vi.mock('../../../hooks/useAccountMove', () => ({ useAccountMove: () => vi.fn() }))
 vi.mock('../../../components/ai/CardEndingNotice', () => ({ CardEndingNotice: () => null }))
+vi.mock('../../../hooks/useCategoryAvailable', () => ({
+  useCategoryAvailable: () => ({
+    balances: new Map(),
+    hintOf: () => undefined,
+    hintFor: () => undefined,
+    readyToAssignHint: undefined,
+    readServerBalance: async () => null,
+  }),
+}))
 vi.mock('../../../hooks/useFormatters', () => ({
   useFormatters: () => ({
     formatMoney: (n: number) => `$${Math.abs(n).toFixed(2)}`,
@@ -111,6 +120,7 @@ function scan(over: Partial<AIJob> = {}, pick: string | null = 'Groceries'): AIJ
     needs_review: true,
     transaction_account_id: 'acc-1',
     transaction_category_id: 'groceries',
+    transaction_date: '2026-08-02',
     transaction_is_split: false,
     card_ending_account_id: null,
     bank_match: null,

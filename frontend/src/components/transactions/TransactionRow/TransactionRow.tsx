@@ -55,6 +55,8 @@ import { RowAttachmentButton } from './RowAttachmentButton'
 import { AccountCell, accountCellLock } from './AccountCell'
 import { payeeOptions } from './rowOptions'
 import { filingCategoryOptions } from '../../../utils/categoryPickers'
+import { withHints } from '../../../utils/categoryHints'
+import { useCategoryAvailable } from '../../../hooks/useCategoryAvailable'
 import { mayBecomeTransfer, transferOptionAccountId, transferOptions } from '../transferConversion'
 import {
   categoryCellAction,
@@ -447,9 +449,17 @@ export const TransactionRow = memo(function TransactionRow({
     ],
     [payees, accounts, txn]
   )
+  // Each envelope's Available in the month this row is dated in. Asked only
+  // while the cell is open, so a register of closed rows fetches nothing.
+  const categoryCellOpen = isEditing('category')
+  const { hintOf } = useCategoryAvailable(categoryCellOpen ? budgetId : null, txn.date)
   const categoryOpts = useMemo(
-    () => filingCategoryOptions(categories, categoryGroups),
-    [categories, categoryGroups]
+    () =>
+      withHints(
+        filingCategoryOptions(categories, categoryGroups),
+        categoryCellOpen ? hintOf : undefined
+      ),
+    [categories, categoryGroups, categoryCellOpen, hintOf]
   )
 
   function handleCategoryChange(id: string | null) {

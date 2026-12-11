@@ -24,8 +24,20 @@ vi.mock('../../../api/categories', () => ({
   }),
   useCategoryGroups: () => ({ data: [{ id: 'g1', name: 'Everyday', is_archived: false }] }),
 }))
+const pickerProps = vi.hoisted(() => ({ current: null as Record<string, unknown> | null }))
 vi.mock('../../common/CategoryCombobox/CategoryCombobox', () => ({
-  CategoryCombobox: () => null,
+  CategoryCombobox: (props: Record<string, unknown>) => {
+    pickerProps.current = props
+    return null
+  },
+}))
+const availableFor = vi.hoisted(() => vi.fn())
+const hintOf = vi.hoisted(() => (id: string) => (id === 'cat-2' ? { hint: '$75.00' } : undefined))
+vi.mock('../../../hooks/useCategoryAvailable', () => ({
+  useCategoryAvailable: (budgetId: string | null, date: string) => {
+    availableFor(budgetId, date)
+    return { hintOf, readyToAssignHint: { hint: '$310.00' } }
+  },
 }))
 
 import { MoveMoneyForm } from './MoveMoneyForm'
@@ -39,7 +51,7 @@ function setup(available = -41.8) {
     <QueryClientProvider client={new QueryClient()}>
       <MoveMoneyForm
         budgetId="b1"
-        month="2026-09"
+        month="2026-09-01"
         category={CATEGORY}
         available={available}
         onClose={vi.fn()}
@@ -88,5 +100,16 @@ describe('MoveMoneyForm amount', () => {
 
     expect(screen.getByText('Enter an amount greater than zero')).toBeInTheDocument()
     expect(moveMoneyMutate).not.toHaveBeenCalled()
+  })
+})
+
+describe('MoveMoneyForm balances', () => {
+  it('shows each envelope and Ready to Assign with the month’s figures', () => {
+    setup()
+    expect(availableFor).toHaveBeenCalledWith('b1', '2026-09-01')
+    expect(pickerProps.current?.hintOf).toBe(hintOf)
+    expect(pickerProps.current?.topOptions).toEqual([
+      { id: '__tba__', label: 'Ready to Assign', hint: '$310.00' },
+    ])
   })
 })

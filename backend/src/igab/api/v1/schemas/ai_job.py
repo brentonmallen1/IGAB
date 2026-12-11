@@ -60,6 +60,9 @@ class AIJobResponse(ApiModel):
     #: or no transaction. The review list names it beside the model's own pick
     #: (`result.draft.category`), which is left as the model gave it.
     transaction_category_id: uuid.UUID | None
+    #: The created transaction's date now (`AIJob.transaction_date`), so the
+    #: category picker reads the right month's balances. None: no transaction.
+    transaction_date: date | None
     #: The created transaction is a split parent, so its category is its lines'
     #: and cannot be set here. False with no transaction. Required, and
     #: non-null: a path that skipped the loader fails validation rather than
@@ -107,6 +110,7 @@ class AIJobResponse(ApiModel):
             needs_review=job.needs_review,
             transaction_account_id=job.transaction_account_id,
             transaction_category_id=job.transaction_category_id,
+            transaction_date=job.transaction_date,
             transaction_is_split=job.transaction_is_split,
             card_ending_account_id=job.card_ending_account_id,
             bank_match=ReceiptBankMatch.model_validate(bank_match) if bank_match else None,
