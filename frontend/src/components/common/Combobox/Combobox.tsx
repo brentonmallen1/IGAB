@@ -11,6 +11,11 @@ export interface ComboboxOption {
   id: string
   label: string
   group?: string
+  /** A small right-aligned figure after the label, e.g. an envelope's
+   *  Available. Shown, never searched: typing matches the label only. */
+  hint?: string
+  /** `negative` draws the hint as a deficit (an overspent envelope). */
+  hintTone?: 'negative'
 }
 
 interface Props {
@@ -338,7 +343,14 @@ export function Combobox({
                           role="option"
                           aria-selected={opt.id === value}
                         >
-                          {opt.label}
+                          <span className="combobox__option-label">{opt.label}</span>
+                          {opt.hint && (
+                            <span
+                              className={`combobox__option-hint${opt.hintTone === 'negative' ? ' combobox__option-hint--negative' : ''}`}
+                            >
+                              {opt.hint}
+                            </span>
+                          )}
                         </li>
                       )
                     })}

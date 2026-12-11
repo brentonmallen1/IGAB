@@ -75,8 +75,9 @@ async def create_asset(
                 asset, recorded_on(body.value_as_of, body.client_today), body.value
             )
             # updated_at is onupdate=func.now(); the flush expired it, and
-            # lazy-loading it during serialization is sync-context IO.
-            await repo.session.refresh(asset)
+            # lazy-loading it during serialization is sync-context IO. The
+            # re-read also carries `valued_online`, which a refresh drops.
+            asset = await repo.get_or_raise(asset.id)
         if seeded is not None:
             await recorder.record(
                 budget_id=budget_id,
@@ -131,7 +132,11 @@ async def update_asset(
             before=before,
             after=after,
         )
-    return _out(asset)
+    # A changed type changes `valued_online` (a tracked house that is no
+    # longer a property is not checked), so re-read it from the database.
+    # Autoflush is off: flush first, or the re-read discards the edit.
+    await repo.session.flush()
+    return _out(await repo.get_or_raise(asset.id))
 
 
 @router.delete("/{budget_id}/assets/{asset_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -277,6 +282,7 @@ def _out(asset: Asset) -> AssetOut:
         current_value=asset.manual_value,
         value_as_of=asset.value_as_of,
         acquired_on=asset.acquired_on,
+        valued_online=asset.valued_online,
         created_at=asset.created_at,
         updated_at=asset.updated_at,
     )

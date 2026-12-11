@@ -536,7 +536,10 @@ describe('syncAccountId — which row shows a bank connection', () => {
   })
 
   it('is null for a valued asset, which is never an account', () => {
-    const [row] = buildAssetRows([], [{ id: 'house', name: 'House', current_value: 410_000 }])
+    const [row] = buildAssetRows(
+      [],
+      [{ id: 'house', name: 'House', current_value: 410_000, valued_online: false }]
+    )
     expect(row.syncAccountId).toBeNull()
   })
 
@@ -563,5 +566,30 @@ describe('syncAccountId — which row shows a bank connection', () => {
   it('is null for a manually tracked liability', () => {
     const [row] = buildLiabilityRows([], [liab({ linked_account_id: null })], new Set())
     expect(row.syncAccountId).toBeNull()
+  })
+})
+
+/**
+ * Every valued asset carried the pen and "Manually valued" — including a
+ * house or car whose figure a RealtyAPI/CarAPI check reads. The served
+ * `valued_online` picks the icon now.
+ */
+describe('asset row icon — typed in or read online', () => {
+  const house = { id: 'house', name: 'House', current_value: 410_000 }
+
+  it('is online for an asset a check reads', () => {
+    const [row] = buildAssetRows([], [{ ...house, valued_online: true }])
+    expect(row.icon).toBe('online')
+  })
+
+  it('is manual for an asset whose value is typed in', () => {
+    const [row] = buildAssetRows([], [{ ...house, valued_online: false }])
+    expect(row.icon).toBe('manual')
+  })
+
+  it('is null for an asset account, whose balance is its ledger', () => {
+    const brokerage = acct({ id: 'brokerage', on_budget: false, classification: 'asset' })
+    const [row] = buildAssetRows([brokerage], [])
+    expect(row.icon).toBeNull()
   })
 })

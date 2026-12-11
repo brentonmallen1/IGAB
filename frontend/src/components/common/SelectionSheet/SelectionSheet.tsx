@@ -5,10 +5,9 @@ import { BottomSheet } from '../BottomSheet/BottomSheet'
 import type { ComboboxOption } from '../Combobox/Combobox'
 import './SelectionSheet.css'
 
-export interface SelectionSheetOption extends ComboboxOption {
-  /** Small right-aligned hint, e.g. a distance ("~120 m") */
-  hint?: string
-}
+/** A Combobox option; its `hint` and `hintTone` (a distance, an envelope's
+ *  Available) are drawn right-aligned here too. */
+export type SelectionSheetOption = ComboboxOption
 
 export interface SelectionSheetSection {
   label: string
@@ -104,7 +103,13 @@ export function SelectionSheet({
         onClick={() => pick(o.id)}
       >
         <span className="selection-sheet__option-label">{o.label}</span>
-        {o.hint && <span className="selection-sheet__option-hint">{o.hint}</span>}
+        {o.hint && (
+          <span
+            className={`selection-sheet__option-hint${o.hintTone === 'negative' ? ' selection-sheet__option-hint--negative' : ''}`}
+          >
+            {o.hint}
+          </span>
+        )}
         {o.id === value && <Check size={16} className="selection-sheet__check" />}
       </button>
     )

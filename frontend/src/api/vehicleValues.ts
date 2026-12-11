@@ -119,6 +119,9 @@ export function useAssetVehicle(budgetId: string | null, assetId: string | null)
 function invalidateVehicle(qc: ReturnType<typeof useQueryClient>, budgetId: string) {
   qc.invalidateQueries({ queryKey: [ROOT.vehicleSettings, budgetId] })
   qc.invalidateQueries({ queryKey: [ROOT.assetVehicle, budgetId] })
+  // Tracking on or off is the asset's served `valued_online` (the sidebar's
+  // globe or pen), so the asset list is re-read with it.
+  qc.invalidateQueries({ queryKey: [ROOT.assets, budgetId] })
 }
 
 export function useUpdateVehicleSettings(budgetId: string) {

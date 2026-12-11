@@ -184,6 +184,10 @@ export interface AIJob {
    *  a label, and stays exactly as the model gave it. Null when the row is
    *  uncategorized, a split, or does not exist. */
   transaction_category_id: string | null
+  /** The created transaction's date NOW — served (`AIJob.transaction_date`),
+   *  so the category picker shows the right month's envelope balances. Null
+   *  when there is no transaction. */
+  transaction_date: string | null
   /** The created transaction is a split parent: its category is its lines',
    *  and the server refuses one on the parent. False with no transaction. */
   transaction_is_split: boolean

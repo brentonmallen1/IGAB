@@ -52,10 +52,12 @@ vi.mock('../../../api/accounts', () => ({
     data: [{ id: 'acc-1', name: 'Checking', on_budget: true, is_closed: false }],
   }),
 }))
-vi.mock('./useCategoryAvailable', () => ({
+vi.mock('../../../hooks/useCategoryAvailable', () => ({
   useCategoryAvailable: () => ({
     balances: new Map(),
+    hintOf: () => undefined,
     hintFor: () => undefined,
+    readyToAssignHint: undefined,
     readServerBalance: async () => null,
   }),
 }))

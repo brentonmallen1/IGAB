@@ -14,6 +14,7 @@ import {
   Plus,
   Link2,
   PenLine,
+  Globe,
   RefreshCw,
 } from 'lucide-react'
 import { useAccounts } from '../../../api/accounts'
@@ -431,6 +432,10 @@ export function Sidebar() {
                     row.icon === 'manual' ? (
                       <span className="sidebar__liability-icon" title="Manually valued">
                         <PenLine size={12} />
+                      </span>
+                    ) : row.icon === 'online' ? (
+                      <span className="sidebar__liability-icon" title="Valued online">
+                        <Globe size={12} />
                       </span>
                     ) : undefined
                   }

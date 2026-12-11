@@ -2339,6 +2339,12 @@ class AIJob(Base):
     #: when there is no transaction. Populated by the same loader.
     transaction_is_split: Mapped[bool] = query_expression()
 
+    #: The date of that transaction as it is now. None when there is no row.
+    #: The category picker on the review list shows each envelope's Available
+    #: for the month the row is dated in, and the draft's date is only what
+    #: the model read. Populated by the same loader.
+    transaction_date: Mapped[_PyDate | None] = query_expression()
+
     #: Which account owns the card that paid, read off the receipt
     #: (`result.draft.card_last4`) and looked up in `account_card_endings`.
     #: None when the receipt showed no card, or its ending is not on file.
@@ -2478,6 +2484,11 @@ class Asset(Base):
     # check fills it from the last sale when empty, and never overwrites it.
     acquired_on: Mapped[_PyDate | None] = mapped_column(Date)
     is_deleted: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    #: Whether its value is read online (a tracked house or car) —
+    #: `property_filters.IS_VALUED_ONLINE`. Not a column: it is a fact about
+    #: the profile tables and the asset's type, which change without this row
+    #: changing. Populated only by `AssetRepository.with_valued_online`.
+    valued_online: Mapped[bool] = query_expression()
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

@@ -179,6 +179,9 @@ export function useAssetProperty(budgetId: string | null, assetId: string | null
 function invalidateProperty(qc: ReturnType<typeof useQueryClient>, budgetId: string) {
   qc.invalidateQueries({ queryKey: [ROOT.propertySettings, budgetId] })
   qc.invalidateQueries({ queryKey: [ROOT.assetProperty, budgetId] })
+  // Tracking on or off is the asset's served `valued_online` (the sidebar's
+  // globe or pen), so the asset list is re-read with it.
+  qc.invalidateQueries({ queryKey: [ROOT.assets, budgetId] })
 }
 
 export function useUpdatePropertySettings(budgetId: string) {

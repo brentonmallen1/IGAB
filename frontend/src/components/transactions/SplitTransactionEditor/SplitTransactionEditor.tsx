@@ -22,6 +22,8 @@ import { apiErrorMessage } from '../../../api/client'
 import { AmountInput } from '../../common/AmountInput/AmountInput'
 import { Combobox } from '../../common/Combobox/Combobox'
 import { filingCategoryOptions } from '../../../utils/categoryPickers'
+import { withHints } from '../../../utils/categoryHints'
+import { useCategoryAvailable } from '../../../hooks/useCategoryAvailable'
 import { keepsSelection } from '../../../utils/keepsSelection'
 import type { Category, CategoryGroup, Transaction } from '../../../types'
 import { Button, Field, IconButton, Input, inputLook } from '../../ui'
@@ -56,6 +58,9 @@ export function SplitTransactionEditor({ transaction: txn, categories, categoryG
   // `lines`, which as a reference never changes — without it the editor sat
   // on "Loading lines…" for good.
   const editingThis = splitEditing?.transactionId === txn.id
+  // Each envelope's Available in the row's month, asked only while this row
+  // is the one being split (every register row mounts this editor).
+  const { hintOf } = useCategoryAvailable(editingThis ? budgetId : null, txn.date)
   const awaitingLines = editingThis && !splitEditing.loaded
   useEffect(() => {
     if (lines && awaitingLines) seedSplits(txn.id, draftsFromLines(lines))
@@ -81,7 +86,7 @@ export function SplitTransactionEditor({ transaction: txn, categories, categoryG
 
   // The list every picker that files a leg offers. A split line is a leg
   // like any other.
-  const categoryOptions = filingCategoryOptions(categories, categoryGroups)
+  const categoryOptions = withHints(filingCategoryOptions(categories, categoryGroups), hintOf)
 
   async function handleSave() {
     if (!isValid || !loaded) return

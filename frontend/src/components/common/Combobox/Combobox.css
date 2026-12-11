@@ -182,10 +182,35 @@
 }
 
 .combobox__option {
+  display: flex;
+  align-items: baseline;
+  gap: var(--spacing-sm);
   padding: 6px var(--spacing-sm);
   font-size: var(--font-size-sm);
   color: var(--text-primary);
   cursor: pointer;
+}
+
+/* The name gives way to the figure: a long envelope name ellipsizes, the
+   figure after it never wraps or shrinks. */
+.combobox__option-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.combobox__option-hint {
+  flex-shrink: 0;
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.combobox__option-hint--negative {
+  color: var(--color-negative);
 }
 
 .combobox__option--highlighted {
