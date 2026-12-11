@@ -43,6 +43,14 @@ interface Props {
  *  module constant so the hook sees one stable object. */
 const DROPDOWN = { width: 'trigger', minWidth: DROPDOWN_MIN_WIDTH } as const
 
+/** An option's hint, drawn after its label — the one look for it, shared by
+ *  this dropdown and the phone's SelectionSheet. Nothing when there's none. */
+export function OptionHint({ option }: { option: ComboboxOption }) {
+  if (!option.hint) return null
+  const tone = option.hintTone === 'negative' ? ' combobox__option-hint--negative' : ''
+  return <span className={`combobox__option-hint${tone}`}>{option.hint}</span>
+}
+
 export function Combobox({
   value,
   options,
@@ -344,13 +352,7 @@ export function Combobox({
                           aria-selected={opt.id === value}
                         >
                           <span className="combobox__option-label">{opt.label}</span>
-                          {opt.hint && (
-                            <span
-                              className={`combobox__option-hint${opt.hintTone === 'negative' ? ' combobox__option-hint--negative' : ''}`}
-                            >
-                              {opt.hint}
-                            </span>
-                          )}
+                          <OptionHint option={opt} />
                         </li>
                       )
                     })}

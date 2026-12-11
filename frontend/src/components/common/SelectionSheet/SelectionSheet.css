@@ -59,17 +59,6 @@
   color: var(--text-muted);
 }
 
-.selection-sheet__option-hint {
-  font-size: var(--font-size-xs);
-  font-variant-numeric: tabular-nums;
-  color: var(--text-muted);
-  flex-shrink: 0;
-}
-
-.selection-sheet__option-hint--negative {
-  color: var(--color-negative);
-}
-
 .selection-sheet__check {
   color: var(--color-accent);
   flex-shrink: 0;

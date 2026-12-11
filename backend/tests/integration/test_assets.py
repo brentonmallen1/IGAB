@@ -386,8 +386,9 @@ async def test_a_sold_asset_stays_in_the_picker(api_client, db_session):
 # ── valued_online: the sidebar's pen vs globe ─────────────────────────────
 #
 # The sidebar called every valued asset "Manually valued", including houses
-# and cars whose figure is read online. `valued_online` is the scheduler's own
-# predicate (`property_filters.IS_VALUED_ONLINE`), served on every path.
+# and cars whose figure is read online. `valued_online` is built from the
+# tracked-house/car predicates (`property_filters.IS_VALUED_ONLINE`), served on
+# every path.
 
 
 async def _tracked_house(db_session, budget, *, enabled=True):
@@ -454,6 +455,29 @@ async def test_valued_online_follows_a_type_change_on_the_update_response(api_cl
     assert resp.json()["asset_type"] == "other"
     assert resp.json()["valued_online"] is False
     assert await _served(api_client, budget) == {"Maple St House": False}
+
+
+async def test_valued_online_is_false_for_a_house_with_no_profile(api_client, db_session):
+    """Typed as a property but never given an address: nothing reads it."""
+    budget = await _budget(db_session, api_client.test_user)
+    await _asset(db_session, budget, asset_type="property")
+
+    assert await _served(api_client, budget) == {"Maple St House": False}
+
+
+async def test_valued_online_ignores_a_paused_schedule(api_client, db_session):
+    """Cadence "off" stops the scheduler (`_due`) but not Check now: the value
+    still comes from online, so the globe stays. See `IS_VALUED_ONLINE`."""
+    from igab.db.models import PropertyValuationSettings, VehicleValuationSettings
+
+    budget = await _budget(db_session, api_client.test_user)
+    await _tracked_house(db_session, budget)
+    await _tracked_car(db_session, budget)
+    db_session.add(PropertyValuationSettings(budget_id=budget.id, cadence="off"))
+    db_session.add(VehicleValuationSettings(budget_id=budget.id, cadence="off"))
+    await db_session.flush()
+
+    assert await _served(api_client, budget) == {"Maple St House": True, "Hatchback": True}
 
 
 async def test_valued_online_is_served_on_create(api_client, db_session):

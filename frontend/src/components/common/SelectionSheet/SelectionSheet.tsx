@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Check, Plus } from 'lucide-react'
 import { SearchInput } from '../../ui'
 import { BottomSheet } from '../BottomSheet/BottomSheet'
-import type { ComboboxOption } from '../Combobox/Combobox'
+import { OptionHint, type ComboboxOption } from '../Combobox/Combobox'
 import './SelectionSheet.css'
 
 /** A Combobox option; its `hint` and `hintTone` (a distance, an envelope's
@@ -103,13 +103,7 @@ export function SelectionSheet({
         onClick={() => pick(o.id)}
       >
         <span className="selection-sheet__option-label">{o.label}</span>
-        {o.hint && (
-          <span
-            className={`selection-sheet__option-hint${o.hintTone === 'negative' ? ' selection-sheet__option-hint--negative' : ''}`}
-          >
-            {o.hint}
-          </span>
-        )}
+        <OptionHint option={o} />
         {o.id === value && <Check size={16} className="selection-sheet__check" />}
       </button>
     )

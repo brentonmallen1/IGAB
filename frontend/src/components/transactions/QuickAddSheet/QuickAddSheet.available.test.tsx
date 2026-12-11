@@ -225,7 +225,7 @@ describe('the category picker', () => {
     await monthLoaded()
     fireEvent.click(screen.getByLabelText('Category'))
     const hint = (name: string) =>
-      optionRow(name).querySelector('.selection-sheet__option-hint')?.textContent
+      optionRow(name).querySelector('.combobox__option-hint')?.textContent
     await waitFor(() => expect(hint('Groceries')).toBe('$240.00'))
     expect(hint('Household')).toBe('-$12.50')
   })
@@ -235,7 +235,7 @@ describe('the category picker', () => {
     await monthLoaded()
     fireEvent.click(screen.getByLabelText('Category'))
     await waitFor(() => expect(optionRow('Groceries').textContent).toContain('$240.00'))
-    expect(optionRow('Paycheck').querySelector('.selection-sheet__option-hint')).toBeNull()
+    expect(optionRow('Paycheck').querySelector('.combobox__option-hint')).toBeNull()
   })
 
   it("asks for the month the transaction is dated in, not today's", async () => {
@@ -245,9 +245,9 @@ describe('the category picker', () => {
     await waitFor(() => expect(h.get).toHaveBeenCalledWith('/budget-1/months/2026-01-01'))
     fireEvent.click(screen.getByLabelText('Category'))
     await waitFor(() =>
-      expect(
-        optionRow('Groceries').querySelector('.selection-sheet__option-hint')?.textContent
-      ).toBe('$75.00')
+      expect(optionRow('Groceries').querySelector('.combobox__option-hint')?.textContent).toBe(
+        '$75.00'
+      )
     )
   })
 
@@ -275,9 +275,9 @@ describe('before an account is chosen', () => {
     await monthLoaded()
     fireEvent.click(screen.getByLabelText('Category'))
     await waitFor(() =>
-      expect(
-        optionRow('Groceries').querySelector('.selection-sheet__option-hint')?.textContent
-      ).toBe('$240.00')
+      expect(optionRow('Groceries').querySelector('.combobox__option-hint')?.textContent).toBe(
+        '$240.00'
+      )
     )
   })
 })
