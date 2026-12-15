@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react'
-import { useParams, useSearchParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Copy, Pencil, Upload } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useShallow } from 'zustand/react/shallow'
@@ -32,6 +32,8 @@ import { usePendingReviewCountForAccount } from '../../api/transactions'
 import { usePendingMatchesForAccount, useRejectAllMatches } from '../../api/simplefin'
 import { useAppStore } from '../../stores/appStore'
 import { useSyncAccount } from '../../hooks/useSyncAccount'
+import { useSyncFaults } from '../../hooks/useSyncFaults'
+import { SIMPLEFIN_SETTINGS_HREF } from '../SettingsPage/settingsSections'
 import { useUIStore } from '../../stores/uiStore'
 import { useFormatters } from '../../hooks/useFormatters'
 import { resolveHeaderCollapsed } from './headerCollapse'
@@ -40,7 +42,7 @@ import { AccountStatusPills, BankDriftLine, PendingLine } from './AccountFacts'
 import { AccountPhoneHeader } from './AccountPhoneHeader'
 import { AccountToolsSheet } from './AccountToolsSheet'
 import { AccountNoticesSheet } from './AccountNoticesSheet'
-import { accountNotices, duplicatesPhrase } from './accountNotices'
+import { LINK_NOTICE_ACTION, accountNotices, duplicatesPhrase } from './accountNotices'
 import { bankDriftNotice } from './bankDriftNotice'
 import './AccountPage.css'
 import { Banner, Button, IconButton, PageHeader } from '../../components/ui'
@@ -79,6 +81,8 @@ export function AccountPage() {
     setTransactionSearch,
   } = useUIStore()
   const sync = useSyncAccount(budgetId)
+  const syncFaults = useSyncFaults(budgetId)
+  const navigate = useNavigate()
   const refetchWindow = useRefetchAccountWindow(accountId, budgetId)
   const [syncMsg, setSyncMsg] = useState<string | null>(null)
   const activeModal = useUIStore((s) => s.activeModal)
@@ -234,7 +238,12 @@ export function AccountPage() {
     review: isReconcilingHere ? null : reviewCounts,
     duplicates: pendingMatches.length,
     drift: driftNotice,
+    syncFault: syncFaults.get(accountId) ?? null,
   })
+  // A link fault's fix, for the phone's sheet and the desktop banner alike.
+  const openBankSettings = () => navigate(SIMPLEFIN_SETTINGS_HREF)
+  const editAccount = () => openModal('account', accountId)
+  const linkNotice = notices.find((n) => n.kind === 'signin' || n.kind === 'link')
 
   // A debt account has APR and a minimum payment whether or not anyone has
   // entered them, so the page has a place for them either way. Cards get the
@@ -306,6 +315,8 @@ export function AccountPage() {
             notices={notices}
             onReviewDuplicates={() => setShowMatchModal(true)}
             onViewReview={() => setTransactionSearch(REVIEW_SEARCH)}
+            onOpenBankSettings={openBankSettings}
+            onEditAccount={editAccount}
           />
         </>
       ) : (
@@ -421,6 +432,22 @@ export function AccountPage() {
         <div className="account-page__notices">
           {terms}
           <div className="account-page__banners">
+            {linkNotice && (
+              <Banner
+                tone="warning"
+                title={linkNotice.title}
+                actions={
+                  <Button
+                    size="sm"
+                    onClick={linkNotice.kind === 'signin' ? openBankSettings : editAccount}
+                  >
+                    {LINK_NOTICE_ACTION[linkNotice.kind === 'signin' ? 'signin' : 'link']}
+                  </Button>
+                }
+              >
+                {linkNotice.detail}
+              </Banner>
+            )}
             {!isReconcilingHere && (
               <PendingReviewBanner
                 budgetId={budgetId}

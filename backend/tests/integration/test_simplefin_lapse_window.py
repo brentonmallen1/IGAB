@@ -195,6 +195,72 @@ class TestALapsedLinkKeepsItsStamp:
         assert abs((asked.since - (served - timedelta(days=SYNC_OVERLAP_DAYS))).total_seconds()) < 5
 
 
+class TestALapseNamesItsAccounts:
+    """A `con.auth` names the bridge's institution connection, not an account,
+    so the run records which accounts sit behind it. Without that the nav said
+    a bank needed signing in again while the account itself showed a fresh
+    cloud: the sidebar could not tie the error to any row."""
+
+    async def _two_banks(self, db_session, user=None):
+        services, budget, account, conn = await _setup(db_session, user)
+        other = await create_account(
+            db_session, budget, "Sapphire Savings", simplefin_account_id=OTHER
+        )
+        await db_session.flush()
+        return services, budget, account, other, conn
+
+    async def _sync(self, services, conn, errors: list[SimpleFINError]) -> dict:
+        with PATCH_DECRYPT:
+            return await _service(
+                services,
+                [],
+                names={ACCT: "HARBORSTONE CHECKING", OTHER: "SAPPHIRE SAVINGS"},
+                connections={ACCT: CONN, OTHER: OTHER_CONN},
+                errors=errors,
+            ).sync(conn.id)
+
+    async def test_names_only_the_accounts_on_the_lapsed_connection(self, db_session):
+        services, budget, account, other, conn = await self._two_banks(db_session)
+        lapse = SimpleFINError(code="con.auth", message="Auth required", connection_id=CONN)
+
+        result = await self._sync(services, conn, [lapse])
+
+        [error] = result["bank_errors"]
+        assert error["account_ids"] == [str(account.id)], "Sapphire's link is healthy"
+
+    async def test_a_lapse_naming_no_connection_names_every_account(self, db_session):
+        """`held_by_lapse` holds every stamp when the error does not say which
+        connection lapsed; the badge names the same accounts."""
+        services, budget, account, other, conn = await self._two_banks(db_session)
+        lapse = SimpleFINError(code="con.auth", message="Auth required", connection_id=None)
+
+        result = await self._sync(services, conn, [lapse])
+
+        [error] = result["bank_errors"]
+        assert sorted(error["account_ids"]) == sorted([str(account.id), str(other.id)])
+
+    async def test_another_error_names_no_accounts(self, db_session):
+        services, budget, account, other, conn = await self._two_banks(db_session)
+        hiccup = SimpleFINError(code="gen.conn", message="Try again later", connection_id=CONN)
+
+        result = await self._sync(services, conn, [hiccup])
+
+        [error] = result["bank_errors"]
+        assert "account_ids" not in error
+
+    async def test_health_serves_the_accounts_behind_needs_auth(self, db_session, api_client):
+        services, budget, account, other, conn = await self._two_banks(
+            db_session, api_client.test_user
+        )
+        lapse = SimpleFINError(code="con.auth", message="Auth required", connection_id=CONN)
+        await self._sync(services, conn, [lapse])
+
+        body = (await api_client.get(f"/api/v1/{budget.id}/simplefin/sync-runs/health")).json()
+
+        [needs_auth] = body["needs_auth"]
+        assert needs_auth["account_ids"] == [str(account.id)]
+
+
 class TestAStandingGapIsAnAdvisory:
     """`bank_drift_persists`, served on the account: an unreconciled bank-fed
     checking account whose ledger has sat exactly $80.00 above the bank for

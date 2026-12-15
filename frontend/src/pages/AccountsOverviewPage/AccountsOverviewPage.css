@@ -117,15 +117,16 @@
 }
 
 .accounts-overview__sync-info--fresh {
-  color: var(--color-positive);
+  color: var(--text-muted);
 }
-.accounts-overview__sync-info--stale {
+.accounts-overview__sync-info--stale,
+.accounts-overview__sync-info--drift {
   color: var(--color-warning);
 }
-.accounts-overview__sync-info--error {
-  color: var(--color-negative);
-}
-.accounts-overview__sync-info--never {
+.accounts-overview__sync-info--error,
+.accounts-overview__sync-info--never,
+.accounts-overview__sync-info--auth,
+.accounts-overview__sync-info--link {
   color: var(--color-negative);
 }
 .accounts-overview__sync-info--disabled,

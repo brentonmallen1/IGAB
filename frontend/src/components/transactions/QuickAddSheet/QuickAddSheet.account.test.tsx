@@ -3,9 +3,14 @@
  *
  * v2026.09.21 stopped pre-selecting the account, and Scan and Save sat
  * disabled until one was picked — greyed out, with nothing on screen saying
- * why, so on a phone it read as "scanning is broken". Both now ask: they open
- * the account picker, choosing one carries on with what was tapped, and a
- * dismissed picker leaves the Account row marked with what is waiting on it.
+ * why, so on a phone it read as "scanning is broken". Both now ask: choosing
+ * an account carries on with what was tapped, and a dismissed picker leaves
+ * the Account row marked with what is waiting on it.
+ *
+ * Scan asks AFTER the photo. It used to ask first, only because iOS opens
+ * the camera inside a tap and nowhere else — which put a question about
+ * accounts between the person and the receipt in their hand. The photos are
+ * held while the account is asked, and a dismissed picker keeps them.
  */
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -26,9 +31,7 @@ vi.mock('../../../api/transactions', () => ({
 }))
 vi.mock('../../../api/attachments', () => ({
   ATTACHMENT_ACCEPT: '',
-  isAttachableFile: () => true,
-  isTooLargeToAttach: () => false,
-  MAX_ATTACHMENT_LABEL: '10 MB',
+  acceptAttachable: (files: Iterable<File>) => Array.from(files),
   uploadFilesToTransaction: vi.fn(() => Promise.resolve({ failed: [] })),
 }))
 vi.mock('../../../api/ai', () => ({
@@ -143,66 +146,134 @@ function optionRow(name: string): HTMLElement {
   return label!.closest('button')!
 }
 
-describe('Scan receipt before an account is chosen', () => {
+const LET_RECEIPT_DECIDE = 'Let the receipt decide — its card, or AI Activity asks'
+const DECIDE_LATER = 'Decide later — it waits in AI Activity'
+const receipt = (name = 'receipt.jpg') => new File(['x'], name, { type: 'image/jpeg' })
+const pick = (...files: File[]) => fireEvent.change(scanInput(), { target: { files } })
+const offeredAccounts = () =>
+  screen
+    .queryAllByText('Checking')
+    .filter((el) => el.className.includes('selection-sheet__option-label'))
+
+describe('Scan receipt: the photo first, then the account', () => {
   it('is tappable, not disabled, with no account', () => {
     renderSheet()
     expect(scanButton()).not.toBeDisabled()
   })
 
-  it('asks for the account, then goes straight on to the camera', async () => {
+  it('opens the camera straight away, before any account question', () => {
     renderSheet()
     fireEvent.click(scanButton())
-
-    // The picker opened instead of the camera.
-    expect(opened).toEqual([])
-    fireEvent.click(optionRow('Checking'))
 
     expect(opened).toEqual([scanInput()])
-    expect(accountRow()).not.toHaveClass('quick-add__row--asked')
-
-    const receipt = new File(['x'], 'receipt.jpg', { type: 'image/jpeg' })
-    fireEvent.change(scanInput(), { target: { files: [receipt] } })
-    await waitFor(() =>
-      expect(h.submit).toHaveBeenCalledWith({ file: receipt, accountId: 'acc-1' })
-    )
+    expect(offeredAccounts()).toEqual([])
   })
 
-  it('marks the Account row when the picker is dismissed unanswered', () => {
+  it('asks which account paid once the photo is back, then queues it there', async () => {
     renderSheet()
     fireEvent.click(scanButton())
-    // Not while the picker covers it — the pulse would play out of sight.
-    expect(accountRow()).not.toHaveClass('quick-add__row--asked')
+    const photo = receipt()
+    pick(photo)
 
+    expect(screen.getByText('Which account paid?')).toBeInTheDocument()
+    expect(h.submit).not.toHaveBeenCalled()
+    fireEvent.click(optionRow('Checking'))
+
+    await waitFor(() => expect(h.submit).toHaveBeenCalledWith({ file: photo, accountId: 'acc-1' }))
+    expect(accountRow()).not.toHaveClass('quick-add__row--asked')
+  })
+
+  it('counts the photos in the question when there are several', () => {
+    renderSheet()
+    fireEvent.click(scanButton())
+    pick(receipt('a.jpg'), receipt('b.jpg'))
+
+    expect(screen.getByText('Which account paid for these 2?')).toBeInTheDocument()
+  })
+
+  it('lets the receipt decide: queued with no account', async () => {
+    renderSheet()
+    fireEvent.click(scanButton())
+    const photo = receipt()
+    pick(photo)
+    fireEvent.click(optionRow(LET_RECEIPT_DECIDE))
+
+    await waitFor(() => expect(h.submit).toHaveBeenCalledWith({ file: photo, accountId: null }))
+  })
+
+  it('keeps the photos when the question is dismissed, and asks again on request', async () => {
+    renderSheet()
+    fireEvent.click(scanButton())
+    const photo = receipt()
+    pick(photo)
     fireEvent.keyDown(document, { key: 'Escape' })
 
+    expect(h.submit).not.toHaveBeenCalled()
+    expect(screen.getByText('1 receipt waiting for an account')).toBeInTheDocument()
     expect(accountRow()).toHaveClass('quick-add__row--asked')
-    expect(screen.getByText('Choose account to scan')).toBeInTheDocument()
-    expect(opened).toEqual([])
+    expect(screen.getByText('Choose account for receipt')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Choose account' }))
+    fireEvent.click(optionRow('Checking'))
+
+    await waitFor(() => expect(h.submit).toHaveBeenCalledWith({ file: photo, accountId: 'acc-1' }))
+    expect(screen.queryByText('1 receipt waiting for an account')).toBeNull()
   })
 
-  it('does not open the camera when the account is chosen from its own row later', () => {
+  it('drops the held photos on Discard, queuing nothing', () => {
     renderSheet()
     fireEvent.click(scanButton())
+    pick(receipt())
+    fireEvent.keyDown(document, { key: 'Escape' })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }))
+
+    expect(screen.queryByText('1 receipt waiting for an account')).toBeNull()
+    expect(h.submit).not.toHaveBeenCalled()
+  })
+
+  it('does not send held photos when the account is picked from its own row', () => {
+    renderSheet()
+    fireEvent.click(scanButton())
+    pick(receipt())
     fireEvent.keyDown(document, { key: 'Escape' })
 
     fireEvent.click(accountRow())
     fireEvent.click(optionRow('Checking'))
 
-    // The Scan tap was abandoned with the first picker; picking now is just
-    // picking. The mark clears once the question is answered.
-    expect(opened).toEqual([])
-    expect(accountRow()).not.toHaveClass('quick-add__row--asked')
+    // Picking from the row is just picking; the banner still offers to send.
+    expect(h.submit).not.toHaveBeenCalled()
+    expect(screen.getByText('1 receipt waiting for an account')).toBeInTheDocument()
   })
 
-  it('opens the camera directly once an account is chosen', () => {
+  it('asks nothing once an account is chosen: the photo goes straight to it', async () => {
     renderSheet()
     fireEvent.click(accountRow())
     fireEvent.click(optionRow('Checking'))
 
     fireEvent.click(scanButton())
+    const photo = receipt()
+    pick(photo)
 
-    expect(opened).toEqual([scanInput()])
-    expect(accountRow()).not.toHaveClass('quick-add__row--asked')
+    await waitFor(() => expect(h.submit).toHaveBeenCalledWith({ file: photo, accountId: 'acc-1' }))
+    expect(screen.queryByText('Which account paid?')).toBeNull()
+  })
+
+  it('retries a failed upload the receipt was left to place — it used to do nothing', async () => {
+    // Retry read the form's account, which is empty when the receipt decides,
+    // so scanReceipts returned before sending anything.
+    h.submit.mockRejectedValueOnce(new Error('offline'))
+    renderSheet()
+    fireEvent.click(scanButton())
+    const photo = receipt()
+    pick(photo)
+    fireEvent.click(optionRow(LET_RECEIPT_DECIDE))
+    const retry = await screen.findByRole('button', { name: 'Retry' })
+
+    fireEvent.click(retry)
+
+    await waitFor(() => expect(h.submit).toHaveBeenCalledTimes(2))
+    expect(h.submit).toHaveBeenLastCalledWith({ file: photo, accountId: null })
   })
 })
 
@@ -266,24 +337,13 @@ describe('Save before an account is chosen', () => {
   })
 })
 
-describe('Scan receipt, deciding the account later', () => {
-  const DECIDE_LATER = 'Decide later — it waits in AI Activity'
-
-  it('scans with no account, straight on to the camera', async () => {
-    renderSheet()
-    fireEvent.click(scanButton())
-    fireEvent.click(optionRow(DECIDE_LATER))
-
-    expect(opened).toEqual([scanInput()])
-    const receipt = new File(['x'], 'receipt.jpg', { type: 'image/jpeg' })
-    fireEvent.change(scanInput(), { target: { files: [receipt] } })
-    await waitFor(() => expect(h.submit).toHaveBeenCalledWith({ file: receipt, accountId: null }))
-  })
-
+describe('Deciding the account later is only for scans and descriptions', () => {
   const offered = () =>
-    screen
-      .queryAllByText(DECIDE_LATER)
-      .filter((el) => el.className.includes('selection-sheet__option-label'))
+    [LET_RECEIPT_DECIDE, DECIDE_LATER].flatMap((label) =>
+      screen
+        .queryAllByText(label)
+        .filter((el) => el.className.includes('selection-sheet__option-label'))
+    )
 
   it('is not offered when the account row is opened on its own', () => {
     renderSheet()
@@ -349,7 +409,7 @@ describe('Describe it, like Scan receipt', () => {
   it('may decide the account later', () => {
     renderSheet()
     fireEvent.click(describeButton())
-    fireEvent.click(optionRow('Decide later — it waits in AI Activity'))
+    fireEvent.click(optionRow(DECIDE_LATER))
     expect(sheet()).toHaveAttribute('data-account', 'none')
   })
 

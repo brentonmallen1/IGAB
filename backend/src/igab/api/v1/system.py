@@ -11,6 +11,18 @@ from igab.services.settings_service import SettingsService
 router = APIRouter(route_class=CommitRoute)
 
 
+@router.get("/health")
+async def health() -> dict[str, str]:
+    """Liveness under /api/, the only prefix nginx proxies to the API.
+
+    The app's reachability probe and the AIO container healthcheck both call
+    this. The root `/health` cannot serve them: through nginx it falls to the
+    SPA fallback and answers 200 with the API down. No auth and no database:
+    it answers "is the API process reachable", nothing more.
+    """
+    return {"status": "ok"}
+
+
 @router.get("/system/update-status", response_model=UpdateStatusResponse)
 async def get_update_status(
     current_user: CurrentUser,

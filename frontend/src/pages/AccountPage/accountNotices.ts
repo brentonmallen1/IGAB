@@ -1,6 +1,7 @@
 import type { PendingReviewCounts } from '../../api/transactions'
 import { reviewBreakdown, reviewPhrase } from '../../components/accounts/pendingReview'
 import type { DriftNotice } from './bankDriftNotice'
+import { SYNC_FAULT_LABEL, type SyncFault } from '../../utils/syncFaults'
 
 /**
  * What an account has waiting, as one list — the phone's notice pill and the
@@ -18,7 +19,16 @@ import type { DriftNotice } from './bankDriftNotice'
  * served facts, which the server never decides.
  */
 
-export type NoticeKind = 'duplicates' | 'bank' | 'review'
+/** `signin` and `link` are the bank link's own faults (utils/syncFaults);
+ *  `bank` is the balance sentence. */
+export type NoticeKind = 'signin' | 'link' | 'duplicates' | 'bank' | 'review'
+
+/** What fixes a link fault, worded once for the phone's sheet and the
+ *  desktop's banner. */
+export const LINK_NOTICE_ACTION: Record<'signin' | 'link', string> = {
+  signin: 'Open bank settings',
+  link: 'Account settings',
+}
 
 /** `warning`: something is off and wants fixing. `info`: worth a look, no
  *  money is wrong — the same split as the sidebar's dot (accountAttention). */
@@ -36,6 +46,8 @@ export interface NoticeFacts {
   /** Possible duplicates waiting on this account. */
   duplicates: number
   drift: DriftNotice | null
+  /** This account's bank-link fault from the latest sync (useSyncFaults). */
+  syncFault: SyncFault | null
 }
 
 /** "2 possible duplicates" — the desktop banner's opening words too. */
@@ -44,11 +56,28 @@ export function duplicatesPhrase(count: number): string {
 }
 
 /**
- * Most pressing first: a duplicate counts money twice, a bank gap may mean
- * rows never arrived, and a row to review is only waiting on a look.
+ * Most pressing first: a link that stopped importing hides every row after
+ * it, a duplicate counts money twice, a bank gap may mean rows never arrived,
+ * and a row to review is only waiting on a look.
+ *
+ * A drift fault is not repeated as a link notice: `drift` already says it,
+ * from the account's own served figures.
  */
-export function accountNotices({ review, duplicates, drift }: NoticeFacts): AccountNotice[] {
+export function accountNotices({
+  review,
+  duplicates,
+  drift,
+  syncFault,
+}: NoticeFacts): AccountNotice[] {
   const notices: AccountNotice[] = []
+  if (syncFault && syncFault.kind !== 'drift') {
+    notices.push({
+      kind: syncFault.kind === 'auth' ? 'signin' : 'link',
+      tone: 'warning',
+      title: SYNC_FAULT_LABEL[syncFault.kind],
+      detail: syncFault.text,
+    })
+  }
   if (duplicates > 0) {
     notices.push({
       kind: 'duplicates',

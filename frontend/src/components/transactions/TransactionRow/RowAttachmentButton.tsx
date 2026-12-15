@@ -6,7 +6,7 @@ import { apiClient } from '../../../api/client'
 import {
   ATTACHMENT_ACCEPT,
   fetchAttachmentBlob,
-  isAttachableFile,
+  acceptAttachable,
   isPdfAttachment,
   uploadFilesToTransaction,
   type Attachment,
@@ -57,7 +57,7 @@ export function RowAttachmentButton({ transactionId, hasAttachment }: Props) {
   }
 
   async function onFiles(list: FileList | null) {
-    const files = Array.from(list ?? []).filter(isAttachableFile)
+    const files = acceptAttachable(list ?? [])
     if (files.length === 0) return
     setBusy(true)
     try {

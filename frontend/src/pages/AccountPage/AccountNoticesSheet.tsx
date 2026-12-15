@@ -1,6 +1,6 @@
-import { AlertTriangle, Copy, Info } from 'lucide-react'
+import { AlertTriangle, Copy, Info, KeyRound, Unlink } from 'lucide-react'
 import { BottomSheet } from '../../components/common/BottomSheet/BottomSheet'
-import type { AccountNotice, NoticeKind } from './accountNotices'
+import { LINK_NOTICE_ACTION, type AccountNotice, type NoticeKind } from './accountNotices'
 import './AccountSheets.css'
 import { Button } from '../../components/ui'
 
@@ -10,9 +10,13 @@ interface Props {
   notices: readonly AccountNotice[]
   onReviewDuplicates: () => void
   onViewReview: () => void
+  onOpenBankSettings: () => void
+  onEditAccount: () => void
 }
 
 const ICON: Record<NoticeKind, typeof Info> = {
+  signin: KeyRound,
+  link: Unlink,
   duplicates: Copy,
   bank: AlertTriangle,
   review: Info,
@@ -33,8 +37,12 @@ export function AccountNoticesSheet({
   notices,
   onReviewDuplicates,
   onViewReview,
+  onOpenBankSettings,
+  onEditAccount,
 }: Props) {
   const action: Partial<Record<NoticeKind, { label: string; run: () => void }>> = {
+    signin: { label: LINK_NOTICE_ACTION.signin, run: onOpenBankSettings },
+    link: { label: LINK_NOTICE_ACTION.link, run: onEditAccount },
     duplicates: { label: 'Review', run: onReviewDuplicates },
     review: { label: 'View', run: onViewReview },
   }

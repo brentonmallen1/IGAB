@@ -1,28 +1,41 @@
-import { Cloud, CloudOff, CloudAlert, RefreshCw } from 'lucide-react'
+import { Cloud, CloudAlert, CloudOff, KeyRound, RefreshCw, Unlink } from 'lucide-react'
 import type { Account } from '../../types'
+import type { SyncFault, SyncFaultKind } from '../../utils/syncFaults'
 import './SyncStatusIcon.css'
 
-type SyncState = 'fresh' | 'stale' | 'error' | 'broken' | 'syncing' | 'disabled' | 'never'
+type SyncState = 'fresh' | 'stale' | 'error' | 'syncing' | 'disabled' | 'never' | SyncFaultKind
 
 /**
- * `broken` outranks every age-based state, and is the one this used to miss.
+ * A fault outranks every age-based state, and is the one this used to miss.
  *
  * A re-linked bank account syncs on schedule, succeeds, and matches nothing —
  * so it stayed `fresh` for nine days while importing none of its
  * transactions. Age says only that the app asked recently, never that the
  * answer was any good.
  */
-export function getSyncState(account: Account, isSyncing: boolean, hasFault = false): SyncState {
+export function getSyncState(
+  account: Account,
+  isSyncing: boolean,
+  fault: SyncFault | null = null
+): SyncState {
   if (!account.simplefin_account_id) return 'disabled'
   if (!account.simplefin_sync_enabled) return 'disabled'
   if (isSyncing) return 'syncing'
-  if (hasFault) return 'broken'
+  if (fault) return fault.kind
   if (!account.last_simplefin_sync_at) return 'never'
   const ageMs = Date.now() - new Date(account.last_simplefin_sync_at).getTime()
   const ageHours = ageMs / (1000 * 60 * 60)
   if (ageHours < 4) return 'fresh'
   if (ageHours < 24) return 'stale'
   return 'error'
+}
+
+/** One glyph per cause. Age only recolours the cloud; a different shape means
+ *  something is wrong that a sync will not fix. */
+const FAULT_GLYPH: Record<SyncFaultKind, typeof Cloud> = {
+  auth: KeyRound,
+  link: Unlink,
+  drift: CloudAlert,
 }
 
 export function formatSyncAge(lastSyncAt: string | null): string {
@@ -41,8 +54,8 @@ interface Props {
   isSyncing?: boolean
   onSyncClick?: (e: React.MouseEvent) => void
   lastSyncError?: string | null
-  /** This account's bank link no longer resolves — see `useSyncFaults`. */
-  fault?: string | null
+  /** What is wrong with this account's bank link — see `useSyncFaults`. */
+  fault?: SyncFault | null
 }
 
 export function SyncStatusIcon({
@@ -50,45 +63,49 @@ export function SyncStatusIcon({
   isSyncing = false,
   onSyncClick,
   lastSyncError,
-  fault,
+  fault = null,
 }: Props) {
   if (!account.simplefin_account_id) return null
 
-  const state = getSyncState(account, isSyncing, Boolean(fault))
+  const state = getSyncState(account, isSyncing, fault)
+  const faulted = fault !== null && state === fault.kind
 
-  const tooltipLines = [
-    state === 'disabled'
-      ? 'Sync disabled'
-      : state === 'never'
-        ? 'Never synced — click to sync'
-        : state === 'syncing'
-          ? 'Syncing…'
-          : state === 'broken'
-            ? (fault as string)
-            : formatSyncAge(account.last_simplefin_sync_at),
-    ...(state === 'broken' ? [formatSyncAge(account.last_simplefin_sync_at)] : []),
-    ...(lastSyncError && state !== 'broken' ? [`Last error: ${lastSyncError}`] : []),
-    ...(state === 'stale' || state === 'error' ? ['Click to sync now'] : []),
-  ]
+  const tooltipLines = faulted
+    ? [fault.text, formatSyncAge(account.last_simplefin_sync_at)]
+    : [
+        state === 'disabled'
+          ? 'Sync disabled'
+          : state === 'never'
+            ? 'Never synced — click to sync'
+            : state === 'syncing'
+              ? 'Syncing…'
+              : formatSyncAge(account.last_simplefin_sync_at),
+        ...(lastSyncError ? [`Last error: ${lastSyncError}`] : []),
+        ...(state === 'stale' || state === 'error' ? ['Click to sync now'] : []),
+      ]
+
+  // A fault is not a sync button: another sync cannot sign in again or
+  // relink. The tap falls through to the row, which opens the account,
+  // whose notice says what to do.
+  const clickable = Boolean(onSyncClick) && !faulted
+  const Glyph = faulted
+    ? FAULT_GLYPH[fault.kind]
+    : state === 'syncing'
+      ? RefreshCw
+      : state === 'disabled'
+        ? CloudOff
+        : Cloud
 
   return (
     <span
       className={`sync-status-icon sync-status-icon--${state}`}
-      onClick={onSyncClick}
-      role={onSyncClick ? 'button' : undefined}
-      tabIndex={onSyncClick ? 0 : undefined}
+      onClick={clickable ? onSyncClick : undefined}
+      role={clickable ? 'button' : 'img'}
+      tabIndex={clickable ? 0 : undefined}
       title={tooltipLines.join('\n')}
       aria-label={tooltipLines[0]}
     >
-      {state === 'syncing' ? (
-        <RefreshCw size={12} className="sync-status-icon__spin" />
-      ) : state === 'disabled' ? (
-        <CloudOff size={12} />
-      ) : state === 'fresh' ? (
-        <Cloud size={12} />
-      ) : (
-        <CloudAlert size={12} />
-      )}
+      <Glyph size={12} className={state === 'syncing' ? 'sync-status-icon__spin' : undefined} />
     </span>
   )
 }

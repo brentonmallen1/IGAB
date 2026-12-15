@@ -36,6 +36,7 @@ vi.mock('../../api/simplefin', () => ({
   useSimpleFINRateLimitStatus: () => ({ data: undefined }),
   formatSyncSummary: () => '',
 }))
+vi.mock('../../api/syncLogs', () => ({ useSyncHealth: () => ({ data: undefined }) }))
 vi.mock('../../components/accounts/AccountHygienePanel', () => ({
   AccountHygienePanel: () => null,
 }))

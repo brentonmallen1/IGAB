@@ -191,6 +191,11 @@ export interface BankError {
   code: string
   message: string
   connection_id: string | null
+  /** On a `con.auth`: the accounts behind the lapsed connection. The error
+   *  names the bridge's connection, which only the server can tie to accounts
+   *  (`simplefin_service._bank_error_records`). Empty on runs recorded before
+   *  it was kept. */
+  account_ids?: string[]
 }
 
 /**

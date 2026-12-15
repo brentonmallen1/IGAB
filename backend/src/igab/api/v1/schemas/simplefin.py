@@ -124,6 +124,11 @@ class BankErrorInfo(ApiModel):
     code: str
     message: str
     connection_id: str | None = None
+    #: On a `con.auth`: the accounts behind the lapsed connection
+    #: (`services.simplefin_service._bank_error_records`). Empty on other
+    #: codes, and on runs recorded before it was kept — their error still
+    #: badges the nav, and the next sync names the accounts.
+    account_ids: list[str] = []
 
 
 class BalanceDriftInfo(ApiModel):
