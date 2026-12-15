@@ -330,6 +330,9 @@ export function sectionHref(section: Pick<VisibleSection, 'id' | 'page'>): strin
 /** System → AI: where every "fix it in settings" link from an AI feature goes. */
 export const AI_SETTINGS_HREF = sectionHref({ id: 'ai', page: 'system' })
 
+/** Settings → SimpleFIN: where a lapsed bank sign-in is put right. */
+export const SIMPLEFIN_SETTINGS_HREF = sectionHref({ id: 'simplefin', page: 'settings' })
+
 /** System → AI, open on one of its tabs (`aiSettingsTabs`). */
 export function aiSettingsHref(tab: string): string {
   return `${AI_SETTINGS_HREF}?tab=${tab}`

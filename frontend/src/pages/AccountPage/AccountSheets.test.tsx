@@ -151,12 +151,14 @@ describe('AccountNoticesSheet', () => {
       text: 'Bank reports $5,570.00 — $18.60 more than cleared here.',
       refetch: false,
     },
+    syncFault: { kind: 'auth', text: 'The bank needs you to sign in again' },
   })
 
   it('lists each kind with the way to deal with it', () => {
     const onClose = vi.fn()
     const onReviewDuplicates = vi.fn()
     const onViewReview = vi.fn()
+    const onOpenBankSettings = vi.fn()
     render(
       <AccountNoticesSheet
         open
@@ -164,8 +166,11 @@ describe('AccountNoticesSheet', () => {
         notices={notices}
         onReviewDuplicates={onReviewDuplicates}
         onViewReview={onViewReview}
+        onOpenBankSettings={onOpenBankSettings}
+        onEditAccount={vi.fn()}
       />
     )
+    expect(screen.getByText('Bank sign-in needed')).toBeInTheDocument()
     expect(screen.getByText('2 possible duplicates')).toBeInTheDocument()
     expect(screen.getByText(/Bank reports \$5,570\.00/)).toBeInTheDocument()
     expect(screen.getByText('13 to approve · 3 to categorize')).toBeInTheDocument()
@@ -174,7 +179,9 @@ describe('AccountNoticesSheet', () => {
     expect(onReviewDuplicates).toHaveBeenCalledOnce()
     fireEvent.click(screen.getByRole('button', { name: 'View' }))
     expect(onViewReview).toHaveBeenCalledOnce()
-    expect(onClose).toHaveBeenCalledTimes(2)
+    fireEvent.click(screen.getByRole('button', { name: 'Open bank settings' }))
+    expect(onOpenBankSettings).toHaveBeenCalledOnce()
+    expect(onClose).toHaveBeenCalledTimes(3)
   })
 
   it('says so when the list empties while it is open', () => {
@@ -185,6 +192,8 @@ describe('AccountNoticesSheet', () => {
         notices={[]}
         onReviewDuplicates={vi.fn()}
         onViewReview={vi.fn()}
+        onOpenBankSettings={vi.fn()}
+        onEditAccount={vi.fn()}
       />
     )
     expect(screen.getByText('Nothing is waiting.')).toBeInTheDocument()

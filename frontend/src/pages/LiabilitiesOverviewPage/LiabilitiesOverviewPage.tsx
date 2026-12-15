@@ -8,6 +8,7 @@ import { LiabilitySettingsModal } from '../../components/liabilities/LiabilitySe
 import { useAppStore } from '../../stores/appStore'
 import { useUIStore } from '../../stores/uiStore'
 import { useFormatters } from '../../hooks/useFormatters'
+import { useSyncFaults } from '../../hooks/useSyncFaults'
 import { useAccountTypes } from '../../api/accountTypes'
 import { liabilityTypeLabel } from '../../utils/liabilityTypeLabel'
 import { formatRate } from '../../utils/rate'
@@ -20,6 +21,7 @@ export function LiabilitiesOverviewPage() {
   const { formatMoney, formatMonth } = useFormatters()
   const { data: liabilities = [], isLoading } = useLiabilities(budgetId)
   const { data: accounts } = useAccounts(budgetId)
+  const syncFaults = useSyncFaults(budgetId)
   const activeModal = useUIStore((s) => s.activeModal)
   const openModal = useUIStore((s) => s.openModal)
   const closeModal = useUIStore((s) => s.closeModal)
@@ -116,7 +118,10 @@ export function LiabilitiesOverviewPage() {
                       read alike, so the one that is about a bank shows the same
                       cloud the accounts list uses. */}
                     {linkedAccount?.simplefin_account_id && (
-                      <SyncStatusIcon account={linkedAccount} />
+                      <SyncStatusIcon
+                        account={linkedAccount}
+                        fault={syncFaults.get(linkedAccount.id) ?? null}
+                      />
                     )}
                   </div>
                   <div

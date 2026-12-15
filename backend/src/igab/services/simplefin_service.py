@@ -200,6 +200,46 @@ def _drift_records(drifts: list[tuple[Account, DriftExplanation]]) -> list[dict]
     return [drift_record(account.id, account.name, drift) for account, drift in drifts]
 
 
+def _bank_error_records(feed: SimpleFINFeed, targets: list[Account]) -> list[dict]:
+    """The bridge's errlist as the run record and the result carry it.
+
+    A `con.auth` names the bridge's institution connection, which only the
+    feed can tie to accounts, so each one is recorded with the accounts behind
+    it. Without them the nav could say a bank needs signing in again but the
+    account itself went on showing a fresh cloud. The ids come from
+    `held_by_lapse`, the rule that holds those accounts' sync stamps, so the
+    account a badge names is the account whose window was held.
+    """
+    records: list[dict] = []
+    for e in feed.errors:
+        record: dict = {"code": e.code, "message": e.message, "connection_id": e.connection_id}
+        if e.needs_auth:
+            record["account_ids"] = [
+                str(a.id)
+                for a in targets
+                if held_by_lapse(
+                    feed.account_connections.get(a.simplefin_account_id or ""), {e.connection_id}
+                )
+            ]
+        records.append(record)
+    return records
+
+
+def _orphan_records(audit: LinkAudit) -> list[dict]:
+    """The orphaned links as the run record and the result carry them."""
+    return [
+        {
+            "account_id": str(o.account_id),
+            "account_name": o.account_name,
+            "stored_simplefin_id": o.stored_simplefin_id,
+            "suggested_feed_id": o.suggested_feed_id,
+            "suggested_feed_name": o.suggested_feed_name,
+            "may_need_auth": o.may_need_auth,
+        }
+        for o in audit.orphaned
+    ]
+
+
 class RateLimitError(IGABError):
     """A bucket's daily budget is spent. `resets_at` is when it refills."""
 
@@ -1051,21 +1091,8 @@ class SimpleFINService:
             "anchors_skipped_for_history": anchors_skipped_for_history,
             "paired": paired,
             "pairs_for_review": pairs_for_review,
-            "orphaned_links": [
-                {
-                    "account_id": str(o.account_id),
-                    "account_name": o.account_name,
-                    "stored_simplefin_id": o.stored_simplefin_id,
-                    "suggested_feed_id": o.suggested_feed_id,
-                    "suggested_feed_name": o.suggested_feed_name,
-                    "may_need_auth": o.may_need_auth,
-                }
-                for o in audit.orphaned
-            ],
-            "bank_errors": [
-                {"code": e.code, "message": e.message, "connection_id": e.connection_id}
-                for e in feed_data.errors
-            ],
+            "orphaned_links": _orphan_records(audit),
+            "bank_errors": _bank_error_records(feed_data, targets),
             "balance_drift": _drift_records(drifts),
             **rate_status,
         }
@@ -1422,21 +1449,8 @@ class SimpleFINService:
             window_end=window.end,
             duration_ms=int((datetime.now(UTC) - started_at).total_seconds() * 1000),
             error=fault,
-            bank_errors=[
-                {"code": e.code, "message": e.message, "connection_id": e.connection_id}
-                for e in feed.errors
-            ],
-            orphaned_links=[
-                {
-                    "account_id": str(o.account_id),
-                    "account_name": o.account_name,
-                    "stored_simplefin_id": o.stored_simplefin_id,
-                    "suggested_feed_id": o.suggested_feed_id,
-                    "suggested_feed_name": o.suggested_feed_name,
-                    "may_need_auth": o.may_need_auth,
-                }
-                for o in audit.orphaned
-            ],
+            bank_errors=_bank_error_records(feed, targets),
+            orphaned_links=_orphan_records(audit),
             balance_drift=_drift_records(drifts),
             refused_anchors=list(refused_anchors),
             anchors_skipped_for_history=list(anchors_skipped_for_history),

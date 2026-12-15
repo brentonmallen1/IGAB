@@ -43,15 +43,10 @@ import { useBudgets } from '../../../api/budgets'
 import { useGuideOverview } from '../../../api/guide'
 import { useLiabilities } from '../../../api/liabilities'
 import { useAssets } from '../../../api/assets'
-import {
-  connectionFor,
-  describeDrift,
-  describeOrphanFix,
-  useSimpleFINConnections,
-} from '../../../api/simplefin'
+import { connectionFor, useSimpleFINConnections } from '../../../api/simplefin'
 import { useSyncAccount } from '../../../hooks/useSyncAccount'
 import { SyncStatusIcon } from '../../simplefin/SyncStatusIcon'
-import { useSyncHealth } from '../../../api/syncLogs'
+import { useSyncFaults } from '../../../hooks/useSyncFaults'
 import { AddAccountModal } from '../../accounts/AddAccountModal'
 import { AddAssetFlow } from '../../assets/AddAssetFlow'
 import { useCurrentUser, useLogout } from '../../../api/auth'
@@ -85,24 +80,10 @@ export function Sidebar() {
   const { data: budgets = [] } = useBudgets()
   const { data: liabilities = [] } = useLiabilities(budgetId)
   const { data: trackedAssets = [] } = useAssets(budgetId)
-  // A bank link that stopped resolving. Badged because the failure it stands
-  // for is invisible by construction: the sync succeeds, the icon stays
-  // fresh, and the account simply imports nothing.
-  const { data: syncHealth } = useSyncHealth(budgetId)
-  const syncFaults = new Map([
-    ...(syncHealth?.balance_drift ?? []).map((d): [string, string] => [
-      d.account_id,
-      `${describeDrift([d])} — fetch the last 90 days again in account settings`,
-    ]),
-    ...(syncHealth?.unserved ?? []).map((u): [string, string] => [
-      u.account_id,
-      'The bank returned nothing for this account on the last sync — it has stopped importing',
-    ]),
-    ...(syncHealth?.orphaned_links ?? []).map((o): [string, string] => [
-      o.account_id,
-      `No longer offered by the bank — ${describeOrphanFix(o)}`,
-    ]),
-  ])
+  // A bank link that stopped resolving, or a sign-in that lapsed. Badged
+  // because the failure is invisible by construction: the account simply
+  // imports nothing.
+  const syncFaults = useSyncFaults(budgetId)
   const sidebarCollapsed = useUIStore((s) => s.sidebarCollapsed)
   const toggleSidebarCollapsed = useUIStore((s) => s.toggleSidebarCollapsed)
   const sidebarWidth = useUIStore((s) => s.sidebarWidth)

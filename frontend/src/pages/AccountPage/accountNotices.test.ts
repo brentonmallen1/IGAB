@@ -25,8 +25,12 @@ const calm = {
 
 describe('accountNotices', () => {
   it('is empty when nothing is waiting', () => {
-    expect(accountNotices({ review: review(), duplicates: 0, drift: null })).toEqual([])
-    expect(accountNotices({ review: undefined, duplicates: 0, drift: null })).toEqual([])
+    expect(
+      accountNotices({ review: review(), duplicates: 0, drift: null, syncFault: null })
+    ).toEqual([])
+    expect(
+      accountNotices({ review: undefined, duplicates: 0, drift: null, syncFault: null })
+    ).toEqual([])
   })
 
   it('lists the most pressing first: duplicates, the bank, then rows to review', () => {
@@ -34,6 +38,7 @@ describe('accountNotices', () => {
       review: review({ total: 15, unapproved: 13, uncategorized: 3 }),
       duplicates: 2,
       drift: fault,
+      syncFault: null,
     }).map((n) => n.kind)
     expect(kinds).toEqual(['duplicates', 'bank', 'review'])
   })
@@ -43,6 +48,7 @@ describe('accountNotices', () => {
       review: review({ total: 15, unapproved: 13, uncategorized: 3 }),
       duplicates: 2,
       drift: fault,
+      syncFault: null,
     })
     expect(dupes.title).toBe('2 possible duplicates')
     // The bank's own sentence, never re-worded: bankDriftNotice is the
@@ -59,19 +65,62 @@ describe('accountNotices', () => {
       review: review({ total: 39, unapproved: 39 }),
       duplicates: 0,
       drift: null,
+      syncFault: null,
     })
     expect(filed[0].tone).toBe('info')
     const unfiled = accountNotices({
       review: review({ total: 1, uncategorized: 1 }),
       duplicates: 0,
       drift: null,
+      syncFault: null,
     })
     expect(unfiled[0].tone).toBe('warning')
   })
 
   it('takes the bank tone from the sync verdict, never its own', () => {
-    expect(accountNotices({ review: null, duplicates: 0, drift: fault })[0].tone).toBe('warning')
-    expect(accountNotices({ review: null, duplicates: 0, drift: calm })[0].tone).toBe('info')
+    expect(
+      accountNotices({ review: null, duplicates: 0, drift: fault, syncFault: null })[0].tone
+    ).toBe('warning')
+    expect(
+      accountNotices({ review: null, duplicates: 0, drift: calm, syncFault: null })[0].tone
+    ).toBe('info')
+  })
+
+  // An import that has stopped hides every row after it, so it leads.
+  it('puts a bank sign-in ahead of everything else', () => {
+    const notices = accountNotices({
+      review: review({ total: 4, unapproved: 4 }),
+      duplicates: 1,
+      drift: fault,
+      syncFault: { kind: 'auth', text: 'Sign in again at SimpleFIN' },
+    })
+    expect(notices.map((n) => n.kind)).toEqual(['signin', 'duplicates', 'bank', 'review'])
+    expect(notices[0]).toMatchObject({
+      tone: 'warning',
+      title: 'Bank sign-in needed',
+      detail: 'Sign in again at SimpleFIN',
+    })
+  })
+
+  it('names a broken link by its own title', () => {
+    const [link] = accountNotices({
+      review: null,
+      duplicates: 0,
+      drift: null,
+      syncFault: { kind: 'link', text: 'No longer offered by the bank' },
+    })
+    expect(link).toMatchObject({ kind: 'link', title: 'Bank link broken' })
+  })
+
+  // The balance sentence already says it, from the account's own figures.
+  it('does not repeat a drift fault as a second notice', () => {
+    const kinds = accountNotices({
+      review: null,
+      duplicates: 0,
+      drift: fault,
+      syncFault: { kind: 'drift', text: 'Off from the bank' },
+    }).map((n) => n.kind)
+    expect(kinds).toEqual(['bank'])
   })
 })
 
@@ -85,6 +134,7 @@ describe('noticesTone', () => {
       review: review({ total: 4, unapproved: 4 }),
       duplicates: 1,
       drift: null,
+      syncFault: null,
     })
     expect(noticesTone(list)).toBe('warning')
     expect(noticesTone(list.filter((n) => n.kind === 'review'))).toBe('info')
@@ -98,6 +148,7 @@ describe('noticesLabel', () => {
       review: review({ total: 15, unapproved: 15 }),
       duplicates: 2,
       drift: null,
+      syncFault: null,
     })
     expect(noticesLabel(list)).toBe(
       '2 things need a look: 2 possible duplicates, 15 transactions to review'

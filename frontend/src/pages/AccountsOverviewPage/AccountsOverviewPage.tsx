@@ -1,3 +1,5 @@
+import { useSyncFaults } from '../../hooks/useSyncFaults'
+import { SYNC_FAULT_LABEL, type SyncFault } from '../../utils/syncFaults'
 import { useState } from 'react'
 import { amountTone } from '../../utils/figureTone'
 import { AccountHygienePanel } from '../../components/accounts/AccountHygienePanel'
@@ -55,6 +57,8 @@ interface AccountRowProps {
   account: Account
   isSyncing: boolean
   onSyncClick: (e: React.MouseEvent) => void
+  /** What is wrong with the bank link, if anything (useSyncFaults). */
+  fault: SyncFault | null
   onEdit: (e: React.MouseEvent) => void
   onDelete: (e: React.MouseEvent) => void
   onReopen: (e: React.MouseEvent) => void
@@ -64,13 +68,14 @@ function AccountRow({
   account,
   isSyncing,
   onSyncClick,
+  fault,
   onEdit,
   onDelete,
   onReopen,
 }: AccountRowProps) {
   const { formatMoney, formatDate } = useFormatters()
   const navigate = useNavigate()
-  const state = getSyncState(account, isSyncing)
+  const state = getSyncState(account, isSyncing, fault)
   const balance = account.balance
   const cleared = account.cleared_balance
   const uncleared = account.uncleared_balance
@@ -95,8 +100,19 @@ function AccountRow({
         <div className="accounts-overview__row-meta">
           {account.simplefin_account_id ? (
             <span className={`accounts-overview__sync-info accounts-overview__sync-info--${state}`}>
-              <SyncStatusIcon account={account} isSyncing={isSyncing} onSyncClick={onSyncClick} />
-              <span>{formatSyncAge(account.last_simplefin_sync_at)}</span>
+              <SyncStatusIcon
+                account={account}
+                isSyncing={isSyncing}
+                onSyncClick={onSyncClick}
+                fault={fault}
+              />
+              {/* A phone has no tooltip: the fault says itself here, where
+                  "Synced 2h ago" would read as all well beside a key. */}
+              <span>
+                {fault && state === fault.kind
+                  ? SYNC_FAULT_LABEL[fault.kind]
+                  : formatSyncAge(account.last_simplefin_sync_at)}
+              </span>
             </span>
           ) : (
             <span className="accounts-overview__sync-info accounts-overview__sync-info--manual">
@@ -177,6 +193,7 @@ export function AccountsOverviewPage() {
   const soleConnectionId = connections?.length === 1 ? connections[0].id : null
   const { data: rateLimitStatus } = useSimpleFINRateLimitStatus(soleConnectionId)
   const syncAccount = useSyncAccount(budgetId)
+  const syncFaults = useSyncFaults(budgetId)
 
   // Every connection, not connections[0] — and the same call the sidebar and
   // the command palette make, so the three cannot behave differently.
@@ -300,6 +317,7 @@ export function AccountsOverviewPage() {
                         e.stopPropagation()
                         void syncAccount.run(acc)
                       }}
+                      fault={syncFaults.get(acc.id) ?? null}
                       onEdit={(e) => handleEdit(acc, e)}
                       onDelete={(e) => handleDelete(acc, e)}
                       onReopen={(e) => handleReopen(acc, e)}

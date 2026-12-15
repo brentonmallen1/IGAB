@@ -21,18 +21,29 @@
   opacity: 1;
 }
 
+/* Calm when it works: colour is kept for something worth a look. */
 .sync-status-icon--fresh {
-  color: var(--color-positive);
+  color: var(--color-text-muted);
 }
 
-.sync-status-icon--stale {
+.sync-status-icon--stale,
+.sync-status-icon--drift {
   color: var(--color-warning);
 }
 
 .sync-status-icon--error,
 .sync-status-icon--never,
-.sync-status-icon--broken {
+.sync-status-icon--auth,
+.sync-status-icon--link {
   color: var(--color-negative);
+}
+
+/* A fault is not a button (another sync will not fix it); the row is. */
+.sync-status-icon--auth,
+.sync-status-icon--link,
+.sync-status-icon--drift {
+  cursor: inherit;
+  opacity: 1;
 }
 
 .sync-status-icon--disabled {
