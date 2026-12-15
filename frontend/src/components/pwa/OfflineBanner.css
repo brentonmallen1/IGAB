@@ -22,3 +22,17 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* "Connecting…" is not trouble yet: calm, no warning wash. text-secondary on
+   bg-secondary is a pair contrast.test.ts holds every theme to. */
+.offline-banner--connecting {
+  background: var(--bg-secondary);
+  border-bottom-color: var(--edge);
+  color: var(--text-secondary);
+}
+
+/* Outside the Tailwind-scanned folders, so no animate-spin utility here;
+   same keyframes SyncStatusIcon.css spins with. */
+.offline-banner__spinner {
+  animation: spin 1s linear infinite;
+}

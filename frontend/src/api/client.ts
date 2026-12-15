@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { isReachableStatus, NETWORK_EVENT, SLOW_REQUEST_MS } from '../utils/reachability'
 
 // Relative default so the same production build works from any origin
 // (Tailscale hostname, LAN reverse proxy, localhost). Dev overrides via
@@ -15,27 +16,47 @@ export const apiClient = axios.create({
   baseURL: BASE_URL,
 })
 
+// A request with no answer yet: an unreachable server hangs rather than
+// failing, so a slow request is what starts a probe (useServerStatus).
+const slowTimers = new WeakMap<object, ReturnType<typeof setTimeout>>()
+
+function settle(config: object | undefined) {
+  if (!config) return
+  clearTimeout(slowTimers.get(config))
+  slowTimers.delete(config)
+}
+
+function signal(name: string) {
+  window.dispatchEvent(new Event(name))
+}
+
 // Attach access token to every request
 apiClient.interceptors.request.use((config) => {
   const token = localStorage.getItem('access_token')
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
   }
+  settle(config) // a 401 retry reuses its config
+  slowTimers.set(
+    config,
+    setTimeout(() => signal(NETWORK_EVENT.slow), SLOW_REQUEST_MS)
+  )
   return config
 })
 
-// Auto-refresh on 401; broadcast network reachability for OfflineBanner
+// Auto-refresh on 401; broadcast reachability for the server-status banner
 apiClient.interceptors.response.use(
   (res) => {
-    window.dispatchEvent(new Event('igab:network-ok'))
+    settle(res.config)
+    signal(NETWORK_EVENT.ok)
     return res
   },
   async (error) => {
-    if (error.code === 'ERR_NETWORK') {
-      window.dispatchEvent(new Event('igab:network-error'))
-    } else if (error.response) {
-      // Server responded (even with an error status) — it's reachable
-      window.dispatchEvent(new Event('igab:network-ok'))
+    settle(error.config)
+    if (error.response) {
+      signal(isReachableStatus(error.response.status) ? NETWORK_EVENT.ok : NETWORK_EVENT.error)
+    } else if (error.code === 'ERR_NETWORK') {
+      signal(NETWORK_EVENT.error)
     }
     const original = error.config
     if (error.response?.status === 401 && !original._retry) {

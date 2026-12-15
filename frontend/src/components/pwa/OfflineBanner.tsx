@@ -1,40 +1,35 @@
-import { useEffect, useState } from 'react'
+import { useCallback } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { WifiOff } from 'lucide-react'
+import { Loader2, WifiOff } from 'lucide-react'
 import { Button } from '../ui'
+import { useServerStatus } from '../../hooks/useServerStatus'
 import './OfflineBanner.css'
 
 /**
- * Slim top banner shown when the app can't reach the server — either the
- * device is offline (navigator.onLine) or an API request failed at the
- * network level (client.ts dispatches igab:network-error / igab:network-ok).
- * The app is network-required by design; this makes that state explicit
- * instead of leaving broken screens.
+ * Slim strip above the header that says when the app cannot talk to the
+ * server: "Connecting…" while the first answer is late, then "Can't reach the
+ * server" with Retry. Nothing at all when the server answers, and nothing for
+ * a launch that connects within the grace period. It never blocks the page:
+ * whatever was already loaded stays on screen under it.
  */
 export function OfflineBanner() {
   const queryClient = useQueryClient()
-  const [browserOffline, setBrowserOffline] = useState(() => !navigator.onLine)
-  const [serverUnreachable, setServerUnreachable] = useState(false)
+  // Back from unreachable: what is on screen errored or is stale, so fetch it.
+  const refetch = useCallback(() => {
+    void queryClient.refetchQueries({ type: 'active' })
+  }, [queryClient])
+  const { status, waited, checking, retry } = useServerStatus(refetch)
 
-  useEffect(() => {
-    const goOffline = () => setBrowserOffline(true)
-    const goOnline = () => setBrowserOffline(false)
-    const serverDown = () => setServerUnreachable(true)
-    const serverUp = () => setServerUnreachable(false)
+  if (status === 'connecting' && waited) {
+    return (
+      <div className="offline-banner offline-banner--connecting" role="status">
+        <Loader2 size={14} aria-hidden className="offline-banner__spinner" />
+        <span className="offline-banner__text">Connecting to the server…</span>
+      </div>
+    )
+  }
 
-    window.addEventListener('offline', goOffline)
-    window.addEventListener('online', goOnline)
-    window.addEventListener('igab:network-error', serverDown)
-    window.addEventListener('igab:network-ok', serverUp)
-    return () => {
-      window.removeEventListener('offline', goOffline)
-      window.removeEventListener('online', goOnline)
-      window.removeEventListener('igab:network-error', serverDown)
-      window.removeEventListener('igab:network-ok', serverUp)
-    }
-  }, [])
-
-  if (!browserOffline && !serverUnreachable) return null
+  if (status !== 'unreachable') return null
 
   return (
     <div className="offline-banner" role="status">
@@ -42,7 +37,7 @@ export function OfflineBanner() {
       <span className="offline-banner__text">
         Can&apos;t reach the server — changes won&apos;t save
       </span>
-      <Button size="sm" onClick={() => queryClient.refetchQueries({ type: 'active' })}>
+      <Button size="sm" busy={checking} onClick={() => void retry()}>
         Retry
       </Button>
     </div>
