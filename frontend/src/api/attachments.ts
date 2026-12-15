@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import toast from 'react-hot-toast'
 import { apiClient } from './client'
 import { dropBlobUrl, fetchBlobUrl } from './blobUrls'
 import { downscaleForUpload } from '../utils/imageUpload'
@@ -48,6 +49,32 @@ export const MAX_ATTACHMENT_LABEL = `${MAX_ATTACHMENT_MB}MB`
 
 export function isTooLargeToAttach(file: File): boolean {
   return file.size > MAX_ATTACHMENT_BYTES
+}
+
+/** Why a file cannot be attached, in the words the toast uses; null when it
+ *  can. Pure, so every rejection is a one-line test. */
+export function attachRejection(file: File): string | null {
+  if (!isAttachableFile(file)) return `${file.name} is not an image or PDF`
+  if (isTooLargeToAttach(file)) return `${file.name} is too large (max ${MAX_ATTACHMENT_LABEL})`
+  return null
+}
+
+/**
+ * The files that can be attached; each one that cannot is named in a toast.
+ *
+ * Every picker, drop zone and paste handler goes through this. It was five
+ * loops: four wrote the same two checks and toasts, and the register's paper
+ * clip filtered silently with no size check, so a 25MB photo left the phone
+ * and came back as a bare "failed to upload".
+ */
+export function acceptAttachable(files: Iterable<File>): File[] {
+  const accepted: File[] = []
+  for (const file of files) {
+    const reason = attachRejection(file)
+    if (reason) toast.error(reason)
+    else accepted.push(file)
+  }
+  return accepted
 }
 
 export function isPdfAttachment(a: Pick<Attachment, 'content_type'>): boolean {

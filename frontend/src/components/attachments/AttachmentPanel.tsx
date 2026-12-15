@@ -3,10 +3,8 @@ import { Camera, Upload, Trash2, Loader2 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import {
   ATTACHMENT_ACCEPT,
-  MAX_ATTACHMENT_LABEL,
-  isTooLargeToAttach,
+  acceptAttachable,
   fetchAttachmentBlob,
-  isAttachableFile,
   isPdfAttachment,
   useAttachments,
   useUploadAttachment,
@@ -77,15 +75,7 @@ export function AttachmentPanel({ transactionId }: Props) {
     async (files: FileList | null) => {
       if (!files || files.length === 0) return
 
-      for (const file of Array.from(files)) {
-        if (!isAttachableFile(file)) {
-          toast.error(`${file.name} is not an image or PDF`)
-          continue
-        }
-        if (isTooLargeToAttach(file)) {
-          toast.error(`${file.name} is too large (max ${MAX_ATTACHMENT_LABEL})`)
-          continue
-        }
+      for (const file of acceptAttachable(files)) {
         try {
           await upload.mutateAsync(file)
           toast.success('Attachment uploaded')

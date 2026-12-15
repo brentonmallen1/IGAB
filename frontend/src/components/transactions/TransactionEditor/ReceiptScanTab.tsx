@@ -5,8 +5,8 @@ import toast from 'react-hot-toast'
 import {
   ATTACHMENT_ACCEPT,
   MAX_ATTACHMENT_LABEL,
+  acceptAttachable,
   isAttachableFile,
-  isTooLargeToAttach,
 } from '../../../api/attachments'
 import { useSubmitReceipt } from '../../../api/aiJobs'
 import { queuedMessage, WAITS_FOR_AN_ACCOUNT } from '../../ai/queuedMessage'
@@ -70,15 +70,8 @@ export function ReceiptScanTab({ budgetId, accountId, aiEnabled, onQueued, onClo
   }, [aiEnabled])
 
   function selectFile(file: File) {
-    if (!isAttachableFile(file)) {
-      toast.error(`${file.name} is not an image or PDF`)
-      return
-    }
-    if (isTooLargeToAttach(file)) {
-      toast.error(`${file.name} is too large (max ${MAX_ATTACHMENT_LABEL})`)
-      return
-    }
-    setStage({ kind: 'preview', file })
+    const [accepted] = acceptAttachable([file])
+    if (accepted) setStage({ kind: 'preview', file: accepted })
   }
 
   function handleDrop(e: React.DragEvent) {

@@ -28,9 +28,7 @@ import { useCreateTransaction } from '../../../api/transactions'
 import { confirmFutureOverspend } from '../../../api/budgets'
 import {
   ATTACHMENT_ACCEPT,
-  MAX_ATTACHMENT_LABEL,
-  isAttachableFile,
-  isTooLargeToAttach,
+  acceptAttachable,
   uploadFilesToTransaction,
 } from '../../../api/attachments'
 import { useAIStatus } from '../../../api/ai'
@@ -139,13 +137,24 @@ export function QuickAddSheet() {
   const [mayDecideLater, setMayDecideLater] = useState(false)
   // The account Describe was opened with — null when it was decided later.
   const [nlAccountId, setNlAccountId] = useState<string | null>(null)
-  const decidedLaterRef = useRef(false)
+  // Receipts photographed before an account was chosen. The photo comes
+  // first and the account after it: the camera has to open inside the tap,
+  // and our own picker does not. Held until the account is answered, and
+  // kept if the picker is dismissed — a photo taken is never thrown away
+  // by closing a sheet.
+  const [awaitingAccount, setAwaitingAccount] = useState<File[]>([])
   const [saving, setSaving] = useState(false)
   const [nlEntryOpen, setNlEntryOpen] = useState(false)
   const [discardOpen, setDiscardOpen] = useState(false)
-  // Receipts whose upload failed. Held so the photo survives a bad
-  // connection — clearing the file input would otherwise discard it.
-  const [failedScans, setFailedScans] = useState<File[]>([])
+  // Receipts whose upload failed, with the account they were going to
+  // (null: placed by the receipt). Held so the photo survives a bad
+  // connection — clearing the file input would otherwise discard it. The
+  // account travels with them: Retry used to read the form's account, so a
+  // failed "decide later" scan could never be retried at all.
+  const [failedScans, setFailedScans] = useState<{
+    files: File[]
+    account: string | null
+  } | null>(null)
   const [scanTotal, setScanTotal] = useState(0)
   const [scanDone, setScanDone] = useState(0)
   const [pendingFiles, setPendingFiles] = useState<File[]>([])
@@ -182,7 +191,8 @@ export function QuickAddSheet() {
     setSaving(false)
     setPendingFiles([])
     setDiscardOpen(false)
-    setFailedScans([])
+    setFailedScans(null)
+    setAwaitingAccount([])
     setScanTotal(0)
     setScanDone(0)
     setAccountAskedFor(null)
@@ -264,32 +274,10 @@ export function QuickAddSheet() {
   }
 
   function addFiles(list: FileList | null) {
-    if (!list) return
-    const accepted: File[] = []
-    for (const file of Array.from(list)) {
-      if (!isAttachableFile(file)) {
-        toast.error(`${file.name} is not an image or PDF`)
-        continue
-      }
-      if (isTooLargeToAttach(file)) {
-        toast.error(`${file.name} is too large (max ${MAX_ATTACHMENT_LABEL})`)
-        continue
-      }
-      accepted.push(file)
-    }
+    const accepted = acceptAttachable(list ?? [])
     if (accepted.length) setPendingFiles((prev) => [...prev, ...accepted])
   }
 
-  /**
-   * Queue receipts for server-side extraction.
-   *
-   * Uploads sequentially rather than in one batch request: after downscaling
-   * each file is small, so the round trips cost little, and one dropped
-   * connection then loses one receipt instead of the whole stack. Anything
-   * that fails is KEPT in `failedScans` so the user can retry it — the photo
-   * is usually taken at a checkout on poor cellular, which is exactly when
-   * silently discarding it would hurt most.
-   */
   /** Scan or Save with no account chosen: ask for it rather than sit
    *  disabled — a greyed-out button with no reason on screen reads as broken. */
   function askForAccount(next: AfterAccount) {
@@ -299,9 +287,29 @@ export function QuickAddSheet() {
     setAccountSheetOpen(true)
   }
 
+  /** The photo first, always: the camera opens inside this tap, and the
+   *  account is asked once the photos are back (receiptsPicked). */
   function startScan() {
-    if (accountId) aiScanInputRef.current?.click()
-    else askForAccount('scan')
+    aiScanInputRef.current?.click()
+  }
+
+  /** Photos chosen: upload against the form's account, or ask for one. */
+  function receiptsPicked(files: File[]) {
+    const accepted = acceptAttachable(files)
+    if (accepted.length === 0) return
+    if (accountId) {
+      void scanReceipts(accepted, accountId)
+      return
+    }
+    setAwaitingAccount(accepted)
+    askForAccount('scan')
+  }
+
+  /** The held photos, handed over once: a second answer finds none. */
+  function takeAwaiting(): File[] {
+    const files = awaitingAccount
+    setAwaitingAccount([])
+    return files
   }
 
   /** Describe asks for the account the way Scan does, and may decide later. */
@@ -327,9 +335,7 @@ export function QuickAddSheet() {
       setNlEntryOpen(true)
       return
     }
-    decidedLaterRef.current = true
-    // Same gesture rule as chooseAccount: the camera opens inside this tap.
-    aiScanInputRef.current?.click()
+    void scanReceipts(takeAwaiting(), null)
   }
 
   function chooseAccount(id: string) {
@@ -338,9 +344,7 @@ export function QuickAddSheet() {
     setMayDecideLater(false)
     const next = afterAccountRef.current
     afterAccountRef.current = null
-    // Still inside the tap that picked the account, which is what lets iOS
-    // open the camera from here; deferring it would lose the gesture.
-    if (next === 'scan') aiScanInputRef.current?.click()
+    if (next === 'scan') void scanReceipts(takeAwaiting(), id)
     else if (next === 'describe') {
       setNlAccountId(id)
       setNlEntryOpen(true)
@@ -351,23 +355,23 @@ export function QuickAddSheet() {
     else if (next === 'save-another') void save(true, id)
   }
 
-  async function scanReceipts(files: File[]) {
-    // Read once: the choice covers this batch of photos and no later one.
-    const unplaced = !accountId && decidedLaterRef.current
-    decidedLaterRef.current = false
-    if ((!accountId && !unplaced) || files.length === 0) return
-
-    const accepted: File[] = []
-    for (const file of files) {
-      if (!isAttachableFile(file)) {
-        toast.error(`${file.name} is not an image or PDF`)
-      } else if (isTooLargeToAttach(file)) {
-        toast.error(`${file.name} is too large (max ${MAX_ATTACHMENT_LABEL})`)
-      } else {
-        accepted.push(file)
-      }
-    }
+  /**
+   * Queue receipts for server-side extraction.
+   *
+   * Uploads sequentially rather than in one batch request: after downscaling
+   * each file is small, so the round trips cost little, and one dropped
+   * connection then loses one receipt instead of the whole stack. Anything
+   * that fails is KEPT in `failedScans` so the user can retry it — the photo
+   * is usually taken at a checkout on poor cellular, which is exactly when
+   * silently discarding it would hurt most.
+   *
+   * `account` null: the receipt places itself — the card ending on it, or it
+   * waits in AI Activity for a person to say. `accepted` has already been
+   * through acceptAttachable.
+   */
+  async function scanReceipts(accepted: File[], account: string | null) {
     if (accepted.length === 0) return
+    const unplaced = account === null
 
     setScanTotal(accepted.length)
     setScanDone(0)
@@ -379,7 +383,7 @@ export function QuickAddSheet() {
       setScanDone(i)
       try {
         // Downscale happens inside useSubmitReceipt now, for every caller.
-        await submitReceipt.mutateAsync({ file: original, accountId: accountId || null })
+        await submitReceipt.mutateAsync({ file: original, accountId: account })
         queued += 1
       } catch (err: unknown) {
         const response = (err as { response?: { status?: number } })?.response
@@ -395,10 +399,10 @@ export function QuickAddSheet() {
 
     setScanTotal(0)
     setScanDone(0)
-    setFailedScans(failed)
+    setFailedScans(failed.length > 0 ? { files: failed, account } : null)
 
     if (queued > 0) {
-      if (accountId) noteAccountUsed(accountId)
+      if (account) noteAccountUsed(account)
       hapticTick()
       toast.success(queuedMessage('receipt', queued, unplaced), { duration: 6000 })
     }
@@ -586,6 +590,7 @@ export function QuickAddSheet() {
     isSplit ||
     memo !== '' ||
     pendingFiles.length > 0 ||
+    awaitingAccount.length > 0 ||
     date !== today()
 
   // Runs before every dismissal path — close button, backdrop, Escape, swipe,
@@ -780,7 +785,9 @@ export function QuickAddSheet() {
               >
                 {accountName ||
                   (accountAskedFor
-                    ? `Choose account to ${accountAskedFor === 'save-another' ? 'save' : accountAskedFor}`
+                    ? accountAskedFor === 'scan'
+                      ? 'Choose account for receipt'
+                      : `Choose account to ${accountAskedFor === 'save-another' ? 'save' : accountAskedFor}`
                     : 'Choose account')}
               </span>
               <ChevronRight size={16} className="quick-add__row-chevron" />
@@ -898,7 +905,27 @@ export function QuickAddSheet() {
                 )}
               </div>
             )}
-            {failedScans.length > 0 && (
+            {awaitingAccount.length > 0 && !accountSheetOpen && (
+              <Banner
+                tone="info"
+                live
+                actions={
+                  <>
+                    <Button size="sm" onClick={() => askForAccount('scan')}>
+                      Choose account
+                    </Button>
+                    <Button size="sm" variant="ghost" onClick={() => setAwaitingAccount([])}>
+                      Discard
+                    </Button>
+                  </>
+                }
+              >
+                {awaitingAccount.length === 1
+                  ? '1 receipt waiting for an account'
+                  : `${awaitingAccount.length} receipts waiting for an account`}
+              </Banner>
+            )}
+            {failedScans && (
               <Banner
                 tone="warning"
                 live
@@ -907,17 +934,17 @@ export function QuickAddSheet() {
                     size="sm"
                     onClick={() => {
                       const retrying = failedScans
-                      setFailedScans([])
-                      void scanReceipts(retrying)
+                      setFailedScans(null)
+                      void scanReceipts(retrying.files, retrying.account)
                     }}
                   >
                     Retry
                   </Button>
                 }
               >
-                {failedScans.length === 1
+                {failedScans.files.length === 1
                   ? "1 receipt didn't upload"
-                  : `${failedScans.length} receipts didn't upload`}
+                  : `${failedScans.files.length} receipts didn't upload`}
               </Banner>
             )}
             <div className="quick-add__receipt-actions">
@@ -963,7 +990,7 @@ export function QuickAddSheet() {
               accept={ATTACHMENT_ACCEPT}
               multiple
               onChange={(e) => {
-                void scanReceipts(Array.from(e.target.files ?? []))
+                receiptsPicked(Array.from(e.target.files ?? []))
                 e.target.value = ''
               }}
               style={{ display: 'none' }}
@@ -1040,14 +1067,20 @@ export function QuickAddSheet() {
         }}
         title={
           accountAskedFor === 'scan'
-            ? 'Account for this receipt'
+            ? awaitingAccount.length > 1
+              ? `Which account paid for these ${awaitingAccount.length}?`
+              : 'Which account paid?'
             : accountAskedFor === 'describe'
               ? 'Account for this description'
               : 'Account'
         }
         options={accountChoices.options}
         allowNone={mayDecideLater}
-        noneLabel="Decide later — it waits in AI Activity"
+        noneLabel={
+          accountAskedFor === 'scan'
+            ? 'Let the receipt decide — its card, or AI Activity asks'
+            : 'Decide later — it waits in AI Activity'
+        }
         topSection={accountChoices.pinned}
         value={accountId ?? undefined}
         onChange={(id) => (id ? chooseAccount(id) : decideLater())}
