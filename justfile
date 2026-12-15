@@ -315,8 +315,9 @@ release VERSION NOTES:
         echo "  Land the work via a PR, then: git pull --ff-only origin main"
         exit 1
     fi
-    # Create release (also creates the tag)
-    gh release create "$version" --notes-file "{{NOTES}}" --latest
+    # Create release (also creates the tag). The title is the version: without
+    # --title, gh leaves it empty, as it did for most releases before this line.
+    gh release create "$version" --title "$version" --notes-file "{{NOTES}}" --latest
     echo "✓ Released $version"
     echo "  CI will build and publish images to ghcr.io"
     echo "  Release: https://github.com/brentonmallen1/IGAB/releases/tag/$version"
