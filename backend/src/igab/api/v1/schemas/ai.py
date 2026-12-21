@@ -1,4 +1,5 @@
 from igab.api.v1.schemas.base import ApiModel
+from igab.domain.receipt_crosscheck import MAX_VIEWS
 
 
 class SuggestCategoryRequest(ApiModel):
@@ -69,6 +70,9 @@ class AIStatusResponse(ApiModel):
     #: can apply without a confirmation). Worked out from the action settings
     #: in `ai.actions.trust`; the panel words its standing line from it.
     chat_trust: str
+    #: How many photos one receipt is read from; a scan with more is refused.
+    #: Served so the scan screens offer only what the server takes.
+    receipt_max_views: int = MAX_VIEWS
 
 
 class OllamaModelInfo(ApiModel):

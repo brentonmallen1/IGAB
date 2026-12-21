@@ -1033,6 +1033,24 @@ class TestReceiptViews:
         assert resp.status_code == 422, resp.text
         assert await db_session.scalar(select(func.count()).select_from(AIJob)) == 0
 
+    async def test_the_status_serves_the_limit_the_server_enforces(
+        self, api_client, db_session, attachments_dir
+    ):
+        # The scan screens offer "One receipt" only up to this number.
+        limit = (await api_client.get("/api/v1/ai/status")).json()["receipt_max_views"]
+        budget, account = await _setup(api_client, db_session)
+        colors = ["white", "black", "gray", "red", "blue", "green"][: limit + 1]
+
+        async def scan(files):
+            return await api_client.post(
+                f"/api/v1/{budget.id}/ai/receipts",
+                files=photos(*files),
+                data={"account_id": str(account.id), "client_today": "2026-08-02"},
+            )
+
+        assert (await scan(colors)).status_code == 422
+        assert (await scan(colors[:limit])).status_code == 202
+
     async def test_the_same_photo_twice_in_one_scan_is_refused(
         self, api_client, db_session, attachments_dir
     ):
