@@ -149,23 +149,30 @@ class TestWhatCounts:
         self, db_session
     ):
         """Dispensable is chosen and Discretionary inferred; neither reads the
-        other. Groceries tagged Essential stays a need on Income Split when it
-        is tagged Dispensable too, to the cent."""
+        other. Tagging an Essential envelope (Groceries) and an untagged one
+        (Takeout) Dispensable leaves Income Split exactly as it was: Groceries
+        stays a need, Takeout a chosen want."""
         h = await _budget(db_session)
+        takeout = await create_category(db_session, h["budget"], h["everyday"], "Takeout")
         await tag_with_system_tags(db_session, h["groceries"], "essential")
         await _spend(db_session, h, "3000.00", category="ready")
         await _spend(db_session, h, "-400.00", category="groceries")
-        await _spend(db_session, h, "-25.00")
+        await _spend(db_session, h, "-60.00", category=None, account=h["checking"])
+        await create_transaction(
+            db_session, h["budget"], h["checking"], "-35.00", MAY[0], category=takeout
+        )
         before = await income_split(db_session, h["budget"].id, *MAY, TODAY)
 
         await tag_with_system_tags(db_session, h["groceries"], "dispensable")
+        await tag_with_system_tags(db_session, takeout, "dispensable")
         after = await income_split(db_session, h["budget"].id, *MAY, TODAY)
         r = await _report(db_session, h["budget"])
 
         assert after == before
         assert before["needs"]["total"] == D("400.00")
-        assert r["tagged_category_count"] == 2
-        assert r["current"]["total"] == D("425.00")
+        assert [x["name"] for x in before["wants"]["chosen"]] == ["Takeout"]
+        assert r["tagged_category_count"] == 3
+        assert r["current"]["total"] == D("435.00")
 
 
 class TestSmallPurchases:
@@ -292,6 +299,7 @@ class TestTheDrill:
         )
         await _spend(db_session, h, "-40.00")
         await _spend(db_session, h, "10.00")
+        await _spend(db_session, h, "-55.00", category="groceries")
         await create_transfer(
             db_session, h["budget"], h["checking"], hysa, "200.00", MAY[0], category=h["coffee"]
         )

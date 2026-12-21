@@ -502,11 +502,13 @@ _HOUSEHOLD = SampleBudgetSpec(
                 CategorySpec("Groceries", tags=("Essential",), monthly_budget=_d("560.00")),
                 # monthly_budget=None ⇒ funded to exactly what's spent, so the
                 # current-month shortfall below is the only overspend anywhere
-                CategorySpec("Dining Out", overspend_this_month=_d("45.00")),
-                CategorySpec("Coffee", monthly_budget=_d("110.00")),
+                # The four Dispensable envelopes: the small things the Dispensable
+                # report adds up. No other report reads the tag.
+                CategorySpec("Dining Out", tags=("Dispensable",), overspend_this_month=_d("45.00")),
+                CategorySpec("Coffee", tags=("Dispensable",), monthly_budget=_d("110.00")),
                 CategorySpec("Gas", tags=("Essential",), monthly_budget=_d("120.00")),
-                CategorySpec("Shopping", monthly_budget=_d("160.00")),
-                CategorySpec("Entertainment", monthly_budget=_d("60.00")),
+                CategorySpec("Shopping", tags=("Dispensable",), monthly_budget=_d("160.00")),
+                CategorySpec("Entertainment", tags=("Dispensable",), monthly_budget=_d("60.00")),
                 CategorySpec("Household", monthly_budget=_d("160.00")),
                 CategorySpec("Work Lunches", tiers=FULL),
                 CategorySpec("Pet Care", tiers=FULL),
