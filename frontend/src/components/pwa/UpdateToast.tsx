@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { RefreshCw } from 'lucide-react'
 import { useRegisterSW } from 'virtual:pwa-register/react'
@@ -8,17 +8,17 @@ import './UpdateToast.css'
 const UPDATE_CHECK_MS = 60 * 60 * 1000 // hourly
 
 /**
- * Registers the service worker and surfaces a persistent "update available"
- * toast when a new build is waiting. registerType is 'prompt' — the app never
- * reloads itself out from under the user.
+ * Registers the service worker and, when a new build has taken over, shows a
+ * persistent toast: the new version is already loaded, and Update reloads the
+ * page onto it. The page itself is never reloaded without that tap, since
+ * `onNeedReload` replaces autoUpdate's own reload (see vite.config.ts).
  */
 export function UpdateToast() {
   const intervalRef = useRef<number | null>(null)
   const registrationRef = useRef<ServiceWorkerRegistration | null>(null)
-  const {
-    needRefresh: [needRefresh, setNeedRefresh],
-    updateServiceWorker,
-  } = useRegisterSW({
+  const [updated, setUpdated] = useState(false)
+  useRegisterSW({
+    onNeedReload: () => setUpdated(true),
     onRegisteredSW(_url, registration) {
       registrationRef.current = registration ?? null
       if (registration && intervalRef.current === null) {
@@ -45,12 +45,12 @@ export function UpdateToast() {
   }, [])
 
   useEffect(() => {
-    if (!needRefresh) return
+    if (!updated) return
     toast(
       () => (
         <div className="update-toast">
-          <span className="update-toast__text">A new version of IGAB is ready.</span>
-          <Button variant="primary" size="sm" onClick={() => updateServiceWorker(true)}>
+          <span className="update-toast__text">A new version of IGAB is loaded.</span>
+          <Button variant="primary" size="sm" onClick={() => window.location.reload()}>
             <RefreshCw aria-hidden />
             Update
           </Button>
@@ -59,7 +59,7 @@ export function UpdateToast() {
             size="sm"
             className="update-toast__dismiss"
             onClick={() => {
-              setNeedRefresh(false)
+              setUpdated(false)
               toast.dismiss('sw-update')
             }}
           >
@@ -69,7 +69,7 @@ export function UpdateToast() {
       ),
       { id: 'sw-update', duration: Infinity }
     )
-  }, [needRefresh, setNeedRefresh, updateServiceWorker])
+  }, [updated])
 
   return null
 }
