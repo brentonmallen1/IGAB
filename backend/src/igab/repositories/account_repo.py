@@ -663,6 +663,24 @@ class AccountRepository(BaseRepository[Account]):
         )
         return list(result.scalars().all())
 
+    async def get_syncing_for_connection(self, connection_id: uuid.UUID) -> list[Account]:
+        """The open accounts a bank connection serves whose sync is on — the
+        accounts a `con.auth` on that connection can be about
+        (`domain.sync_window.accounts_behind_lapse`). Ordered, so the ids a
+        run records and the health check serves come out the same way."""
+        result = await self.session.execute(
+            select(Account)
+            .where(
+                Account.simplefin_connection_id == connection_id,
+                Account.simplefin_account_id.isnot(None),
+                Account.simplefin_sync_enabled == True,  # noqa: E712
+                Account.is_deleted == False,  # noqa: E712
+                Account.is_closed == False,  # noqa: E712
+            )
+            .order_by(Account.sort_order, Account.name, Account.id)
+        )
+        return list(result.scalars().all())
+
     async def claim_unrouted_links(self, budget_id: uuid.UUID, connection_id: uuid.UUID) -> None:
         """Every bank-linked account of the budget that names no connection
         is served by this one. The caller has established that it is the

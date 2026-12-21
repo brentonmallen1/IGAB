@@ -114,6 +114,9 @@ class OrphanedLinkInfo(ApiModel):
     #: served on its own (sync health); a run's own result is already about
     #: one connection.
     connection_id: uuid.UUID | None = None
+    #: The run this finding came from, where the health check serves it, so
+    #: the sync log can open that run. None inside a run's own record.
+    run_id: uuid.UUID | None = None
 
 
 class BankErrorInfo(ApiModel):
@@ -129,6 +132,9 @@ class BankErrorInfo(ApiModel):
     #: codes, and on runs recorded before it was kept — their error still
     #: badges the nav, and the next sync names the accounts.
     account_ids: list[str] = []
+    #: The run this finding came from, where the health check serves it, so
+    #: the sync log can open that run. None inside a run's own record.
+    run_id: uuid.UUID | None = None
 
 
 class BalanceDriftInfo(ApiModel):
@@ -150,6 +156,10 @@ class BalanceDriftInfo(ApiModel):
     unposted_cleared: Decimal | None = None
     #: Cleared rows a pending review holds beside the bank's own copy.
     in_review: Decimal | None = None
+
+    #: The run this finding came from, where the health check serves it, so
+    #: the sync log can open that run. None inside a run's own record.
+    run_id: uuid.UUID | None = None
 
 
 class NoLongerReportedInfo(ApiModel):
@@ -351,6 +361,10 @@ class SyncRunResponse(ApiModel):
     change_batch_id: uuid.UUID | None = None
     undone_at: datetime | None = None
     created_at: datetime
+    #: What this run found that needs a person, by kind
+    #: (`domain.sync_attention.ATTENTION_KINDS`). Required: the log's verdict
+    #: reads it, and a path that forgot it would report a broken run as fine.
+    attention: list[str]
 
     model_config = {"from_attributes": True}
 
@@ -370,6 +384,9 @@ class UnservedAccount(ApiModel):
 
     account_id: uuid.UUID
     account_name: str | None = None
+    #: The run this finding came from, where the health check serves it, so
+    #: the sync log can open that run. None inside a run's own record.
+    run_id: uuid.UUID | None = None
 
 
 class SyncRunDetailResponse(SyncRunResponse):
@@ -400,14 +417,7 @@ class SyncHealthResponse(ApiModel):
     #: both figures and what to do. See `domain.bank_balance.anchor_verdict`.
     refused_anchors: list[str] = []
     unserved: list[UnservedAccount] = []
+    #: Which of the lists above are non-empty, by kind — what lights the nav's
+    #: dot. Built by the same rule as each run's `attention`.
+    attention: list[str] = []
     last_run_at: datetime | None = None
-
-    @property
-    def clean(self) -> bool:
-        return not (
-            self.orphaned_links
-            or self.needs_auth
-            or self.balance_drift
-            or self.refused_anchors
-            or self.unserved
-        )

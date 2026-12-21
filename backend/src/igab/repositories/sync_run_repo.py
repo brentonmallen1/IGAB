@@ -42,7 +42,14 @@ class SyncRunRepository:
 
         total = await self.session.scalar(select(func.count()).select_from(SyncRun).where(*filters))
         result = await self.session.execute(
-            select(SyncRun).where(*filters).order_by(SyncRun.seq.desc()).limit(limit).offset(offset)
+            select(SyncRun)
+            .where(*filters)
+            .order_by(SyncRun.seq.desc())
+            .limit(limit)
+            .offset(offset)
+            # `SyncRun.attention` reads them: an account the feed sent
+            # nothing for is one of the things a run can need attention for.
+            .options(selectinload(SyncRun.accounts))
         )
         return list(result.scalars().all()), int(total or 0)
 
