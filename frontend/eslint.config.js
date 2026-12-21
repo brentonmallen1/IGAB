@@ -192,6 +192,33 @@ const NO_LOCALE_DATE_LABEL = {
     'a month early west of Greenwich, and ignores the budget’s date format.',
 }
 
+/**
+ * Money is written by `useFormatters().formatMoney` (or `formatMoneyWithOptions`
+ * in a pure module that is handed no formatter). The transaction editor's
+ * possible-duplicate list wrote ``$${n.toFixed(2)}`` and the YNAB mapping
+ * step its own `Intl.NumberFormat('en-US')`: dollars in a euro budget, no
+ * grouping or the wrong grouping, "-$0.00" for a zero, and every figure in
+ * full with privacy mode on. A template that puts a literal `$` straight
+ * before an interpolation is a hand-rolled currency figure; there is no
+ * other reason to write one.
+ */
+const NO_HAND_ROLLED_MONEY = [
+  {
+    // `tail=false`: a quasi that ends in `$` and has an interpolation after
+    // it. A regex's end anchor (`^${x}$`) is the tail, and is left alone.
+    selector: 'TemplateElement[tail=false][value.raw=/\\$$/]',
+    message:
+      'A literal $ before an interpolation is hand-formatted money. Use useFormatters().formatMoney ' +
+      '(currency, number format, privacy mode), or formatMoneyWithOptions in a pure module.',
+  },
+  {
+    selector: "NewExpression[callee.object.name='Intl'][callee.property.name='NumberFormat']",
+    message:
+      'Format money with useFormatters().formatMoney (or formatMoneyWithOptions in utils/money): ' +
+      'Intl ignores the budget’s number format and privacy mode.',
+  },
+]
+
 /** Every file's restricted syntax. A later block that sets the rule REPLACES
  * it, so a block that adds a selector spreads this rather than respelling it. */
 /**
@@ -232,6 +259,7 @@ const RESTRICTED_SYNTAX = [
   ...NO_HAND_ROLLED_MONEY_AXIS,
   NO_UTC_DATE_SLICE,
   ...NO_HAND_ROLLED_VIEWPORT_MATH,
+  ...NO_HAND_ROLLED_MONEY,
 ]
 
 export default defineConfig([
@@ -263,11 +291,29 @@ export default defineConfig([
     rules: { 'no-restricted-syntax': ['error', ...RESTRICTED_SYNTAX, NO_LOCALE_DATE_LABEL] },
   },
   {
+    // Its two hand-rolled figures are rewritten on feat/dispensable-report,
+    // which adds the signed form they need. Delete this block when it lands.
+    files: ['src/pages/ActivityPage/changeDetails.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...RESTRICTED_SYNTAX.filter((r) => !NO_HAND_ROLLED_MONEY.includes(r)),
+      ],
+    },
+  },
+  {
     // The money layer itself. These are the implementations the rule points
     // at, and `utils/searchParser.ts` parses a search grammar rather than an
     // amount to store.
     files: ['src/utils/money.ts', 'src/utils/amountExpression.ts', 'src/utils/searchParser.ts'],
-    rules: { 'no-restricted-syntax': ['error', NO_UTC_DATE_SLICE, ...NO_HAND_ROLLED_VIEWPORT_MATH] },
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        NO_UTC_DATE_SLICE,
+        ...NO_HAND_ROLLED_VIEWPORT_MATH,
+        ...NO_HAND_ROLLED_MONEY,
+      ],
+    },
   },
   {
     // The geometry rule's own home, and the hook that publishes the viewport
