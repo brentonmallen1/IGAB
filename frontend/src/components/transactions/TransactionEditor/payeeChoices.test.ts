@@ -35,3 +35,22 @@ describe('payeeChoices', () => {
     expect(choices(label, label).transfers).toHaveLength(2)
   })
 })
+
+describe('payeeChoices with many accounts', () => {
+  it('offers every open account as a destination, not the first six', () => {
+    // A cap of six hid the card a transfer was meant to pay once a budget had
+    // more open accounts than that.
+    const many = Array.from({ length: 8 }, (_, i) => ({
+      id: `acc-${i}`,
+      name: `Harborstone Account ${i}`,
+    })) as Account[]
+    const { transfers } = payeeChoices({
+      query: '',
+      payees,
+      accounts: many,
+      targets: many,
+      shownTransferLabel: null,
+    })
+    expect(transfers.map((a) => a.id)).toEqual(many.map((a) => a.id))
+  })
+})

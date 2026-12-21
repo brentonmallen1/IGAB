@@ -36,13 +36,13 @@ export function payeeChoices({
       .slice(0, 8),
     // Matched on the register's own wording too: someone who types
     // "Transfer" is looking for exactly these.
-    transfers: targets
-      .filter(
-        (a) =>
-          !tq ||
-          a.name.toLowerCase().includes(tq) ||
-          transferPayeeLabel(a.id, accounts, payees).toLowerCase().includes(tq)
-      )
-      .slice(0, 6),
+    // Every match, uncapped: a cap of six hid the rest of a budget's open
+    // accounts, often the card the transfer was meant to pay.
+    transfers: targets.filter(
+      (a) =>
+        !tq ||
+        a.name.toLowerCase().includes(tq) ||
+        transferPayeeLabel(a.id, accounts, payees).toLowerCase().includes(tq)
+    ),
   }
 }
