@@ -72,24 +72,6 @@ export function formatAmountWithOptions(amount: number, numberFormat: NumberForm
   return `${sign}${formatted}`
 }
 
-/** Format a number as currency string (e.g. 1234.56 → "$1,234.56") - legacy API */
-export function formatMoney(amount: number, currencyCode = 'USD', locale = 'en-US'): string {
-  return new Intl.NumberFormat(locale, {
-    style: 'currency',
-    currency: currencyCode,
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(amount)
-}
-
-/** Format amount without currency symbol - legacy API */
-export function formatAmount(amount: number): string {
-  return new Intl.NumberFormat('en-US', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(amount)
-}
-
 /**
  * Parse a formatted money string back to a number.
  * Returns NaN for unparseable input — callers must guard with isNaN rather

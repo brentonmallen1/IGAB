@@ -32,7 +32,8 @@ import { useImportSnapshot, type SnapshotInspection } from '../../api/budgetSnap
 import { useLogout } from '../../api/auth'
 import { useAppStore } from '../../stores/appStore'
 import { ContextMenu, type ContextMenuItem } from '../../components/common/ContextMenu/ContextMenu'
-import { formatMoney } from '../../utils/money'
+import { parseApiDecimal } from '../../utils/money'
+import { useFormatters } from '../../hooks/useFormatters'
 import { SelectorSection } from './SelectorSection'
 import { RestoreSection } from './RestoreSection'
 import { SETTINGS_PAGES } from '../SettingsPage/settingsSections'
@@ -79,6 +80,7 @@ export function BudgetSelectorPage() {
   const setCurrentBudgetId = useAppStore((s) => s.setCurrentBudgetId)
   const currentBudgetId = useAppStore((s) => s.currentBudgetId)
   const clearCurrentBudget = useAppStore((s) => s.clearCurrentBudget)
+  const { formatMoneyIn } = useFormatters()
 
   const logout = useLogout()
   const { data: me } = useCurrentUser()
@@ -715,7 +717,9 @@ export function BudgetSelectorPage() {
                                 <span className="ynab-mapping__count">
                                   {a.transaction_count} txns
                                   <span className="ynab-mapping__balance">
-                                    {formatMoney(Number(a.implied_balance))}
+                                    {/* In dollars: a YNAB import always makes a
+                                        USD budget, whatever budget is open. */}
+                                    {formatMoneyIn(parseApiDecimal(a.implied_balance), 'USD')}
                                   </span>
                                   {lastSeen && (
                                     <span className="ynab-mapping__activity">

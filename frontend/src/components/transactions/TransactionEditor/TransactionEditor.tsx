@@ -1147,7 +1147,7 @@ export function TransactionEditor({
         <li key={t.id} className="txn-editor__similar-item">
           <span className="txn-editor__similar-date">{t.date}</span>
           <span className={t.amount < 0 ? 'txn-outflow' : 'txn-inflow'}>
-            {t.amount < 0 ? `-$${Math.abs(t.amount).toFixed(2)}` : `$${t.amount.toFixed(2)}`}
+            {formatMoney(t.amount)}
           </span>
           <span className="txn-editor__similar-desc">{t.import_description || t.memo || '—'}</span>
         </li>

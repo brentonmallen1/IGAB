@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  formatMoney,
+  formatMoneyWithOptions,
   formatMoneyTick,
   moneyOrDash,
   NO_FIGURE,
@@ -109,7 +109,7 @@ describe('editor amount semantics', () => {
 })
 
 describe('moneyOrDash', () => {
-  const fmt = (n: number) => formatMoney(n)
+  const fmt = (n: number) => formatMoneyWithOptions(n, 'USD', 'comma_dot')
 
   it('shows a dash for a figure that does not exist, null or undefined', () => {
     // An income category's balance (null) and a pending row's running balance

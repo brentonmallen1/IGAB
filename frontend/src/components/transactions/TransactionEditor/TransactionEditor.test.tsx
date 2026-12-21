@@ -74,6 +74,21 @@ let transferCandidates: unknown[] = []
  *  row that is already a split. */
 let splitLines: unknown[] | undefined
 
+/** What `useSimilarTransactions` serves: the possible-duplicate list. */
+let similarData: unknown[] = []
+/** The budget's currency and number format, as the FormatProvider serves them. */
+const formatSettings = vi.hoisted(() => ({
+  current: {
+    currencyCode: 'USD',
+    numberFormat: 'comma_dot' as const,
+    dateFormat: 'mdy' as const,
+    timeFormat: '12h' as const,
+  } as Record<string, string>,
+}))
+vi.mock('../../../contexts/FormatContext', () => ({
+  useFormatSettings: () => formatSettings.current,
+}))
+
 vi.mock('../../../api/transactions', () => ({
   useCreateTransaction: () => ({ mutateAsync: createMutate, isPending: false }),
   useUpdateTransaction: () => ({ mutateAsync: updateMutate, isPending: false }),
@@ -83,7 +98,7 @@ vi.mock('../../../api/transactions', () => ({
   useTransactionSplits: () => ({ data: splitLines }),
   useTransaction: () => ({ data: undefined }),
   usePayees: () => ({ data: payeesData }),
-  useSimilarTransactions: () => ({ data: [] }),
+  useSimilarTransactions: () => ({ data: similarData }),
   useTransactionClassification: () => ({ data: classificationData }),
   useTransferCandidates: () => ({ data: transferCandidates }),
 }))
@@ -159,6 +174,7 @@ import type { Transaction } from '../../../types'
 import type { AIJob } from '../../../api/aiJobs'
 import { splitField } from '../SplitSheet/splitSheetTestUtils'
 import { makeTransaction } from '../../../test-utils/factories'
+import { useAppStore } from '../../../stores/appStore'
 
 function renderEditor(props: Partial<Parameters<typeof TransactionEditor>[0]> = {}) {
   // The api/* hooks are mocked, but useToastUndo reaches the real
@@ -1491,5 +1507,56 @@ describe("TransactionEditor fills the server's category guess", () => {
       ((createMutate.mock.calls[0] as unknown[])[0] as { category_id?: string | null })
         .category_id ?? null
     ).toBeNull()
+  })
+})
+
+/**
+ * The possible-duplicate list beside an entry wrote its amounts by hand —
+ * `$` and `toFixed(2)` — so a euro budget read dollars, a thousand-dollar
+ * charge lost its grouping, and privacy mode printed every figure in full.
+ */
+describe('TransactionEditor similar transactions', () => {
+  const SIMILAR = {
+    id: 'sim-1',
+    date: '2026-09-03',
+    amount: -1234.5,
+    payee_id: null,
+    memo: 'Harborstone rent',
+    cleared: 'cleared',
+    import_description: null,
+  }
+  const USD = formatSettings.current
+
+  beforeEach(() => {
+    similarData = [SIMILAR]
+  })
+  afterEach(() => {
+    similarData = []
+    formatSettings.current = USD
+    useAppStore.setState({ privacyMode: false })
+  })
+
+  function openSimilar() {
+    renderEditor()
+    fireEvent.click(screen.getByRole('button', { name: /1 similar transaction found/ }))
+    return screen.getByText('Harborstone rent').closest('li')!
+  }
+
+  it('groups thousands and puts the minus before the symbol', () => {
+    expect(openSimilar()).toHaveTextContent('-$1,234.50')
+  })
+
+  it('prints the budget currency, not a dollar sign', () => {
+    formatSettings.current = { ...USD, currencyCode: 'EUR', numberFormat: 'dot_comma' }
+    const row = openSimilar()
+    expect(row).toHaveTextContent('-€1.234,50')
+    expect(row).not.toHaveTextContent('$')
+  })
+
+  it('masks the amount in privacy mode', () => {
+    useAppStore.setState({ privacyMode: true })
+    const row = openSimilar()
+    expect(row).toHaveTextContent('$••••')
+    expect(row.textContent).not.toMatch(/1,?234/)
   })
 })
