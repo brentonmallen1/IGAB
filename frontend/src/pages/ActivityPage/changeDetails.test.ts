@@ -248,7 +248,7 @@ describe('money in the feed', () => {
 
   it('keeps privacy mode on — the feed printed real amounts through the mask', () => {
     const txn = change({ action: 'update', before: { amount: '-42.50' }, after: { amount: '-60' } })
-    expect(summarizeChange(txn, names, masked)).toBe(`Amount → −${PRIVACY_MASK}`)
+    expect(summarizeChange(txn, names, masked)).toBe(`Amount → ${PRIVACY_MASK}`)
     expect(diffRows(txn, names, masked)).toEqual([
       { label: 'amount', before: `−${PRIVACY_MASK}`, after: `−${PRIVACY_MASK}` },
     ])

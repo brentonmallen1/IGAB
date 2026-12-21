@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  PRIVACY_MASK,
   formatMoneyWithOptions,
   formatMoneyTick,
   moneyOrDash,
@@ -143,6 +144,13 @@ describe('signedMoney', () => {
     // moveAnswer.ts kept its own copy that read `value > 0 ? '+' : '−'`, so a
     // move that saved nothing said "−$0.00".
     expect(signedMoney(0, fmt)).toBe('$0.00')
+  })
+
+  it('gives a masked figure no sign — privacy mode hides which way money moved', () => {
+    // It printed "−$••••" and "+$••••": the digits hidden, the direction not.
+    const masked = () => `$${PRIVACY_MASK}`
+    expect(signedMoney(-1200, masked)).toBe('$••••')
+    expect(signedMoney(5, masked)).toBe('$••••')
   })
 })
 
