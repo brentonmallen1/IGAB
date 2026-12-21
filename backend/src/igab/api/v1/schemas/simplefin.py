@@ -398,6 +398,15 @@ class UnservedAccount(ApiModel):
     run_id: uuid.UUID | None = None
 
 
+class FailedSyncInfo(ApiModel):
+    """A connection whose latest run could not proceed at all. It stands
+    until that connection's next run that was not throttled."""
+
+    connection_id: uuid.UUID
+    error: str | None = None
+    run_id: uuid.UUID
+
+
 class SyncRunDetailResponse(SyncRunResponse):
     accounts: list[SyncRunAccountResponse] = []
 
@@ -410,11 +419,13 @@ class SyncRunListResponse(ApiModel):
 class SyncHealthResponse(ApiModel):
     """Whether anything about bank sync needs attention right now.
 
-    Read from each connection's most recent run rather than the most recent
+    Each finding stands until a later run looks at the same thing again
+    (`domain.sync_attention.current_findings`), rather than the most recent
     *problem*: the question is "is this broken now", and a stale finding
     would answer it wrongly in both directions.
     """
 
+    failed: list[FailedSyncInfo] = []
     orphaned_links: list[OrphanedLinkInfo] = []
     needs_auth: list[BankErrorInfo] = []
     #: Re-checked against the ledger as it is now, not as the run left it,

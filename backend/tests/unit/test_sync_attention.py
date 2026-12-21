@@ -4,7 +4,7 @@ log's pill and the nav's dot both read."""
 from dataclasses import dataclass, field
 from decimal import Decimal
 
-from igab.domain.sync_attention import findings_of, is_auth_error
+from igab.domain.sync_attention import current_findings, findings_of, is_auth_error
 
 
 @dataclass
@@ -18,6 +18,10 @@ class RunAccount:
 
 @dataclass
 class Run:
+    seq: int = 1
+    connection_id: str = "conn-1"
+    status: str = "ok"
+    error: str | None = None
     bank_errors: list[dict] = field(default_factory=list)
     orphaned_links: list[dict] = field(default_factory=list)
     balance_drift: list[dict] = field(default_factory=list)
@@ -71,6 +75,102 @@ class TestAttention:
 
     def test_a_run_recorded_before_refusals_were_kept(self):
         assert findings_of(Run(refused_anchors=None)).attention == []
+
+    def test_a_failed_run_is(self):
+        findings = findings_of(Run(status="error", error="Bridge did not answer", accounts=[]))
+        assert findings.attention == ["failed"]
+        assert findings.failed == [{"error": "Bridge did not answer"}]
+
+    def test_a_throttled_run_is_not(self):
+        assert findings_of(Run(status="rate_limited", error="Quota", accounts=[])).attention == []
+
+
+def _covers(account_id: str, **row) -> RunAccount:
+    return RunAccount(account_id=account_id, **row)
+
+
+EMPTY = {"feed_txn_count": 0, "bank_balance": None}
+
+
+def _standing(*runs: Run) -> list[tuple[int, list[str]]]:
+    """Each standing run's seq and kinds, so a case reads as one line."""
+    return [(run.seq, found.attention) for run, found in current_findings(runs)]
+
+
+class TestCurrentFindings:
+    def test_a_one_account_run_leaves_another_accounts_finding_standing(self):
+        """The regression: a full sync found checking empty, a later sync of
+        savings alone cleared it, though nothing had looked at checking."""
+        full = Run(seq=1, accounts=[_covers("checking", **EMPTY), _covers("savings")])
+        one = Run(seq=2, accounts=[_covers("savings")])
+        assert _standing(full, one) == [(1, ["unserved"])]
+
+    def test_a_later_run_covering_the_account_clears_it(self):
+        full = Run(seq=1, accounts=[_covers("checking", **EMPTY), _covers("savings")])
+        again = Run(seq=2, accounts=[_covers("checking")])
+        assert _standing(full, again) == []
+
+    def test_a_later_run_that_still_finds_it_moves_the_finding_to_that_run(self):
+        full = Run(seq=1, accounts=[_covers("checking", **EMPTY)])
+        again = Run(seq=2, accounts=[_covers("checking", **EMPTY)])
+        assert _standing(full, again) == [(2, ["unserved"])]
+
+    def test_orphans_and_drift_follow_the_account_too(self):
+        """Recorded findings hold the account id as a string, the run's rows
+        as whatever the row holds: one key for both."""
+        full = Run(
+            seq=1,
+            orphaned_links=[{"account_id": "checking"}],
+            balance_drift=[{"account_id": "card"}],
+            accounts=[_covers("checking", orphaned=True), _covers("card"), _covers("savings")],
+        )
+        card_again = Run(seq=2, accounts=[_covers("card")])
+        savings = Run(seq=3, accounts=[_covers("savings")])
+        assert _standing(full, card_again, savings) == [(1, ["orphaned_links", "unserved"])]
+
+    def test_the_order_given_does_not_matter(self):
+        full = Run(seq=1, accounts=[_covers("checking", **EMPTY)])
+        again = Run(seq=2, accounts=[_covers("checking")])
+        assert _standing(again, full) == []
+
+    def test_a_failed_run_covers_nothing(self):
+        """It recorded no accounts, so a finding from before it still stands."""
+        full = Run(seq=1, accounts=[_covers("checking", **EMPTY)])
+        failed = Run(seq=2, status="error", error="Bridge did not answer", accounts=[])
+        assert _standing(full, failed) == [(1, ["unserved"]), (2, ["failed"])]
+
+    def test_the_next_run_that_reaches_the_bank_clears_a_failure(self):
+        failed = Run(seq=1, status="error", error="Bridge did not answer", accounts=[])
+        ok = Run(seq=2)
+        assert _standing(failed, ok) == []
+
+    def test_a_throttled_run_does_not_clear_a_failure(self):
+        failed = Run(seq=1, status="error", error="Bridge did not answer", accounts=[])
+        throttled = Run(seq=2, status="rate_limited", error="Quota", accounts=[])
+        assert _standing(failed, throttled) == [(1, ["failed"])]
+
+    def test_only_the_latest_failure_stands(self):
+        older = Run(seq=1, status="error", error="Bridge did not answer", accounts=[])
+        newer = Run(seq=2, status="error", error="Bridge refused the token", accounts=[])
+        [(run, found)] = current_findings([older, newer])
+        assert found.failed == [{"error": "Bridge refused the token"}]
+
+    def test_one_connections_failure_is_not_cleared_by_another(self):
+        failed = Run(seq=1, status="error", error="Bridge did not answer", accounts=[])
+        other = Run(seq=2, connection_id="conn-2", accounts=[_covers("card")])
+        assert _standing(failed, other) == [(1, ["failed"])]
+
+    def test_a_lapse_stands_until_the_next_run_that_reached_the_bank(self):
+        """The bridge reports every lapse on every request, so any reached run
+        speaks for them; a failed or throttled one never asked."""
+        lapsed = Run(seq=1, bank_errors=[LAPSED], refused_anchors=["Sapphire Visa: refused"])
+        failed = Run(seq=2, status="error", error="Bridge did not answer", accounts=[])
+        throttled = Run(seq=3, status="rate_limited", accounts=[])
+        assert _standing(lapsed, failed, throttled) == [
+            (1, ["needs_auth", "refused_anchors"]),
+            (2, ["failed"]),
+        ]
+        assert _standing(lapsed, failed, throttled, Run(seq=4, accounts=[])) == []
 
 
 class TestIsAuthError:

@@ -1,17 +1,17 @@
 """What makes a bank sync need a person's attention.
 
 One rule, read twice: each run in the sync log carries the kinds it found
-(`SyncRun.attention`), and the health check that lights the nav's dot builds
-its own from each connection's latest run. They used to be two rules on the
-client — the log's verdict counted a refused opening balance and the dot did
-not, and neither counted an account the feed had sent nothing for — so the
-dot and the log disagreed about the same run.
+(`SyncRun.attention`), and the health check that lights the nav's dot asks
+`current_findings` which of those findings still stand. They used to be two
+rules on the client — the log's verdict counted a refused opening balance and
+the dot did not, and neither counted an account the feed had sent nothing
+for — so the dot and the log disagreed about the same run.
 
 Pure: it reads a run's recorded fields and nothing else.
 """
 
-from collections.abc import Sequence
-from dataclasses import dataclass
+from collections.abc import Hashable, Iterable, Sequence
+from dataclasses import dataclass, replace
 from decimal import Decimal
 from typing import Any, Protocol
 
@@ -23,7 +23,24 @@ AUTH_ERROR_CODE = "con.auth"
 
 #: The kinds, in the order a run's `attention` lists them. Each is the name of
 #: the health field that carries its findings.
-ATTENTION_KINDS = ("needs_auth", "orphaned_links", "unserved", "balance_drift", "refused_anchors")
+ATTENTION_KINDS = (
+    "failed",
+    "needs_auth",
+    "orphaned_links",
+    "unserved",
+    "balance_drift",
+    "refused_anchors",
+)
+
+#: A run that asked the bank and heard back. Only these speak for what the
+#: bank said about its sign-ins and its opening balances.
+REACHED_STATUSES = ("ok", "degraded")
+#: A run that could not proceed at all — the bridge refused, timed out, or
+#: the run itself crashed. It found nothing, which is the finding.
+FAILED_STATUS = "error"
+#: A run the quota held back before it asked anything. It says nothing
+#: about the bank, so it neither raises a finding nor clears one.
+THROTTLED_STATUS = "rate_limited"
 
 
 def is_auth_error(code: str | None) -> bool:
@@ -43,6 +60,14 @@ class RunAccountLike(Protocol):
 
 
 class RunLike(Protocol):
+    @property
+    def seq(self) -> int: ...
+    @property
+    def connection_id(self) -> Hashable: ...
+    @property
+    def status(self) -> str: ...
+    @property
+    def error(self) -> str | None: ...
     @property
     def bank_errors(self) -> list[dict]: ...
     @property
@@ -66,6 +91,7 @@ def is_unserved(account: RunAccountLike) -> bool:
 class Findings:
     """What one run (or the health check, across runs) found wrong."""
 
+    failed: list[dict]
     needs_auth: list[dict]
     orphaned_links: list[dict]
     unserved: list[Any]
@@ -81,9 +107,68 @@ class Findings:
 def findings_of(run: RunLike) -> Findings:
     """A run's findings, read from its record."""
     return Findings(
+        failed=[{"error": run.error}] if run.status == FAILED_STATUS else [],
         needs_auth=[e for e in run.bank_errors if is_auth_error(e.get("code"))],
         orphaned_links=list(run.orphaned_links),
         unserved=[a for a in run.accounts if a.account_id is not None and is_unserved(a)],
         balance_drift=list(run.balance_drift),
         refused_anchors=list(run.refused_anchors or []),
     )
+
+
+def _account_key(account_id: Any) -> str:
+    """Run rows hold a UUID and the recorded findings hold its string."""
+    return str(account_id)
+
+
+def current_findings[R: RunLike](runs: Iterable[R]) -> list[tuple[R, Findings]]:
+    """The findings that still stand, each with the run that found it,
+    oldest run first. The one answer to "what is wrong right now".
+
+    A finding stands until a later run looks at the same thing again:
+
+    - About an account (a broken link, an empty feed, drift): until a later
+      run covers that account — has a row for it, as `_record_run` writes
+      one per account it was told to sync. Reading each connection's latest
+      run instead let a one-account sync of the savings account clear the
+      checking account's broken link, which nothing had looked at again.
+    - About a connection's bank (a lapsed sign-in, a refused opening
+      balance): until its next run that reached the bank. The bridge reports
+      every lapse on every request, whichever accounts were asked for.
+    - A failed run: until the connection's next run that was not throttled.
+
+    Correct over any set of runs that holds each account's newest covering
+    run and each connection's newest reached and newest unthrottled runs
+    (`SyncRunRepository.runs_for_health` fetches exactly those).
+    """
+    seen_accounts: set[str] = set()
+    reached: set[Hashable] = set()
+    settled: set[Hashable] = set()
+    standing: list[tuple[R, Findings]] = []
+    for run in sorted(runs, key=lambda r: r.seq, reverse=True):
+        found = findings_of(run)
+        covered = {_account_key(a.account_id) for a in run.accounts if a.account_id is not None}
+        fresh = covered - seen_accounts
+        seen_accounts |= covered
+        speaks_for_bank = run.status in REACHED_STATUSES and run.connection_id not in reached
+        if run.status in REACHED_STATUSES:
+            reached.add(run.connection_id)
+        latest_settled = run.status != THROTTLED_STATUS and run.connection_id not in settled
+        if run.status != THROTTLED_STATUS:
+            settled.add(run.connection_id)
+        now = replace(
+            found,
+            failed=found.failed if latest_settled else [],
+            needs_auth=found.needs_auth if speaks_for_bank else [],
+            refused_anchors=found.refused_anchors if speaks_for_bank else [],
+            orphaned_links=[
+                o for o in found.orphaned_links if _account_key(o.get("account_id")) in fresh
+            ],
+            unserved=[a for a in found.unserved if _account_key(a.account_id) in fresh],
+            balance_drift=[
+                d for d in found.balance_drift if _account_key(d.get("account_id")) in fresh
+            ],
+        )
+        if now.attention:
+            standing.append((run, now))
+    return standing[::-1]

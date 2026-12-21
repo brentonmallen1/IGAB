@@ -45,7 +45,7 @@ from igab.dependencies import (
 )
 from igab.domain.bank_balance import drift_is_a_fault, drift_record
 from igab.domain.exceptions import NotFoundError
-from igab.domain.sync_attention import Findings, findings_of
+from igab.domain.sync_attention import Findings, current_findings
 from igab.domain.sync_window import accounts_behind_lapse
 from igab.integrations.simplefin.encryption import (
     GENERATE_KEY_COMMAND,
@@ -543,25 +543,27 @@ async def get_sync_health(
 ) -> SyncHealthResponse:
     """Whether anything about bank sync needs attention right now.
 
-    This is what badges the nav. It reads each connection's most recent run
-    only: a finding from three runs ago would claim a link is broken after
-    it was fixed, and an app that cries wolf is one whose badges get ignored
-    — which is the failure mode this whole feature exists to correct.
-
-    Each finding is read through `findings_of`, the rule each run's own
-    `attention` uses, and carries the id of the run it came from.
+    This is what badges the nav. Each finding stands until a later run looks
+    at the same thing again (`current_findings`): a finding from three runs
+    ago would claim a link is broken after it was fixed, and an app that
+    cries wolf is one whose badges get ignored — which is the failure mode
+    this whole feature exists to correct. Each carries the id of the run it
+    came from.
     """
-    latest = await runs.latest_per_connection(budget_id)
-    if not latest:
+    candidates = await runs.runs_for_health(budget_id)
+    if not candidates:
         return SyncHealthResponse()
 
+    failed: list[dict] = []
     needs_auth: list[dict] = []
     orphaned: list[dict] = []
     unserved: list[UnservedAccount] = []
     still_off: list[dict] = []
     refused: list[str] = []
-    for run in latest:
-        found = findings_of(run)
+    for run, found in current_findings(candidates):
+        failed.extend(
+            {**f, "connection_id": run.connection_id, "run_id": run.id} for f in found.failed
+        )
         # Which accounts each lapse is about is judged now, over every
         # account the connection syncs, not over the run's targets: a
         # one-account run still hears about every lapsed institution
@@ -609,6 +611,7 @@ async def get_sync_health(
         refused.extend(found.refused_anchors)
 
     now = Findings(
+        failed=failed,
         needs_auth=needs_auth,
         orphaned_links=orphaned,
         unserved=unserved,
@@ -616,13 +619,14 @@ async def get_sync_health(
         refused_anchors=refused,
     )
     return SyncHealthResponse(
+        failed=failed,
         orphaned_links=orphaned,
         needs_auth=needs_auth,
         balance_drift=still_off,
         refused_anchors=refused,
         unserved=unserved,
         attention=now.attention,
-        last_run_at=max(run.created_at for run in latest),
+        last_run_at=max(run.created_at for run in candidates),
     )
 
 

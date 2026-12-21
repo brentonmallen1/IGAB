@@ -3353,7 +3353,8 @@ class SyncRun(Base):
     orphaned_links: Mapped[list] = mapped_column(JSONB, default=list, nullable=False)
     #: Reconciled accounts whose ledger disagreed with the bank once this
     #: run's rows were in — see domain.bank_balance. The health check reads
-    #: it from the latest run, so a gap badges the nav until a sync closes it.
+    #: it from the latest run that covered the account, so a gap badges the
+    #: nav until a sync of that account closes it.
     balance_drift: Mapped[list] = mapped_column(JSONB, default=list, nullable=False)
     #: First syncs whose opening-balance row was declined as implausible —
     #: see `domain.bank_balance.anchor_verdict`. A refused anchor is the one

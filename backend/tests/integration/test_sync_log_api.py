@@ -5,12 +5,14 @@ The route order matters here: `/sync-runs/health` is declared before
 otherwise try to parse "health" as a UUID.
 """
 
+from decimal import Decimal
+
 import pytest
 from sqlalchemy import select
 
 from igab.db.models import Budget, SimpleFINConnection, SyncRun, SyncRunAccount, User
 
-from .factories import create_budget, create_simplefin_connection
+from .factories import create_account, create_budget, create_simplefin_connection
 
 
 async def _budget(api_client, db_session) -> Budget:
@@ -68,6 +70,24 @@ ORPHAN = {
     "suggested_feed_id": "ACT-current",
     "suggested_feed_name": "HARBORSTONE EVERYDAY CHECKING",
 }
+
+
+def _orphan(account) -> dict:
+    """`ORPHAN`, about a real account, so a run can say it covered it."""
+    return {**ORPHAN, "account_id": str(account.id), "account_name": account.name}
+
+
+async def _covers(db_session, run, *accounts, **row) -> None:
+    """Record that `run` synced each account. A run covers exactly the
+    accounts it has rows for, the way `_record_run` writes one per target."""
+    fields = {"feed_txn_count": 3, "bank_balance": Decimal("100.00"), "orphaned": False} | row
+    for account in accounts:
+        db_session.add(
+            SyncRunAccount(
+                sync_run_id=run.id, account_id=account.id, account_name=account.name, **fields
+            )
+        )
+    await db_session.flush()
 
 
 class TestSyncRunList:
@@ -141,7 +161,11 @@ class TestSyncHealth:
     @pytest.mark.asyncio
     async def test_health_reports_an_orphaned_link(self, api_client, db_session):
         budget = await _budget(api_client, db_session)
-        await _add_run(db_session, budget, status="degraded", orphaned_links=[ORPHAN])
+        checking = await create_account(db_session, budget, "Harborstone Checking")
+        run = await _add_run(
+            db_session, budget, status="degraded", orphaned_links=[_orphan(checking)]
+        )
+        await _covers(db_session, run, checking, orphaned=True)
         await db_session.commit()
 
         resp = await api_client.get(f"/api/v1/{budget.id}/simplefin/sync-runs/health")
@@ -154,12 +178,126 @@ class TestSyncHealth:
         """Health reads the latest run, not the latest problem. A finding that
         outlives its fix is how a badge becomes noise people scroll past."""
         budget = await _budget(api_client, db_session)
-        await _add_run(db_session, budget, status="degraded", orphaned_links=[ORPHAN])
-        await _add_run(db_session, budget, status="ok")
+        checking = await create_account(db_session, budget, "Harborstone Checking")
+        broken = await _add_run(
+            db_session, budget, status="degraded", orphaned_links=[_orphan(checking)]
+        )
+        await _covers(db_session, broken, checking, orphaned=True)
+        fixed = await _add_run(db_session, budget, status="ok")
+        await _covers(db_session, fixed, checking)
         await db_session.commit()
 
         resp = await api_client.get(f"/api/v1/{budget.id}/simplefin/sync-runs/health")
         assert resp.json()["orphaned_links"] == []
+        assert resp.json()["attention"] == []
+
+    @pytest.mark.asyncio
+    async def test_a_one_account_run_on_another_account_keeps_this_accounts_finding(
+        self, api_client, db_session
+    ):
+        """Health read each connection's latest run, so syncing one account
+        answered for all of them: a full sync found Harborstone Checking's link
+        broken and its feed empty, the person then synced Cascade Point HYSA
+        alone, and both findings vanished though nothing about the checking
+        account had been looked at again."""
+        budget = await _budget(api_client, db_session)
+        checking = await create_account(db_session, budget, "Harborstone Checking")
+        savings = await create_account(db_session, budget, "Cascade Point HYSA")
+        full = await _add_run(
+            db_session, budget, status="degraded", orphaned_links=[_orphan(checking)]
+        )
+        await _covers(
+            db_session, full, checking, orphaned=True, feed_txn_count=0, bank_balance=None
+        )
+        await _covers(db_session, full, savings)
+        one = await _add_run(db_session, budget, trigger="account", status="ok")
+        await _covers(db_session, one, savings)
+        await db_session.commit()
+
+        body = (await api_client.get(f"/api/v1/{budget.id}/simplefin/sync-runs/health")).json()
+
+        assert [o["account_id"] for o in body["orphaned_links"]] == [str(checking.id)]
+        assert [o["run_id"] for o in body["orphaned_links"]] == [str(full.id)]
+        assert [u["account_id"] for u in body["unserved"]] == [str(checking.id)]
+        assert body["attention"] == ["orphaned_links", "unserved"]
+        await db_session.refresh(one)
+        assert body["last_run_at"] == one.created_at.isoformat().replace("+00:00", "Z")
+
+    @pytest.mark.asyncio
+    async def test_a_later_run_that_covers_the_account_and_finds_it_clean_clears_it(
+        self, api_client, db_session
+    ):
+        budget = await _budget(api_client, db_session)
+        checking = await create_account(db_session, budget, "Harborstone Checking")
+        savings = await create_account(db_session, budget, "Cascade Point HYSA")
+        full = await _add_run(
+            db_session, budget, status="degraded", orphaned_links=[_orphan(checking)]
+        )
+        await _covers(
+            db_session, full, checking, orphaned=True, feed_txn_count=0, bank_balance=None
+        )
+        await _covers(db_session, full, savings)
+        relinked = await _add_run(db_session, budget, trigger="account", status="ok")
+        await _covers(db_session, relinked, checking)
+        other = await _add_run(db_session, budget, trigger="account", status="ok")
+        await _covers(db_session, other, savings)
+        await db_session.commit()
+
+        body = (await api_client.get(f"/api/v1/{budget.id}/simplefin/sync-runs/health")).json()
+
+        assert body["orphaned_links"] == []
+        assert body["unserved"] == []
+        assert body["attention"] == []
+
+    @pytest.mark.asyncio
+    async def test_a_failed_run_needs_attention(self, api_client, db_session):
+        """A run that could not reach the bank at all found nothing, so it
+        reported nothing, and the dot stayed dark on the one run that most
+        needed reading."""
+        budget = await _budget(api_client, db_session)
+        failed = await _add_run(
+            db_session, budget, status="error", error="Bridge did not answer", feed_txn_count=0
+        )
+        await db_session.commit()
+
+        body = (await api_client.get(f"/api/v1/{budget.id}/simplefin/sync-runs/health")).json()
+
+        assert body["attention"] == ["failed"]
+        assert body["failed"] == [
+            {
+                "connection_id": str(failed.connection_id),
+                "error": "Bridge did not answer",
+                "run_id": str(failed.id),
+            }
+        ]
+        runs = (await api_client.get(f"/api/v1/{budget.id}/simplefin/sync-runs")).json()["runs"]
+        assert runs[0]["attention"] == ["failed"]
+
+    @pytest.mark.asyncio
+    async def test_the_next_successful_run_clears_a_failure(self, api_client, db_session):
+        budget = await _budget(api_client, db_session)
+        await _add_run(db_session, budget, status="error", error="Bridge did not answer")
+        await _add_run(db_session, budget, status="rate_limited", error="Quota reached")
+        await _add_run(db_session, budget, status="ok")
+        await db_session.commit()
+
+        body = (await api_client.get(f"/api/v1/{budget.id}/simplefin/sync-runs/health")).json()
+
+        assert body["failed"] == []
+        assert body["attention"] == []
+
+    @pytest.mark.asyncio
+    async def test_a_throttled_run_does_not_clear_a_failure(self, api_client, db_session):
+        """A quota-throttled run never asked the bank anything, so it says
+        nothing about whether the failure before it has gone."""
+        budget = await _budget(api_client, db_session)
+        failed = await _add_run(db_session, budget, status="error", error="Bridge did not answer")
+        await _add_run(db_session, budget, status="rate_limited", error="Quota reached")
+        await db_session.commit()
+
+        body = (await api_client.get(f"/api/v1/{budget.id}/simplefin/sync-runs/health")).json()
+
+        assert [f["run_id"] for f in body["failed"]] == [str(failed.id)]
 
     @pytest.mark.asyncio
     async def test_another_banks_clean_run_does_not_clear_this_banks_finding(
@@ -171,13 +309,15 @@ class TestSyncHealth:
         budget = await _budget(api_client, db_session)
         harborstone = await create_simplefin_connection(db_session, api_client.test_user, budget)
         card_issuer = await create_simplefin_connection(db_session, api_client.test_user, budget)
-        await _add_run(
+        checking = await create_account(db_session, budget, "Harborstone Checking")
+        broken = await _add_run(
             db_session,
             budget,
             connection_id=harborstone.id,
             status="degraded",
-            orphaned_links=[ORPHAN],
+            orphaned_links=[_orphan(checking)],
         )
+        await _covers(db_session, broken, checking, orphaned=True)
         await _add_run(db_session, budget, connection_id=card_issuer.id, status="ok")
         await db_session.commit()
 
@@ -197,15 +337,18 @@ class TestSyncHealth:
         harborstone = await create_simplefin_connection(db_session, api_client.test_user, budget)
         card_issuer = await create_simplefin_connection(db_session, api_client.test_user, budget)
         auth = {"code": "con.auth", "message": "Auth required", "connection_id": "MBR-1"}
-        await _add_run(
+        checking = await create_account(db_session, budget, "Harborstone Checking")
+        broken = await _add_run(
             db_session,
             budget,
             connection_id=harborstone.id,
             status="degraded",
-            orphaned_links=[ORPHAN],
+            orphaned_links=[_orphan(checking)],
         )
+        await _covers(db_session, broken, checking, orphaned=True)
         await _add_run(db_session, budget, connection_id=card_issuer.id, bank_errors=[auth])
         last = await _add_run(db_session, budget, connection_id=harborstone.id, status="ok")
+        await _covers(db_session, last, checking)
         await db_session.commit()
 
         body = (await api_client.get(f"/api/v1/{budget.id}/simplefin/sync-runs/health")).json()
