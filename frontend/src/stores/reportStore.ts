@@ -33,6 +33,7 @@ export type ReportTab =
   | 'category-history'
   | 'income-sources'
   | 'income-split'
+  | 'dispensable'
   | 'wishlist'
 
 export type TabGroup = 'overview' | 'financial' | 'cashflow' | 'budget' | 'spending' | 'insights'
@@ -66,6 +67,7 @@ export const REPORT_TABS: TabDef[] = [
   { id: 'where-it-went', label: 'Where it went', group: 'spending' },
   { id: 'seasonality', label: 'Seasonality', group: 'spending' },
   { id: 'subscriptions', label: 'Subscriptions', group: 'spending' },
+  { id: 'dispensable', label: 'Dispensable', group: 'spending' },
   { id: 'anomalies', label: 'Anomalies', group: 'insights' },
   { id: 'payees', label: 'Payees', group: 'insights' },
   { id: 'day-patterns', label: 'Day Patterns', group: 'insights' },
@@ -300,6 +302,9 @@ export const TAB_FILTER_SUPPORT: Record<ReportTab, TabFilterSupport> = {
     accounts: false,
     groupBy: false,
   },
+  // The shared range picker only: its scope is the Dispensable tag, and the
+  // previous window it compares against is the same length as the range.
+  dispensable: { dates: true, categories: false, payees: false, accounts: false, groupBy: false },
   wishlist: { dates: false, categories: false, payees: false, accounts: false, groupBy: false },
   'day-patterns': { dates: true, categories: true, payees: false, accounts: true, groupBy: false },
   timeline: { dates: true, categories: true, payees: false, accounts: true, groupBy: false },
@@ -503,6 +508,9 @@ export interface DrillDownContext {
    *  Discretionary report's lines are cut by tag and class, so their category
    *  ids alone list rows the line never counted. */
   discretionary?: boolean
+  /** Only Dispensable spending (served as `dispensable`): spending-class leaf
+   *  rows in an envelope tagged Dispensable — backend `DISPENSABLE_ROW`. */
+  dispensable?: boolean
   /** Only the rows a plan report counts as spent (served as `plan_spent`) —
    *  see `planSpentDrill`. */
   planSpent?: boolean

@@ -1,5 +1,6 @@
 export * from './simplefin'
 export * from './merge'
+export * from './dispensable'
 
 export interface User {
   id: string

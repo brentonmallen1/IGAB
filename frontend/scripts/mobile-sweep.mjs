@@ -45,6 +45,7 @@ const REPORT_TABS = [
   'income-expense',
   'income-sources',
   'income-split',
+  'dispensable',
   'wishlist',
   'burn-rate',
   'cash-flow',

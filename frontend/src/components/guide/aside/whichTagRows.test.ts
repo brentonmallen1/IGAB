@@ -8,8 +8,8 @@ describe('which tag do I use', () => {
     for (const key of whichTagKeys()) expect(known, key).toContain(key)
   })
 
-  it('has the six rows, the emergency fund marked as its default mode', () => {
-    expect(WHICH_TAG_ROWS).toHaveLength(6)
+  it('has the seven rows, the emergency fund marked as its default mode', () => {
+    expect(WHICH_TAG_ROWS).toHaveLength(7)
     const fund = WHICH_TAG_ROWS.find((r) => r.tags.includes('emergency_fund'))!
     expect(fund).toMatchObject({ mode: 'kept_here', modeIsDefault: true })
     expect(WHICH_TAG_ROWS.find((r) => r.tags.includes('long_term_expense'))?.mode).toBeNull()

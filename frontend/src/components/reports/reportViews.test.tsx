@@ -61,6 +61,7 @@ import { IncomeSplitReport } from './charts/IncomeSplitReport'
 import { EssentialsReport } from './charts/EssentialsReport'
 import { EmergencyCoverageReport } from './charts/EmergencyCoverageReport'
 import { WishlistReport } from './wishlist/WishlistReport'
+import { DispensableReport } from './dispensable/DispensableReport'
 import { OverviewReport } from './OverviewReport'
 import { AccountCompositionReport } from './charts/AccountCompositionChart'
 import { AnomaliesReport } from './charts/AnomaliesReport'
@@ -90,6 +91,7 @@ const ALL_REPORTS: [string, ComponentType<{ budgetId: string }>][] = [
   ['Essentials', EssentialsReport],
   ['EmergencyCoverage', EmergencyCoverageReport],
   ['Wishlist', WishlistReport],
+  ['Dispensable', DispensableReport],
   ['NetWorth', NetWorthReport],
   ['AccountComposition', AccountCompositionReport],
   ['Liabilities', LiabilitiesReport],

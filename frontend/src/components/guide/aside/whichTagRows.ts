@@ -61,6 +61,12 @@ export const WHICH_TAG_ROWS: WhichTagRow[] = [
     mode: null,
     note: `These combine with ${systemTagName('long_term_expense')}: property tax is both.`,
   },
+  {
+    id: 'could-do-without',
+    purpose: 'Small things you could do without: coffee, takeout, impulse buys',
+    tags: ['dispensable'],
+    mode: null,
+  },
 ]
 
 /** Every system tag key the table names — held to `SYSTEM_TAG_HELP` by a test. */

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tansta
 import { apiClient } from './client'
 import type {
   IncomeSplitReport,
+  DispensableReport,
   WishlistRange,
   WishlistReport,
   AccountCompositionReport,
@@ -735,6 +736,20 @@ export function useIncomeSplitReport(budgetId: string | null, startDate: string,
     queryKey: [ROOT.reports, 'income-split', budgetId, startDate, endDate],
     queryFn: () =>
       fetchReport<IncomeSplitReport>(budgetId, 'income-split', {
+        start_date: startDate,
+        end_date: endDate,
+      }),
+    enabled: !!budgetId,
+  })
+}
+
+/** The Dispensable report over the shared range picker's window, beside
+ *  the equal-length window before it (server-side). */
+export function useDispensableReport(budgetId: string | null, startDate: string, endDate: string) {
+  return useQuery({
+    queryKey: [ROOT.reports, 'dispensable', budgetId, startDate, endDate],
+    queryFn: () =>
+      fetchReport<DispensableReport>(budgetId, 'dispensable', {
         start_date: startDate,
         end_date: endDate,
       }),

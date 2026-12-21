@@ -40,6 +40,7 @@ import { SpendingTrendsReport } from '../../components/reports/charts/SpendingTr
 import { CategoryHistoryReport } from '../../components/reports/charts/CategoryHistoryReport'
 import { IncomeSplitReport } from '../../components/reports/charts/IncomeSplitReport'
 import { WishlistReport } from '../../components/reports/wishlist/WishlistReport'
+import { DispensableReport } from '../../components/reports/dispensable/DispensableReport'
 import { IncomeSourcesReport } from '../../components/reports/charts/IncomeSourcesReport'
 import { ChevronDown, Star } from 'lucide-react'
 import { useEffect, useState, useRef } from 'react'
@@ -160,6 +161,8 @@ export function ReportsPage() {
         return <IncomeSourcesReport budgetId={budgetId!} />
       case 'income-split':
         return <IncomeSplitReport budgetId={budgetId!} />
+      case 'dispensable':
+        return <DispensableReport budgetId={budgetId!} />
       case 'wishlist':
         return <WishlistReport budgetId={budgetId!} />
     }

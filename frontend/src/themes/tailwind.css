@@ -28,6 +28,7 @@
 @source "../components/wishlist";
 @source "../pages/WishlistPage";
 @source "../components/reports/wishlist";
+@source "../components/reports/dispensable";
 @source "../components/assets/property";
 @source "../components/settings/PropertyValuesPanel";
 @source "../components/assets/vehicle";

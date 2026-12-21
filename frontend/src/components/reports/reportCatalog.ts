@@ -106,6 +106,15 @@ export const REPORT_CATALOG: Record<ReportTab, ReportCatalogEntry> = {
     leavesOut:
       'Saving that never reaches the budget (a 401(k) deferral), transfers between budget accounts, and money arriving from a loan.',
   },
+  dispensable: {
+    scope: 'on-budget',
+    summary:
+      'How the purchases you could do without add up over the range, against the window just before it.',
+    counts:
+      'Spending in categories tagged Dispensable, net of refunds; a split counts only its tagged lines.',
+    leavesOut:
+      'Every envelope not tagged Dispensable, transfers, money saved, and pending or off-budget rows.',
+  },
   'emergency-fund': {
     scope: 'emergency-fund',
     summary: 'How many months of essentials your emergency fund would cover.',
