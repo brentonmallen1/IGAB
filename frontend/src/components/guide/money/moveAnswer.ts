@@ -4,6 +4,7 @@
  */
 import type { MoneyFigures, MoveExplanation, ReportFamily } from '../../../api/moneyRules'
 import { DEBT_PAYMENTS } from '../../../utils/flowLabels'
+import { signedMoney } from '../../../utils/money'
 
 export interface FigureLine {
   key: keyof MoneyFigures
@@ -59,8 +60,3 @@ export function netWorthLine(e: MoveExplanation, formatMoney: (n: number) => str
   return `${way} ${formatMoney(Math.abs(e.net_worth_delta))}`
 }
 
-/** A figure with its sign spelled out, so "+$1,000 saved" and a withdrawal
- * read differently at a glance. */
-export function signedMoney(value: number, formatMoney: (n: number) => string): string {
-  return value > 0 ? `+${formatMoney(value)}` : `−${formatMoney(Math.abs(value))}`
-}

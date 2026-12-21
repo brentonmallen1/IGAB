@@ -7,7 +7,6 @@ import {
   firstFigure,
   likeForLikeLine,
   namedArrivals,
-  signedMoney,
 } from './trackingStart'
 
 const fmt = (n: number) =>
@@ -60,11 +59,8 @@ describe('arrivalSummary', () => {
   })
 })
 
-describe('signedMoney and arrivalLine', () => {
-  it('always carries a sign, except on zero', () => {
-    expect(signedMoney(5, fmt)).toBe('+$5')
-    expect(signedMoney(-5, fmt)).toBe('−$5')
-    expect(signedMoney(0, fmt)).toBe('$0')
+describe('arrivalLine', () => {
+  it('carries the sign of the arrival', () => {
     expect(arrivalLine(entry('Maple St House', 300000, 'stated_asset'), fmt)).toBe(
       'Maple St House +$300,000'
     )

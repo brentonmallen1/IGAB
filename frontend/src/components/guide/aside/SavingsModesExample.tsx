@@ -4,17 +4,12 @@ import { useFormatters } from '../../../hooks/useFormatters'
 import { useAppStore } from '../../../stores/appStore'
 import type { SavingsMode } from '../../../types'
 import { SAVINGS_MODE_OPTIONS, savingsModeLabel } from '../../../utils/savingsModes'
-import { signedMoney } from '../money/moveAnswer'
+import { signedMoney } from '../../../utils/money'
 import { GENERAL_SAVINGS_MONTH, GENERAL_SAVINGS_REQUESTS } from './asideExampleMoves'
 import { envelopeLeft } from './savingsMonth'
 import './SavingsModesExample.css'
 import { SegmentedControl } from '../../ui'
 import { upperFirst } from '../../../utils/upperFirst'
-
-/** Zero reads as "nothing", not "−$0.00". */
-function savedText(value: number, formatMoney: (n: number) => string) {
-  return value === 0 ? formatMoney(0) : signedMoney(value, formatMoney)
-}
 
 /** One month in General Savings, counted either way — rows and total served. */
 export function SavingsModesExample() {
@@ -72,7 +67,7 @@ export function SavingsModesExample() {
                       </span>
                     </th>
                     <td className="savings-modes-example__num">
-                      {savedText(row.explanation.figures.savings, formatMoney)}
+                      {signedMoney(row.explanation.figures.savings, formatMoney)}
                     </td>
                     <td className="savings-modes-example__why">{moves[i].why[mode]}</td>
                   </tr>
@@ -82,7 +77,7 @@ export function SavingsModesExample() {
                 <tr>
                   <th scope="row">Saved this month</th>
                   <td className="savings-modes-example__num">
-                    {savedText(data.figures.savings, formatMoney)}
+                    {signedMoney(data.figures.savings, formatMoney)}
                   </td>
                   <td />
                 </tr>

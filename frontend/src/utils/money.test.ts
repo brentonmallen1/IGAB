@@ -5,6 +5,7 @@ import {
   moneyOrDash,
   NO_FIGURE,
   parseAmountInput,
+  signedMoney,
   sumToCents,
   sumAmounts,
   toCents,
@@ -127,6 +128,21 @@ describe('moneyOrDash', () => {
     expect(moneyOrDash(1200, fmt)).toBe('$1,200.00')
     // Privacy mode passes a masking formatter; the dash reveals no amount.
     expect(moneyOrDash(1200, () => '$••••')).toBe('$••••')
+  })
+})
+
+describe('signedMoney', () => {
+  const fmt = (n: number) => formatMoney(n)
+
+  it('always carries a sign on a figure that moved', () => {
+    expect(signedMoney(5, fmt)).toBe('+$5.00')
+    expect(signedMoney(-1200, fmt)).toBe('−$1,200.00')
+  })
+
+  it('gives zero no sign — the money explorer printed it as a loss', () => {
+    // moveAnswer.ts kept its own copy that read `value > 0 ? '+' : '−'`, so a
+    // move that saved nothing said "−$0.00".
+    expect(signedMoney(0, fmt)).toBe('$0.00')
   })
 })
 

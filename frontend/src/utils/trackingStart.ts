@@ -1,5 +1,5 @@
 import type { TrackingEntry } from '../types'
-import { sumAmounts } from './money'
+import { signedMoney, sumAmounts } from './money'
 
 /**
  * What the balance charts say about the months something began being counted.
@@ -71,12 +71,6 @@ export function namedArrivals(
   const named = entries.slice(0, NAMED_ARRIVALS).map((e) => arrivalLine(e, formatMoney))
   const rest = entries.length - named.length
   return rest > 0 ? `${named.join(' · ')} · and ${rest} more` : named.join(' · ')
-}
-
-/** "+$1,200" / "−$1,200": an explicit sign, since an arrival can go either way. */
-export function signedMoney(amount: number, formatMoney: (n: number) => string): string {
-  if (amount === 0) return formatMoney(0)
-  return `${amount > 0 ? '+' : '−'}${formatMoney(Math.abs(amount))}`
 }
 
 /** Every point that carries an arrival, numbered in chart order. */
