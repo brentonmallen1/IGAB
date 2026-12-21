@@ -27,11 +27,9 @@ export function useSettings() {
     queryFn: fetchSettings,
     staleTime: 60_000,
     // app_settings is a global singleton shared by every device in the
-    // household, and the app-wide default is refetchOnWindowFocus: false —
-    // without these, a change made on the phone never appears on a desktop
-    // Settings page that is already open (and vice versa).
+    // household: without this, a change made on the phone never appears on a
+    // desktop Settings page that is already open (and vice versa).
     refetchOnMount: 'always',
-    refetchOnWindowFocus: true,
   })
 }
 
