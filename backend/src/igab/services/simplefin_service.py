@@ -56,6 +56,7 @@ from igab.domain.matching import (
     settles_within,
 )
 from igab.domain.payee_names import STARTING_BALANCE_PAYEE
+from igab.domain.sync_attention import refusal_record, refusal_text
 from igab.domain.sync_window import (
     SyncWindow,
     accounts_behind_lapse,
@@ -922,7 +923,7 @@ class SimpleFINService:
         # Uncovered — exactly where pre-history debt belongs. An account that
         # already had a past gets no anchor; the run says so instead.
         anchored = 0
-        refused_anchors: list[str] = []
+        refusals: list[dict] = []
         anchors_skipped_for_history: list[str] = []
         for account in targets:
             reported = feed_data.balances.get(account.simplefin_account_id or "")
@@ -945,7 +946,7 @@ class SimpleFINService:
                 if outcome.row is not None:
                     anchored += 1
                 if outcome.refusal is not None:
-                    refused_anchors.append(outcome.refusal)
+                    refusals.append(refusal_record(account.id, account.name, outcome.refusal))
                 if outcome.skipped_for_history is not None:
                     anchors_skipped_for_history.append(outcome.skipped_for_history)
 
@@ -1027,6 +1028,7 @@ class SimpleFINService:
         # errors for, is not a clean sync — and `last_sync_error` is the one
         # field the settings panel already renders in full. Clearing it on a
         # degraded run is how a broken link stayed invisible for nine days.
+        refused_anchors = [refusal_text(r) for r in refusals]
         fault = _fault_summary(audit, feed_data.errors, drifts, refused_anchors)
         await self.repo.update(
             connection_id,
@@ -1053,7 +1055,7 @@ class SimpleFINService:
             adopted_by_account=adopted_by_account,
             ledger_cleared=ledger_cleared,
             drifts=drifts,
-            refused_anchors=refused_anchors,
+            refusals=refusals,
             anchors_skipped_for_history=anchors_skipped_for_history,
             fault=fault,
             change_batch_id=run_batch_id,
@@ -1403,7 +1405,7 @@ class SimpleFINService:
         adopted_by_account: Counter[uuid.UUID],
         ledger_cleared: dict[uuid.UUID, Decimal],
         drifts: list[tuple[Account, DriftExplanation]],
-        refused_anchors: list[str],
+        refusals: list[dict],
         anchors_skipped_for_history: list[str],
         fault: str | None,
         change_batch_id: uuid.UUID | None,
@@ -1464,7 +1466,7 @@ class SimpleFINService:
             bank_errors=bank_errors,
             orphaned_links=_orphan_records(audit),
             balance_drift=_drift_records(drifts),
-            refused_anchors=list(refused_anchors),
+            refused_anchors=refusals,
             anchors_skipped_for_history=list(anchors_skipped_for_history),
             change_batch_id=change_batch_id,
             skip_reasons=skip_reasons,

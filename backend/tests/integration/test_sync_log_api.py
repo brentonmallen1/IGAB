@@ -77,6 +77,15 @@ def _orphan(account) -> dict:
     return {**ORPHAN, "account_id": str(account.id), "account_name": account.name}
 
 
+REFUSAL_TEXT = "Sapphire Visa: no opening balance was written — the gap had the wrong sign"
+
+
+def _refusal(account) -> dict:
+    """A refused opening balance as a run records it: the account and the
+    sentence the log shows."""
+    return {"account_id": str(account.id), "account_name": account.name, "text": REFUSAL_TEXT}
+
+
 async def _covers(db_session, run, *accounts, **row) -> None:
     """Record that `run` synced each account. A run covers exactly the
     accounts it has rows for, the way `_record_run` writes one per target."""
@@ -248,6 +257,69 @@ class TestSyncHealth:
         assert body["orphaned_links"] == []
         assert body["unserved"] == []
         assert body["attention"] == []
+
+    @pytest.mark.asyncio
+    async def test_a_one_account_run_on_another_account_keeps_this_accounts_refusal(
+        self, api_client, db_session
+    ):
+        """A refused opening balance is about one account. Read as the bank's,
+        a one-account sync of savings cleared the card's refusal, though the
+        card's anchor was still unwritten."""
+        budget = await _budget(api_client, db_session)
+        card = await create_account(db_session, budget, "Sapphire Visa")
+        savings = await create_account(db_session, budget, "Cascade Point HYSA")
+        full = await _add_run(
+            db_session, budget, status="degraded", refused_anchors=[_refusal(card)]
+        )
+        await _covers(db_session, full, card, savings)
+        one = await _add_run(db_session, budget, trigger="account", status="ok")
+        await _covers(db_session, one, savings)
+        await db_session.commit()
+
+        body = (await api_client.get(f"/api/v1/{budget.id}/simplefin/sync-runs/health")).json()
+
+        assert body["refused_anchors"] == [REFUSAL_TEXT]
+        assert body["attention"] == ["refused_anchors"]
+        runs = (await api_client.get(f"/api/v1/{budget.id}/simplefin/sync-runs")).json()["runs"]
+        assert runs[1]["refused_anchors"] == [REFUSAL_TEXT]
+
+    @pytest.mark.asyncio
+    async def test_a_later_run_covering_the_account_clears_its_refusal(
+        self, api_client, db_session
+    ):
+        budget = await _budget(api_client, db_session)
+        card = await create_account(db_session, budget, "Sapphire Visa")
+        savings = await create_account(db_session, budget, "Cascade Point HYSA")
+        full = await _add_run(
+            db_session, budget, status="degraded", refused_anchors=[_refusal(card)]
+        )
+        await _covers(db_session, full, card, savings)
+        again = await _add_run(db_session, budget, trigger="account", status="ok")
+        await _covers(db_session, again, card)
+        other = await _add_run(db_session, budget, trigger="account", status="ok")
+        await _covers(db_session, other, savings)
+        await db_session.commit()
+
+        body = (await api_client.get(f"/api/v1/{budget.id}/simplefin/sync-runs/health")).json()
+
+        assert body["refused_anchors"] == []
+        assert body["attention"] == []
+
+    @pytest.mark.asyncio
+    async def test_a_refusal_recorded_as_a_sentence_alone_still_reads(self, api_client, db_session):
+        """Runs from before refusals named their account hold the sentence
+        only. They are the bank's, until its next run that reached it."""
+        budget = await _budget(api_client, db_session)
+        await _add_run(db_session, budget, status="degraded", refused_anchors=[REFUSAL_TEXT])
+        await db_session.commit()
+
+        body = (await api_client.get(f"/api/v1/{budget.id}/simplefin/sync-runs/health")).json()
+        assert body["refused_anchors"] == [REFUSAL_TEXT]
+
+        await _add_run(db_session, budget, status="ok")
+        await db_session.commit()
+        body = (await api_client.get(f"/api/v1/{budget.id}/simplefin/sync-runs/health")).json()
+        assert body["refused_anchors"] == []
 
     @pytest.mark.asyncio
     async def test_a_failed_run_needs_attention(self, api_client, db_session):

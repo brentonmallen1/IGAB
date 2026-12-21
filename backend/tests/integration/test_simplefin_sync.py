@@ -1957,6 +1957,18 @@ async def test_a_refused_anchor_degrades_the_run_and_names_the_account(db_sessio
     assert "Sapphire Visa" in result["refused_anchors"][0]
     rows = await _live_rows(db_session, account.id)
     assert all(r.sync_id is not None for r in rows), "no opening balance was written"
+    # Recorded with its account, so a later sync of another account alone
+    # does not read as having looked at this one again.
+    run = (
+        await db_session.execute(select(SyncRun).order_by(SyncRun.seq.desc()).limit(1))
+    ).scalar_one()
+    assert run.refused_anchors == [
+        {
+            "account_id": str(account.id),
+            "account_name": account.name,
+            "text": result["refused_anchors"][0],
+        }
+    ]
 
 
 async def test_every_account_records_whether_its_balance_agrees(db_session):

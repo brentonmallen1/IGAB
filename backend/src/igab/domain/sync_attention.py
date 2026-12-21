@@ -75,9 +75,21 @@ class RunLike(Protocol):
     @property
     def balance_drift(self) -> list[dict]: ...
     @property
-    def refused_anchors(self) -> Sequence[str] | None: ...
+    def refused_anchors(self) -> Sequence[str | dict] | None: ...
     @property
     def accounts(self) -> Sequence[RunAccountLike]: ...
+
+
+def refusal_record(account_id: Any, account_name: str, text: str) -> dict:
+    """A refused opening balance as a run records it: the account it is
+    about, and the sentence the log shows."""
+    return {"account_id": str(account_id), "account_name": account_name, "text": text}
+
+
+def refusal_text(entry: str | dict) -> str:
+    """A recorded refusal's sentence. Runs recorded before refusals named
+    their account hold the sentence alone."""
+    return entry if isinstance(entry, str) else entry["text"]
 
 
 def is_unserved(account: RunAccountLike) -> bool:
@@ -96,7 +108,9 @@ class Findings:
     orphaned_links: list[dict]
     unserved: list[Any]
     balance_drift: list[dict]
-    refused_anchors: list[str]
+    #: `refusal_record`s, or a bare sentence from a run recorded before
+    #: refusals named their account.
+    refused_anchors: Sequence[str | dict]
 
     @property
     def attention(self) -> list[str]:
@@ -127,14 +141,16 @@ def current_findings[R: RunLike](runs: Iterable[R]) -> list[tuple[R, Findings]]:
 
     A finding stands until a later run looks at the same thing again:
 
-    - About an account (a broken link, an empty feed, drift): until a later
+    - About an account (a broken link, an empty feed, drift, a refused
+      opening balance): until a later
       run covers that account — has a row for it, as `_record_run` writes
       one per account it was told to sync. Reading each connection's latest
       run instead let a one-account sync of the savings account clear the
       checking account's broken link, which nothing had looked at again.
-    - About a connection's bank (a lapsed sign-in, a refused opening
-      balance): until its next run that reached the bank. The bridge reports
-      every lapse on every request, whichever accounts were asked for.
+    - About a connection's bank (a lapsed sign-in, and a refusal recorded
+      before refusals named their account): until its next run that reached
+      the bank. The bridge reports every lapse on every request, whichever
+      accounts were asked for.
     - A failed run: until the connection's next run that was not throttled.
 
     Correct over any set of runs that holds each account's newest covering
@@ -160,7 +176,15 @@ def current_findings[R: RunLike](runs: Iterable[R]) -> list[tuple[R, Findings]]:
             found,
             failed=found.failed if latest_settled else [],
             needs_auth=found.needs_auth if speaks_for_bank else [],
-            refused_anchors=found.refused_anchors if speaks_for_bank else [],
+            refused_anchors=[
+                r
+                for r in found.refused_anchors
+                if (
+                    _account_key(r["account_id"]) in fresh
+                    if isinstance(r, dict)
+                    else speaks_for_bank
+                )
+            ],
             orphaned_links=[
                 o for o in found.orphaned_links if _account_key(o.get("account_id")) in fresh
             ],

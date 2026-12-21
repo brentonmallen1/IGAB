@@ -5,7 +5,7 @@ from decimal import Decimal
 from pydantic import computed_field, field_validator
 
 from igab.api.v1.schemas.base import ApiModel
-from igab.domain.sync_attention import is_auth_error
+from igab.domain.sync_attention import is_auth_error, refusal_text
 from igab.integrations.simplefin.limits import GLOBAL_DAILY_LIMIT
 
 
@@ -374,6 +374,12 @@ class SyncRunResponse(ApiModel):
     #: (`domain.sync_attention.ATTENTION_KINDS`). Required: the log's verdict
     #: reads it, and a path that forgot it would report a broken run as fine.
     attention: list[str]
+
+    @field_validator("refused_anchors", mode="before")
+    @classmethod
+    def _refusal_sentences(cls, v: list[str | dict] | None) -> list[str]:
+        """The record names the account; the log shows the sentence."""
+        return [refusal_text(r) for r in v or []]
 
     model_config = {"from_attributes": True}
 

@@ -45,7 +45,7 @@ from igab.dependencies import (
 )
 from igab.domain.bank_balance import drift_is_a_fault, drift_record
 from igab.domain.exceptions import NotFoundError
-from igab.domain.sync_attention import Findings, current_findings
+from igab.domain.sync_attention import Findings, current_findings, refusal_text
 from igab.domain.sync_window import accounts_behind_lapse
 from igab.integrations.simplefin.encryption import (
     GENERATE_KEY_COMMAND,
@@ -608,7 +608,7 @@ async def get_sync_health(
         # Not re-judged like drift: a refusal is a statement about what the
         # run declined to write, and nothing the user does to the register
         # afterwards makes it untrue. It clears on the next sync.
-        refused.extend(found.refused_anchors)
+        refused.extend(refusal_text(r) for r in found.refused_anchors)
 
     now = Findings(
         failed=failed,

@@ -160,6 +160,13 @@ class TestCurrentFindings:
         other = Run(seq=2, connection_id="conn-2", accounts=[_covers("card")])
         assert _standing(failed, other) == [(1, ["failed"])]
 
+    def test_a_refusal_follows_its_account(self):
+        refusal = {"account_id": "card", "account_name": "Sapphire Visa", "text": "refused"}
+        full = Run(seq=1, refused_anchors=[refusal], accounts=[_covers("card"), _covers("savings")])
+        savings = Run(seq=2, accounts=[_covers("savings")])
+        assert _standing(full, savings) == [(1, ["refused_anchors"])]
+        assert _standing(full, savings, Run(seq=3, accounts=[_covers("card")])) == []
+
     def test_a_lapse_stands_until_the_next_run_that_reached_the_bank(self):
         """The bridge reports every lapse on every request, so any reached run
         speaks for them; a failed or throttled one never asked."""
