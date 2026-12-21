@@ -98,7 +98,15 @@ export interface SyncRun {
  *  that carries it. The bridge's other notes (the 90-day range cap) are
  *  never one. */
 export type AttentionKind =
-  'needs_auth' | 'orphaned_links' | 'unserved' | 'balance_drift' | 'refused_anchors'
+  'failed' | 'needs_auth' | 'orphaned_links' | 'unserved' | 'balance_drift' | 'refused_anchors'
+
+/** A connection whose latest run could not proceed at all. It stands until
+ *  that connection's next run that was not throttled. */
+export interface FailedSync {
+  connection_id: string
+  error: string | null
+  run_id: string
+}
 
 export interface SyncRunDetail extends SyncRun {
   accounts: SyncRunAccount[]
@@ -114,6 +122,7 @@ export interface UnservedAccount {
 }
 
 export interface SyncHealth {
+  failed: FailedSync[]
   orphaned_links: OrphanedLink[]
   needs_auth: BankError[]
   balance_drift: BalanceDrift[]
@@ -153,9 +162,9 @@ export function useSyncRun(budgetId: string | null, runId: string | null) {
 }
 
 /**
- * What badges the nav. Reads the latest run only, so a fault clears the badge
- * as soon as a clean sync follows it — a badge that outlives its cause is one
- * people learn to ignore.
+ * What badges the nav. A fault clears as soon as a later sync looks at the
+ * same account (or the same bank) and finds it clean — a badge that outlives
+ * its cause is one people learn to ignore.
  */
 export function useSyncHealth(budgetId: string | null) {
   return useQuery({

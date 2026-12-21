@@ -56,8 +56,8 @@ export const VERDICT_LABEL: Record<RunVerdict, string> = {
  */
 export function runVerdict(run: SyncRun): RunVerdict {
   if (run.undone_at) return 'undone'
+  if (run.attention.includes('failed')) return 'failed'
   if (run.attention.length > 0) return 'broken'
-  if (run.status === 'error') return 'failed'
   if (run.status === 'rate_limited') return 'limited'
   if (run.imported === 0 && run.adopted === 0 && run.matched === 0) return 'quiet'
   return 'worked'

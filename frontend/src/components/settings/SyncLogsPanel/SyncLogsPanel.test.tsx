@@ -99,6 +99,7 @@ beforeEach(() => {
     run({ id: 'run-old', created_at: '2026-12-19T09:00:00Z', attention: ['unserved'] }),
   ]
   state.health = {
+    failed: [],
     orphaned_links: [],
     needs_auth: [{ ...lapse, account_ids: ['acct-h'], run_id: 'run-new' }],
     balance_drift: [],
@@ -128,6 +129,28 @@ describe('SyncLogsPanel attention banner', () => {
     const heads = screen.getAllByRole('button', { expanded: true })
     expect(heads).toHaveLength(1)
     expect(heads[0].closest('[data-run-id]')?.getAttribute('data-run-id')).toBe('run-old')
+  })
+
+  it('draws a row for a connection whose sync failed', () => {
+    state.runs = [
+      run({
+        id: 'run-failed',
+        status: 'error',
+        error: 'Bridge did not answer',
+        attention: ['failed'],
+      }),
+    ]
+    state.health = {
+      ...state.health!,
+      needs_auth: [],
+      unserved: [],
+      failed: [{ connection_id: 'conn-1', error: 'Bridge did not answer', run_id: 'run-failed' }],
+      attention: ['failed'],
+    }
+    render(<SyncLogsPanel />)
+    const [row] = screen.getAllByTestId('sync-attention-row')
+    expect(row).toHaveTextContent('Sync failed: Bridge did not answer')
+    expect(within(row).getByRole('button', { name: /show run/i })).toBeInTheDocument()
   })
 
   it('draws nothing when the health check is clean', () => {

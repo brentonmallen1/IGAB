@@ -101,8 +101,9 @@ export interface AttentionRow {
 /**
  * What the nav's dot is about, from the health check that lights it: one
  * row per affected account, by name, with its fault from
- * `syncFaultsByAccount` (the rule the sidebar's cloud draws); then each lapse
- * tied to no account here, and each refused opening balance. The dot lit
+ * `syncFaultsByAccount` (the rule the sidebar's cloud draws); then each
+ * connection whose sync failed, each lapse tied to no account here, and each
+ * refused opening balance. The dot lit
  * while Sync Logs said nothing.
  */
 export function attentionRows(
@@ -125,6 +126,15 @@ export function attentionRows(
     })
   }
   rows.sort((a, b) => (a.account ?? '').localeCompare(b.account ?? ''))
+  for (const f of health.failed) {
+    rows.push({
+      key: `failed:${f.connection_id}`,
+      account: null,
+      label: 'Sync failed',
+      text: f.error ?? 'The last sync could not finish',
+      runId: f.run_id,
+    })
+  }
   health.needs_auth.forEach((e, i) => {
     if ((e.account_ids ?? []).length > 0) return
     rows.push({

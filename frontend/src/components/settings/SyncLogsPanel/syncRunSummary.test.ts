@@ -160,8 +160,14 @@ describe('runVerdict', () => {
   })
 
   it('reports failure and rate limiting separately', () => {
-    expect(runVerdict(run({ status: 'error' }))).toBe('failed')
+    expect(runVerdict(run({ status: 'error', attention: ['failed'] }))).toBe('failed')
     expect(runVerdict(run({ status: 'rate_limited' }))).toBe('limited')
+  })
+
+  // The server decides a run failed (`domain/sync_attention.py`); the pill
+  // reads that, not its own copy of the rule.
+  it('reads failure from the served attention', () => {
+    expect(runVerdict(run({ status: 'ok', attention: ['failed'] }))).toBe('failed')
   })
 })
 

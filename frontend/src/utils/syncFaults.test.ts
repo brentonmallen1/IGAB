@@ -3,6 +3,7 @@ import type { SyncHealth } from '../api/syncLogs'
 import { attentionRows, attentionTooltip, AUTH_FAULT_TEXT, syncFaultsByAccount } from './syncFaults'
 
 const health = (over: Partial<SyncHealth> = {}): SyncHealth => ({
+  failed: [],
   orphaned_links: [],
   needs_auth: [],
   balance_drift: [],
@@ -196,6 +197,39 @@ describe('attentionRows', () => {
       [null, null, null],
     ])
     expect(rows[1].text).toBe('Sapphire Visa: no opening balance was written')
+  })
+
+  // A run that could not reach the bank found nothing, so it reported
+  // nothing: the dot stayed dark and the log's banner had no row for it.
+  it('gives a failed connection a row of its own, ahead of the lapses', () => {
+    const rows = attentionRows(
+      health({
+        failed: [{ connection_id: 'conn-1', error: 'Bridge did not answer', run_id: 'run-7' }],
+        needs_auth: [
+          {
+            code: 'con.auth',
+            message: 'Auth required',
+            connection_id: 'CON-9',
+            needs_auth: true,
+            account_ids: [],
+            run_id: 'run-5',
+          },
+        ],
+      }),
+      names
+    )
+    expect(rows.map((r) => [r.account, r.label, r.text, r.runId])).toEqual([
+      [null, 'Sync failed', 'Bridge did not answer', 'run-7'],
+      [null, 'Bank sign-in needed', 'Auth required — fix it at SimpleFIN', 'run-5'],
+    ])
+  })
+
+  it('says something for a failed run that recorded no error', () => {
+    const rows = attentionRows(
+      health({ failed: [{ connection_id: 'conn-1', error: null, run_id: 'run-7' }] }),
+      names
+    )
+    expect(rows[0].text).toBe('The last sync could not finish')
   })
 })
 
