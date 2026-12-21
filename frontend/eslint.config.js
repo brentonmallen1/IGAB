@@ -291,17 +291,6 @@ export default defineConfig([
     rules: { 'no-restricted-syntax': ['error', ...RESTRICTED_SYNTAX, NO_LOCALE_DATE_LABEL] },
   },
   {
-    // Its two hand-rolled figures are rewritten on feat/dispensable-report,
-    // which adds the signed form they need. Delete this block when it lands.
-    files: ['src/pages/ActivityPage/changeDetails.ts'],
-    rules: {
-      'no-restricted-syntax': [
-        'error',
-        ...RESTRICTED_SYNTAX.filter((r) => !NO_HAND_ROLLED_MONEY.includes(r)),
-      ],
-    },
-  },
-  {
     // The money layer itself. These are the implementations the rule points
     // at, and `utils/searchParser.ts` parses a search grammar rather than an
     // amount to store.
