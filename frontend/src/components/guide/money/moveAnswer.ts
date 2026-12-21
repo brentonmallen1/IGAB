@@ -59,4 +59,3 @@ export function netWorthLine(e: MoveExplanation, formatMoney: (n: number) => str
   const way = e.net_worth_delta > 0 ? 'Up' : 'Down'
   return `${way} ${formatMoney(Math.abs(e.net_worth_delta))}`
 }
-
