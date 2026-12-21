@@ -10,10 +10,14 @@
  */
 import type { Change } from '../../api/changes'
 import { guideStateSummary } from './changeLabels'
-import { parseApiDecimal } from '../../utils/money'
+import { parseApiDecimal, signedMoney } from '../../utils/money'
 import { truncateLabel } from '../../utils/truncateLabel'
 
 export type Names = Record<string, string>
+
+/** The page's `formatMoney`: the budget's currency and number format, and
+ *  the privacy mask. */
+export type Money = (amount: number) => string
 
 /** One row of the expanded diff panel. `before`/`after` are display-ready;
  *  null means "no value on that side" (a create has no befores). */
@@ -46,14 +50,17 @@ const MONEY_FIELDS = new Set([
   'price',
 ])
 
-function money(value: unknown): string {
-  const n = parseApiDecimal(String(value))
-  return `${n < 0 ? '-' : ''}$${Math.abs(n).toFixed(2)}`
+/** A snapshot's stored decimal, through the page's formatter. This module
+ *  wrote its own "$" and `toFixed(2)`, so the feed ignored the currency
+ *  setting and printed real amounts through privacy mode. */
+function figure(value: unknown, money: Money): string {
+  return money(parseApiDecimal(String(value)))
 }
 
-function signedMoney(value: unknown): string {
-  const n = parseApiDecimal(String(value))
-  return `${n < 0 ? '-' : '+'}$${Math.abs(n).toFixed(2)}`
+/** The same, its sign spelled out — `utils/money.signedMoney`'s rule, so a
+ *  zero amount reads "$0.00", not "+$0.00". */
+function signedFigure(value: unknown, money: Money): string {
+  return signedMoney(parseApiDecimal(String(value)), money)
 }
 
 /** Room for a payee, account or category name beside a change's amount. */
@@ -63,7 +70,12 @@ const ID_STUB_MAX = 9
 
 /** Display form of one snapshot value. Ids the names map knows become
  *  names; unknown ids shorten to a stub rather than a full UUID. */
-export function formatFieldValue(field: string, value: unknown, names: Names): string {
+export function formatFieldValue(
+  field: string,
+  value: unknown,
+  names: Names,
+  money: Money
+): string {
   if (value === null || value === undefined || value === '') return '—'
   if (Array.isArray(value)) {
     if (value.length === 0) return '—'
@@ -74,7 +86,7 @@ export function formatFieldValue(field: string, value: unknown, names: Names): s
   const text = String(value)
   const named = names[text]
   if (named) return named
-  if (MONEY_FIELDS.has(field)) return money(text)
+  if (MONEY_FIELDS.has(field)) return figure(text, money)
   if (field === 'interest_rate' || field === 'minimum_payment_percent') return `${text}%`
   if (/^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(text)) return `#${text.slice(0, 4)}`
   return text
@@ -118,34 +130,35 @@ function contextSuffix(change: Change, names: Names): string {
 
 type Snap = Record<string, unknown>
 
-function datedFigure(figure: unknown, day: unknown): string {
+function datedFigure(value: unknown, day: unknown, money: Money): string {
   // Dated balance/value points and hand prices: the figure and its day.
-  return figure ? `${money(figure)} on ${day as string}` : ''
+  return value ? `${figure(value, money)} on ${day as string}` : ''
 }
 
 /** Per-entity figure lines; anything not listed (or listed but empty) falls
  *  through to the name/label fallback in `summarizeSnapshot`. */
-const FIGURE_SUMMARY: Record<string, (snap: Snap) => string> = {
-  transaction: (s) => (s.amount != null ? signedMoney(s.amount) : ''),
-  scheduled_transaction: (s) => (s.amount != null ? signedMoney(s.amount) : ''),
-  assignment: (s) => (s.assigned ? `Assigned ${money(s.assigned)}` : ''),
-  category_target: (s) => (s.target_amount ? `Goal ${money(s.target_amount)}` : ''),
-  liability_snapshot: (s) => datedFigure(s.balance, s.date),
-  asset_value: (s) => datedFigure(s.value, s.date),
+const FIGURE_SUMMARY: Record<string, (snap: Snap, money: Money) => string> = {
+  transaction: (s, m) => (s.amount != null ? signedFigure(s.amount, m) : ''),
+  scheduled_transaction: (s, m) => (s.amount != null ? signedFigure(s.amount, m) : ''),
+  assignment: (s, m) => (s.assigned ? `Assigned ${figure(s.assigned, m)}` : ''),
+  category_target: (s, m) => (s.target_amount ? `Goal ${figure(s.target_amount, m)}` : ''),
+  liability_snapshot: (s, m) => datedFigure(s.balance, s.date, m),
+  asset_value: (s, m) => datedFigure(s.value, s.date, m),
   property_profile: (s) =>
     s.address ? `${s.address as string}${s.enabled === false ? ' · not tracked' : ''}` : '',
   property_settings: (s) => (s.cadence ? `Checked ${s.cadence as string}` : ''),
-  wish_price: (s) => datedFigure(s.price, s.seen_on),
-  reconciliation: (s) => (s.statement_balance ? `Statement ${money(s.statement_balance)}` : ''),
+  wish_price: (s, m) => datedFigure(s.price, s.seen_on, m),
+  reconciliation: (s, m) =>
+    s.statement_balance ? `Statement ${figure(s.statement_balance, m)}` : '',
   card_ending: (s) => (s.last4 ? `Card ending ${s.last4 as string}` : ''),
 }
 
 /** One summarizer for both sides — a create reads `after`, a delete reads
  *  `before`, and the text for a given entity must be the same either way. */
-function summarizeSnapshot(change: Change, snap: Snap | null): string {
+function summarizeSnapshot(change: Change, snap: Snap | null, money: Money): string {
   if (!snap) return ''
-  const figure = FIGURE_SUMMARY[change.entity_type]?.(snap)
-  if (figure) return figure
+  const line = FIGURE_SUMMARY[change.entity_type]?.(snap, money)
+  if (line) return line
   // Everything else that carries a name (or an account type's label) is
   // summarized by it.
   return ((snap.name ?? snap.label) as string) ?? ''
@@ -160,7 +173,7 @@ function changedFields(change: Change): string[] {
   })
 }
 
-function summarizeUpdate(change: Change, names: Names): string {
+function summarizeUpdate(change: Change, names: Names, money: Money): string {
   if (change.entity_type === 'guide_state') return guideStateSummary(change.after) ?? ''
   const after = change.after ?? {}
   const changed = changedFields(change)
@@ -169,10 +182,11 @@ function summarizeUpdate(change: Change, names: Names): string {
     const field = changed[0]
     if (field === 'approved') return 'Marked approved'
     if (field === 'cleared') return `Cleared: ${after.cleared}`
-    if (field === 'amount') return `Amount → ${signedMoney(after.amount)}`
+    if (field === 'amount') return `Amount → ${signedFigure(after.amount, money)}`
     if (field === 'name') return `Renamed to "${after.name}"`
-    if (field === 'assigned') return `Assigned → ${money(after.assigned)}`
-    if (field === '_tag_ids') return `Tags → ${formatFieldValue('_tag_ids', after._tag_ids, names)}`
+    if (field === 'assigned') return `Assigned → ${figure(after.assigned, money)}`
+    if (field === '_tag_ids')
+      return `Tags → ${formatFieldValue('_tag_ids', after._tag_ids, names, money)}`
     return `Changed ${fieldLabel(field)}`
   }
   return `Changed ${changed.length} fields`
@@ -180,14 +194,14 @@ function summarizeUpdate(change: Change, names: Names): string {
 
 /** The card's one-line summary: the figure or name, then who/where context
  *  (payee · account, or the category) resolved through the names map. */
-export function summarizeChange(change: Change, names: Names): string {
+export function summarizeChange(change: Change, names: Names, money: Money): string {
   let core = ''
   if (change.action === 'create' || change.action === 'import') {
-    core = summarizeSnapshot(change, change.after)
+    core = summarizeSnapshot(change, change.after, money)
   } else if (change.action === 'delete') {
-    core = summarizeSnapshot(change, change.before)
+    core = summarizeSnapshot(change, change.before, money)
   } else if (change.action === 'update' || change.action === 'approve') {
-    core = summarizeUpdate(change, names)
+    core = summarizeUpdate(change, names, money)
   } else if (change.action === 'merge') {
     core = 'Merged into another'
   }
@@ -206,7 +220,7 @@ export function summarizeChange(change: Change, names: Names): string {
  * their payloads are id-keyed bookkeeping, and the action label already
  * says everything a person could read from them.
  */
-export function diffRows(change: Change, names: Names): DiffRow[] {
+export function diffRows(change: Change, names: Names, money: Money): DiffRow[] {
   if (change.action === 'reorder' || change.action === 'archive' || change.action === 'unarchive') {
     return []
   }
@@ -216,8 +230,8 @@ export function diffRows(change: Change, names: Names): DiffRow[] {
   if (change.action === 'update' || change.action === 'approve' || change.action === 'merge') {
     return changedFields(change).map((field) => ({
       label: fieldLabel(field),
-      before: formatFieldValue(field, before[field], names),
-      after: formatFieldValue(field, after[field], names),
+      before: formatFieldValue(field, before[field], names, money),
+      after: formatFieldValue(field, after[field], names, money),
     }))
   }
 
@@ -229,7 +243,7 @@ export function diffRows(change: Change, names: Names): DiffRow[] {
     .filter((key) => side[key] !== null && side[key] !== undefined && side[key] !== '')
     .map((field) => ({
       label: fieldLabel(field),
-      before: isDelete ? formatFieldValue(field, side[field], names) : null,
-      after: isDelete ? null : formatFieldValue(field, side[field], names),
+      before: isDelete ? formatFieldValue(field, side[field], names, money) : null,
+      after: isDelete ? null : formatFieldValue(field, side[field], names, money),
     }))
 }

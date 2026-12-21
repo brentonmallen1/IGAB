@@ -349,8 +349,9 @@ function ChangeCard({
   const entityLabel = entityTypeLabel(change.entity_type, change.action)
   const actionLabel = actionTypeLabel(change.action)
   const isUndone = !!change.undone_at
-  const summary = summarizeChange(change, names)
-  const rows = diffRows(change, names)
+  const { formatMoney } = useFormatters()
+  const summary = summarizeChange(change, names, formatMoney)
+  const rows = diffRows(change, names, formatMoney)
   // Tap the row to see the before → after detail. A tap, not a hover: the
   // phone is an installed PWA where hover does not exist.
   const [open, setOpen] = useState(false)

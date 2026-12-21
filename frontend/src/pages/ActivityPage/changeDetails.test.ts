@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { Change } from '../../api/changes'
+import { formatMoney, PRIVACY_MASK } from '../../utils/money'
 import { diffRows, fieldLabel, formatFieldValue, summarizeChange } from './changeDetails'
+
+// The page passes `useFormatters().formatMoney`. This is its USD default.
+const fmt = (n: number) => formatMoney(n)
 
 const PAYEE = '11111111-1111-1111-1111-111111111111'
 const ACCOUNT = '22222222-2222-2222-2222-222222222222'
@@ -47,7 +51,8 @@ describe('summarizeChange', () => {
           action: 'delete',
           before: { wish_id: WISH, price: '349.0000', seen_on: '2026-11-09' },
         }),
-        names
+        names,
+        fmt
       )
     ).toBe('$349.00 on 2026-11-09 · Standing desk')
   })
@@ -61,7 +66,8 @@ describe('summarizeChange', () => {
           before: { _key: 'reports:spread_sinking_funds', _value: null },
           after: { _key: 'reports:spread_sinking_funds', _value: value },
         }),
-        names
+        names,
+        fmt
       )
     expect(flip({ on: false })).toBe('Spread yearly bills over 12 months: off')
     // Turning it back on deletes the row: `_value` null is on.
@@ -76,7 +82,8 @@ describe('summarizeChange', () => {
           action: 'update',
           after: { _key: key, _value: value },
         }),
-        names
+        names,
+        fmt
       )
     const card = '7d3f6c1e-2b4a-4e8f-9a01-5c6d7e8f9a0b'
     expect(dismissed(`due:${card}:2026-10-03`, { dismissed_on: '2026-09-30' })).toBe(
@@ -96,15 +103,16 @@ describe('summarizeChange', () => {
       action: 'update',
       after: { _key: 'prefs', _value: { checkup: false } },
     })
-    expect(summarizeChange(row, names)).toBe('')
+    expect(summarizeChange(row, names, fmt)).toBe('')
   })
 
   it('names the payee and account on a transaction, not their ids', () => {
     const summary = summarizeChange(
       change({ after: { amount: '-42.50', payee_id: PAYEE, account_id: ACCOUNT } }),
-      names
+      names,
+      fmt
     )
-    expect(summary).toBe('-$42.50 · Harborstone Market · Everyday Checking')
+    expect(summary).toBe('−$42.50 · Harborstone Market · Everyday Checking')
   })
 
   it('keeps the context on a delete, read from the before side', () => {
@@ -113,28 +121,31 @@ describe('summarizeChange', () => {
         action: 'delete',
         before: { amount: '-42.50', payee_id: PAYEE, account_id: ACCOUNT },
       }),
-      names
+      names,
+      fmt
     )
-    expect(summary).toBe('-$42.50 · Harborstone Market · Everyday Checking')
+    expect(summary).toBe('−$42.50 · Harborstone Market · Everyday Checking')
   })
 
   it('truncates a long payee instead of flooding the line', () => {
     const longNames = { [PAYEE]: 'The Extremely Long Payee Name Emporium & Co' }
     const summary = summarizeChange(
       change({ after: { amount: '-5.00', payee_id: PAYEE } }),
-      longNames
+      longNames,
+      fmt
     )
     // utils/truncateLabel's rule: `max - 2` characters and the ellipsis. This
     // page's own copy kept one more ("…Long Paye…") than every chart did.
-    expect(summary).toBe('-$5.00 · The Extremely Long Pay…')
+    expect(summary).toBe('−$5.00 · The Extremely Long Pay…')
   })
 
   it('leaves the line bare when the names map has no answer', () => {
     const summary = summarizeChange(
       change({ after: { amount: '-5.00', payee_id: PAYEE, account_id: ACCOUNT } }),
-      {}
+      {},
+      fmt
     )
-    expect(summary).toBe('-$5.00')
+    expect(summary).toBe('−$5.00')
   })
 
   it('names the category on an assignment', () => {
@@ -145,7 +156,8 @@ describe('summarizeChange', () => {
         before: { assigned: '0', category_id: CATEGORY },
         after: { assigned: '120', category_id: CATEGORY },
       }),
-      names
+      names,
+      fmt
     )
     expect(summary).toBe('Assigned → $120.00 · Groceries')
   })
@@ -158,7 +170,8 @@ describe('summarizeChange', () => {
         before: { _tag_ids: [TAG_A] },
         after: { _tag_ids: [TAG_B] },
       }),
-      names
+      names,
+      fmt
     )
     expect(summary).toBe('Tags → Splurge')
   })
@@ -172,7 +185,8 @@ describe('diffRows', () => {
         before: { amount: '-42.50', memo: 'weekly shop', payee_id: PAYEE },
         after: { amount: '-60.00', memo: 'weekly shop', payee_id: PAYEE },
       }),
-      names
+      names,
+      fmt
     )
     expect(rows).toEqual([{ label: 'amount', before: '-$42.50', after: '-$60.00' }])
   })
@@ -186,7 +200,8 @@ describe('diffRows', () => {
         before: { _tag_ids: [TAG_A] },
         after: { _tag_ids: [TAG_A, TAG_B] },
       }),
-      other
+      other,
+      fmt
     )
     expect(rows).toEqual([{ label: 'tags', before: 'Essential', after: 'Essential, Splurge' }])
   })
@@ -194,7 +209,8 @@ describe('diffRows', () => {
   it('shows a create on the after side only, skipping empty fields', () => {
     const rows = diffRows(
       change({ after: { amount: '-42.50', memo: null, account_id: ACCOUNT } }),
-      names
+      names,
+      fmt
     )
     expect(rows).toEqual([
       { label: 'amount', before: null, after: '-$42.50' },
@@ -205,7 +221,8 @@ describe('diffRows', () => {
   it('shows a delete on the before side only', () => {
     const rows = diffRows(
       change({ action: 'delete', before: { name: 'Kayak', price: '450' } }),
-      names
+      names,
+      fmt
     )
     expect(rows).toEqual([
       { label: 'name', before: 'Kayak', after: null },
@@ -214,22 +231,53 @@ describe('diffRows', () => {
   })
 
   it('returns nothing for reorders and archives — their payloads are bookkeeping', () => {
-    expect(diffRows(change({ action: 'reorder', before: { _order: ['a'] } }), names)).toEqual([])
+    expect(diffRows(change({ action: 'reorder', before: { _order: ['a'] } }), names, fmt)).toEqual(
+      []
+    )
     expect(
-      diffRows(change({ action: 'archive', after: { x: { is_archived: true } } }), names)
+      diffRows(change({ action: 'archive', after: { x: { is_archived: true } } }), names, fmt)
     ).toEqual([])
+  })
+})
+
+// This module used to print money itself: a hard-coded "$", `toFixed(2)`, and
+// "+$0.00" for a zero amount. The feed now goes through the page's formatter.
+describe('money in the feed', () => {
+  const masked = () => PRIVACY_MASK
+  const euro = (n: number) => formatMoney(n, 'EUR')
+
+  it('keeps privacy mode on — the feed printed real amounts through the mask', () => {
+    const txn = change({ action: 'update', before: { amount: '-42.50' }, after: { amount: '-60' } })
+    expect(summarizeChange(txn, names, masked)).toBe(`Amount → −${PRIVACY_MASK}`)
+    expect(diffRows(txn, names, masked)).toEqual([
+      { label: 'amount', before: PRIVACY_MASK, after: PRIVACY_MASK },
+    ])
+    const assigned = change({ entity_type: 'assignment', after: { assigned: '120' } })
+    expect(summarizeChange(assigned, names, masked)).toBe(`Assigned ${PRIVACY_MASK}`)
+  })
+
+  it("prints the budget's currency, not a hard-coded dollar sign", () => {
+    const price = change({
+      entity_type: 'wish_price',
+      after: { price: '349', seen_on: '2026-11-09' },
+    })
+    expect(summarizeChange(price, {}, euro)).toBe('€349.00 on 2026-11-09')
+  })
+
+  it('gives a zero amount no sign — it read "+$0.00"', () => {
+    expect(summarizeChange(change({ after: { amount: '0' } }), {}, fmt)).toBe('$0.00')
   })
 })
 
 describe('formatFieldValue', () => {
   it('stubs an id the names map does not know instead of printing a UUID', () => {
-    expect(formatFieldValue('payee_id', PAYEE, {})).toBe('#1111')
+    expect(formatFieldValue('payee_id', PAYEE, {}, fmt)).toBe('#1111')
   })
   it('renders booleans, blanks and documents readably', () => {
-    expect(formatFieldValue('is_closed', true, {})).toBe('yes')
-    expect(formatFieldValue('memo', null, {})).toBe('—')
-    expect(formatFieldValue('payload', { a: 1 }, {})).toBe('(document)')
-    expect(formatFieldValue('interest_rate', '6.5', {})).toBe('6.5%')
+    expect(formatFieldValue('is_closed', true, {}, fmt)).toBe('yes')
+    expect(formatFieldValue('memo', null, {}, fmt)).toBe('—')
+    expect(formatFieldValue('payload', { a: 1 }, {}, fmt)).toBe('(document)')
+    expect(formatFieldValue('interest_rate', '6.5', {}, fmt)).toBe('6.5%')
   })
 })
 
