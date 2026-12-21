@@ -19,11 +19,12 @@ const state = vi.hoisted(() => ({
   isAdmin: false,
 }))
 
-vi.mock('../../../api/simplefin', () => {
+vi.mock('../../../api/simplefin', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../../api/simplefin')>()
   const idle = () => ({ mutate: vi.fn(), isPending: false })
   return {
+    ...real,
     useSimpleFINConnections: () => ({ data: state.connections }),
-    connectionLabel: (i: number) => `Bank connection ${i + 1}`,
     useSimpleFINRateLimitStatus: (id: string | null) => ({
       data: id ? state.status[id] : undefined,
     }),

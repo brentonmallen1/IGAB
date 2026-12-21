@@ -1,6 +1,7 @@
 import toast from 'react-hot-toast'
 import { apiErrorMessage } from '../api/client'
 import { formatSyncSummary, useSyncSimpleFINAccount } from '../api/simplefin'
+import { useFormatters } from './useFormatters'
 import type { Account } from '../types'
 
 /**
@@ -17,6 +18,7 @@ import type { Account } from '../types'
  */
 export function useSyncAccount(budgetId: string | null) {
   const sync = useSyncSimpleFINAccount(budgetId)
+  const { formatMoney } = useFormatters()
   const syncingAccountId = sync.isPending ? sync.variables : undefined
 
   /** The one-line summary, or null when the run failed or did not start. */
@@ -28,7 +30,7 @@ export function useSyncAccount(budgetId: string | null) {
         toast.error(result.error)
         return null
       }
-      const summary = formatSyncSummary(result)
+      const summary = formatSyncSummary(result, formatMoney)
       if (result.orphaned_links.length > 0 || result.balance_drift.length > 0) {
         toast.error(summary)
       } else {

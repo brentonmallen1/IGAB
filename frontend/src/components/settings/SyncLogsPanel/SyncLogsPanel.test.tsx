@@ -12,6 +12,7 @@ import { SyncLogsPanel } from './SyncLogsPanel'
 const state = vi.hoisted(() => ({
   runs: [] as SyncRun[],
   health: undefined as SyncHealth | undefined,
+  connections: [{ id: 'conn-1' }] as { id: string }[],
 }))
 
 vi.mock('../../../api/syncLogs', async (importOriginal) => {
@@ -26,6 +27,10 @@ vi.mock('../../../api/syncLogs', async (importOriginal) => {
     }),
     useUndoSyncRun: () => ({ mutateAsync: vi.fn(), isPending: false }),
   }
+})
+vi.mock('../../../api/simplefin', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../../api/simplefin')>()
+  return { ...real, useSimpleFINConnections: () => ({ data: state.connections }) }
 })
 vi.mock('../../../api/accounts', () => ({
   useAccounts: () => ({
@@ -89,6 +94,7 @@ const capped = {
 }
 
 beforeEach(() => {
+  state.connections = [{ id: 'conn-1' }]
   state.runs = [
     run({
       id: 'run-new',
@@ -147,9 +153,10 @@ describe('SyncLogsPanel attention banner', () => {
       failed: [{ connection_id: 'conn-1', error: 'Bridge did not answer', run_id: 'run-failed' }],
       attention: ['failed'],
     }
+    state.connections = [{ id: 'conn-0' }, { id: 'conn-1' }]
     render(<SyncLogsPanel />)
     const [row] = screen.getAllByTestId('sync-attention-row')
-    expect(row).toHaveTextContent('Sync failed: Bridge did not answer')
+    expect(row).toHaveTextContent('Bank connection 2 · Sync failed: Bridge did not answer')
     expect(within(row).getByRole('button', { name: /show run/i })).toBeInTheDocument()
   })
 

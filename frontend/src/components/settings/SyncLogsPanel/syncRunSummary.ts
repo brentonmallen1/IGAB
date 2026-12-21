@@ -13,6 +13,7 @@ import {
   describeSkippedAnchors,
 } from '../../../api/simplefin'
 import type { SyncRun, SyncRunAccount } from '../../../api/syncLogs'
+import type { FormatMoney } from '../../../utils/money'
 import { authFaultText } from '../../../utils/syncFaults'
 
 /** Names for `domain.enums.SkipReason`, in the terms a person would use. */
@@ -63,7 +64,7 @@ export function runVerdict(run: SyncRun): RunVerdict {
   return 'worked'
 }
 
-export function runHeadline(run: SyncRun): string {
+export function runHeadline(run: SyncRun, formatMoney: FormatMoney): string {
   if (run.orphaned_links.length > 0) {
     const names = run.orphaned_links.map((o) => o.account_name)
     if (run.orphaned_links.length === 1) {
@@ -85,7 +86,7 @@ export function runHeadline(run: SyncRun): string {
       ? first
       : `${run.refused_anchors.length} accounts could not be given an opening balance`
   }
-  if (run.balance_drift.length > 0) return describeDrift(run.balance_drift)
+  if (run.balance_drift.length > 0) return describeDrift(run.balance_drift, formatMoney)
   if (run.error) return run.error
   const counts = describeCounts(run)
   // A note, not a fault: it never changes the verdict, and it follows the

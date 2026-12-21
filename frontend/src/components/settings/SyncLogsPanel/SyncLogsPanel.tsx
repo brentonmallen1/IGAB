@@ -146,6 +146,7 @@ function RunRow({
 }) {
   const verdict = runVerdict(run)
   const when = new Date(run.created_at)
+  const { formatMoney } = useFormatters()
 
   return (
     <div className={`sync-run sync-run--${verdict}`} data-run-id={run.id}>
@@ -168,7 +169,7 @@ function RunRow({
             minute: '2-digit',
           })}
         </span>
-        <span className="sync-run__headline">{runHeadline(run)}</span>
+        <span className="sync-run__headline">{runHeadline(run, formatMoney)}</span>
         {run.duration_ms != null && (
           <span className="sync-run__duration">{(run.duration_ms / 1000).toFixed(1)}s</span>
         )}

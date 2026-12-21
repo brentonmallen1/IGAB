@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useCurrentUser } from '../../../api/auth'
 import {
-  connectionLabel,
+  connectionNames,
   useDeleteSimpleFINConnection,
   useSimpleFINConnections,
   useSimpleFINRateLimitStatus,
@@ -43,6 +43,7 @@ export function SimpleFINPanel({ budgetId }: { budgetId: string }) {
   const autoRelink =
     (appSettings?.find((x) => x.key === 'simplefin_auto_relink')?.value ?? 'true') === 'true'
 
+  const names = connectionNames(connections ?? [])
   if (!connections || connections.length === 0) {
     // The setup form shows the encryption-key notice itself.
     return <SimpleFINSetup budgetId={budgetId} onDone={() => {}} />
@@ -54,12 +55,8 @@ export function SimpleFINPanel({ budgetId }: { budgetId: string }) {
           setup breaks every sync, and the list below would just fail without
           saying why. */}
       <SimpleFINConfigNotice />
-      {connections.map((conn, index) => (
-        <ConnectionCard
-          key={conn.id}
-          connection={conn}
-          label={connections.length > 1 ? connectionLabel(index) : null}
-        />
+      {connections.map((conn) => (
+        <ConnectionCard key={conn.id} connection={conn} label={names.get(conn.id) ?? null} />
       ))}
 
       {adding ? (

@@ -1,5 +1,6 @@
 import { describeDrift, describeOrphanFix } from '../api/simplefin'
 import type { SyncHealth } from '../api/syncLogs'
+import type { FormatMoney } from './money'
 
 /**
  * What is wrong with one account's bank link, from the latest sync.
@@ -49,7 +50,10 @@ export function authFaultText(message: string): string {
  * said a bank needed signing in again while the account showed a fresh
  * cloud, and the phone's Accounts list was given no faults at all.
  */
-export function syncFaultsByAccount(health: SyncHealth | undefined): Map<string, SyncFault> {
+export function syncFaultsByAccount(
+  health: SyncHealth | undefined,
+  formatMoney: FormatMoney
+): Map<string, SyncFault> {
   const faults = new Map<string, SyncFault>()
   if (!health) return faults
   const offer = (accountId: string, fault: SyncFault) => {
@@ -59,7 +63,7 @@ export function syncFaultsByAccount(health: SyncHealth | undefined): Map<string,
   for (const d of health.balance_drift) {
     offer(d.account_id, {
       kind: 'drift',
-      text: `${describeDrift([d])} — fetch the last 90 days again in account settings`,
+      text: `${describeDrift([d], formatMoney)} — fetch the last 90 days again in account settings`,
       runId: d.run_id,
     })
   }
@@ -90,7 +94,8 @@ export function syncFaultsByAccount(health: SyncHealth | undefined): Map<string,
  *  Sync Logs draws them as a banner, the dot as its tooltip. */
 export interface AttentionRow {
   key: string
-  /** The account's name; null for a finding tied to no account here. */
+  /** Who it is about: the account's name, or the connection's where
+   *  several are listed; null for a finding tied to neither. */
   account: string | null
   label: string | null
   text: string
@@ -108,7 +113,17 @@ export interface AttentionRow {
  */
 export function attentionRows(
   health: SyncHealth | undefined,
-  names: ReadonlyMap<string, string>
+  {
+    accounts: names,
+    connections,
+    formatMoney,
+  }: {
+    /** Account names by id. */
+    accounts: ReadonlyMap<string, string>
+    /** Connection labels by id (`connectionNames`). */
+    connections: ReadonlyMap<string, string>
+    formatMoney: FormatMoney
+  }
 ): AttentionRow[] {
   if (!health) return []
   const served = new Map<string, string>()
@@ -116,7 +131,7 @@ export function attentionRows(
     if (e.account_name) served.set(e.account_id, e.account_name)
   }
   const rows: AttentionRow[] = []
-  for (const [id, fault] of syncFaultsByAccount(health)) {
+  for (const [id, fault] of syncFaultsByAccount(health, formatMoney)) {
     rows.push({
       key: `account:${id}`,
       account: names.get(id) ?? served.get(id) ?? 'An account',
@@ -129,7 +144,7 @@ export function attentionRows(
   for (const f of health.failed) {
     rows.push({
       key: `failed:${f.connection_id}`,
-      account: null,
+      account: connections.get(f.connection_id) ?? null,
       label: 'Sync failed',
       text: f.error ?? 'The last sync could not finish',
       runId: f.run_id,

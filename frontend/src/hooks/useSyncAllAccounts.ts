@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import toast from 'react-hot-toast'
 import { formatSyncSummary, useSimpleFINConnections, useSyncAllSimpleFIN } from '../api/simplefin'
+import { useFormatters } from './useFormatters'
 import { useAppStore } from '../stores/appStore'
 
 /**
@@ -17,6 +18,7 @@ export function useSyncAllAccounts() {
   const budgetId = useAppStore((s) => s.currentBudgetId)
   const { data: connections = [] } = useSimpleFINConnections(budgetId)
   const syncAll = useSyncAllSimpleFIN(budgetId)
+  const { formatMoney } = useFormatters()
   const [lastSummary, setLastSummary] = useState<string | null>(null)
 
   async function run() {
@@ -24,7 +26,7 @@ export function useSyncAllAccounts() {
     try {
       const result = await syncAll.mutateAsync()
       const failed = result.connections.filter((c) => c.error)
-      const summary = formatSyncSummary(result)
+      const summary = formatSyncSummary(result, formatMoney)
       // Every connection refused (rate limit, rotated credentials) is a
       // failure, not a quiet "imported 0".
       if (failed.length === result.connections.length && failed.length > 0) {

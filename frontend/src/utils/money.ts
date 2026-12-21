@@ -1,5 +1,10 @@
 import type { NumberFormat } from '../types'
 
+/** A money formatter as `useFormatters().formatMoney` gives it: the budget's
+ *  currency and number format, masked in privacy mode. Pure code that words
+ *  a figure takes one rather than formatting it itself. */
+export type FormatMoney = (amount: number) => string
+
 const SEPARATORS: Record<NumberFormat, [string, string]> = {
   comma_dot: [',', '.'],
   dot_comma: ['.', ','],

@@ -5,6 +5,7 @@ import {
   useRefetchSimpleFINAccount,
   useSimpleFINConnections,
 } from '../api/simplefin'
+import { useFormatters } from './useFormatters'
 
 /** What a trigger needs from the hook: the action, and whether it is running. */
 export interface RefetchHandle {
@@ -33,6 +34,7 @@ export function useRefetchAccountWindow(
 ) {
   const { data: connections = [] } = useSimpleFINConnections(budgetId)
   const refetch = useRefetchSimpleFINAccount(accountId ?? null, budgetId)
+  const { formatMoney } = useFormatters()
   // Which connection to ask is the server's to say: the account's own.
   const available = connections.length > 0 && Boolean(accountId)
 
@@ -41,7 +43,7 @@ export function useRefetchAccountWindow(
     try {
       const result = await refetch.mutateAsync()
       if (result.error) toast.error(result.error)
-      else toast.success(formatSyncSummary(result))
+      else toast.success(formatSyncSummary(result, formatMoney))
     } catch (err) {
       // A 409 says the account is not tied to a bank yet, and what settles it.
       toast.error(apiErrorMessage(err, 'Could not reach the bank — try again in a moment'))

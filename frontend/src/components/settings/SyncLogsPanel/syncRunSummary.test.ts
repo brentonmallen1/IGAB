@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { NoLongerReported, SyncRun, SyncRunAccount } from '../../../api/syncLogs'
+import { formatMoneyWithOptions, PRIVACY_MASK } from '../../../utils/money'
 import {
   accountNote,
   describeWindow,
@@ -9,6 +10,8 @@ import {
   VERDICT_LABEL,
   windowDays,
 } from './syncRunSummary'
+
+const money = (n: number) => formatMoneyWithOptions(n, 'USD', 'comma_dot')
 
 function run(over: Partial<SyncRun> = {}): SyncRun {
   return {
@@ -57,21 +60,22 @@ function gone(action: NoLongerReported['action'], n: number): NoLongerReported[]
 
 describe('a run that found rows the bank no longer reports', () => {
   it('says how many holds dropped off', () => {
-    expect(runHeadline(run({ imported: 2, removed_pending: 1 }))).toBe(
+    expect(runHeadline(run({ imported: 2, removed_pending: 1 }), money)).toBe(
       '2 imported, 1 pending hold dropped off'
     )
-    expect(runHeadline(run({ removed_pending: 2 }))).toBe('2 pending holds dropped off')
+    expect(runHeadline(run({ removed_pending: 2 }), money)).toBe('2 pending holds dropped off')
   })
 
   it('counts the rows it kept from the run record, not the ones that came back', () => {
     const headline = runHeadline(
-      run({ no_longer_reported: [...gone('kept', 2), ...gone('reported_again', 3)] })
+      run({ no_longer_reported: [...gone('kept', 2), ...gone('reported_again', 3)] }),
+      money
     )
     expect(headline).toBe('2 rows no longer at the bank')
   })
 
   it('says nothing about it when there was nothing', () => {
-    expect(runHeadline(run({ imported: 2, no_longer_reported: [] }))).toBe('2 imported')
+    expect(runHeadline(run({ imported: 2, no_longer_reported: [] }), money)).toBe('2 imported')
   })
 })
 
@@ -173,30 +177,40 @@ describe('runVerdict', () => {
 
 describe('runHeadline', () => {
   it('names the account instead of counting skips', () => {
-    expect(runHeadline(run({ orphaned_links: [ORPHAN], skipped: 586 }))).toContain(
+    expect(runHeadline(run({ orphaned_links: [ORPHAN], skipped: 586 }), money)).toContain(
       'Harborstone Checking'
     )
   })
 
   it('counts accounts when several are orphaned', () => {
     const headline = runHeadline(
-      run({ orphaned_links: [ORPHAN, { ...ORPHAN, account_name: 'B' }] })
+      run({ orphaned_links: [ORPHAN, { ...ORPHAN, account_name: 'B' }] }),
+      money
     )
     expect(headline).toContain('2 accounts')
   })
 
   it('says nothing new rather than showing zeroes', () => {
-    expect(runHeadline(run({ skipped: 12 }))).toBe('Nothing new')
+    expect(runHeadline(run({ skipped: 12 }), money)).toBe('Nothing new')
   })
 
   it('lists what a working run did', () => {
-    expect(runHeadline(run({ imported: 53, adopted: 277 }))).toBe('53 imported, 277 re-linked')
+    expect(runHeadline(run({ imported: 53, adopted: 277 }), money)).toBe(
+      '53 imported, 277 re-linked'
+    )
   })
 
   it('leads with the gap when the ledger is off from the bank', () => {
-    expect(runHeadline(run({ imported: 28, balance_drift: [DRIFT] }))).toContain(
-      'off from the bank by 1,240.17'
+    expect(runHeadline(run({ imported: 28, balance_drift: [DRIFT] }), money)).toContain(
+      'off from the bank by $1,240.17'
     )
+  })
+
+  it('formats the gap as the budget does, masked in privacy mode', () => {
+    const eur = (n: number) => formatMoneyWithOptions(n, 'EUR', 'dot_comma')
+    expect(runHeadline(run({ balance_drift: [DRIFT] }), eur)).toContain('by €1.240,17')
+    const masked = () => `$${PRIVACY_MASK}`
+    expect(runHeadline(run({ balance_drift: [DRIFT] }), masked)).toContain(`by $${PRIVACY_MASK}`)
   })
 })
 
@@ -300,19 +314,19 @@ describe('a refused opening balance', () => {
   })
 
   it('shows the server sentence whole, so the account is named', () => {
-    const headline = runHeadline(run({ refused_anchors: [REFUSAL] }))
+    const headline = runHeadline(run({ refused_anchors: [REFUSAL] }), money)
     expect(headline).toContain('Sapphire Visa')
     expect(headline).toContain('reconcile')
   })
 
   it('counts them when several accounts were refused', () => {
-    expect(runHeadline(run({ refused_anchors: [REFUSAL, REFUSAL] }))).toBe(
+    expect(runHeadline(run({ refused_anchors: [REFUSAL, REFUSAL] }), money)).toBe(
       '2 accounts could not be given an opening balance'
     )
   })
 
   it('outranks drift, which it would otherwise hide', () => {
-    const headline = runHeadline(run({ refused_anchors: [REFUSAL], balance_drift: [DRIFT] }))
+    const headline = runHeadline(run({ refused_anchors: [REFUSAL], balance_drift: [DRIFT] }), money)
     expect(headline).toContain('Sapphire Visa')
   })
 
@@ -333,17 +347,19 @@ describe('an opening balance skipped for history', () => {
   })
 
   it('follows the counts with the server sentence', () => {
-    expect(runHeadline(run({ imported: 6, anchors_skipped_for_history: [NOTE] }))).toBe(
+    expect(runHeadline(run({ imported: 6, anchors_skipped_for_history: [NOTE] }), money)).toBe(
       `6 imported — ${NOTE}`
     )
   })
 
   it('still says why on a run that imported nothing', () => {
-    expect(runHeadline(run({ anchors_skipped_for_history: [NOTE] }))).toBe(`Nothing new — ${NOTE}`)
+    expect(runHeadline(run({ anchors_skipped_for_history: [NOTE] }), money)).toBe(
+      `Nothing new — ${NOTE}`
+    )
   })
 
   it('reads a run recorded before the field existed', () => {
-    expect(runHeadline(run({ imported: 6 }))).toBe('6 imported')
+    expect(runHeadline(run({ imported: 6 }), money)).toBe('6 imported')
   })
 })
 
@@ -360,16 +376,16 @@ describe('a lapsed sign-in in the headline', () => {
   // imported" beside a broken pill, which said nothing of why.
   it("says the bridge's words for one lapse", () => {
     const r = run({ imported: 2, bank_errors: [capped, lapse('Harborstone: Auth required')] })
-    expect(runHeadline(r)).toBe('Harborstone: Auth required — fix it at SimpleFIN')
+    expect(runHeadline(r, money)).toBe('Harborstone: Auth required — fix it at SimpleFIN')
   })
 
   it('counts several', () => {
     const r = run({ bank_errors: [lapse('a'), lapse('b')] })
-    expect(runHeadline(r)).toBe('2 banks need signing in again at SimpleFIN')
+    expect(runHeadline(r, money)).toBe('2 banks need signing in again at SimpleFIN')
   })
 
   it('leaves the range cap out of the headline', () => {
-    expect(runHeadline(run({ imported: 2, bank_errors: [capped] }))).toBe('2 imported')
+    expect(runHeadline(run({ imported: 2, bank_errors: [capped] }), money)).toBe('2 imported')
   })
 })
 
