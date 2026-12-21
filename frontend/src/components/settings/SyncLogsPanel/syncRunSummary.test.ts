@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest'
 
 import type { NoLongerReported, SyncRun, SyncRunAccount } from '../../../api/syncLogs'
-import { accountNote, describeWindow, runHeadline, runVerdict, windowDays } from './syncRunSummary'
+import {
+  accountNote,
+  describeWindow,
+  runHeadline,
+  runVerdict,
+  VERDICT_LABEL,
+  windowDays,
+} from './syncRunSummary'
 
 function run(over: Partial<SyncRun> = {}): SyncRun {
   return {
@@ -30,6 +37,7 @@ function run(over: Partial<SyncRun> = {}): SyncRun {
     change_batch_id: null,
     undone_at: null,
     created_at: '2026-09-16T01:00:00Z',
+    attention: [],
     ...over,
   }
 }
@@ -85,7 +93,16 @@ const ORPHAN = {
 describe('runVerdict', () => {
   it('calls a run with an orphaned link broken, even though it succeeded', () => {
     // The whole point: this run's status was "ok" for nine days.
-    expect(runVerdict(run({ status: 'ok', orphaned_links: [ORPHAN], skipped: 586 }))).toBe('broken')
+    expect(
+      runVerdict(
+        run({
+          status: 'ok',
+          orphaned_links: [ORPHAN],
+          skipped: 586,
+          attention: ['orphaned_links', 'unserved'],
+        })
+      )
+    ).toBe('broken')
   })
 
   it('distinguishes a quiet run from a working one', () => {
@@ -103,7 +120,43 @@ describe('runVerdict', () => {
 
   it('calls a run that left a reconciled account off from the bank broken', () => {
     // Imported 28 and reported success, with 24 rows still missing.
-    expect(runVerdict(run({ imported: 28, balance_drift: [DRIFT] }))).toBe('broken')
+    expect(
+      runVerdict(run({ imported: 28, balance_drift: [DRIFT], attention: ['balance_drift'] }))
+    ).toBe('broken')
+  })
+
+  it('calls a run whose only fault is a lapsed sign-in broken, not worked or quiet', () => {
+    // The server says what needs attention; the verdict no longer leans on
+    // the status string, which an older run or another path may not set.
+    const lapsed = {
+      code: 'con.auth',
+      message: 'Harborstone may need attention. Auth required',
+      connection_id: 'CON-harborstone',
+      needs_auth: true,
+    }
+    expect(
+      runVerdict(
+        run({ status: 'ok', bank_errors: [lapsed], imported: 2, attention: ['needs_auth'] })
+      )
+    ).toBe('broken')
+    expect(
+      runVerdict(run({ status: 'ok', bank_errors: [lapsed], attention: ['needs_auth'] }))
+    ).toBe('broken')
+  })
+
+  it('calls a run with an account the bank sent nothing for broken', () => {
+    expect(runVerdict(run({ imported: 4, attention: ['unserved'] }))).toBe('broken')
+  })
+
+  it('leaves a run whose only note is the 90-day range cap quiet or worked', () => {
+    const capped = {
+      code: 'gen.api',
+      message: 'Requested date range exceeds limit of 90 days and was capped.',
+      connection_id: null,
+      needs_auth: false,
+    }
+    expect(runVerdict(run({ bank_errors: [capped] }))).toBe('quiet')
+    expect(runVerdict(run({ bank_errors: [capped], imported: 3 }))).toBe('worked')
   })
 
   it('reports failure and rate limiting separately', () => {
@@ -235,7 +288,9 @@ describe('a refused opening balance', () => {
     'debts as positive — reconcile the account or check the sign of its imported rows.'
 
   it('is broken, not quiet', () => {
-    expect(runVerdict(run({ refused_anchors: [REFUSAL] }))).toBe('broken')
+    expect(runVerdict(run({ refused_anchors: [REFUSAL], attention: ['refused_anchors'] }))).toBe(
+      'broken'
+    )
   })
 
   it('shows the server sentence whole, so the account is named', () => {
@@ -283,5 +338,37 @@ describe('an opening balance skipped for history', () => {
 
   it('reads a run recorded before the field existed', () => {
     expect(runHeadline(run({ imported: 6 }))).toBe('6 imported')
+  })
+})
+
+describe('a lapsed sign-in in the headline', () => {
+  const lapse = (message: string) => ({
+    code: 'con.auth',
+    message,
+    connection_id: 'CON-1',
+    needs_auth: true,
+  })
+  const capped = { code: 'gen.api', message: 'capped', connection_id: null, needs_auth: false }
+
+  // A run that imported two rows while a bank's sign-in lapsed read "2
+  // imported" beside a broken pill, which said nothing of why.
+  it("says the bridge's words for one lapse", () => {
+    const r = run({ imported: 2, bank_errors: [capped, lapse('Harborstone: Auth required')] })
+    expect(runHeadline(r)).toBe('Harborstone: Auth required — fix it at SimpleFIN')
+  })
+
+  it('counts several', () => {
+    const r = run({ bank_errors: [lapse('a'), lapse('b')] })
+    expect(runHeadline(r)).toBe('2 banks need signing in again at SimpleFIN')
+  })
+
+  it('leaves the range cap out of the headline', () => {
+    expect(runHeadline(run({ imported: 2, bank_errors: [capped] }))).toBe('2 imported')
+  })
+})
+
+describe('VERDICT_LABEL', () => {
+  it('names a broken run by what it asks of the person', () => {
+    expect(VERDICT_LABEL.broken).toBe('needs attention')
   })
 })

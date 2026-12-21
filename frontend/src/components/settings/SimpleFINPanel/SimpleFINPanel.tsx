@@ -150,7 +150,12 @@ function ConnectionCard({
       {conn.last_sync_error && (
         <div className="sf-error">
           <span className="sf-error__label">Last sync error</span>
-          <span className="sf-error__msg">{conn.last_sync_error}</span>
+          {/* One line per bank: the server joins them with newlines. */}
+          {conn.last_sync_error.split('\n').map((line, i) => (
+            <span key={i} className="sf-error__msg">
+              {line}
+            </span>
+          ))}
           {conn.last_sync_error_at && (
             <span className="sf-error__time">{formatDateTime(conn.last_sync_error_at)}</span>
           )}

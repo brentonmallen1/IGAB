@@ -3,7 +3,6 @@ import { apiClient } from './client'
 import { invalidateAfterImport } from './invalidateAfterImport'
 import { invalidateAfterTransactionChange } from './invalidateAfterTransactionChange'
 import type {
-  Account,
   MergeKeep,
   SimpleFINConfig,
   SimpleFINConnection,
@@ -52,24 +51,6 @@ export function useSimpleFINConnections(budgetId: string | null) {
  */
 export function connectionLabel(index: number): string {
   return `Bank connection ${index + 1}`
-}
-
-/**
- * The connection that serves this account: the one it names. Null when it
- * names none (a budget with two banks, before the first run whose feed
- * offers it — the server settles that, never this) or the list has not
- * loaded.
- *
- * It used to be `connections[0]` for every account, which with two banks
- * sent one bank's account to the other bank's feed.
- */
-export function connectionFor(
-  account: Pick<Account, 'simplefin_connection_id'> | null | undefined,
-  connections: SimpleFINConnection[] | undefined
-): SimpleFINConnection | null {
-  const id = account?.simplefin_connection_id
-  if (!id) return null
-  return connections?.find((c) => c.id === id) ?? null
 }
 
 export function useSimpleFINRateLimitStatus(connectionId: string | null) {
@@ -177,6 +158,8 @@ export interface OrphanedLink {
   /** The connection whose feed it was judged against — the one the suggested
    *  replacement belongs to. Set where it is served on its own (sync health). */
   connection_id?: string | null
+  /** The run that found it, where the health check serves it. */
+  run_id?: string | null
 }
 
 /** What an orphaned link asks of the person, in one clause. */
@@ -191,11 +174,16 @@ export interface BankError {
   code: string
   message: string
   connection_id: string | null
+  /** A sign-in lapse, which needs a person; every other code (the 90-day
+   *  range cap) is a note. Served (`domain/sync_attention.is_auth_error`). */
+  needs_auth: boolean
   /** On a `con.auth`: the accounts behind the lapsed connection. The error
    *  names the bridge's connection, which only the server can tie to accounts
    *  (`simplefin_service._bank_error_records`). Empty on runs recorded before
    *  it was kept. */
   account_ids?: string[]
+  /** The run that found it, where the health check serves it. */
+  run_id?: string | null
 }
 
 /**
@@ -209,6 +197,8 @@ export interface BalanceDrift {
   account_name: string
   bank_balance: string
   ledger_cleared_balance: string
+  /** The run that found it, where the health check serves it. */
+  run_id?: string | null
 }
 
 export interface ConnectionSyncOutcome {
@@ -341,7 +331,7 @@ function formatSyncAll(result: SyncAllResult): string {
 
   const needsAuth = result.connections
     .flatMap((c) => c.bank_errors ?? [])
-    .filter((e) => e.code === 'con.auth')
+    .filter((e) => e.needs_auth)
   if (needsAuth.length > 0 && result.imported === 0) {
     const who = needsAuth.length === 1 ? 'A bank' : `${needsAuth.length} banks`
     return `${who} needs re-authenticating — see SimpleFIN in Settings`

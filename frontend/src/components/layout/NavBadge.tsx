@@ -1,8 +1,9 @@
 import { AIActivityNavBadge } from '../ai/AIActivityNavBadge'
 import { AttentionDot } from '../common/AttentionDot/AttentionDot'
-import { hasSyncFault, useSyncHealth } from '../../api/syncLogs'
 import { useUpdateStatus } from '../../api/system'
+import { useSyncAttention } from '../../hooks/useSyncFaults'
 import { useAppStore } from '../../stores/appStore'
+import { attentionTooltip } from '../../utils/syncFaults'
 import type { NavId } from './navDestinations'
 import { WISHLIST_DOT_LABEL, useWishlistDot } from './wishlistDot'
 
@@ -17,7 +18,7 @@ import { WISHLIST_DOT_LABEL, useWishlistDot } from './wishlistDot'
 export function NavBadge({ id }: { id: NavId }) {
   const budgetId = useAppStore((s) => s.currentBudgetId)
   const updateAvailable = useUpdateStatus().data?.update_available === true
-  const syncFault = hasSyncFault(useSyncHealth(budgetId).data)
+  const syncAttention = useSyncAttention(budgetId)
   const wishlistDot = useWishlistDot()
 
   if (id === 'ai-activity') return <AIActivityNavBadge />
@@ -26,11 +27,14 @@ export function NavBadge({ id }: { id: NavId }) {
   }
   if (id !== 'system') return null
   // A fault outranks an update: one needs fixing, the other is an offer.
-  if (syncFault) {
+  if (syncAttention) {
     return (
       <span
         className="count-badge count-badge--dot count-badge--warning"
-        title="A bank connection needs attention — see System → Sync Logs"
+        title={attentionTooltip(
+          syncAttention,
+          'A bank connection needs attention — see System → Sync Logs'
+        )}
       />
     )
   }

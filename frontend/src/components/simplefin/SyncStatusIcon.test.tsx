@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react'
+import type { ComponentProps } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import type { Account } from '../../types'
 import { SyncStatusIcon } from './SyncStatusIcon'
@@ -58,5 +59,19 @@ describe('SyncStatusIcon', () => {
       <SyncStatusIcon account={linked(hoursAgo(1))} fault={{ kind: 'link', text: 'Relink' }} />
     )
     expect(container.querySelector('.sync-status-icon--link .lucide-unlink')).not.toBeNull()
+  })
+
+  // The sidebar handed every account its connection's last error, which
+  // joins every lapsed bank on the connection: a clean Sapphire Visa read
+  // "Last error: Harborstone needs signing in again". Faults are per account.
+  it("never shows another account's error on a clean account", () => {
+    const props = {
+      account: { ...linked(hoursAgo(1)), id: 'acct-2', name: 'Sapphire Visa' },
+      lastSyncError: 'Harborstone Checking: Auth required',
+    } as ComponentProps<typeof SyncStatusIcon>
+    render(<SyncStatusIcon {...props} />)
+    const icon = screen.getByRole('img')
+    expect(icon.getAttribute('title')).not.toMatch(/Harborstone/)
+    expect(icon.getAttribute('title')).toBe('Synced 1h ago')
   })
 })

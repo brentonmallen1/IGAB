@@ -93,6 +93,7 @@ describe('formatSyncSummary', () => {
                 code: 'con.auth',
                 message: 'Connection to Harborstone may need attention. Auth required',
                 connection_id: 'MBR-1',
+                needs_auth: true,
               },
             ],
           }),
@@ -109,7 +110,9 @@ describe('formatSyncSummary', () => {
         connections: [
           connection({
             imported: 3,
-            bank_errors: [{ code: 'gen.api', message: 'range capped', connection_id: null }],
+            bank_errors: [
+              { code: 'gen.api', message: 'range capped', connection_id: null, needs_auth: false },
+            ],
           }),
         ],
       })

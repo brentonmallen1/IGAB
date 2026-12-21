@@ -88,7 +88,17 @@ export interface SyncRun {
   change_batch_id: string | null
   undone_at: string | null
   created_at: string
+  /** What this run found that needs a person, by kind — served
+   *  (`domain/sync_attention.py`), the rule the nav dot's health check uses
+   *  too. Empty is healthy. */
+  attention: AttentionKind[]
 }
+
+/** A kind of finding that needs a person: each names the `SyncHealth` list
+ *  that carries it. The bridge's other notes (the 90-day range cap) are
+ *  never one. */
+export type AttentionKind =
+  'needs_auth' | 'orphaned_links' | 'unserved' | 'balance_drift' | 'refused_anchors'
 
 export interface SyncRunDetail extends SyncRun {
   accounts: SyncRunAccount[]
@@ -99,6 +109,8 @@ export interface SyncRunDetail extends SyncRun {
 export interface UnservedAccount {
   account_id: string
   account_name: string | null
+  /** The run that found it (served by the health check). */
+  run_id?: string | null
 }
 
 export interface SyncHealth {
@@ -107,6 +119,8 @@ export interface SyncHealth {
   balance_drift: BalanceDrift[]
   refused_anchors: string[]
   unserved: UnservedAccount[]
+  /** Which of the lists above are non-empty — what lights the dot. */
+  attention: AttentionKind[]
   last_run_at: string | null
 }
 
@@ -154,14 +168,11 @@ export function useSyncHealth(budgetId: string | null) {
   })
 }
 
+/** Whether the dot lights: the server's `attention`, the same rule each
+ *  run's verdict reads. It was a second rule here, which ignored a refused
+ *  opening balance the run log already called broken. */
 export function hasSyncFault(health: SyncHealth | undefined): boolean {
-  if (!health) return false
-  return (
-    health.orphaned_links.length > 0 ||
-    health.needs_auth.length > 0 ||
-    health.balance_drift.length > 0 ||
-    (health.unserved ?? []).length > 0
-  )
+  return (health?.attention.length ?? 0) > 0
 }
 
 /**

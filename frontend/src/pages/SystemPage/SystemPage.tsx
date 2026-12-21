@@ -12,7 +12,9 @@ import {
 } from '../../components/settings/SettingsShell/SettingsShell'
 import { UpdatesPanel } from '../../components/settings/UpdatesPanel/UpdatesPanel'
 import { UsersPanel } from '../../components/settings/UsersPanel/UsersPanel'
+import { useSyncAttention } from '../../hooks/useSyncFaults'
 import { useAppStore } from '../../stores/appStore'
+import { attentionTooltip } from '../../utils/syncFaults'
 import {
   SETTINGS_PAGES,
   visibleSettingsSections,
@@ -38,10 +40,15 @@ export function SystemPage() {
   const isAdmin = !!me?.is_admin
   const aiTone = useAIStatusTone()
 
+  const syncAttention = useSyncAttention(budgetId)
+
   const sections = visibleSettingsSections({
     budgetId,
     isAdmin,
     page: 'system',
+    warnings: syncAttention
+      ? { 'sync-logs': attentionTooltip(syncAttention, 'A bank connection needs attention') }
+      : undefined,
   })
 
   // Back to wherever the person came from: the open budget's settings, or the

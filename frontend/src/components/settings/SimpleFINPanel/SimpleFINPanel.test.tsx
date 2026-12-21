@@ -154,3 +154,22 @@ describe('SimpleFINPanel permissions', () => {
     expect(screen.queryByText(/Relink automatically/)).not.toBeInTheDocument()
   })
 })
+
+describe('SimpleFINPanel last error', () => {
+  // The server joins one line per lapsed bank; drawn as one run of text, a
+  // reader could not tell where Harborstone ended and Sapphire Visa began.
+  it('draws each bank on its own line', () => {
+    state.connections = [
+      connection({
+        last_sync_error:
+          'Harborstone: Auth required\nSapphire Visa: We are upgrading this connection',
+      }),
+    ]
+    const { container } = render(<SimpleFINPanel budgetId="b1" />)
+    const lines = [...container.querySelectorAll('.sf-error__msg')].map((l) => l.textContent)
+    expect(lines).toEqual([
+      'Harborstone: Auth required',
+      'Sapphire Visa: We are upgrading this connection',
+    ])
+  })
+})
