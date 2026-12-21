@@ -88,7 +88,7 @@ async def _job(db_session, attachments_dir, budget, account=None) -> AIJob:
     payload = {
         "original_filename": "receipt.jpg",
         "content_type": "image/jpeg",
-        "staged_path": f"ai_staging/{job_id}/receipt.jpg",
+        "staged_paths": [f"ai_staging/{job_id}/receipt.jpg"],
         "client_today": "2026-09-21",
     }
     if account is not None:
@@ -161,7 +161,10 @@ class TestTheWorker:
         assert (bank_row.amount, bank_row.date) == (Decimal("-24.00"), date(2026, 9, 21))
         payee = await db_session.get(Payee, bank_row.payee_id)
         assert payee is not None and payee.name == "Hardware Store"
-        attachment = await db_session.get(TransactionAttachment, job.attachment_id)
+        attachment = await db_session.get(
+            TransactionAttachment,
+            (await AIJobRepository(db_session).view_attachment_ids(job.id))[0],
+        )
         assert attachment.transaction_id == bank_row.id
 
     async def test_a_card_on_a_closed_account_places_nothing(
@@ -290,7 +293,7 @@ class TestTheApi:
         await db_session.commit()
         r = await api_client.post(
             f"/api/v1/{budget.id}/ai/receipts",
-            files={"file": ("receipt.jpg", tiny_jpeg(), "image/jpeg")},
+            files={"files": ("receipt.jpg", tiny_jpeg(), "image/jpeg")},
             data={"client_today": "2026-09-21"},
         )
         assert r.status_code == 202, r.text
@@ -357,7 +360,7 @@ class TestTheApi:
         txn = await db_session.get(Transaction, uuid.UUID(body["transaction_id"]))
         await db_session.refresh(txn)
         assert (txn.amount, txn.category_id, txn.approved) == (Decimal("-24.00"), tools.id, False)
-        assert body["attachment_id"] is not None
+        assert len(body["attachment_ids"]) == 1
 
     async def test_placing_on_the_banks_row(
         self, api_client, db_session, attachments_dir, extraction

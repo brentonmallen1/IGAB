@@ -30,6 +30,7 @@ from igab.db.models import (
     AICallPayload,
     AIConversation,
     AIJob,
+    AIJobView,
     AIMemory,
     AIMessage,
     ApiKey,
@@ -356,6 +357,15 @@ async def build_full_budget(session: AsyncSession, owner: User) -> FullBudget:
         wishlist_mark_seen.insert().values(wish_id=wish.id, user_id=owner.id, seen_at=func.now())
     )
 
+    ai_job = AIJob(
+        budget_id=budget.id,
+        kind="categorize",
+        payload={"transaction_id": str(plain.id)},
+        transaction_id=plain.id,
+    )
+    session.add(ai_job)
+    await session.flush()
+    session.add(AIJobView(job_id=ai_job.id, attachment_id=attachment.id, position=0))
     session.add_all(
         [
             BudgetFilterCategory(filter_id=saved_filter.id, category_id=category.id),
@@ -391,13 +401,7 @@ async def build_full_budget(session: AsyncSession, owner: User) -> FullBudget:
                 after={"amount": "-50.00"},
                 user_id=owner.id,
             ),
-            AIJob(
-                budget_id=budget.id,
-                kind="categorize",
-                payload={"transaction_id": str(plain.id)},
-                transaction_id=plain.id,
-                attachment_id=attachment.id,
-            ),
+            ai_job,
             GuideState(budget_id=budget.id, key="roadmap_position", value={"step": 2}),
             # An import anchor pair — a category opening and a card reserve —
             # so snapshots carry the table and budget delete cascades it.

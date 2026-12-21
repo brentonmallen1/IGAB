@@ -17,8 +17,11 @@ import json
 import logging
 import shutil
 import uuid
+from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -37,6 +40,10 @@ from igab.domain.receipt_fields import (
     FAILURE_STUB_MEMO,  # noqa: F401
 )
 from igab.services.receipt_placement import UNPLACED
+
+if TYPE_CHECKING:
+    from igab.services.ai_draft_service import AIDraft
+    from igab.services.ai_service import ReadMade
 
 logger = logging.getLogger(__name__)
 
@@ -69,11 +76,51 @@ def staging_dir(job_id: uuid.UUID) -> Path:
     return Path(app_settings.ATTACHMENTS_DIR) / "ai_staging" / str(job_id)
 
 
-def staged_image(job: AIJob) -> Path | None:
-    """The job's staged receipt image, if it is still on disk."""
-    rel = (job.payload or {}).get("staged_path")
-    path = Path(app_settings.ATTACHMENTS_DIR) / rel if rel else None
-    return path if path is not None and path.exists() else None
+def staged_images(job: AIJob) -> list[Path]:
+    """The job's staged receipt photos still on disk, in order. Placing the
+    receipt stores them on its row and removes the staging directory."""
+    root = Path(app_settings.ATTACHMENTS_DIR)
+    paths = [root / rel for rel in (job.payload or {}).get("staged_paths") or []]
+    return [path for path in paths if path.exists()]
+
+
+@dataclass
+class ViewImage:
+    """One photo of a receipt, as the worker reads it: stored on the
+    receipt's row already (`attachment_id`), or staged and stored when the
+    receipt is placed."""
+
+    data: bytes
+    filename: str
+    attachment_id: uuid.UUID | None = None
+    #: Degrees the photo was turned to be read (`AIService.upright_image`);
+    #: a copy stored now is turned the same way.
+    turn: int = 0
+
+
+def staged_views(job: AIJob) -> list[ViewImage]:
+    return [ViewImage(path.read_bytes(), path.name) for path in staged_images(job)]
+
+
+async def view_images(session: AsyncSession, job: AIJob) -> list[ViewImage]:
+    """Every photo of the job's receipt that can still be read: the ones on
+    its row, then any staged since. A retry after a terminal failure finds
+    staging consumed and reads the stored copies instead."""
+    from igab.repositories.ai_job_repo import AIJobRepository
+    from igab.repositories.attachment_repo import AttachmentRepository
+
+    repo = AttachmentRepository(session)
+    images: list[ViewImage] = []
+    for attachment_id in await AIJobRepository(session).view_attachment_ids(job.id):
+        attachment = await repo.get_by_id(attachment_id)
+        if attachment is None or not attachment.storage_path:
+            continue
+        stored = Path(app_settings.ATTACHMENTS_DIR) / attachment.storage_path
+        if stored.exists():
+            images.append(
+                ViewImage(stored.read_bytes(), attachment.original_filename, attachment_id)
+            )
+    return images + staged_views(job)
 
 
 def cleanup_staging(job_id: uuid.UUID) -> None:
@@ -104,6 +151,7 @@ def _is_retryable(exc: Exception) -> bool:
 
 
 def _build_services(session: AsyncSession):
+    from igab.repositories.ai_job_repo import AIJobRepository
     from igab.repositories.attachment_repo import AttachmentRepository
     from igab.repositories.settings_repo import SettingsRepository
     from igab.services.ai_draft_service import AIDraftService
@@ -118,6 +166,7 @@ def _build_services(session: AsyncSession):
         "transactions": txn_svc,
         "drafts": AIDraftService(txn_svc),
         "attachments": AttachmentService(AttachmentRepository(session)),
+        "jobs": AIJobRepository(session),
     }
 
 
@@ -134,24 +183,18 @@ async def process_one_job(session: AsyncSession, job: AIJob) -> None:
 
 
 async def _process_receipt(session: AsyncSession, job: AIJob) -> None:
-    from igab.services.ai_draft_service import parse_extraction
-    from igab.services.ai_service import prepare_image_for_model
+    """Read every photo of the receipt, and place the one receipt they show.
 
-    staged = staged_image(job)
-    file_bytes: bytes | None = None
-    if staged is not None:
-        file_bytes = staged.read_bytes()
-    elif job.attachment_id is not None:
-        # Retry after a terminal failure: staging was consumed when the image
-        # was attached to the stub — read the stored attachment instead.
-        from igab.repositories.attachment_repo import AttachmentRepository
+    Each photo is read with the same single-image read as always; several
+    photos are views of one receipt, compared field by field
+    (`ai_draft_service.merge_views`). A photo that cannot be read — not a
+    receipt, or a reply the draft cannot be made from — is skipped while
+    another photo reads; when none does, the first photo's failure is the
+    job's, exactly as a single photo fails."""
+    from igab.services.ai_draft_service import merge_views
 
-        attachment = await AttachmentRepository(session).get_by_id(job.attachment_id)
-        if attachment is not None and attachment.storage_path:
-            stored = Path(app_settings.ATTACHMENTS_DIR) / attachment.storage_path
-            if stored.exists():
-                file_bytes = stored.read_bytes()
-    if file_bytes is None:
+    images = await view_images(session, job)
+    if not images:
         raise NonRetryableJobError(
             "The receipt image is missing.",
             next_step="Enter the details yourself, or scan the receipt again.",
@@ -177,8 +220,70 @@ async def _process_receipt(session: AsyncSession, job: AIJob) -> None:
         raise NonRetryableJobError(msg, model=model, next_step=step, settings=AI_SETTINGS)
 
     client_today = _client_today(job)
+    categories = await svcs["transactions"].category_repo.get_fileable_with_group_names(
+        job.budget_id
+    )
+    category_names = [(cat.name, group) for cat, group in categories]
 
-    image_b64 = prepare_image_for_model(file_bytes)
+    reads: list[_PhotoRead] = []
+    first_failure: Exception | None = None
+    for image in images:
+        try:
+            reads.append(await _read_view(svcs, job, image, client_today, category_names))
+        except httpx.HTTPError:
+            raise  # the model host, not the photo: every view would fail the same way
+        except Exception as exc:
+            if len(images) == 1:
+                raise
+            first_failure = first_failure or exc
+    if not reads:
+        assert first_failure is not None
+        raise first_failure
+
+    draft, check = merge_views([r.draft for r in reads])
+    draft = await svcs["drafts"].second_opinion(job.budget_id, draft)
+    chosen = reads[check.chosen]
+    views = {"views": len(images)}
+    if len(reads) < len(images):
+        views["views_skipped"] = len(images) - len(reads)
+    await _place(
+        session,
+        svcs,
+        job,
+        draft,
+        account_id,
+        images,
+        read=chosen.read,
+        debug=chosen.debug,
+        extra={
+            "read": views,
+            **({"crosscheck": check.as_json()} if len(reads) > 1 else {}),
+        },
+    )
+
+
+@dataclass
+class _PhotoRead:
+    """One photo's draft, and how it was made — the review shows the read
+    of the view the receipt's line items came from."""
+
+    draft: AIDraft
+    read: ReadMade | None
+    debug: dict
+
+
+async def _read_view(
+    svcs: dict,
+    job: AIJob,
+    image: ViewImage,
+    client_today: date,
+    category_names: list[tuple[str, str | None]],
+) -> _PhotoRead:
+    """The single-image read: gate, upright, extract, parse."""
+    from igab.services.ai_draft_service import parse_extraction
+    from igab.services.ai_service import prepare_image_for_model
+
+    image_b64 = prepare_image_for_model(image.data)
 
     # Cheap gate before the expensive structured extraction: a photo of the
     # dog isn't a receipt. Not-a-receipt is terminal — the failure path still
@@ -192,7 +297,7 @@ async def _process_receipt(session: AsyncSession, job: AIJob) -> None:
         )
     # A photo the gate saw as sideways or upside down is turned before it is
     # read; the record of it goes on the job with the rest of the read.
-    image_b64 = await svcs["ai"].upright_image(file_bytes, image_b64)
+    image_b64 = await svcs["ai"].upright_image(image.data, image_b64)
 
     try:
         raw = await svcs["ai"].extract_receipt(job.budget_id, image_b64, client_today)
@@ -206,22 +311,16 @@ async def _process_receipt(session: AsyncSession, job: AIJob) -> None:
         if debug:
             job.result = {"request": debug["request"]}
 
-    categories = await svcs["transactions"].category_repo.get_fileable_with_group_names(
-        job.budget_id
-    )
     try:
         draft = parse_extraction(
-            raw,
-            kind="receipt",
-            client_today=client_today,
-            category_names=[(cat.name, group) for cat, group in categories],
+            raw, kind="receipt", client_today=client_today, category_names=category_names
         )
     except Exception as exc:
         _attach_ai_debug(exc, svcs["ai"])
         raise
-    draft = await svcs["drafts"].second_opinion(job.budget_id, draft)
-
-    await _place(session, svcs, job, draft, account_id, file_bytes)
+    read = svcs["ai"].last_read
+    image.turn = read.turned if read else 0
+    return _PhotoRead(draft, read, debug)
 
 
 async def _process_description(session: AsyncSession, job: AIJob) -> None:
@@ -268,7 +367,16 @@ async def _process_description(session: AsyncSession, job: AIJob) -> None:
     except Exception as exc:
         _attach_ai_debug(exc, svcs["ai"])
         raise
-    await _place(session, svcs, job, draft, account_id, None)
+    await _place(
+        session,
+        svcs,
+        job,
+        draft,
+        account_id,
+        [],
+        read=svcs["ai"].last_read,
+        debug=debug_view(svcs["ai"].gateway.last_result),
+    )
 
 
 async def _job_account(svcs: dict, job: AIJob) -> uuid.UUID | None:
@@ -300,10 +408,17 @@ async def _place(
     job: AIJob,
     draft,
     account_id: uuid.UUID | None,
-    file_bytes: bytes | None,
+    images: Sequence[ViewImage],
+    *,
+    read: ReadMade | None,
+    debug: dict,
+    extra: dict | None = None,
 ) -> None:
     """Where a read lands — one path for every job kind: refresh the row a
-    prior run made, place by the card that paid, wait unplaced, or create."""
+    prior run made, place by the card that paid, wait unplaced, or create.
+
+    `read` and `debug`: how the read the draft came from was made, and its
+    call; `extra` adds to the result (a receipt's views and crosscheck)."""
     from igab.services.ai_draft_service import draft_result_json
     from igab.services.receipt_placement import (
         attach_to,
@@ -321,15 +436,21 @@ async def _place(
         txn = await _apply_draft_to_existing(svcs, job, draft)
         if txn is None:
             # The transaction was deleted since — start over with a fresh one.
-            # The old attachment belongs to the deleted row, so re-attach too.
+            # The old photos belong to the deleted row, so store them again.
             job.transaction_id = None
-            job.attachment_id = None
+            await svcs["jobs"].clear_views(job.id)
+            for image in images:
+                image.attachment_id = None
     result = draft_result_json(draft)
     # Raw response on success too: "extraction" is the parsed object, and a
     # thinking transcript exists only here.
-    result.update(debug_view(svcs["ai"].gateway.last_result))
-    last_read = svcs["ai"].last_read
-    result["read"] = _read_record(job, last_read.as_json() if last_read else None)
+    result.update(debug)
+    extra = extra or {}
+    result["read"] = {
+        **_read_record(job, read.as_json() if read else None),
+        **extra.get("read", {}),
+    }
+    result.update({k: v for k, v in extra.items() if k != "read"})
 
     if txn is None:
         # The card that paid decides, when it is on file — over no account,
@@ -380,7 +501,7 @@ async def _place(
                 "account_id": str(twin.account_id),
                 "date": twin.date.isoformat(),
             }
-    await finish_placement(svcs, job, txn, file_bytes, turn=last_read.turned if last_read else 0)
+    await finish_placement(svcs, job, txn, images)
     job.result = result
     job.status = "done"
     job.error = None
@@ -389,28 +510,31 @@ async def _place(
 
 
 async def finish_placement(
-    svcs: dict, job: AIJob, txn: Transaction, file_bytes: bytes | None, *, turn: int = 0
+    svcs: dict, job: AIJob, txn: Transaction, images: Sequence[ViewImage]
 ) -> None:
-    """The receipt's image goes on its row, and the job points at it. Shared
-    by extraction and by a person placing a waiting entry later. A
+    """The receipt's photos go on its row, and the job points at them.
+    Shared by extraction and by a person placing a waiting entry later. A
     description has no image, so only the pointer is written.
 
-    `turn`: the photo was turned to be read (`AIService.upright_image`), so
-    the copy kept is turned the same way — the picture in the review is the
-    one the model saw. Only when the image is stored now: a copy stored by
-    an earlier run was already turned, or a person has since."""
+    Only the photos not yet stored are stored, each turned as it was turned
+    to be read (`ViewImage.turn`) — the picture in the review is the one the
+    model saw. A copy stored by an earlier run was already turned, or a
+    person has since."""
     payload = job.payload or {}
-    if job.attachment_id is None and file_bytes is not None:
+    for image in images:
+        if image.attachment_id is not None:
+            continue
         attachment = await svcs["attachments"].upload(
             txn,
-            file_bytes,
-            payload.get("original_filename") or "receipt.jpg",
+            image.data,
+            image.filename,
             payload.get("content_type") or "image/jpeg",
             client_today=_client_today(job),
         )
-        if turn and attachment.content_type != "application/pdf":
-            attachment = await svcs["attachments"].rotate(attachment, txn, turn)
-        job.attachment_id = attachment.id
+        if image.turn and attachment.content_type != "application/pdf":
+            attachment = await svcs["attachments"].rotate(attachment, txn, image.turn)
+        image.attachment_id = attachment.id
+        await svcs["jobs"].add_view(job.id, attachment.id)
     job.transaction_id = txn.id
     job.finished_at = datetime.now(UTC)
     cleanup_staging(job.id)
@@ -507,8 +631,7 @@ async def _create_failure_stub(session: AsyncSession, job: AIJob) -> None:
     svcs = _build_services(session)
     txn = await create_in(svcs, job, account.id, None)
     job.transaction_id = txn.id
-    staged = staged_image(job)
-    await finish_placement(svcs, job, txn, staged.read_bytes() if staged is not None else None)
+    await finish_placement(svcs, job, txn, staged_views(job))
     session.add(job)
     await session.flush()
 

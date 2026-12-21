@@ -137,7 +137,10 @@ class TestEveryTableIsClassified:
         # 21: `vehicle_profiles` joined (2026-12-10) — a car's year, make,
         # model and odometer, anchored through its asset. Carried by
         # snapshots; a copy arrives with tracking off, as a house's does.
-        assert counted[Scope.CHILD] == 21
+        # 22: `ai_job_views` joined (2026-12-21) — a receipt's photos, every
+        # one a view of the same receipt, anchored through its job. Left out
+        # of snapshots, as the job is.
+        assert counted[Scope.CHILD] == 22
         # 4: `import_account_mappings` joined as global (2026-09-06) — the
         # import mapping step's memory, keyed by account name and per user. It
         # exists to outlive the budget an import built, so budget scope is the

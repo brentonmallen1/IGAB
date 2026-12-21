@@ -86,9 +86,9 @@ GOOD_EXTRACTION = {
 UNSPLIT_EXTRACTION = {**GOOD_EXTRACTION, "suggested_split": []}
 
 
-def tiny_jpeg() -> bytes:
+def tiny_jpeg(color: str = "white") -> bytes:
     buf = BytesIO()
-    Image.new("RGB", (64, 64), "white").save(buf, "JPEG")
+    Image.new("RGB", (64, 64), color).save(buf, "JPEG")
     return buf.getvalue()
 
 
@@ -122,11 +122,19 @@ async def _setup(db_session, attachments_dir, *, with_categories: bool = True):
     return budget, account
 
 
-async def _make_job(db_session, attachments_dir, budget, account, **overrides) -> AIJob:
+async def _make_job(
+    db_session, attachments_dir, budget, account, *, photos: int = 1, **overrides
+) -> AIJob:
+    """A queued scan; `photos` above one stages that many views of it."""
     job_id = uuid.uuid4()
     stage = attachments_dir / "ai_staging" / str(job_id)
     stage.mkdir(parents=True)
     (stage / "receipt.jpg").write_bytes(tiny_jpeg())
+    staged = [f"ai_staging/{job_id}/receipt.jpg"]
+    for n, color in enumerate(["black", "gray", "red"][: photos - 1]):
+        (stage / str(n)).mkdir()
+        (stage / str(n) / "receipt.jpg").write_bytes(tiny_jpeg(color))
+        staged.append(f"ai_staging/{job_id}/{n}/receipt.jpg")
     fields = {
         "id": job_id,
         "budget_id": budget.id,
@@ -137,7 +145,7 @@ async def _make_job(db_session, attachments_dir, budget, account, **overrides) -
             "account_id": str(account.id),
             "original_filename": "receipt.jpg",
             "content_type": "image/jpeg",
-            "staged_path": f"ai_staging/{job_id}/receipt.jpg",
+            "staged_paths": staged,
             "client_today": "2026-08-02",
         },
     }
@@ -146,6 +154,93 @@ async def _make_job(db_session, attachments_dir, budget, account, **overrides) -
     db_session.add(job)
     await db_session.flush()
     return job
+
+
+class TestReceiptViews:
+    """Several photos of one receipt are views of it: each is read, the reads
+    are compared, and one transaction carries every photo."""
+
+    async def _attachments(self, db_session, txn_id) -> int:
+        return await db_session.scalar(
+            select(func.count())
+            .select_from(TransactionAttachment)
+            .where(TransactionAttachment.transaction_id == txn_id)
+        )
+
+    async def test_two_photos_make_one_transaction_with_two_attachments(
+        self, db_session, attachments_dir, mock_extraction
+    ):
+        """Regression: picking several photos used to mean several receipts,
+        so two views of one $42.50 receipt booked $85.00."""
+        budget, account = await _setup(db_session, attachments_dir)
+        job = await _make_job(db_session, attachments_dir, budget, account, photos=2)
+
+        await process_one_job(db_session, job)
+
+        assert job.status == "done", job.error
+        assert mock_extraction.await_count == 2
+        rows = await db_session.scalar(
+            select(func.count())
+            .select_from(Transaction)
+            .where(Transaction.budget_id == budget.id, Transaction.parent_transaction_id.is_(None))
+        )
+        assert rows == 1
+        assert await _on_budget_total(db_session, budget.id) == Decimal("-42.50")
+        assert await self._attachments(db_session, job.transaction_id) == 2
+        assert len(await AIJobRepository(db_session).view_attachment_ids(job.id)) == 2
+        assert job.result["read"]["views"] == 2
+        assert job.result["crosscheck"]["confirmed"] is True
+
+    async def test_a_photo_that_is_not_a_receipt_is_skipped(
+        self, db_session, attachments_dir, mock_extraction, monkeypatch
+    ):
+        monkeypatch.setattr(AIService, "is_receipt_image", AsyncMock(side_effect=[False, True]))
+        budget, account = await _setup(db_session, attachments_dir)
+        job = await _make_job(db_session, attachments_dir, budget, account, photos=2)
+
+        await process_one_job(db_session, job)
+
+        assert job.status == "done", job.error
+        assert mock_extraction.await_count == 1
+        txn = await db_session.get(Transaction, job.transaction_id)
+        assert txn.amount == Decimal("-42.50")
+        # Kept on the row all the same: it is the person's photo.
+        assert await self._attachments(db_session, txn.id) == 2
+        assert (job.result["read"]["views"], job.result["read"]["views_skipped"]) == (2, 1)
+        assert "crosscheck" not in job.result
+
+    async def test_when_no_photo_is_a_receipt_the_job_fails_as_one_photo_would(
+        self, db_session, attachments_dir, mock_extraction, monkeypatch
+    ):
+        monkeypatch.setattr(AIService, "is_receipt_image", AsyncMock(return_value=False))
+        budget, account = await _setup(db_session, attachments_dir)
+        job = await _make_job(db_session, attachments_dir, budget, account, photos=2)
+
+        with pytest.raises(NonRetryableJobError):
+            await process_one_job(db_session, job)
+        mock_extraction.assert_not_awaited()
+
+    async def test_photos_that_disagree_on_the_total_take_the_one_whose_items_add_up(
+        self, db_session, attachments_dir, mock_extraction
+    ):
+        """A crumpled second photo read $45.00; the first one's lines sum to
+        its $42.50, so $42.50 is filed and the row says the photos differ."""
+        mock_extraction.side_effect = [
+            UNSPLIT_EXTRACTION,
+            {**UNSPLIT_EXTRACTION, "total": 45.00, "line_items": []},
+        ]
+        budget, account = await _setup(db_session, attachments_dir)
+        job = await _make_job(db_session, attachments_dir, budget, account, photos=2)
+
+        await process_one_job(db_session, job)
+
+        txn = await db_session.get(Transaction, job.transaction_id)
+        assert txn.amount == Decimal("-42.50")
+        assert "views_differ" in job.result["draft"]["checks"]
+        check = job.result["crosscheck"]
+        assert check["differed"] == {"total": ["-42.50", "-45.00"]}
+        assert check["chosen"] == {"total": "-42.50"}
+        assert check["confirmed"] is False
 
 
 class TestReceiptSuccess:
@@ -170,7 +265,10 @@ class TestReceiptSuccess:
         # are test_receipt_splits.py's subject.
         assert (txn.is_split, txn.category_id) == (True, None)
 
-        attachment = await db_session.get(TransactionAttachment, job.attachment_id)
+        attachment = await db_session.get(
+            TransactionAttachment,
+            (await AIJobRepository(db_session).view_attachment_ids(job.id))[0],
+        )
         assert attachment is not None
         assert attachment.transaction_id == txn.id
         assert attachment.storage_path
@@ -448,7 +546,10 @@ class TestReceiptFailures:
         assert txn.approved is False
         assert txn.created_via == "ai_receipt"
         assert txn.memo == FAILURE_STUB_MEMO
-        attachment = await db_session.get(TransactionAttachment, job.attachment_id)
+        attachment = await db_session.get(
+            TransactionAttachment,
+            (await AIJobRepository(db_session).view_attachment_ids(job.id))[0],
+        )
         assert attachment is not None
         assert (attachments_dir / attachment.storage_path).exists()
         assert not (attachments_dir / "ai_staging" / str(job.id)).exists()
@@ -527,7 +628,7 @@ class TestReceiptGate:
         txn = await db_session.get(Transaction, job.transaction_id)
         assert txn is not None
         assert txn.amount == Decimal("0")
-        assert job.attachment_id is not None
+        assert len(await AIJobRepository(db_session).view_attachment_ids(job.id)) == 1
 
     async def test_inconclusive_gate_proceeds_to_extraction(
         self, db_session, attachments_dir, monkeypatch
@@ -569,7 +670,10 @@ class TestPDFReceipts:
         await process_one_job(db_session, job)
 
         assert job.status == "done"
-        attachment = await db_session.get(TransactionAttachment, job.attachment_id)
+        attachment = await db_session.get(
+            TransactionAttachment,
+            (await AIJobRepository(db_session).view_attachment_ids(job.id))[0],
+        )
         assert attachment.content_type == "application/pdf"
         stored = attachments_dir / attachment.storage_path
         assert stored.suffix == ".pdf"
@@ -583,7 +687,7 @@ class TestStubRefillOnRetry:
         job = await _make_job(db_session, attachments_dir, budget, account, attempts=3)
         await record_job_failure(db_session, job, httpx.ConnectError("refused"))
         stub_id = job.transaction_id
-        attachment_id = job.attachment_id
+        attachment_id = (await AIJobRepository(db_session).view_attachment_ids(job.id))[0]
         assert stub_id is not None
 
         # user retries: endpoint resets to queued, worker claims → processing.
@@ -598,7 +702,9 @@ class TestStubRefillOnRetry:
 
         assert job.status == "done"
         assert job.transaction_id == stub_id  # same transaction, filled in
-        assert job.attachment_id == attachment_id  # no duplicate attachment
+        assert (await AIJobRepository(db_session).view_attachment_ids(job.id))[
+            0
+        ] == attachment_id  # no duplicate attachment
         txn = await db_session.get(Transaction, stub_id)
         assert txn.amount == Decimal("-42.50")
         assert txn.payee_id is not None
@@ -684,7 +790,7 @@ class TestReprocess:
 
     def _reset_like_reprocess_endpoint(self, job: AIJob) -> None:
         # Mirrors POST /ai/jobs/{id}/reprocess: full reset of run state, but
-        # transaction_id/attachment_id are kept so the same rows get refreshed.
+        # transaction_id and the views are kept so the same rows get refreshed.
         job.status = "processing"
         job.attempts = 1
         job.error = None
@@ -696,7 +802,10 @@ class TestReprocess:
     ):
         budget, account = await _setup(db_session, attachments_dir)
         job = await self._process_to_done(db_session, attachments_dir, budget, account)
-        txn_id, attachment_id = job.transaction_id, job.attachment_id
+        txn_id, attachment_id = (
+            job.transaction_id,
+            (await AIJobRepository(db_session).view_attachment_ids(job.id))[0],
+        )
 
         self._reset_like_reprocess_endpoint(job)
         await db_session.flush()
@@ -704,7 +813,7 @@ class TestReprocess:
 
         assert job.status == "done"
         assert job.transaction_id == txn_id
-        assert job.attachment_id == attachment_id
+        assert (await AIJobRepository(db_session).view_attachment_ids(job.id))[0] == attachment_id
         txn = await db_session.get(Transaction, txn_id)
         assert txn.amount == Decimal("-42.50")
         attachments = (
@@ -724,7 +833,10 @@ class TestReprocess:
         # must start over instead of failing "transaction was deleted".
         budget, account = await _setup(db_session, attachments_dir)
         job = await self._process_to_done(db_session, attachments_dir, budget, account)
-        old_txn_id, old_attachment_id = job.transaction_id, job.attachment_id
+        old_txn_id, old_attachment_id = (
+            job.transaction_id,
+            (await AIJobRepository(db_session).view_attachment_ids(job.id))[0],
+        )
 
         txn = await db_session.get(Transaction, old_txn_id)
         txn.is_deleted = True
@@ -735,7 +847,9 @@ class TestReprocess:
 
         assert job.status == "done"
         assert job.transaction_id is not None and job.transaction_id != old_txn_id
-        assert job.attachment_id is not None and job.attachment_id != old_attachment_id
+        assert (await AIJobRepository(db_session).view_attachment_ids(job.id))[0] is not None and (
+            await AIJobRepository(db_session).view_attachment_ids(job.id)
+        )[0] != old_attachment_id
         new_txn = await db_session.get(Transaction, job.transaction_id)
         assert new_txn.amount == Decimal("-42.50")
         assert new_txn.is_deleted is False
@@ -1214,7 +1328,10 @@ class TestASidewaysPhoto:
 
         await process_one_job(db_session, job)
 
-        attachment = await db_session.get(TransactionAttachment, job.attachment_id)
+        attachment = await db_session.get(
+            TransactionAttachment,
+            (await AIJobRepository(db_session).view_attachment_ids(job.id))[0],
+        )
         stored = Image.open(attachments_dir / attachment.storage_path)
         assert stored.size == (80, 160)
         assert job.result["read"]["turned"] == 90

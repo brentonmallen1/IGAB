@@ -108,6 +108,8 @@ SNAPSHOT_OMITTED: Mapping[str, str] = MappingProxyType(
         "ids no remapper can reach without a second copy of the field list. "
         "Undoing across a restore is meaningless anyway.",
         "ai_jobs": "A work queue whose payloads embed staged file paths under ATTACHMENTS_DIR.",
+        "ai_job_views": "Rides out with its job (ai_jobs), and names the "
+        "receipt's attachments, which are not in the file either.",
         "category_month_snapshots": "Derived cache. Rebuilt from transactions "
         "and assignments on the first read after import.",
         "budget_snapshot_meta": "The validity flag for that cache. Carrying it "

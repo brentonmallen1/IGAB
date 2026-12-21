@@ -18,6 +18,7 @@ from sqlalchemy import func, select
 
 from igab.db.models import AIJob, Payee, Transaction, TransactionAttachment
 from igab.domain.receipt_fields import DESCRIPTION_FAILURE_MEMO
+from igab.repositories.ai_job_repo import AIJobRepository
 from igab.services.ai_service import AIService
 from igab.services.settings_service import SettingsService
 from igab.tasks.ai_worker import NonRetryableJobError, process_one_job, record_job_failure
@@ -148,7 +149,7 @@ class TestTheWorker:
         payee = await db_session.get(Payee, txn.payee_id)
         assert payee is not None and payee.name == "Corner Bakery"
         # Words, not a photo: nothing to attach.
-        assert job.attachment_id is None
+        assert await AIJobRepository(db_session).view_attachment_ids(job.id) == []
         model.assert_awaited_once_with(budget.id, WORDS, date(2026, 9, 21))
 
     async def test_with_no_account_it_waits_and_moves_nothing(self, db_session, model, api_client):
@@ -237,7 +238,7 @@ class TestPlacingOne:
         assert r.status_code == 200, r.text
         body = r.json()
         assert (body["status"], body["transaction_account_id"]) == ("done", str(checking.id))
-        assert body["attachment_id"] is None
+        assert body["attachment_ids"] == []
         txn = await db_session.get(Transaction, uuid.UUID(body["transaction_id"]))
         await db_session.refresh(txn)
         assert (txn.amount, txn.category_id, txn.created_via) == (
