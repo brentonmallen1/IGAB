@@ -8,7 +8,7 @@ from urllib.parse import urlparse
 
 import httpx
 
-from igab.domain.sync_attention import AUTH_ERROR_CODE
+from igab.domain.sync_attention import is_auth_error
 
 logger = logging.getLogger(__name__)
 
@@ -31,7 +31,7 @@ class SimpleFINError:
 
     @property
     def needs_auth(self) -> bool:
-        return self.code == AUTH_ERROR_CODE
+        return is_auth_error(self.code)
 
 
 @dataclass

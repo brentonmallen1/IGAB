@@ -313,6 +313,7 @@ class TestAOneAccountRunStillNamesTheLapse:
         assert newest["trigger"] == "account"
         assert newest["attention"] == ["needs_auth"]
         assert newest["bank_errors"][0]["account_ids"] == [str(account.id)]
+        assert newest["bank_errors"][0]["needs_auth"] is True
         assert needs_auth["run_id"] == newest["id"]
 
     async def test_a_range_capped_notice_lights_nothing(self, db_session, api_client):
@@ -337,6 +338,9 @@ class TestAOneAccountRunStillNamesTheLapse:
         assert body["attention"] == []
         assert listed["runs"][0]["attention"] == []
         assert [e["code"] for e in listed["runs"][0]["bank_errors"]] == ["gen.api"]
+        assert listed["runs"][0]["bank_errors"][0]["needs_auth"] is False, (
+            "the range cap is drawn as a note in the run's detail, not a fault"
+        )
 
 
 class TestAStandingGapIsAnAdvisory:

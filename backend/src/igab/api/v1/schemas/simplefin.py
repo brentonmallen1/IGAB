@@ -2,9 +2,10 @@ import uuid
 from datetime import date, datetime
 from decimal import Decimal
 
-from pydantic import field_validator
+from pydantic import computed_field, field_validator
 
 from igab.api.v1.schemas.base import ApiModel
+from igab.domain.sync_attention import is_auth_error
 from igab.integrations.simplefin.limits import GLOBAL_DAILY_LIMIT
 
 
@@ -135,6 +136,14 @@ class BankErrorInfo(ApiModel):
     #: The run this finding came from, where the health check serves it, so
     #: the sync log can open that run. None inside a run's own record.
     run_id: uuid.UUID | None = None
+
+    @computed_field
+    @property
+    def needs_auth(self) -> bool:
+        """A sign-in lapse, which asks for attention; every other code (the
+        90-day range cap) is a note. Served so the client keeps no copy of
+        the rule (`domain.sync_attention.is_auth_error`)."""
+        return is_auth_error(self.code)
 
 
 class BalanceDriftInfo(ApiModel):

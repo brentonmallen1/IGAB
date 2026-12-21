@@ -4,7 +4,7 @@ log's pill and the nav's dot both read."""
 from dataclasses import dataclass, field
 from decimal import Decimal
 
-from igab.domain.sync_attention import findings_of
+from igab.domain.sync_attention import findings_of, is_auth_error
 
 
 @dataclass
@@ -71,3 +71,12 @@ class TestAttention:
 
     def test_a_run_recorded_before_refusals_were_kept(self):
         assert findings_of(Run(refused_anchors=None)).attention == []
+
+
+class TestIsAuthError:
+    def test_a_lapsed_sign_in_is(self):
+        assert is_auth_error("con.auth")
+
+    def test_the_range_cap_and_a_missing_code_are_not(self):
+        assert not is_auth_error("gen.api")
+        assert not is_auth_error(None)

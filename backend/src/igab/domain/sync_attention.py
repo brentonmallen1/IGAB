@@ -26,6 +26,11 @@ AUTH_ERROR_CODE = "con.auth"
 ATTENTION_KINDS = ("needs_auth", "orphaned_links", "unserved", "balance_drift", "refused_anchors")
 
 
+def is_auth_error(code: str | None) -> bool:
+    """Whether a bridge error asks the person to sign in again."""
+    return code == AUTH_ERROR_CODE
+
+
 class RunAccountLike(Protocol):
     @property
     def account_id(self) -> Any: ...
@@ -76,7 +81,7 @@ class Findings:
 def findings_of(run: RunLike) -> Findings:
     """A run's findings, read from its record."""
     return Findings(
-        needs_auth=[e for e in run.bank_errors if e.get("code") == AUTH_ERROR_CODE],
+        needs_auth=[e for e in run.bank_errors if is_auth_error(e.get("code"))],
         orphaned_links=list(run.orphaned_links),
         unserved=[a for a in run.accounts if a.account_id is not None and is_unserved(a)],
         balance_drift=list(run.balance_drift),
