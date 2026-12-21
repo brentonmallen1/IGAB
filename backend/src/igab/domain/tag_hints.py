@@ -91,6 +91,13 @@ TAG_HINTS: tuple[TagHint, ...] = (
     # is the only realistic path to a non-empty gap on an imported budget.
     TagHint("cost_of_living", (*_SUBSCRIPTION, "gym", "storage", "maintenance"), False),
     TagHint("debt_principal", ("loan payment", "debt payment", "principal"), False),
+    # The small things that add up. "dining" and not "food": groceries are
+    # food and a need.
+    TagHint(
+        "dispensable",
+        ("dining", "coffee", "takeout", "take-out", "shopping", "entertainment"),
+        False,
+    ),
 )
 
 

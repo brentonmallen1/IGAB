@@ -198,6 +198,9 @@ async def list_budget_transactions(
     #: (`activity_class.DISCRETIONARY_ROW`), so a line opens the rows it
     #: totals rather than every row of its categories.
     discretionary: bool = False,
+    #: Only dispensable spending — the Dispensable report's own predicate
+    #: (`activity_class.DISPENSABLE_ROW`), so a figure opens the rows it totals.
+    dispensable: bool = False,
     #: Only the rows a plan report counts as spent (`plan_rows.PLAN_SPENT_ROW`),
     #: so a Plan vs Spent, Volatility or Anomalies figure
     #: opens the rows it totals — refunds included, as the figure nets them.
@@ -288,6 +291,7 @@ async def list_budget_transactions(
         activity_classes=parse_csv(activity_classes),
         necessity_tier=necessity_tier,
         discretionary=discretionary,
+        dispensable=dispensable,
         plan_spent=plan_spent,
         card_reserving=card_reserving,
         direction=direction,

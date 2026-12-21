@@ -57,6 +57,14 @@ SYSTEM_TAGS = [
     # one statement, so the nesting cannot drift.
     ("essential", "Essential", "blue"),
     ("cost_of_living", "Cost of living", "yellow"),
+    # Spending a household could do without — coffee, takeout, small buys —
+    # gathered so the Dispensable report can show how it adds up. Not
+    # "Discretionary": that is inferred (`activity_class.DISCRETIONARY_ROW`,
+    # everything outside Cost of living) and Income Split, Payday Effect and
+    # their drill read it. This tag moves none of them, and implies and is
+    # implied by nothing (`domain.tag_implication`). Pink, because red reads as
+    # overspent.
+    ("dispensable", "Dispensable", "pink"),
 ]
 
 

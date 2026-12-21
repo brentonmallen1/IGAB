@@ -26,6 +26,7 @@ from igab.api.v1.schemas.report import (
     DayPatternItem,
     DayPatternsResponse,
     DiscretionaryResponse,
+    DispensableResponse,
     EmergencyCoverageResponse,
     EssentialsReportResponse,
     IfIncomeStopped,
@@ -87,6 +88,7 @@ from igab.repositories.budget_filter_repo import BudgetFilterRepository
 from igab.repositories.category_repo import CategoryRepository
 from igab.repositories.tag_repo import TagRepository
 from igab.services.budget_service import BudgetService
+from igab.services.dispensable import dispensable
 from igab.services.emergency_coverage import EmergencyCoverageService
 from igab.services.essentials import essentials_summary
 from igab.services.income_split import income_split
@@ -860,6 +862,22 @@ async def savings_contributors_report(
     a third spelling of which window that is."""
     data = await savings_contributors(report_svc.session, budget_id, start_date, end_date, today)
     return SavingsContributorsResponse.model_validate(data)
+
+
+@router.get("/{budget_id}/reports/dispensable", response_model=DispensableResponse)
+async def dispensable_report(
+    budget_id: BudgetAccess,
+    current_user: CurrentUser,
+    report_svc: Annotated[ReportService, Depends(get_report_service)],
+    today: ReaderToday,
+    start_date: date,
+    end_date: date,
+) -> DispensableResponse:
+    """What went to envelopes tagged Dispensable over the shared range, the
+    same figures for the equal-length window before, the categories and the
+    repeat payees behind them, and twelve months of totals."""
+    data = await dispensable(report_svc.session, budget_id, start_date, end_date, today)
+    return DispensableResponse.model_validate(data)
 
 
 @router.get("/{budget_id}/reports/income-split", response_model=IncomeSplitResponse)

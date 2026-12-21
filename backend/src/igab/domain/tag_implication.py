@@ -38,6 +38,11 @@ EMERGENCY_FUND_KEY = "emergency_fund"
 ESSENTIAL_KEY = "essential"
 #: Committed but sheddable — the wide necessity tier.
 COST_OF_LIVING_KEY = "cost_of_living"
+#: Spending a household could do without, chosen by tag — what the Dispensable
+#: report adds up. Absent from `IMPLIES` on purpose: an Essential category can
+#: be Dispensable too (the household says which part it could shed), and
+#: neither tag says anything about the other.
+DISPENSABLE_KEY = "dispensable"
 
 #: X → the keys X implies: every category tagged X counts as tagged each of
 #: them. One way only — most savings is not a fund for surprises, and a

@@ -7,6 +7,7 @@
     "long_term_expense",
     "debt_principal",
     "essential",
-    "cost_of_living"
+    "cost_of_living",
+    "dispensable"
   ]
 }

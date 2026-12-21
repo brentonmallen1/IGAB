@@ -34,6 +34,7 @@ from igab.domain.activity_class import (
     COMMITTED_ROW,
     COST_OF_LIVING_CLASSES,
     DISCRETIONARY_ROW,
+    DISPENSABLE_ROW,
     ESSENTIAL_ROW,
     NON_ESSENTIAL_DEBT_OUTFLOW,
     TIER_TAG_KEYS,
@@ -85,6 +86,7 @@ from igab.repositories.txn_filters import (
     ON_CARD_ACCOUNT,
     PAIRABLE_LEG,
     PARENT_ROW,
+    PAYEE_OF_RECORD,
     PAYEE_OF_RECORD_ID,
     PLAIN_DEPOSIT_ROW,
     POSTED,
@@ -297,6 +299,7 @@ class TransactionRepository(BaseRepository[Transaction]):
         activity_classes: list[str] | None = None,
         necessity_tier: NecessityTier | None = None,
         discretionary: bool = False,
+        dispensable: bool = False,
         plan_spent: bool = False,
         card_reserving: bool = False,
         direction: str | None = None,
@@ -357,6 +360,7 @@ class TransactionRepository(BaseRepository[Transaction]):
                 activity_classes=activity_classes,
                 necessity_tier=necessity_tier,
                 discretionary=discretionary,
+                dispensable=dispensable,
                 plan_spent=plan_spent,
                 card_reserving=card_reserving,
                 direction=direction,
@@ -1586,6 +1590,55 @@ class TransactionRepository(BaseRepository[Transaction]):
         )
         rows = (await self.session.execute(apply_class_joins(q))).all()
         return list(rows), basis
+
+    async def dispensable_rows(self, budget_id: uuid.UUID, since: date, until: date) -> list:
+        """Every dispensable row (`DISPENSABLE_ROW`) dated in [since, until]:
+        (category_id, category_name, group_name, payee_id, payee_name, date,
+        amount), oldest first.
+
+        Rows, not totals: the report reads three windows (this one, the one
+        before, twelve months of bars) and a purchase's size, and
+        `domain.dispensable` does all of that from one read. A split leg is
+        named by its basket's payee (`PAYEE_OF_RECORD`)."""
+        q = (
+            select(
+                Transaction.category_id,
+                Category.name.label("category_name"),
+                CategoryGroup.name.label("group_name"),
+                PAYEE_OF_RECORD.label("payee_id"),
+                Payee.name.label("payee_name"),
+                Transaction.date,
+                Transaction.amount,
+            )
+            .select_from(Transaction)
+            .join(Category, Category.id == Transaction.category_id)
+            .join(CategoryGroup, CategoryGroup.id == Category.category_group_id)
+        )
+        q = (
+            join_split_parent(q)
+            .outerjoin(Payee, Payee.id == PAYEE_OF_RECORD)
+            .where(
+                Transaction.budget_id == budget_id,
+                Transaction.date >= since,
+                Transaction.date <= until,
+                DISPENSABLE_ROW,
+            )
+            .order_by(Transaction.date, Transaction.id)
+        )
+        return list((await self.session.execute(apply_class_joins(q))).all())
+
+    async def count_tagged_categories(self, budget_id: uuid.UUID, *system_keys: str) -> int:
+        """How many live categories carry any of these system tags."""
+        q = (
+            select(func.count())
+            .select_from(Category)
+            .where(
+                Category.budget_id == budget_id,
+                LIVE_CATEGORY,
+                Category.id.in_(tagged_category_ids(*system_keys)),
+            )
+        )
+        return (await self.session.execute(q)).scalar_one()
 
     async def necessity_basis(self, budget_id: uuid.UUID, tier: NecessityTier) -> str:
         """How this tier's membership is decided for this budget, by the tags

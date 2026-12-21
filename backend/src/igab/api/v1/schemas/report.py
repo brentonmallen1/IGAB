@@ -1891,3 +1891,71 @@ class IncomeSplitResponse(ApiModel):
     uncategorized: IncomeSplitUncategorized
     left_over: Decimal
     strict: IncomeSplitStrict
+
+
+class DispensableFigures(ApiModel):
+    """One window's figures (`domain.dispensable.Figures`)."""
+
+    #: Spent, net of refunds.
+    total: Decimal
+    #: Outflow rows: a refund is not a purchase.
+    purchases: int
+    #: None with no purchases.
+    average_purchase: Decimal | None
+    #: Purchases strictly under `small_purchase_limit`, and what they came to.
+    small_count: int
+    small_total: Decimal
+
+
+class DispensableCategory(ApiModel):
+    category_id: uuid.UUID
+    name: str
+    group_name: str
+    total: Decimal
+    #: None when the report has no previous window (`previous` is None).
+    previous_total: Decimal | None
+    purchases: int
+
+
+class DispensablePayee(ApiModel):
+    """A payee bought from more than once in the window."""
+
+    payee_id: uuid.UUID
+    name: str
+    purchases: int
+    total: Decimal
+
+
+class DispensableMonth(ApiModel):
+    month: date
+    total: Decimal
+    #: The month runs past the window's end: the month so far.
+    partial: bool
+
+
+class DispensableResponse(ApiModel):
+    """What went to envelopes tagged Dispensable over [start_date, end_date],
+    beside the equal-length window before it (services/dispensable.py). Every
+    figure is money or a count; the changes are the page's to draw."""
+
+    start_date: date
+    end_date: date
+    #: The requested start was before the budget's history and was moved.
+    clamped: bool
+    #: Live categories tagged Dispensable. Zero is the page's empty state.
+    tagged_category_count: int
+    small_purchase_limit: Decimal
+    current: DispensableFigures
+    #: The window before, equal in length — None when any of it falls before
+    #: the budget's first month, which is not a stretch of zero spending.
+    previous_start: date | None
+    previous_end: date | None
+    previous: DispensableFigures | None
+    #: `current.total` over the window's days, times 365.
+    yearly_pace: Decimal
+    categories: list[DispensableCategory]
+    #: Up to ten, most purchases first.
+    repeat_payees: list[DispensablePayee]
+    #: Up to twelve months ending with the window's last, from the budget's
+    #: first month at the earliest.
+    monthly: list[DispensableMonth]
