@@ -41,7 +41,9 @@ describe('SelectionActionBar bulk flows', () => {
   it('shows the selection count and the formatted signed total', () => {
     renderBar()
     expect(screen.getByText('3 Transactions')).toBeInTheDocument()
-    expect(screen.getByText('-$42.50')).toBeInTheDocument()
+    // utils/money.signedMoney: a true minus. The bar wrote "+" itself and let
+    // formatMoney's hyphen stand for the other sign.
+    expect(screen.getByText('−$42.50')).toBeInTheDocument()
   })
 
   it('bulk categorize passes the chosen category id', () => {

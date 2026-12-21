@@ -1,4 +1,5 @@
 import { useSyncFaults } from '../../hooks/useSyncFaults'
+import { signedMoney } from '../../utils/money'
 import { SYNC_FAULT_LABEL, type SyncFault } from '../../utils/syncFaults'
 import { useState } from 'react'
 import { amountTone } from '../../utils/figureTone'
@@ -157,8 +158,7 @@ function AccountRow({
             <span title="Cleared balance">C {formatMoney(cleared)}</span>
             {uncleared !== 0 && (
               <span title="Uncleared balance" className={amountTone(uncleared)}>
-                {uncleared > 0 ? '+' : ''}
-                {formatMoney(uncleared)}
+                {signedMoney(uncleared, formatMoney)}
               </span>
             )}
           </span>

@@ -57,6 +57,15 @@ function open() {
 }
 
 describe('CoverOverspentModal', () => {
+  it('gives a row it cannot cover no sign — it read "+$0.00"', () => {
+    preview.current = {
+      ...preview.current!,
+      items: [item({ proposed_addition: 0, remaining_after: 30 })],
+    }
+    open()
+    expect(document.querySelector('.cover-modal__covering')).toHaveTextContent(/^\$0\.00$/)
+  })
+
   it('reports nothing left over when the whole red is cash', () => {
     open()
     const cells = screen.getAllByRole('cell')

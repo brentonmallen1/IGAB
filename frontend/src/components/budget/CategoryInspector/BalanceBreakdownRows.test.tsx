@@ -37,4 +37,9 @@ describe('BalanceBreakdownRows', () => {
     await userEvent.click(row)
     expect(onOpenActivity).toHaveBeenCalledTimes(1)
   })
+
+  it('signs money moved out of Assigned with a true minus, not the formatter hyphen', () => {
+    render(<BalanceBreakdownRows totals={{ ...totals, assigned: -50 } as never} labels={labels} />)
+    expect(screen.getByText('−$50.00')).toBeInTheDocument()
+  })
 })

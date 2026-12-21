@@ -9,7 +9,7 @@ import {
 } from '../../../api/transactions'
 import { useAppStore } from '../../../stores/appStore'
 import { useFormatters } from '../../../hooks/useFormatters'
-import { fromCents, toCents } from '../../../utils/money'
+import { fromCents, signedMoney, toCents } from '../../../utils/money'
 import {
   canRemoveSplitLine,
   checkSplit,
@@ -194,8 +194,7 @@ export function SplitTransactionEditor({ transaction: txn, categories, categoryG
                         : `Take the extra ${formatMoney(-remaining)} off line ${i + 1}`
                     }
                   >
-                    {remainingCents > 0 ? '+' : '−'}
-                    {formatMoney(Math.abs(remaining))}
+                    {signedMoney(remaining, formatMoney)}
                   </Button>
                 )}
               </span>

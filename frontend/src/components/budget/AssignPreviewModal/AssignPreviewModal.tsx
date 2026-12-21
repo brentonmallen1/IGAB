@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { signedMoney } from '../../../utils/money'
 import { apiErrorMessage } from '../../../api/client'
 import { useUndoToast } from '../../../utils/toastUndo'
 import { useAssignApply, useAssignPreview } from '../../../api/assign'
@@ -215,8 +216,7 @@ export function AssignPreviewModal({ budgetId, month, strategy, onClose }: Props
                             : `assign-preview-modal__delta ${figureClass('flow', signTone(delta))}`
                         }`}
                       >
-                        {delta > 0 ? '+' : ''}
-                        {formatMoney(delta)}
+                        {signedMoney(delta, formatMoney)}
                       </td>
                       <td className="preview-dialog__col-num">{formatMoney(item.new_assigned)}</td>
                     </tr>

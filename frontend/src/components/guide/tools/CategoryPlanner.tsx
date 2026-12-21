@@ -38,7 +38,7 @@ import { Surface } from '../../common/Surface'
 import { Button, Checkbox, Field, IconButton, Input, Select, Tabs, inputLook } from '../../ui'
 import { ImportPanel } from './ImportPanel'
 import { centsToInputString } from '../../../utils/amountExpression'
-import { fromCents } from '../../../utils/money'
+import { fromCents, signedMoney } from '../../../utils/money'
 import { randomUUID } from '../../../utils/uuid'
 import {
   CADENCES,
@@ -372,8 +372,7 @@ export function CategoryPlanner() {
           <div className="planner__figure--drift">
             <dt>Paychecks add up to</dt>
             <dd className="tabular">
-              {money(incomeTotal)} ({drift > 0 ? '+' : '−'}
-              {money(Math.abs(drift))})
+              {money(incomeTotal)} ({signedMoney(drift, money)})
             </dd>
           </div>
         )}

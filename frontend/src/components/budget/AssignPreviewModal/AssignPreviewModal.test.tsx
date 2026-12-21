@@ -74,6 +74,11 @@ function open() {
 }
 
 describe('AssignPreviewModal', () => {
+  it('signs a cut with a true minus, not the formatter hyphen', () => {
+    open()
+    expect(screen.getByText('−$150.00')).toBeInTheDocument()
+  })
+
   it('says nothing when no envelope ends up in the red', () => {
     open()
     expect(screen.queryByText(/overspent by/)).not.toBeInTheDocument()

@@ -1,4 +1,5 @@
 import { useFormatters } from '../../../hooks/useFormatters'
+import { signedMoney } from '../../../utils/money'
 import type { CategoryBalance } from '../../../types'
 import { sumBalances } from '../budgetTotals'
 import { BalanceBreakdownRows } from './BalanceBreakdownRows'
@@ -27,7 +28,7 @@ export function AvailableBreakdown({ balances, prevBalances, onOpenActivity }: P
       })()
     : null
 
-  const fmtDelta = (d: number) => (d > 0 ? `+${formatMoney(d)}` : formatMoney(d))
+  const fmtDelta = (d: number) => signedMoney(d, formatMoney)
 
   return (
     <div className="inspector-section">
