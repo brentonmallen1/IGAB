@@ -132,7 +132,7 @@ describe('moneyOrDash', () => {
 })
 
 describe('signedMoney', () => {
-  const fmt = (n: number) => formatMoney(n)
+  const fmt = (n: number) => formatMoneyWithOptions(n, 'USD', 'comma_dot')
 
   it('always carries a sign on a figure that moved', () => {
     expect(signedMoney(5, fmt)).toBe('+$5.00')

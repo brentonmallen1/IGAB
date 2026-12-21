@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { Change } from '../../api/changes'
-import { formatMoney, PRIVACY_MASK } from '../../utils/money'
+import { formatMoneyWithOptions, PRIVACY_MASK } from '../../utils/money'
 import { diffRows, fieldLabel, formatFieldValue, summarizeChange } from './changeDetails'
 
 // The page passes `useFormatters().formatMoney`. This is its USD default.
-const fmt = (n: number) => formatMoney(n)
+const fmt = (n: number) => formatMoneyWithOptions(n, 'USD', 'comma_dot')
 
 const PAYEE = '11111111-1111-1111-1111-111111111111'
 const ACCOUNT = '22222222-2222-2222-2222-222222222222'
@@ -244,7 +244,7 @@ describe('diffRows', () => {
 // "+$0.00" for a zero amount. The feed now goes through the page's formatter.
 describe('money in the feed', () => {
   const masked = () => PRIVACY_MASK
-  const euro = (n: number) => formatMoney(n, 'EUR')
+  const euro = (n: number) => formatMoneyWithOptions(n, 'EUR', 'comma_dot')
 
   it('keeps privacy mode on — the feed printed real amounts through the mask', () => {
     const txn = change({ action: 'update', before: { amount: '-42.50' }, after: { amount: '-60' } })
