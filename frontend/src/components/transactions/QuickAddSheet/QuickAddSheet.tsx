@@ -106,6 +106,9 @@ export function QuickAddSheet() {
   const createPayee = useCreatePayee(budgetId ?? '')
   const { data: nearbyPayees = [] } = useNearbyPayees(open ? budgetId : null, coords)
   const aiStatus = useAIStatus()
+  // Unknown until the status loads: offer the choice, and the server says
+  // if it is too many.
+  const maxViews = aiStatus.data?.receipt_max_views ?? Infinity
   const submitReceipt = useSubmitReceipt(budgetId ?? '')
 
   const [amount, setAmount] = useState('')
@@ -142,7 +145,11 @@ export function QuickAddSheet() {
   // and our own picker does not. Held until the account is answered, and
   // kept if the picker is dismissed — a photo taken is never thrown away
   // by closing a sheet.
-  const [awaitingAccount, setAwaitingAccount] = useState<File[]>([])
+  // Each entry is one receipt: its photos, every one a view of it.
+  const [awaitingAccount, setAwaitingAccount] = useState<File[][]>([])
+  // Two or more photos picked to scan, held while the person says whether
+  // they are one receipt or several (receiptsPicked).
+  const [pickedPhotos, setPickedPhotos] = useState<File[]>([])
   const [saving, setSaving] = useState(false)
   const [nlEntryOpen, setNlEntryOpen] = useState(false)
   const [discardOpen, setDiscardOpen] = useState(false)
@@ -152,7 +159,7 @@ export function QuickAddSheet() {
   // account travels with them: Retry used to read the form's account, so a
   // failed "decide later" scan could never be retried at all.
   const [failedScans, setFailedScans] = useState<{
-    files: File[]
+    receipts: File[][]
     account: string | null
   } | null>(null)
   const [scanTotal, setScanTotal] = useState(0)
@@ -193,6 +200,7 @@ export function QuickAddSheet() {
     setDiscardOpen(false)
     setFailedScans(null)
     setAwaitingAccount([])
+    setPickedPhotos([])
     setScanTotal(0)
     setScanDone(0)
     setAccountAskedFor(null)
@@ -293,20 +301,36 @@ export function QuickAddSheet() {
     aiScanInputRef.current?.click()
   }
 
-  /** Photos chosen: upload against the form's account, or ask for one. */
+  /** Photos chosen. One is one receipt. Two or more could be a stack of
+   *  receipts or several photos of one long or crumpled receipt, and only
+   *  the person knows which, so the sheet asks (photosAreReceipts). */
   function receiptsPicked(files: File[]) {
     const accepted = acceptAttachable(files)
     if (accepted.length === 0) return
+    if (accepted.length === 1) scanOrAskForAccount([accepted])
+    else setPickedPhotos(accepted)
+  }
+
+  /** The answer: `true` makes every photo its own receipt; `false`, one
+   *  receipt the server reads from all of them. */
+  function photosAreReceipts(separate: boolean) {
+    const photos = pickedPhotos
+    setPickedPhotos([])
+    scanOrAskForAccount(separate ? photos.map((photo) => [photo]) : [photos])
+  }
+
+  /** Upload against the form's account, or ask for one. */
+  function scanOrAskForAccount(receipts: File[][]) {
     if (accountId) {
-      void scanReceipts(accepted, accountId)
+      void scanReceipts(receipts, accountId)
       return
     }
-    setAwaitingAccount(accepted)
+    setAwaitingAccount(receipts)
     askForAccount('scan')
   }
 
-  /** The held photos, handed over once: a second answer finds none. */
-  function takeAwaiting(): File[] {
+  /** The held receipts, handed over once: a second answer finds none. */
+  function takeAwaiting(): File[][] {
     const files = awaitingAccount
     setAwaitingAccount([])
     return files
@@ -358,32 +382,33 @@ export function QuickAddSheet() {
   /**
    * Queue receipts for server-side extraction.
    *
-   * Uploads sequentially rather than in one batch request: after downscaling
-   * each file is small, so the round trips cost little, and one dropped
-   * connection then loses one receipt instead of the whole stack. Anything
+   * One request per receipt, carrying all of that receipt's photos, and
+   * the receipts sent one after another: after downscaling each file is
+   * small, so the round trips cost little, and one dropped connection then
+   * loses one receipt instead of the whole stack. Anything
    * that fails is KEPT in `failedScans` so the user can retry it — the photo
    * is usually taken at a checkout on poor cellular, which is exactly when
    * silently discarding it would hurt most.
    *
    * `account` null: the receipt places itself — the card ending on it, or it
-   * waits in AI Activity for a person to say. `accepted` has already been
+   * waits in AI Activity for a person to say. Every photo has already been
    * through acceptAttachable.
    */
-  async function scanReceipts(accepted: File[], account: string | null) {
-    if (accepted.length === 0) return
+  async function scanReceipts(receipts: File[][], account: string | null) {
+    if (receipts.length === 0) return
     const unplaced = account === null
 
-    setScanTotal(accepted.length)
+    setScanTotal(receipts.length)
     setScanDone(0)
-    const failed: File[] = []
+    const failed: File[][] = []
     let queued = 0
     let duplicates = 0
 
-    for (const [i, original] of accepted.entries()) {
+    for (const [i, files] of receipts.entries()) {
       setScanDone(i)
       try {
         // Downscale happens inside useSubmitReceipt now, for every caller.
-        await submitReceipt.mutateAsync({ file: original, accountId: account })
+        await submitReceipt.mutateAsync({ files, accountId: account })
         queued += 1
       } catch (err: unknown) {
         const response = (err as { response?: { status?: number } })?.response
@@ -391,15 +416,19 @@ export function QuickAddSheet() {
           // Already in the budget — nothing was lost, so don't offer a retry
           // that can only fail the same way.
           duplicates += 1
+        } else if (response?.status === 422) {
+          // Refused as sent (too many photos, a PDF among photos): a retry
+          // can only fail the same way, so say why instead.
+          toast.error(apiErrorMessage(err, "Those photos can't be read as one receipt"))
         } else {
-          failed.push(original)
+          failed.push(files)
         }
       }
     }
 
     setScanTotal(0)
     setScanDone(0)
-    setFailedScans(failed.length > 0 ? { files: failed, account } : null)
+    setFailedScans(failed.length > 0 ? { receipts: failed, account } : null)
 
     if (queued > 0) {
       if (account) noteAccountUsed(account)
@@ -905,6 +934,33 @@ export function QuickAddSheet() {
                 )}
               </div>
             )}
+            {pickedPhotos.length > 1 && (
+              <Banner
+                tone="info"
+                live
+                actions={
+                  <>
+                    <Button
+                      size="sm"
+                      onClick={() => photosAreReceipts(false)}
+                      disabled={pickedPhotos.length > maxViews}
+                      title={
+                        pickedPhotos.length > maxViews
+                          ? `One receipt is read from up to ${maxViews} photos`
+                          : 'Photos of the same receipt, read against each other'
+                      }
+                    >
+                      One receipt ({pickedPhotos.length} photos)
+                    </Button>
+                    <Button size="sm" variant="ghost" onClick={() => photosAreReceipts(true)}>
+                      {pickedPhotos.length} receipts
+                    </Button>
+                  </>
+                }
+              >
+                {pickedPhotos.length} photos picked
+              </Banner>
+            )}
             {awaitingAccount.length > 0 && !accountSheetOpen && (
               <Banner
                 tone="info"
@@ -935,16 +991,16 @@ export function QuickAddSheet() {
                     onClick={() => {
                       const retrying = failedScans
                       setFailedScans(null)
-                      void scanReceipts(retrying.files, retrying.account)
+                      void scanReceipts(retrying.receipts, retrying.account)
                     }}
                   >
                     Retry
                   </Button>
                 }
               >
-                {failedScans.files.length === 1
+                {failedScans.receipts.length === 1
                   ? "1 receipt didn't upload"
-                  : `${failedScans.files.length} receipts didn't upload`}
+                  : `${failedScans.receipts.length} receipts didn't upload`}
               </Banner>
             )}
             <div className="quick-add__receipt-actions">
@@ -980,9 +1036,9 @@ export function QuickAddSheet() {
               style={{ display: 'none' }}
             />
             {/* No capture attr: the OS sheet offers both camera and library.
-                `multiple` so a stack of receipts is one trip through the sheet
-                — the model still processes them one at a time, but the user
-                shouldn't have to. */}
+                `multiple` so a stack of receipts, or several photos of one,
+                is one trip through the sheet; two or more picked asks which
+                (receiptsPicked). */}
             <input
               ref={aiScanInputRef}
               aria-label="Receipts to scan"

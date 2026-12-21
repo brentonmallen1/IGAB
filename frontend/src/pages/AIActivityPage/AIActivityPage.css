@@ -56,6 +56,23 @@
   border-radius: var(--border-radius-sm);
   line-height: 0;
   transition: opacity 0.15s;
+  position: relative;
+}
+
+/* Several photos of one receipt: the count, over the first one's corner. */
+.ai-activity__thumb-count {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  min-width: 16px;
+  padding: 0 4px;
+  border-radius: var(--border-radius-sm);
+  background: var(--surface-overlay);
+  color: var(--text-primary);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
 }
 
 .ai-activity__thumb--empty,

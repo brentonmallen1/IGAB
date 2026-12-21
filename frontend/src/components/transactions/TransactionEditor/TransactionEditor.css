@@ -64,7 +64,8 @@
   padding: var(--spacing-lg) 0 var(--spacing-lg) var(--spacing-lg);
 }
 
-.txn-editor__receipt .receipt-pane {
+.txn-editor__receipt .receipt-pane,
+.txn-editor__receipt .receipt-pane__views {
   flex: 1;
 }
 

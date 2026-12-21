@@ -822,9 +822,9 @@ export function TransactionEditor({
   // for an edit.
   const entryFields = (
     <>
-      {isReview && aiJob!.attachment_id && isMobile && (
+      {isReview && aiJob!.attachment_ids.length > 0 && isMobile && (
         <ReceiptPane
-          attachmentId={aiJob!.attachment_id}
+          attachmentIds={aiJob!.attachment_ids}
           contentType={aiJob!.payload.content_type ?? null}
           compact
         />
@@ -1351,10 +1351,10 @@ export function TransactionEditor({
                   above the form left almost no room to edit, and could not be
                   moved or collapsed — there the receipt is a button to the
                   full-screen viewer, and the fields keep the screen. */}
-              {isReview && aiJob!.attachment_id && !isMobile && (
+              {isReview && aiJob!.attachment_ids.length > 0 && !isMobile && (
                 <div className="txn-editor__receipt">
                   <ReceiptPane
-                    attachmentId={aiJob!.attachment_id}
+                    attachmentIds={aiJob!.attachment_ids}
                     contentType={aiJob!.payload.content_type ?? null}
                   />
                 </div>

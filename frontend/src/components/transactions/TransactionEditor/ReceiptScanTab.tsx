@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useMemo } from 'react'
 import { Link } from 'react-router-dom'
-import { Upload, X, Sparkles, FileText } from 'lucide-react'
+import { ImagePlus, Upload, X, Sparkles, FileText } from 'lucide-react'
 import toast from 'react-hot-toast'
 import {
   ATTACHMENT_ACCEPT,
@@ -15,7 +15,9 @@ import { Button, IconButton } from '../../ui'
 import { apiErrorMessage } from '../../../api/client'
 import { AI_SETTINGS_HREF } from '../../../pages/SettingsPage/settingsSections'
 
-type Stage = { kind: 'pick' } | { kind: 'preview'; file: File }
+/** `files`: the photos of ONE receipt, every one a view of it. The server
+ *  reads each and compares them; it is never several receipts here. */
+type Stage = { kind: 'pick' } | { kind: 'preview'; files: File[] }
 
 interface Props {
   budgetId: string
@@ -45,46 +47,56 @@ export function ReceiptScanTab({ budgetId, accountId, aiEnabled, onQueued, onClo
   const [dragOver, setDragOver] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
-  // Object URL for preview thumbnail
-  const previewUrl = useMemo(
-    () => (stage.kind === 'preview' ? URL.createObjectURL(stage.file) : null),
+  // Object URLs for the preview thumbnails
+  const previewUrls = useMemo(
+    () => (stage.kind === 'preview' ? stage.files.map((f) => URL.createObjectURL(f)) : []),
     [stage]
   )
   useEffect(() => {
-    return () => {
-      if (previewUrl) URL.revokeObjectURL(previewUrl)
-    }
-  }, [previewUrl])
+    return () => previewUrls.forEach((url) => URL.revokeObjectURL(url))
+  }, [previewUrls])
 
   // Clipboard paste handler — only active while this tab is mounted
   useEffect(() => {
     if (!aiEnabled) return
     function onPaste(e: ClipboardEvent) {
-      const file = Array.from(e.clipboardData?.files ?? []).find(isAttachableFile)
-      if (!file) return
+      const files = Array.from(e.clipboardData?.files ?? []).filter(isAttachableFile)
+      if (files.length === 0) return
       e.preventDefault()
-      selectFile(file)
+      addFiles(files)
     }
     document.addEventListener('paste', onPaste)
     return () => document.removeEventListener('paste', onPaste)
   }, [aiEnabled])
 
-  function selectFile(file: File) {
-    const [accepted] = acceptAttachable([file])
-    if (accepted) setStage({ kind: 'preview', file: accepted })
+  /** More photos of the same receipt, after any already chosen. */
+  function addFiles(files: Iterable<File>) {
+    const accepted = acceptAttachable(files)
+    if (accepted.length === 0) return
+    setStage((prev) => ({
+      kind: 'preview',
+      files: [...(prev.kind === 'preview' ? prev.files : []), ...accepted],
+    }))
+  }
+
+  function removeFile(index: number) {
+    setStage((prev) => {
+      if (prev.kind !== 'preview') return prev
+      const files = prev.files.filter((_, i) => i !== index)
+      return files.length ? { kind: 'preview', files } : { kind: 'pick' }
+    })
   }
 
   function handleDrop(e: React.DragEvent) {
     e.preventDefault()
     setDragOver(false)
-    const file = e.dataTransfer.files[0]
-    if (file) selectFile(file)
+    addFiles(e.dataTransfer.files)
   }
 
   async function handleScan() {
     if (stage.kind !== 'preview') return
     try {
-      await submitReceipt.mutateAsync({ file: stage.file, accountId })
+      await submitReceipt.mutateAsync({ files: stage.files, accountId })
       toast.success(queuedMessage('receipt', 1, !accountId), { duration: 6000 })
       onQueued()
     } catch (err: unknown) {
@@ -108,28 +120,58 @@ export function ReceiptScanTab({ budgetId, accountId, aiEnabled, onQueued, onClo
     )
   }
 
-  // Preview state (file selected, ready to scan)
+  const fileInput = (
+    <input
+      ref={fileInputRef}
+      type="file"
+      accept={ATTACHMENT_ACCEPT}
+      multiple
+      aria-label="Receipt photos"
+      onChange={(e) => {
+        addFiles(Array.from(e.target.files ?? []))
+        e.target.value = ''
+      }}
+      style={{ display: 'none' }}
+    />
+  )
+
+  // Preview state (photos chosen, ready to scan)
   if (stage.kind === 'preview') {
-    const isPdf = stage.file.type === 'application/pdf'
+    const several = stage.files.length > 1
     return (
       <div className="receipt-scan">
-        <div className="receipt-scan__preview">
-          {isPdf ? (
-            <div className="receipt-scan__preview-pdf">
-              <FileText size={32} />
-              <span className="receipt-scan__preview-name">{stage.file.name}</span>
+        <div
+          className={`receipt-scan__previews ${several ? 'receipt-scan__previews--several' : ''}`}
+        >
+          {stage.files.map((file, i) => (
+            <div key={previewUrls[i]} className="receipt-scan__preview">
+              {file.type === 'application/pdf' ? (
+                <div className="receipt-scan__preview-pdf">
+                  <FileText size={32} />
+                  <span className="receipt-scan__preview-name">{file.name}</span>
+                </div>
+              ) : (
+                <img
+                  src={previewUrls[i]}
+                  alt={several ? `Receipt photo ${i + 1}` : 'Receipt preview'}
+                  className="receipt-scan__preview-img"
+                />
+              )}
+              <IconButton
+                label={several ? `Remove photo ${i + 1}` : 'Remove receipt'}
+                icon={<X />}
+                noTooltip
+                className="receipt-scan__preview-remove"
+                onClick={() => removeFile(i)}
+              />
             </div>
-          ) : (
-            <img src={previewUrl!} alt="Receipt preview" className="receipt-scan__preview-img" />
-          )}
-          <IconButton
-            label="Remove receipt"
-            icon={<X />}
-            noTooltip
-            className="receipt-scan__preview-remove"
-            onClick={() => setStage({ kind: 'pick' })}
-          />
+          ))}
         </div>
+        <Button variant="ghost" size="sm" onClick={() => fileInputRef.current?.click()}>
+          <ImagePlus aria-hidden />
+          Add another photo of this receipt
+        </Button>
+        {fileInput}
         <Button
           variant="primary"
           className="receipt-scan__submit"
@@ -140,6 +182,7 @@ export function ReceiptScanTab({ budgetId, accountId, aiEnabled, onQueued, onClo
           Scan receipt
         </Button>
         <span className="receipt-scan__hint">
+          {several && 'Every photo is read and checked against the others. '}
           {accountId
             ? "It's read in the background and turns up in your transactions to review."
             : WAITS_FOR_AN_ACCOUNT}
@@ -174,18 +217,11 @@ export function ReceiptScanTab({ budgetId, accountId, aiEnabled, onQueued, onClo
           Choose a receipt
         </Button>
         <span>{dragOver ? 'Drop receipt to scan' : 'or drag or paste one here'}</span>
-        <span className="receipt-scan__hint">Image or PDF, max {MAX_ATTACHMENT_LABEL}</span>
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept={ATTACHMENT_ACCEPT}
-          onChange={(e) => {
-            const file = e.target.files?.[0]
-            if (file) selectFile(file)
-            e.target.value = ''
-          }}
-          style={{ display: 'none' }}
-        />
+        <span className="receipt-scan__hint">
+          Image or PDF, max {MAX_ATTACHMENT_LABEL}. Several photos of a long receipt are read as
+          one.
+        </span>
+        {fileInput}
       </div>
     </div>
   )

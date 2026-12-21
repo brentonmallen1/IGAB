@@ -31,6 +31,9 @@ export interface AIStatus {
   /** How much the assistant may change: none | confirm | unasked. Worked out
    *  on the server from the action settings; see standingNote.ts. */
   chat_trust: string
+  /** How many photos one receipt is read from (`MAX_VIEWS` in
+   *  backend/.../domain/receipt_crosscheck.py); the server refuses more. */
+  receipt_max_views: number
 }
 
 /**

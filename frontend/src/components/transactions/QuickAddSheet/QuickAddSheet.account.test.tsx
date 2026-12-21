@@ -20,6 +20,7 @@ const h = vi.hoisted(() => ({
   submit: vi.fn(),
   create: vi.fn(),
   closeQuickAdd: vi.fn(),
+  maxViews: 4,
 }))
 
 vi.mock('../../../api/client', () => ({
@@ -35,7 +36,9 @@ vi.mock('../../../api/attachments', () => ({
   uploadFilesToTransaction: vi.fn(() => Promise.resolve({ failed: [] })),
 }))
 vi.mock('../../../api/ai', () => ({
-  useAIStatus: () => ({ data: { enabled: true, available: false } }),
+  useAIStatus: () => ({
+    data: { enabled: true, available: false, receipt_max_views: h.maxViews },
+  }),
 }))
 vi.mock('../../../api/aiJobs', () => ({
   useSubmitReceipt: () => ({ mutateAsync: h.submit, isPending: false }),
@@ -105,6 +108,7 @@ import { QuickAddSheet } from './QuickAddSheet'
 let opened: HTMLInputElement[] = []
 
 beforeEach(() => {
+  h.maxViews = 4
   h.submit.mockReset()
   h.submit.mockResolvedValue({})
   h.create.mockReset()
@@ -150,6 +154,9 @@ const LET_RECEIPT_DECIDE = 'Let the receipt decide — its card, or AI Activity 
 const DECIDE_LATER = 'Decide later — it waits in AI Activity'
 const receipt = (name = 'receipt.jpg') => new File(['x'], name, { type: 'image/jpeg' })
 const pick = (...files: File[]) => fireEvent.change(scanInput(), { target: { files } })
+/** The photos one scan sent, by name: jsdom Files all compare equal. */
+const sent = (call = 0) =>
+  (h.submit.mock.calls[call][0] as { files: File[] }).files.map((f) => f.name)
 const offeredAccounts = () =>
   screen
     .queryAllByText('Checking')
@@ -179,16 +186,71 @@ describe('Scan receipt: the photo first, then the account', () => {
     expect(h.submit).not.toHaveBeenCalled()
     fireEvent.click(optionRow('Checking'))
 
-    await waitFor(() => expect(h.submit).toHaveBeenCalledWith({ file: photo, accountId: 'acc-1' }))
+    await waitFor(() =>
+      expect(h.submit).toHaveBeenCalledWith({ files: [photo], accountId: 'acc-1' })
+    )
     expect(accountRow()).not.toHaveClass('quick-add__row--asked')
   })
 
-  it('counts the photos in the question when there are several', () => {
+  it('counts the photos in the question when there are several receipts', () => {
+    renderSheet()
+    fireEvent.click(scanButton())
+    pick(receipt('a.jpg'), receipt('b.jpg'))
+    fireEvent.click(screen.getByRole('button', { name: '2 receipts' }))
+
+    expect(screen.getByText('Which account paid for these 2?')).toBeInTheDocument()
+  })
+
+  it('asks whether several photos are one receipt before asking anything else', () => {
     renderSheet()
     fireEvent.click(scanButton())
     pick(receipt('a.jpg'), receipt('b.jpg'))
 
-    expect(screen.getByText('Which account paid for these 2?')).toBeInTheDocument()
+    expect(screen.getByText('2 photos picked')).toBeInTheDocument()
+    expect(screen.queryByText(/Which account paid/)).toBeNull()
+    expect(h.submit).not.toHaveBeenCalled()
+  })
+
+  it('sends one receipt’s photos together, as one scan', async () => {
+    // Two photos of one long receipt used to queue two scans, and so two
+    // transactions for one purchase.
+    renderSheet()
+    fireEvent.click(scanButton())
+    const [top, bottom] = [receipt('top.jpg'), receipt('bottom.jpg')]
+    pick(top, bottom)
+    fireEvent.click(screen.getByRole('button', { name: 'One receipt (2 photos)' }))
+
+    expect(screen.getByText('Which account paid?')).toBeInTheDocument()
+    fireEvent.click(optionRow('Checking'))
+
+    await waitFor(() => expect(h.submit).toHaveBeenCalledTimes(1))
+    expect(h.submit).toHaveBeenCalledWith({ files: [top, bottom], accountId: 'acc-1' })
+    expect(sent()).toEqual(['top.jpg', 'bottom.jpg'])
+  })
+
+  it('sends separate receipts one scan each', async () => {
+    renderSheet()
+    fireEvent.click(accountRow())
+    fireEvent.click(optionRow('Checking'))
+    fireEvent.click(scanButton())
+    const [a, b] = [receipt('a.jpg'), receipt('b.jpg')]
+    pick(a, b)
+    fireEvent.click(screen.getByRole('button', { name: '2 receipts' }))
+
+    await waitFor(() => expect(h.submit).toHaveBeenCalledTimes(2))
+    expect(h.submit).toHaveBeenNthCalledWith(1, { files: [a], accountId: 'acc-1' })
+    expect(h.submit).toHaveBeenNthCalledWith(2, { files: [b], accountId: 'acc-1' })
+    expect([sent(0), sent(1)]).toEqual([['a.jpg'], ['b.jpg']])
+  })
+
+  it('offers one receipt only up to the photos the server reads together', () => {
+    h.maxViews = 2
+    renderSheet()
+    fireEvent.click(scanButton())
+    pick(receipt('a.jpg'), receipt('b.jpg'), receipt('c.jpg'))
+
+    expect(screen.getByRole('button', { name: 'One receipt (3 photos)' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '3 receipts' })).not.toBeDisabled()
   })
 
   it('lets the receipt decide: queued with no account', async () => {
@@ -198,7 +260,7 @@ describe('Scan receipt: the photo first, then the account', () => {
     pick(photo)
     fireEvent.click(optionRow(LET_RECEIPT_DECIDE))
 
-    await waitFor(() => expect(h.submit).toHaveBeenCalledWith({ file: photo, accountId: null }))
+    await waitFor(() => expect(h.submit).toHaveBeenCalledWith({ files: [photo], accountId: null }))
   })
 
   it('keeps the photos when the question is dismissed, and asks again on request', async () => {
@@ -216,7 +278,9 @@ describe('Scan receipt: the photo first, then the account', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Choose account' }))
     fireEvent.click(optionRow('Checking'))
 
-    await waitFor(() => expect(h.submit).toHaveBeenCalledWith({ file: photo, accountId: 'acc-1' }))
+    await waitFor(() =>
+      expect(h.submit).toHaveBeenCalledWith({ files: [photo], accountId: 'acc-1' })
+    )
     expect(screen.queryByText('1 receipt waiting for an account')).toBeNull()
   })
 
@@ -255,7 +319,9 @@ describe('Scan receipt: the photo first, then the account', () => {
     const photo = receipt()
     pick(photo)
 
-    await waitFor(() => expect(h.submit).toHaveBeenCalledWith({ file: photo, accountId: 'acc-1' }))
+    await waitFor(() =>
+      expect(h.submit).toHaveBeenCalledWith({ files: [photo], accountId: 'acc-1' })
+    )
     expect(screen.queryByText('Which account paid?')).toBeNull()
   })
 
@@ -273,7 +339,7 @@ describe('Scan receipt: the photo first, then the account', () => {
     fireEvent.click(retry)
 
     await waitFor(() => expect(h.submit).toHaveBeenCalledTimes(2))
-    expect(h.submit).toHaveBeenLastCalledWith({ file: photo, accountId: null })
+    expect(h.submit).toHaveBeenLastCalledWith({ files: [photo], accountId: null })
   })
 })
 

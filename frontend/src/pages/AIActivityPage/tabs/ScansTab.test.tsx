@@ -24,6 +24,8 @@ const h = vi.hoisted(() => ({
   groups: [] as unknown[],
   splitLines: {} as Record<string, unknown[]>,
   splitAsked: [] as string[][],
+  addViews: vi.fn(),
+  maxViews: 4,
 }))
 
 vi.mock('../../../api/aiJobs', () => ({
@@ -35,6 +37,30 @@ vi.mock('../../../api/aiJobs', () => ({
   useDeleteAIJob: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useReprocessAIJob: () => ({ mutateAsync: vi.fn(), isPending: false }),
   usePlaceReceipt: () => ({ mutate: vi.fn(), isPending: false }),
+  useAddReceiptViews: () => ({ mutateAsync: h.addViews, isPending: false }),
+}))
+vi.mock('../../../api/ai', () => ({
+  useAIStatus: () => ({ data: { receipt_max_views: h.maxViews } }),
+}))
+vi.mock('../../../api/attachments', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../api/attachments')>()),
+  useAttachmentUrl: () => ({ data: 'blob:receipt' }),
+}))
+vi.mock('../../../components/attachments/Lightbox', () => ({
+  AttachmentLightbox: (props: {
+    attachment: { id: string }
+    hasNext?: boolean
+    onNext?: () => void
+  }) => (
+    <div data-testid="viewer">
+      {props.attachment.id}
+      {props.hasNext && (
+        <button data-raw-control="row" type="button" onClick={props.onNext}>
+          Next
+        </button>
+      )}
+    </div>
+  ),
 }))
 vi.mock('../../../api/transactions', () => ({
   useBulkApprove: () => ({ mutateAsync: h.approve, isPending: false }),
@@ -124,7 +150,7 @@ function scan(over: Partial<AIJob> = {}, pick: string | null = 'Groceries'): AIJ
     transaction_is_split: false,
     card_ending_account_id: null,
     bank_match: null,
-    attachment_id: null,
+    attachment_ids: [],
     created_at: '2026-09-20T10:00:00Z',
     started_at: null,
     finished_at: null,
@@ -292,5 +318,57 @@ describe('a scan’s split', () => {
     h.splitLines = {}
     renderTab({ waiting: [scan()] })
     expect(row().querySelector('.ai-activity__split')).toBeNull()
+  })
+})
+
+describe('another photo of the receipt', () => {
+  beforeEach(() => {
+    h.addViews.mockReset()
+    h.maxViews = 4
+  })
+
+  it('reads a picked photo with the ones the scan already has', async () => {
+    renderTab({ history: [scan({ needs_review: false, attachment_ids: ['att-1'] })] })
+    fireEvent.click(screen.getByRole('button', { name: /History/ }))
+    const photo = new File(['x'], 'back.jpg', { type: 'image/jpeg' })
+    fireEvent.change(within(row()).getByLabelText('Another photo of this receipt'), {
+      target: { files: [photo] },
+    })
+    await vi.waitFor(() =>
+      expect(h.addViews).toHaveBeenCalledWith({ jobId: 'job-1', files: [photo] })
+    )
+    expect(h.addViews.mock.calls[0][0].files[0].name).toBe('back.jpg')
+  })
+
+  it('is not offered once the receipt holds as many photos as the server takes', () => {
+    h.maxViews = 2
+    renderTab({ waiting: [scan({ attachment_ids: ['att-1', 'att-2'] })] })
+    expect(within(row()).queryByRole('button', { name: 'Add a photo' })).toBeNull()
+  })
+
+  it('is offered below the limit', () => {
+    h.maxViews = 2
+    renderTab({ waiting: [scan({ attachment_ids: ['att-1'] })] })
+    expect(within(row()).getByRole('button', { name: 'Add a photo' })).toBeTruthy()
+  })
+
+  it('is not offered for a PDF, a description, or a scan still being read', () => {
+    renderTab({
+      waiting: [
+        scan({ payload: { account_id: 'acc-1', content_type: 'application/pdf' } }),
+        scan({ id: 'job-2', kind: 'nl_parse' }),
+        scan({ id: 'job-3', status: 'processing' }),
+      ],
+    })
+    expect(screen.queryByRole('button', { name: 'Add a photo' })).toBeNull()
+  })
+
+  it('counts the photos on the thumbnail and steps through them in the viewer', () => {
+    renderTab({ waiting: [scan({ attachment_ids: ['att-1', 'att-2'] })] })
+    fireEvent.click(within(row()).getByRole('button', { name: 'View receipt images (2 photos)' }))
+    expect(screen.getByTestId('viewer').textContent).toContain('att-1')
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    expect(screen.getByTestId('viewer').textContent).toContain('att-2')
+    expect(screen.queryByRole('button', { name: 'Next' })).toBeNull()
   })
 })

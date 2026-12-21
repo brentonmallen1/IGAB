@@ -1,4 +1,10 @@
-import type { AIJob, AIJobDraft, AIJobDraftCheck, AIJobRead } from '../../api/aiJobs'
+import type {
+  AIJob,
+  AIJobCrosscheck,
+  AIJobDraft,
+  AIJobDraftCheck,
+  AIJobRead,
+} from '../../api/aiJobs'
 import { parseApiDecimal, toCents } from '../../utils/money'
 import type { NamedCategory } from '../../utils/categoryLabels'
 
@@ -126,7 +132,7 @@ export function draftCheckNotes(
 ): string[] {
   const checks = draft?.checks ?? []
   if (!draft || checks.length === 0) return []
-  const money = (value: string) => formatMoney(Math.abs(parseApiDecimal(value)))
+  const money = moneyOf(formatMoney)
   const notes: string[] = []
   if (checks.includes('date')) {
     notes.push(
@@ -151,12 +157,21 @@ export function draftCheckNotes(
       notes.push('The total doesn’t match the rest of the receipt — check the amount.')
     }
   }
+  if (checks.includes('views_differ')) {
+    // The figures are the photos' pill (viewNotes); this asks for the look.
+    notes.push('The photos read different totals — check the amount.')
+  }
   if (checks.includes('items')) {
     notes.push(
       'The items couldn’t be read one by one, so only the payee, total and date were read — there’s no split to offer.'
     )
   }
   return notes
+}
+
+/** A draft's figure as the editor shows it: unsigned, a refund too. */
+function moneyOf(formatMoney: (amount: number) => string) {
+  return (value: string) => formatMoney(Math.abs(parseApiDecimal(value)))
 }
 
 /**
@@ -212,6 +227,36 @@ export function readNotes(read: AIJobRead | undefined): string[] {
     notes.push('Thinking off (your setting)')
   } else if (read.thinking_setting === 'on') {
     notes.push('Thinking on (your setting)')
+  }
+  return notes
+}
+
+/**
+ * How the photos of one receipt compared, one short phrase each — nothing
+ * for a receipt read from one photo. The comparison is the server's
+ * (`result.crosscheck`, from `domain/receipt_crosscheck.py`); this only
+ * words it.
+ */
+export function viewNotes(
+  read: AIJobRead | undefined,
+  crosscheck: AIJobCrosscheck | undefined,
+  formatMoney: (amount: number) => string
+): string[] {
+  const notes: string[] = []
+  const totals = crosscheck?.differed.total
+  const kept = crosscheck?.chosen.total
+  if (crosscheck?.confirmed) {
+    notes.push(`Confirmed by ${crosscheck.views} photos`)
+  } else if (totals && kept) {
+    const money = moneyOf(formatMoney)
+    const read = totals.map((t) => (t === null ? 'nothing' : money(t)))
+    notes.push(`Photos disagree on the total: ${read.join(' vs ')} — kept ${money(kept)}`)
+  } else if (crosscheck) {
+    notes.push(`Read from ${crosscheck.views} photos`)
+  }
+  const skipped = read?.views_skipped ?? 0
+  if (skipped > 0 && read?.views) {
+    notes.push(`${skipped} of ${read.views} photos couldn’t be read`)
   }
   return notes
 }

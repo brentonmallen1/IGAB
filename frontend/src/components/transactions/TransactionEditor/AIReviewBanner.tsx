@@ -5,6 +5,7 @@ import { useFormatters } from '../../../hooks/useFormatters'
 import { categoryOverruledNote, draftCheckNotes, unresolvedCategoryNote } from '../../ai/draftNotes'
 import { CardEndingNotice } from '../../ai/CardEndingNotice'
 import { ReadNotes } from '../../ai/ReadNotes'
+import { AddReceiptPhoto } from '../../ai/AddReceiptPhoto'
 import { jobFailure } from './scanFailure'
 import { FailureDetails } from '../../ai/FailureDetails'
 import { Banner, Button } from '../../ui'
@@ -81,6 +82,9 @@ export function AIReviewBanner({ job, budgetId, splitOffer, onApplySplit, onNavi
                 {isError ? 'Try again' : 'Scan again'}
               </Button>
             )}
+            {/* Another photo of the same receipt, read with the ones it
+                has — offered wherever Scan again is. */}
+            {rescan && <AddReceiptPhoto job={job} budgetId={budgetId} />}
             {splitOffer !== null && (
               <Button size="sm" onClick={onApplySplit}>
                 <Split aria-hidden />
@@ -126,7 +130,7 @@ export function AIReviewBanner({ job, budgetId, splitOffer, onApplySplit, onNavi
             {unresolved && <li>{unresolved}</li>}
           </ul>
           <CardEndingNotice job={job} budgetId={budgetId} canMove={false} />
-          <ReadNotes read={job.result?.read} />
+          <ReadNotes result={job.result} />
         </div>
       )}
     </Banner>

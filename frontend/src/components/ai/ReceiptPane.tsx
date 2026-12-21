@@ -3,12 +3,15 @@ import { ExternalLink, Maximize2, ReceiptText } from 'lucide-react'
 import { useAttachmentUrl } from '../../api/attachments'
 import { Lightbox } from '../attachments/Lightbox'
 import './ReceiptPane.css'
-import { Button, IconButton } from '../ui'
+import { Button, IconButton, SegmentedControl } from '../ui'
 
 interface Props {
-  attachmentId: string
+  /** The receipt's photos, in order — every one a view of the same receipt.
+   *  More than one gets a switch to pick which is shown. */
+  attachmentIds: string[]
   /** MIME of the stored attachment — PDFs render via the browser's native
-   * viewer (iframe) instead of the image pipeline. */
+   * viewer (iframe) instead of the image pipeline. A PDF is only ever a
+   * scan's one view. */
   contentType?: string | null
   alt?: string
   /** A one-line button in place of the pane — for a phone, where a pane
@@ -23,12 +26,38 @@ interface Props {
  * viewer with an open-in-tab affordance. `compact` swaps the pane for a
  * button that goes straight to that full view.
  */
-export function ReceiptPane({
+export function ReceiptPane({ attachmentIds, ...rest }: Props) {
+  const [shown, setShown] = useState(0)
+  const index = Math.min(shown, attachmentIds.length - 1)
+  if (attachmentIds.length < 2) return <OnePhoto attachmentId={attachmentIds[0]} {...rest} />
+  return (
+    <div className="receipt-pane__views">
+      <SegmentedControl
+        size="sm"
+        label="Receipt photo"
+        value={String(index)}
+        onValueChange={(v) => setShown(Number(v))}
+        options={attachmentIds.map((_, i) => ({
+          value: String(i),
+          label: `Photo ${i + 1}`,
+        }))}
+      />
+      <OnePhoto
+        key={attachmentIds[index]}
+        attachmentId={attachmentIds[index]}
+        {...rest}
+        alt={`${rest.alt ?? 'Receipt'}, photo ${index + 1} of ${attachmentIds.length}`}
+      />
+    </div>
+  )
+}
+
+function OnePhoto({
   attachmentId,
   contentType = null,
   alt = 'Receipt',
   compact = false,
-}: Props) {
+}: Omit<Props, 'attachmentIds'> & { attachmentId: string }) {
   const { data: url } = useAttachmentUrl(attachmentId)
   const [expanded, setExpanded] = useState(false)
   const isPdf = contentType === 'application/pdf'

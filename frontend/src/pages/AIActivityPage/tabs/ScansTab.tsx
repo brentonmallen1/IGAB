@@ -42,6 +42,7 @@ import { jobFailure } from '../../../components/transactions/TransactionEditor/s
 import { unresolvedCategoryNote } from '../../../components/ai/draftNotes'
 import { CardEndingNotice } from '../../../components/ai/CardEndingNotice'
 import { ReadNotes } from '../../../components/ai/ReadNotes'
+import { AddReceiptPhoto } from '../../../components/ai/AddReceiptPhoto'
 import { FailureDetails } from '../../../components/ai/FailureDetails'
 import { PlaceReceipt } from './PlaceReceipt'
 import { transactionHref } from '../../../utils/transactionHref'
@@ -96,19 +97,34 @@ function CopyButton({ text, title }: { text: string; title: string }) {
   )
 }
 
-function JobThumbnail({ attachmentId, onOpen }: { attachmentId: string; onOpen: () => void }) {
+function JobThumbnail({
+  attachmentId,
+  photos,
+  onOpen,
+}: {
+  attachmentId: string
+  /** How many photos the receipt was read from; marked when more than one. */
+  photos: number
+  onOpen: () => void
+}) {
   const { data: url } = useAttachmentUrl(attachmentId, true)
   if (!url) return <div className="ai-activity__thumb ai-activity__thumb--empty" />
+  const label = photos > 1 ? `View receipt images (${photos} photos)` : 'View receipt image'
   return (
     <button
       data-raw-control="row"
       type="button"
       className="ai-activity__thumb-btn"
       onClick={onOpen}
-      title="View receipt image"
-      aria-label="View receipt image"
+      title={label}
+      aria-label={label}
     >
       <img className="ai-activity__thumb" src={url} alt="Receipt thumbnail" loading="lazy" />
+      {photos > 1 && (
+        <span className="ai-activity__thumb-count" aria-hidden="true">
+          {photos}
+        </span>
+      )}
     </button>
   )
 }
@@ -145,28 +161,32 @@ function JobRow({
   const [responseOpen, setResponseOpen] = useState(false)
   const [promptOpen, setPromptOpen] = useState(false)
   const [rawOpen, setRawOpen] = useState(false)
-  const [viewerOpen, setViewerOpen] = useState(false)
+  // Which of the receipt's photos the viewer shows; null when it is closed.
+  const [viewing, setViewing] = useState<number | null>(null)
 
-  // The job log stores only the attachment id + original upload metadata; the
-  // stored file is the transaction attachment (WebP for images, PDF verbatim).
+  // The job log stores only the attachment ids + original upload metadata;
+  // each stored file is a transaction attachment (WebP for images, PDF
+  // verbatim). Several ids are several photos of one receipt, in order.
   const isPdf = job.payload.content_type === 'application/pdf'
-  const viewerAttachment = job.attachment_id
-    ? {
-        id: job.attachment_id,
-        original_filename: job.payload.original_filename ?? 'receipt',
-        content_type: isPdf ? 'application/pdf' : 'image/webp',
-      }
-    : null
+  const photoIds = job.attachment_ids
+  const viewerAttachment =
+    viewing !== null && photoIds[viewing]
+      ? {
+          id: photoIds[viewing],
+          original_filename: job.payload.original_filename ?? 'receipt',
+          content_type: isPdf ? 'application/pdf' : 'image/webp',
+        }
+      : null
 
   function openImage() {
-    if (!viewerAttachment) return
+    if (photoIds.length === 0) return
     if (isPdf) {
       // PDFs use the browser's native viewer, same as the attachment panel
-      void fetchAttachmentBlob(viewerAttachment.id)
+      void fetchAttachmentBlob(photoIds[0])
         .then((url) => window.open(url, '_blank'))
         .catch(() => toast.error('Could not load the receipt file'))
     } else {
-      setViewerOpen(true)
+      setViewing(0)
     }
   }
 
@@ -216,8 +236,8 @@ function JobRow({
 
   return (
     <div className={`ai-activity__row ai-activity__row--${job.status}`}>
-      {job.attachment_id ? (
-        <JobThumbnail attachmentId={job.attachment_id} onOpen={openImage} />
+      {photoIds.length > 0 ? (
+        <JobThumbnail attachmentId={photoIds[0]} photos={photoIds.length} onOpen={openImage} />
       ) : (
         <div className="ai-activity__thumb ai-activity__thumb--icon">
           {job.kind === 'receipt' ? <ReceiptText size={18} /> : <MessageSquareText size={18} />}
@@ -272,7 +292,7 @@ function JobRow({
           )}
         </div>
         {/* An error row says its attempts in the meta line already. */}
-        {job.status !== 'error' && <ReadNotes read={job.result?.read} />}
+        {job.status !== 'error' && <ReadNotes result={job.result} />}
         <JobSplit job={job} budgetId={budgetId} lines={splitLines} />
         {typeof reason === 'string' && reason && (
           <div
@@ -405,6 +425,7 @@ function JobRow({
             Reprocess
           </Button>
         )}
+        <AddReceiptPhoto job={job} budgetId={budgetId} />
         {job.status !== 'processing' && job.status !== 'queued' && (
           <IconButton
             variant="secondary"
@@ -417,8 +438,15 @@ function JobRow({
         )}
       </div>
 
-      {viewerOpen && viewerAttachment && (
-        <AttachmentLightbox attachment={viewerAttachment} onClose={() => setViewerOpen(false)} />
+      {viewing !== null && viewerAttachment && (
+        <AttachmentLightbox
+          attachment={viewerAttachment}
+          onClose={() => setViewing(null)}
+          hasPrev={viewing > 0}
+          hasNext={viewing < photoIds.length - 1}
+          onPrev={() => setViewing(viewing - 1)}
+          onNext={() => setViewing(viewing + 1)}
+        />
       )}
     </div>
   )

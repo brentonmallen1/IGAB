@@ -1122,7 +1122,7 @@ describe('TransactionEditor reviewing a scanned receipt', () => {
     id: 'job-1',
     kind: 'receipt',
     status: 'completed',
-    attachment_id: 'att-1',
+    attachment_ids: ['att-1'],
     payload: { content_type: 'image/jpeg' },
     result: null,
     error: null,

@@ -57,8 +57,9 @@ export interface AIJobDraft {
 
 /** `items`: the read was cut short or looped in its line items, or gave one
  *  line for everything, so only the fields before them count and no split
- *  is offered. */
-export type AIJobDraftCheck = 'date' | 'amount' | 'items'
+ *  is offered. `views_differ`: the receipt's photos read different totals
+ *  (`result.crosscheck` says which was chosen). */
+export type AIJobDraftCheck = 'date' | 'amount' | 'items' | 'views_differ'
 
 export interface AIJobSplitLine {
   category: string
@@ -109,6 +110,24 @@ export interface AIJobResult {
   /** How the read was made — the facts behind "what differed from the
    *  default" (`readNotes`). Absent on jobs recorded before it. */
   read?: AIJobRead
+  /** How the photos of one receipt compared, when two or more were read
+   *  (`backend/.../domain/receipt_crosscheck.py`). */
+  crosscheck?: AIJobCrosscheck
+}
+
+/** Each photo of a receipt is read on its own, then the reads are compared
+ *  field by field. Values are as the draft carries them: a total is signed. */
+export interface AIJobCrosscheck {
+  /** How many photos were read. */
+  views: number
+  /** Fields two or more photos read the same. */
+  agreed: string[]
+  /** Fields the photos read differently, with each photo's value in order. */
+  differed: Record<string, (string | null)[]>
+  /** The value kept for each field in `differed`. */
+  chosen: Record<string, string | null>
+  /** The total and the date both read the same on two or more photos. */
+  confirmed: boolean
 }
 
 export interface AIJobRead {
@@ -125,6 +144,11 @@ export interface AIJobRead {
   /** Degrees clockwise the photo was turned before it was read, because it
    *  was taken sideways or upside down. Absent or 0: read as it came. */
   turned?: number
+  /** How many photos of the receipt there were. Absent on older jobs: one. */
+  views?: number
+  /** Photos that could not be read (not a receipt, or no usable reply) and
+   *  were left out of the comparison. */
+  views_skipped?: number
 }
 
 export interface AIJobFailure {
@@ -198,7 +222,10 @@ export interface AIJob {
   /** For a receipt waiting for an account: the one existing row it matches
    *  (`receipt_placement.bank_match`), asked at read time. */
   bank_match?: ReceiptBankMatch | null
-  attachment_id: string | null
+  /** The receipt's photos on its row, in order — every one a view of the
+   *  same receipt. Served (`AIJob.attachment_ids`); empty until a scan is
+   *  placed, and for a description. */
+  attachment_ids: string[]
   created_at: string
   started_at: string | null
   finished_at: string | null
@@ -323,12 +350,15 @@ export function useSubmitReceipt(budgetId: string) {
   return useMutation({
     // `accountId: null` scans with no account: the receipt waits, unplaced,
     // until the card on it or a person says where it goes.
-    mutationFn: async ({ file, accountId }: { file: File; accountId: string | null }) => {
+    // Every file is a photo of ONE receipt: the server reads each and
+    // compares them, and makes one transaction. Up to `receipt_max_views`
+    // (useAIStatus).
+    mutationFn: async ({ files, accountId }: { files: File[]; accountId: string | null }) => {
       const formData = new FormData()
       // API-layer downscale: covers ReceiptScanTab too, which used to send
       // the raw camera file. Re-running on an already-downscaled file is a
       // no-op (size gate in shouldDownscale).
-      formData.append('file', await downscaleForUpload(file))
+      for (const file of files) formData.append('files', await downscaleForUpload(file))
       if (accountId) formData.append('account_id', accountId)
       formData.append('client_today', today())
       const { data } = await apiClient.post<AIJob>(`/${budgetId}/ai/receipts`, formData)
@@ -409,6 +439,27 @@ export function useReprocessAIJob(budgetId: string) {
       showJobQueued(qc, budgetId, job)
       qc.invalidateQueries({ queryKey: [ROOT.aiJobs] })
       qc.invalidateQueries({ queryKey: [ROOT.aiJobsActive] })
+    },
+  })
+}
+
+/** Add photos of the same receipt to a finished scan and read it again from
+ *  all of them. A scan already on its row gets the photos attached there, so
+ *  the row's attachments go stale too. */
+export function useAddReceiptViews(budgetId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ jobId, files }: { jobId: string; files: File[] }) => {
+      const formData = new FormData()
+      for (const file of files) formData.append('files', await downscaleForUpload(file))
+      const { data } = await apiClient.post<AIJob>(`/${budgetId}/ai/jobs/${jobId}/views`, formData)
+      return data
+    },
+    onSuccess: (job) => {
+      showJobQueued(qc, budgetId, job)
+      qc.invalidateQueries({ queryKey: [ROOT.aiJobs] })
+      qc.invalidateQueries({ queryKey: [ROOT.aiJobsActive] })
+      void invalidateAfterAttachmentChange(qc, job.transaction_id ? [job.transaction_id] : [])
     },
   })
 }

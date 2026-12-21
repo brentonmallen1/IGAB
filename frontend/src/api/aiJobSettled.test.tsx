@@ -40,7 +40,7 @@ function job(status: AIJobStatus, over: Partial<AIJob> = {}): AIJob {
     transaction_date: null,
     transaction_is_split: false,
     card_ending_account_id: null,
-    attachment_id: null,
+    attachment_ids: [],
     created_at: '2026-08-01T00:00:00Z',
     started_at: null,
     finished_at: null,
