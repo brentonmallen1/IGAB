@@ -250,7 +250,7 @@ describe('money in the feed', () => {
     const txn = change({ action: 'update', before: { amount: '-42.50' }, after: { amount: '-60' } })
     expect(summarizeChange(txn, names, masked)).toBe(`Amount → ${PRIVACY_MASK}`)
     expect(diffRows(txn, names, masked)).toEqual([
-      { label: 'amount', before: `−${PRIVACY_MASK}`, after: `−${PRIVACY_MASK}` },
+      { label: 'amount', before: PRIVACY_MASK, after: PRIVACY_MASK },
     ])
     const assigned = change({ entity_type: 'assignment', after: { assigned: '120' } })
     expect(summarizeChange(assigned, names, masked)).toBe(`Assigned ${PRIVACY_MASK}`)

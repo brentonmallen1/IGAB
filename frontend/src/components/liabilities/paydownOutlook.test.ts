@@ -10,7 +10,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import type { AmortizationResponse } from '../../api/liabilities'
-import { formatMoney } from '../../utils/money'
+import { formatMoneyWithOptions } from '../../utils/money'
 import { paydownOutlook, formatMonthSpan, planSavedNote } from './paydownOutlook'
 
 const money = (n: number) => `$${n.toLocaleString('en-US')}`
@@ -137,7 +137,7 @@ describe('formatMonthSpan', () => {
 })
 
 describe('planSavedNote', () => {
-  const usd = (n: number) => formatMoney(n)
+  const usd = (n: number) => formatMoneyWithOptions(n, 'USD', 'comma_dot')
   it('signs the extra the way every change in money is signed', () => {
     expect(planSavedNote(150, usd)).toBe('Plan saved: +$150.00/mo to principal')
     // Zero has no sign: "$0.00", never "+$0.00".
