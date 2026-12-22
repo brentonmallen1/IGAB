@@ -35,6 +35,7 @@ import { useAIStatus } from '../../../api/ai'
 import { useSubmitReceipt } from '../../../api/aiJobs'
 import { NLQuickEntry } from '../../ai/NLQuickEntry'
 import { queuedMessage } from '../../ai/queuedMessage'
+import { oneReceiptRefusal } from '../../ai/oneReceipt'
 import { useCreatePayee, useNearbyPayees, usePayees } from '../../../api/payees'
 import { useCategories, useCategoryGroups } from '../../../api/categories'
 import { useAccounts } from '../../../api/accounts'
@@ -946,11 +947,10 @@ export function QuickAddSheet() {
                     <Button
                       size="sm"
                       onClick={() => photosAreReceipts(false)}
-                      disabled={pickedPhotos.length > maxViews}
+                      disabled={oneReceiptRefusal(pickedPhotos, maxViews) !== null}
                       title={
-                        pickedPhotos.length > maxViews
-                          ? `One receipt is read from up to ${maxViews} photos`
-                          : 'Photos of the same receipt, read against each other'
+                        oneReceiptRefusal(pickedPhotos, maxViews) ??
+                        'Photos of the same receipt, read against each other'
                       }
                     >
                       One receipt ({pickedPhotos.length} photos)

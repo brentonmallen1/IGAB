@@ -7,10 +7,18 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const h = vi.hoisted(() => ({ submit: vi.fn(), success: vi.fn(), error: vi.fn() }))
+const h = vi.hoisted(() => ({
+  submit: vi.fn(),
+  success: vi.fn(),
+  error: vi.fn(),
+  maxViews: 5,
+}))
 
 vi.mock('../../../api/aiJobs', () => ({
   useSubmitReceipt: () => ({ mutateAsync: h.submit, isPending: false }),
+}))
+vi.mock('../../../api/ai', () => ({
+  useAIStatus: () => ({ data: { receipt_max_views: h.maxViews } }),
 }))
 vi.mock('react-hot-toast', () => ({ default: { success: h.success, error: h.error } }))
 
@@ -18,6 +26,10 @@ import { ReceiptScanTab } from './ReceiptScanTab'
 
 const photo = (name: string) => new File(['x'], name, { type: 'image/jpeg' })
 const receipt = photo('receipt.jpg')
+const pdf = new File(['%PDF'], 'statement.pdf', { type: 'application/pdf' })
+const addAnother = () => screen.queryByRole('button', { name: /Add another photo/ })
+const pick = (files: File[]) =>
+  fireEvent.change(screen.getByLabelText('Receipt photos'), { target: { files } })
 
 function renderTab(accountId: string | null, aiEnabled = true, files: File[] = [receipt]) {
   const onQueued = vi.fn()
@@ -50,6 +62,7 @@ beforeEach(() => {
   h.submit.mockResolvedValue({ id: 'job-1' })
   h.success.mockClear()
   h.error.mockClear()
+  h.maxViews = 5
 })
 
 describe('ReceiptScanTab', () => {
@@ -114,6 +127,38 @@ describe('ReceiptScanTab', () => {
     fireEvent.click(scan())
     await waitFor(() => expect(onQueued).toHaveBeenCalled())
     expect(sent()).toEqual(['front.jpg', 'back.jpg'])
+  })
+
+  it('stops offering another photo at the most one receipt is read from', () => {
+    h.maxViews = 2
+    renderTab('acc-1', true, [photo('a.jpg')])
+    expect(addAnother()).toBeTruthy()
+    pick([photo('b.jpg')])
+    expect(screen.getAllByRole('img')).toHaveLength(2)
+    expect(addAnother()).toBeNull()
+  })
+
+  it('takes no more photos than one receipt is read from', () => {
+    h.maxViews = 2
+    renderTab('acc-1', true, [photo('a.jpg'), photo('b.jpg'), photo('c.jpg')])
+    expect(h.error).toHaveBeenCalledWith('One receipt is read from up to 2 photos')
+    expect(screen.queryByRole('img')).toBeNull()
+  })
+
+  it('refuses a PDF next to a photo when it is picked', async () => {
+    const onQueued = renderTab('acc-1', true, [receipt])
+    pick([pdf])
+    expect(h.error).toHaveBeenCalledWith('A PDF is read on its own, not with photos')
+    expect(screen.queryByText('statement.pdf')).toBeNull()
+    fireEvent.click(scan())
+    await waitFor(() => expect(onQueued).toHaveBeenCalled())
+    expect(sent()).toEqual(['receipt.jpg'])
+  })
+
+  it('offers no second photo for a PDF', () => {
+    renderTab('acc-1', true, [pdf])
+    expect(screen.getByText('statement.pdf')).toBeTruthy()
+    expect(addAnother()).toBeNull()
   })
 
   it('points at Settings when AI is not set up', () => {

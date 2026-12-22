@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useMemo } from 'react'
+import { useState, useRef, useEffect, useMemo, useCallback } from 'react'
 import { Link } from 'react-router-dom'
 import { ImagePlus, Upload, X, Sparkles, FileText } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -9,6 +9,8 @@ import {
   isAttachableFile,
 } from '../../../api/attachments'
 import { useSubmitReceipt } from '../../../api/aiJobs'
+import { useAIStatus } from '../../../api/ai'
+import { oneReceiptRefusal, photosLeft } from '../../ai/oneReceipt'
 import { queuedMessage, WAITS_FOR_AN_ACCOUNT } from '../../ai/queuedMessage'
 import './ReceiptScanTab.css'
 import { Button, IconButton } from '../../ui'
@@ -43,6 +45,9 @@ interface Props {
  */
 export function ReceiptScanTab({ budgetId, accountId, aiEnabled, onQueued, onClose }: Props) {
   const submitReceipt = useSubmitReceipt(budgetId)
+  // Unknown until the status loads: take the photos, and the server says
+  // if they are too many.
+  const maxViews = useAIStatus().data?.receipt_max_views ?? Infinity
   const [stage, setStage] = useState<Stage>({ kind: 'pick' })
   const [dragOver, setDragOver] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -56,6 +61,20 @@ export function ReceiptScanTab({ budgetId, accountId, aiEnabled, onQueued, onClo
     return () => previewUrls.forEach((url) => URL.revokeObjectURL(url))
   }, [previewUrls])
 
+  /** More photos of the same receipt, after any already chosen. Refused
+   *  whole, with the reason, when they cannot all be one receipt. */
+  const addFiles = useCallback(
+    (files: Iterable<File>) => {
+      const accepted = acceptAttachable(files)
+      if (accepted.length === 0) return
+      const next = [...(stage.kind === 'preview' ? stage.files : []), ...accepted]
+      const refusal = oneReceiptRefusal(next, maxViews)
+      if (refusal) toast.error(refusal)
+      else setStage({ kind: 'preview', files: next })
+    },
+    [stage, maxViews]
+  )
+
   // Clipboard paste handler — only active while this tab is mounted
   useEffect(() => {
     if (!aiEnabled) return
@@ -67,17 +86,7 @@ export function ReceiptScanTab({ budgetId, accountId, aiEnabled, onQueued, onClo
     }
     document.addEventListener('paste', onPaste)
     return () => document.removeEventListener('paste', onPaste)
-  }, [aiEnabled])
-
-  /** More photos of the same receipt, after any already chosen. */
-  function addFiles(files: Iterable<File>) {
-    const accepted = acceptAttachable(files)
-    if (accepted.length === 0) return
-    setStage((prev) => ({
-      kind: 'preview',
-      files: [...(prev.kind === 'preview' ? prev.files : []), ...accepted],
-    }))
-  }
+  }, [aiEnabled, addFiles])
 
   function removeFile(index: number) {
     setStage((prev) => {
@@ -167,10 +176,12 @@ export function ReceiptScanTab({ budgetId, accountId, aiEnabled, onQueued, onClo
             </div>
           ))}
         </div>
-        <Button variant="ghost" size="sm" onClick={() => fileInputRef.current?.click()}>
-          <ImagePlus aria-hidden />
-          Add another photo of this receipt
-        </Button>
+        {photosLeft(stage.files, maxViews) > 0 && (
+          <Button variant="ghost" size="sm" onClick={() => fileInputRef.current?.click()}>
+            <ImagePlus aria-hidden />
+            Add another photo of this receipt
+          </Button>
+        )}
         {fileInput}
         <Button
           variant="primary"

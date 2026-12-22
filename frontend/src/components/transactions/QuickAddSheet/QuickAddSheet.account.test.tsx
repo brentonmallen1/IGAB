@@ -30,7 +30,9 @@ vi.mock('../../../api/client', () => ({
 vi.mock('../../../api/transactions', () => ({
   useCreateTransaction: () => ({ mutateAsync: h.create, isPending: false }),
 }))
-vi.mock('../../../api/attachments', () => ({
+vi.mock('../../../api/attachments', async (importOriginal) => ({
+  isPdfAttachment: (await importOriginal<typeof import('../../../api/attachments')>())
+    .isPdfAttachment,
   ATTACHMENT_ACCEPT: '',
   acceptAttachable: (files: Iterable<File>) => Array.from(files),
   uploadFilesToTransaction: vi.fn(() => Promise.resolve({ failed: [] })),
@@ -251,6 +253,19 @@ describe('Scan receipt: the photo first, then the account', () => {
 
     expect(screen.getByRole('button', { name: 'One receipt (3 photos)' })).toBeDisabled()
     expect(screen.getByRole('button', { name: '3 receipts' })).not.toBeDisabled()
+  })
+
+  it('offers a PDF and a photo only as separate receipts', () => {
+    // The server refuses a PDF read beside photos; the choice used to send it
+    // and fail with a 422.
+    renderSheet()
+    fireEvent.click(scanButton())
+    pick(receipt('a.jpg'), new File(['%PDF'], 'b.pdf', { type: 'application/pdf' }))
+
+    const one = screen.getByRole('button', { name: 'One receipt (2 photos)' })
+    expect(one).toBeDisabled()
+    expect(one).toHaveAttribute('title', 'A PDF is read on its own, not with photos')
+    expect(screen.getByRole('button', { name: '2 receipts' })).not.toBeDisabled()
   })
 
   it('asks before closing while the photos wait on one receipt or several', () => {
