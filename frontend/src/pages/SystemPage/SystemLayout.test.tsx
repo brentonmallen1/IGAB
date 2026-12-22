@@ -44,7 +44,7 @@ function renderSystem() {
         </Route>
         <Route path="/budgets" element={<p>Budget picker</p>} />
       </Routes>
-    </MemoryRouter>,
+    </MemoryRouter>
   )
 }
 
