@@ -27,7 +27,12 @@ from igab.domain.matching import (
 )
 from igab.integrations.simplefin.client import SimpleFINFeed
 
-from .session_stubs import wire_connection, without_projected_interest, writable_session
+from .session_stubs import (
+    given_linked,
+    wire_connection,
+    without_projected_interest,
+    writable_session,
+)
 
 # ─── Import ID Generation Tests ──────────────────────────────────────────────
 
@@ -572,7 +577,7 @@ class TestSimpleFINSyncDeduplication:
         existing_txn.cleared = "cleared"
 
         wire_connection(mock_svc, conn)
-        mock_svc.account_repo.get_linked_simplefin_accounts = AsyncMock(return_value=[account])
+        given_linked(mock_svc, account)
         mock_svc.txn_repo.get_oldest_cleared_date_for_account = AsyncMock(
             return_value=date.today() - timedelta(days=5)
         )
@@ -660,7 +665,7 @@ class TestSimpleFINSyncDeduplication:
         existing_txn.cleared = "cleared"
 
         wire_connection(mock_svc, conn)
-        mock_svc.account_repo.get_linked_simplefin_accounts = AsyncMock(return_value=[account])
+        given_linked(mock_svc, account)
         mock_svc.txn_repo.get_oldest_cleared_date_for_account = AsyncMock(
             return_value=date.today() - timedelta(days=5)
         )
@@ -755,7 +760,7 @@ class TestSimpleFINSyncDeduplication:
         existing_txn.cleared = "cleared"
 
         wire_connection(mock_svc, conn)
-        mock_svc.account_repo.get_linked_simplefin_accounts = AsyncMock(return_value=[account])
+        given_linked(mock_svc, account)
         mock_svc.txn_repo.get_oldest_cleared_date_for_account = AsyncMock(
             return_value=date.today() - timedelta(days=5)
         )
@@ -926,7 +931,7 @@ class TestDedupScoring:
         unrelated_txn.cleared = "cleared"
 
         wire_connection(svc, conn)
-        svc.account_repo.get_linked_simplefin_accounts = AsyncMock(return_value=[account])
+        given_linked(svc, account)
         svc.txn_repo.get_oldest_cleared_date_for_account = AsyncMock(
             return_value=date.today() - timedelta(days=5)
         )
