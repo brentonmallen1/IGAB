@@ -1,6 +1,5 @@
 import { useEffect } from 'react'
 import { Navigate, Outlet } from 'react-router-dom'
-import { useBudgets } from '../../../api/budgets'
 import { Sidebar } from '../Sidebar/Sidebar'
 import { Header } from '../Header/Header'
 import { OfflineBanner } from '../../pwa/OfflineBanner'
@@ -14,37 +13,24 @@ import { ChatPanel } from '../../ai/chat/ChatPanel'
 import { useAppStore } from '../../../stores/appStore'
 import { useEdgeSwipeBack } from '../../../hooks/useEdgeSwipeBack'
 import { useFollowTodayOnResume } from '../../../hooks/useFollowTodayOnResume'
+import { useOpenBudget } from '../../../hooks/useOpenBudget'
 import './MainLayout.css'
 
 export function MainLayout() {
   const theme = useAppStore((s) => s.theme)
-  const currentBudgetId = useAppStore((s) => s.currentBudgetId)
-  const clearCurrentBudget = useAppStore((s) => s.clearCurrentBudget)
-  const { data: budgets, isSuccess, isFetching } = useBudgets()
+  // Null when no budget is open, or when the persisted id outlived its
+  // budget; without a budget every page renders empty with no way back.
+  const budgetId = useOpenBudget()
   // The installed PWA has no back gesture; the shell supplies one.
   const edgeBack = useEdgeSwipeBack()
   // Nor does it reload overnight: a budget left on this month follows the 1st.
   useFollowTodayOnResume()
-  // A persisted budget id can outlive the budget itself (deleted budget,
-  // recreated database). Without this check every page renders empty with
-  // no way back to the selector. The !isFetching guard keeps a mid-refetch
-  // cached list (isSuccess stays true) from condemning a just-created budget
-  // that only the in-flight response knows about.
-  const staleBudget =
-    currentBudgetId !== null &&
-    isSuccess &&
-    !isFetching &&
-    !budgets.some((b) => b.id === currentBudgetId)
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme)
   }, [theme])
 
-  useEffect(() => {
-    if (staleBudget) clearCurrentBudget()
-  }, [staleBudget, clearCurrentBudget])
-
-  if (!currentBudgetId || staleBudget) {
+  if (!budgetId) {
     return <Navigate to="/budgets" replace />
   }
 

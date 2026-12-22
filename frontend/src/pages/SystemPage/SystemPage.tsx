@@ -20,17 +20,17 @@ import {
   visibleSettingsSections,
   type SettingsSectionId,
 } from '../SettingsPage/settingsSections'
-import './SystemPage.css'
 
 /**
  * Settings for the whole installation — every budget, every user.
  *
- * Its own route outside the budget shell, on purpose. The shell redirects to
- * the budget picker whenever there is no budget to show, and these are the
- * controls you need precisely then: the database has been emptied, or
- * replaced, or never had anything in it, and the way back is a server backup.
- * Until this page existed you had to create a throwaway budget to reach the
- * restore button, writing to the very database you were about to overwrite.
+ * Reachable with no budget at all, on purpose. The budget shell redirects to
+ * the picker whenever there is no budget to show, and these are the controls
+ * you need precisely then: the database has been emptied, or replaced, or
+ * never had anything in it, and the way back is a server backup. Until this
+ * page existed you had to create a throwaway budget to reach the restore
+ * button, writing to the very database you were about to overwrite. With a
+ * budget open it sits in the shell like Settings does (SystemLayout).
  *
  * Which sections belong here is decided once, in settingsSections.ts.
  */
@@ -77,22 +77,20 @@ export function SystemPage() {
   }
 
   return (
-    <div className="system-page">
-      <SettingsShell
-        page="system"
-        sections={sections}
-        panels={panels}
-        hints={{
-          ai: AI_STATUS_LABEL[aiTone],
-        }}
-        navLabel="System sections"
-        navHeader={
-          <Link to={back.to} className="settings-nav__link">
-            <ArrowLeft size={13} aria-hidden="true" />
-            {back.label}
-          </Link>
-        }
-      />
-    </div>
+    <SettingsShell
+      page="system"
+      sections={sections}
+      panels={panels}
+      hints={{
+        ai: AI_STATUS_LABEL[aiTone],
+      }}
+      navLabel="System sections"
+      navHeader={
+        <Link to={back.to} className="settings-nav__link">
+          <ArrowLeft size={13} aria-hidden="true" />
+          {back.label}
+        </Link>
+      }
+    />
   )
 }

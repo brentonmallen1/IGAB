@@ -1,5 +1,7 @@
-/* System sits outside MainLayout (see App.tsx), so nothing above it gives
-   the shell a height to fill — this is that height, and nothing else. No
+/* Only for System with no budget open: then it sits outside MainLayout
+   (SystemLayout), so nothing above it gives the shell a height to fill —
+   this is that height, and nothing else. With a budget open, MainLayout's
+   main is the container, the same as for Settings. No
    header band here: the shell's own nav carries the way back (navHeader),
    and a section carries its own title. A second banner above the shell
    used to repeat that title in different type; this is what replaced it. */
