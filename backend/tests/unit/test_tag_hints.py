@@ -141,6 +141,18 @@ class TestWhatTheReviewProposes:
             "dispensable",
         }
 
+    @pytest.mark.parametrize(
+        ("category", "group", "expected"),
+        [
+            # "Shopping" matched; the name is groceries, and groceries are a need.
+            ("Grocery Shopping", "Everyday", []),
+            # "Dining" matched on the group; the Essential hint matched too.
+            ("Groceries", "Food & Dining", ["essential"]),
+        ],
+    )
+    def test_a_need_is_never_offered_dispensable(self, category, group, expected):
+        assert [s.system_key for s in suggest_review_tags(category, group)] == expected
+
     def test_a_category_can_be_offered_more_than_one(self):
         # Real case from the dev database: the import used to WRITE
         # Long-term expense here, on a category that is plainly a

@@ -19,7 +19,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from functools import cache
 
-from igab.domain.tag_implication import implied_by
+from igab.domain.tag_implication import DISPENSABLE_KEY, implied_by
 
 
 @dataclass(frozen=True)
@@ -92,13 +92,20 @@ TAG_HINTS: tuple[TagHint, ...] = (
     TagHint("cost_of_living", (*_SUBSCRIPTION, "gym", "storage", "maintenance"), False),
     TagHint("debt_principal", ("loan payment", "debt payment", "principal"), False),
     # The small things that add up. "dining" and not "food": groceries are
-    # food and a need.
+    # food and a need. A fragment still finds "Grocery Shopping" and a
+    # "Food & Dining" group, so `suggest_review_tags` drops this hint from a
+    # need.
     TagHint(
         "dispensable",
         ("dining", "coffee", "takeout", "take-out", "shopping", "entertainment"),
         False,
     ),
 )
+
+#: A category named for groceries is a need, never offered Dispensable.
+#: "grocer" finds Grocery as well as Groceries; the Essential hint's
+#: "groceries" alone does not.
+_GROCERIES = ("grocer",)
 
 
 @cache
@@ -154,6 +161,11 @@ def suggest_review_tags(
         matched = _matched_name(hint, category_name, group_name)
         if matched is not None:
             out.append(TagSuggestion(system_key=hint.system_key, matched_on=matched))
+    # A need is never offered Dispensable: one the Essential hint matched, or
+    # one named for groceries.
+    need = any(x.system_key == "essential" for x in out)
+    if need or _pattern(_GROCERIES).search(category_name.lower()):
+        out = [x for x in out if x.system_key != DISPENSABLE_KEY]
     held_keys = set(held)
     implied = implied_by(held_keys | {x.system_key for x in out})
     return [x for x in out if x.system_key not in held_keys and x.system_key not in implied]
