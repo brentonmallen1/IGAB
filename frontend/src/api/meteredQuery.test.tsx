@@ -1,4 +1,9 @@
-import { QueryClient, QueryClientProvider, focusManager, onlineManager } from '@tanstack/react-query'
+import {
+  QueryClient,
+  QueryClientProvider,
+  focusManager,
+  onlineManager,
+} from '@tanstack/react-query'
 import { renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -49,12 +54,15 @@ describe('METERED_QUERY', () => {
     onlineManager.setOnline(true)
   })
 
-  it.each(METERED)('%s does not spend another request when the window regains focus', async (_name, useHook) => {
-    // Given a metered query that has fetched once and gone stale
-    // When the window loses and regains focus, and the network drops and returns
-    // Then nothing is fetched again until someone asks
-    expect(await fetchesAfterLeavingAndReturning(useHook)).toBe(1)
-  })
+  it.each(METERED)(
+    '%s does not spend another request when the window regains focus',
+    async (_name, useHook) => {
+      // Given a metered query that has fetched once and gone stale
+      // When the window loses and regains focus, and the network drops and returns
+      // Then nothing is fetched again until someone asks
+      expect(await fetchesAfterLeavingAndReturning(useHook)).toBe(1)
+    }
+  )
 
   it('leaves queries over our own database refetching on focus', async () => {
     // Given the settings list, which only reads this app's database
