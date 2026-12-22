@@ -6,7 +6,7 @@
 export interface DispensableFigures {
   /** Spent, net of refunds. */
   total: number
-  /** Outflow rows: a refund is not a purchase. */
+  /** Baskets that spent: a split is one purchase, a refund none. */
   purchases: number
   average_purchase: number | null
   /** Purchases strictly under `small_purchase_limit`, and what they came to. */

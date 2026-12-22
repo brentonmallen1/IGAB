@@ -73,6 +73,7 @@ async def dispensable(
     since = min(start, first_bar, previous.start if previous else start)
     rows = [
         DispensableRow(
+            basket_id=r.basket_id,
             category_id=r.category_id,
             category_name=r.category_name,
             group_name=r.group_name,

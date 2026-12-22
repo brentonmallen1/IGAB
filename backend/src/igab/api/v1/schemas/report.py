@@ -1898,7 +1898,7 @@ class DispensableFigures(ApiModel):
 
     #: Spent, net of refunds.
     total: Decimal
-    #: Outflow rows: a refund is not a purchase.
+    #: Baskets that spent: a split is one purchase, a refund none.
     purchases: int
     #: None with no purchases.
     average_purchase: Decimal | None

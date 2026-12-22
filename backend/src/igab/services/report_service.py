@@ -100,6 +100,7 @@ from igab.repositories.txn_filters import (
     PARENT_ROW,
     PAYEE_OF_RECORD,
     POSTED,
+    PURCHASE_ID,
     SPENDING_ROW,
     SUBSCRIPTION_CHARGE,
     account_scope,
@@ -1105,9 +1106,7 @@ class ReportService:
                     CategoryGroup.name.label("group_name"),
                     PAYEE_OF_RECORD.label("payee_id"),
                     Payee.name.label("payee_name"),
-                    func.coalesce(Transaction.parent_transaction_id, Transaction.id).label(
-                        "txn_id"
-                    ),
+                    PURCHASE_ID.label("txn_id"),
                     ACTIVITY_CLASS.label("cls"),
                 )
             )

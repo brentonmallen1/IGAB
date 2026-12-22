@@ -92,6 +92,7 @@ from igab.repositories.txn_filters import (
     POSTED,
     PREDATES_IMPORT,
     PROVISIONALLY_LINKED,
+    PURCHASE_ID,
     SPENDING_ROW,
     UNCLAIMED_BANK_ROW,
     UNCLAIMED_CARD_ROW,
@@ -1593,15 +1594,17 @@ class TransactionRepository(BaseRepository[Transaction]):
 
     async def dispensable_rows(self, budget_id: uuid.UUID, since: date, until: date) -> list:
         """Every dispensable row (`DISPENSABLE_ROW`) dated in [since, until]:
-        (category_id, category_name, group_name, payee_id, payee_name, date,
-        amount), oldest first.
+        (basket_id, category_id, category_name, group_name, payee_id,
+        payee_name, date, amount), oldest first.
 
         Rows, not totals: the report reads three windows (this one, the one
         before, twelve months of bars) and a purchase's size, and
         `domain.dispensable` does all of that from one read. A split leg is
-        named by its basket's payee (`PAYEE_OF_RECORD`)."""
+        named by its basket's payee (`PAYEE_OF_RECORD`) and carries its
+        basket's id — the parent's, so a split's legs are one purchase."""
         q = (
             select(
+                PURCHASE_ID.label("basket_id"),
                 Transaction.category_id,
                 Category.name.label("category_name"),
                 CategoryGroup.name.label("group_name"),

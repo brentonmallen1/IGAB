@@ -123,6 +123,94 @@ class TestWhatCounts:
         assert r["current"]["purchases"] == 1
         assert [c["total"] for c in r["categories"]] == [D("30.00")]
 
+    async def test_a_split_with_two_dispensable_legs_is_one_purchase(self, db_session):
+        """A purchase is a basket: one visit to Harborstone Market with Coffee
+        5.00 and Dining Out 8.00 is one purchase of 13.00 — not two of 6.50,
+        and not a repeat payee. 13.00 is under the limit, so the basket is one
+        small purchase."""
+        h = await _budget(db_session)
+        dining = await create_category(db_session, h["budget"], h["everyday"], "Dining Out")
+        await tag_with_system_tags(db_session, dining, "dispensable")
+        market = await create_payee(db_session, h["budget"], "Harborstone Market")
+        when = date(2026, 5, 3)
+        parent = await _spend(
+            db_session, h, "-13.00", when=when, category=None, is_split=True, payee=market
+        )
+        await _spend(db_session, h, "-5.00", when=when, parent_transaction_id=parent.id)
+        await create_transaction(
+            db_session,
+            h["budget"],
+            h["checking"],
+            "-8.00",
+            when,
+            category=dining,
+            parent_transaction_id=parent.id,
+        )
+
+        r = await _report(db_session, h["budget"])
+
+        assert r["current"] == {
+            "total": D("13.00"),
+            "purchases": 1,
+            "average_purchase": D("13.00"),
+            "small_count": 1,
+            "small_total": D("13.00"),
+        }
+        assert r["repeat_payees"] == []
+        assert sorted((c["name"], c["purchases"]) for c in r["categories"]) == [
+            ("Coffee", 1),
+            ("Dining Out", 1),
+        ]
+
+    async def test_a_basket_is_small_by_its_dispensable_amount(self, db_session):
+        """A 50.00 split at Harborstone Market: Coffee 12.00, Groceries 38.00.
+        Only the Coffee leg is Dispensable, so the basket is a 12.00 purchase
+        and small — the groceries beside it are not what it spent here. Two
+        such visits make the market a repeat payee at 24.00."""
+        h = await _budget(db_session)
+        market = await create_payee(db_session, h["budget"], "Harborstone Market")
+        for day in (3, 17):
+            when = date(2026, 5, day)
+            parent = await _spend(
+                db_session, h, "-50.00", when=when, category=None, is_split=True, payee=market
+            )
+            await _spend(db_session, h, "-12.00", when=when, parent_transaction_id=parent.id)
+            await _spend(
+                db_session,
+                h,
+                "-38.00",
+                when=when,
+                category="groceries",
+                parent_transaction_id=parent.id,
+            )
+
+        r = await _report(db_session, h["budget"])
+
+        assert r["current"]["total"] == D("24.00")
+        assert r["current"]["purchases"] == 2
+        assert r["current"]["average_purchase"] == D("12.00")
+        assert (r["current"]["small_count"], r["current"]["small_total"]) == (2, D("24.00"))
+        assert [(p["name"], p["purchases"], p["total"]) for p in r["repeat_payees"]] == [
+            ("Harborstone Market", 2, D("24.00"))
+        ]
+
+    async def test_a_split_netting_a_refund_leg_is_one_purchase_of_the_net(self, db_session):
+        """Coffee -30.00 and a Coffee +5.00 return in one basket: one purchase
+        of 25.00, netted the way the total is, and not small."""
+        h = await _budget(db_session)
+        parent = await _spend(db_session, h, "-25.00", category=None, is_split=True)
+        await _spend(db_session, h, "-30.00", parent_transaction_id=parent.id)
+        await _spend(db_session, h, "5.00", parent_transaction_id=parent.id)
+
+        cur = (await _report(db_session, h["budget"]))["current"]
+
+        assert (cur["total"], cur["purchases"], cur["average_purchase"]) == (
+            D("25.00"),
+            1,
+            D("25.00"),
+        )
+        assert cur["small_count"] == 0
+
     async def test_off_budget_transfers_pending_and_deleted_rows_do_not_count(self, db_session):
         h = await _budget(db_session)
         b = h["budget"]

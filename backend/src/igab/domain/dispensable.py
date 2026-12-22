@@ -10,8 +10,12 @@ Two kinds of figure, kept apart on purpose:
 - **Spent** (`total`, a category's total, a month's bar) nets refunds, as the
   envelope's activity does: a returned $30 order is $30 not spent.
 - **Purchases** (`purchases`, `average_purchase`, the small ones, a payee's
-  count) count outflow rows. A refund is not a purchase, and netting one into a
-  count would make "how often" read lower for every return.
+  count) count baskets. A basket is one transaction, its split legs together,
+  and its amount is what its Dispensable legs came to, net of refunds the way
+  the total is. One trip to the market with Coffee and Dining Out on the
+  receipt is one purchase, not two. A basket that nets to money back (a
+  refund) is not a purchase, and netting one into a count would make "how
+  often" read lower for every return.
 """
 
 import uuid
@@ -33,6 +37,8 @@ REPEAT_PAYEE_LIMIT = 10
 class DispensableRow:
     """One leaf row: a split leg is its own row, named by its basket's payee."""
 
+    #: The transaction the row belongs to: a split leg's parent, else itself.
+    basket_id: uuid.UUID
     category_id: uuid.UUID
     category_name: str
     group_name: str
@@ -62,12 +68,12 @@ class Window:
 class Figures:
     #: Spent, net of refunds: positive when more went out than came back.
     total: Decimal
-    #: Outflow rows.
+    #: Baskets that spent (`baskets`).
     purchases: int
-    #: What the outflows came to, over how many there were. None with no
+    #: What the purchases came to, over how many there were. None with no
     #: purchases: there is no average of nothing.
     average_purchase: Decimal | None
-    #: Outflows strictly under the small-purchase limit, and what they came to.
+    #: Purchases strictly under the small-purchase limit, and what they came to.
     small_count: int
     small_total: Decimal
 
@@ -88,7 +94,7 @@ class PayeeLine:
     payee_id: uuid.UUID
     name: str
     purchases: int
-    #: What the purchases came to (outflows only, as the count is).
+    #: What the purchases came to (refund baskets left out, as the count is).
     total: Decimal
 
 
@@ -105,13 +111,21 @@ def _spent(rows: Iterable[DispensableRow]) -> Decimal:
     return -sum((r.amount for r in rows), ZERO)
 
 
-def _outflows(rows: Iterable[DispensableRow]) -> list[Decimal]:
-    return [-r.amount for r in rows if r.amount < 0]
+def baskets(rows: Iterable[DispensableRow]) -> list[Decimal]:
+    """The purchases among these rows: each basket (`txn_filters.PURCHASE_ID`)
+    summed, spent positive, keeping only the baskets that spent.
+
+    Payee Analysis and Day Patterns group by the same id but count a refund as
+    a visit too; here a refund is never a purchase (the module docstring)."""
+    spent: dict[uuid.UUID, Decimal] = {}
+    for r in rows:
+        spent[r.basket_id] = spent.get(r.basket_id, ZERO) - r.amount
+    return [x for x in spent.values() if x > 0]
 
 
-def is_small(amount: Decimal, limit: Decimal = SMALL_PURCHASE_LIMIT) -> bool:
-    """A purchase (an outflow) strictly under the limit."""
-    return amount < 0 and -amount < limit
+def is_small(spent: Decimal, limit: Decimal = SMALL_PURCHASE_LIMIT) -> bool:
+    """A purchase (spent positive, as `baskets` gives it) strictly under the limit."""
+    return 0 < spent < limit
 
 
 def within(rows: Iterable[DispensableRow], window: Window) -> list[DispensableRow]:
@@ -123,13 +137,13 @@ def figures(
 ) -> Figures:
     """The headline figures over one window."""
     inside = within(rows, window)
-    outflows = _outflows(inside)
-    small = [-r.amount for r in inside if is_small(r.amount, limit)]
-    gross = sum(outflows, ZERO)
+    purchases = baskets(inside)
+    small = [x for x in purchases if is_small(x, limit)]
+    gross = sum(purchases, ZERO)
     return Figures(
         total=_spent(inside),
-        purchases=len(outflows),
-        average_purchase=quantize_cents(gross / len(outflows)) if outflows else None,
+        purchases=len(purchases),
+        average_purchase=quantize_cents(gross / len(purchases)) if purchases else None,
         small_count=len(small),
         small_total=sum(small, ZERO),
     )
@@ -170,7 +184,7 @@ def category_lines(
             group_name=group,
             total=_spent(now.get(cid, [])),
             previous_total=_spent(before.get(cid, [])) if previous is not None else None,
-            purchases=len(_outflows(now.get(cid, []))),
+            purchases=len(baskets(now.get(cid, []))),
         )
         for cid, (name, group) in names.items()
     ]
@@ -183,16 +197,17 @@ def repeat_payees(
     """The payees bought from more than once in the window, most often first:
     the repeats nobody remembers individually.
 
-    One purchase is not a repeat, so a payee seen once is not listed. A row
-    with no payee names nothing and is left out."""
-    seen: dict[uuid.UUID, tuple[str, list[Decimal]]] = {}
+    One purchase is not a repeat, so a payee seen once is not listed, and a
+    split's legs are one purchase (`baskets`). A row with no payee names
+    nothing and is left out."""
+    seen: dict[uuid.UUID, tuple[str, list[DispensableRow]]] = {}
     for r in within(rows, window):
-        if r.payee_id is None or r.amount >= 0:
-            continue
-        seen.setdefault(r.payee_id, (r.payee_name or "", []))[1].append(-r.amount)
+        if r.payee_id is not None:
+            seen.setdefault(r.payee_id, (r.payee_name or "", []))[1].append(r)
+    by_payee = {pid: (name, baskets(rs)) for pid, (name, rs) in seen.items()}
     lines = [
         PayeeLine(payee_id=pid, name=name, purchases=len(amounts), total=sum(amounts, ZERO))
-        for pid, (name, amounts) in seen.items()
+        for pid, (name, amounts) in by_payee.items()
         if len(amounts) > 1
     ]
     lines.sort(key=lambda x: (-x.purchases, -x.total, x.name))
