@@ -27,8 +27,9 @@ export function useSettings() {
     queryFn: fetchSettings,
     staleTime: 60_000,
     // app_settings is a global singleton shared by every device in the
-    // household: without this, a change made on the phone never appears on a
-    // desktop Settings page that is already open (and vice versa).
+    // household, so each newly opened Settings view fetches fresh rather than
+    // trusting the cache. A view already open catches up with a change made on
+    // the other device through the app-wide refetch on window focus.
     refetchOnMount: 'always',
   })
 }
