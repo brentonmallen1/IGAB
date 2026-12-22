@@ -92,9 +92,15 @@ def _covers(account_id: str, **row) -> RunAccount:
 EMPTY = {"feed_txn_count": 0, "bank_balance": None}
 
 
-def _standing(*runs: Run) -> list[tuple[int, list[str]]]:
+def _syncing(runs) -> set[str]:
+    """Every account the runs mention, as the accounts the sync still takes."""
+    return {a.account_id for run in runs for a in run.accounts if a.account_id is not None}
+
+
+def _standing(*runs: Run, syncing: set[str] | None = None) -> list[tuple[int, list[str]]]:
     """Each standing run's seq and kinds, so a case reads as one line."""
-    return [(run.seq, found.attention) for run, found in current_findings(runs)]
+    found = current_findings(runs, _syncing(runs) if syncing is None else syncing)
+    return [(run.seq, f.attention) for run, f in found]
 
 
 class TestCurrentFindings:
@@ -152,7 +158,7 @@ class TestCurrentFindings:
     def test_only_the_latest_failure_stands(self):
         older = Run(seq=1, status="error", error="Bridge did not answer", accounts=[])
         newer = Run(seq=2, status="error", error="Bridge refused the token", accounts=[])
-        [(run, found)] = current_findings([older, newer])
+        [(run, found)] = current_findings([older, newer], set())
         assert found.failed == [{"error": "Bridge refused the token"}]
 
     def test_one_connections_failure_is_not_cleared_by_another(self):
@@ -166,6 +172,41 @@ class TestCurrentFindings:
         savings = Run(seq=2, accounts=[_covers("savings")])
         assert _standing(full, savings) == [(1, ["refused_anchors"])]
         assert _standing(full, savings, Run(seq=3, accounts=[_covers("card")])) == []
+
+    def test_an_account_the_sync_no_longer_takes_has_no_standing_finding(self):
+        """The regression: checking's link broke, the person unlinked it, and
+        no run would ever cover it again — so its finding stood until the log
+        was purged, lighting the dot with nothing left to do about it."""
+        refusal = {"account_id": "card", "account_name": "Sapphire Visa", "text": "refused"}
+        full = Run(
+            seq=1,
+            status="degraded",
+            orphaned_links=[{"account_id": "checking"}],
+            balance_drift=[{"account_id": "card"}],
+            refused_anchors=[refusal],
+            accounts=[_covers("checking", orphaned=True), _covers("card"), _covers("savings")],
+        )
+        later = Run(seq=2, accounts=[_covers("savings")])
+        assert _standing(full, later, syncing={"savings"}) == []
+
+    def test_an_account_still_syncing_keeps_its_finding(self):
+        full = Run(
+            seq=1,
+            orphaned_links=[{"account_id": "checking"}],
+            accounts=[_covers("checking", orphaned=True), _covers("savings")],
+        )
+        later = Run(seq=2, accounts=[_covers("savings")])
+        assert _standing(full, later, syncing={"checking"}) == [(1, ["orphaned_links", "unserved"])]
+
+    def test_a_connections_findings_do_not_depend_on_its_accounts(self):
+        """A lapse, a failure and a sentence-only refusal are the bank's: an
+        empty target list leaves them standing."""
+        lapsed = Run(seq=1, bank_errors=[LAPSED], refused_anchors=["Sapphire Visa: refused"])
+        failed = Run(seq=2, connection_id="conn-2", status="error", error="Down", accounts=[])
+        assert _standing(lapsed, failed, syncing=set()) == [
+            (1, ["needs_auth", "refused_anchors"]),
+            (2, ["failed"]),
+        ]
 
     def test_a_lapse_stands_until_the_next_run_that_reached_the_bank(self):
         """The bridge reports every lapse on every request, so any reached run

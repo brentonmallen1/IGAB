@@ -10,7 +10,7 @@ for — so the dot and the log disagreed about the same run.
 Pure: it reads a run's recorded fields and nothing else.
 """
 
-from collections.abc import Hashable, Iterable, Sequence
+from collections.abc import Collection, Hashable, Iterable, Sequence
 from dataclasses import dataclass, replace
 from decimal import Decimal
 from typing import Any, Protocol
@@ -135,9 +135,18 @@ def _account_key(account_id: Any) -> str:
     return str(account_id)
 
 
-def current_findings[R: RunLike](runs: Iterable[R]) -> list[tuple[R, Findings]]:
+def current_findings[R: RunLike](
+    runs: Iterable[R], syncing: Collection[Any]
+) -> list[tuple[R, Findings]]:
     """The findings that still stand, each with the run that found it,
     oldest run first. The one answer to "what is wrong right now".
+
+    `syncing` is the accounts the sync still takes as targets
+    (`AccountRepository.get_syncing`, the query the sync chooses them by). A
+    finding about any other account no longer stands: once an account is
+    unlinked, closed, deleted or has its sync turned off, no run will ever
+    cover it again, so its broken link lit the dot until the log was purged,
+    with nothing the person could do about it.
 
     A finding stands until a later run looks at the same thing again:
 
@@ -157,6 +166,7 @@ def current_findings[R: RunLike](runs: Iterable[R]) -> list[tuple[R, Findings]]:
     run and each connection's newest reached and newest unthrottled runs
     (`SyncRunRepository.runs_for_health` fetches exactly those).
     """
+    targets = {_account_key(a) for a in syncing}
     seen_accounts: set[str] = set()
     reached: set[Hashable] = set()
     settled: set[Hashable] = set()
@@ -164,7 +174,7 @@ def current_findings[R: RunLike](runs: Iterable[R]) -> list[tuple[R, Findings]]:
     for run in sorted(runs, key=lambda r: r.seq, reverse=True):
         found = findings_of(run)
         covered = {_account_key(a.account_id) for a in run.accounts if a.account_id is not None}
-        fresh = covered - seen_accounts
+        fresh = (covered - seen_accounts) & targets
         seen_accounts |= covered
         speaks_for_bank = run.status in REACHED_STATUSES and run.connection_id not in reached
         if run.status in REACHED_STATUSES:

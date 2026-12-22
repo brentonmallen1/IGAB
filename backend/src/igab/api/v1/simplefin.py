@@ -548,7 +548,9 @@ async def get_sync_health(
     ago would claim a link is broken after it was fixed, and an app that
     cries wolf is one whose badges get ignored — which is the failure mode
     this whole feature exists to correct. Each carries the id of the run it
-    came from.
+    came from. A finding about an account the sync no longer takes —
+    unlinked, closed, deleted, sync off — does not stand at all: no run will
+    look at it again.
     """
     candidates = await runs.runs_for_health(budget_id)
     if not candidates:
@@ -560,7 +562,8 @@ async def get_sync_health(
     unserved: list[UnservedAccount] = []
     still_off: list[dict] = []
     refused: list[str] = []
-    for run, found in current_findings(candidates):
+    syncing = [a.id for a in await account_repo.get_syncing(budget_id)]
+    for run, found in current_findings(candidates, syncing):
         failed.extend(
             {**f, "connection_id": run.connection_id, "run_id": run.id} for f in found.failed
         )

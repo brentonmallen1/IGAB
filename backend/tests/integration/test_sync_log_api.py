@@ -99,6 +99,29 @@ async def _covers(db_session, run, *accounts, **row) -> None:
     await db_session.flush()
 
 
+async def _linked(db_session, budget, name: str, connection=None):
+    """An account a connection syncs (the budget's, unless named): linked,
+    open, sync on — what a run covers and what its findings are about."""
+    account = await create_account(db_session, budget, name, simplefin_account_id=f"ACT-{name}")
+    account.simplefin_connection_id = (connection or await _connection(db_session, budget)).id
+    await db_session.flush()
+    return account
+
+
+#: Every way an account stops being one the sync takes as a target, each
+#: through the endpoint a person would use.
+LEAVES_THE_SYNC = {
+    "unlinked": ("DELETE", "/api/v1/accounts/{id}/link-simplefin", None),
+    "closed": ("PATCH", "/api/v1/accounts/{id}", {"is_closed": True}),
+    "deleted": ("DELETE", "/api/v1/accounts/{id}", None),
+    "sync turned off": (
+        "PATCH",
+        "/api/v1/accounts/{id}/simplefin-settings?simplefin_sync_enabled=false",
+        None,
+    ),
+}
+
+
 class TestSyncRunList:
     @pytest.mark.asyncio
     async def test_runs_come_back_newest_first(self, api_client, db_session):
@@ -170,7 +193,7 @@ class TestSyncHealth:
     @pytest.mark.asyncio
     async def test_health_reports_an_orphaned_link(self, api_client, db_session):
         budget = await _budget(api_client, db_session)
-        checking = await create_account(db_session, budget, "Harborstone Checking")
+        checking = await _linked(db_session, budget, "Harborstone Checking")
         run = await _add_run(
             db_session, budget, status="degraded", orphaned_links=[_orphan(checking)]
         )
@@ -187,7 +210,7 @@ class TestSyncHealth:
         """Health reads the latest run, not the latest problem. A finding that
         outlives its fix is how a badge becomes noise people scroll past."""
         budget = await _budget(api_client, db_session)
-        checking = await create_account(db_session, budget, "Harborstone Checking")
+        checking = await _linked(db_session, budget, "Harborstone Checking")
         broken = await _add_run(
             db_session, budget, status="degraded", orphaned_links=[_orphan(checking)]
         )
@@ -210,8 +233,8 @@ class TestSyncHealth:
         alone, and both findings vanished though nothing about the checking
         account had been looked at again."""
         budget = await _budget(api_client, db_session)
-        checking = await create_account(db_session, budget, "Harborstone Checking")
-        savings = await create_account(db_session, budget, "Cascade Point HYSA")
+        checking = await _linked(db_session, budget, "Harborstone Checking")
+        savings = await _linked(db_session, budget, "Cascade Point HYSA")
         full = await _add_run(
             db_session, budget, status="degraded", orphaned_links=[_orphan(checking)]
         )
@@ -237,8 +260,8 @@ class TestSyncHealth:
         self, api_client, db_session
     ):
         budget = await _budget(api_client, db_session)
-        checking = await create_account(db_session, budget, "Harborstone Checking")
-        savings = await create_account(db_session, budget, "Cascade Point HYSA")
+        checking = await _linked(db_session, budget, "Harborstone Checking")
+        savings = await _linked(db_session, budget, "Cascade Point HYSA")
         full = await _add_run(
             db_session, budget, status="degraded", orphaned_links=[_orphan(checking)]
         )
@@ -266,8 +289,8 @@ class TestSyncHealth:
         a one-account sync of savings cleared the card's refusal, though the
         card's anchor was still unwritten."""
         budget = await _budget(api_client, db_session)
-        card = await create_account(db_session, budget, "Sapphire Visa")
-        savings = await create_account(db_session, budget, "Cascade Point HYSA")
+        card = await _linked(db_session, budget, "Sapphire Visa")
+        savings = await _linked(db_session, budget, "Cascade Point HYSA")
         full = await _add_run(
             db_session, budget, status="degraded", refused_anchors=[_refusal(card)]
         )
@@ -288,8 +311,8 @@ class TestSyncHealth:
         self, api_client, db_session
     ):
         budget = await _budget(api_client, db_session)
-        card = await create_account(db_session, budget, "Sapphire Visa")
-        savings = await create_account(db_session, budget, "Cascade Point HYSA")
+        card = await _linked(db_session, budget, "Sapphire Visa")
+        savings = await _linked(db_session, budget, "Cascade Point HYSA")
         full = await _add_run(
             db_session, budget, status="degraded", refused_anchors=[_refusal(card)]
         )
@@ -320,6 +343,74 @@ class TestSyncHealth:
         await db_session.commit()
         body = (await api_client.get(f"/api/v1/{budget.id}/simplefin/sync-runs/health")).json()
         assert body["refused_anchors"] == []
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("how", list(LEAVES_THE_SYNC))
+    async def test_a_finding_on_an_account_that_left_the_sync_clears(
+        self, api_client, db_session, how
+    ):
+        """No run will ever cover an account the sync no longer takes, so its
+        finding stood until the log was purged: Harborstone Checking was
+        unlinked after its link broke, and the nav dot, the banner and the
+        System warning went on calling it broken for a month, with nothing
+        the person could do and no cloud on the account to say which."""
+        budget = await _budget(api_client, db_session)
+        checking = await _linked(db_session, budget, "Harborstone Checking")
+        savings = await _linked(db_session, budget, "Cascade Point HYSA")
+        card = await _linked(db_session, budget, "Sapphire Visa")
+        full = await _add_run(
+            db_session,
+            budget,
+            status="degraded",
+            orphaned_links=[_orphan(checking)],
+            refused_anchors=[_refusal(card)],
+        )
+        await _covers(
+            db_session, full, checking, orphaned=True, feed_txn_count=0, bank_balance=None
+        )
+        await _covers(db_session, full, savings, card)
+        await db_session.commit()
+
+        for account in (checking, card):
+            method, path, body = LEAVES_THE_SYNC[how]
+            resp = await api_client.request(
+                method, path.format(id=account.id), **({"json": body} if body else {})
+            )
+            assert resp.status_code < 300, resp.text
+        later = await _add_run(db_session, budget, status="ok")
+        await _covers(db_session, later, savings)
+        await db_session.commit()
+
+        body = (await api_client.get(f"/api/v1/{budget.id}/simplefin/sync-runs/health")).json()
+
+        assert body["orphaned_links"] == []
+        assert body["unserved"] == []
+        assert body["refused_anchors"] == []
+        assert body["attention"] == []
+
+    @pytest.mark.asyncio
+    async def test_a_finding_on_an_account_still_syncing_stands(self, api_client, db_session):
+        """The other side of the filter: an account the sync still takes keeps
+        its finding until a run covers it, whatever happens to its neighbours."""
+        budget = await _budget(api_client, db_session)
+        checking = await _linked(db_session, budget, "Harborstone Checking")
+        savings = await _linked(db_session, budget, "Cascade Point HYSA")
+        full = await _add_run(
+            db_session, budget, status="degraded", orphaned_links=[_orphan(checking)]
+        )
+        await _covers(
+            db_session, full, checking, orphaned=True, feed_txn_count=0, bank_balance=None
+        )
+        await _covers(db_session, full, savings)
+        resp = await api_client.request("DELETE", f"/api/v1/accounts/{savings.id}/link-simplefin")
+        assert resp.status_code == 204, resp.text
+        await db_session.commit()
+
+        body = (await api_client.get(f"/api/v1/{budget.id}/simplefin/sync-runs/health")).json()
+
+        assert [o["account_id"] for o in body["orphaned_links"]] == [str(checking.id)]
+        assert [u["account_id"] for u in body["unserved"]] == [str(checking.id)]
+        assert body["attention"] == ["orphaned_links", "unserved"]
 
     @pytest.mark.asyncio
     async def test_a_failed_run_needs_attention(self, api_client, db_session):
@@ -381,7 +472,7 @@ class TestSyncHealth:
         budget = await _budget(api_client, db_session)
         harborstone = await create_simplefin_connection(db_session, api_client.test_user, budget)
         card_issuer = await create_simplefin_connection(db_session, api_client.test_user, budget)
-        checking = await create_account(db_session, budget, "Harborstone Checking")
+        checking = await _linked(db_session, budget, "Harborstone Checking", harborstone)
         broken = await _add_run(
             db_session,
             budget,
@@ -409,7 +500,7 @@ class TestSyncHealth:
         harborstone = await create_simplefin_connection(db_session, api_client.test_user, budget)
         card_issuer = await create_simplefin_connection(db_session, api_client.test_user, budget)
         auth = {"code": "con.auth", "message": "Auth required", "connection_id": "MBR-1"}
-        checking = await create_account(db_session, budget, "Harborstone Checking")
+        checking = await _linked(db_session, budget, "Harborstone Checking", harborstone)
         broken = await _add_run(
             db_session,
             budget,

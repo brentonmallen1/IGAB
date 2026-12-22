@@ -666,12 +666,16 @@ class SimpleFINService:
         # every linked account in the budget, so with two banks connected
         # each one's run reported the other's accounts as broken links.
         siblings = await self.claim_for_sole(budget_id)
-        all_linked = await self.account_repo.get_linked_simplefin_accounts(budget_id)
-        candidates = [a for a in all_linked if a.simplefin_connection_id in (None, conn.id)]
+        # A named account syncs even with its sync off; a whole-budget sync
+        # takes only the accounts whose sync is on.
+        pool = (
+            await self.account_repo.get_linked_simplefin_accounts(budget_id)
+            if account_simplefin_id
+            else await self.account_repo.get_syncing(budget_id)
+        )
+        candidates = [a for a in pool if a.simplefin_connection_id in (None, conn.id)]
         if account_simplefin_id:
             candidates = [a for a in candidates if a.simplefin_account_id == account_simplefin_id]
-        else:
-            candidates = [a for a in candidates if a.simplefin_sync_enabled]
 
         if not candidates:
             return {"imported": 0, "skipped": 0, "error": "No linked accounts to sync"}
