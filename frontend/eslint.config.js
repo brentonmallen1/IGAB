@@ -64,7 +64,8 @@ const NO_BARE_PARSE_FLOAT = {
  * for a default again.
  */
 const NO_UNFORMATTED_CHART_TOOLTIP = {
-  selector: "JSXOpeningElement[name.name='ChartTooltip']:not(:has(JSXAttribute[name.name='formatter']))",
+  selector:
+    "JSXOpeningElement[name.name='ChartTooltip']:not(:has(JSXAttribute[name.name='formatter']))",
   message:
     'ChartTooltip needs an explicit formatter. Pass formatMoney from useFormatters() for money ' +
     '(it honours currency, number format and privacy mode), or a unit-specific formatter for ' +
@@ -112,7 +113,8 @@ const NO_UNFORMATTED_NUMERIC_AXIS = [
  */
 const NO_HAND_ROLLED_MONEY_AXIS = [
   {
-    selector: "JSXAttribute[name.name='tickFormatter'] > JSXExpressionContainer > Identifier[name='formatMoney']",
+    selector:
+      "JSXAttribute[name.name='tickFormatter'] > JSXExpressionContainer > Identifier[name='formatMoney']",
     message: 'A money axis spreads useMoneyAxis() — it adds the phone’s compact tick and width.',
   },
   {
@@ -164,8 +166,7 @@ const NO_HAND_ROLLED_VIEWPORT_MATH = [
       '(hooks/useAnchoredPosition.ts) — it measures the trigger, the panel and the visual viewport.',
   },
   {
-    selector:
-      "MemberExpression[object.name='window'][property.name=/^inner(Width|Height)$/]",
+    selector: "MemberExpression[object.name='window'][property.name=/^inner(Width|Height)$/]",
     message:
       'window.innerHeight is the LAYOUT viewport: on iOS a raised keyboard leaves it unchanged, ' +
       'so a panel sized to it opens under the keyboard. Use useAnchoredPosition, or the ' +
@@ -331,7 +332,14 @@ export default defineConfig([
       'src/components/guide/RoadmapMap.tsx',
       'src/components/transactions/TransactionTable/TransactionTable.tsx',
     ],
-    rules: { 'no-restricted-syntax': ['error', NO_BARE_PARSE_FLOAT, NO_UTC_DATE_SLICE] },
+    // Every other rule still applies: TransactionTable is the register, and
+    // respelling the list here once left it outside the money rule.
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...RESTRICTED_SYNTAX.filter((r) => !NO_HAND_ROLLED_VIEWPORT_MATH.includes(r)),
+      ],
+    },
   },
   {
     // Storybook's preview is configuration that happens to hold a component
@@ -360,10 +368,7 @@ export default defineConfig([
     ignores: ['**/*.test.ts'],
     rules: {
       complexity: ['error', 15],
-      'max-lines-per-function': [
-        'error',
-        { max: 150, skipBlankLines: true, skipComments: true },
-      ],
+      'max-lines-per-function': ['error', { max: 150, skipBlankLines: true, skipComments: true }],
     },
   },
   {
@@ -382,10 +387,7 @@ export default defineConfig([
     ],
     rules: {
       complexity: ['warn', 15],
-      'max-lines-per-function': [
-        'warn',
-        { max: 150, skipBlankLines: true, skipComments: true },
-      ],
+      'max-lines-per-function': ['warn', { max: 150, skipBlankLines: true, skipComments: true }],
     },
   },
 ])
