@@ -20,7 +20,11 @@ import { LiabilitySettingsModal } from '../../components/liabilities/LiabilitySe
 import { PaydownChart } from '../../components/liabilities/PaydownChart'
 import { PaydownWhatIf } from '../../components/liabilities/PaydownWhatIf'
 import { PaymentBreakdown } from '../../components/liabilities/PaymentBreakdown'
-import { formatMonthSpan, paydownOutlook } from '../../components/liabilities/paydownOutlook'
+import {
+  formatMonthSpan,
+  paydownOutlook,
+  planSavedNote,
+} from '../../components/liabilities/paydownOutlook'
 import { PayoffPill } from '../../components/liabilities/PayoffPill'
 import { Combobox } from '../../components/common/Combobox/Combobox'
 import { MetricCard } from '../../components/reports/MetricCard'
@@ -158,7 +162,7 @@ export function LiabilityPage() {
       planned_extra_payment: extraPayment,
     })
     setExtraInput(null) // back to following the stored plan
-    notify(`Plan saved: +${formatMoney(extraPayment)}/mo to principal`, 'latest')
+    notify(planSavedNote(extraPayment, formatMoney), 'latest')
   }
 
   async function handleClearPlan() {
