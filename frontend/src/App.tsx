@@ -93,6 +93,8 @@ const queryClient = new QueryClient({
       // refetchOnWindowFocus stays at React Query's default (true): returning
       // to the app refetches what is on screen, so writes from the other
       // household device, a scheduled bank sync or MCP show without a reload.
+      // A query whose fetch spends quota outside the app opts out with
+      // METERED_QUERY (api/meteredQuery.ts).
     },
   },
 })
