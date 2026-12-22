@@ -612,6 +612,8 @@ export function QuickAddSheet() {
 
   // Everything the user could have typed or picked. Account and date are
   // sticky across entries by design, so only a date moved off today counts.
+  // Every held photo counts: a photo taken is never thrown away by closing
+  // a sheet.
   const isDirty =
     amount !== '' ||
     payeeId !== null ||
@@ -620,6 +622,7 @@ export function QuickAddSheet() {
     memo !== '' ||
     pendingFiles.length > 0 ||
     awaitingAccount.length > 0 ||
+    pickedPhotos.length > 0 ||
     date !== today()
 
   // Runs before every dismissal path — close button, backdrop, Escape, swipe,

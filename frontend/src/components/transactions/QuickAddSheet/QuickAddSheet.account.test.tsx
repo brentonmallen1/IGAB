@@ -253,6 +253,20 @@ describe('Scan receipt: the photo first, then the account', () => {
     expect(screen.getByRole('button', { name: '3 receipts' })).not.toBeDisabled()
   })
 
+  it('asks before closing while the photos wait on one receipt or several', () => {
+    // A photo taken is never thrown away by closing a sheet: closing here
+    // used to drop both photos without a word.
+    h.closeQuickAdd.mockReset()
+    renderSheet()
+    fireEvent.click(scanButton())
+    pick(receipt('a.jpg'), receipt('b.jpg'))
+    fireEvent.keyDown(document, { key: 'Escape' })
+
+    expect(screen.getByText('Discard this transaction?')).toBeInTheDocument()
+    expect(h.closeQuickAdd).not.toHaveBeenCalled()
+    expect(screen.getByText('2 photos picked')).toBeInTheDocument()
+  })
+
   it('lets the receipt decide: queued with no account', async () => {
     renderSheet()
     fireEvent.click(scanButton())
