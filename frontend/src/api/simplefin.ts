@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tansta
 import { apiClient } from './client'
 import { invalidateAfterImport } from './invalidateAfterImport'
 import { invalidateAfterTransactionChange } from './invalidateAfterTransactionChange'
+import { METERED_QUERY } from './meteredQuery'
 import type {
   Account,
   MergeKeep,
@@ -529,9 +530,10 @@ export function useUpdateAccountSimpleFINSettings(accountId: string) {
 
 /**
  * The bank's accounts, for the link picker. Every fetch is a request to the
- * bridge on the day's all-accounts quota, so a failure is not retried: a 429
- * means the quota is spent and would only be refused again, and any other
- * failure still spent a request. The error carries the server's message.
+ * bridge on the day's all-accounts quota, so it is metered: no refetch on
+ * focus, and a failure is not retried (a 429 means the quota is spent and
+ * would only be refused again; any other failure still spent a request). The
+ * error carries the server's message.
  */
 export function useSimpleFINRemoteAccounts(connectionId: string | null) {
   const qc = useQueryClient()
@@ -550,7 +552,7 @@ export function useSimpleFINRemoteAccounts(connectionId: string | null) {
     },
     enabled: !!connectionId,
     staleTime: 60_000,
-    retry: false,
+    ...METERED_QUERY,
   })
 }
 

@@ -30,9 +30,13 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
-      // 'prompt': never silently reload a money app out from under the user;
-      // UpdateToast surfaces the refresh instead.
-      registerType: 'prompt',
+      // A new build takes over as soon as it is fetched (skipWaiting and
+      // clientsClaim below), so the next normal reload or cold start runs it;
+      // a waiting worker used to keep serving the old bundle until someone
+      // pressed Update, which is what "needs a hard refresh" was. The open page
+      // is still never reloaded out from under the user: UpdateToast passes
+      // onNeedReload, which replaces autoUpdate's own reload with a toast.
+      registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'favicon.ico', 'apple-touch-icon-180x180.png'],
       manifest: {
         name: "IGAB — I've Got A Budget",
@@ -48,7 +52,12 @@ export default defineConfig({
         icons: [
           { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
           { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png' },
-          { src: 'maskable-icon-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          {
+            src: 'maskable-icon-512x512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'maskable',
+          },
         ],
       },
       workbox: {
@@ -58,6 +67,12 @@ export default defineConfig({
         navigateFallbackDenylist: [/^\/api\//],
         // recharts chunk exceeds workbox's 2 MiB precache default
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
+        // Stated, not left to autoUpdate's defaults: these three are the fix,
+        // and serviceWorkerConfig.test.ts reads them here.
+        skipWaiting: true,
+        clientsClaim: true,
+        // Drops precaches left by older workbox versions.
+        cleanupOutdatedCaches: true,
       },
       devOptions: { enabled: false },
     }),

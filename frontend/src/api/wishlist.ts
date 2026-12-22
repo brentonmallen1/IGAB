@@ -389,7 +389,6 @@ export function useWishlistAttention(budgetId: string | null, enabled = true) {
         .then((r) => r.data),
     enabled: !!budgetId && enabled,
     staleTime: 5 * 60_000,
-    refetchOnWindowFocus: true,
   })
 }
 

@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiClient } from './client'
+import { METERED_QUERY } from './meteredQuery'
 import { ROOT } from './queryKeys'
 
 export interface AIStatus {
@@ -139,6 +140,7 @@ export function useSuggestRegex(budgetId: string) {
   })
 }
 
+/** A month's spending summarised by the model: every fetch is a generation. */
 export function useSpendingInsights(budgetId: string | null, month?: string) {
   return useQuery({
     queryKey: [ROOT.aiInsights, budgetId, month],
@@ -150,5 +152,6 @@ export function useSpendingInsights(budgetId: string | null, month?: string) {
     },
     enabled: !!budgetId,
     staleTime: 300_000,
+    ...METERED_QUERY,
   })
 }

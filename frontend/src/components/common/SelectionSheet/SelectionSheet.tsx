@@ -53,6 +53,13 @@ export function SelectionSheet({
 }: Props) {
   const [query, setQuery] = useState('')
   const [creating, setCreating] = useState(false)
+  // The sheet stays mounted while closed, so the search is cleared on every
+  // close, picked or not; a search left behind reopened as a filtered list.
+  const [wasOpen, setWasOpen] = useState(open)
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    if (!open) setQuery('')
+  }
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -75,7 +82,6 @@ export function SelectionSheet({
 
   function pick(id: string | null) {
     onChange(id)
-    setQuery('')
     onClose()
   }
 
@@ -85,10 +91,7 @@ export function SelectionSheet({
     try {
       const created = await onCreateNew(query.trim())
       if (created) pick(created.id)
-      else {
-        setQuery('')
-        onClose()
-      }
+      else onClose()
     } finally {
       setCreating(false)
     }

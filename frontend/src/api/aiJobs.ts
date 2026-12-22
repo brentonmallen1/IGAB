@@ -245,9 +245,6 @@ export function useAIJobs(
     // off only after the fetch that rendered the terminal state.
     refetchInterval: (query) =>
       query.state.data?.jobs.some((j) => isJobInFlight(j.status)) ? 4_000 : false,
-    // Catch up when the PWA is foregrounded — "walk away, come back" is the
-    // designed receipt flow (the app-wide default is false).
-    refetchOnWindowFocus: true,
   })
   useInvalidateWhenJobsSettle(query.data?.jobs ?? NO_JOBS)
   return query
@@ -312,7 +309,6 @@ export function useAIJobCounts(budgetId: string | null) {
     enabled: !!budgetId && aiStatus.data?.enabled === true,
     refetchInterval: (query) => ((query.state.data?.active ?? 0) > 0 ? 4_000 : 30_000),
     refetchIntervalInBackground: false,
-    refetchOnWindowFocus: true,
   })
   useInvalidateWhenQueueShrinks(budgetId, query.data?.active)
   return query
