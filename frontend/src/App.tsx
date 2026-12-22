@@ -1,10 +1,11 @@
-import { lazy, Suspense } from 'react'
+import { Suspense } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Toaster } from 'react-hot-toast'
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom'
 import { FormatProvider } from './contexts/FormatContext'
 import { MainLayout } from './components/layout/MainLayout/MainLayout'
 import { UpdateToast } from './components/pwa/UpdateToast'
+import { lazyPage } from './components/pwa/staleChunkReload'
 import { ViewportRuler } from './components/pwa/ViewportRuler'
 import { useIsMobile } from './hooks/useMediaQuery'
 import { useAppViewport } from './hooks/useAppViewport'
@@ -13,78 +14,47 @@ import { useAppStore } from './stores/appStore'
 
 // Pages are split per-route so the initial bundle stays lean — ReportsPage in
 // particular pulls in recharts, which nothing else needs at first paint.
-const LoginPage = lazy(() =>
-  import('./pages/LoginPage/LoginPage').then((m) => ({ default: m.LoginPage }))
+const LoginPage = lazyPage(() => import('./pages/LoginPage/LoginPage'), 'LoginPage')
+const BudgetPage = lazyPage(() => import('./pages/BudgetPage/BudgetPage'), 'BudgetPage')
+const BudgetSelectorPage = lazyPage(
+  () => import('./pages/BudgetSelectorPage/BudgetSelectorPage'),
+  'BudgetSelectorPage'
 )
-const BudgetPage = lazy(() =>
-  import('./pages/BudgetPage/BudgetPage').then((m) => ({ default: m.BudgetPage }))
+const AccountPage = lazyPage(() => import('./pages/AccountPage/AccountPage'), 'AccountPage')
+const AllTransactionsPage = lazyPage(
+  () => import('./pages/AllTransactionsPage/AllTransactionsPage'),
+  'AllTransactionsPage'
 )
-const BudgetSelectorPage = lazy(() =>
-  import('./pages/BudgetSelectorPage/BudgetSelectorPage').then((m) => ({
-    default: m.BudgetSelectorPage,
-  }))
+const SettingsPage = lazyPage(() => import('./pages/SettingsPage/SettingsPage'), 'SettingsPage')
+const SystemPage = lazyPage(() => import('./pages/SystemPage/SystemPage'), 'SystemPage')
+const ImportPage = lazyPage(() => import('./pages/ImportPage/ImportPage'), 'ImportPage')
+const ReportsPage = lazyPage(() => import('./pages/ReportsPage/ReportsPage'), 'ReportsPage')
+const ScheduledTransactionsPage = lazyPage(
+  () => import('./pages/ScheduledTransactionsPage/ScheduledTransactionsPage'),
+  'ScheduledTransactionsPage'
 )
-const AccountPage = lazy(() =>
-  import('./pages/AccountPage/AccountPage').then((m) => ({ default: m.AccountPage }))
+const PayeesPage = lazyPage(() => import('./pages/PayeesPage/PayeesPage'), 'PayeesPage')
+const AccountsOverviewPage = lazyPage(
+  () => import('./pages/AccountsOverviewPage/AccountsOverviewPage'),
+  'AccountsOverviewPage'
 )
-const AllTransactionsPage = lazy(() =>
-  import('./pages/AllTransactionsPage/AllTransactionsPage').then((m) => ({
-    default: m.AllTransactionsPage,
-  }))
+const AIActivityPage = lazyPage(
+  () => import('./pages/AIActivityPage/AIActivityPage'),
+  'AIActivityPage'
 )
-const SettingsPage = lazy(() =>
-  import('./pages/SettingsPage/SettingsPage').then((m) => ({ default: m.SettingsPage }))
+const ActivityPage = lazyPage(() => import('./pages/ActivityPage/ActivityPage'), 'ActivityPage')
+const AssetsOverviewPage = lazyPage(
+  () => import('./pages/AssetsOverviewPage/AssetsOverviewPage'),
+  'AssetsOverviewPage'
 )
-const SystemPage = lazy(() =>
-  import('./pages/SystemPage/SystemPage').then((m) => ({ default: m.SystemPage }))
+const AssetPage = lazyPage(() => import('./pages/AssetPage/AssetPage'), 'AssetPage')
+const LiabilitiesOverviewPage = lazyPage(
+  () => import('./pages/LiabilitiesOverviewPage/LiabilitiesOverviewPage'),
+  'LiabilitiesOverviewPage'
 )
-const ImportPage = lazy(() =>
-  import('./pages/ImportPage/ImportPage').then((m) => ({ default: m.ImportPage }))
-)
-const ReportsPage = lazy(() =>
-  import('./pages/ReportsPage/ReportsPage').then((m) => ({ default: m.ReportsPage }))
-)
-const ScheduledTransactionsPage = lazy(() =>
-  import('./pages/ScheduledTransactionsPage/ScheduledTransactionsPage').then((m) => ({
-    default: m.ScheduledTransactionsPage,
-  }))
-)
-const PayeesPage = lazy(() =>
-  import('./pages/PayeesPage/PayeesPage').then((m) => ({ default: m.PayeesPage }))
-)
-const AccountsOverviewPage = lazy(() =>
-  import('./pages/AccountsOverviewPage/AccountsOverviewPage').then((m) => ({
-    default: m.AccountsOverviewPage,
-  }))
-)
-const AIActivityPage = lazy(() =>
-  import('./pages/AIActivityPage/AIActivityPage').then((m) => ({ default: m.AIActivityPage }))
-)
-const ActivityPage = lazy(() =>
-  import('./pages/ActivityPage/ActivityPage').then((m) => ({ default: m.ActivityPage }))
-)
-const AssetsOverviewPage = lazy(() =>
-  import('./pages/AssetsOverviewPage/AssetsOverviewPage').then((m) => ({
-    default: m.AssetsOverviewPage,
-  }))
-)
-const AssetPage = lazy(() =>
-  import('./pages/AssetPage/AssetPage').then((m) => ({ default: m.AssetPage }))
-)
-const LiabilitiesOverviewPage = lazy(() =>
-  import('./pages/LiabilitiesOverviewPage/LiabilitiesOverviewPage').then((m) => ({
-    default: m.LiabilitiesOverviewPage,
-  }))
-)
-const GuidePage = lazy(() =>
-  import('./pages/GuidePage/GuidePage').then((m) => ({ default: m.GuidePage }))
-)
-const WishlistPage = lazy(() =>
-  import('./pages/WishlistPage/WishlistPage').then((m) => ({ default: m.WishlistPage }))
-)
-const LiabilityPage = lazy(() =>
-  import('./pages/LiabilityPage/LiabilityPage').then((m) => ({ default: m.LiabilityPage }))
-)
+const GuidePage = lazyPage(() => import('./pages/GuidePage/GuidePage'), 'GuidePage')
+const WishlistPage = lazyPage(() => import('./pages/WishlistPage/WishlistPage'), 'WishlistPage')
+const LiabilityPage = lazyPage(() => import('./pages/LiabilityPage/LiabilityPage'), 'LiabilityPage')
 
 const queryClient = new QueryClient({
   defaultOptions: {
