@@ -36,6 +36,7 @@ from sqlalchemy.orm import (
 from igab.ai.actions import PENDING as PENDING_ACTION
 from igab.ai.context_window import MODEL_NAME_MAX
 from igab.domain.payee_names import MATCH_PATTERN_MAX
+from igab.domain.sync_attention import findings_of
 from igab.guide.wishlist import WISH_NAME_MAX, WISH_TAG_MAX, WISH_VENDOR_MAX
 
 
@@ -371,6 +372,14 @@ class Account(Base):
         ForeignKey("simplefin_connections.id", ondelete="SET NULL"),
         index=True,
     )
+    #: The bridge's institution connection behind this account (the feed's
+    #: `conn_id`), as the last feed that carried the account gave it. The id
+    #: a `con.auth` error names. Kept because a one-account sync's feed
+    #: carries only that account, while its errlist still names every lapsed
+    #: institution: without it, the accounts behind a lapse could not be
+    #: told apart from the healthy ones (`domain.sync_window.accounts_behind_lapse`).
+    #: Null until a feed has carried it.
+    simplefin_conn_ref: Mapped[str | None] = mapped_column(String(255))
     simplefin_sync_enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     first_sync_complete: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     last_simplefin_sync_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -3344,7 +3353,8 @@ class SyncRun(Base):
     orphaned_links: Mapped[list] = mapped_column(JSONB, default=list, nullable=False)
     #: Reconciled accounts whose ledger disagreed with the bank once this
     #: run's rows were in — see domain.bank_balance. The health check reads
-    #: it from the latest run, so a gap badges the nav until a sync closes it.
+    #: it from the latest run that covered the account, so a gap badges the
+    #: nav until a sync of that account closes it.
     balance_drift: Mapped[list] = mapped_column(JSONB, default=list, nullable=False)
     #: First syncs whose opening-balance row was declined as implausible —
     #: see `domain.bank_balance.anchor_verdict`. A refused anchor is the one
@@ -3387,6 +3397,14 @@ class SyncRun(Base):
     accounts: Mapped[list["SyncRunAccount"]] = relationship(
         back_populates="run", cascade="all, delete-orphan"
     )
+
+    @property
+    def attention(self) -> list[str]:
+        """What this run found that needs a person, by kind — the rule the nav
+        dot reads too (`domain.sync_attention`). Not a column: it is read from
+        the fields above, and storing it would let the two drift. Needs
+        `accounts` loaded; every repository read that serves a run loads it."""
+        return findings_of(self).attention
 
     __table_args__ = (Index("ix_sync_runs_connection_created", "connection_id", "created_at"),)
 

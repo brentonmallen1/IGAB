@@ -13,6 +13,8 @@ import {
   describeSkippedAnchors,
 } from '../../../api/simplefin'
 import type { SyncRun, SyncRunAccount } from '../../../api/syncLogs'
+import type { FormatMoney } from '../../../utils/money'
+import { authFaultText } from '../../../utils/syncFaults'
 
 /** Names for `domain.enums.SkipReason`, in the terms a person would use. */
 const SKIP_LABELS: Record<string, string> = {
@@ -31,26 +33,38 @@ export function describeSkipReason(reason: string): string {
 
 export type RunVerdict = 'undone' | 'broken' | 'failed' | 'limited' | 'quiet' | 'worked'
 
+/** The pill's words. "Broken" read as the app's fault; what the run asks
+ *  is that the person look. */
+export const VERDICT_LABEL: Record<RunVerdict, string> = {
+  undone: 'undone',
+  broken: 'needs attention',
+  failed: 'failed',
+  limited: 'limited',
+  quiet: 'quiet',
+  worked: 'worked',
+}
+
 /**
  * What a run amounts to. `broken` outranks everything: a run that succeeded
  * while an account matched nothing is the failure this log was built for, and
  * it is the one a status of "ok" used to hide.
+ *
+ * Broken is the server's `attention`, the rule the nav dot reads too: a
+ * lapsed sign-in, a link that stopped resolving, an account the bank sent
+ * nothing for, drift, or a refused opening balance. It was a list of fields
+ * here that left out the sign-in and the account sent nothing, while the
+ * dot's own list left out the refusal.
  */
 export function runVerdict(run: SyncRun): RunVerdict {
   if (run.undone_at) return 'undone'
-  if (run.orphaned_links.length > 0 || run.status === 'degraded') return 'broken'
-  if (run.balance_drift.length > 0) return 'broken'
-  // A run that declined to write an opening balance is broken, not quiet:
-  // the account it refused is left without the row that makes its ledger
-  // mean anything, and nothing else in this log would say so.
-  if ((run.refused_anchors?.length ?? 0) > 0) return 'broken'
-  if (run.status === 'error') return 'failed'
+  if (run.attention.includes('failed')) return 'failed'
+  if (run.attention.length > 0) return 'broken'
   if (run.status === 'rate_limited') return 'limited'
   if (run.imported === 0 && run.adopted === 0 && run.matched === 0) return 'quiet'
   return 'worked'
 }
 
-export function runHeadline(run: SyncRun): string {
+export function runHeadline(run: SyncRun, formatMoney: FormatMoney): string {
   if (run.orphaned_links.length > 0) {
     const names = run.orphaned_links.map((o) => o.account_name)
     if (run.orphaned_links.length === 1) {
@@ -58,6 +72,11 @@ export function runHeadline(run: SyncRun): string {
     }
     return `${names.length} accounts no longer match an account at the bank`
   }
+  // A run can import rows while another bank's sign-in lapses; the counts
+  // alone said nothing of why the pill asked for attention.
+  const lapses = run.bank_errors.filter((e) => e.needs_auth)
+  if (lapses.length === 1) return authFaultText(lapses[0].message)
+  if (lapses.length > 1) return `${lapses.length} banks need signing in again at SimpleFIN`
   // Ahead of drift: the run declined to write something, which outranks a
   // gap it merely observed. The server's sentence already names the account
   // and says what to do, so it is shown whole rather than summarised.
@@ -67,7 +86,7 @@ export function runHeadline(run: SyncRun): string {
       ? first
       : `${run.refused_anchors.length} accounts could not be given an opening balance`
   }
-  if (run.balance_drift.length > 0) return describeDrift(run.balance_drift)
+  if (run.balance_drift.length > 0) return describeDrift(run.balance_drift, formatMoney)
   if (run.error) return run.error
   const counts = describeCounts(run)
   // A note, not a fault: it never changes the verdict, and it follows the

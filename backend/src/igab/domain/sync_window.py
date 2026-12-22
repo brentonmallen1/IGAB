@@ -18,7 +18,7 @@ Pure on purpose: it takes `now` rather than reading the clock, so every
 branch is a one-line test.
 """
 
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 
@@ -125,6 +125,22 @@ def held_by_lapse(account_connection: str | None, lapsed: Collection[str | None]
     if None in lapsed or account_connection is None:
         return True
     return account_connection in lapsed
+
+
+def accounts_behind_lapse[K](
+    lapsed_connection: str | None, refs: Mapping[K, str | None]
+) -> list[K]:
+    """The accounts a `con.auth` naming `lapsed_connection` is about.
+
+    `refs` maps each account to the bridge connection it was last seen on
+    (`Account.simplefin_conn_ref`). Read over every account of the bank
+    connection, not only the ones a run synced: a one-account run's feed
+    carries one account, but its errlist names every lapsed institution, and
+    judging only the run's targets left the lapsed account on a fresh cloud
+    while the nav dot lit. `held_by_lapse` decides each one, so the account a
+    badge names is the account whose stamp was held.
+    """
+    return [account for account, ref in refs.items() if held_by_lapse(ref, {lapsed_connection})]
 
 
 def judged_from(window_start: datetime) -> date:

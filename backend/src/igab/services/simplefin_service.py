@@ -56,8 +56,10 @@ from igab.domain.matching import (
     settles_within,
 )
 from igab.domain.payee_names import STARTING_BALANCE_PAYEE
+from igab.domain.sync_attention import refusal_record, refusal_text
 from igab.domain.sync_window import (
     SyncWindow,
+    accounts_behind_lapse,
     held_by_lapse,
     judged_from,
     live_window,
@@ -161,7 +163,9 @@ def _fault_summary(
     drifts: Sequence[tuple[Account, DriftExplanation]] = (),
     refused_anchors: Sequence[str] = (),
 ) -> str | None:
-    """One line for the connection's error field, or None when all is well.
+    """The connection's error field, one finding per line, or None when all
+    is well. Lines, not a "; "-joined sentence: three lapsed institutions
+    read as one block nobody could parse.
 
     Orphaned links lead because they are the fault the user can fix and the
     one that silently stops an account importing. `con.auth` follows: the
@@ -184,7 +188,7 @@ def _fault_summary(
     # Last, and never silent: a refused opening balance is the one outcome
     # the drift line above structurally cannot report.
     parts.extend(refused_anchors)
-    return "; ".join(parts) or None
+    return "\n".join(parts) or None
 
 
 def _balances_agree(reported: Decimal | None, ledger: Decimal | None) -> bool | None:
@@ -200,27 +204,22 @@ def _drift_records(drifts: list[tuple[Account, DriftExplanation]]) -> list[dict]
     return [drift_record(account.id, account.name, drift) for account, drift in drifts]
 
 
-def _bank_error_records(feed: SimpleFINFeed, targets: list[Account]) -> list[dict]:
+def _bank_error_records(feed: SimpleFINFeed, accounts: Sequence[Account]) -> list[dict]:
     """The bridge's errlist as the run record and the result carry it.
 
-    A `con.auth` names the bridge's institution connection, which only the
-    feed can tie to accounts, so each one is recorded with the accounts behind
-    it. Without them the nav could say a bank needs signing in again but the
-    account itself went on showing a fresh cloud. The ids come from
-    `held_by_lapse`, the rule that holds those accounts' sync stamps, so the
-    account a badge names is the account whose window was held.
+    A `con.auth` names the bridge's institution connection, so each one is
+    recorded with the accounts behind it: `accounts` is every account the
+    bank connection syncs (`AccountRepository.get_syncing_for_connection`),
+    not only this run's targets, because a one-account run still hears about
+    every lapsed institution. `accounts_behind_lapse` decides it — the rule
+    that holds those accounts' stamps and that the health check asks again.
     """
+    refs = {str(a.id): a.simplefin_conn_ref for a in accounts}
     records: list[dict] = []
     for e in feed.errors:
         record: dict = {"code": e.code, "message": e.message, "connection_id": e.connection_id}
         if e.needs_auth:
-            record["account_ids"] = [
-                str(a.id)
-                for a in targets
-                if held_by_lapse(
-                    feed.account_connections.get(a.simplefin_account_id or ""), {e.connection_id}
-                )
-            ]
+            record["account_ids"] = accounts_behind_lapse(e.connection_id, refs)
         records.append(record)
     return records
 
@@ -667,12 +666,16 @@ class SimpleFINService:
         # every linked account in the budget, so with two banks connected
         # each one's run reported the other's accounts as broken links.
         siblings = await self.claim_for_sole(budget_id)
-        all_linked = await self.account_repo.get_linked_simplefin_accounts(budget_id)
-        candidates = [a for a in all_linked if a.simplefin_connection_id in (None, conn.id)]
+        # A named account syncs even with its sync off; a whole-budget sync
+        # takes only the accounts whose sync is on.
+        pool = (
+            await self.account_repo.get_linked_simplefin_accounts(budget_id)
+            if account_simplefin_id
+            else await self.account_repo.get_syncing(budget_id)
+        )
+        candidates = [a for a in pool if a.simplefin_connection_id in (None, conn.id)]
         if account_simplefin_id:
             candidates = [a for a in candidates if a.simplefin_account_id == account_simplefin_id]
-        else:
-            candidates = [a for a in candidates if a.simplefin_sync_enabled]
 
         if not candidates:
             return {"imported": 0, "skipped": 0, "error": "No linked accounts to sync"}
@@ -924,7 +927,7 @@ class SimpleFINService:
         # Uncovered — exactly where pre-history debt belongs. An account that
         # already had a past gets no anchor; the run says so instead.
         anchored = 0
-        refused_anchors: list[str] = []
+        refusals: list[dict] = []
         anchors_skipped_for_history: list[str] = []
         for account in targets:
             reported = feed_data.balances.get(account.simplefin_account_id or "")
@@ -947,7 +950,7 @@ class SimpleFINService:
                 if outcome.row is not None:
                     anchored += 1
                 if outcome.refusal is not None:
-                    refused_anchors.append(outcome.refusal)
+                    refusals.append(refusal_record(account.id, account.name, outcome.refusal))
                 if outcome.skipped_for_history is not None:
                     anchors_skipped_for_history.append(outcome.skipped_for_history)
 
@@ -1002,13 +1005,22 @@ class SimpleFINService:
         # from the earlier of the stamp and the bank's own refresh time
         # (`window_anchor`), so a bridge frozen without any error holds it
         # back too.
+        #
+        # Which institution an account sits behind is remembered first
+        # (`simplefin_conn_ref`), from this feed where it carries the account:
+        # a later one-account run's feed carries only its own account, and
+        # the lapse it reports must still find the others.
+        for account in targets:
+            ref = feed_data.account_connections.get(account.simplefin_account_id or "")
+            if ref is not None and ref != account.simplefin_conn_ref:
+                await self.account_repo.update(account.id, simplefin_conn_ref=ref)
+                account.simplefin_conn_ref = ref
         now = datetime.now(UTC)
         lapsed = {e.connection_id for e in feed_data.errors if e.needs_auth}
         for account in targets:
             if account.id in orphaned_ids:
                 continue
-            sf_id = account.simplefin_account_id or ""
-            if held_by_lapse(feed_data.account_connections.get(sf_id), lapsed):
+            if held_by_lapse(account.simplefin_conn_ref, lapsed):
                 await self.account_repo.update(account.id, first_sync_complete=True)
                 continue
             await self.account_repo.update(
@@ -1020,6 +1032,7 @@ class SimpleFINService:
         # errors for, is not a clean sync — and `last_sync_error` is the one
         # field the settings panel already renders in full. Clearing it on a
         # degraded run is how a broken link stayed invisible for nine days.
+        refused_anchors = [refusal_text(r) for r in refusals]
         fault = _fault_summary(audit, feed_data.errors, drifts, refused_anchors)
         await self.repo.update(
             connection_id,
@@ -1029,6 +1042,9 @@ class SimpleFINService:
         )
 
         skipped = sum(skips.values())
+        bank_errors = _bank_error_records(
+            feed_data, await self.account_repo.get_syncing_for_connection(connection_id)
+        )
         await self._record_run(
             connection_id=connection_id,
             budget_id=budget_id,
@@ -1038,11 +1054,12 @@ class SimpleFINService:
             targets=targets,
             feed=feed_data,
             audit=audit,
+            bank_errors=bank_errors,
             imported_by_account=imported_by_account,
             adopted_by_account=adopted_by_account,
             ledger_cleared=ledger_cleared,
             drifts=drifts,
-            refused_anchors=refused_anchors,
+            refusals=refusals,
             anchors_skipped_for_history=anchors_skipped_for_history,
             fault=fault,
             change_batch_id=run_batch_id,
@@ -1092,7 +1109,7 @@ class SimpleFINService:
             "paired": paired,
             "pairs_for_review": pairs_for_review,
             "orphaned_links": _orphan_records(audit),
-            "bank_errors": _bank_error_records(feed_data, targets),
+            "bank_errors": bank_errors,
             "balance_drift": _drift_records(drifts),
             **rate_status,
         }
@@ -1387,11 +1404,12 @@ class SimpleFINService:
         targets: list[Account],
         feed: SimpleFINFeed,
         audit: LinkAudit,
+        bank_errors: list[dict],
         imported_by_account: Counter[uuid.UUID],
         adopted_by_account: Counter[uuid.UUID],
         ledger_cleared: dict[uuid.UUID, Decimal],
         drifts: list[tuple[Account, DriftExplanation]],
-        refused_anchors: list[str],
+        refusals: list[dict],
         anchors_skipped_for_history: list[str],
         fault: str | None,
         change_batch_id: uuid.UUID | None,
@@ -1449,10 +1467,10 @@ class SimpleFINService:
             window_end=window.end,
             duration_ms=int((datetime.now(UTC) - started_at).total_seconds() * 1000),
             error=fault,
-            bank_errors=_bank_error_records(feed, targets),
+            bank_errors=bank_errors,
             orphaned_links=_orphan_records(audit),
             balance_drift=_drift_records(drifts),
-            refused_anchors=list(refused_anchors),
+            refused_anchors=refusals,
             anchors_skipped_for_history=list(anchors_skipped_for_history),
             change_batch_id=change_batch_id,
             skip_reasons=skip_reasons,

@@ -99,10 +99,19 @@ describe('the gates', () => {
   })
 
   it('flag SimpleFIN only on the page that renders it', () => {
-    const settings = visibleSettingsSections({ ...admin, page: 'settings', sfWarn: 'no key' })
+    const warnings = { simplefin: 'no key' }
+    const settings = visibleSettingsSections({ ...admin, page: 'settings', warnings })
     expect(settings.find((s) => s.id === 'simplefin')?.warn).toBe('no key')
-    const system = visibleSettingsSections({ ...admin, page: 'system', sfWarn: 'no key' })
+    const system = visibleSettingsSections({ ...admin, page: 'system', warnings })
     expect(system.some((s) => s.warn)).toBe(false)
+  })
+
+  // The nav's dot sent the person to System → Sync Logs, whose entry looked
+  // like every other one.
+  it('flag Sync Logs on System when a bank connection needs attention', () => {
+    const warnings = { 'sync-logs': 'A bank connection needs attention' }
+    const system = visibleSettingsSections({ ...admin, page: 'system', warnings })
+    expect(system.filter((s) => s.warn).map((s) => s.id)).toEqual(['sync-logs'])
   })
 })
 

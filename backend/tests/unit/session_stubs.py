@@ -54,6 +54,17 @@ def without_projected_interest(service):
     return service
 
 
+def given_linked(svc, *accounts) -> None:
+    """The budget's bank-linked accounts, as each query a run chooses its
+    targets from returns them: every one for a sync of one named account
+    (`get_linked_simplefin_accounts`), those whose sync is on for a sync of
+    the whole budget (`get_syncing`)."""
+    svc.account_repo.get_linked_simplefin_accounts = AsyncMock(return_value=list(accounts))
+    svc.account_repo.get_syncing = AsyncMock(
+        return_value=[a for a in accounts if a.simplefin_sync_enabled]
+    )
+
+
 def wire_connection(svc, conn) -> None:
     """Give a `SimpleFINService` built on mocks one bank connection, in a
     budget that has no other.

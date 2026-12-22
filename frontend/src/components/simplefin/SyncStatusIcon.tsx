@@ -53,23 +53,18 @@ interface Props {
   account: Account
   isSyncing?: boolean
   onSyncClick?: (e: React.MouseEvent) => void
-  lastSyncError?: string | null
   /** What is wrong with this account's bank link — see `useSyncFaults`. */
   fault?: SyncFault | null
 }
 
-export function SyncStatusIcon({
-  account,
-  isSyncing = false,
-  onSyncClick,
-  lastSyncError,
-  fault = null,
-}: Props) {
+export function SyncStatusIcon({ account, isSyncing = false, onSyncClick, fault = null }: Props) {
   if (!account.simplefin_account_id) return null
 
   const state = getSyncState(account, isSyncing, fault)
   const faulted = fault !== null && state === fault.kind
 
+  // No connection-wide "Last error" line: that text joins every lapsed bank
+  // on the connection, so a clean account read another account's trouble.
   const tooltipLines = faulted
     ? [fault.text, formatSyncAge(account.last_simplefin_sync_at)]
     : [
@@ -80,7 +75,6 @@ export function SyncStatusIcon({
             : state === 'syncing'
               ? 'Syncing…'
               : formatSyncAge(account.last_simplefin_sync_at),
-        ...(lastSyncError ? [`Last error: ${lastSyncError}`] : []),
         ...(state === 'stale' || state === 'error' ? ['Click to sync now'] : []),
       ]
 

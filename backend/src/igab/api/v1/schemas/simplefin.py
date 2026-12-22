@@ -2,9 +2,10 @@ import uuid
 from datetime import date, datetime
 from decimal import Decimal
 
-from pydantic import field_validator
+from pydantic import computed_field, field_validator
 
 from igab.api.v1.schemas.base import ApiModel
+from igab.domain.sync_attention import is_auth_error, refusal_text
 from igab.integrations.simplefin.limits import GLOBAL_DAILY_LIMIT
 
 
@@ -114,6 +115,9 @@ class OrphanedLinkInfo(ApiModel):
     #: served on its own (sync health); a run's own result is already about
     #: one connection.
     connection_id: uuid.UUID | None = None
+    #: The run this finding came from, where the health check serves it, so
+    #: the sync log can open that run. None inside a run's own record.
+    run_id: uuid.UUID | None = None
 
 
 class BankErrorInfo(ApiModel):
@@ -129,6 +133,17 @@ class BankErrorInfo(ApiModel):
     #: codes, and on runs recorded before it was kept — their error still
     #: badges the nav, and the next sync names the accounts.
     account_ids: list[str] = []
+    #: The run this finding came from, where the health check serves it, so
+    #: the sync log can open that run. None inside a run's own record.
+    run_id: uuid.UUID | None = None
+
+    @computed_field
+    @property
+    def needs_auth(self) -> bool:
+        """A sign-in lapse, which asks for attention; every other code (the
+        90-day range cap) is a note. Served so the client keeps no copy of
+        the rule (`domain.sync_attention.is_auth_error`)."""
+        return is_auth_error(self.code)
 
 
 class BalanceDriftInfo(ApiModel):
@@ -150,6 +165,10 @@ class BalanceDriftInfo(ApiModel):
     unposted_cleared: Decimal | None = None
     #: Cleared rows a pending review holds beside the bank's own copy.
     in_review: Decimal | None = None
+
+    #: The run this finding came from, where the health check serves it, so
+    #: the sync log can open that run. None inside a run's own record.
+    run_id: uuid.UUID | None = None
 
 
 class NoLongerReportedInfo(ApiModel):
@@ -351,6 +370,16 @@ class SyncRunResponse(ApiModel):
     change_batch_id: uuid.UUID | None = None
     undone_at: datetime | None = None
     created_at: datetime
+    #: What this run found that needs a person, by kind
+    #: (`domain.sync_attention.ATTENTION_KINDS`). Required: the log's verdict
+    #: reads it, and a path that forgot it would report a broken run as fine.
+    attention: list[str]
+
+    @field_validator("refused_anchors", mode="before")
+    @classmethod
+    def _refusal_sentences(cls, v: list[str | dict] | None) -> list[str]:
+        """The record names the account; the log shows the sentence."""
+        return [refusal_text(r) for r in v or []]
 
     model_config = {"from_attributes": True}
 
@@ -370,6 +399,32 @@ class UnservedAccount(ApiModel):
 
     account_id: uuid.UUID
     account_name: str | None = None
+    #: The run this finding came from, where the health check serves it, so
+    #: the sync log can open that run. None inside a run's own record.
+    run_id: uuid.UUID | None = None
+
+
+class RefusedAnchorInfo(ApiModel):
+    """A refused opening balance, where the health check serves it: the
+    sentence, the account it is about, and the run that refused it.
+
+    A run recorded before refusals named their account holds the sentence
+    alone, so its account is None — it stands for the connection instead."""
+
+    account_id: uuid.UUID | None
+    account_name: str | None
+    connection_id: uuid.UUID | None
+    text: str
+    run_id: uuid.UUID
+
+
+class FailedSyncInfo(ApiModel):
+    """A connection whose latest run could not proceed at all. It stands
+    until that connection's next run that was not throttled."""
+
+    connection_id: uuid.UUID
+    error: str | None = None
+    run_id: uuid.UUID
 
 
 class SyncRunDetailResponse(SyncRunResponse):
@@ -384,11 +439,13 @@ class SyncRunListResponse(ApiModel):
 class SyncHealthResponse(ApiModel):
     """Whether anything about bank sync needs attention right now.
 
-    Read from each connection's most recent run rather than the most recent
+    Each finding stands until a later run looks at the same thing again
+    (`domain.sync_attention.current_findings`), rather than the most recent
     *problem*: the question is "is this broken now", and a stale finding
     would answer it wrongly in both directions.
     """
 
+    failed: list[FailedSyncInfo] = []
     orphaned_links: list[OrphanedLinkInfo] = []
     needs_auth: list[BankErrorInfo] = []
     #: Re-checked against the ledger as it is now, not as the run left it,
@@ -398,16 +455,9 @@ class SyncHealthResponse(ApiModel):
     #: have the shape of pre-window history — a sign flip, or a gap larger
     #: than the balance the bank reports. Each entry is one sentence naming
     #: both figures and what to do. See `domain.bank_balance.anchor_verdict`.
-    refused_anchors: list[str] = []
+    refused_anchors: list[RefusedAnchorInfo] = []
     unserved: list[UnservedAccount] = []
+    #: Which of the lists above are non-empty, by kind — what lights the nav's
+    #: dot. Built by the same rule as each run's `attention`.
+    attention: list[str] = []
     last_run_at: datetime | None = None
-
-    @property
-    def clean(self) -> bool:
-        return not (
-            self.orphaned_links
-            or self.needs_auth
-            or self.balance_drift
-            or self.refused_anchors
-            or self.unserved
-        )

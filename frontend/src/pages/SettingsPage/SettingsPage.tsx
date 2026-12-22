@@ -239,7 +239,8 @@ export function SettingsPage() {
     budgetId,
     isAdmin: !!me?.is_admin,
     page: 'settings',
-    sfWarn: sfConfig && !sfConfig.configured ? 'Bank sync is not configured' : undefined,
+    warnings:
+      sfConfig && !sfConfig.configured ? { simplefin: 'Bank sync is not configured' } : undefined,
   })
 
   // A fact per section for the nav, so a section can be judged before it is

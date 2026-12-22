@@ -82,6 +82,18 @@ EMERGENCY_FUND_SHAPE_REFUSAL = (
 )
 
 
+#: An open account with a bank link.
+_LINKED = (
+    Account.simplefin_account_id.isnot(None),
+    Account.is_deleted == False,  # noqa: E712
+    Account.is_closed == False,  # noqa: E712
+)
+#: One a sync takes as a target unasked: linked, and its sync is on. The one
+#: definition — the sync chooses its targets by it, and the health check stops
+#: counting an account's findings the moment it no longer holds.
+_SYNCING = (*_LINKED, Account.simplefin_sync_enabled == True)  # noqa: E712
+
+
 class AccountRepository(BaseRepository[Account]):
     model = Account
 
@@ -653,13 +665,34 @@ class AccountRepository(BaseRepository[Account]):
         return result.scalar_one_or_none()
 
     async def get_linked_simplefin_accounts(self, budget_id: uuid.UUID) -> list[Account]:
+        """The open bank-linked accounts, sync on or off — what a sync of
+        one named account chooses from."""
         result = await self.session.execute(
-            select(Account).where(
-                Account.budget_id == budget_id,
-                Account.simplefin_account_id.isnot(None),
-                Account.is_deleted == False,  # noqa: E712
-                Account.is_closed == False,  # noqa: E712
-            )
+            select(Account).where(Account.budget_id == budget_id, *_LINKED)
+        )
+        return list(result.scalars().all())
+
+    async def get_syncing(self, budget_id: uuid.UUID) -> list[Account]:
+        """The accounts a sync of the whole budget takes as targets: linked,
+        open, sync on. The health check counts an account's findings only
+        while it is one of these (`domain.sync_attention.current_findings`),
+        since no run will cover any other account again."""
+        result = await self.session.execute(
+            select(Account)
+            .where(Account.budget_id == budget_id, *_SYNCING)
+            .order_by(Account.sort_order, Account.name, Account.id)
+        )
+        return list(result.scalars().all())
+
+    async def get_syncing_for_connection(self, connection_id: uuid.UUID) -> list[Account]:
+        """The open accounts a bank connection serves whose sync is on — the
+        accounts a `con.auth` on that connection can be about
+        (`domain.sync_window.accounts_behind_lapse`). Ordered, so the ids a
+        run records and the health check serves come out the same way."""
+        result = await self.session.execute(
+            select(Account)
+            .where(Account.simplefin_connection_id == connection_id, *_SYNCING)
+            .order_by(Account.sort_order, Account.name, Account.id)
         )
         return list(result.scalars().all())
 

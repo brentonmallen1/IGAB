@@ -261,6 +261,88 @@ class TestALapseNamesItsAccounts:
         assert needs_auth["account_ids"] == [str(account.id)]
 
 
+class TestAOneAccountRunStillNamesTheLapse:
+    """A one-account sync asks the bridge for one account, but the bridge
+    still answers with the `errlist` for every institution. The run recorded
+    the `con.auth` with only that run's targets behind it, so the nav dot lit
+    while the account whose sign-in had lapsed kept a fresh cloud."""
+
+    async def test_health_names_the_lapsed_account_after_a_one_account_run(
+        self, db_session, api_client
+    ):
+        services, budget, account, conn = await _setup(db_session, api_client.test_user)
+        card = await create_account(db_session, budget, "Sapphire Visa", simplefin_account_id=OTHER)
+        await db_session.flush()
+        names = {ACCT: "HARBORSTONE CHECKING", OTHER: "SAPPHIRE VISA"}
+        connections = {ACCT: CONN, OTHER: OTHER_CONN}
+        # Both report a balance, so neither reads as sent nothing.
+        balances = {ACCT: Decimal("0"), OTHER: Decimal("0")}
+        with PATCH_DECRYPT:
+            # A global run first: both accounts served, nothing wrong.
+            await _service(
+                services, [], balances=balances, names=names, connections=connections
+            ).sync(conn.id)
+            # Then a one-account run for the card, while Harborstone lapses.
+            lapse = SimpleFINError(
+                code="con.auth",
+                message='Harborstone may need attention. Broken. Please click "Adjust."',
+                connection_id=CONN,
+            )
+            await _service(
+                services,
+                [],
+                balances=balances,
+                names=names,
+                connections=connections,
+                errors=[lapse],
+            ).sync(conn.id, account_simplefin_id=OTHER)
+
+        body = (await api_client.get(f"/api/v1/{budget.id}/simplefin/sync-runs/health")).json()
+
+        [needs_auth] = body["needs_auth"]
+        assert needs_auth["account_ids"] == [str(account.id)], (
+            "the lapsed account carries the fault; the card it did not touch stays clean"
+        )
+        assert str(card.id) not in needs_auth["account_ids"]
+        assert body["attention"] == ["needs_auth"]
+
+        # The run log says the same about the run itself, and the health
+        # finding points at it.
+        listed = (await api_client.get(f"/api/v1/{budget.id}/simplefin/sync-runs")).json()
+        newest = listed["runs"][0]
+        assert newest["trigger"] == "account"
+        assert newest["attention"] == ["needs_auth"]
+        assert newest["bank_errors"][0]["account_ids"] == [str(account.id)]
+        assert newest["bank_errors"][0]["needs_auth"] is True
+        assert needs_auth["run_id"] == newest["id"]
+
+    async def test_a_range_capped_notice_lights_nothing(self, db_session, api_client):
+        """The bridge's 90-day note is shown in the run, never as attention."""
+        services, budget, account, conn = await _setup(db_session, api_client.test_user)
+        capped = SimpleFINError(
+            code="gen.api", message="Requested date range exceeds limit of 90 days and was capped."
+        )
+        with PATCH_DECRYPT:
+            await _service(
+                services,
+                [],
+                balances={ACCT: Decimal("0")},
+                names={ACCT: "HARBORSTONE CHECKING"},
+                connections={ACCT: CONN},
+                errors=[capped],
+            ).sync(conn.id)
+
+        body = (await api_client.get(f"/api/v1/{budget.id}/simplefin/sync-runs/health")).json()
+        listed = (await api_client.get(f"/api/v1/{budget.id}/simplefin/sync-runs")).json()
+
+        assert body["attention"] == []
+        assert listed["runs"][0]["attention"] == []
+        assert [e["code"] for e in listed["runs"][0]["bank_errors"]] == ["gen.api"]
+        assert listed["runs"][0]["bank_errors"][0]["needs_auth"] is False, (
+            "the range cap is drawn as a note in the run's detail, not a fault"
+        )
+
+
 class TestAStandingGapIsAnAdvisory:
     """`bank_drift_persists`, served on the account: an unreconciled bank-fed
     checking account whose ledger has sat exactly $80.00 above the bank for

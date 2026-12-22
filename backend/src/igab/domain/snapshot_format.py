@@ -189,6 +189,8 @@ REDACT_ON_NEW_BUDGET: Mapping[tuple[str, str], Any] = MappingProxyType(
         ("accounts", "simplefin_account_name"): None,
         # Which connection served it. The copy has no connections at all.
         ("accounts", "simplefin_connection_id"): None,
+        # The bridge's institution behind it — the same link the copy lacks.
+        ("accounts", "simplefin_conn_ref"): None,
         ("accounts", "simplefin_balance"): None,
         ("accounts", "simplefin_balance_date"): None,
         # The remembered sign frame is a fact about an institution reached

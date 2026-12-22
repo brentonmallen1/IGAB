@@ -37,7 +37,7 @@ from igab.services.transaction_matching_service import (
 from igab.services.transaction_service import TransactionService
 from igab.utils.clock import today_utc
 
-from ..session_stubs import wire_connection, without_projected_interest
+from ..session_stubs import given_linked, wire_connection, without_projected_interest
 
 # ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -410,7 +410,7 @@ class TestSyncFlow:
         account = make_account(first_sync_complete=True)
 
         wire_connection(svc, conn)
-        svc.account_repo.get_linked_simplefin_accounts = AsyncMock(return_value=[account])
+        given_linked(svc, account)
         svc.txn_repo.get_oldest_cleared_date_for_account = AsyncMock(
             return_value=today_utc() - timedelta(days=5)
         )
@@ -450,7 +450,7 @@ class TestSyncFlow:
         pending_txn = make_transaction(import_id="sf:txn-1", cleared="pending")
 
         wire_connection(svc, conn)
-        svc.account_repo.get_linked_simplefin_accounts = AsyncMock(return_value=[account])
+        given_linked(svc, account)
         svc.txn_repo.get_oldest_cleared_date_for_account = AsyncMock(
             return_value=today_utc() - timedelta(days=5)
         )
@@ -497,7 +497,7 @@ class TestSyncFlow:
         new_txn = make_transaction()
 
         wire_connection(svc, conn)
-        svc.account_repo.get_linked_simplefin_accounts = AsyncMock(return_value=[account])
+        given_linked(svc, account)
         svc.txn_repo.get_oldest_cleared_date_for_account = AsyncMock(
             return_value=today_utc() - timedelta(days=5)
         )
@@ -539,7 +539,7 @@ class TestSyncFlow:
         new_txn = make_transaction(cleared="pending")
 
         wire_connection(svc, conn)
-        svc.account_repo.get_linked_simplefin_accounts = AsyncMock(return_value=[account])
+        given_linked(svc, account)
         svc.txn_repo.get_oldest_cleared_date_for_account = AsyncMock(return_value=None)
         svc.txn_repo.find_by_sync_id = AsyncMock(return_value=None)
         svc.txn_repo.find_pending_by_sync_id = AsyncMock(return_value=None)
@@ -578,7 +578,7 @@ class TestSyncFlow:
         account = make_account(first_sync_complete=True)
 
         wire_connection(svc, conn)
-        svc.account_repo.get_linked_simplefin_accounts = AsyncMock(return_value=[account])
+        given_linked(svc, account)
         svc.txn_repo.get_oldest_cleared_date_for_account = AsyncMock(return_value=None)
         svc.repo.update = AsyncMock(return_value=conn)
 
@@ -616,7 +616,7 @@ class TestSyncFlow:
         account = make_account(first_sync_complete=True)
         wire_connection(svc, conn)
         svc.repo.update = AsyncMock(return_value=conn)
-        svc.account_repo.get_linked_simplefin_accounts = AsyncMock(return_value=[account])
+        given_linked(svc, account)
         with (
             patch.object(svc.client, "get_feed", get_feed),
             patch("igab.services.simplefin_service.asyncio.sleep", AsyncMock()),
@@ -665,7 +665,7 @@ class TestSyncFlow:
         new_txn = make_transaction()
 
         wire_connection(svc, conn)
-        svc.account_repo.get_linked_simplefin_accounts = AsyncMock(return_value=[account])
+        given_linked(svc, account)
         svc.txn_repo.get_oldest_cleared_date_for_account = AsyncMock(
             return_value=today_utc() - timedelta(days=5)
         )
@@ -707,7 +707,7 @@ class TestSyncFlow:
         new_txn = make_transaction()
 
         wire_connection(svc, conn)
-        svc.account_repo.get_linked_simplefin_accounts = AsyncMock(return_value=[account])
+        given_linked(svc, account)
         svc.txn_repo.get_oldest_cleared_date_for_account = AsyncMock(
             return_value=today_utc() - timedelta(days=5)
         )
@@ -748,7 +748,7 @@ class TestSyncFlow:
         new_txn = make_transaction()
 
         wire_connection(svc, conn)
-        svc.account_repo.get_linked_simplefin_accounts = AsyncMock(return_value=[account])
+        given_linked(svc, account)
         svc.txn_repo.get_oldest_cleared_date_for_account = AsyncMock(
             return_value=today_utc() - timedelta(days=5)
         )
@@ -790,7 +790,7 @@ class TestSyncFlow:
     ) -> None:
         """Wire up the common mocks needed for a sync call."""
         wire_connection(svc, conn)
-        svc.account_repo.get_linked_simplefin_accounts = AsyncMock(return_value=[account])
+        given_linked(svc, account)
         svc.txn_repo.get_oldest_cleared_date_for_account = AsyncMock(
             return_value=today_utc() - timedelta(days=5)
         )

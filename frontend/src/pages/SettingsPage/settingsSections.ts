@@ -295,16 +295,17 @@ export interface SectionVisibility {
   isAdmin: boolean
   /** Only this page's sections; both pages when omitted (the palette). */
   page?: SettingsPageId
-  /** Shown against SimpleFIN when the server has no encryption key: the
-   *  section is reachable, but there is something to fix inside it. */
-  sfWarn?: string
+  /** A warning dot against a section, with its tooltip: the section is
+   *  reachable, but there is something to fix inside it — SimpleFIN with no
+   *  encryption key, Sync Logs when a bank connection needs attention. */
+  warnings?: Partial<Record<SettingsSectionId, string>>
 }
 
 export function visibleSettingsSections({
   budgetId,
   isAdmin,
   page,
-  sfWarn,
+  warnings,
 }: SectionVisibility): VisibleSection[] {
   return SETTINGS_SECTIONS.filter(
     (section) =>
@@ -318,7 +319,7 @@ export function visibleSettingsSections({
     group: section.group,
     description: section.description,
     keywords: section.keywords,
-    ...(section.id === 'simplefin' && sfWarn ? { warn: sfWarn } : {}),
+    ...(warnings?.[section.id] ? { warn: warnings[section.id] } : {}),
   }))
 }
 

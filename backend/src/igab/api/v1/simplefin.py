@@ -11,6 +11,7 @@ from igab.api.v1.schemas.simplefin import (
     AccountSyncStatusResponse,
     LinkSimpleFINRequest,
     RateLimitStatus,
+    RefusedAnchorInfo,
     RejectAllMatchesResponse,
     SimpleFINConfigResponse,
     SimpleFINConnectionResponse,
@@ -45,6 +46,8 @@ from igab.dependencies import (
 )
 from igab.domain.bank_balance import drift_is_a_fault, drift_record
 from igab.domain.exceptions import NotFoundError
+from igab.domain.sync_attention import Findings, current_findings, refusal_text
+from igab.domain.sync_window import accounts_behind_lapse
 from igab.integrations.simplefin.encryption import (
     GENERATE_KEY_COMMAND,
     SimpleFINNotConfigured,
@@ -541,53 +544,102 @@ async def get_sync_health(
 ) -> SyncHealthResponse:
     """Whether anything about bank sync needs attention right now.
 
-    This is what badges the nav. It reads each connection's most recent run
-    only: a finding from three runs ago would claim a link is broken after
-    it was fixed, and an app that cries wolf is one whose badges get ignored
-    — which is the failure mode this whole feature exists to correct.
+    This is what badges the nav. Each finding stands until a later run looks
+    at the same thing again (`current_findings`): a finding from three runs
+    ago would claim a link is broken after it was fixed, and an app that
+    cries wolf is one whose badges get ignored — which is the failure mode
+    this whole feature exists to correct. Each carries the id of the run it
+    came from. A finding about an account the sync no longer takes —
+    unlinked, closed, deleted, sync off — does not stand at all: no run will
+    look at it again.
     """
-    latest = await runs.latest_per_connection(budget_id)
-    if not latest:
+    candidates = await runs.runs_for_health(budget_id)
+    if not candidates:
         return SyncHealthResponse()
 
-    # Drift is re-judged against the ledger as it stands now. The run said
-    # "off by X"; the person then deleted the duplicates; the badge must not
-    # go on saying X until the next hourly run happens to agree.
+    failed: list[dict] = []
+    needs_auth: list[dict] = []
+    orphaned: list[dict] = []
+    unserved: list[UnservedAccount] = []
     still_off: list[dict] = []
-    for entry in (e for run in latest for e in run.balance_drift):
-        try:
-            account = await account_repo.get_or_raise(uuid.UUID(str(entry.get("account_id"))))
-        except (NotFoundError, ValueError):
-            continue
-        drift = (await account_repo.drift_for([account]))[account.id]
-        if drift is not None and drift_is_a_fault(
-            drift, reconciled=account.last_reconciled_at is not None
-        ):
-            still_off.append(drift_record(account.id, entry.get("account_name"), drift))
-
-    return SyncHealthResponse(
+    refused: list[RefusedAnchorInfo] = []
+    syncing = [a.id for a in await account_repo.get_syncing(budget_id)]
+    for run, found in current_findings(candidates, syncing):
+        failed.extend(
+            {**f, "connection_id": run.connection_id, "run_id": run.id} for f in found.failed
+        )
+        # Which accounts each lapse is about is judged now, over every
+        # account the connection syncs, not over the run's targets: a
+        # one-account run still hears about every lapsed institution
+        # (`domain.sync_window.accounts_behind_lapse`, the rule the run used).
+        if found.needs_auth and run.connection_id is not None:
+            accounts = await account_repo.get_syncing_for_connection(run.connection_id)
+            refs = {str(a.id): a.simplefin_conn_ref for a in accounts}
+            needs_auth.extend(
+                {
+                    **e,
+                    "account_ids": accounts_behind_lapse(e.get("connection_id"), refs),
+                    "run_id": run.id,
+                }
+                for e in found.needs_auth
+            )
         # Each names the connection whose feed it was judged against: the
         # suggested replacement is an account on THAT feed, so that is the
         # connection a relink has to go through.
-        orphaned_links=[
-            {**orphan, "connection_id": run.connection_id}
-            for run in latest
-            for orphan in run.orphaned_links
-        ],
-        needs_auth=[e for run in latest for e in run.bank_errors if e.get("code") == "con.auth"],
+        orphaned.extend(
+            {**o, "connection_id": run.connection_id, "run_id": run.id}
+            for o in found.orphaned_links
+        )
+        unserved.extend(
+            UnservedAccount(account_id=a.account_id, account_name=a.account_name, run_id=run.id)
+            for a in found.unserved
+        )
+        # Drift is re-judged against the ledger as it stands now. The run
+        # said "off by X"; the person then deleted the duplicates; the badge
+        # must not go on saying X until the next hourly run happens to agree.
+        for entry in found.balance_drift:
+            try:
+                account = await account_repo.get_or_raise(uuid.UUID(str(entry.get("account_id"))))
+            except (NotFoundError, ValueError):
+                continue
+            drift = (await account_repo.drift_for([account]))[account.id]
+            if drift is not None and drift_is_a_fault(
+                drift, reconciled=account.last_reconciled_at is not None
+            ):
+                still_off.append(
+                    {**drift_record(account.id, entry.get("account_name"), drift), "run_id": run.id}
+                )
+        # Not re-judged like drift: a refusal is a statement about what the
+        # run declined to write, and nothing the user does to the register
+        # afterwards makes it untrue. It clears on the next sync.
+        refused.extend(
+            RefusedAnchorInfo(
+                account_id=r["account_id"] if isinstance(r, dict) else None,
+                account_name=r["account_name"] if isinstance(r, dict) else None,
+                connection_id=run.connection_id,
+                text=refusal_text(r),
+                run_id=run.id,
+            )
+            for r in found.refused_anchors
+        )
+
+    now = Findings(
+        failed=failed,
+        needs_auth=needs_auth,
+        orphaned_links=orphaned,
+        unserved=unserved,
         balance_drift=still_off,
-        # Not re-judged like drift above: a refusal is a statement about
-        # what the run declined to write, and nothing the user does to the
-        # register afterwards makes it untrue. It clears on the next sync.
-        refused_anchors=[note for run in latest for note in (run.refused_anchors or [])],
-        unserved=[
-            UnservedAccount(account_id=a.account_id, account_name=a.account_name)
-            for run in latest
-            for a in run.accounts
-            if a.account_id is not None
-            and (a.orphaned or (a.feed_txn_count == 0 and a.bank_balance is None))
-        ],
-        last_run_at=max(run.created_at for run in latest),
+        refused_anchors=refused,
+    )
+    return SyncHealthResponse(
+        failed=failed,
+        orphaned_links=orphaned,
+        needs_auth=needs_auth,
+        balance_drift=still_off,
+        refused_anchors=refused,
+        unserved=unserved,
+        attention=now.attention,
+        last_run_at=max(run.created_at for run in candidates),
     )
 
 

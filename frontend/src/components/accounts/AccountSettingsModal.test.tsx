@@ -50,6 +50,7 @@ vi.mock('../../api/simplefin', () => {
 vi.mock('../../api/syncLogs', () => ({
   useSyncHealth: () => ({
     data: {
+      failed: [],
       orphaned_links: [],
       needs_auth: [],
       balance_drift: [],

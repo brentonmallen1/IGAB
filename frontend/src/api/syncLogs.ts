@@ -88,6 +88,24 @@ export interface SyncRun {
   change_batch_id: string | null
   undone_at: string | null
   created_at: string
+  /** What this run found that needs a person, by kind — served
+   *  (`domain/sync_attention.py`), the rule the nav dot's health check uses
+   *  too. Empty is healthy. */
+  attention: AttentionKind[]
+}
+
+/** A kind of finding that needs a person: each names the `SyncHealth` list
+ *  that carries it. The bridge's other notes (the 90-day range cap) are
+ *  never one. */
+export type AttentionKind =
+  'failed' | 'needs_auth' | 'orphaned_links' | 'unserved' | 'balance_drift' | 'refused_anchors'
+
+/** A connection whose latest run could not proceed at all. It stands until
+ *  that connection's next run that was not throttled. */
+export interface FailedSync {
+  connection_id: string
+  error: string | null
+  run_id: string
 }
 
 export interface SyncRunDetail extends SyncRun {
@@ -99,14 +117,31 @@ export interface SyncRunDetail extends SyncRun {
 export interface UnservedAccount {
   account_id: string
   account_name: string | null
+  /** The run that found it (served by the health check). */
+  run_id?: string | null
+}
+
+/** A refused opening balance, as the health check serves it (server:
+ *  `RefusedAnchorInfo`). A run recorded before refusals named their account
+ *  serves no account; it stands for its connection. */
+export interface RefusedAnchor {
+  account_id: string | null
+  account_name: string | null
+  connection_id: string | null
+  /** The run's sentence, which names the account and what to do. */
+  text: string
+  run_id: string
 }
 
 export interface SyncHealth {
+  failed: FailedSync[]
   orphaned_links: OrphanedLink[]
   needs_auth: BankError[]
   balance_drift: BalanceDrift[]
-  refused_anchors: string[]
+  refused_anchors: RefusedAnchor[]
   unserved: UnservedAccount[]
+  /** Which of the lists above are non-empty — what lights the dot. */
+  attention: AttentionKind[]
   last_run_at: string | null
 }
 
@@ -139,9 +174,9 @@ export function useSyncRun(budgetId: string | null, runId: string | null) {
 }
 
 /**
- * What badges the nav. Reads the latest run only, so a fault clears the badge
- * as soon as a clean sync follows it — a badge that outlives its cause is one
- * people learn to ignore.
+ * What badges the nav. A fault clears as soon as a later sync looks at the
+ * same account (or the same bank) and finds it clean — a badge that outlives
+ * its cause is one people learn to ignore.
  */
 export function useSyncHealth(budgetId: string | null) {
   return useQuery({
@@ -154,14 +189,11 @@ export function useSyncHealth(budgetId: string | null) {
   })
 }
 
+/** Whether the dot lights: the server's `attention`, the same rule each
+ *  run's verdict reads. It was a second rule here, which ignored a refused
+ *  opening balance the run log already called broken. */
 export function hasSyncFault(health: SyncHealth | undefined): boolean {
-  if (!health) return false
-  return (
-    health.orphaned_links.length > 0 ||
-    health.needs_auth.length > 0 ||
-    health.balance_drift.length > 0 ||
-    (health.unserved ?? []).length > 0
-  )
+  return (health?.attention.length ?? 0) > 0
 }
 
 /**

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AlertTriangle, ChevronDown, ChevronRight, Link2, RefreshCw } from 'lucide-react'
+import { AlertTriangle, ChevronDown, ChevronRight, Info, Link2, RefreshCw } from 'lucide-react'
 
 import toast from 'react-hot-toast'
 
@@ -20,10 +20,13 @@ import {
   describeWindow,
   runHeadline,
   runVerdict,
+  VERDICT_LABEL,
   windowDays,
 } from './syncRunSummary'
 import './SyncLogsPanel.css'
-import { Button } from '../../ui'
+import { Banner, Button } from '../../ui'
+import { useSyncAttention } from '../../../hooks/useSyncFaults'
+import type { AttentionRow } from '../../../utils/syncFaults'
 
 /**
  * What every bank sync actually did.
@@ -36,6 +39,8 @@ import { Button } from '../../ui'
 export function SyncLogsPanel() {
   const budgetId = useAppStore((s) => s.currentBudgetId)
   const { data, isLoading } = useSyncRuns(budgetId, { limit: 50 })
+  const attention = useSyncAttention(budgetId)
+  const [openRuns, setOpenRuns] = useState<ReadonlySet<string>>(new Set())
 
   if (!budgetId) return null
   if (isLoading) return <div className="sync-logs__empty">Loading…</div>
@@ -50,36 +55,112 @@ export function SyncLogsPanel() {
     )
   }
 
+  const toggle = (id: string) =>
+    setOpenRuns((open) => {
+      const next = new Set(open)
+      if (!next.delete(id)) next.add(id)
+      return next
+    })
+  const showRun = (id: string) => {
+    setOpenRuns((open) => new Set(open).add(id))
+    document.querySelector(`[data-run-id="${id}"]`)?.scrollIntoView?.({ block: 'nearest' })
+  }
+  const listed = new Set(runs.map((r) => r.id))
+
   return (
     <div>
+      {attention && (
+        <AttentionBanner
+          rows={attention}
+          onShowRun={(id) => (listed.has(id) ? () => showRun(id) : undefined)}
+        />
+      )}
       <p className="sync-logs__blurb">
         The last {runs.length} sync{runs.length === 1 ? '' : 's'}, newest first. Kept for 30 days.
       </p>
       <div className="sync-logs__list">
         {runs.map((run) => (
-          <RunRow key={run.id} run={run} budgetId={budgetId} />
+          <RunRow
+            key={run.id}
+            run={run}
+            budgetId={budgetId}
+            open={openRuns.has(run.id)}
+            onToggle={() => toggle(run.id)}
+          />
         ))}
       </div>
     </div>
   )
 }
 
-function RunRow({ run, budgetId }: { run: SyncRun; budgetId: string }) {
-  const [open, setOpen] = useState(false)
+/**
+ * What the nav's dot is about, at the top of the log: one row per affected
+ * account, each opening the run that found it. The dot lit while this page
+ * looked like any other day's runs.
+ */
+function AttentionBanner({
+  rows,
+  onShowRun,
+}: {
+  rows: AttentionRow[]
+  onShowRun: (runId: string) => (() => void) | undefined
+}) {
+  return (
+    <Banner tone="warning" title="A bank connection needs attention" className="sync-logs__banner">
+      <ul className="sync-logs__attention">
+        {rows.map((row) => {
+          const show = row.runId ? onShowRun(row.runId) : undefined
+          return (
+            <li key={row.key} data-testid="sync-attention-row">
+              {row.account && <strong>{row.account}</strong>}
+              {row.account && row.label && ' · '}
+              {row.label && <span>{row.label}</span>}
+              {(row.account || row.label) && ': '}
+              {row.text}
+              {show && (
+                <>
+                  {' '}
+                  <Button variant="link" onClick={show}>
+                    Show run
+                  </Button>
+                </>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+    </Banner>
+  )
+}
+
+function RunRow({
+  run,
+  budgetId,
+  open,
+  onToggle,
+}: {
+  run: SyncRun
+  budgetId: string
+  open: boolean
+  onToggle: () => void
+}) {
   const verdict = runVerdict(run)
   const when = new Date(run.created_at)
+  const { formatMoney } = useFormatters()
 
   return (
-    <div className={`sync-run sync-run--${verdict}`}>
+    <div className={`sync-run sync-run--${verdict}`} data-run-id={run.id}>
       <button
         type="button"
         className="sync-run__head"
         data-raw-control="row"
-        onClick={() => setOpen((o) => !o)}
+        onClick={onToggle}
         aria-expanded={open}
       >
         {open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
-        <span className={`sync-run__pill sync-run__pill--${verdict}`}>{verdict}</span>
+        <span className={`sync-run__pill sync-run__pill--${verdict}`}>
+          {VERDICT_LABEL[verdict]}
+        </span>
         <span className="sync-run__when" title={when.toLocaleString()}>
           {when.toLocaleString(undefined, {
             month: 'short',
@@ -88,7 +169,7 @@ function RunRow({ run, budgetId }: { run: SyncRun; budgetId: string }) {
             minute: '2-digit',
           })}
         </span>
-        <span className="sync-run__headline">{runHeadline(run)}</span>
+        <span className="sync-run__headline">{runHeadline(run, formatMoney)}</span>
         {run.duration_ms != null && (
           <span className="sync-run__duration">{(run.duration_ms / 1000).toFixed(1)}s</span>
         )}
@@ -169,14 +250,25 @@ function RunDetail({ runId, budgetId }: { runId: string; budgetId: string }) {
         </div>
       ))}
 
-      {run.bank_errors.map((err, i) => (
-        <div key={`${err.code}-${i}`} className="sync-run__fault sync-run__fault--bank">
-          <AlertTriangle size={13} />
-          <div>
-            <code>{err.code}</code> {err.message}
+      {run.bank_errors.map((err, i) =>
+        err.needs_auth ? (
+          <div key={`${err.code}-${i}`} className="sync-run__fault sync-run__fault--bank">
+            <AlertTriangle size={13} />
+            <div>
+              <code>{err.code}</code> {err.message}
+            </div>
           </div>
-        </div>
-      ))}
+        ) : (
+          // A note from the bridge (the 90-day range cap): it trimmed a
+          // request, nothing is wrong, and it never asks for attention.
+          <div key={`${err.code}-${i}`} className="sync-run__bank-note">
+            <Info size={12} />
+            <span>
+              <code>{err.code}</code> {err.message}
+            </span>
+          </div>
+        )
+      )}
 
       {run.undone_at && (
         <div className="sync-run__fault sync-run__fault--undone">

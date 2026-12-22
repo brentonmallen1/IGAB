@@ -43,7 +43,6 @@ import { useBudgets } from '../../../api/budgets'
 import { useGuideOverview } from '../../../api/guide'
 import { useLiabilities } from '../../../api/liabilities'
 import { useAssets } from '../../../api/assets'
-import { connectionFor, useSimpleFINConnections } from '../../../api/simplefin'
 import { useSyncAccount } from '../../../hooks/useSyncAccount'
 import { SyncStatusIcon } from '../../simplefin/SyncStatusIcon'
 import { useSyncFaults } from '../../../hooks/useSyncFaults'
@@ -101,7 +100,6 @@ export function Sidebar() {
   const [assetModalOpen, setAssetModalOpen] = useState(false)
 
   const syncAccount = useSyncAccount(budgetId)
-  const { data: connections } = useSimpleFINConnections(budgetId)
   const syncAll = useSyncAllAccounts()
 
   /** The bank-connection cloud for whichever account backs a row, or nothing
@@ -124,7 +122,6 @@ export function Sidebar() {
           e.stopPropagation()
           void syncAccount.run(acc)
         }}
-        lastSyncError={connectionFor(acc, connections)?.last_sync_error}
         fault={syncFaults.get(acc.id)}
       />
     )
