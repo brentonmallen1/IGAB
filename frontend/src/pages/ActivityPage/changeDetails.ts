@@ -57,6 +57,13 @@ function figure(value: unknown, money: Money): string {
   return money(parseApiDecimal(String(value)))
 }
 
+/** The money fields whose sign is their meaning — a transaction's amount and
+ *  the bank's view of it, out or in. Signed wherever they show, the summary
+ *  line and the diff rows beneath it alike: the rows read "-$42.50" under an
+ *  "Amount → −$60.00", two minus signs on one card. A balance or a goal is
+ *  not a direction, so it stays plain. */
+const SIGNED_FIELDS = new Set(['amount', 'entered_amount', 'bank_amount'])
+
 /** The same, its sign spelled out — `utils/money.signedMoney`'s rule, so a
  *  zero amount reads "$0.00", not "+$0.00". */
 function signedFigure(value: unknown, money: Money): string {
@@ -86,6 +93,7 @@ export function formatFieldValue(
   const text = String(value)
   const named = names[text]
   if (named) return named
+  if (SIGNED_FIELDS.has(field)) return signedFigure(text, money)
   if (MONEY_FIELDS.has(field)) return figure(text, money)
   if (field === 'interest_rate' || field === 'minimum_payment_percent') return `${text}%`
   if (/^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(text)) return `#${text.slice(0, 4)}`

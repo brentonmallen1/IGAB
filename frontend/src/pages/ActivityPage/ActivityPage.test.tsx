@@ -173,10 +173,11 @@ describe('ActivityPage', () => {
     ]
     render(<ActivityPage />)
 
-    expect(screen.queryByText('-$42.50')).toBeNull() // detail hidden until asked
+    expect(screen.queryByText('−$42.50')).toBeNull() // detail hidden until asked
     await userEvent.click(screen.getByText('Amount → −$60.00 · Harborstone Market'))
-    expect(screen.getByText('-$42.50')).toBeInTheDocument()
-    expect(screen.getByText('-$60.00')).toBeInTheDocument()
+    // The rows spell the amount as the summary does: one minus sign per card.
+    expect(screen.getByText('−$42.50')).toBeInTheDocument()
+    expect(screen.getByText('−$60.00')).toBeInTheDocument()
   })
 
   it('does nothing when the confirmation is declined', async () => {

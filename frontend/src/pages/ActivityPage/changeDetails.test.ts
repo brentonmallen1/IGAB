@@ -188,7 +188,7 @@ describe('diffRows', () => {
       names,
       fmt
     )
-    expect(rows).toEqual([{ label: 'amount', before: '-$42.50', after: '-$60.00' }])
+    expect(rows).toEqual([{ label: 'amount', before: '−$42.50', after: '−$60.00' }])
   })
 
   it('resolves reference moves to names on both sides', () => {
@@ -213,7 +213,7 @@ describe('diffRows', () => {
       fmt
     )
     expect(rows).toEqual([
-      { label: 'amount', before: null, after: '-$42.50' },
+      { label: 'amount', before: null, after: '−$42.50' },
       { label: 'account', before: null, after: 'Everyday Checking' },
     ])
   })
@@ -250,7 +250,7 @@ describe('money in the feed', () => {
     const txn = change({ action: 'update', before: { amount: '-42.50' }, after: { amount: '-60' } })
     expect(summarizeChange(txn, names, masked)).toBe(`Amount → −${PRIVACY_MASK}`)
     expect(diffRows(txn, names, masked)).toEqual([
-      { label: 'amount', before: PRIVACY_MASK, after: PRIVACY_MASK },
+      { label: 'amount', before: `−${PRIVACY_MASK}`, after: `−${PRIVACY_MASK}` },
     ])
     const assigned = change({ entity_type: 'assignment', after: { assigned: '120' } })
     expect(summarizeChange(assigned, names, masked)).toBe(`Assigned ${PRIVACY_MASK}`)
@@ -262,6 +262,31 @@ describe('money in the feed', () => {
       after: { price: '349', seen_on: '2026-11-09' },
     })
     expect(summarizeChange(price, {}, euro)).toBe('€349.00 on 2026-11-09')
+  })
+
+  it('spells an amount one way on the summary and in the rows beneath it', () => {
+    // The summary read "Amount → −$60.00" over rows reading "-$42.50" and
+    // "-$60.00": two minus signs on one card.
+    const txn = change({
+      action: 'update',
+      before: { amount: '-42.50', entered_amount: '-42.50', bank_amount: '15' },
+      after: { amount: '-60.00', entered_amount: '-60.00', bank_amount: '15.5' },
+    })
+    expect(summarizeChange(txn, {}, fmt)).toBe('Changed 3 fields')
+    expect(diffRows(txn, {}, fmt)).toEqual([
+      { label: 'amount', before: '−$42.50', after: '−$60.00' },
+      { label: 'entered amount', before: '−$42.50', after: '−$60.00' },
+      { label: 'bank amount', before: '+$15.00', after: '+$15.50' },
+    ])
+    const one = change({ action: 'update', before: { amount: '-42.50' }, after: { amount: '-60' } })
+    expect(summarizeChange(one, {}, fmt)).toBe(`Amount → ${diffRows(one, {}, fmt)[0].after}`)
+  })
+
+  it('leaves a balance unsigned: its sign is not a direction', () => {
+    const snap = change({ entity_type: 'liability_snapshot', after: { balance: '1200' } })
+    expect(diffRows(snap, {}, fmt)).toEqual([
+      { label: 'balance', before: null, after: '$1,200.00' },
+    ])
   })
 
   it('gives a zero amount no sign — it read "+$0.00"', () => {
