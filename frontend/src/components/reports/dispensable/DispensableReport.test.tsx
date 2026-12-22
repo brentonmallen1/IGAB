@@ -6,7 +6,9 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { useAppStore } from '../../../stores/appStore'
 import { useReportStore } from '../../../stores/reportStore'
+import { PRIVACY_MASK } from '../../../utils/money'
 import { dispensableReport } from './dispensableReportFixture'
 
 const state = vi.hoisted(() => ({ data: undefined as unknown, args: [] as unknown[] }))
@@ -38,6 +40,7 @@ function cardDelta(label: string): HTMLElement {
 
 beforeEach(() => {
   state.data = dispensableReport()
+  useAppStore.setState({ privacyMode: false })
   useReportStore.setState({ drillDown: null })
   useReportStore.getState().setFilters({ startDate: '2026-05-01', endDate: '2026-05-31' })
 })
@@ -55,6 +58,17 @@ describe('DispensableReport', () => {
     expect(cardDelta('Under $20.00')).toHaveTextContent('+20.0% vs before')
     expect(cardDelta('Under $20.00')).toHaveClass('metric-card__delta--bad')
     expect(document.body.textContent).not.toMatch(/great|well done|nice|keep it up|good job/i)
+  })
+
+  it('masks the figures in privacy mode, but not the fixed small-purchase limit', () => {
+    // The limit is a rule the app sets, not the budget's data: "Under $••••"
+    // hid nothing and named no card.
+    useAppStore.setState({ privacyMode: true })
+    renderPage()
+    const label = screen.getByText('Under $20.00', { selector: '.metric-card__label' })
+    const card = label.closest('.metric-card') as HTMLElement
+    expect(card).toHaveTextContent(`$${PRIVACY_MASK} in small purchases`)
+    expect(document.body.textContent).not.toContain('$240.00')
   })
 
   it('colours each category’s change by its direction', () => {

@@ -40,10 +40,14 @@ function delta(current: number, previous: number | null | undefined) {
 }
 
 /** The four cards, in reading order: what it came to, how many purchases,
- *  how many were small, and the year it adds up to at this rate. */
+ *  how many were small, and the year it adds up to at this rate.
+ *
+ *  `rule` formats the small-purchase limit, unmasked: it is a fixed rule the
+ *  app sets, not the budget's data, and "Under $••••" named no card. */
 export function dispensableMetrics(
   data: DispensableReport,
-  money: (n: number) => string
+  money: (n: number) => string,
+  rule: (n: number) => string
 ): DispensableMetric[] {
   const { current, previous } = data
   return [
@@ -63,7 +67,7 @@ export function dispensableMetrics(
       delta: delta(current.purchases, previous?.purchases),
     },
     {
-      label: `Under ${money(data.small_purchase_limit)}`,
+      label: `Under ${rule(data.small_purchase_limit)}`,
       value: String(current.small_count),
       sub: `${money(current.small_total)} in small purchases`,
       delta: delta(current.small_count, previous?.small_count),

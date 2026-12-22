@@ -17,6 +17,7 @@ import { useMoneyAxis } from '../../../hooks/useMoneyAxis'
 import { sectionHref } from '../../../pages/SettingsPage/settingsSections'
 import { useReportStore } from '../../../stores/reportStore'
 import { today } from '../../../utils/dates'
+import { formatMoneyWithOptions } from '../../../utils/money'
 import { systemTagName } from '../../settings/TagsPanel/systemTagHelp'
 import { Button, Table, TableCell, TableHeaderCell, TableRow } from '../../ui'
 import { CHART_COLORS } from '../charts/chartColors'
@@ -54,7 +55,7 @@ const BAR = CHART_COLORS[0]
  * change. Changes are coloured by direction and never worded as a verdict.
  */
 export function DispensableReport({ budgetId }: Props) {
-  const { formatMoney, formatMonth, formatMonthShort, formatDayMonth } = useFormatters()
+  const { formatMoney, formatMonth, formatMonthShort, formatDayMonth, settings } = useFormatters()
   const moneyAxis = useMoneyAxis()
   const chartHeight = useChartHeight(220)
   const { filters, setDrillDown } = useReportStore()
@@ -96,8 +97,9 @@ export function DispensableReport({ budgetId }: Props) {
             green is less than then, red is more.
           </p>
           <p>
-            A <strong>purchase</strong> is one outflow, a split counting only its tagged lines.{' '}
-            <strong>Over a year</strong> is the range’s total at the same daily rate for 365 days.
+            A <strong>purchase</strong> is one transaction: a split’s tagged lines together are one
+            purchase, of what they came to. <strong>Over a year</strong> is the range’s total at the
+            same daily rate for 365 days.
           </p>
           <p>The tag changes nothing else: Income Split and every other report ignore it.</p>
           <ReportScopeNote report="dispensable" />
@@ -131,7 +133,9 @@ export function DispensableReport({ budgetId }: Props) {
             {before ? ` · against ${before}` : ' · the window before predates the budget'}
           </p>
           <MetricRow>
-            {dispensableMetrics(data, formatMoney).map((m) => (
+            {dispensableMetrics(data, formatMoney, (n) =>
+              formatMoneyWithOptions(n, settings.currencyCode, settings.numberFormat)
+            ).map((m) => (
               <MetricCard
                 key={m.label}
                 label={m.label}

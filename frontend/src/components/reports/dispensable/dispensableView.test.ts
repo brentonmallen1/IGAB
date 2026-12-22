@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatMoney } from '../../../utils/money'
+import { formatMoney, formatMoneyWithOptions, PRIVACY_MASK } from '../../../utils/money'
 import { dispensableReport } from './dispensableReportFixture'
 import {
   categoryRows,
@@ -30,7 +30,7 @@ describe('changeFrom', () => {
 
 describe('dispensableMetrics', () => {
   it('pairs each figure with its change, lower always the good direction', () => {
-    const cards = dispensableMetrics(dispensableReport(), money)
+    const cards = dispensableMetrics(dispensableReport(), money, money)
     expect(cards.map((c) => c.label)).toEqual(['Spent', 'Purchases', 'Under $20.00', 'Over a year'])
     expect(cards[0]).toEqual({
       label: 'Spent',
@@ -45,8 +45,17 @@ describe('dispensableMetrics', () => {
     })
   })
 
+  it('labels the small card with the unmasked rule and masks its figures', () => {
+    const masked = () => `€${PRIVACY_MASK}`
+    const rule = (n: number) => formatMoneyWithOptions(n, 'EUR', 'dot_comma')
+    expect(dispensableMetrics(dispensableReport(), masked, rule)[2]).toMatchObject({
+      label: 'Under €20,00',
+      sub: `€${PRIVACY_MASK} in small purchases`,
+    })
+  })
+
   it('moves the yearly pace by the total’s change: the windows are equal in length', () => {
-    const [spent, , , pace] = dispensableMetrics(dispensableReport(), money)
+    const [spent, , , pace] = dispensableMetrics(dispensableReport(), money, money)
     expect(pace.value).toBe('$2,825.81')
     expect(pace.delta).toEqual(spent.delta)
   })
@@ -55,7 +64,7 @@ describe('dispensableMetrics', () => {
     const data = dispensableReport({
       current: { total: 0, purchases: 0, average_purchase: null, small_count: 0, small_total: 0 },
     })
-    expect(dispensableMetrics(data, money)[1]).toMatchObject({
+    expect(dispensableMetrics(data, money, money)[1]).toMatchObject({
       value: '0',
       sub: 'None in this range',
     })
@@ -63,14 +72,14 @@ describe('dispensableMetrics', () => {
 
   it('draws no change at all without a window before', () => {
     const data = dispensableReport({ previous: null, previous_start: null, previous_end: null })
-    const cards = dispensableMetrics(data, money)
+    const cards = dispensableMetrics(data, money, money)
     expect(cards.map((c) => c.delta)).toEqual([null, null, null, null])
     expect(cards[0].sub).toBe('No window before to compare')
   })
 
   it('draws no change from a window before that spent nothing', () => {
     const zero = { total: 0, purchases: 0, average_purchase: null, small_count: 0, small_total: 0 }
-    const cards = dispensableMetrics(dispensableReport({ previous: zero }), money)
+    const cards = dispensableMetrics(dispensableReport({ previous: zero }), money, money)
     expect(cards.map((c) => c.delta)).toEqual([null, null, null, null])
     expect(cards[0].sub).toBe('$0.00 the window before')
   })
