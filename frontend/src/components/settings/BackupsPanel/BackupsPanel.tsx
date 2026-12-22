@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import {
   AlertTriangle,
@@ -32,20 +32,9 @@ import {
   type RestorePoll,
   type RestoreProgress,
 } from './restoreProgress'
+import { BackupFileName } from './BackupFileName'
 import './BackupsPanel.css'
 import { Button, CheckboxField, IconButton, Input } from '../../ui'
-
-/** The name with a break opportunity after each hyphen, so a narrow column
- *  wraps it at its parts (`igab-attachments-` / `20260817-005854.tar.gz`)
- *  and never mid-word. The text is unchanged: `<wbr>` adds no characters. */
-function breakAfterHyphens(name: string): ReactNode {
-  return name.split(/(?<=-)/).map((part, i) => (
-    <Fragment key={i}>
-      {i > 0 && <wbr />}
-      {part}
-    </Fragment>
-  ))
-}
 
 const KIND_LABEL: Record<BackupFile['kind'], string> = {
   db: 'Database',
@@ -409,7 +398,7 @@ export function BackupsPanel() {
                           ) : (
                             <Database size={13} aria-hidden="true" />
                           )}
-                          <span>{breakAfterHyphens(f.name)}</span>
+                          <BackupFileName name={f.name} />
                           {f.encrypted && (
                             <Lock size={12} className="bkp-table__lock" aria-label="Encrypted" />
                           )}

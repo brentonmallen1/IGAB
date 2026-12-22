@@ -101,10 +101,16 @@
   font-size: var(--font-size-xs);
   /* The one cell that may wrap. A file name is one unbroken word, so with
      every cell on one line the table outgrew its card and the download
-     button at the end was cut off. It breaks at the <wbr> after each
-     hyphen. `anywhere` broke it mid-word into four ragged lines, because
-     it also let the cell shrink below its longest part. */
+     button at the end was cut off. Anywhere, because a name somebody typed
+     (an API key's) may have nowhere better to break. */
   white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* A generated file name does have somewhere better: the <wbr> after each
+   hyphen (BackupFileName). break-word keeps the column at least as wide as
+   the longest part, where `anywhere` lets it shrink until a part splits. */
+.bkp-table__file {
   overflow-wrap: break-word;
 }
 
@@ -114,12 +120,16 @@
   gap: var(--spacing-xs);
 }
 
+/* A long name squeezed its icon, so no two rows drew one the same size. */
+.bkp-table__name-inner > svg {
+  flex-shrink: 0;
+}
+
 .bkp-table__lock {
   color: var(--color-warning);
 }
 
-/* Download and Restore each get a column, so they line up down the table.
-   Each stays a table cell: `display: flex` on the <td> took it out of the
+/* One button to a cell, so buttons line up down the table. The cell stays a table cell: `display: flex` on the <td> took it out of the
    row, so it did not stretch to the row's height, its rule sat out of line
    with its neighbours', and its buttons hung at the top. Width 1% shrinks
    the column to its button. */
