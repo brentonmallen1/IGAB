@@ -160,6 +160,34 @@ describe('SyncLogsPanel attention banner', () => {
     expect(within(row).getByRole('button', { name: /show run/i })).toBeInTheDocument()
   })
 
+  // Served as a bare sentence, the refusal's row named no account, gave no
+  // cause, and had no way to open the run that refused it.
+  it('names the account a refused opening balance is about, and opens its run', () => {
+    const text = 'Sapphire Visa: no opening balance was written — reconcile the account'
+    state.runs = [run({ id: 'run-refused', status: 'degraded', attention: ['refused_anchors'] })]
+    state.health = {
+      ...state.health!,
+      needs_auth: [],
+      unserved: [],
+      refused_anchors: [
+        {
+          account_id: 'acct-s',
+          account_name: 'Sapphire Visa',
+          connection_id: 'conn-1',
+          text,
+          run_id: 'run-refused',
+        },
+      ],
+      attention: ['refused_anchors'],
+    }
+    render(<SyncLogsPanel />)
+    const [row] = screen.getAllByTestId('sync-attention-row')
+    expect(row).toHaveTextContent(`Sapphire Visa · No opening balance: ${text}`)
+    fireEvent.click(within(row).getByRole('button', { name: /show run/i }))
+    const [head] = screen.getAllByRole('button', { expanded: true })
+    expect(head.closest('[data-run-id]')?.getAttribute('data-run-id')).toBe('run-refused')
+  })
+
   it('draws nothing when the health check is clean', () => {
     state.health = { ...state.health!, needs_auth: [], unserved: [], attention: [] }
     render(<SyncLogsPanel />)

@@ -404,6 +404,20 @@ class UnservedAccount(ApiModel):
     run_id: uuid.UUID | None = None
 
 
+class RefusedAnchorInfo(ApiModel):
+    """A refused opening balance, where the health check serves it: the
+    sentence, the account it is about, and the run that refused it.
+
+    A run recorded before refusals named their account holds the sentence
+    alone, so its account is None — it stands for the connection instead."""
+
+    account_id: uuid.UUID | None
+    account_name: str | None
+    connection_id: uuid.UUID | None
+    text: str
+    run_id: uuid.UUID
+
+
 class FailedSyncInfo(ApiModel):
     """A connection whose latest run could not proceed at all. It stands
     until that connection's next run that was not throttled."""
@@ -441,7 +455,7 @@ class SyncHealthResponse(ApiModel):
     #: have the shape of pre-window history — a sign flip, or a gap larger
     #: than the balance the bank reports. Each entry is one sentence naming
     #: both figures and what to do. See `domain.bank_balance.anchor_verdict`.
-    refused_anchors: list[str] = []
+    refused_anchors: list[RefusedAnchorInfo] = []
     unserved: list[UnservedAccount] = []
     #: Which of the lists above are non-empty, by kind — what lights the nav's
     #: dot. Built by the same rule as each run's `attention`.

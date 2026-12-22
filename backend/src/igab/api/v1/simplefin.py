@@ -11,6 +11,7 @@ from igab.api.v1.schemas.simplefin import (
     AccountSyncStatusResponse,
     LinkSimpleFINRequest,
     RateLimitStatus,
+    RefusedAnchorInfo,
     RejectAllMatchesResponse,
     SimpleFINConfigResponse,
     SimpleFINConnectionResponse,
@@ -561,7 +562,7 @@ async def get_sync_health(
     orphaned: list[dict] = []
     unserved: list[UnservedAccount] = []
     still_off: list[dict] = []
-    refused: list[str] = []
+    refused: list[RefusedAnchorInfo] = []
     syncing = [a.id for a in await account_repo.get_syncing(budget_id)]
     for run, found in current_findings(candidates, syncing):
         failed.extend(
@@ -611,7 +612,16 @@ async def get_sync_health(
         # Not re-judged like drift: a refusal is a statement about what the
         # run declined to write, and nothing the user does to the register
         # afterwards makes it untrue. It clears on the next sync.
-        refused.extend(refusal_text(r) for r in found.refused_anchors)
+        refused.extend(
+            RefusedAnchorInfo(
+                account_id=r["account_id"] if isinstance(r, dict) else None,
+                account_name=r["account_name"] if isinstance(r, dict) else None,
+                connection_id=run.connection_id,
+                text=refusal_text(r),
+                run_id=run.id,
+            )
+            for r in found.refused_anchors
+        )
 
     now = Findings(
         failed=failed,

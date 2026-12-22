@@ -121,12 +121,24 @@ export interface UnservedAccount {
   run_id?: string | null
 }
 
+/** A refused opening balance, as the health check serves it (server:
+ *  `RefusedAnchorInfo`). A run recorded before refusals named their account
+ *  serves no account; it stands for its connection. */
+export interface RefusedAnchor {
+  account_id: string | null
+  account_name: string | null
+  connection_id: string | null
+  /** The run's sentence, which names the account and what to do. */
+  text: string
+  run_id: string
+}
+
 export interface SyncHealth {
   failed: FailedSync[]
   orphaned_links: OrphanedLink[]
   needs_auth: BankError[]
   balance_drift: BalanceDrift[]
-  refused_anchors: string[]
+  refused_anchors: RefusedAnchor[]
   unserved: UnservedAccount[]
   /** Which of the lists above are non-empty — what lights the dot. */
   attention: AttentionKind[]

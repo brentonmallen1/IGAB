@@ -301,7 +301,17 @@ class TestSyncHealth:
 
         body = (await api_client.get(f"/api/v1/{budget.id}/simplefin/sync-runs/health")).json()
 
-        assert body["refused_anchors"] == [REFUSAL_TEXT]
+        # Served with its account and its run, so the banner can name the
+        # card and open the run; the log's own list stays sentences.
+        assert body["refused_anchors"] == [
+            {
+                "account_id": str(card.id),
+                "account_name": "Sapphire Visa",
+                "connection_id": str(full.connection_id),
+                "text": REFUSAL_TEXT,
+                "run_id": str(full.id),
+            }
+        ]
         assert body["attention"] == ["refused_anchors"]
         runs = (await api_client.get(f"/api/v1/{budget.id}/simplefin/sync-runs")).json()["runs"]
         assert runs[1]["refused_anchors"] == [REFUSAL_TEXT]
@@ -333,11 +343,20 @@ class TestSyncHealth:
         """Runs from before refusals named their account hold the sentence
         only. They are the bank's, until its next run that reached it."""
         budget = await _budget(api_client, db_session)
-        await _add_run(db_session, budget, status="degraded", refused_anchors=[REFUSAL_TEXT])
+        run = await _add_run(db_session, budget, status="degraded", refused_anchors=[REFUSAL_TEXT])
         await db_session.commit()
 
         body = (await api_client.get(f"/api/v1/{budget.id}/simplefin/sync-runs/health")).json()
-        assert body["refused_anchors"] == [REFUSAL_TEXT]
+        # No account to name, so it is the connection's; it still opens its run.
+        assert body["refused_anchors"] == [
+            {
+                "account_id": None,
+                "account_name": None,
+                "connection_id": str(run.connection_id),
+                "text": REFUSAL_TEXT,
+                "run_id": str(run.id),
+            }
+        ]
 
         await _add_run(db_session, budget, status="ok")
         await db_session.commit()

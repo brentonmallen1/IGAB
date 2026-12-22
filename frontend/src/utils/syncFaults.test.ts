@@ -215,7 +215,7 @@ describe('attentionRows', () => {
 
   // An institution with no account here still lights the dot; the banner
   // must still say why, or the dot points at nothing.
-  it('keeps a lapse tied to no account, and a refused opening balance', () => {
+  it('keeps a lapse tied to no account', () => {
     const rows = attentionRows(
       health({
         needs_auth: [
@@ -228,15 +228,78 @@ describe('attentionRows', () => {
             run_id: 'run-5',
           },
         ],
-        refused_anchors: ['Sapphire Visa: no opening balance was written'],
       }),
       labels
     )
     expect(rows.map((r) => [r.account, r.label, r.runId])).toEqual([
       [null, 'Bank sign-in needed', 'run-5'],
-      [null, null, null],
     ])
-    expect(rows[1].text).toBe('Sapphire Visa: no opening balance was written')
+  })
+
+  // A refusal was served as a bare sentence, so its banner row named no
+  // account, gave no cause and could not open its run, and the dot's
+  // tooltip read "A bank — <sentence>".
+  it('gives a refused opening balance an account row, sorted with the others', () => {
+    const rows = attentionRows(
+      health({
+        unserved: [{ account_id: 'b', account_name: null, run_id: 'run-1' }],
+        refused_anchors: [
+          {
+            account_id: 'a',
+            account_name: 'Harborstone Checking',
+            connection_id: 'conn-1',
+            text: 'Harborstone Checking: no opening balance was written',
+            run_id: 'run-3',
+          },
+          {
+            account_id: 'z',
+            account_name: 'Sapphire Visa',
+            connection_id: 'conn-1',
+            text: 'Sapphire Visa: no opening balance was written',
+            run_id: 'run-3',
+          },
+        ],
+      }),
+      labels
+    )
+    expect(rows.map((r) => [r.account, r.label, r.runId])).toEqual([
+      ['Cascade Point HYSA', 'Bank link broken', 'run-1'],
+      ['Harborstone Checking', 'No opening balance', 'run-3'],
+      ['Sapphire Visa', 'No opening balance', 'run-3'],
+    ])
+    expect(rows[1].text).toBe('Harborstone Checking: no opening balance was written')
+    expect(new Set(rows.map((r) => r.key)).size).toBe(3)
+    expect(attentionTooltip(rows, 'Needs attention').split('\n')[2]).toBe(
+      'Harborstone Checking — No opening balance'
+    )
+  })
+
+  // Runs from before refusals named their account: the connection's, and
+  // the row still opens the run.
+  it("keeps a refusal that names no account as its connection's", () => {
+    const connections = connectionNames([{ id: 'conn-1' }, { id: 'conn-2' }])
+    const rows = attentionRows(
+      health({
+        refused_anchors: [
+          {
+            account_id: null,
+            account_name: null,
+            connection_id: 'conn-2',
+            text: 'Sapphire Visa: no opening balance was written',
+            run_id: 'run-4',
+          },
+        ],
+      }),
+      { ...labels, connections }
+    )
+    expect(rows.map((r) => [r.account, r.label, r.text, r.runId])).toEqual([
+      [
+        'Bank connection 2',
+        'No opening balance',
+        'Sapphire Visa: no opening balance was written',
+        'run-4',
+      ],
+    ])
   })
 
   // A run that could not reach the bank found nothing, so it reported

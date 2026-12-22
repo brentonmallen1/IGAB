@@ -1,5 +1,5 @@
 import { describeDrift, describeOrphanFix } from '../api/simplefin'
-import type { SyncHealth } from '../api/syncLogs'
+import type { RefusedAnchor, SyncHealth } from '../api/syncLogs'
 import type { FormatMoney } from './money'
 
 /**
@@ -26,6 +26,9 @@ export const SYNC_FAULT_LABEL: Record<SyncFaultKind, string> = {
   link: 'Bank link broken',
   drift: 'Off from the bank',
 }
+
+/** A refused opening balance's cause, where a row has room for a few words. */
+export const REFUSED_ANCHOR_LABEL = 'No opening balance'
 
 /** Lower wins. An account behind a lapsed sign-in also comes back with
  *  nothing served, and "sign in again" is the cause; "nothing arrived" is
@@ -106,10 +109,11 @@ export interface AttentionRow {
 /**
  * What the nav's dot is about, from the health check that lights it: one
  * row per affected account, by name, with its fault from
- * `syncFaultsByAccount` (the rule the sidebar's cloud draws); then each
- * connection whose sync failed, each lapse tied to no account here, and each
- * refused opening balance. The dot lit
- * while Sync Logs said nothing.
+ * `syncFaultsByAccount` (the rule the sidebar's cloud draws), and one per
+ * refused opening balance on an account; then each connection whose sync
+ * failed, each lapse tied to no account here, and each refusal recorded
+ * before refusals named their account. The dot lit while Sync Logs said
+ * nothing.
  */
 export function attentionRows(
   health: SyncHealth | undefined,
@@ -127,17 +131,39 @@ export function attentionRows(
 ): AttentionRow[] {
   if (!health) return []
   const served = new Map<string, string>()
-  for (const e of [...health.balance_drift, ...health.orphaned_links, ...health.unserved]) {
-    if (e.account_name) served.set(e.account_id, e.account_name)
+  for (const e of [
+    ...health.balance_drift,
+    ...health.orphaned_links,
+    ...health.unserved,
+    ...health.refused_anchors,
+  ]) {
+    if (e.account_id && e.account_name) served.set(e.account_id, e.account_name)
   }
+  const nameOf = (id: string) => names.get(id) ?? served.get(id) ?? 'An account'
   const rows: AttentionRow[] = []
   for (const [id, fault] of syncFaultsByAccount(health, formatMoney)) {
     rows.push({
       key: `account:${id}`,
-      account: names.get(id) ?? served.get(id) ?? 'An account',
+      account: nameOf(id),
       label: SYNC_FAULT_LABEL[fault.kind],
       text: fault.text,
       runId: fault.runId ?? null,
+    })
+  }
+  // Its own row beside the account's fault: the sentence says what was
+  // declined and what to do, which no link or drift text covers.
+  const legacy: RefusedAnchor[] = []
+  for (const r of health.refused_anchors) {
+    if (!r.account_id) {
+      legacy.push(r)
+      continue
+    }
+    rows.push({
+      key: `refused:${r.account_id}:${r.run_id}`,
+      account: nameOf(r.account_id),
+      label: REFUSED_ANCHOR_LABEL,
+      text: r.text,
+      runId: r.run_id,
     })
   }
   rows.sort((a, b) => (a.account ?? '').localeCompare(b.account ?? ''))
@@ -160,8 +186,14 @@ export function attentionRows(
       runId: e.run_id ?? null,
     })
   })
-  health.refused_anchors.forEach((text, i) => {
-    rows.push({ key: `refused:${i}`, account: null, label: null, text, runId: null })
+  legacy.forEach((r, i) => {
+    rows.push({
+      key: `refused:${r.run_id}:${i}`,
+      account: (r.connection_id && connections.get(r.connection_id)) || null,
+      label: REFUSED_ANCHOR_LABEL,
+      text: r.text,
+      runId: r.run_id,
+    })
   })
   return rows
 }

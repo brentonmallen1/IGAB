@@ -108,9 +108,9 @@ class Findings:
     orphaned_links: list[dict]
     unserved: list[Any]
     balance_drift: list[dict]
-    #: `refusal_record`s, or a bare sentence from a run recorded before
-    #: refusals named their account.
-    refused_anchors: Sequence[str | dict]
+    #: A run's `refusal_record`s, or a bare sentence from a run recorded
+    #: before refusals named their account; the health check's served records.
+    refused_anchors: Sequence[Any]
 
     @property
     def attention(self) -> list[str]:
