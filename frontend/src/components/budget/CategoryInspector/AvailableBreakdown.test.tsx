@@ -1,12 +1,14 @@
 /** The "vs last month" line under a category's Available breakdown. */
 import { describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import { formatMoney } from '../../../utils/money'
+import { formatMoneyWithOptions } from '../../../utils/money'
 import type { CategoryBalance } from '../../../types'
 import { AvailableBreakdown } from './AvailableBreakdown'
 
 vi.mock('../../../hooks/useFormatters', () => ({
-  useFormatters: () => ({ formatMoney: (n: number) => formatMoney(n) }),
+  useFormatters: () => ({
+    formatMoney: (n: number) => formatMoneyWithOptions(n, 'USD', 'comma_dot'),
+  }),
 }))
 
 function balance(assigned: number, activity: number): CategoryBalance {

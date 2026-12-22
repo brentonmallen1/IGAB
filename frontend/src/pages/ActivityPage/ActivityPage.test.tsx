@@ -15,7 +15,7 @@ import { MemoryRouter } from 'react-router-dom'
 import userEvent from '@testing-library/user-event'
 import { ActivityPage } from './ActivityPage'
 import type { Change } from '../../api/changes'
-import { formatMoney } from '../../utils/money'
+import { formatMoneyWithOptions } from '../../utils/money'
 
 // PageHeader reads the route for its back link; the page needs a router.
 const render = (ui: React.ReactElement) => rtlRender(<MemoryRouter>{ui}</MemoryRouter>)
@@ -57,7 +57,7 @@ vi.mock('../../stores/appStore', () => ({
 vi.mock('../../hooks/useFormatters', () => ({
   useFormatters: () => ({
     formatDateTime: (d: string) => d,
-    formatMoney: (n: number) => formatMoney(n),
+    formatMoney: (n: number) => formatMoneyWithOptions(n, 'USD', 'comma_dot'),
   }),
 }))
 vi.mock('react-hot-toast', () => ({

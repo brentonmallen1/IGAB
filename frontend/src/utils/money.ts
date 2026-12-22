@@ -72,24 +72,6 @@ export function formatAmountWithOptions(amount: number, numberFormat: NumberForm
   return `${sign}${formatted}`
 }
 
-/** Format a number as currency string (e.g. 1234.56 → "$1,234.56") - legacy API */
-export function formatMoney(amount: number, currencyCode = 'USD', locale = 'en-US'): string {
-  return new Intl.NumberFormat(locale, {
-    style: 'currency',
-    currency: currencyCode,
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(amount)
-}
-
-/** Format amount without currency symbol - legacy API */
-export function formatAmount(amount: number): string {
-  return new Intl.NumberFormat('en-US', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(amount)
-}
-
 /**
  * Parse a formatted money string back to a number.
  * Returns NaN for unparseable input — callers must guard with isNaN rather
@@ -213,10 +195,12 @@ export const PRIVACY_MASK = '••••'
 /** "+$1,200" / "−$1,200": a figure that can go either way, its sign spelled
  *  out. Zero has no sign — it is "$0.00", never "−$0.00". One spelling: the
  *  Guide's money explorer kept a copy that printed zero as a loss, and the
- *  savings-modes example guarded around it. */
+ *  savings-modes example guarded around it. A masked figure has no sign
+ *  either: privacy mode hides which way the money moved, not only how much. */
 export function signedMoney(amount: number, formatMoney: (n: number) => string): string {
-  if (amount === 0) return formatMoney(0)
-  return `${amount > 0 ? '+' : '−'}${formatMoney(Math.abs(amount))}`
+  const figure = formatMoney(Math.abs(amount))
+  if (amount === 0 || figure.includes(PRIVACY_MASK)) return figure
+  return `${amount > 0 ? '+' : '−'}${figure}`
 }
 
 /** What a money cell shows when there is no figure. */

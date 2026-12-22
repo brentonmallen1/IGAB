@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatMoney, formatMoneyWithOptions, PRIVACY_MASK } from '../../../utils/money'
+import { formatMoneyWithOptions, PRIVACY_MASK } from '../../../utils/money'
 import { dispensableReport } from './dispensableReportFixture'
 import {
   categoryRows,
@@ -10,7 +10,7 @@ import {
   toneClass,
 } from './dispensableView'
 
-const money = (n: number) => formatMoney(n)
+const money = (n: number) => formatMoneyWithOptions(n, 'USD', 'comma_dot')
 
 describe('changeFrom', () => {
   it('is the percentage change against the window before', () => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  formatMoney,
+  PRIVACY_MASK,
+  formatMoneyWithOptions,
   formatMoneyTick,
   moneyOrDash,
   NO_FIGURE,
@@ -109,7 +110,7 @@ describe('editor amount semantics', () => {
 })
 
 describe('moneyOrDash', () => {
-  const fmt = (n: number) => formatMoney(n)
+  const fmt = (n: number) => formatMoneyWithOptions(n, 'USD', 'comma_dot')
 
   it('shows a dash for a figure that does not exist, null or undefined', () => {
     // An income category's balance (null) and a pending row's running balance
@@ -132,7 +133,7 @@ describe('moneyOrDash', () => {
 })
 
 describe('signedMoney', () => {
-  const fmt = (n: number) => formatMoney(n)
+  const fmt = (n: number) => formatMoneyWithOptions(n, 'USD', 'comma_dot')
 
   it('always carries a sign on a figure that moved', () => {
     expect(signedMoney(5, fmt)).toBe('+$5.00')
@@ -143,6 +144,13 @@ describe('signedMoney', () => {
     // moveAnswer.ts kept its own copy that read `value > 0 ? '+' : '−'`, so a
     // move that saved nothing said "−$0.00".
     expect(signedMoney(0, fmt)).toBe('$0.00')
+  })
+
+  it('gives a masked figure no sign — privacy mode hides which way money moved', () => {
+    // It printed "−$••••" and "+$••••": the digits hidden, the direction not.
+    const masked = () => `$${PRIVACY_MASK}`
+    expect(signedMoney(-1200, masked)).toBe('$••••')
+    expect(signedMoney(5, masked)).toBe('$••••')
   })
 })
 

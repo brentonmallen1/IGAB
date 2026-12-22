@@ -64,7 +64,8 @@ const NO_BARE_PARSE_FLOAT = {
  * for a default again.
  */
 const NO_UNFORMATTED_CHART_TOOLTIP = {
-  selector: "JSXOpeningElement[name.name='ChartTooltip']:not(:has(JSXAttribute[name.name='formatter']))",
+  selector:
+    "JSXOpeningElement[name.name='ChartTooltip']:not(:has(JSXAttribute[name.name='formatter']))",
   message:
     'ChartTooltip needs an explicit formatter. Pass formatMoney from useFormatters() for money ' +
     '(it honours currency, number format and privacy mode), or a unit-specific formatter for ' +
@@ -112,7 +113,8 @@ const NO_UNFORMATTED_NUMERIC_AXIS = [
  */
 const NO_HAND_ROLLED_MONEY_AXIS = [
   {
-    selector: "JSXAttribute[name.name='tickFormatter'] > JSXExpressionContainer > Identifier[name='formatMoney']",
+    selector:
+      "JSXAttribute[name.name='tickFormatter'] > JSXExpressionContainer > Identifier[name='formatMoney']",
     message: 'A money axis spreads useMoneyAxis() — it adds the phone’s compact tick and width.',
   },
   {
@@ -164,8 +166,7 @@ const NO_HAND_ROLLED_VIEWPORT_MATH = [
       '(hooks/useAnchoredPosition.ts) — it measures the trigger, the panel and the visual viewport.',
   },
   {
-    selector:
-      "MemberExpression[object.name='window'][property.name=/^inner(Width|Height)$/]",
+    selector: "MemberExpression[object.name='window'][property.name=/^inner(Width|Height)$/]",
     message:
       'window.innerHeight is the LAYOUT viewport: on iOS a raised keyboard leaves it unchanged, ' +
       'so a panel sized to it opens under the keyboard. Use useAnchoredPosition, or the ' +
@@ -191,6 +192,33 @@ const NO_LOCALE_DATE_LABEL = {
     'formatMonth, formatDate): toLocaleDateString on a date-only string reads UTC midnight, ' +
     'a month early west of Greenwich, and ignores the budget’s date format.',
 }
+
+/**
+ * Money is written by `useFormatters().formatMoney` (or `formatMoneyWithOptions`
+ * in a pure module that is handed no formatter). The transaction editor's
+ * possible-duplicate list wrote ``$${n.toFixed(2)}`` and the YNAB mapping
+ * step its own `Intl.NumberFormat('en-US')`: dollars in a euro budget, no
+ * grouping or the wrong grouping, "-$0.00" for a zero, and every figure in
+ * full with privacy mode on. A template that puts a literal `$` straight
+ * before an interpolation is a hand-rolled currency figure; there is no
+ * other reason to write one.
+ */
+const NO_HAND_ROLLED_MONEY = [
+  {
+    // `tail=false`: a quasi that ends in `$` and has an interpolation after
+    // it. A regex's end anchor (`^${x}$`) is the tail, and is left alone.
+    selector: 'TemplateElement[tail=false][value.raw=/\\$$/]',
+    message:
+      'A literal $ before an interpolation is hand-formatted money. Use useFormatters().formatMoney ' +
+      '(currency, number format, privacy mode), or formatMoneyWithOptions in a pure module.',
+  },
+  {
+    selector: "NewExpression[callee.object.name='Intl'][callee.property.name='NumberFormat']",
+    message:
+      'Format money with useFormatters().formatMoney (or formatMoneyWithOptions in utils/money): ' +
+      'Intl ignores the budget’s number format and privacy mode.',
+  },
+]
 
 /** Every file's restricted syntax. A later block that sets the rule REPLACES
  * it, so a block that adds a selector spreads this rather than respelling it. */
@@ -232,6 +260,7 @@ const RESTRICTED_SYNTAX = [
   ...NO_HAND_ROLLED_MONEY_AXIS,
   NO_UTC_DATE_SLICE,
   ...NO_HAND_ROLLED_VIEWPORT_MATH,
+  ...NO_HAND_ROLLED_MONEY,
 ]
 
 export default defineConfig([
@@ -267,7 +296,14 @@ export default defineConfig([
     // at, and `utils/searchParser.ts` parses a search grammar rather than an
     // amount to store.
     files: ['src/utils/money.ts', 'src/utils/amountExpression.ts', 'src/utils/searchParser.ts'],
-    rules: { 'no-restricted-syntax': ['error', NO_UTC_DATE_SLICE, ...NO_HAND_ROLLED_VIEWPORT_MATH] },
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        NO_UTC_DATE_SLICE,
+        ...NO_HAND_ROLLED_VIEWPORT_MATH,
+        ...NO_HAND_ROLLED_MONEY,
+      ],
+    },
   },
   {
     // The geometry rule's own home, and the hook that publishes the viewport
@@ -296,7 +332,14 @@ export default defineConfig([
       'src/components/guide/RoadmapMap.tsx',
       'src/components/transactions/TransactionTable/TransactionTable.tsx',
     ],
-    rules: { 'no-restricted-syntax': ['error', NO_BARE_PARSE_FLOAT, NO_UTC_DATE_SLICE] },
+    // Every other rule still applies: TransactionTable is the register, and
+    // respelling the list here once left it outside the money rule.
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...RESTRICTED_SYNTAX.filter((r) => !NO_HAND_ROLLED_VIEWPORT_MATH.includes(r)),
+      ],
+    },
   },
   {
     // Storybook's preview is configuration that happens to hold a component
@@ -325,10 +368,7 @@ export default defineConfig([
     ignores: ['**/*.test.ts'],
     rules: {
       complexity: ['error', 15],
-      'max-lines-per-function': [
-        'error',
-        { max: 150, skipBlankLines: true, skipComments: true },
-      ],
+      'max-lines-per-function': ['error', { max: 150, skipBlankLines: true, skipComments: true }],
     },
   },
   {
@@ -347,10 +387,7 @@ export default defineConfig([
     ],
     rules: {
       complexity: ['warn', 15],
-      'max-lines-per-function': [
-        'warn',
-        { max: 150, skipBlankLines: true, skipComments: true },
-      ],
+      'max-lines-per-function': ['warn', { max: 150, skipBlankLines: true, skipComments: true }],
     },
   },
 ])

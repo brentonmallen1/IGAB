@@ -26,9 +26,6 @@ interface Props {
 
 type Money = (amount: number) => string
 
-const signed = (amount: number, formatMoney: Money) =>
-  amount < 0 ? `-${formatMoney(Math.abs(amount))}` : formatMoney(amount)
-
 /** A split's lines, named: the part of a merge the old dialog never showed. */
 function Lines({
   lines,
@@ -167,7 +164,7 @@ function Card({
         <span
           className={`merge-pair__value tabular ${row.amount < 0 ? 'txn-outflow' : 'txn-inflow'}`}
         >
-          {signed(row.amount, formatMoney)}
+          {formatMoney(row.amount)}
         </span>
       </div>
       <div className="merge-pair__row">
@@ -257,7 +254,7 @@ function Result({
         <span
           className={`merge-pair__value tabular ${preview.amount < 0 ? 'txn-outflow' : 'txn-inflow'}`}
         >
-          {signed(preview.amount, formatMoney)}
+          {formatMoney(preview.amount)}
         </span>
       </div>
       {preview.replaced_amount !== null && (

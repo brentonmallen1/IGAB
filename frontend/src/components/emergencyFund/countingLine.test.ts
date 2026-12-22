@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { EmergencyFund } from '../../types'
-import { formatMoney } from '../../utils/money'
+import { formatMoneyWithOptions } from '../../utils/money'
 import { countingLine, countingParts } from './countingLine'
 
 const NOTHING: EmergencyFund = {
@@ -19,7 +19,7 @@ const FULL: EmergencyFund = {
   external: { declared: true, amount: 1000, as_of: '2026-09-01', note: null },
 }
 
-const money = (n: number) => formatMoney(n)
+const money = (n: number) => formatMoneyWithOptions(n, 'USD', 'comma_dot')
 
 describe('countingLine', () => {
   it('names every part in served order, with its balance', () => {
