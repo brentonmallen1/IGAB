@@ -5,7 +5,7 @@ from sqlalchemy import delete, exists, func, or_, select, update
 from sqlalchemy.dialects.postgresql import ARRAY, UUID
 from sqlalchemy.orm import with_expression
 
-from igab.db.models import AIJob, AIJobView, Transaction
+from igab.db.models import AIJob, AIJobView, Transaction, TransactionAttachment
 from igab.repositories.base import BaseRepository
 from igab.repositories.card_ending_repo import card_ending_owner
 from igab.repositories.txn_filters import AI_NEEDS_REVIEW
@@ -77,13 +77,22 @@ CARD_ENDING_ACCOUNT_EXPR = card_ending_owner(
 ).scalar_subquery()
 
 
-#: The job's photos on its receipt's row, in order — an empty array for none.
+def _live_views(job_id):
+    """The job's photos on its receipt's row, in order: the one rule for
+    which they are. A photo whose attachment was deleted is not one — ⌘Z of
+    the delete brings it back — so the list served, the photos the worker
+    reads and the count the cap allows by cannot disagree."""
+    return (
+        select(AIJobView.attachment_id)
+        .join(TransactionAttachment, TransactionAttachment.id == AIJobView.attachment_id)
+        .where(AIJobView.job_id == job_id, TransactionAttachment.is_deleted == False)  # noqa: E712
+        .order_by(AIJobView.position)
+    )
+
+
+#: `_live_views` as a served field — an empty array for none.
 VIEW_ATTACHMENT_IDS_EXPR = func.array(
-    select(AIJobView.attachment_id)
-    .where(AIJobView.job_id == AIJob.id)
-    .order_by(AIJobView.position)
-    .scalar_subquery(),
-    type_=ARRAY(UUID(as_uuid=True)),
+    _live_views(AIJob.id).scalar_subquery(), type_=ARRAY(UUID(as_uuid=True))
 )
 
 
@@ -184,12 +193,8 @@ class AIJobRepository(BaseRepository[AIJob]):
         return list(result.scalars().all()), int(total or 0)
 
     async def view_attachment_ids(self, job_id: uuid.UUID) -> list[uuid.UUID]:
-        """The job's photos on its receipt's row, in order."""
-        result = await self.session.execute(
-            select(AIJobView.attachment_id)
-            .where(AIJobView.job_id == job_id)
-            .order_by(AIJobView.position)
-        )
+        """The job's photos on its receipt's row, in order (`_live_views`)."""
+        result = await self.session.execute(_live_views(job_id))
         return list(result.scalars().all())
 
     async def add_view(self, job_id: uuid.UUID, attachment_id: uuid.UUID) -> None:

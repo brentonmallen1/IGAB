@@ -18,11 +18,9 @@ import os
 import uuid
 from pathlib import Path
 
-from PIL import Image, UnidentifiedImageError
-
 from igab.config import settings
 from igab.domain.exceptions import InvariantViolation
-from igab.utils.images import fit_within, open_upright, webp_bytes
+from igab.utils.images import UnreadablePicture, decoded_upright, fit_within, webp_bytes
 
 #: Under ATTACHMENTS_DIR. Named in the attachment sweep.
 PICTURE_DIR = "wishlist"
@@ -34,9 +32,8 @@ PICTURE_MEDIA_TYPE = "image/webp"
 
 def _encode(content: bytes) -> bytes:
     try:
-        img = open_upright(content)
-        img.load()
-    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError) as exc:
+        img = decoded_upright(content)
+    except UnreadablePicture as exc:
         raise InvariantViolation("That file is not a picture that can be read.") from exc
     return webp_bytes(fit_within(img, MAX_PICTURE_DIMENSION))
 

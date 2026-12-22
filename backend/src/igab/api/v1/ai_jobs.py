@@ -39,15 +39,20 @@ from igab.services.ai_draft_service import parse_extraction
 from igab.services.receipt_placement import UNPLACED, bank_match
 from igab.services.settings_service import SettingsService
 from igab.tasks.ai_worker import (
-    ViewImage,
+    FINISHED_STATUSES,
+    PDF,
+    VIEWS_ADDED_BY,
     ai_worker,
     cleanup_staging,
     finish_placement,
     staged_images,
     staged_views,
     staging_dir,
+    views_left,
 )
 from igab.utils.clock import recorded_on
+from igab.utils.images import UnreadablePicture, decoded_upright
+from igab.utils.pdf import is_pdf
 
 router = APIRouter(route_class=CommitRoute)
 
@@ -124,25 +129,24 @@ def _safe_filename(name: str | None) -> str:
     return candidate
 
 
-PDF = "application/pdf"
-
-
 async def _receipt_photos(
     files: list[UploadFile],
     attachment_repo: AttachmentRepository,
     budget_id: uuid.UUID,
     *,
-    held: Sequence[bytes] = (),
-    held_pdf: bool = False,
+    room: int = MAX_VIEWS,
+    held: Sequence[str] = (),
 ) -> list[tuple[str, str, bytes]]:
     """The uploaded photos of one receipt, checked: (filename, type, bytes).
 
-    `held` are the photos the scan already has, for adding views to it.
-    Refused: more than `MAX_VIEWS` in all, a type that is not an image or a
+    `room`: how many more the scan takes (`views_left`); `held`: the
+    sha256 of the source bytes of the photos it already has, for adding
+    views to it. Refused: more than `room`, a type that is not an image or a
     PDF, a PDF beside anything else (a PDF is the whole document, read on
-    its own), and a photo already in the budget or already on this scan —
-    the same receipt twice would double-count the expense."""
-    if not files or len(files) + len(held) > MAX_VIEWS:
+    its own), a picture that cannot be read, and a photo already in the
+    budget or already on this scan — the same receipt twice would
+    double-count the expense."""
+    if not files or len(files) > room:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=f"A receipt is read from 1 to {MAX_VIEWS} photos",
@@ -153,15 +157,22 @@ async def _receipt_photos(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=f"File type {file.content_type} not allowed",
             )
-    if (held or len(files) > 1) and (held_pdf or any(f.content_type == PDF for f in files)):
+    if (held or len(files) > 1) and any(f.content_type == PDF for f in files):
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="A PDF is read on its own — add photos to a photo receipt",
         )
     photos: list[tuple[str, str, bytes]] = []
-    seen = {sha256(data).hexdigest() for data in held}
+    seen = set(held)
     for file in files:
         content = await read_upload(file)
+        if file.content_type != PDF and not is_pdf(content):
+            try:
+                decoded_upright(content)
+            except UnreadablePicture as exc:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST, detail=f"Unreadable file: {exc}"
+                ) from exc
         digest = sha256(content).hexdigest()
         # Refusing here loses nothing: the image is demonstrably already in
         # the budget, and the response carries the transaction so the client
@@ -211,7 +222,10 @@ async def submit_receipt(
     account_repo: Annotated[AccountRepository, Depends(get_account_repo)],
     attachment_repo: Annotated[AttachmentRepository, Depends(get_attachment_repo)],
     settings_svc: Annotated[SettingsService, Depends(get_settings_service)],
-    files: list[UploadFile] = File(...),
+    files: list[UploadFile] | None = File(None),
+    # The one-photo field from before a receipt took several, kept for
+    # bundles cached across the deploy (an installed PWA runs its old copy).
+    file: UploadFile | None = File(None),
     # Optional: a receipt scanned with no account waits, unplaced, until
     # the card on it or a person says where it goes (receipt_placement).
     account_id: uuid.UUID | None = Form(None),
@@ -230,7 +244,9 @@ async def submit_receipt(
     so a receipt is never stranded. Only malformed requests are rejected here.
     """
     await _check_submittable(settings_svc, account_repo, budget_id, account_id)
-    photos = await _receipt_photos(files, attachment_repo, budget_id)
+    photos = await _receipt_photos(
+        (files or []) + ([file] if file is not None else []), attachment_repo, budget_id
+    )
 
     today = parse_form_client_today(client_today)
     job_id = uuid.uuid4()
@@ -426,7 +442,7 @@ async def reprocess_job(
 
 
 def _check_finished(job: AIJob) -> None:
-    if job.status not in ("done", "error", UNPLACED):
+    if job.status not in FINISHED_STATUSES:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Only completed jobs can be reprocessed",
@@ -459,43 +475,33 @@ async def add_receipt_views(
     """Add more photos of a scanned receipt and read it again from all of
     them — the same receipt, a second look, never a second transaction.
 
-    A receipt on its row gets the photos attached there at once, so they are
-    kept whatever the new read makes of them; one still waiting for an
-    account stages them with the rest. Then it is re-queued like
-    `/reprocess`."""
-    from igab.tasks.ai_worker import _build_services, view_images
-
+    The photos are staged like the ones taken at submit, and stored on the
+    receipt's row once read (`finish_placement`), turned the way they were
+    read; a failed read still stores them on a row that has one
+    (`_create_failure_stub`). Then it is re-queued like `/reprocess`.
+    Accepted up to `views_left`, the number the review offers by."""
     job = await _get_owned_job(job_repo, job_id, budget_id)
-    if job.kind != "receipt":
+    room = views_left(job)
+    if room == 0:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, detail="Only a receipt has photos"
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="This receipt takes no more photos",
         )
-    _check_finished(job)
-    held = await view_images(session, job)
-    photos = await _receipt_photos(
-        files,
-        attachment_repo,
-        budget_id,
-        held=[image.data for image in held],
-        held_pdf=(job.payload or {}).get("content_type") == PDF,
-    )
+    # Known by the hash of the bytes that came in: a stored copy is a WebP
+    # re-encode, which no upload ever matches.
+    stored = [await attachment_repo.get_by_id(aid) for aid in job.attachment_ids]
+    held = [a.content_hash for a in stored if a is not None and a.content_hash]
+    staged = staged_images(job)
+    held += [sha256(path.read_bytes()).hexdigest() for path in staged]
+    photos = await _receipt_photos(files, attachment_repo, budget_id, room=room, held=held)
     _requeue(job)
-    if job.transaction_account_id is not None:
-        # The row is live: the photos go on it now.
-        svcs = _build_services(session)
-        txn = await svcs["transactions"].transaction_repo.get(job.transaction_id)
-        assert txn is not None  # transaction_account_id is NULL for a row that is gone
-        await finish_placement(
-            svcs, job, txn, [ViewImage(content, name) for name, _, content in photos]
-        )
-        job.finished_at = None
-    else:
-        root = Path(app_settings.ATTACHMENTS_DIR)
-        job.payload = {
-            **(job.payload or {}),
-            "staged_paths": [str(p.relative_to(root)) for p in staged_images(job)]
-            + _stage(job.id, photos),
-        }
+    root = Path(app_settings.ATTACHMENTS_DIR)
+    job.payload = {
+        **(job.payload or {}),
+        "staged_paths": [str(p.relative_to(root)) for p in staged] + _stage(job.id, photos),
+        # On a live row, storing them is this person's act (⌘Z takes it back).
+        **({VIEWS_ADDED_BY: str(current_user.id)} if job.transaction_account_id else {}),
+    }
     session.add(job)
     await session.commit()
     ai_worker.notify()

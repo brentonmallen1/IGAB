@@ -83,12 +83,18 @@ class AIJobResponse(ApiModel):
     #: for a description. Required: populated by the same loader as
     #: `needs_review`, and a path that skipped it fails validation.
     attachment_ids: list[uuid.UUID]
+    #: How many more photos this scan takes (`ai_worker.views_left`, the rule
+    #: `/views` accepts by): 0 when it takes none. The review offers "Add a
+    #: photo" by it, and picks at most this many.
+    views_left: int
     created_at: datetime
     started_at: datetime | None
     finished_at: datetime | None
 
     @classmethod
     def from_job(cls, job, *, bank_match=None) -> "AIJobResponse":
+        from igab.tasks.ai_worker import views_left
+
         payload = job.payload or {}
         if job.needs_review is None:
             raise RuntimeError(
@@ -119,6 +125,7 @@ class AIJobResponse(ApiModel):
             card_ending_account_id=job.card_ending_account_id,
             bank_match=ReceiptBankMatch.model_validate(bank_match) if bank_match else None,
             attachment_ids=job.attachment_ids,
+            views_left=views_left(job),
             created_at=job.created_at,
             started_at=job.started_at,
             finished_at=job.finished_at,

@@ -32,6 +32,7 @@ from igab.ai.reply_json import ReplyCutShort
 from igab.config import settings as app_settings
 from igab.db.models import AIJob, Transaction
 from igab.domain.exceptions import InvariantViolation
+from igab.domain.receipt_crosscheck import MAX_VIEWS
 
 # Where a receipt lands, and the stub a failed one becomes, live with the rest
 # of placement; FAILURE_STUB_MEMO is re-exported for callers that name it here.
@@ -96,6 +97,30 @@ class ViewImage:
     #: Degrees the photo was turned to be read (`AIService.upright_image`);
     #: a copy stored now is turned the same way.
     turn: int = 0
+
+
+#: A job no longer being read: the statuses Reprocess, and adding a photo,
+#: start from.
+FINISHED_STATUSES = ("done", "error", UNPLACED)
+PDF = "application/pdf"
+#: payload key: who added the photos staged on a receipt already on its row.
+#: Storing them there is that person's act (`finish_placement`).
+VIEWS_ADDED_BY = "views_added_by"
+
+
+def views_left(job: AIJob) -> int:
+    """How many more photos this scan takes: the one rule `/views` accepts
+    and refuses by, and served so the review offers "Add a photo" by it.
+
+    0 for anything but a finished receipt, and for a PDF (the whole
+    document, read on its own). Otherwise `MAX_VIEWS` less every photo it
+    has: the ones on its row (`AIJob.attachment_ids`, so the job must come
+    through `AIJobRepository.with_review`) and the ones still staged."""
+    if job.kind != "receipt" or job.status not in FINISHED_STATUSES:
+        return 0
+    if (job.payload or {}).get("content_type") == PDF:
+        return 0
+    return max(0, MAX_VIEWS - len(job.attachment_ids) - len(staged_images(job)))
 
 
 def staged_views(job: AIJob) -> list[ViewImage]:
@@ -441,6 +466,9 @@ async def _place(
             await svcs["jobs"].clear_views(job.id)
             for image in images:
                 image.attachment_id = None
+            # Added to a row that is gone: they go on the new one with the
+            # rest, made by this read, not by the person.
+            job.payload = {k: v for k, v in (job.payload or {}).items() if k != VIEWS_ADDED_BY}
     result = draft_result_json(draft)
     # Raw response on success too: "extraction" is the parsed object, and a
     # thinking transcript exists only here.
@@ -513,14 +541,24 @@ async def finish_placement(
     svcs: dict, job: AIJob, txn: Transaction, images: Sequence[ViewImage]
 ) -> None:
     """The receipt's photos go on its row, and the job points at them.
-    Shared by extraction and by a person placing a waiting entry later. A
-    description has no image, so only the pointer is written.
+    Shared by extraction, by a failed read of photos added to a row, and by
+    a person placing a waiting entry later. A description has no image, so
+    only the pointer is written.
 
     Only the photos not yet stored are stored, each turned as it was turned
     to be read (`ViewImage.turn`) — the picture in the review is the one the
     model saw. A copy stored by an earlier run was already turned, or a
-    person has since."""
+    person has since.
+
+    Photos a person added to a receipt already on its row (`VIEWS_ADDED_BY`)
+    are recorded as that person's, like any attachment they upload, so ⌘Z
+    after "Add a photo" takes the photo back off."""
+    from igab.services.change_log import ChangeRecorder, snapshot
+
     payload = job.payload or {}
+    added_by = payload.get(VIEWS_ADDED_BY)
+    recorder = ChangeRecorder(svcs["attachments"].repo.session)
+    recorder.actor_user_id = uuid.UUID(added_by) if added_by else None
     for image in images:
         if image.attachment_id is not None:
             continue
@@ -531,10 +569,20 @@ async def finish_placement(
             payload.get("content_type") or "image/jpeg",
             client_today=_client_today(job),
         )
-        if image.turn and attachment.content_type != "application/pdf":
+        if image.turn and attachment.content_type != PDF:
             attachment = await svcs["attachments"].rotate(attachment, txn, image.turn)
         image.attachment_id = attachment.id
         await svcs["jobs"].add_view(job.id, attachment.id)
+        if added_by:
+            await recorder.record(
+                budget_id=txn.budget_id,
+                entity_type="attachment",
+                entity_id=attachment.id,
+                action="create",
+                after=snapshot("attachment", attachment),
+            )
+    if added_by:
+        job.payload = {k: v for k, v in payload.items() if k != VIEWS_ADDED_BY}
     job.transaction_id = txn.id
     job.finished_at = datetime.now(UTC)
     cleanup_staging(job.id)
@@ -610,10 +658,20 @@ async def _create_failure_stub(session: AsyncSession, job: AIJob) -> None:
     the image attached, for a receipt — so the entry is never stranded and
     the user can finish it by hand in the review modal. One with no account
     has nowhere to put one: it waits, unplaced, and placing it makes the
-    stub then."""
+    stub then. One already on a row keeps it, and any photos added to it
+    since go on it."""
     from igab.services.receipt_placement import create_in, open_account
 
     if job.transaction_id is not None:
+        # Photos added to a receipt already on its row stay on it whatever
+        # their read made of them: stored, unturned, as a stub's would be.
+        svcs = _build_services(session)
+        txn = await svcs["transactions"].transaction_repo.get(job.transaction_id)
+        staged = staged_views(job)
+        if txn is not None and staged:
+            await finish_placement(svcs, job, txn, staged)
+            session.add(job)
+            await session.flush()
         return
     payload = job.payload or {}
     account = (
