@@ -8,6 +8,19 @@
   min-height: 0;
 }
 
+/* Several photos of one receipt: a switch above whichever is shown. */
+.receipt-pane__views {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-xs);
+  min-width: 0;
+  min-height: 0;
+}
+
+.receipt-pane__views > .receipt-pane {
+  flex: 1;
+}
+
 .receipt-pane--loading {
   min-height: 160px;
 }

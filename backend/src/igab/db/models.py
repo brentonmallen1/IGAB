@@ -2262,9 +2262,12 @@ class AIJob(Base):
     status: Mapped[str] = mapped_column(
         String(20), default="queued", nullable=False
     )  # 'queued' | 'processing' | 'done' | 'error'
-    # Inputs: {account_id, original_filename, content_type, staged_path,
-    # text, client_today}. staged_path is relative to ATTACHMENTS_DIR so
-    # queued jobs survive restarts and volume remounts.
+    # Inputs: {account_id, original_filename, content_type, staged_paths,
+    # text, client_today}. staged_paths (one per photo, in order) are
+    # relative to ATTACHMENTS_DIR so queued jobs survive restarts and volume
+    # remounts. original_filename and content_type describe the first photo;
+    # a PDF is only ever a scan's one view, so content_type says whether the
+    # scan is a PDF.
     payload: Mapped[dict] = mapped_column(JSONB, default=dict, nullable=False)
     # Validated extraction output incl. line_items + suggested_split
     result: Mapped[dict | None] = mapped_column(JSONB)
@@ -2281,11 +2284,6 @@ class AIJob(Base):
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     transaction_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("transactions.id", ondelete="SET NULL"), index=True
-    )
-    attachment_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True),
-        ForeignKey("transaction_attachments.id", ondelete="SET NULL"),
-        index=True,
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
@@ -2355,8 +2353,36 @@ class AIJob(Base):
     #: are drawn from. Populated by the same loader as `needs_review`.
     card_ending_account_id: Mapped[uuid.UUID | None] = query_expression()
 
+    #: The receipt's photos stored on its row (`ai_job_views`), in order:
+    #: one list, every photo a view of the same receipt. Empty until the
+    #: receipt is placed — before that its photos are staged files
+    #: (`payload.staged_paths`) — and for a description.
+    #:
+    #: Not a column: the rows are another table's. Populated by the same
+    #: loader as `needs_review`; unloaded it reads None, which
+    #: `AIJobResponse` rejects.
+    attachment_ids: Mapped[list[uuid.UUID]] = query_expression()
+
     transaction: Mapped["Transaction | None"] = relationship(foreign_keys=[transaction_id])
-    attachment: Mapped["TransactionAttachment | None"] = relationship(foreign_keys=[attachment_id])
+
+
+class AIJobView(Base):
+    """One photo of a scanned receipt. Several photos of one receipt are
+    views read against each other (`domain.receipt_crosscheck`), never
+    separate receipts."""
+
+    __tablename__ = "ai_job_views"
+
+    job_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("ai_jobs.id", ondelete="CASCADE"), primary_key=True
+    )
+    attachment_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("transaction_attachments.id", ondelete="CASCADE"),
+        primary_key=True,
+        index=True,
+    )
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
 
 
 # ─── Tags ────────────────────────────────────────────────────────────────────

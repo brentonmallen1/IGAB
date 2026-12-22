@@ -26,10 +26,16 @@ from .factories import (
 )
 
 
-def tiny_jpeg() -> bytes:
+def tiny_jpeg(color: str = "white") -> bytes:
     buf = BytesIO()
-    Image.new("RGB", (64, 64), "white").save(buf, "JPEG")
+    Image.new("RGB", (64, 64), color).save(buf, "JPEG")
     return buf.getvalue()
+
+
+def photos(*colors: str) -> list[tuple[str, tuple[str, bytes, str]]]:
+    """Several photos for one multipart field — every phone names its
+    pictures image.jpg."""
+    return [("files", ("image.jpg", tiny_jpeg(c), "image/jpeg")) for c in colors]
 
 
 @pytest.fixture
@@ -47,7 +53,7 @@ async def _setup(api_client, db_session):
 async def _submit(api_client, budget, account, **extra):
     return await api_client.post(
         f"/api/v1/{budget.id}/ai/receipts",
-        files={"file": ("receipt.jpg", tiny_jpeg(), "image/jpeg")},
+        files={"files": ("receipt.jpg", tiny_jpeg(), "image/jpeg")},
         data={"account_id": str(account.id), "client_today": "2026-08-02", **extra},
     )
 
@@ -60,12 +66,12 @@ class TestSubmitReceipt:
         body = resp.json()
         assert body["status"] == "queued"
         assert body["kind"] == "receipt"
-        # staged_path is internal — never exposed
-        assert "staged_path" not in body["payload"]
+        # staged_paths are internal — never exposed
+        assert "staged_paths" not in body["payload"]
 
         job = await db_session.get(AIJob, uuid.UUID(body["id"]))
         assert job is not None
-        staged = attachments_dir / job.payload["staged_path"]
+        [staged] = [attachments_dir / p for p in job.payload["staged_paths"]]
         assert staged.exists()
         assert staged.read_bytes() == tiny_jpeg()
 
@@ -88,7 +94,7 @@ class TestSubmitReceipt:
         budget, account = await _setup(api_client, db_session)
         resp = await api_client.post(
             f"/api/v1/{budget.id}/ai/receipts",
-            files={"file": ("notes.txt", b"lunch was $12", "text/plain")},
+            files={"files": ("notes.txt", b"lunch was $12", "text/plain")},
             data={"account_id": str(account.id)},
         )
         assert resp.status_code == 400
@@ -124,7 +130,7 @@ class TestSubmitReceipt:
         assert job is not None
         assert job.status == "queued"
         # The photo is on disk, so the worker can still attach it to a stub.
-        staged = attachments_dir / job.payload["staged_path"]
+        [staged] = [attachments_dir / p for p in job.payload["staged_paths"]]
         assert staged.exists()
         assert staged.read_bytes() == tiny_jpeg()
 
@@ -870,7 +876,7 @@ class TestJobListingAndLifecycle:
         budget, account = await _setup(api_client, db_session)
         body = (await _submit(api_client, budget, account)).json()
         job = await db_session.get(AIJob, uuid.UUID(body["id"]))
-        staged = attachments_dir / job.payload["staged_path"]
+        [staged] = [attachments_dir / p for p in job.payload["staged_paths"]]
         assert staged.exists()
 
         resp = await api_client.delete(f"/api/v1/{budget.id}/ai/jobs/{body['id']}")
@@ -967,6 +973,438 @@ class TestReprocessRefreshesTheRow:
             .where(Transaction.budget_id == budget.id, Transaction.is_deleted == False)  # noqa: E712
         )
         assert rows == 1
+
+
+class TestReceiptViews:
+    """Several photos of one receipt are views of it, read against each
+    other — one job, one transaction, every photo on it. Never one
+    transaction per photo."""
+
+    READ = TestReprocessRefreshesTheRow.READ
+
+    def _model(self, monkeypatch, read=None):
+        from unittest.mock import AsyncMock
+
+        monkeypatch.setattr(
+            AIService, "check_vision_support", AsyncMock(return_value=(None, "gemma4", False))
+        )
+        monkeypatch.setattr(AIService, "is_receipt_image", AsyncMock(return_value=True))
+        extract = AsyncMock(return_value=read or self.READ)
+        monkeypatch.setattr(AIService, "extract_receipt", extract)
+        return extract
+
+    async def _transactions(self, db_session, budget):
+        from igab.db.models import Transaction
+
+        return await db_session.scalar(
+            select(func.count())
+            .select_from(Transaction)
+            .where(Transaction.budget_id == budget.id, Transaction.is_deleted == False)  # noqa: E712
+        )
+
+    async def test_several_photos_make_one_job_with_every_photo_staged(
+        self, api_client, db_session, attachments_dir
+    ):
+        budget, account = await _setup(api_client, db_session)
+        resp = await api_client.post(
+            f"/api/v1/{budget.id}/ai/receipts",
+            files=photos("white", "black", "gray"),
+            data={"account_id": str(account.id), "client_today": "2026-08-02"},
+        )
+        assert resp.status_code == 202, resp.text
+
+        jobs = (await db_session.execute(select(AIJob))).scalars().all()
+        assert [str(j.id) for j in jobs] == [resp.json()["id"]]
+        staged = [attachments_dir / p for p in jobs[0].payload["staged_paths"]]
+        # Same name, three files: each photo is kept, none overwrites another.
+        assert [p.read_bytes() for p in staged] == [
+            tiny_jpeg("white"),
+            tiny_jpeg("black"),
+            tiny_jpeg("gray"),
+        ]
+
+    async def test_more_than_four_photos_are_refused(self, api_client, db_session, attachments_dir):
+        budget, account = await _setup(api_client, db_session)
+        resp = await api_client.post(
+            f"/api/v1/{budget.id}/ai/receipts",
+            files=photos("white", "black", "gray", "red", "blue"),
+            data={"account_id": str(account.id), "client_today": "2026-08-02"},
+        )
+        assert resp.status_code == 422, resp.text
+        assert await db_session.scalar(select(func.count()).select_from(AIJob)) == 0
+
+    async def test_the_status_serves_the_limit_the_server_enforces(
+        self, api_client, db_session, attachments_dir
+    ):
+        # The scan screens offer "One receipt" only up to this number.
+        limit = (await api_client.get("/api/v1/ai/status")).json()["receipt_max_views"]
+        budget, account = await _setup(api_client, db_session)
+        colors = ["white", "black", "gray", "red", "blue", "green"][: limit + 1]
+
+        async def scan(files):
+            return await api_client.post(
+                f"/api/v1/{budget.id}/ai/receipts",
+                files=photos(*files),
+                data={"account_id": str(account.id), "client_today": "2026-08-02"},
+            )
+
+        assert (await scan(colors)).status_code == 422
+        assert (await scan(colors[:limit])).status_code == 202
+
+    async def test_the_same_photo_twice_in_one_scan_is_refused(
+        self, api_client, db_session, attachments_dir
+    ):
+        budget, account = await _setup(api_client, db_session)
+        resp = await api_client.post(
+            f"/api/v1/{budget.id}/ai/receipts",
+            files=photos("white", "white"),
+            data={"account_id": str(account.id), "client_today": "2026-08-02"},
+        )
+        assert resp.status_code == 409, resp.text
+        assert await db_session.scalar(select(func.count()).select_from(AIJob)) == 0
+
+    async def test_two_photos_read_into_one_transaction_with_both_attached(
+        self, api_client, db_session, attachments_dir, monkeypatch
+    ):
+        extract = self._model(monkeypatch)
+        budget, account = await _setup(api_client, db_session)
+        resp = await api_client.post(
+            f"/api/v1/{budget.id}/ai/receipts",
+            files=photos("white", "black"),
+            data={"account_id": str(account.id), "client_today": "2026-08-02"},
+        )
+        job = await TestReprocessRefreshesTheRow()._run_worker(db_session, resp.json()["id"])
+
+        assert extract.await_count == 2, "each photo is read"
+        assert await self._transactions(db_session, budget) == 1
+        served = (await api_client.get(f"/api/v1/{budget.id}/ai/jobs/{job.id}")).json()
+        assert len(served["attachment_ids"]) == 2
+        listed = (
+            await api_client.get(f"/api/v1/transactions/{job.transaction_id}/attachments")
+        ).json()
+        assert sorted(a["id"] for a in listed) == sorted(served["attachment_ids"])
+        assert served["result"]["read"]["views"] == 2
+        assert served["result"]["crosscheck"]["confirmed"] is True
+
+    async def test_a_photo_added_to_a_placed_receipt_is_read_then_stored_on_its_row(
+        self, api_client, db_session, attachments_dir, monkeypatch
+    ):
+        extract = self._model(monkeypatch)
+        budget, account = await _setup(api_client, db_session)
+        job_id = (await _submit(api_client, budget, account)).json()["id"]
+        job = await TestReprocessRefreshesTheRow()._run_worker(db_session, job_id)
+        txn_id = job.transaction_id
+        first = (await api_client.get(f"/api/v1/{budget.id}/ai/jobs/{job_id}")).json()
+        extract.reset_mock()
+
+        resp = await api_client.post(
+            f"/api/v1/{budget.id}/ai/jobs/{job_id}/views", files=photos("black")
+        )
+        assert resp.status_code == 200, resp.text
+        body = resp.json()
+        assert body["status"] == "queued"
+        # Staged like a photo taken at submit: stored once it has been read.
+        assert body["attachment_ids"] == first["attachment_ids"]
+
+        job = await TestReprocessRefreshesTheRow()._run_worker(db_session, job_id)
+        assert extract.await_count == 2, "the new read uses both photos"
+        assert job.transaction_id == txn_id
+        assert await self._transactions(db_session, budget) == 1
+        served = (await api_client.get(f"/api/v1/{budget.id}/ai/jobs/{job_id}")).json()
+        assert len(served["attachment_ids"]) == 2
+        assert served["attachment_ids"][0] == first["attachment_ids"][0]
+
+    async def test_undo_after_adding_a_photo_takes_that_photo_off(
+        self, api_client, db_session, attachments_dir, monkeypatch
+    ):
+        """⌘Z is LIFO over the change log: adding a photo must be what it
+        takes back, not the edit the person made before it."""
+        self._model(monkeypatch)
+        budget, account = await _setup(api_client, db_session)
+        job_id = (await _submit(api_client, budget, account)).json()["id"]
+        job = await TestReprocessRefreshesTheRow()._run_worker(db_session, job_id)
+        edited = await api_client.patch(
+            f"/api/v1/transactions/{job.transaction_id}",
+            params={"budget_id": str(budget.id)},
+            json={"memo": "Before the photo"},
+        )
+        assert edited.status_code == 200, edited.text
+        first = (await api_client.get(f"/api/v1/{budget.id}/ai/jobs/{job_id}")).json()
+
+        await api_client.post(f"/api/v1/{budget.id}/ai/jobs/{job_id}/views", files=photos("black"))
+        await TestReprocessRefreshesTheRow()._run_worker(db_session, job_id)
+        added = (await api_client.get(f"/api/v1/{budget.id}/ai/jobs/{job_id}")).json()
+        assert len(added["attachment_ids"]) == 2
+        record = await db_session.scalar(
+            select(ChangeLog).where(
+                ChangeLog.entity_type == "attachment",
+                ChangeLog.entity_id == uuid.UUID(added["attachment_ids"][1]),
+            )
+        )
+        assert record is not None
+        assert (record.source, record.user_id) == ("manual", api_client.test_user.id)
+
+        undone = await api_client.post(f"/api/v1/{budget.id}/changes/undo")
+        assert undone.status_code == 200, undone.text
+        assert (undone.json()["entity_type"], undone.json()["action"]) == ("attachment", "create")
+        served = (await api_client.get(f"/api/v1/{budget.id}/ai/jobs/{job_id}")).json()
+        assert served["attachment_ids"] == first["attachment_ids"]
+        txn = (
+            await api_client.get(
+                f"/api/v1/transactions/{job.transaction_id}", params={"budget_id": str(budget.id)}
+            )
+        ).json()
+        assert txn["memo"] == "Before the photo"
+
+    async def test_an_added_sideways_photo_is_kept_the_way_it_was_read(
+        self, api_client, db_session, attachments_dir, monkeypatch
+    ):
+        from igab.db.models import TransactionAttachment
+        from igab.services.ai_service import ReadMade
+
+        self._model(monkeypatch)
+        budget, account = await _setup(api_client, db_session)
+        job_id = (await _submit(api_client, budget, account)).json()["id"]
+        await TestReprocessRefreshesTheRow()._run_worker(db_session, job_id)
+
+        async def turned(self, file_bytes, image_b64):
+            self.last_read = ReadMade(thinking_setting="auto", thinking=None, turned=90)
+            return image_b64
+
+        monkeypatch.setattr(AIService, "upright_image", turned)
+        buf = BytesIO()
+        Image.new("RGB", (160, 80), "black").save(buf, "JPEG")
+        resp = await api_client.post(
+            f"/api/v1/{budget.id}/ai/jobs/{job_id}/views",
+            files=[("files", ("image.jpg", buf.getvalue(), "image/jpeg"))],
+        )
+        assert resp.status_code == 200, resp.text
+        await TestReprocessRefreshesTheRow()._run_worker(db_session, job_id)
+
+        served = (await api_client.get(f"/api/v1/{budget.id}/ai/jobs/{job_id}")).json()
+        added = await db_session.get(TransactionAttachment, uuid.UUID(served["attachment_ids"][1]))
+        assert Image.open(attachments_dir / added.storage_path).size == (80, 160)
+
+    async def test_a_photo_added_is_kept_when_the_new_read_fails(
+        self, api_client, db_session, attachments_dir, monkeypatch
+    ):
+        from unittest.mock import AsyncMock
+
+        from igab.tasks.ai_worker import NonRetryableJobError, record_job_failure
+
+        self._model(monkeypatch)
+        budget, account = await _setup(api_client, db_session)
+        job_id = (await _submit(api_client, budget, account)).json()["id"]
+        job = await TestReprocessRefreshesTheRow()._run_worker(db_session, job_id)
+        await api_client.post(f"/api/v1/{budget.id}/ai/jobs/{job_id}/views", files=photos("black"))
+        monkeypatch.setattr(AIService, "is_receipt_image", AsyncMock(return_value=False))
+
+        await record_job_failure(db_session, job, NonRetryableJobError("Not a receipt"))
+
+        served = (await api_client.get(f"/api/v1/{budget.id}/ai/jobs/{job_id}")).json()
+        assert served["status"] == "error"
+        assert len(served["attachment_ids"]) == 2
+
+    async def test_a_deleted_photo_leaves_the_list_and_the_count(
+        self, api_client, db_session, attachments_dir, monkeypatch
+    ):
+        """One rule for "this scan's photos": the one the worker reads and
+        the cap counts is the one served."""
+        self._model(monkeypatch)
+        budget, account = await _setup(api_client, db_session)
+        resp = await api_client.post(
+            f"/api/v1/{budget.id}/ai/receipts",
+            files=photos("white", "black"),
+            data={"account_id": str(account.id), "client_today": "2026-08-02"},
+        )
+        job_id = resp.json()["id"]
+        await TestReprocessRefreshesTheRow()._run_worker(db_session, job_id)
+        both = (await api_client.get(f"/api/v1/{budget.id}/ai/jobs/{job_id}")).json()
+        assert both["views_left"] == 2
+
+        gone = await api_client.delete(f"/api/v1/attachments/{both['attachment_ids'][1]}")
+        assert gone.status_code == 204
+
+        served = (await api_client.get(f"/api/v1/{budget.id}/ai/jobs/{job_id}")).json()
+        assert served["attachment_ids"] == both["attachment_ids"][:1]
+        assert served["views_left"] == 3
+
+    async def test_views_left_is_what_the_endpoint_accepts(
+        self, api_client, db_session, attachments_dir, monkeypatch
+    ):
+        self._model(monkeypatch)
+        budget, account = await _setup(api_client, db_session)
+        job_id = (await _submit(api_client, budget, account)).json()["id"]
+        queued = (await api_client.get(f"/api/v1/{budget.id}/ai/jobs/{job_id}")).json()
+        assert queued["views_left"] == 0, "a scan still being read takes no photos"
+        await TestReprocessRefreshesTheRow()._run_worker(db_session, job_id)
+        left = (await api_client.get(f"/api/v1/{budget.id}/ai/jobs/{job_id}")).json()["views_left"]
+        assert left == 3
+
+        colors = ["black", "gray", "red", "blue"]
+        too_many = await api_client.post(
+            f"/api/v1/{budget.id}/ai/jobs/{job_id}/views", files=photos(*colors[: left + 1])
+        )
+        assert too_many.status_code == 422, too_many.text
+        fits = await api_client.post(
+            f"/api/v1/{budget.id}/ai/jobs/{job_id}/views", files=photos(*colors[:left])
+        )
+        assert fits.status_code == 200, fits.text
+
+    async def test_a_pdf_scan_and_a_description_take_no_photos(
+        self, api_client, db_session, attachments_dir
+    ):
+        budget, account = await _setup(api_client, db_session)
+        pdf = AIJob(
+            budget_id=budget.id,
+            kind="receipt",
+            status="done",
+            payload={"content_type": "application/pdf", "staged_paths": []},
+        )
+        described = AIJob(budget_id=budget.id, kind="nl_parse", status="done", payload={})
+        db_session.add_all([pdf, described])
+        await db_session.flush()
+
+        for job in (pdf, described):
+            served = (await api_client.get(f"/api/v1/{budget.id}/ai/jobs/{job.id}")).json()
+            assert served["views_left"] == 0
+            resp = await api_client.post(
+                f"/api/v1/{budget.id}/ai/jobs/{job.id}/views", files=photos("white")
+            )
+            assert resp.status_code == 422, resp.text
+
+    async def _run_unplaced(self, db_session, job_id: str) -> AIJob:
+        from igab.tasks.ai_worker import process_one_job
+
+        job = await db_session.get(AIJob, uuid.UUID(job_id))
+        job.status = "processing"
+        job.attempts = 1
+        await db_session.flush()
+        await process_one_job(db_session, job)
+        assert job.status == "unplaced", job.error
+        return job
+
+    async def test_photos_added_to_a_waiting_receipt_are_staged_up_to_the_cap(
+        self, api_client, db_session, attachments_dir, monkeypatch
+    ):
+        """An unplaced scan has no row: its photos are only staged, and the
+        cap counts them all the same."""
+        self._model(monkeypatch)
+        budget, _ = await _setup(api_client, db_session)
+        resp = await api_client.post(
+            f"/api/v1/{budget.id}/ai/receipts",
+            files=photos("white", "black"),
+            data={"client_today": "2026-08-02"},
+        )
+        job_id = resp.json()["id"]
+        await self._run_unplaced(db_session, job_id)
+        waiting = (await api_client.get(f"/api/v1/{budget.id}/ai/jobs/{job_id}")).json()
+        assert (waiting["attachment_ids"], waiting["views_left"]) == ([], 2)
+
+        too_many = await api_client.post(
+            f"/api/v1/{budget.id}/ai/jobs/{job_id}/views", files=photos("gray", "red", "blue")
+        )
+        assert too_many.status_code == 422, too_many.text
+        resp = await api_client.post(
+            f"/api/v1/{budget.id}/ai/jobs/{job_id}/views", files=photos("gray", "red")
+        )
+        assert resp.status_code == 200, resp.text
+        job = await self._run_unplaced(db_session, job_id)
+        staged = [attachments_dir / p for p in job.payload["staged_paths"]]
+        assert [p.read_bytes() for p in staged] == [
+            tiny_jpeg(c) for c in ("white", "black", "gray", "red")
+        ]
+        full = (await api_client.get(f"/api/v1/{budget.id}/ai/jobs/{job_id}")).json()
+        assert full["views_left"] == 0
+        refused = await api_client.post(
+            f"/api/v1/{budget.id}/ai/jobs/{job_id}/views", files=photos("blue")
+        )
+        assert refused.status_code == 422, refused.text
+
+    async def test_the_same_photo_is_refused_after_its_row_was_deleted(
+        self, api_client, db_session, attachments_dir, monkeypatch
+    ):
+        """The stored copy is a WebP re-encode; the scan's own photos are
+        known by the hash of the bytes that came in. Read twice, one photo
+        would confirm itself."""
+        self._model(monkeypatch)
+        budget, account = await _setup(api_client, db_session)
+        job_id = (await _submit(api_client, budget, account)).json()["id"]
+        job = await TestReprocessRefreshesTheRow()._run_worker(db_session, job_id)
+        deleted = await api_client.delete(
+            f"/api/v1/transactions/{job.transaction_id}", params={"budget_id": str(budget.id)}
+        )
+        assert deleted.status_code in (200, 204), deleted.text
+
+        resp = await api_client.post(
+            f"/api/v1/{budget.id}/ai/jobs/{job_id}/views", files=photos("white")
+        )
+        assert resp.status_code == 409, resp.text
+
+    async def test_bytes_that_are_not_a_picture_are_refused(
+        self, api_client, db_session, attachments_dir, monkeypatch
+    ):
+        self._model(monkeypatch)
+        budget, account = await _setup(api_client, db_session)
+        junk = [("files", ("image.jpg", b"not a picture", "image/jpeg"))]
+        submitted = await api_client.post(
+            f"/api/v1/{budget.id}/ai/receipts",
+            files=junk,
+            data={"account_id": str(account.id), "client_today": "2026-08-02"},
+        )
+        assert submitted.status_code == 400, submitted.text
+        job_id = (await _submit(api_client, budget, account)).json()["id"]
+        await TestReprocessRefreshesTheRow()._run_worker(db_session, job_id)
+
+        resp = await api_client.post(f"/api/v1/{budget.id}/ai/jobs/{job_id}/views", files=junk)
+        assert resp.status_code == 400, resp.text
+        assert "Unreadable file" in resp.json()["detail"]
+
+    async def test_a_bundle_from_before_the_deploy_still_sends_one_file(
+        self, api_client, db_session, attachments_dir
+    ):
+        budget, account = await _setup(api_client, db_session)
+        resp = await api_client.post(
+            f"/api/v1/{budget.id}/ai/receipts",
+            files={"file": ("receipt.jpg", tiny_jpeg(), "image/jpeg")},
+            data={"account_id": str(account.id), "client_today": "2026-08-02"},
+        )
+        assert resp.status_code == 202, resp.text
+        job = await db_session.get(AIJob, uuid.UUID(resp.json()["id"]))
+        assert len(job.payload["staged_paths"]) == 1
+
+    async def test_a_photo_already_on_the_receipt_is_refused(
+        self, api_client, db_session, attachments_dir, monkeypatch
+    ):
+        self._model(monkeypatch)
+        budget, account = await _setup(api_client, db_session)
+        job_id = (await _submit(api_client, budget, account)).json()["id"]
+        job = await TestReprocessRefreshesTheRow()._run_worker(db_session, job_id)
+
+        resp = await api_client.post(
+            f"/api/v1/{budget.id}/ai/jobs/{job_id}/views", files=photos("white")
+        )
+        assert resp.status_code == 409, resp.text
+        assert resp.json()["detail"]["transaction_id"] == str(job.transaction_id)
+        assert (await db_session.get(AIJob, job.id)).status == "done"
+
+    async def test_a_receipt_tops_out_at_four_photos(
+        self, api_client, db_session, attachments_dir, monkeypatch
+    ):
+        self._model(monkeypatch)
+        budget, account = await _setup(api_client, db_session)
+        resp = await api_client.post(
+            f"/api/v1/{budget.id}/ai/receipts",
+            files=photos("white", "black", "gray"),
+            data={"account_id": str(account.id), "client_today": "2026-08-02"},
+        )
+        job_id = resp.json()["id"]
+        await TestReprocessRefreshesTheRow()._run_worker(db_session, job_id)
+
+        resp = await api_client.post(
+            f"/api/v1/{budget.id}/ai/jobs/{job_id}/views", files=photos("red", "blue")
+        )
+        assert resp.status_code == 422, resp.text
 
 
 class TestProvenanceOnCreate:
@@ -1140,7 +1578,7 @@ class TestPDFAttachments:
         budget, account = await _setup(api_client, db_session)
         resp = await api_client.post(
             f"/api/v1/{budget.id}/ai/receipts",
-            files={"file": ("bill.pdf", self.make_pdf(), "application/pdf")},
+            files={"files": ("bill.pdf", self.make_pdf(), "application/pdf")},
             data={"account_id": str(account.id)},
         )
         assert resp.status_code == 202, resp.text

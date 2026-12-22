@@ -37,6 +37,14 @@
   font-size: var(--font-size-xs);
 }
 
+/* One photo centred; several side by side, each with its own ✕. */
+.receipt-scan__previews {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--spacing-sm);
+}
+
 .receipt-scan__preview {
   position: relative;
   display: flex;
@@ -50,6 +58,11 @@
   border-radius: var(--border-radius-md);
   border: 1px solid var(--border-subtle);
   object-fit: contain;
+}
+
+.receipt-scan__previews--several .receipt-scan__preview-img {
+  max-height: 160px;
+  max-width: 160px;
 }
 
 .receipt-scan__preview-pdf {

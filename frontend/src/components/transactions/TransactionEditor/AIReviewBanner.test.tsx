@@ -77,11 +77,20 @@ describe('AIReviewBanner on a finished receipt', () => {
       status: 'done',
       payload: {},
       needs_review: needsReview,
+      attachment_ids: ['att-1'],
+      views_left: 3,
       result,
       error: null,
     } as unknown as AIJob
   }
-  const draft = { payee: 'Fresh Mart', amount: '-39.53', date: '2026-11-15', confidence: 0.9 }
+  const draft = {
+    payee: 'Fresh Mart',
+    amount: '-39.53',
+    date: '2026-11-15',
+    category: null,
+    memo: null,
+    confidence: 0.9,
+  }
 
   it('warns that the receipt looks already entered, with a way to the other row', () => {
     renderBanner(
@@ -110,5 +119,49 @@ describe('AIReviewBanner on a finished receipt', () => {
   it('offers to scan a receipt again while it waits for review', () => {
     renderBanner(doneJob({ draft } as AIJob['result']))
     expect(screen.getByRole('button', { name: 'Scan again' })).toBeInTheDocument()
+  })
+
+  it('offers another photo of the receipt beside Scan again', () => {
+    renderBanner(doneJob({ draft } as AIJob['result']))
+    expect(screen.getByRole('button', { name: 'Add a photo' })).toBeInTheDocument()
+  })
+
+  it('offers no photo once the row is approved', () => {
+    renderBanner(doneJob({ draft } as AIJob['result'], false))
+    expect(screen.queryByRole('button', { name: 'Add a photo' })).not.toBeInTheDocument()
+  })
+
+  it('says when two photos confirmed the read', () => {
+    const crosscheck = {
+      views: 2,
+      agreed: ['total', 'date'],
+      differed: {},
+      chosen: {},
+      confirmed: true,
+    }
+    renderBanner(doneJob({ draft, read: { attempt: 1, max_attempts: 3, views: 2 }, crosscheck }))
+    expect(screen.getByText('Confirmed by 2 photos')).toBeInTheDocument()
+  })
+
+  it('names both totals when the photos disagree, and asks for a look', () => {
+    const crosscheck = {
+      views: 2,
+      agreed: ['date'],
+      differed: { total: ['-39.53', '-45.00'] },
+      chosen: { total: '-39.53' },
+      confirmed: false,
+    }
+    const { container } = renderBanner(
+      doneJob({
+        draft: { ...draft, checks: ['views_differ' as const] },
+        read: { attempt: 1, max_attempts: 3, views: 2 },
+        crosscheck,
+      } as AIJob['result'])
+    )
+    expect(
+      screen.getByText(/Photos disagree on the total: \$39\.53 vs \$45\.00/)
+    ).toBeInTheDocument()
+    expect(screen.getByText(/check the amount/)).toBeInTheDocument()
+    expect(container.querySelector('[data-tone="warning"]')).not.toBeNull()
   })
 })

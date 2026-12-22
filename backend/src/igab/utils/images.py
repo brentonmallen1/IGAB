@@ -9,7 +9,7 @@ drift this file exists to prevent.
 
 from io import BytesIO
 
-from PIL import Image, ImageOps
+from PIL import Image, ImageOps, UnidentifiedImageError
 from pillow_heif import register_heif_opener
 
 # iPhone cameras produce HEIC ("Keep Originals" setting); plain Pillow can't
@@ -32,6 +32,22 @@ def open_upright(content: bytes) -> Image.Image:
     img = ImageOps.exif_transpose(img)
     if img.mode in ("RGBA", "P"):
         img = img.convert("RGB")
+    return img
+
+
+class UnreadablePicture(ValueError):
+    """Bytes that are not a picture this server can read."""
+
+
+def decoded_upright(content: bytes) -> Image.Image:
+    """`open_upright`, decoded in full — the one test of "is this a picture
+    we can read" for an upload. A truncated or foreign file fails here, at
+    the request, rather than later where nobody sees why."""
+    try:
+        img = open_upright(content)
+        img.load()
+    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError) as exc:
+        raise UnreadablePicture(str(exc)) from exc
     return img
 
 

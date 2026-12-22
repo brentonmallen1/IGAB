@@ -24,7 +24,11 @@ const h = vi.hoisted(() => ({
   groups: [] as unknown[],
   splitLines: {} as Record<string, unknown[]>,
   splitAsked: [] as string[][],
+  addViews: vi.fn(),
+  toastError: vi.fn(),
 }))
+
+vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: h.toastError } }))
 
 vi.mock('../../../api/aiJobs', () => ({
   useAIJobs: (_budgetId: string, opts: { needsReview?: boolean }) => {
@@ -35,6 +39,27 @@ vi.mock('../../../api/aiJobs', () => ({
   useDeleteAIJob: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useReprocessAIJob: () => ({ mutateAsync: vi.fn(), isPending: false }),
   usePlaceReceipt: () => ({ mutate: vi.fn(), isPending: false }),
+  useAddReceiptViews: () => ({ mutateAsync: h.addViews, isPending: false }),
+}))
+vi.mock('../../../api/attachments', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../api/attachments')>()),
+  useAttachmentUrl: () => ({ data: 'blob:receipt' }),
+}))
+vi.mock('../../../components/attachments/Lightbox', () => ({
+  AttachmentLightbox: (props: {
+    attachment: { id: string }
+    hasNext?: boolean
+    onNext?: () => void
+  }) => (
+    <div data-testid="viewer">
+      {props.attachment.id}
+      {props.hasNext && (
+        <button data-raw-control="row" type="button" onClick={props.onNext}>
+          Next
+        </button>
+      )}
+    </div>
+  ),
 }))
 vi.mock('../../../api/transactions', () => ({
   useBulkApprove: () => ({ mutateAsync: h.approve, isPending: false }),
@@ -124,7 +149,8 @@ function scan(over: Partial<AIJob> = {}, pick: string | null = 'Groceries'): AIJ
     transaction_is_split: false,
     card_ending_account_id: null,
     bank_match: null,
-    attachment_id: null,
+    attachment_ids: [],
+    views_left: 3,
     created_at: '2026-09-20T10:00:00Z',
     started_at: null,
     finished_at: null,
@@ -292,5 +318,62 @@ describe('a scan’s split', () => {
     h.splitLines = {}
     renderTab({ waiting: [scan()] })
     expect(row().querySelector('.ai-activity__split')).toBeNull()
+  })
+})
+
+describe('another photo of the receipt', () => {
+  beforeEach(() => {
+    h.addViews.mockReset()
+  })
+
+  it('reads a picked photo with the ones the scan already has', async () => {
+    renderTab({ history: [scan({ needs_review: false, attachment_ids: ['att-1'] })] })
+    fireEvent.click(screen.getByRole('button', { name: /History/ }))
+    const photo = new File(['x'], 'back.jpg', { type: 'image/jpeg' })
+    fireEvent.change(within(row()).getByLabelText('Another photo of this receipt'), {
+      target: { files: [photo] },
+    })
+    await vi.waitFor(() =>
+      expect(h.addViews).toHaveBeenCalledWith({ jobId: 'job-1', files: [photo] })
+    )
+    expect(h.addViews.mock.calls[0][0].files[0].name).toBe('back.jpg')
+  })
+
+  it('is not offered when the server says the scan takes no more', () => {
+    // An unplaced scan's photos are only staged — none on a row — and it
+    // can still be full. Counting attachment_ids offered it, and every
+    // pick was refused.
+    renderTab({
+      waiting: [
+        scan({ status: 'unplaced', transaction_id: null, attachment_ids: [], views_left: 0 }),
+      ],
+    })
+    expect(within(row()).queryByRole('button', { name: 'Add a photo' })).toBeNull()
+  })
+
+  it('is offered while the scan takes more', () => {
+    renderTab({ waiting: [scan({ attachment_ids: ['att-1', 'att-2', 'att-3'], views_left: 1 })] })
+    expect(within(row()).getByRole('button', { name: 'Add a photo' })).toBeTruthy()
+    const input = within(row()).getByLabelText('Another photo of this receipt') as HTMLInputElement
+    expect(input.multiple).toBe(false)
+  })
+
+  it('sends no more photos than the scan takes', async () => {
+    renderTab({ waiting: [scan({ attachment_ids: ['att-1', 'att-2'], views_left: 2 })] })
+    const picked = ['a', 'b', 'c'].map((n) => new File(['x'], `${n}.jpg`, { type: 'image/jpeg' }))
+    fireEvent.change(within(row()).getByLabelText('Another photo of this receipt'), {
+      target: { files: picked },
+    })
+    await vi.waitFor(() => expect(h.toastError).toHaveBeenCalled())
+    expect(h.addViews).not.toHaveBeenCalled()
+  })
+
+  it('counts the photos on the thumbnail and steps through them in the viewer', () => {
+    renderTab({ waiting: [scan({ attachment_ids: ['att-1', 'att-2'] })] })
+    fireEvent.click(within(row()).getByRole('button', { name: 'View receipt images (2 photos)' }))
+    expect(screen.getByTestId('viewer').textContent).toContain('att-1')
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    expect(screen.getByTestId('viewer').textContent).toContain('att-2')
+    expect(screen.queryByRole('button', { name: 'Next' })).toBeNull()
   })
 })

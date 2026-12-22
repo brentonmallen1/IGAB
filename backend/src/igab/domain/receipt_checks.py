@@ -58,6 +58,9 @@ class ReceiptCheck(StrEnum):
     #: The receipt was too long to itemize: the reply was cut short or
     #: looped, so payee, total and date were kept and no split is offered.
     ITEMS = "items"
+    #: Two or more photos of the receipt were read with different totals
+    #: (`receipt_crosscheck`); the review names each.
+    VIEWS_DIFFER = "views_differ"
 
 
 def past_tomorrow(read: date, today: date) -> bool:

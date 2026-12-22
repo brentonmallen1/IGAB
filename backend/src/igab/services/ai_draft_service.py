@@ -33,6 +33,7 @@ from igab.domain.receipt_checks import (
     summary_line,
     tender_disagrees,
 )
+from igab.domain.receipt_crosscheck import Crosscheck, ViewRead, crosscheck
 from igab.domain.splits import split_balances
 from igab.services.category_matching import Candidate, canonical_label, match_category
 from igab.services.transaction_matching_service import build_transaction_matching_service
@@ -367,18 +368,13 @@ def parse_extraction(
     matched = match_category(named, candidates)
     category_name = canonical_label(matched, candidates) if matched is not None else None
 
-    try:
-        confidence = min(max(float(raw.get("confidence", 0.0)), 0.0), 1.0)
-    except (TypeError, ValueError):
-        confidence = 0.0
-
     draft = AIDraft(
         payee_name=_clean_str(raw.get("payee")),
         amount=signed,
         date=_description_date(_parse_date(raw.get("date")), client_today),
         category_name=category_name,
         memo=_clean_str(raw.get("memo")),
-        confidence=confidence,
+        confidence=_model_confidence(raw),
         suggested_split=None,
         raw=raw,
         category_unresolved=named if named and category_name is None else None,
@@ -388,6 +384,64 @@ def parse_extraction(
         if matched is not None:
             _second_guess_category(draft, matched, candidates)
     return draft
+
+
+def _model_confidence(raw: dict) -> float:
+    """The confidence the model gave, held to 0–1; 0 when unreadable."""
+    try:
+        return min(max(float(raw.get("confidence", 0.0)), 0.0), 1.0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _view_read(draft: AIDraft) -> ViewRead:
+    """One photo's receipt draft, in the terms views are compared on."""
+    items = _line_amounts(draft.raw.get("line_items"))
+    return ViewRead(
+        total=draft.amount,
+        # A date misread outside the window is no evidence of the day.
+        date=draft.date
+        if draft.date_read is None and _parse_date(draft.raw.get("date")) is not None
+        else None,
+        payee=draft.payee_name,
+        card_last4=draft.card_last4,
+        items_add_up=bool(items)
+        and ReceiptCheck.ITEMS not in draft.checks
+        and draft.line_items_total is None,
+    )
+
+
+def merge_views(drafts: Sequence[AIDraft]) -> tuple[AIDraft, Crosscheck]:
+    """One receipt's draft from the drafts of each of its photos.
+
+    The fields come from `receipt_crosscheck`; everything else — line items,
+    split, category, memo — from the view whose total was chosen. A
+    differing total is a failed check like any other, and caps confidence.
+    One photo is its own draft, unchanged."""
+    check = crosscheck([_view_read(d) for d in drafts])
+    base = drafts[check.chosen]
+    if len(drafts) == 1:
+        return base, check
+    values = check.values
+    checks = list(base.checks)
+    day, date_read = base.date, base.date_read
+    if isinstance(values["date"], datetime.date) and values["date"] != base.date:
+        # Another photo read a plausible date where this one read none, or
+        # misread it: that date is the receipt's, and the misread is moot.
+        day, date_read = values["date"], None
+        checks = [c for c in checks if c is not ReceiptCheck.DATE]
+    if "total" in check.differed:
+        checks.append(ReceiptCheck.VIEWS_DIFFER)
+    merged = replace(
+        base,
+        date=day,
+        date_read=date_read,
+        payee_name=cast(str | None, values["payee"]),
+        card_last4=cast(str | None, values["card_last4"]),
+        checks=checks,
+        confidence=capped_confidence(_model_confidence(base.raw), checks),
+    )
+    return merged, check
 
 
 def _check_receipt(

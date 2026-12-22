@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { AIJob, AIJobDraft } from '../../api/aiJobs'
+import type { AIJob, AIJobCrosscheck, AIJobDraft, AIJobRead } from '../../api/aiJobs'
 import {
   aiSuggestedCategory,
   cardEndingNote,
@@ -11,6 +11,7 @@ import {
   readNotes,
   labelNamesCategory,
   unresolvedCategoryNote,
+  viewNotes,
 } from './draftNotes'
 import { buildCategoryLabels } from '../../utils/categoryLabels'
 import labelCases from '../../../../shared/category_label_cases.json'
@@ -216,6 +217,12 @@ describe('draftCheckNotes', () => {
     expect(notes[0]).toMatch(/^The date/)
   })
 
+  it('asks for a look at the amount when the photos read different totals', () => {
+    expect(draftCheckNotes(draft({ checks: ['views_differ'] }), fmt)).toEqual([
+      'The photos read different totals — check the amount.',
+    ])
+  })
+
   it('says nothing for a read that passed, or predates the checks', () => {
     expect(draftCheckNotes(draft({ checks: [] }), fmt)).toEqual([])
     expect(draftCheckNotes(draft(), fmt)).toEqual([])
@@ -334,5 +341,60 @@ describe('readNotes', () => {
 
   it('says nothing when Off was set but the model never thinks anyway', () => {
     expect(readNotes({ ...read, thinking_setting: 'off', thinking: null })).toEqual([])
+  })
+})
+
+describe('viewNotes', () => {
+  const money = (n: number) => `$${n.toFixed(2)}`
+  const read = (over: Partial<AIJobRead> = {}): AIJobRead => ({
+    attempt: 1,
+    max_attempts: 3,
+    ...over,
+  })
+  const crosscheck = (over: Partial<AIJobCrosscheck> = {}): AIJobCrosscheck => ({
+    views: 2,
+    agreed: ['total', 'date'],
+    differed: {},
+    chosen: {},
+    confirmed: true,
+    ...over,
+  })
+
+  it('says how many photos confirmed the read', () => {
+    expect(viewNotes(read({ views: 2 }), crosscheck(), money)).toEqual(['Confirmed by 2 photos'])
+  })
+
+  it('names each photo’s total and the one kept, unsigned like the editor', () => {
+    const differed = crosscheck({
+      views: 3,
+      agreed: ['date'],
+      differed: { total: ['-42.50', '-45.00', null] },
+      chosen: { total: '-42.50' },
+      confirmed: false,
+    })
+    expect(viewNotes(read({ views: 3 }), differed, money)).toEqual([
+      'Photos disagree on the total: $42.50 vs $45.00 vs nothing — kept $42.50',
+    ])
+  })
+
+  it('says the read used several photos when they agreed on less than the total and date', () => {
+    const partial = crosscheck({ agreed: ['payee'], confirmed: false })
+    expect(viewNotes(read({ views: 2 }), partial, money)).toEqual(['Read from 2 photos'])
+  })
+
+  it('counts the photos that could not be read', () => {
+    expect(viewNotes(read({ views: 3, views_skipped: 1 }), crosscheck(), money)).toEqual([
+      'Confirmed by 2 photos',
+      '1 of 3 photos couldn’t be read',
+    ])
+    // One photo read: no comparison was made, but the skipped one still shows.
+    expect(viewNotes(read({ views: 2, views_skipped: 1 }), undefined, money)).toEqual([
+      '1 of 2 photos couldn’t be read',
+    ])
+  })
+
+  it('says nothing for a receipt read from one photo', () => {
+    expect(viewNotes(read(), undefined, money)).toEqual([])
+    expect(viewNotes(undefined, undefined, money)).toEqual([])
   })
 })

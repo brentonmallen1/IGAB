@@ -2,9 +2,10 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import delete, exists, func, or_, select, update
+from sqlalchemy.dialects.postgresql import ARRAY, UUID
 from sqlalchemy.orm import with_expression
 
-from igab.db.models import AIJob, Transaction
+from igab.db.models import AIJob, AIJobView, Transaction, TransactionAttachment
 from igab.repositories.base import BaseRepository
 from igab.repositories.card_ending_repo import card_ending_owner
 from igab.repositories.txn_filters import AI_NEEDS_REVIEW
@@ -76,6 +77,25 @@ CARD_ENDING_ACCOUNT_EXPR = card_ending_owner(
 ).scalar_subquery()
 
 
+def _live_views(job_id):
+    """The job's photos on its receipt's row, in order: the one rule for
+    which they are. A photo whose attachment was deleted is not one — ⌘Z of
+    the delete brings it back — so the list served, the photos the worker
+    reads and the count the cap allows by cannot disagree."""
+    return (
+        select(AIJobView.attachment_id)
+        .join(TransactionAttachment, TransactionAttachment.id == AIJobView.attachment_id)
+        .where(AIJobView.job_id == job_id, TransactionAttachment.is_deleted == False)  # noqa: E712
+        .order_by(AIJobView.position)
+    )
+
+
+#: `_live_views` as a served field — an empty array for none.
+VIEW_ATTACHMENT_IDS_EXPR = func.array(
+    _live_views(AIJob.id).scalar_subquery(), type_=ARRAY(UUID(as_uuid=True))
+)
+
+
 class AIJobRepository(BaseRepository[AIJob]):
     model = AIJob
 
@@ -115,6 +135,7 @@ class AIJobRepository(BaseRepository[AIJob]):
             with_expression(AIJob.transaction_date, TRANSACTION_DATE_EXPR),
             with_expression(AIJob.transaction_is_split, TRANSACTION_IS_SPLIT_EXPR),
             with_expression(AIJob.card_ending_account_id, CARD_ENDING_ACCOUNT_EXPR),
+            with_expression(AIJob.attachment_ids, VIEW_ATTACHMENT_IDS_EXPR),
         )
 
     async def get_with_review(self, job_id: uuid.UUID) -> AIJob | None:
@@ -170,6 +191,29 @@ class AIJobRepository(BaseRepository[AIJob]):
             ).execution_options(populate_existing=True)
         )
         return list(result.scalars().all()), int(total or 0)
+
+    async def view_attachment_ids(self, job_id: uuid.UUID) -> list[uuid.UUID]:
+        """The job's photos on its receipt's row, in order (`_live_views`)."""
+        result = await self.session.execute(_live_views(job_id))
+        return list(result.scalars().all())
+
+    async def add_view(self, job_id: uuid.UUID, attachment_id: uuid.UUID) -> None:
+        """Put a photo after the job's others."""
+        last = await self.session.scalar(
+            select(func.max(AIJobView.position)).where(AIJobView.job_id == job_id)
+        )
+        self.session.add(
+            AIJobView(
+                job_id=job_id,
+                attachment_id=attachment_id,
+                position=0 if last is None else last + 1,
+            )
+        )
+        await self.session.flush()
+
+    async def clear_views(self, job_id: uuid.UUID) -> None:
+        await self.session.execute(delete(AIJobView).where(AIJobView.job_id == job_id))
+        await self.session.flush()
 
     async def active_count(self, budget_id: uuid.UUID) -> int:
         count = await self.session.scalar(
