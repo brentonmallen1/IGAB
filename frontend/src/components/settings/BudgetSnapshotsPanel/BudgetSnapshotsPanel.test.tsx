@@ -175,6 +175,9 @@ describe('the snapshots panel layout', () => {
     render(<BudgetSnapshotsPanel budgetId="b1" budgetName="Household" />)
     // The panel's own copy stopped at MB and would have said "3072.0 MB".
     expect(screen.getByText('3.00 GB')).toBeInTheDocument()
+    // One button to a cell, or they do not line up (see backupsTable.test.ts).
+    const cells = [...document.querySelectorAll('tbody td.bkp-table__action')]
+    expect(cells.map((c) => c.querySelectorAll('button').length)).toEqual([1, 1])
   })
 })
 

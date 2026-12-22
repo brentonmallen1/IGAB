@@ -85,6 +85,9 @@
   border-bottom: 1px solid var(--edge);
   color: var(--text-secondary);
   white-space: nowrap;
+  /* A wrapped file name makes its row tall: the other cells sit on its
+     middle instead of hanging from the top. */
+  vertical-align: middle;
 }
 
 .bkp-table tr:last-child td {
@@ -98,10 +101,17 @@
   font-size: var(--font-size-xs);
   /* The one cell that may wrap. A file name is one unbroken word, so with
      every cell on one line the table outgrew its card and the download
-     button at the end was cut off. Anywhere, because the name has no
-     spaces to break at. */
+     button at the end was cut off. Anywhere, because a name somebody typed
+     (an API key's) may have nowhere better to break. */
   white-space: normal;
   overflow-wrap: anywhere;
+}
+
+/* A generated file name does have somewhere better: the <wbr> after each
+   hyphen (BackupFileName). break-word keeps the column at least as wide as
+   the longest part, where `anywhere` lets it shrink until a part splits. */
+.bkp-table__file {
+  overflow-wrap: break-word;
 }
 
 .bkp-table__name-inner {
@@ -110,18 +120,23 @@
   gap: var(--spacing-xs);
 }
 
+/* A long name squeezed its icon, so no two rows drew one the same size. */
+.bkp-table__name-inner > svg {
+  flex-shrink: 0;
+}
+
 .bkp-table__lock {
   color: var(--color-warning);
 }
 
-/* The download button sits beside Restore in the same cell. One rule: this was
-   declared twice, `text-align: right` first and this second, and the flex
-   silently won — so the first was dead the whole time. */
-.bkp-table__action {
-  display: flex;
-  gap: var(--spacing-xs);
-  justify-content: flex-end;
-  align-items: center;
+/* One button to a cell, so buttons line up down the table. The cell stays a table cell: `display: flex` on the <td> took it out of the
+   row, so it did not stretch to the row's height, its rule sat out of line
+   with its neighbours', and its buttons hung at the top. Width 1% shrinks
+   the column to its button. */
+.bkp-table td.bkp-table__action {
+  width: 1%;
+  text-align: center;
+  padding-left: 0;
 }
 
 .bkp-table__cli-hint {

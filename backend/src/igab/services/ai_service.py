@@ -316,8 +316,9 @@ class AIService:
     ) -> dict:
         """options = context window < task defaults < ollama_options <
         ollama_vision_options. The pass-through JSON settings are the
-        model-agnostic escape hatch for model-specific tuning (image tokens,
-        num_ctx, ...)."""
+        model-agnostic escape hatch for model-specific tuning (num_ctx,
+        sampling, ...). Image detail is not among them: Ollama reads it from
+        its own environment (LLAMA_ARG_IMAGE_MAX_TOKENS), never per request."""
         num_ctx, _ = await self.context_window(client)
         options = {"num_ctx": num_ctx, **(task_defaults or {})}
         keys = ["ollama_options"] + (["ollama_vision_options"] if vision else [])
