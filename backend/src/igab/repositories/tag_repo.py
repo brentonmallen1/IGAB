@@ -7,8 +7,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from igab.db.models import Category, Tag, category_tags, payee_tags
 from igab.repositories.base import BaseRepository
 from igab.repositories.category_filters import (
+    carries_system_tag,
     on_tag_checklist,
-    tagged_category_ids,
     ticked_on_checklist,
 )
 
@@ -220,18 +220,18 @@ class TagRepository(BaseRepository[Tag]):
     async def get_category_ids_by_system_keys(
         self, budget_id: uuid.UUID, system_keys: Sequence[str]
     ) -> set[uuid.UUID]:
-        """Get all category IDs that have tags with any of the specified system keys.
+        """The live categories carrying any of these system tags
+        (`category_filters.carries_system_tag`): a deleted category does not
+        count. How many is `len()` of this.
 
-        For queries over things that are not transactions (assignments, the
-        savings report's category list). A predicate over transaction rows
-        is `txn_filters.category_tagged` — do not rebuild it from these ids.
+        A predicate over transaction rows is `txn_filters.category_tagged` —
+        do not rebuild it from these ids.
         """
         if not system_keys:
             return set()
         result = await self.session.execute(
             select(Category.id).where(
-                Category.budget_id == budget_id,
-                Category.id.in_(tagged_category_ids(*system_keys)),
+                Category.budget_id == budget_id, carries_system_tag(*system_keys)
             )
         )
         return {row[0] for row in result.all()}

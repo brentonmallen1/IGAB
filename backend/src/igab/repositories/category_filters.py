@@ -341,11 +341,11 @@ def tagged_category_ids(*system_keys: str):
     """Ids of the categories carrying any live tag with one of these system
     keys — the one spelling of "which categories are tagged X".
 
-    `txn_filters.category_tagged` reads it per transaction row; the necessity
-    family's "has the household chosen anything" count and its seed list, and
-    `TagRepository.get_category_ids_by_system_keys`, read it per category. It
-    was written four times, and two of the copies were edited identically in
-    the same PR — the drift was only a matter of time.
+    `txn_filters.category_tagged` reads it per transaction row, and the
+    Savings report's drains per move; per category it is read through
+    `carries_system_tag`, which leaves a deleted category out. It was written
+    four times, and two of the copies were edited identically in the same PR —
+    the drift was only a matter of time.
 
     Not budget-scoped: tags belong to a budget and so do the categories they
     are applied to, so a caller scopes by the category (or the row) it asks
@@ -356,6 +356,26 @@ def tagged_category_ids(*system_keys: str):
         Tag.is_deleted == False,  # noqa: E712
     )
     return select(category_tags.c.category_id).where(category_tags.c.tag_id.in_(tag_ids))
+
+
+def carries_system_tag(*system_keys: str) -> ColumnElement[bool]:
+    """A category that counts as tagged: live, and carrying any of these system
+    tags. The one answer to "which categories are tagged X" asked of
+    categories — the ids (`TagRepository.get_category_ids_by_system_keys`),
+    the necessity family's "has the household chosen anything", the essential
+    seed list, and `IS_SINKING_FUND`.
+
+    **A deleted category does not count.** A tag outlives the category it was
+    on, and the three readers that asked this disagreed about that: only the
+    Dispensable report's count left the deleted one out, so the subscription
+    summary counted it among the tagged, and a budget whose only Essential
+    envelope was deleted read as tagged, with a cost of living of 0.00.
+
+    A row that HAPPENED in a since-deleted envelope is another question,
+    answered by `tagged_category_ids` alone: `txn_filters.category_tagged`
+    over transactions, the Savings report's drains over moves.
+    """
+    return and_(LIVE_CATEGORY, Category.id.in_(tagged_category_ids(*system_keys)))
 
 
 # ─── A tag's checklist ───────────────────────────────────────────────────────
@@ -527,8 +547,4 @@ SINKING_FUND_KEY = "long_term_expense"
 #: (`guide.concepts.essentials_at`). A category tagged both is not a
 #: sinking fund: no silent precedence between the two tags — its outflows count
 #: as saved or held, which is not a bill to spread, and the inspector says so.
-IS_SINKING_FUND = and_(
-    LIVE_CATEGORY,
-    Category.id.in_(tagged_category_ids(SINKING_FUND_KEY)),
-    not_(IS_SAVINGS_CATEGORY),
-)
+IS_SINKING_FUND = and_(carries_system_tag(SINKING_FUND_KEY), not_(IS_SAVINGS_CATEGORY))

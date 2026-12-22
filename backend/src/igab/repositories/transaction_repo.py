@@ -51,9 +51,8 @@ from igab.repositories.base import BaseRepository
 from igab.repositories.category_filters import (
     IS_CATEGORIZABLE,
     IS_SINKING_FUND,
-    LIVE_CATEGORY,
     NOT_ARCHIVED_ANYWHERE,
-    tagged_category_ids,
+    carries_system_tag,
 )
 from igab.repositories.txn_filters import (
     AI_NEEDS_REVIEW,
@@ -1350,16 +1349,15 @@ class TransactionRepository(BaseRepository[Transaction]):
         """
         if bound_categories:
             return [Transaction.category_id.in_(list(bound_categories))], "bound"
-        # `TIER_TAG_KEYS` and `tagged_category_ids` are what `tier_scope`
-        # builds its tag arm from, so the count and the predicate cannot ask
-        # about different tags.
+        # `TIER_TAG_KEYS` is what `tier_scope` builds its tag arm from, so the
+        # count and the predicate cannot ask about different tags. A deleted
+        # category does not count (`carries_system_tag`): it holds no rows, so
+        # "tag" on it alone was a cost of living of 0.00 with the "nothing
+        # tagged yet" note suppressed.
         applied = (
             select(func.count())
             .select_from(Category)
-            .where(
-                Category.budget_id == budget_id,
-                Category.id.in_(tagged_category_ids(*TIER_TAG_KEYS[tier])),
-            )
+            .where(Category.budget_id == budget_id, carries_system_tag(*TIER_TAG_KEYS[tier]))
             .scalar_subquery()
         )
         if (await self.session.execute(select(applied))).scalar_one() > 0:
@@ -1442,7 +1440,6 @@ class TransactionRepository(BaseRepository[Transaction]):
         tags alone would omit the untagged car payment the tier's figures
         count. If one is ever needed, derive it from `tier_scope`.
         """
-        tagged = tagged_category_ids(*TIER_TAG_KEYS[NecessityTier.ESSENTIAL])
         q = (
             select(
                 Category.id,
@@ -1455,8 +1452,7 @@ class TransactionRepository(BaseRepository[Transaction]):
             .outerjoin(CategoryGroup, CategoryGroup.id == Category.category_group_id)
             .where(
                 Category.budget_id == budget_id,
-                Category.id.in_(tagged),
-                LIVE_CATEGORY,
+                carries_system_tag(*TIER_TAG_KEYS[NecessityTier.ESSENTIAL]),
                 NOT_ARCHIVED_ANYWHERE,
             )
             .order_by(Category.name)
@@ -1629,19 +1625,6 @@ class TransactionRepository(BaseRepository[Transaction]):
             .order_by(Transaction.date, Transaction.id)
         )
         return list((await self.session.execute(apply_class_joins(q))).all())
-
-    async def count_tagged_categories(self, budget_id: uuid.UUID, *system_keys: str) -> int:
-        """How many live categories carry any of these system tags."""
-        q = (
-            select(func.count())
-            .select_from(Category)
-            .where(
-                Category.budget_id == budget_id,
-                LIVE_CATEGORY,
-                Category.id.in_(tagged_category_ids(*system_keys)),
-            )
-        )
-        return (await self.session.execute(q)).scalar_one()
 
     async def necessity_basis(self, budget_id: uuid.UUID, tier: NecessityTier) -> str:
         """How this tier's membership is decided for this budget, by the tags

@@ -26,6 +26,7 @@ from igab.domain.dispensable import (
 from igab.domain.income_split import clamp_to_history, window_end_for
 from igab.domain.money import SMALL_PURCHASE_LIMIT
 from igab.domain.tag_implication import DISPENSABLE_KEY, keys_counting_as
+from igab.repositories.tag_repo import TagRepository
 from igab.repositories.transaction_repo import TransactionRepository
 from igab.services.report_day import reader_today
 
@@ -90,8 +91,10 @@ async def dispensable(
         "start_date": start,
         "end_date": end,
         "clamped": clamped,
-        "tagged_category_count": await repo.count_tagged_categories(
-            budget_id, *keys_counting_as(DISPENSABLE_KEY)
+        "tagged_category_count": len(
+            await TagRepository(session).get_category_ids_by_system_keys(
+                budget_id, keys_counting_as(DISPENSABLE_KEY)
+            )
         ),
         "small_purchase_limit": SMALL_PURCHASE_LIMIT,
         "current": asdict(now),

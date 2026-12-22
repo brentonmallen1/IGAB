@@ -6,6 +6,7 @@ from sqlalchemy import select
 
 from igab.db.models import BudgetMove
 from igab.repositories.base import BaseRepository
+from igab.repositories.category_filters import tagged_category_ids
 
 
 class BudgetMoveRepository(BaseRepository[BudgetMove]):
@@ -29,23 +30,26 @@ class BudgetMoveRepository(BaseRepository[BudgetMove]):
     async def outflows_from(
         self,
         budget_id: uuid.UUID,
-        category_ids: Sequence[uuid.UUID],
+        system_keys: Sequence[str],
         start_month: date,
         end_month: date,
     ) -> list[BudgetMove]:
-        """Money moved OUT of these envelopes, by budget month, newest first.
+        """Money moved OUT of envelopes tagged any of these, by budget month,
+        newest first.
 
         The audit trail as a fact: to another envelope or back to Ready to
-        Assign (`to_category_id` NULL). Read by the wishlist ("what pulled
-        from your wants") and the Savings report — one query, two readers.
+        Assign (`to_category_id` NULL). Read by the Savings report's drains.
+
+        A since-deleted envelope's moves are included: the move happened while
+        it was tagged. So this reads `tagged_category_ids`, the row question,
+        as `txn_filters.category_tagged` does for transactions — not
+        `carries_system_tag`, which asks which categories count as tagged now.
         """
-        if not category_ids:
-            return []
         result = await self.session.execute(
             select(BudgetMove)
             .where(
                 BudgetMove.budget_id == budget_id,
-                BudgetMove.from_category_id.in_(list(category_ids)),
+                BudgetMove.from_category_id.in_(tagged_category_ids(*system_keys)),
                 BudgetMove.month >= start_month,
                 BudgetMove.month <= end_month,
             )

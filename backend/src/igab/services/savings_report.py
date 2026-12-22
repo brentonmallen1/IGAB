@@ -56,7 +56,6 @@ from igab.repositories.category_filters import (
     SENDS_SAVINGS,
 )
 from igab.repositories.category_repo import CategoryRepository
-from igab.repositories.tag_repo import TagRepository
 from igab.repositories.target_repo import TargetRepository
 from igab.repositories.txn_filters import SAVINGS_ACCOUNT
 from igab.services.report_day import reader_today
@@ -183,11 +182,8 @@ async def savings_report(
     # envelope in the window, a since-deleted one included (the move
     # happened), named on both sides. The same rows the wishlist reads for its
     # envelopes.
-    savings_ids = await TagRepository(session).get_category_ids_by_system_keys(
-        budget_id, SAVINGS_CATEGORY_KEYS
-    )
     moves = await BudgetMoveRepository(session).outflows_from(
-        budget_id, list(savings_ids), start_date, end_date
+        budget_id, SAVINGS_CATEGORY_KEYS, start_date, end_date
     )
     every_category = await CategoryRepository(session).get_all(budget_id, include_archived=True)
     shaped = shape_drains(moves, {c.id: c.name for c in every_category})
