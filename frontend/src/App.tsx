@@ -4,6 +4,7 @@ import { Toaster } from 'react-hot-toast'
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom'
 import { FormatProvider } from './contexts/FormatContext'
 import { MainLayout } from './components/layout/MainLayout/MainLayout'
+import { SystemLayout } from './pages/SystemPage/SystemLayout'
 import { UpdateToast } from './components/pwa/UpdateToast'
 import { lazyPage } from './components/pwa/staleChunkReload'
 import { ViewportRuler } from './components/pwa/ViewportRuler'
@@ -152,10 +153,13 @@ function App() {
             <Route path="/login" element={page(<LoginPage />)} />
             <Route element={<ProtectedRoute />}>
               <Route path="/budgets" element={page(<BudgetSelectorPage />)} />
-              {/* Beside the picker, not inside MainLayout: the shell redirects
-                  to /budgets when there is no budget, and System is where you
-                  restore one. See SystemPage. */}
-              <Route path="/system/:section?" element={page(<SystemPage />)} />
+              {/* Not under MainLayout: the shell redirects to /budgets when
+                  there is no budget, and System is where you restore one.
+                  SystemLayout puts it in the shell only while a budget is
+                  open. */}
+              <Route element={<SystemLayout />}>
+                <Route path="/system/:section?" element={page(<SystemPage />)} />
+              </Route>
               <Route element={<MainLayout />}>
                 <Route path="/budget" element={page(<BudgetPage />)} />
                 <Route path="/accounts" element={page(<AccountsOverviewPage />)} />

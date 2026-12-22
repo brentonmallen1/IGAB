@@ -156,7 +156,10 @@ export function AIAdvancedSettings() {
           <div className="settings-field ai-settings__json-row">
             <Field
               label="Extra options for receipt scans"
-              hint="Merged on top for receipt scans only — e.g. image-token settings."
+              // Ollama takes no per-request option for how much image detail a
+              // model sees: `image_max_tokens` is refused and `num_batch` does
+              // nothing to it. Naming it here sent people to a box that can't.
+              hint="Merged on top for receipt scans only. Image detail is not set here: it is LLAMA_ARG_IMAGE_MAX_TOKENS on the Ollama server."
               error={visionOptionsValid ? undefined : 'Enter a JSON object, or {} for none'}
             >
               <Textarea

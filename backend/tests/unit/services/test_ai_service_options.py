@@ -84,11 +84,11 @@ class TestOptionsMerge:
         svc = make_service(
             {
                 "ollama_options": '{"num_ctx": 8192}',
-                "ollama_vision_options": '{"num_ctx": 4096, "image_tokens": 512}',
+                "ollama_vision_options": '{"num_ctx": 4096, "top_k": 20}',
             }
         )
         vision = await svc._merged_options(self.CLIENT, vision=True)
-        assert vision == {"num_ctx": 4096, "image_tokens": 512}
+        assert vision == {"num_ctx": 4096, "top_k": 20}
         text = await svc._merged_options(self.CLIENT, vision=False)
         assert text == {"num_ctx": 8192}
 

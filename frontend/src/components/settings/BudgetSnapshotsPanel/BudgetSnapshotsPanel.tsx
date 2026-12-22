@@ -44,6 +44,7 @@ import { useSettings } from '../../../api/settings'
 import { NumberSettingRow } from '../NumberSettingRow'
 import { useFormatters } from '../../../hooks/useFormatters'
 import { formatBytes } from '../../../utils/formatBytes'
+import { BackupFileName } from '../BackupsPanel/BackupFileName'
 import { Dialog } from '../../common/Dialog/Dialog'
 import '../BackupsPanel/BackupsPanel.css'
 import './BudgetSnapshotsPanel.css'
@@ -333,7 +334,7 @@ export function BudgetSnapshotsPanel({ budgetId, budgetName }: Props) {
                   <th scope="col">File</th>
                   <th scope="col">Size</th>
                   <th scope="col">Created</th>
-                  <th scope="col">
+                  <th scope="col" colSpan={2}>
                     <span className="sr-only">Actions</span>
                   </th>
                 </tr>
@@ -344,7 +345,7 @@ export function BudgetSnapshotsPanel({ budgetId, budgetName }: Props) {
                     <td className="bkp-table__name">
                       <span className="bkp-table__name-inner">
                         <Database size={13} aria-hidden="true" />
-                        {f.name}
+                        <BackupFileName name={f.name} />
                         {/* Which ones the schedule wrote, because those are
                             the ones retention may delete. A snapshot you
                             asked for is never pruned. */}
@@ -353,7 +354,7 @@ export function BudgetSnapshotsPanel({ budgetId, budgetName }: Props) {
                     </td>
                     <td>{formatBytes(f.size_bytes)}</td>
                     <td>{formatDateTime(f.modified_at)}</td>
-                    <td className="bkp-table__action snap-row-actions">
+                    <td className="bkp-table__action">
                       <Button
                         onClick={() =>
                           downloadKeptSnapshot(budgetId, f.name).catch(() =>
@@ -364,6 +365,8 @@ export function BudgetSnapshotsPanel({ budgetId, budgetName }: Props) {
                       >
                         <Download size={13} aria-hidden="true" />
                       </Button>
+                    </td>
+                    <td className="bkp-table__action">
                       <Button onClick={() => remove.mutate(f.name)} aria-label={`Delete ${f.name}`}>
                         <Trash2 size={13} aria-hidden="true" />
                       </Button>

@@ -70,8 +70,8 @@ export function PageHeader({
   const [slot, setSlot] = useState<HTMLElement | null>(null)
 
   // The slot is a sibling rendered by Header in the same commit; it exists by
-  // the time effects run. Pages outside the shell (the budget picker, System)
-  // have no slot and keep their band. Looked up on the next frame so the
+  // the time effects run. Pages outside the shell (the budget picker,
+  // System with no budget open) have no slot and keep their band. Looked up on the next frame so the
   // first paint is the in-page band, never a flash of an empty header.
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
