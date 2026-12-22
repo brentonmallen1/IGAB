@@ -226,6 +226,10 @@ export interface AIJob {
    *  same receipt. Served (`AIJob.attachment_ids`); empty until a scan is
    *  placed, and for a description. */
   attachment_ids: string[]
+  /** How many more photos this scan takes — served (`ai_worker.views_left`,
+   *  the rule `/views` accepts by), so it counts photos still staged on a
+   *  scan waiting for an account. 0 when it takes none. */
+  views_left: number
   created_at: string
   started_at: string | null
   finished_at: string | null
@@ -444,8 +448,8 @@ export function useReprocessAIJob(budgetId: string) {
 }
 
 /** Add photos of the same receipt to a finished scan and read it again from
- *  all of them. A scan already on its row gets the photos attached there, so
- *  the row's attachments go stale too. */
+ *  all of them, up to `AIJob.views_left`. They are staged like the photos
+ *  taken at submit and go on the row once read. */
 export function useAddReceiptViews(budgetId: string) {
   const qc = useQueryClient()
   return useMutation({
@@ -455,11 +459,12 @@ export function useAddReceiptViews(budgetId: string) {
       const { data } = await apiClient.post<AIJob>(`/${budgetId}/ai/jobs/${jobId}/views`, formData)
       return data
     },
+    // The row's receipt caches refresh when the job settles
+    // (`invalidateAfterJobSettled`), which is when the photos reach it.
     onSuccess: (job) => {
       showJobQueued(qc, budgetId, job)
       qc.invalidateQueries({ queryKey: [ROOT.aiJobs] })
       qc.invalidateQueries({ queryKey: [ROOT.aiJobsActive] })
-      void invalidateAfterAttachmentChange(qc, job.transaction_id ? [job.transaction_id] : [])
     },
   })
 }

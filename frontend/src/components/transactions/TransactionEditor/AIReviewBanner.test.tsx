@@ -78,6 +78,7 @@ describe('AIReviewBanner on a finished receipt', () => {
       payload: {},
       needs_review: needsReview,
       attachment_ids: ['att-1'],
+      views_left: 3,
       result,
       error: null,
     } as unknown as AIJob

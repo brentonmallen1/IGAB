@@ -25,8 +25,10 @@ const h = vi.hoisted(() => ({
   splitLines: {} as Record<string, unknown[]>,
   splitAsked: [] as string[][],
   addViews: vi.fn(),
-  maxViews: 4,
+  toastError: vi.fn(),
 }))
+
+vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: h.toastError } }))
 
 vi.mock('../../../api/aiJobs', () => ({
   useAIJobs: (_budgetId: string, opts: { needsReview?: boolean }) => {
@@ -38,9 +40,6 @@ vi.mock('../../../api/aiJobs', () => ({
   useReprocessAIJob: () => ({ mutateAsync: vi.fn(), isPending: false }),
   usePlaceReceipt: () => ({ mutate: vi.fn(), isPending: false }),
   useAddReceiptViews: () => ({ mutateAsync: h.addViews, isPending: false }),
-}))
-vi.mock('../../../api/ai', () => ({
-  useAIStatus: () => ({ data: { receipt_max_views: h.maxViews } }),
 }))
 vi.mock('../../../api/attachments', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../api/attachments')>()),
@@ -151,6 +150,7 @@ function scan(over: Partial<AIJob> = {}, pick: string | null = 'Groceries'): AIJ
     card_ending_account_id: null,
     bank_match: null,
     attachment_ids: [],
+    views_left: 3,
     created_at: '2026-09-20T10:00:00Z',
     started_at: null,
     finished_at: null,
@@ -324,7 +324,6 @@ describe('a scan’s split', () => {
 describe('another photo of the receipt', () => {
   beforeEach(() => {
     h.addViews.mockReset()
-    h.maxViews = 4
   })
 
   it('reads a picked photo with the ones the scan already has', async () => {
@@ -340,27 +339,33 @@ describe('another photo of the receipt', () => {
     expect(h.addViews.mock.calls[0][0].files[0].name).toBe('back.jpg')
   })
 
-  it('is not offered once the receipt holds as many photos as the server takes', () => {
-    h.maxViews = 2
-    renderTab({ waiting: [scan({ attachment_ids: ['att-1', 'att-2'] })] })
+  it('is not offered when the server says the scan takes no more', () => {
+    // An unplaced scan's photos are only staged — none on a row — and it
+    // can still be full. Counting attachment_ids offered it, and every
+    // pick was refused.
+    renderTab({
+      waiting: [
+        scan({ status: 'unplaced', transaction_id: null, attachment_ids: [], views_left: 0 }),
+      ],
+    })
     expect(within(row()).queryByRole('button', { name: 'Add a photo' })).toBeNull()
   })
 
-  it('is offered below the limit', () => {
-    h.maxViews = 2
-    renderTab({ waiting: [scan({ attachment_ids: ['att-1'] })] })
+  it('is offered while the scan takes more', () => {
+    renderTab({ waiting: [scan({ attachment_ids: ['att-1', 'att-2', 'att-3'], views_left: 1 })] })
     expect(within(row()).getByRole('button', { name: 'Add a photo' })).toBeTruthy()
+    const input = within(row()).getByLabelText('Another photo of this receipt') as HTMLInputElement
+    expect(input.multiple).toBe(false)
   })
 
-  it('is not offered for a PDF, a description, or a scan still being read', () => {
-    renderTab({
-      waiting: [
-        scan({ payload: { account_id: 'acc-1', content_type: 'application/pdf' } }),
-        scan({ id: 'job-2', kind: 'nl_parse' }),
-        scan({ id: 'job-3', status: 'processing' }),
-      ],
+  it('sends no more photos than the scan takes', async () => {
+    renderTab({ waiting: [scan({ attachment_ids: ['att-1', 'att-2'], views_left: 2 })] })
+    const picked = ['a', 'b', 'c'].map((n) => new File(['x'], `${n}.jpg`, { type: 'image/jpeg' }))
+    fireEvent.change(within(row()).getByLabelText('Another photo of this receipt'), {
+      target: { files: picked },
     })
-    expect(screen.queryByRole('button', { name: 'Add a photo' })).toBeNull()
+    await vi.waitFor(() => expect(h.toastError).toHaveBeenCalled())
+    expect(h.addViews).not.toHaveBeenCalled()
   })
 
   it('counts the photos on the thumbnail and steps through them in the viewer', () => {
