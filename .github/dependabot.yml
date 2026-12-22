@@ -64,6 +64,12 @@ updates:
     commit-message:
       prefix: "chore"
       include: "scope"
+    # typescript-eslint accepts typescript <6.1.0, so npm refuses to install
+    # anything newer and every check fails before it runs. Remove this once its
+    # peer range includes 7.
+    ignore:
+      - dependency-name: "typescript"
+        versions: [">=6.1.0"]
     groups:
       frontend-patch: # auto-merges
         dependency-type: "production"
