@@ -85,6 +85,12 @@ def parse_csv_amount(raw: str) -> Decimal:
 
 CENT = Decimal("0.01")
 
+#: A purchase under this is a small one on the Dispensable report: the coffee,
+#: the snack, the app — the buys that are forgotten one at a time and add up.
+#: Strictly under, as the page says it: a $20.00 purchase is not small. Served
+#: (`small_purchase_limit`) so the page names the figure and never repeats it.
+SMALL_PURCHASE_LIMIT = Decimal("20")
+
 
 def quantize_cents(amount: Decimal) -> Decimal:
     """Round to whole cents, banker's rounding.

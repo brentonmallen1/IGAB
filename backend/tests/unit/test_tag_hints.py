@@ -121,6 +121,7 @@ class TestWhatTheReviewProposes:
             ("Netflix", "Fun", "cost_of_living"),
             ("Spotify", "Fun", "cost_of_living"),
             ("Amazon Prime", "Monthly", "cost_of_living"),
+            ("Coffee", "Fun", "dispensable"),
         ],
     )
     def test_proposes_the_keys_the_importer_never_assigns(self, category, group, expected):
@@ -137,7 +138,20 @@ class TestWhatTheReviewProposes:
             "essential",
             "cost_of_living",
             "debt_principal",
+            "dispensable",
         }
+
+    @pytest.mark.parametrize(
+        ("category", "group", "expected"),
+        [
+            # "Shopping" matched; the name is groceries, and groceries are a need.
+            ("Grocery Shopping", "Everyday", []),
+            # "Dining" matched on the group; the Essential hint matched too.
+            ("Groceries", "Food & Dining", ["essential"]),
+        ],
+    )
+    def test_a_need_is_never_offered_dispensable(self, category, group, expected):
+        assert [s.system_key for s in suggest_review_tags(category, group)] == expected
 
     def test_a_category_can_be_offered_more_than_one(self):
         # Real case from the dev database: the import used to WRITE
@@ -186,3 +200,17 @@ def test_every_subscription_shaped_name_is_offered_the_wide_tier_too():
     not a copy of some of them."""
     by_key = {h.system_key: set(h.fragments) for h in TAG_HINTS}
     assert by_key["subscription"] <= by_key["cost_of_living"]
+
+
+class TestTheDispensableHint:
+    @pytest.mark.parametrize(
+        ("category", "group"),
+        [("Dining Out", "Everyday"), ("Coffee", "Everyday"), ("Shopping", "Fun")],
+    )
+    def test_small_things_are_offered_dispensable(self, category, group):
+        assert TagSuggestion("dispensable", category) in suggest_review_tags(category, group)
+
+    def test_groceries_are_not(self):
+        """Food that is a need: the hint says "dining", never "food"."""
+        keys = {t.system_key for t in suggest_review_tags("Groceries", "Food")}
+        assert "dispensable" not in keys

@@ -210,6 +210,15 @@ export function amountClass(amount: number): string {
  */
 export const PRIVACY_MASK = '••••'
 
+/** "+$1,200" / "−$1,200": a figure that can go either way, its sign spelled
+ *  out. Zero has no sign — it is "$0.00", never "−$0.00". One spelling: the
+ *  Guide's money explorer kept a copy that printed zero as a loss, and the
+ *  savings-modes example guarded around it. */
+export function signedMoney(amount: number, formatMoney: (n: number) => string): string {
+  if (amount === 0) return formatMoney(0)
+  return `${amount > 0 ? '+' : '−'}${formatMoney(Math.abs(amount))}`
+}
+
 /** What a money cell shows when there is no figure. */
 export const NO_FIGURE = '—'
 

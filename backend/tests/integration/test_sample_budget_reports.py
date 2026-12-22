@@ -17,6 +17,7 @@ from decimal import Decimal
 from sqlalchemy import select
 
 from igab.db.models import Category, Payee
+from igab.domain.dates import add_months, month_end
 from igab.domain.payee_names import STARTING_BALANCE_PAYEE
 from igab.repositories.account_repo import AccountRepository
 from igab.repositories.budget_filter_repo import BudgetFilterRepository
@@ -34,6 +35,7 @@ from igab.repositories.target_repo import TargetRepository
 from igab.repositories.transaction_repo import TransactionRepository
 from igab.sample_budget.data import CAT_HOME_MAINT
 from igab.sample_budget.generator import SampleBudgetGenerator
+from igab.services.dispensable import dispensable
 from igab.services.emergency_coverage import EmergencyCoverageService
 from igab.services.essentials import essentials_summary
 from igab.services.report_basics import cost_of_living, discretionary
@@ -142,6 +144,22 @@ async def test_the_full_tier_counts_its_mortgage_as_a_cost_of_living(db_session)
     # The mortgage alone is $2,444/mo, so a report that dropped it would come
     # in under half of this.
     assert report["essentials"].monthly > Decimal("4000")
+
+
+async def test_the_dispensable_report_has_small_things_adding_up(db_session):
+    """Four envelopes carry the tag, so the report opens on figures, a
+    previous window to set them against, and its repeat payees — not its
+    empty state."""
+    for tier in ("starter", "full"):
+        budget, _ = await _world(db_session, tier)
+        first = add_months(ANCHOR.replace(day=1), -1)
+        report = await dispensable(db_session, budget.id, first, month_end(first), ANCHOR)
+
+        assert report["tagged_category_count"] == 4, tier
+        assert report["current"]["total"] > 0, tier
+        assert report["previous"] is not None and report["previous"]["total"] > 0, tier
+        assert report["current"]["small_count"] > 0, tier
+        assert report["repeat_payees"], tier
 
 
 async def test_the_emergency_fund_report_draws_a_real_line(db_session):

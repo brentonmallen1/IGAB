@@ -44,7 +44,7 @@ import { useCurrentPosition } from '../../../hooks/useCurrentPosition'
 import { useCategoryGuessFill } from '../../../hooks/useCategoryGuessFill'
 import { useIsTouch } from '../../../hooks/useMediaQuery'
 import { useFormatters } from '../../../hooks/useFormatters'
-import { getCurrencySymbol } from '../../../utils/money'
+import { getCurrencySymbol, signedMoney } from '../../../utils/money'
 import {
   centsToInputString,
   evaluateExpressionCents,
@@ -529,7 +529,7 @@ export function QuickAddSheet() {
         }
       }
 
-      const headline = `Added ${direction === 'outflow' ? '−' : ''}${formatMoney(cents / 100)}`
+      const headline = `Added ${signedMoney((direction === 'outflow' ? -cents : cents) / 100, formatMoney)}`
       // One line saved as a plain row (the server collapses it): name it.
       const oneLine =
         isSplit && splits.length === 1

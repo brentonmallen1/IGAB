@@ -34,6 +34,7 @@ from igab.domain.activity_class import (
     COMMITTED_ROW,
     COST_OF_LIVING_CLASSES,
     DISCRETIONARY_ROW,
+    DISPENSABLE_ROW,
     ESSENTIAL_ROW,
     NON_ESSENTIAL_DEBT_OUTFLOW,
     TIER_TAG_KEYS,
@@ -50,9 +51,8 @@ from igab.repositories.base import BaseRepository
 from igab.repositories.category_filters import (
     IS_CATEGORIZABLE,
     IS_SINKING_FUND,
-    LIVE_CATEGORY,
     NOT_ARCHIVED_ANYWHERE,
-    tagged_category_ids,
+    carries_system_tag,
 )
 from igab.repositories.txn_filters import (
     AI_NEEDS_REVIEW,
@@ -85,11 +85,13 @@ from igab.repositories.txn_filters import (
     ON_CARD_ACCOUNT,
     PAIRABLE_LEG,
     PARENT_ROW,
+    PAYEE_OF_RECORD,
     PAYEE_OF_RECORD_ID,
     PLAIN_DEPOSIT_ROW,
     POSTED,
     PREDATES_IMPORT,
     PROVISIONALLY_LINKED,
+    PURCHASE_ID,
     SPENDING_ROW,
     UNCLAIMED_BANK_ROW,
     UNCLAIMED_CARD_ROW,
@@ -297,6 +299,7 @@ class TransactionRepository(BaseRepository[Transaction]):
         activity_classes: list[str] | None = None,
         necessity_tier: NecessityTier | None = None,
         discretionary: bool = False,
+        dispensable: bool = False,
         plan_spent: bool = False,
         card_reserving: bool = False,
         direction: str | None = None,
@@ -357,6 +360,7 @@ class TransactionRepository(BaseRepository[Transaction]):
                 activity_classes=activity_classes,
                 necessity_tier=necessity_tier,
                 discretionary=discretionary,
+                dispensable=dispensable,
                 plan_spent=plan_spent,
                 card_reserving=card_reserving,
                 direction=direction,
@@ -1345,16 +1349,15 @@ class TransactionRepository(BaseRepository[Transaction]):
         """
         if bound_categories:
             return [Transaction.category_id.in_(list(bound_categories))], "bound"
-        # `TIER_TAG_KEYS` and `tagged_category_ids` are what `tier_scope`
-        # builds its tag arm from, so the count and the predicate cannot ask
-        # about different tags.
+        # `TIER_TAG_KEYS` is what `tier_scope` builds its tag arm from, so the
+        # count and the predicate cannot ask about different tags. A deleted
+        # category does not count (`carries_system_tag`): it holds no rows, so
+        # "tag" on it alone was a cost of living of 0.00 with the "nothing
+        # tagged yet" note suppressed.
         applied = (
             select(func.count())
             .select_from(Category)
-            .where(
-                Category.budget_id == budget_id,
-                Category.id.in_(tagged_category_ids(*TIER_TAG_KEYS[tier])),
-            )
+            .where(Category.budget_id == budget_id, carries_system_tag(*TIER_TAG_KEYS[tier]))
             .scalar_subquery()
         )
         if (await self.session.execute(select(applied))).scalar_one() > 0:
@@ -1437,7 +1440,6 @@ class TransactionRepository(BaseRepository[Transaction]):
         tags alone would omit the untagged car payment the tier's figures
         count. If one is ever needed, derive it from `tier_scope`.
         """
-        tagged = tagged_category_ids(*TIER_TAG_KEYS[NecessityTier.ESSENTIAL])
         q = (
             select(
                 Category.id,
@@ -1450,8 +1452,7 @@ class TransactionRepository(BaseRepository[Transaction]):
             .outerjoin(CategoryGroup, CategoryGroup.id == Category.category_group_id)
             .where(
                 Category.budget_id == budget_id,
-                Category.id.in_(tagged),
-                LIVE_CATEGORY,
+                carries_system_tag(*TIER_TAG_KEYS[NecessityTier.ESSENTIAL]),
                 NOT_ARCHIVED_ANYWHERE,
             )
             .order_by(Category.name)
@@ -1586,6 +1587,44 @@ class TransactionRepository(BaseRepository[Transaction]):
         )
         rows = (await self.session.execute(apply_class_joins(q))).all()
         return list(rows), basis
+
+    async def dispensable_rows(self, budget_id: uuid.UUID, since: date, until: date) -> list:
+        """Every dispensable row (`DISPENSABLE_ROW`) dated in [since, until]:
+        (basket_id, category_id, category_name, group_name, payee_id,
+        payee_name, date, amount), oldest first.
+
+        Rows, not totals: the report reads three windows (this one, the one
+        before, twelve months of bars) and a purchase's size, and
+        `domain.dispensable` does all of that from one read. A split leg is
+        named by its basket's payee (`PAYEE_OF_RECORD`) and carries its
+        basket's id — the parent's, so a split's legs are one purchase."""
+        q = (
+            select(
+                PURCHASE_ID.label("basket_id"),
+                Transaction.category_id,
+                Category.name.label("category_name"),
+                CategoryGroup.name.label("group_name"),
+                PAYEE_OF_RECORD.label("payee_id"),
+                Payee.name.label("payee_name"),
+                Transaction.date,
+                Transaction.amount,
+            )
+            .select_from(Transaction)
+            .join(Category, Category.id == Transaction.category_id)
+            .join(CategoryGroup, CategoryGroup.id == Category.category_group_id)
+        )
+        q = (
+            join_split_parent(q)
+            .outerjoin(Payee, Payee.id == PAYEE_OF_RECORD)
+            .where(
+                Transaction.budget_id == budget_id,
+                Transaction.date >= since,
+                Transaction.date <= until,
+                DISPENSABLE_ROW,
+            )
+            .order_by(Transaction.date, Transaction.id)
+        )
+        return list((await self.session.execute(apply_class_joins(q))).all())
 
     async def necessity_basis(self, budget_id: uuid.UUID, tier: NecessityTier) -> str:
         """How this tier's membership is decided for this budget, by the tags

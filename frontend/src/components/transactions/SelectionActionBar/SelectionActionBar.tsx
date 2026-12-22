@@ -1,4 +1,5 @@
 import { useState, useRef } from 'react'
+import { signedMoney } from '../../../utils/money'
 import {
   Tag,
   CheckCircle,
@@ -77,9 +78,9 @@ export function SelectionActionBar({
   const [moreOpen, setMoreOpen] = useState(false)
   const moreRef = useRef<HTMLButtonElement>(null)
 
-  // An explicit sign, both ways: formatMoney only writes the minus, and on
-  // the accent fill the glyph is the whole signal (see SelectionActionBar.css).
-  const signedTotal = `${selectedTotal > 0 ? '+' : ''}${formatMoney(selectedTotal)}`
+  // An explicit sign, both ways: on the accent fill the glyph is the whole
+  // signal (see SelectionActionBar.css).
+  const signedTotal = signedMoney(selectedTotal, formatMoney)
 
   function handleMoreAction(id: string) {
     switch (id) {

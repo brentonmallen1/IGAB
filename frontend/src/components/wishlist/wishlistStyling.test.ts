@@ -16,11 +16,13 @@ import { SRC, TAILWIND_SOURCES } from '../../test-utils/tailwind'
  */
 // The Wishlist report too: rebuilt with the wishlist, held to the same.
 // Its chart's colours are recharts props naming the chart tokens. Property
-// values were built on the design system from their first line as well.
+// values were built on the design system from their first line as well, and
+// so was the Dispensable report.
 const FOLDERS = [
   'components/wishlist',
   'pages/WishlistPage',
   'components/reports/wishlist',
+  'components/reports/dispensable',
   'components/assets/property',
   'components/settings/PropertyValuesPanel',
 ]

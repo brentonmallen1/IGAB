@@ -24,7 +24,8 @@ import {
   type SideState,
   type TypeFacts,
 } from './explorerMove'
-import { familyList, figureLines, heldLine, netWorthLine, signedMoney } from './moveAnswer'
+import { familyList, figureLines, heldLine, netWorthLine } from './moveAnswer'
+import { signedMoney } from '../../../utils/money'
 import './MoneyExplorer.css'
 
 const CATEGORY_OPTIONS: { value: CategoryKind; label: string }[] = [

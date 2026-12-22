@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { signedMoney } from '../../../utils/money'
 import {
   useCoverOverspentPreview,
   useCoverOverspentApply,
@@ -180,7 +181,7 @@ export function CoverOverspentModal({ budgetId, month, onClose }: Props) {
                       <td
                         className={`preview-dialog__col-num cover-modal__covering ${figureClass('flow', 'positive')}`}
                       >
-                        +{formatMoney(item.proposed_addition)}
+                        {signedMoney(item.proposed_addition, formatMoney)}
                         {item.credit_overspent > 0 && (
                           <span className="cover-modal__on-card-part">
                             {formatMoney(Math.min(item.credit_overspent, item.proposed_addition))}{' '}

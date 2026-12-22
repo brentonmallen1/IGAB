@@ -457,7 +457,9 @@ describe('the toast after Save', () => {
     chooseCategory('Paycheck')
     fireEvent.click(screen.getByRole('radio', { name: 'Received' }))
     const [message] = await saveOutflow('900')
-    expect(message).toBe('Added $900.00 · Paycheck')
+    // Signed like the keypad's "+": the toast signed an outflow and left an
+    // inflow bare.
+    expect(message).toBe('Added +$900.00 · Paycheck')
   })
 
   it('keeps the plain sentence for a split', async () => {

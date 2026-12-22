@@ -6,6 +6,7 @@
  * and the balancing Left over / Shortfall node are all served links. This
  * module only picks which of them a drill level shows. */
 import type { CashFlowReport, CategoryPayee } from '../../../types'
+import { signedMoney } from '../../../utils/money'
 import type { DrillDownContext } from '../../../stores/reportStore'
 import { categoryTarget } from '../drillScope'
 
@@ -58,8 +59,8 @@ export function formatDelta(
 ): string {
   const delta = current - prev
   if (masked) return formatMoney(Math.abs(delta))
-  const sign = delta >= 0 ? '+' : '−'
-  const amount = `${sign}${formatMoney(Math.abs(delta))}`
+  const amount = signedMoney(delta, formatMoney)
+  const sign = delta > 0 ? '+' : delta < 0 ? '−' : ''
   if (prev === 0) return amount
   return `${amount} (${sign}${Math.abs((delta / prev) * 100).toFixed(0)}%)`
 }

@@ -1,6 +1,6 @@
 import { today } from '../../utils/dates'
 import { Button, IconButton, PageHeader, SegmentedControl } from '../../components/ui'
-import { parseAmountInput } from '../../utils/money'
+import { parseAmountInput, signedMoney } from '../../utils/money'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { List, Settings } from 'lucide-react'
@@ -20,7 +20,11 @@ import { LiabilitySettingsModal } from '../../components/liabilities/LiabilitySe
 import { PaydownChart } from '../../components/liabilities/PaydownChart'
 import { PaydownWhatIf } from '../../components/liabilities/PaydownWhatIf'
 import { PaymentBreakdown } from '../../components/liabilities/PaymentBreakdown'
-import { formatMonthSpan, paydownOutlook } from '../../components/liabilities/paydownOutlook'
+import {
+  formatMonthSpan,
+  paydownOutlook,
+  planSavedNote,
+} from '../../components/liabilities/paydownOutlook'
 import { PayoffPill } from '../../components/liabilities/PayoffPill'
 import { Combobox } from '../../components/common/Combobox/Combobox'
 import { MetricCard } from '../../components/reports/MetricCard'
@@ -158,7 +162,7 @@ export function LiabilityPage() {
       planned_extra_payment: extraPayment,
     })
     setExtraInput(null) // back to following the stored plan
-    notify(`Plan saved: +${formatMoney(extraPayment)}/mo to principal`, 'latest')
+    notify(planSavedNote(extraPayment, formatMoney), 'latest')
   }
 
   async function handleClearPlan() {
@@ -389,7 +393,7 @@ export function LiabilityPage() {
               liability.projected_interest_this_month !== null
                 ? `includes ${formatMoney(liability.projected_interest_this_month)} projected interest this month — replaced when the lender posts its own`
                 : liability.estimated_interest_this_month !== null
-                  ? `+${formatMoney(liability.estimated_interest_this_month)} interest this month (estimated, not yet posted)`
+                  ? `${signedMoney(liability.estimated_interest_this_month, formatMoney)} interest this month (estimated, not yet posted)`
                   : undefined
             }
             accent

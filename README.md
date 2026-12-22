@@ -63,7 +63,7 @@ Thirty reports in six groups, all reading the same ledger:
 | Financial State | Net worth, account composition, liabilities, savings, savings rate, essentials, emergency fund coverage |
 | Cash Flow | Income vs. expenses, income by source, burn rate, Sankey money-flow diagram, cash projection |
 | Budget | Budget vs. actual, category history, cumulative variance, volatility |
-| Spending | Spending trends, where it went (ranked by group, category or payee, with the 80% line and a treemap view), cost of living, wishlist (what waiting saved, and how each one ended), seasonality heatmap, subscriptions |
+| Spending | Spending trends, where it went (ranked by group, category or payee, with the 80% line and a treemap view), cost of living, dispensable (what the things you could do without add up to, against the window before), wishlist (what waiting saved, and how each one ended), seasonality heatmap, subscriptions |
 | Insights | Plan vs. reality, anomaly detection, payee analysis, day-of-week patterns (with payday effect), event timeline |
 
 Filter by date range, category, payee, or account. Star the reports you read
@@ -103,7 +103,8 @@ export a report as CSV, JSON, or PNG.
 - Tags on categories — mark what is *Essential* and the cost-of-living and
   emergency-fund reports read it; *Savings* counts an envelope as saved while it's
   in the budget or when it leaves the budget; *Emergency fund* is the fund you
-  choose, never a guess; *Long-term expense* marks a sinking fund, never savings
+  choose, never a guess; *Long-term expense* marks a sinking fund, never savings; *Dispensable* marks
+  what you could do without, and only its own report reads it
 - Per-budget currency, date, and time formats
 
 ### Guidance & Tools

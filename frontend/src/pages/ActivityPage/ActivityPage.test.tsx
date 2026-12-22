@@ -15,6 +15,7 @@ import { MemoryRouter } from 'react-router-dom'
 import userEvent from '@testing-library/user-event'
 import { ActivityPage } from './ActivityPage'
 import type { Change } from '../../api/changes'
+import { formatMoney } from '../../utils/money'
 
 // PageHeader reads the route for its back link; the page needs a router.
 const render = (ui: React.ReactElement) => rtlRender(<MemoryRouter>{ui}</MemoryRouter>)
@@ -54,7 +55,10 @@ vi.mock('../../stores/appStore', () => ({
   useAppStore: (sel: (s: { currentBudgetId: string }) => unknown) => sel({ currentBudgetId: 'b1' }),
 }))
 vi.mock('../../hooks/useFormatters', () => ({
-  useFormatters: () => ({ formatDateTime: (d: string) => d }),
+  useFormatters: () => ({
+    formatDateTime: (d: string) => d,
+    formatMoney: (n: number) => formatMoney(n),
+  }),
 }))
 vi.mock('react-hot-toast', () => ({
   default: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
@@ -169,10 +173,11 @@ describe('ActivityPage', () => {
     ]
     render(<ActivityPage />)
 
-    expect(screen.queryByText('-$42.50')).toBeNull() // detail hidden until asked
-    await userEvent.click(screen.getByText('Amount → -$60.00 · Harborstone Market'))
-    expect(screen.getByText('-$42.50')).toBeInTheDocument()
-    expect(screen.getByText('-$60.00')).toBeInTheDocument()
+    expect(screen.queryByText('−$42.50')).toBeNull() // detail hidden until asked
+    await userEvent.click(screen.getByText('Amount → −$60.00 · Harborstone Market'))
+    // The rows spell the amount as the summary does: one minus sign per card.
+    expect(screen.getByText('−$42.50')).toBeInTheDocument()
+    expect(screen.getByText('−$60.00')).toBeInTheDocument()
   })
 
   it('does nothing when the confirmation is declined', async () => {

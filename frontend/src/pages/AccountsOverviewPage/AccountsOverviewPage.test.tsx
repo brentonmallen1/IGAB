@@ -93,6 +93,14 @@ beforeEach(() => {
   accounts = []
 })
 
+describe('AccountsOverviewPage — uncleared', () => {
+  it('signs an uncleared outflow with a true minus, not the formatter hyphen', () => {
+    accounts = [account({ cleared_balance: 112.5, uncleared_balance: -12.5 })]
+    renderPage()
+    expect(screen.getByTitle('Uncleared balance')).toHaveTextContent(/^−\$12\.50$/)
+  })
+})
+
 describe('AccountsOverviewPage — closed accounts', () => {
   it('offers no toggle when nothing is closed', () => {
     accounts = [account()]

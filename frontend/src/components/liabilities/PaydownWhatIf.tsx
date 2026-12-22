@@ -1,4 +1,5 @@
 import { Calculator } from 'lucide-react'
+import { signedMoney } from '../../utils/money'
 import { Button, Field, Input } from '../ui'
 import './PaydownWhatIf.css'
 
@@ -120,7 +121,7 @@ export function PaydownWhatIf({
         <div className="paydown-whatif__result">
           <span className="paydown-whatif__result-ask">
             {[
-              extraPayment > 0 ? `+${formatMoney(extraPayment)}/mo` : null,
+              extraPayment > 0 ? `${signedMoney(extraPayment, formatMoney)}/mo` : null,
               curtailmentAmount > 0 ? `${formatMoney(curtailmentAmount)} once` : null,
             ]
               .filter(Boolean)

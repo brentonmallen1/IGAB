@@ -1,4 +1,5 @@
 import type { AmortizationResponse } from '../../api/liabilities'
+import { signedMoney } from '../../utils/money'
 
 /**
  * Which payoff the page should lead with: what you are actually paying, or
@@ -115,4 +116,10 @@ export function formatMonthSpan(months: number): string {
   const rest = months % 12
   const y = `${years} year${years === 1 ? '' : 's'}`
   return rest === 0 ? y : `${y} ${rest} month${rest === 1 ? '' : 's'}`
+}
+
+/** The toast once an extra-payment plan is saved: "+$150.00/mo", signed by
+ *  `signedMoney` like every other change in money. */
+export function planSavedNote(extra: number, money: (n: number) => string): string {
+  return `Plan saved: ${signedMoney(extra, money)}/mo to principal`
 }

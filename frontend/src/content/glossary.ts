@@ -66,6 +66,7 @@ export const GLOSSARY_IDS = [
   'essential-expenses',
   'cost-of-living',
   'discretionary',
+  'dispensable',
   'fifty-thirty-twenty',
   'cooling-off',
   'set-aside',
@@ -126,6 +127,7 @@ export const TOPIC_MEMBERS: Record<GlossaryTopic, GlossaryId[]> = {
     'essential-expenses',
     'cost-of-living',
     'discretionary',
+    'dispensable',
     'fifty-thirty-twenty',
     'living-within-means',
     'cooling-off',
@@ -302,7 +304,23 @@ export const GLOSSARY: GlossaryEntry[] = [
     body: 'The rest of your spending once cost of living is set aside — dining out, hobbies, shopping, a trip. It is not the same as committed-but-not-essential: that is the part of cost of living that is committed but sheddable, like a subscription or a gym membership, while discretionary sits outside both tiers and can change next month without cancelling anything. Savings, debt payments and transfers are neither.',
     inIgab:
       'Spending in any category tagged neither Essential nor Cost of living, net of refunds. Income Split shows it as the chosen part of Wants, category by category, with uncategorized spending on its own line until it is filed.',
-    related: ['cost-of-living', 'essential-expenses', 'cooling-off', 'fifty-thirty-twenty'],
+    related: [
+      'cost-of-living',
+      'essential-expenses',
+      'cooling-off',
+      'fifty-thirty-twenty',
+      'dispensable',
+    ],
+  },
+  {
+    id: 'dispensable',
+    term: 'Dispensable',
+    aliases: ['could do without', 'small purchases', 'latte factor', 'impulse spending'],
+    short: 'Spending you could do without: coffee, takeout, small buys.',
+    body: 'Each purchase is small enough to forget, which is why they add up unnoticed: four coffees a week is a bill nobody signed up for. Seeing the total over a month, and against the month before, is often enough to change the habit. It is a narrower, chosen set — not every want, only the envelopes you pick.',
+    inIgab:
+      'Tag the envelopes that hold it Dispensable. The Dispensable report adds up their spending over the range, net of refunds, beside the window just before it. The tag changes nothing else: Income Split, the runway and every other report ignore it.',
+    related: ['discretionary', 'cooling-off'],
   },
   {
     id: 'fifty-thirty-twenty',

@@ -1197,6 +1197,11 @@ def _payee_of_record(parent_payee: ColumnElement | InstrumentedAttribute) -> Col
     return func.coalesce(Transaction.payee_id, parent_payee)
 
 
+#: The purchase a leaf row belongs to: a split leg's parent, else the row
+#: itself. Splits are one trip to the shop, so a count of purchases counts
+#: these, never legs — Payee Analysis, Day Patterns and the Dispensable report.
+PURCHASE_ID = func.coalesce(Transaction.parent_transaction_id, Transaction.id)
+
 #: Payee of record for a leaf row: its own, falling back to its split parent's.
 #: Splits are one trip to the shop with the legs itemised, so the parent names
 #: where the money went — but the legs are what carry categories, and therefore

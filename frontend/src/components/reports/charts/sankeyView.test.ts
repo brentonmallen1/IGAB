@@ -224,6 +224,10 @@ describe('formatDelta', () => {
     expect(formatDelta(80, 100, fmt, false)).toBe('−$20 (−20%)')
   })
 
+  it('gives no change no sign — it read "+$0 (+0%)"', () => {
+    expect(formatDelta(100, 100, fmt, false)).toBe('$0 (0%)')
+  })
+
   it('omits the percent when prev is 0', () => {
     expect(formatDelta(50, 0, fmt, false)).toBe('+$50')
   })

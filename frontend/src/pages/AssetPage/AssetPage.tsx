@@ -45,7 +45,7 @@ import { useAppStore } from '../../stores/appStore'
 import { confirmAsync } from '../../stores/confirmStore'
 import { equityOf, liabilitiesSecuredBy } from '../../utils/equity'
 import { isStaleValue } from '../../utils/assetValues'
-import { parseAmountInput } from '../../utils/money'
+import { parseAmountInput, signedMoney } from '../../utils/money'
 import './AssetPage.css'
 import { useMoneyAxis } from '../../hooks/useMoneyAxis'
 import { useIsMobile } from '../../hooks/useMediaQuery'
@@ -218,7 +218,7 @@ export function AssetPage() {
                   )}
                 </td>
                 <td className="asset-page__num tabular asset-page__delta">
-                  {delta === null ? '—' : `${delta >= 0 ? '+' : ''}${formatMoney(delta)}`}
+                  {delta === null ? '—' : signedMoney(delta, formatMoney)}
                 </td>
                 {!isMobile && (
                   <td className="asset-page__delta">{SOURCE_LABEL[v.source] ?? v.source}</td>
@@ -314,7 +314,7 @@ export function AssetPage() {
           {change !== null && values.length > 1 && (
             <MetricCard
               label="Change since first recorded"
-              value={`${change >= 0 ? '+' : ''}${formatMoney(change)}`}
+              value={signedMoney(change, formatMoney)}
               sub={`from ${formatDate(values[values.length - 1].date)}`}
               variant="raised"
             />

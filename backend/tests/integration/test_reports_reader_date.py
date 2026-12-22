@@ -258,6 +258,19 @@ CASES: list[Case] = [
             _no_spike(num(d["needs"]["total"]) + num(d["wants"]["total"])),
         ),
     ),
+    # Groceries are tagged Dispensable for this case: the window stops on the
+    # reader's today, so the 40 counts and tomorrow's spike does not, and the
+    # last bar is the reader's month.
+    (
+        "dispensable",
+        "dispensable",
+        {"start_date": READER_MONTH.isoformat(), "end_date": AHEAD.isoformat()},
+        lambda d: (
+            _eq(d["end_date"], READER.isoformat()),
+            _eq(num(d["current"]["total"]), D("40")),
+            _eq(d["monthly"][-1]["month"], READER_MONTH.isoformat()),
+        ),
+    ),
     (
         "savings",
         "savings",
@@ -325,6 +338,8 @@ async def test_a_report_reads_the_readers_day(api_client, db_session, path, para
     budget, groceries = await _household(db_session, api_client.test_user)
     if path == "category-history":
         params = {**params, "category_id": str(groceries.id)}
+    if path == "dispensable":
+        await tag_with_system_tags(db_session, groceries, "dispensable")
     if path == "wishlist":
         db_session.add_all(
             [

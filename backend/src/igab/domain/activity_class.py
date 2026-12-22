@@ -43,7 +43,12 @@ from igab.db.models import (
     Transaction,
 )
 from igab.domain.payee_names import STARTING_BALANCE_PAYEE
-from igab.domain.tag_implication import COST_OF_LIVING_KEY, ESSENTIAL_KEY, keys_counting_as
+from igab.domain.tag_implication import (
+    COST_OF_LIVING_KEY,
+    DISPENSABLE_KEY,
+    ESSENTIAL_KEY,
+    keys_counting_as,
+)
 from igab.repositories.category_filters import (
     IN_SYSTEM_GROUP,
     SAVINGS_CATEGORY_KEYS,
@@ -1240,6 +1245,29 @@ DISCRETIONARY_ROW = and_(
     CLASS_TOTAL_ROW,
     ACTIVITY_CLASS == ActivityClass.SPENDING.value,
     not_(category_tagged(*TIER_TAG_KEYS[NecessityTier.COST_OF_LIVING])),
+)
+
+
+#: Dispensable spending: SPENDING-class rows in a category the household
+#: tagged Dispensable — what the Dispensable report adds up, and the drill
+#: behind its figures (`txn_query.TransactionFilters.dispensable`), so a line
+#: and the rows it opens are one predicate. Apply `apply_class_joins`.
+#:
+#: **Chosen, never inferred, and beside `DISCRETIONARY_ROW` rather than inside
+#: it.** Discretionary is everything outside Cost of living, read by Income
+#: Split, Payday Effect and their drill; this is the part the household named
+#: as something it could do without. Neither reads the other, so tagging an
+#: envelope Dispensable moves no figure on those reports — and an Essential
+#: envelope tagged Dispensable too counts here and stays a need there.
+#:
+#: SPENDING only, as Discretionary: a transfer to savings or a debt payment
+#: filed in a Dispensable envelope is not a purchase. Net of refunds, as an
+#: envelope's activity is. `CLASS_TOTAL_ROW` makes it posted, live, leaf (a
+#: split counts its legs, never the parent too) and on-budget.
+DISPENSABLE_ROW = and_(
+    CLASS_TOTAL_ROW,
+    ACTIVITY_CLASS == ActivityClass.SPENDING.value,
+    category_tagged(*keys_counting_as(DISPENSABLE_KEY)),
 )
 
 

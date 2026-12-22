@@ -1,4 +1,5 @@
 import { ChevronRight } from 'lucide-react'
+import { signedMoney } from '../../../utils/money'
 import { useFormatters } from '../../../hooks/useFormatters'
 import { availableTone, figureClass, signTone } from '../../../utils/figureTone'
 import type { BalanceTotals } from '../budgetTotals'
@@ -37,10 +38,7 @@ export function BalanceBreakdownRows({ totals, labels, onOpenActivity }: Props) 
       </div>
       <div className="inspector-breakdown__row">
         <span>{labels.assigned}</span>
-        <span className="tabular">
-          {totals.assigned > 0 ? '+' : ''}
-          {formatMoney(totals.assigned)}
-        </span>
+        <span className="tabular">{signedMoney(totals.assigned, formatMoney)}</span>
       </div>
       {onOpenActivity ? (
         // The figure is the way into what made it. On a phone this is the
