@@ -90,4 +90,39 @@ describe('BackupsPanel', () => {
     await waitFor(() => expect(screen.getByText(/back up now/i)).toBeInTheDocument())
     expect(success).not.toHaveBeenCalled()
   })
+
+  it('gives Download and Restore a cell each and breaks a name only after its hyphens', () => {
+    // The attachments row has no Restore: its CLI hint must still fill the
+    // Restore column, or Download shifts under the next row's Restore.
+    state.overview = {
+      agent_online: true,
+      queued: false,
+      job: null,
+      files: [
+        {
+          name: 'igab-attachments-20260817-005854.tar.gz',
+          kind: 'attachments',
+          size_bytes: 1024,
+          modified_at: '2026-08-17T00:58:54Z',
+          encrypted: false,
+        },
+        {
+          name: 'igab-20260829-133210.dump',
+          kind: 'db',
+          size_bytes: 1024,
+          modified_at: '2026-08-29T13:32:10Z',
+          encrypted: false,
+        },
+      ],
+    }
+    const { container } = render(<BackupsPanel />)
+    const rows = container.querySelectorAll('tbody tr')
+    expect([...rows].map((r) => r.querySelectorAll('td.bkp-table__action').length)).toEqual([2, 2])
+    expect(container.querySelector('thead th[colspan="2"]')).not.toBeNull()
+
+    const name = rows[0].querySelector('td.bkp-table__name')!
+    expect(name.textContent).toBe('igab-attachments-20260817-005854.tar.gz')
+    const breaks = [...name.querySelectorAll('wbr')].map((w) => w.previousSibling?.textContent)
+    expect(breaks).toEqual(['igab-', 'attachments-', '20260817-'])
+  })
 })

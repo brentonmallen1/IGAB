@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import toast from 'react-hot-toast'
 import {
   AlertTriangle,
@@ -34,6 +34,18 @@ import {
 } from './restoreProgress'
 import './BackupsPanel.css'
 import { Button, CheckboxField, IconButton, Input } from '../../ui'
+
+/** The name with a break opportunity after each hyphen, so a narrow column
+ *  wraps it at its parts (`igab-attachments-` / `20260817-005854.tar.gz`)
+ *  and never mid-word. The text is unchanged: `<wbr>` adds no characters. */
+function breakAfterHyphens(name: string): ReactNode {
+  return name.split(/(?<=-)/).map((part, i) => (
+    <Fragment key={i}>
+      {i > 0 && <wbr />}
+      {part}
+    </Fragment>
+  ))
+}
 
 const KIND_LABEL: Record<BackupFile['kind'], string> = {
   db: 'Database',
@@ -372,7 +384,7 @@ export function BackupsPanel() {
                   <th scope="col">Kind</th>
                   <th scope="col">Size</th>
                   <th scope="col">Created</th>
-                  <th scope="col">
+                  <th scope="col" colSpan={2}>
                     <span className="sr-only">Actions</span>
                   </th>
                 </tr>
@@ -397,7 +409,7 @@ export function BackupsPanel() {
                           ) : (
                             <Database size={13} aria-hidden="true" />
                           )}
-                          {f.name}
+                          <span>{breakAfterHyphens(f.name)}</span>
                           {f.encrypted && (
                             <Lock size={12} className="bkp-table__lock" aria-label="Encrypted" />
                           )}
@@ -416,6 +428,8 @@ export function BackupsPanel() {
                             downloadBackupFile(f.name).catch(() => toast.error('Download failed.'))
                           }
                         />
+                      </td>
+                      <td className="bkp-table__action">
                         {restorable ? (
                           <Button
                             size="sm"
