@@ -43,6 +43,7 @@ import { monthsPeriod } from '../../../utils/dateWindow'
 import { ReportHeader } from '../ReportHeader'
 import { ReportPeriod } from '../shared/ReportPeriod'
 import { ReportTitle } from '../shared/ReportTitle'
+import { Table, TableCell, TableHeaderCell, TableRow } from '../../ui'
 
 interface Props {
   budgetId: string
@@ -338,31 +339,30 @@ export function EmergencyCoverageReport({ budgetId }: Props) {
               </ResponsiveContainer>
             </div>
 
-            <table className="coverage-report__table">
-              <caption className="sr-only">
-                Emergency fund coverage by month. The accessible view of both charts above.
-              </caption>
-              <thead>
-                <tr>
-                  <th scope="col">Month</th>
-                  <th scope="col">Fund</th>
-                  <th scope="col">Essentials / mo</th>
-                  <th scope="col">Covered</th>
-                  <th scope="col">{low}-month target</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.series.map((p) => (
-                  <tr key={p.month}>
-                    <th scope="row">{formatMonthShort(p.month)}</th>
-                    <td>{formatMoney(p.fund_balance)}</td>
-                    <td>{formatMoney(p.essentials)}</td>
-                    <td>{p.coverage_months === null ? '—' : `${p.coverage_months}`}</td>
-                    <td>{formatMoney(p.target_low)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <Table
+              label="Emergency fund coverage by month"
+              head={
+                <>
+                  <TableHeaderCell>Month</TableHeaderCell>
+                  <TableHeaderCell align="end">Fund</TableHeaderCell>
+                  <TableHeaderCell align="end">Essentials / mo</TableHeaderCell>
+                  <TableHeaderCell align="end">Covered</TableHeaderCell>
+                  <TableHeaderCell align="end">{low}-month target</TableHeaderCell>
+                </>
+              }
+            >
+              {data.series.map((p) => (
+                <TableRow key={p.month}>
+                  <TableCell nowrap>{formatMonthShort(p.month)}</TableCell>
+                  <TableCell align="end">{formatMoney(p.fund_balance)}</TableCell>
+                  <TableCell align="end">{formatMoney(p.essentials)}</TableCell>
+                  <TableCell align="end">
+                    {p.coverage_months === null ? '—' : `${p.coverage_months}`}
+                  </TableCell>
+                  <TableCell align="end">{formatMoney(p.target_low)}</TableCell>
+                </TableRow>
+              ))}
+            </Table>
           </div>
         )}
       </div>

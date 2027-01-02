@@ -91,7 +91,7 @@ export function OverviewTab({ data, tag }: { data: DispensableReport; tag: strin
           </TableRow>
         ))}
         {rows.length > 1 && (
-          <TableRow className="font-semibold">
+          <TableRow total>
             <TableCell>Total</TableCell>
             <TableCell align="end" className="phone:hidden">
               {formatMoney(data.assigned)}

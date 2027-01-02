@@ -14,14 +14,15 @@ import { ReportExportButton } from '../ReportExportButton/ReportExportButton'
 import { averagedOver, completeMonths } from './averagedOver'
 import { AssignedSpentChart } from '../shared/AssignedSpentChart'
 import { shortBy } from '../shared/assignedSpentView'
-import { useReportMonths, useReportStore } from '../../../stores/reportStore'
+import { planSpentDrill, useReportMonths, useReportStore } from '../../../stores/reportStore'
 import { completeMonthRows, monthRange, reportMonthLabel } from '../../../utils/reportMonths'
 import { sumAmounts } from '../../../utils/money'
-import { monthsPeriod } from '../../../utils/dateWindow'
+import { monthsPeriod, monthWindow } from '../../../utils/dateWindow'
 import { ReportHeader } from '../ReportHeader'
+import { DrillFigure } from '../shared/DrillFigure'
 import { ReportPeriod } from '../shared/ReportPeriod'
 import { ReportTitle } from '../shared/ReportTitle'
-import { Select } from '../../ui'
+import { Select, Table, TableCell, TableHeaderCell, TableRow } from '../../ui'
 
 interface Props {
   budgetId: string
@@ -158,60 +159,49 @@ export function CategoryHistoryReport({ budgetId }: Props) {
             height={chartHeight}
             tickFormatter={formatMonthShort}
           />
-          <table className="report-table">
-            <caption className="sr-only">{data.category_name} by month</caption>
-            <thead>
-              <tr>
-                <th scope="col" style={{ textAlign: 'left' }}>
-                  Month
-                </th>
-                <th scope="col" style={{ textAlign: 'right' }}>
-                  Assigned
-                </th>
-                {anyMovedIn && (
-                  <th scope="col" style={{ textAlign: 'right' }}>
-                    Moved in
-                  </th>
-                )}
-                {anyMovedOut && (
-                  <th scope="col" style={{ textAlign: 'right' }}>
-                    Moved out
-                  </th>
-                )}
-                <th scope="col" style={{ textAlign: 'right' }}>
-                  Spent
-                </th>
-                <th scope="col" style={{ textAlign: 'right' }}>
-                  Activity
-                </th>
-                <th scope="col" style={{ textAlign: 'right' }}>
-                  Available
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((m) => (
-                <tr key={m.month}>
-                  <td>{reportMonthLabel(m.month, m.partial_month, formatMonthShort)}</td>
-                  <td style={{ textAlign: 'right' }}>{formatMoney(m.assigned)}</td>
-                  {anyMovedIn && <td style={{ textAlign: 'right' }}>{formatMoney(m.moved_in)}</td>}
-                  {anyMovedOut && (
-                    <td style={{ textAlign: 'right' }}>{formatMoney(m.moved_out)}</td>
-                  )}
-                  <td style={{ textAlign: 'right' }}>{formatMoney(m.spent)}</td>
-                  <td style={{ textAlign: 'right' }}>{formatMoney(m.activity)}</td>
-                  <td
-                    style={{
-                      textAlign: 'right',
-                      color: (m.available ?? 0) < 0 ? 'var(--color-negative)' : undefined,
-                    }}
-                  >
+          <Table
+            label={`${data.category_name} by month`}
+            head={
+              <>
+                <TableHeaderCell>Month</TableHeaderCell>
+                <TableHeaderCell align="end">Assigned</TableHeaderCell>
+                {anyMovedIn && <TableHeaderCell align="end">Moved in</TableHeaderCell>}
+                {anyMovedOut && <TableHeaderCell align="end">Moved out</TableHeaderCell>}
+                <TableHeaderCell align="end">Spent</TableHeaderCell>
+                <TableHeaderCell align="end">Activity</TableHeaderCell>
+                <TableHeaderCell align="end">Available</TableHeaderCell>
+              </>
+            }
+          >
+            {rows.map((m) => {
+              const label = reportMonthLabel(m.month, m.partial_month, formatMonthShort)
+              // The running month's window ends today, as its figures do.
+              const { start, end } = monthWindow(m.month)
+              return (
+                <TableRow key={m.month}>
+                  <TableCell nowrap>{label}</TableCell>
+                  <TableCell align="end">{formatMoney(m.assigned)}</TableCell>
+                  {anyMovedIn && <TableCell align="end">{formatMoney(m.moved_in)}</TableCell>}
+                  {anyMovedOut && <TableCell align="end">{formatMoney(m.moved_out)}</TableCell>}
+                  <TableCell align="end">
+                    <DrillFigure
+                      amount={m.spent}
+                      of={`Spent, ${label}`}
+                      drill={planSpentDrill(
+                        { categoryIds: [data.category_id] },
+                        `${data.category_name} · ${label}`,
+                        { startDate: start, endDate: end }
+                      )}
+                    />
+                  </TableCell>
+                  <TableCell align="end">{formatMoney(m.activity)}</TableCell>
+                  <TableCell align="end" negative={(m.available ?? 0) < 0}>
                     {formatMoneyOrDash(m.available)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                  </TableCell>
+                </TableRow>
+              )
+            })}
+          </Table>
         </div>
       ) : null}
     </div>

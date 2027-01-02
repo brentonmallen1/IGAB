@@ -92,14 +92,6 @@
   padding: var(--spacing-sm) 0;
 }
 
-.savings-section__muted {
-  color: var(--text-muted);
-}
-
-.savings-section__table-wrap {
-  overflow-x: auto;
-}
-
 .savings-target {
   display: flex;
   flex-direction: column;

@@ -1,6 +1,6 @@
 /** Pure view math for the Income by Source report. Its stack is Spending
  *  Trends' (`stackTrends`), Other band and all. */
-import type { TrendRow } from './spendingTrends'
+import type { StackRow } from './spendingTrends'
 
 /** The chart-row key of the income that came with no payee. */
 export const NO_PAYEE_KEY = '__none__'
@@ -14,7 +14,7 @@ export function incomeSourceRows(
     monthly: number[]
     total: number
   }[]
-): TrendRow[] {
+): StackRow[] {
   return sources.map((s) => ({
     key: s.payee_id ?? NO_PAYEE_KEY,
     name: s.payee_name,

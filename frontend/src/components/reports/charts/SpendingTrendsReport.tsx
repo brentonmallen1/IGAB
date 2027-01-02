@@ -11,7 +11,7 @@ import {
   YAxis,
 } from 'recharts'
 import { useSpendingTrendsReport } from '../../../api/reports'
-import { useReportStore, resolveGroupBy } from '../../../stores/reportStore'
+import { expensesDrill, useReportStore, resolveGroupBy } from '../../../stores/reportStore'
 import { useFormatters } from '../../../hooks/useFormatters'
 import { useChartHeight } from '../../../hooks/useChartHeight'
 import { ReportErrorState } from '../ReportErrorState'
@@ -28,7 +28,9 @@ import { useMoneyAxis } from '../../../hooks/useMoneyAxis'
 import { ReportNotes, IncludeSavingsToggle } from '../ReportNotes'
 import { reportMonthLabel } from '../../../utils/reportMonths'
 import { averagedOver } from './averagedOver'
+import { categoryTarget, drillScope } from '../drillScope'
 import { ReportHeader } from '../ReportHeader'
+import { MonthTable } from '../shared/MonthTable'
 import { ReportPeriod } from '../shared/ReportPeriod'
 import { ReportTitle } from '../shared/ReportTitle'
 import { SegmentedControl } from '../../ui'
@@ -91,6 +93,7 @@ export function SpendingTrendsReport({ budgetId }: Props) {
   // The average is served over the months the range holds whole and that are
   // over: a range through today drew the running month and divided by it.
   const lastMonth = data.months[data.months.length - 1]
+  const range = { startDate: filters.startDate, endDate: filters.endDate }
   const last = data.monthly_totals[data.monthly_totals.length - 1] ?? 0
 
   return (
@@ -270,51 +273,28 @@ export function SpendingTrendsReport({ budgetId }: Props) {
             onHover={setHighlight}
           />
 
-          <table className="report-table">
-            <caption className="sr-only">Spending by month</caption>
-            <thead>
-              <tr>
-                <th scope="col" style={{ textAlign: 'left' }}>
-                  {groupBy === 'group' ? 'Group' : 'Category'}
-                </th>
-                {data.months.map((m) => (
-                  <th key={m} scope="col" style={{ textAlign: 'right' }}>
-                    {monthLabel(m)}
-                  </th>
-                ))}
-                <th scope="col" style={{ textAlign: 'right' }}>
-                  Total
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {rolled.map((s) => (
-                <tr key={s.key}>
-                  <td>
-                    {s.name}
-                    {groupBy === 'category' && s.group_name && (
-                      <span style={{ color: 'var(--text-muted)' }}> · {s.group_name}</span>
-                    )}
-                  </td>
-                  {s.monthly.map((v, i) => (
-                    <td key={i} style={{ textAlign: 'right' }}>
-                      {v ? formatMoney(v) : '—'}
-                    </td>
-                  ))}
-                  <td style={{ textAlign: 'right', fontWeight: 600 }}>{formatMoney(s.total)}</td>
-                </tr>
-              ))}
-              <tr>
-                <td style={{ fontWeight: 600 }}>All</td>
-                {data.monthly_totals.map((v, i) => (
-                  <td key={i} style={{ textAlign: 'right', fontWeight: 600 }}>
-                    {formatMoney(v)}
-                  </td>
-                ))}
-                <td style={{ textAlign: 'right', fontWeight: 600 }}>{formatMoney(data.total)}</td>
-              </tr>
-            </tbody>
-          </table>
+          <MonthTable
+            label="Spending by month"
+            heading={groupBy === 'group' ? 'Group' : 'Category'}
+            months={data.months}
+            monthLabel={monthLabel}
+            range={range}
+            rows={rolled.map((s) => ({
+              key: s.key,
+              name: s.name,
+              sub: groupBy === 'category' ? s.group_name : undefined,
+              monthly: s.monthly,
+              total: s.total,
+              drill: (label, window) =>
+                expensesDrill(label, window, data.counted_classes, categoryTarget(s.members)),
+            }))}
+            all={{
+              monthly: data.monthly_totals,
+              total: data.total,
+              drill: (label, window) =>
+                expensesDrill(label, window, data.counted_classes, drillScope(reportScope)),
+            }}
+          />
         </div>
       )}
     </div>

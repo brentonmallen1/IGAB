@@ -761,6 +761,10 @@ class EssentialsReportResponse(ApiModel):
     #: The complete months the table's averages divide by: `months`, or fewer
     #: when the budget's history is younger (`history_window`).
     months_averaged: int
+    #: The activity classes these figures count, so a drill-down opened from
+    #: them lists exactly those rows. REQUIRED: `[]` makes the client send no
+    #: class filter, and the panel lists more than the figure.
+    counted_classes: list[str]
     #: Served whether or not anything is tagged — zeros when nothing is.
     essentials: EssentialsFigures
     #: How many Essential categories are also Long-term expense. None means

@@ -17,6 +17,18 @@ describe('what every report shares', () => {
     expect(titled).toHaveLength(1)
   })
 
+  it('draws every table with the one Table', () => {
+    // Six hand-built ones had five paddings, three header styles and two ways
+    // to sort. The two grids are charts whose marks are cells; the overview
+    // dialog's is a list of reports that turns into cards on a phone.
+    const own = Object.entries(SOURCES).filter(([, source]) => source.includes('<table'))
+    expect(own.map(([file]) => file).sort()).toEqual([
+      './ReportsOverviewDialog.tsx',
+      './charts/PlanVsSpentReport.tsx',
+      './charts/SeasonalityHeatmap.tsx',
+    ])
+  })
+
   it('draws every legend with ChartLegend, never the chart library’s own', () => {
     expect(all.length).toBeGreaterThan(REPORT_TABS.length)
     const own = Object.entries(SOURCES).filter(([, source]) =>

@@ -28,6 +28,7 @@ import { monthsPeriod } from '../../../utils/dateWindow'
 import { ReportHeader } from '../ReportHeader'
 import { ReportPeriod } from '../shared/ReportPeriod'
 import { ReportTitle } from '../shared/ReportTitle'
+import { Button, Table, TableCell, TableHeaderCell, TableRow } from '../../ui'
 
 interface Props {
   budgetId: string
@@ -215,111 +216,79 @@ export function SubscriptionsReport({ budgetId }: Props) {
             onHover={setHighlight}
           />
 
-          <table className="report-table">
-            <caption className="sr-only">
-              What each subscription costs, by category, expandable to the services inside
-            </caption>
-            <thead>
-              <tr>
-                <th scope="col" style={{ textAlign: 'left' }}>
-                  Category
-                </th>
-                <th scope="col" style={{ textAlign: 'left' }}>
-                  Every
-                </th>
-                <th scope="col" style={{ textAlign: 'right' }}>
-                  Latest
-                </th>
-                <th scope="col" style={{ textAlign: 'right' }}>
-                  Monthly
-                </th>
-                <th scope="col" style={{ textAlign: 'right' }}>
-                  Annual
-                </th>
-                <th scope="col" style={{ textAlign: 'right' }}>
-                  Last charge
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {subscriptions.map((sub) => {
-                const open = expanded.has(sub.category_id)
-                return (
-                  <Fragment key={sub.category_id}>
-                    <tr>
-                      <td>
-                        <button
-                          data-raw-control="row"
-                          type="button"
-                          className="subs-report__disclose"
-                          aria-expanded={open}
-                          onClick={() =>
-                            setExpanded((prev) => {
-                              const next = new Set(prev)
-                              if (!next.delete(sub.category_id)) next.add(sub.category_id)
-                              return next
-                            })
-                          }
+          <Table
+            label="What each subscription costs, by category"
+            head={
+              <>
+                <TableHeaderCell>Category</TableHeaderCell>
+                <TableHeaderCell>Every</TableHeaderCell>
+                <TableHeaderCell align="end">Latest</TableHeaderCell>
+                <TableHeaderCell align="end">Monthly</TableHeaderCell>
+                <TableHeaderCell align="end">Annual</TableHeaderCell>
+                <TableHeaderCell align="end">Last charge</TableHeaderCell>
+              </>
+            }
+          >
+            {subscriptions.map((sub) => {
+              const open = expanded.has(sub.category_id)
+              return (
+                <Fragment key={sub.category_id}>
+                  <TableRow>
+                    <TableCell sub={sub.group_name}>
+                      <Button
+                        variant="link"
+                        aria-expanded={open}
+                        onClick={() =>
+                          setExpanded((prev) => {
+                            const next = new Set(prev)
+                            if (!next.delete(sub.category_id)) next.add(sub.category_id)
+                            return next
+                          })
+                        }
+                      >
+                        {open ? <ChevronDown aria-hidden /> : <ChevronRight aria-hidden />}
+                        {sub.category_name}
+                      </Button>
+                    </TableCell>
+                    <TableCell />
+                    <TableCell />
+                    <TableCell align="end">{formatMoney(sub.monthly)}</TableCell>
+                    <TableCell align="end">{formatMoney(sub.annual)}</TableCell>
+                    <TableCell align="end">{formatDate(sub.last_charge_date)}</TableCell>
+                  </TableRow>
+                  {open &&
+                    sub.services.map((v) => {
+                      const drill = serviceDrill(sub, v, data)
+                      return (
+                        <TableRow
+                          key={v.payee_id ?? '__none__'}
+                          className={`subs-report__service${v.basis === 'stopped' ? ' is-stopped' : ''}`}
                         >
-                          {open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
-                          {sub.category_name}
-                          <span className="subs-report__group">{sub.group_name}</span>
-                        </button>
-                      </td>
-                      <td />
-                      <td />
-                      <td className="tabular" style={{ textAlign: 'right' }}>
-                        {formatMoney(sub.monthly)}
-                      </td>
-                      <td className="tabular" style={{ textAlign: 'right' }}>
-                        {formatMoney(sub.annual)}
-                      </td>
-                      <td style={{ textAlign: 'right' }}>{formatDate(sub.last_charge_date)}</td>
-                    </tr>
-                    {open &&
-                      sub.services.map((v) => {
-                        const drill = serviceDrill(sub, v, data)
-                        const note = basisNote(v)
-                        return (
-                          <tr
-                            key={v.payee_id ?? '__none__'}
-                            className={`subs-report__service${v.basis === 'stopped' ? ' is-stopped' : ''}`}
-                          >
-                            <td>
-                              {drill ? (
-                                <button
-                                  data-raw-control="row"
-                                  type="button"
-                                  className="subs-report__drill"
-                                  onClick={() => setDrillDown(drill)}
-                                  aria-label={`List charges from ${v.payee_name}`}
-                                >
-                                  {v.payee_name}
-                                </button>
-                              ) : (
-                                v.payee_name
-                              )}
-                              {note && <span className="subs-report__note">{note}</span>}
-                            </td>
-                            <td>{cadenceLabel(v)}</td>
-                            <td className="tabular" style={{ textAlign: 'right' }}>
-                              {formatMoney(v.latest_charge)}
-                            </td>
-                            <td className="tabular" style={{ textAlign: 'right' }}>
-                              {formatMoney(v.monthly)}
-                            </td>
-                            <td className="tabular" style={{ textAlign: 'right' }}>
-                              {formatMoney(v.annual)}
-                            </td>
-                            <td style={{ textAlign: 'right' }}>{formatDate(v.last_charge_date)}</td>
-                          </tr>
-                        )
-                      })}
-                  </Fragment>
-                )
-              })}
-            </tbody>
-          </table>
+                          <TableCell sub={basisNote(v)}>
+                            {drill ? (
+                              <Button
+                                variant="link"
+                                onClick={() => setDrillDown(drill)}
+                                aria-label={`List charges from ${v.payee_name}`}
+                              >
+                                {v.payee_name}
+                              </Button>
+                            ) : (
+                              v.payee_name
+                            )}
+                          </TableCell>
+                          <TableCell>{cadenceLabel(v)}</TableCell>
+                          <TableCell align="end">{formatMoney(v.latest_charge)}</TableCell>
+                          <TableCell align="end">{formatMoney(v.monthly)}</TableCell>
+                          <TableCell align="end">{formatMoney(v.annual)}</TableCell>
+                          <TableCell align="end">{formatDate(v.last_charge_date)}</TableCell>
+                        </TableRow>
+                      )
+                    })}
+                </Fragment>
+              )
+            })}
+          </Table>
         </div>
       )}
     </div>

@@ -124,14 +124,14 @@ function setQuery(overrides: Partial<typeof queryState.current>) {
   }
 }
 
-/** Some report views navigate (e.g. liabilities row click), so render inside a router. */
+/** Some report views link out (a liability's name), so render inside a router. */
 function renderReport(ui: ReactElement) {
   return render(<MemoryRouter>{ui}</MemoryRouter>)
 }
 
 /** The cells of the table row whose text includes `label`. */
 function cellsOf(label: string): string[] {
-  const row = screen.getByText(label, { selector: 'td, td *, th, th *' }).closest('tr')
+  const row = screen.getByText(label, { selector: 'td, td button, td a, th' }).closest('tr')
   return Array.from(row?.querySelectorAll('td') ?? []).map((td) => td.textContent ?? '')
 }
 
@@ -459,9 +459,7 @@ describe('Where it went', () => {
       },
     })
     const { container } = renderReport(<WhereItWentReport budgetId="b1" />)
-    const names = [...container.querySelectorAll('tbody .report-table__drill')].map(
-      (b) => b.textContent
-    )
+    const names = [...container.querySelectorAll('tbody button')].map((b) => b.textContent)
     expect(names.at(-1)).toBe('Returns')
     expect(cellsOf('Returns')).toEqual(['Returns', 'Shopping', '-$100.00', '-11.1%', '100.0%'])
   })
@@ -506,7 +504,6 @@ describe('Where it went', () => {
     fireEvent.click(screen.getByRole('button', { name: "Open Everyday's categories" }))
     fireEvent.click(screen.getByRole('button', { name: 'List its transactions' }))
     expect(useReportStore.getState().drillDown).toMatchObject({
-      kind: 'category-group',
       label: 'Everyday',
       categoryIds: ['c2', 'c3', 'c4'],
       activityClasses: ['spending'],
@@ -1215,7 +1212,7 @@ describe('VolatilityReport drill-down', () => {
     })
     renderReport(<VolatilityReport budgetId="b1" />)
 
-    fireEvent.click(screen.getByRole('cell', { name: 'Groceries' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Show the transactions behind Groceries' }))
 
     const drill = useReportStore.getState().drillDown
     expect(drill).toMatchObject({ startDate: '2026-03-01', endDate: '2026-08-31' })
@@ -1497,6 +1494,52 @@ describe('IncomeSourcesReport average', () => {
   })
 })
 
+describe('IncomeSourcesReport table', () => {
+  const drill = () => useReportStore.getState().drillDown
+
+  it('opens the rows behind a source, a month and the whole', () => {
+    setQuery({
+      data: {
+        months: ['2026-07-01', '2026-08-01'],
+        sources: [
+          { payee_id: 'p1', payee_name: 'Northwind Payserv', monthly: [2000, 0], total: 2000 },
+          { payee_id: null, payee_name: 'No payee', monthly: [50, 30], total: 80 },
+        ],
+        monthly_totals: [2050, 30],
+        total: 2080,
+        avg_monthly: 1040,
+        months_averaged: 2,
+      },
+    })
+    renderReport(<IncomeSourcesReport budgetId="b1" />)
+    const open = (name: string) =>
+      fireEvent.click(screen.getByRole('button', { name: `${name}. Show the rows` }))
+
+    open('Northwind Payserv, Jul 26: $2,000.00')
+    expect(drill()).toMatchObject({
+      payeeIds: ['p1'],
+      activityClasses: ['income'],
+      startDate: '2026-07-01',
+      endDate: '2026-07-31',
+    })
+    open('Northwind Payserv, total: $2,000.00')
+    expect(drill()).toMatchObject({
+      payeeIds: ['p1'],
+      startDate: '2026-07-01',
+      endDate: '2026-08-31',
+    })
+    open('All, Aug 26: $30.00')
+    expect(drill()).toMatchObject({ startDate: '2026-08-01', endDate: '2026-08-31' })
+    expect(drill()?.payeeIds).toBeUndefined()
+
+    // The listing cannot ask for rows with no payee; a month with nothing in
+    // it has none to list.
+    expect(cellsOf('No payee')).toEqual(['No payee', '$50.00', '$30.00', '$80.00'])
+    expect(screen.queryByRole('button', { name: /^No payee.*Show the rows/ })).toBeNull()
+    expect(cellsOf('Northwind Payserv')[2]).toBe('—')
+  })
+})
+
 describe('IncomeExpenseReport drill', () => {
   it('opens a month’s Expenses with its refunds, so the list totals the row', () => {
     setQuery({
@@ -1588,8 +1631,8 @@ describe('IncomeExpenseReport table', () => {
       '$1,100.00',
     ])
     // The complete months only: September is a row, "so far", not a term.
-    // The label is the row's header cell; these are its figures.
-    expect(cellsOf('Total · Jul 26 – Aug 26')).toEqual([
+    expect(cellsOf('Total')).toEqual([
+      'TotalJul 26 – Aug 26',
       '$10,000.00',
       '$7,800.00',
       '-$500.00',
@@ -1829,14 +1872,13 @@ describe('Where it went in payee mode', () => {
         counted_classes: ['spending'],
       },
     })
-    const { container } = renderReport(<WhereItWentReport budgetId="b1" />)
+    renderReport(<WhereItWentReport budgetId="b1" />)
     expect(screen.getByText('140 of 312 payees make 80% of spending.')).toBeInTheDocument()
     // The line is past the 25 listed, so no row is marked.
     expect(screen.queryByText('80% of spending is above this line')).toBeNull()
     // The rows' sum is headed as what it is, beside the whole it came from.
-    const foot = container.querySelector('tfoot')!
-    expect(foot.textContent).toContain('Total of the 25 shown')
-    expect(foot.textContent).toContain('of $9,850.00 across 312 payees')
+    expect(cellsOf('Total of the 25 shown')[1]).toBe('$4,120.00')
+    expect(cellsOf('of $9,850.00 across 312 payees')[1]).toBe('$9,850.00')
     expect(card('Spent').value).toBe('$9,850.00')
   })
 })
@@ -1979,6 +2021,7 @@ describe('EssentialsReport table footer', () => {
         window_start: '2026-06-01',
         window_end: '2026-08-31',
         months_averaged: 3,
+        counted_classes: ['spending', 'debt_principal'],
         essentials: { as_paid: 6.67, spread: 6.67, spread_on: true, monthly: 6.67 },
         monthly_total_average: 6.67,
         categories: [
@@ -2017,6 +2060,21 @@ describe('EssentialsReport table footer', () => {
     const footer = screen.getByText('All essentials').closest('tr')
     expect(footer).toHaveTextContent('$20.00')
     expect(footer).not.toHaveTextContent('$20.01')
+
+    // Each total opens its rows: the Essential tier's, of the classes counted.
+    const rows = { necessityTier: 'essential', activityClasses: ['spending', 'debt_principal'] }
+    const window = { startDate: '2026-06-01', endDate: '2026-08-31' }
+    fireEvent.click(screen.getByRole('button', { name: 'Water, total: $10.00. Show the rows' }))
+    expect(useReportStore.getState().drillDown).toMatchObject({
+      ...rows,
+      ...window,
+      categoryIds: ['c1'],
+    })
+    fireEvent.click(
+      screen.getByRole('button', { name: 'All essentials, total: $20.00. Show the rows' })
+    )
+    expect(useReportStore.getState().drillDown).toMatchObject({ ...rows, ...window })
+    expect(useReportStore.getState().drillDown?.categoryIds).toBeUndefined()
   })
 
   it('names the months it divided by, not the setting, on a young budget', () => {
@@ -2029,6 +2087,7 @@ describe('EssentialsReport table footer', () => {
         window_start: '2026-06-01',
         window_end: '2026-08-31',
         months_averaged: 3,
+        counted_classes: ['spending', 'debt_principal'],
         essentials: { as_paid: 1200, spread: 1200, spread_on: false, monthly: 1200 },
         monthly_total_average: 1200,
         categories: [
@@ -2477,7 +2536,6 @@ describe('spending drills total what the chart totals', () => {
     renderReport(<WhereItWentReport budgetId="b1" />)
     fireEvent.click(screen.getByRole('button', { name: 'Show the transactions behind Groceries' }))
     expect(drill()).toMatchObject({
-      kind: 'category',
       label: 'Groceries',
       scope: 'leaf',
       categoryIds: ['c1'],
@@ -2643,6 +2701,83 @@ describe('Spending Trends cards', () => {
   })
 })
 
+describe('Spending Trends table', () => {
+  const drill = () => useReportStore.getState().drillDown
+  const open = (name: string) =>
+    fireEvent.click(screen.getByRole('button', { name: `${name}. Show the rows` }))
+  const line = (id: string | null, name: string, group: string, monthly: number[]) => ({
+    id,
+    name,
+    group_id: id && group,
+    group_name: group,
+    monthly,
+    total: monthly[0] + monthly[1],
+  })
+
+  beforeEach(() => {
+    // From the 10th: the first column covers the part of July in the range.
+    useReportStore
+      .getState()
+      .setFilters({ startDate: '2026-07-10', endDate: '2026-08-20', tagIds: ['t1'] })
+    setQuery({
+      data: {
+        months: ['2026-07-01', '2026-08-01'],
+        series: [
+          line('c1', 'Groceries', 'Everyday', [300, 120]),
+          line('c2', 'Fuel', 'Everyday', [40, 60]),
+          line(null, 'Uncategorized', 'Uncategorized', [25, 0]),
+        ],
+        monthly_totals: [365, 180],
+        total: 545,
+        avg_monthly: 365,
+        months_averaged: 1,
+        running_month: null,
+        class_excluded: [],
+        filter_unavailable: false,
+        counted_classes: ['spending', 'savings'],
+      },
+    })
+  })
+  afterEach(() => {
+    useReportStore.getState().setFilters({ groupBy: 'category', tagIds: [] })
+  })
+
+  it('opens a category, its month cut to the range, in the classes counted', () => {
+    useReportStore.getState().setFilters({ groupBy: 'category' })
+    renderReport(<SpendingTrendsReport budgetId="b1" />)
+    open('Groceries, Jul 26: $300.00')
+    expect(drill()).toMatchObject({
+      categoryIds: ['c1'],
+      activityClasses: ['spending', 'savings'],
+      startDate: '2026-07-10',
+      endDate: '2026-07-31',
+    })
+    // The row's categories are already inside the tag; sending both would
+    // widen the list back out to all of it.
+    expect(drill()?.tagIds).toBeUndefined()
+    open('Uncategorized, total: $25.00')
+    expect(drill()).toMatchObject({
+      noCategory: true,
+      startDate: '2026-07-10',
+      endDate: '2026-08-20',
+    })
+  })
+
+  it('opens every category of a group, and the whole report from All', () => {
+    useReportStore.getState().setFilters({ groupBy: 'group' })
+    renderReport(<SpendingTrendsReport budgetId="b1" />)
+    open('Everyday, Aug 26: $180.00')
+    expect(drill()).toMatchObject({
+      categoryIds: ['c1', 'c2'],
+      startDate: '2026-08-01',
+      endDate: '2026-08-20',
+    })
+    open('All, total: $545.00')
+    expect(drill()).toMatchObject({ tagIds: ['t1'], activityClasses: ['spending', 'savings'] })
+    expect(drill()?.categoryIds).toBeUndefined()
+  })
+})
+
 describe('TimelineReport', () => {
   it('is titled for what it lists, with no card restating the row count', () => {
     setQuery({
@@ -2758,9 +2893,11 @@ describe('VolatilityReport table', () => {
         window_end: '2026-08-31',
       },
     })
-    const { container } = renderReport(<VolatilityReport budgetId="b1" />)
+    renderReport(<VolatilityReport budgetId="b1" />)
 
-    const names = [...container.querySelectorAll('.ddt__name')].map((n) => n.textContent)
+    const names = screen
+      .getAllByRole('button', { name: /^Show the transactions behind/ })
+      .map((n) => n.textContent)
     expect(names).toEqual(['Gifts', 'Fuel', 'Mortgage'])
     expect(screen.getByRole('columnheader', { name: 'Swing' })).toBeInTheDocument()
     expect(screen.getByRole('columnheader', { name: 'σ' })).toBeInTheDocument()

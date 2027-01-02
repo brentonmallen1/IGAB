@@ -33,8 +33,9 @@ import { ReportInfoButton, ReportScopeNote } from '../ReportInfoButton'
 import { ReportExportButton } from '../ReportExportButton/ReportExportButton'
 import { ReportRangeSelect } from './rangeSelect'
 import { SAVED_DEFINITION } from '../savingsRateBreakdown'
-import './IncomeExpenseChart.css'
 import { ReportHeader } from '../ReportHeader'
+import { Table, TableCell, TableHeaderCell, TableRow } from '../../ui'
+import { DrillFigure } from '../shared/DrillFigure'
 import { ReportPeriod } from '../shared/ReportPeriod'
 import { ReportTitle } from '../shared/ReportTitle'
 
@@ -67,22 +68,19 @@ export function IncomeExpenseReport({ budgetId }: Props) {
   /** The rows behind one month's bar. Both figures net — refunds in
    *  Expenses, clawbacks in Income — so each list carries both directions
    *  and totals the bar that opened it. */
-  function drillTo(month: string, figure: 'income' | 'expenses') {
-    if (!data) return
+  function monthDrill(month: string, figure: 'income' | 'expenses') {
     const window = monthWindow(month)
     const range = { startDate: window.start, endDate: window.end }
     const label = formatMonthShort(month)
-    setDrillDown(
-      figure === 'income'
-        ? incomeDrill(`Income · ${label}`, range)
-        : expensesDrill(`Expenses · ${label}`, range, data.expense_classes)
-    )
+    return figure === 'income'
+      ? incomeDrill(`Income · ${label}`, range)
+      : expensesDrill(`Expenses · ${label}`, range, data?.expense_classes ?? [])
   }
 
-  const monthBarClick = (figure: 'income' | 'expenses') => (data: unknown) => {
-    const d = data as { iso?: string; payload?: { iso?: string } }
+  const monthBarClick = (figure: 'income' | 'expenses') => (bar: unknown) => {
+    const d = bar as { iso?: string; payload?: { iso?: string } }
     const month = d.iso ?? d.payload?.iso
-    if (month) drillTo(month, figure)
+    if (month) setDrillDown(monthDrill(month, figure))
   }
 
   if (isLoading) return <div className="report-loading">Loading…</div>
@@ -118,9 +116,6 @@ export function IncomeExpenseReport({ budgetId }: Props) {
     ...(hasDebt ? [{ key: SERIES.debt, color: FLOW_COLORS.debtPayments, stack: 'kept' }] : []),
   ]
   const totals = windowTotals(rows)
-  const totalsLabel = totals
-    ? `Total · ${monthRange(totals.first, totals.last, formatMonthShort)}`
-    : null
 
   return (
     <div className="report-section surface">
@@ -234,93 +229,61 @@ export function IncomeExpenseReport({ budgetId }: Props) {
             active={highlight}
             onHover={setHighlight}
           />
-          <div className="income-expense__table">
-            <table className="report-table">
-              <caption className="sr-only">Income, expenses, saved and net by month</caption>
-              <thead>
-                <tr>
-                  <th scope="col" style={{ textAlign: 'left' }}>
-                    Month
-                  </th>
-                  <th scope="col" style={{ textAlign: 'right' }}>
-                    {SERIES.income}
-                  </th>
-                  <th scope="col" style={{ textAlign: 'right' }}>
-                    {SERIES.expenses}
-                  </th>
-                  <th scope="col" style={{ textAlign: 'right' }}>
-                    {SERIES.saved}
-                  </th>
-                  {hasDebt && (
-                    <th scope="col" style={{ textAlign: 'right' }}>
-                      {SERIES.debt}
-                    </th>
-                  )}
-                  <th scope="col" style={{ textAlign: 'right' }}>
-                    {SERIES.net}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((m) => {
-                  const label = monthLabel(m)
-                  return (
-                    <tr key={m.month}>
-                      <td>{label}</td>
-                      <td style={{ textAlign: 'right' }}>
-                        <button
-                          data-raw-control="row"
-                          type="button"
-                          className="report-table__drill"
-                          aria-label={`Income, ${label}: ${formatMoney(m.income)}. Show the rows`}
-                          onClick={() => drillTo(m.month, 'income')}
-                        >
-                          {formatMoney(m.income)}
-                        </button>
-                      </td>
-                      <td style={{ textAlign: 'right' }}>
-                        {/* Positive is spending, under a column headed
-                            Expenses. A month whose refunds exceeded its
-                            spending is negative and reads negative: the table
-                            used to abs() this, so "we got $40 back" drew as
-                            "we spent $40". */}
-                        <button
-                          data-raw-control="row"
-                          type="button"
-                          className="report-table__drill"
-                          aria-label={`Expenses, ${label}: ${formatMoney(m.expenses)}. Show the rows`}
-                          onClick={() => drillTo(m.month, 'expenses')}
-                        >
-                          {formatMoney(m.expenses)}
-                        </button>
-                      </td>
-                      <td style={{ textAlign: 'right' }}>{formatMoney(m.savings)}</td>
-                      {hasDebt && (
-                        <td style={{ textAlign: 'right' }}>{formatMoney(m.debt_principal)}</td>
-                      )}
-                      <td style={{ textAlign: 'right' }}>{formatMoney(m.net)}</td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-              {totals && (
-                <tfoot>
-                  <tr className="income-expense__total">
-                    <th scope="row" style={{ textAlign: 'left' }}>
-                      {totalsLabel}
-                    </th>
-                    <td style={{ textAlign: 'right' }}>{formatMoney(totals.income)}</td>
-                    <td style={{ textAlign: 'right' }}>{formatMoney(totals.expenses)}</td>
-                    <td style={{ textAlign: 'right' }}>{formatMoney(totals.savings)}</td>
-                    {hasDebt && (
-                      <td style={{ textAlign: 'right' }}>{formatMoney(totals.debt_principal)}</td>
-                    )}
-                    <td style={{ textAlign: 'right' }}>{formatMoney(totals.net)}</td>
-                  </tr>
-                </tfoot>
-              )}
-            </table>
-          </div>
+          <Table
+            label="Income, expenses, saved and net by month"
+            head={
+              <>
+                <TableHeaderCell>Month</TableHeaderCell>
+                <TableHeaderCell align="end">{SERIES.income}</TableHeaderCell>
+                <TableHeaderCell align="end">{SERIES.expenses}</TableHeaderCell>
+                <TableHeaderCell align="end">{SERIES.saved}</TableHeaderCell>
+                {hasDebt && <TableHeaderCell align="end">{SERIES.debt}</TableHeaderCell>}
+                <TableHeaderCell align="end">{SERIES.net}</TableHeaderCell>
+              </>
+            }
+          >
+            {rows.map((m) => {
+              const label = monthLabel(m)
+              return (
+                <TableRow key={m.month}>
+                  <TableCell nowrap>{label}</TableCell>
+                  <TableCell align="end">
+                    <DrillFigure
+                      amount={m.income}
+                      of={`Income, ${label}`}
+                      drill={monthDrill(m.month, 'income')}
+                    />
+                  </TableCell>
+                  <TableCell align="end">
+                    {/* Positive is spending, under a column headed Expenses.
+                        A month whose refunds exceeded its spending is negative
+                        and reads negative: the table used to abs() this, so
+                        "we got $40 back" drew as "we spent $40". */}
+                    <DrillFigure
+                      amount={m.expenses}
+                      of={`Expenses, ${label}`}
+                      drill={monthDrill(m.month, 'expenses')}
+                    />
+                  </TableCell>
+                  <TableCell align="end">{formatMoney(m.savings)}</TableCell>
+                  {hasDebt && <TableCell align="end">{formatMoney(m.debt_principal)}</TableCell>}
+                  <TableCell align="end">{formatMoney(m.net)}</TableCell>
+                </TableRow>
+              )
+            })}
+            {totals && (
+              <TableRow total>
+                <TableCell nowrap sub={monthRange(totals.first, totals.last, formatMonthShort)}>
+                  Total
+                </TableCell>
+                <TableCell align="end">{formatMoney(totals.income)}</TableCell>
+                <TableCell align="end">{formatMoney(totals.expenses)}</TableCell>
+                <TableCell align="end">{formatMoney(totals.savings)}</TableCell>
+                {hasDebt && <TableCell align="end">{formatMoney(totals.debt_principal)}</TableCell>}
+                <TableCell align="end">{formatMoney(totals.net)}</TableCell>
+              </TableRow>
+            )}
+          </Table>
         </div>
       )}
     </div>

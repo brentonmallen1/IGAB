@@ -22,55 +22,6 @@
   color: var(--text-muted);
 }
 
-.essentials-report__table-wrap {
-  overflow-x: auto;
-}
-
-.essentials-report__table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--font-size-sm);
-}
-
-.essentials-report__table th,
-.essentials-report__table td {
-  padding: 6px var(--spacing-sm);
-  border-bottom: 1px solid var(--edge);
-  text-align: left;
-  vertical-align: middle;
-}
-
-.essentials-report__table thead th {
-  font-size: var(--font-size-xs);
-  font-weight: 500;
-  color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-.essentials-report__table tfoot th,
-.essentials-report__table tfoot td {
-  border-bottom: none;
-  border-top: 1px solid var(--edge-strong);
-  font-weight: 600;
-}
-
-.essentials-report__num {
-  text-align: right !important;
-  white-space: nowrap;
-}
-
-.essentials-report__name {
-  display: block;
-  color: var(--text-primary);
-}
-
-.essentials-report__group {
-  display: block;
-  font-size: var(--font-size-xs);
-  color: var(--text-muted);
-}
-
 .essentials-report__bar-col {
   width: 34%;
   min-width: 120px;
@@ -145,12 +96,5 @@
 .essentials-report__chart-key {
   margin: var(--spacing-xs) 0 0;
   font-size: var(--font-size-xs);
-  color: var(--text-muted);
-}
-
-/* Tagged Essential, nothing spent in this window. Present — absence is what
-   made the report look capped at five — but not competing with the rows that
-   cost something. */
-.essentials-report__row--quiet {
   color: var(--text-muted);
 }

@@ -69,6 +69,20 @@ export function monthWindow(month: string): { start: string; end: string } {
   return { start, end: end < t ? end : t }
 }
 
+/** The days of `month` inside a range — what a month column of a report over
+ * that range counted. Bounded by the range alone: a custom range can run past
+ * today, and its figures count the rows dated there. */
+export function monthWithin(
+  month: string,
+  range: { startDate: string; endDate: string }
+): { startDate: string; endDate: string } {
+  const { start, end } = wholeMonthWindow(month)
+  return {
+    startDate: start > range.startDate ? start : range.startDate,
+    endDate: end < range.endDate ? end : range.endDate,
+  }
+}
+
 /** The days a list of months covers, oldest first: the first one's 1st through
  * the last one's end, or today while it runs. Empty for no months. */
 export function monthsPeriod(months: readonly string[]): { start?: string; end?: string } {

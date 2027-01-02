@@ -1611,6 +1611,8 @@ export interface EssentialsReport {
   /** The complete months the table's averages divide by: `months`, or fewer
    *  when the budget's history is younger (backend `history_window`). */
   months_averaged: number
+  /** The classes the figures count — what the lists they open are asked for. */
+  counted_classes: string[]
   essentials: EssentialsFigures
   /** How many Essential categories are also Long-term expense. None: the
    *  spread setting has nothing to spread, so its toggle is hidden and the

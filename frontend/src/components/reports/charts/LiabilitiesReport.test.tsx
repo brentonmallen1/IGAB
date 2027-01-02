@@ -142,7 +142,7 @@ function debt(overrides: Partial<Item>): Item {
 }
 
 function row(name: string): HTMLElement {
-  return screen.getByText(name, { selector: '.liabilities-report__name' }).closest('tr')!
+  return screen.getByRole('link', { name }).closest('tr')!
 }
 
 describe('LiabilitiesReport, a debt that never pays off', () => {

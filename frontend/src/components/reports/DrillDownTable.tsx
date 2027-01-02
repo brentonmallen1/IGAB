@@ -1,6 +1,6 @@
 import { useFormatters } from '../../hooks/useFormatters'
 import { drillDownFooter, type WiderSet } from './drillDownTotals'
-import './DrillDownTable.css'
+import { Button, Table, TableCell, TableHeaderCell, TableRow } from '../ui'
 
 export interface DrillDownRow {
   id: string
@@ -68,74 +68,75 @@ export function DrillDownTable({
 
   // Always the sum of the rows above it.
   const footer = drillDownFooter(rows, wider, formatMoney)
+  const hasPct = rows.some((r) => r.pct !== undefined)
+  const hasExtra = rows.some((r) => r.extra)
 
   return (
-    <div className="ddt">
-      <table className="ddt__table">
-        <caption className="sr-only">Breakdown by name</caption>
-        <thead>
-          <tr>
-            <th scope="col">Name</th>
-            {rows.some((r) => r.subName) && <th scope="col">Group</th>}
-            <th scope="col" className="ddt__num">
-              {amountLabel}
-            </th>
-            {rows.some((r) => r.pct !== undefined) && (
-              <th scope="col" className="ddt__num">
-                {pctLabel}
-              </th>
+    <Table
+      label="Breakdown by name"
+      head={
+        <>
+          <TableHeaderCell>Name</TableHeaderCell>
+          <TableHeaderCell align="end">{amountLabel}</TableHeaderCell>
+          {hasPct && <TableHeaderCell align="end">{pctLabel}</TableHeaderCell>}
+          {hasExtra && <TableHeaderCell align="end">{extraLabel}</TableHeaderCell>}
+        </>
+      }
+    >
+      {rows.map((row) => (
+        <TableRow key={row.id}>
+          <TableCell sub={row.subName}>
+            {onRowClick ? (
+              <Button
+                variant="link"
+                onClick={() => onRowClick(row)}
+                aria-label={`Show the transactions behind ${row.name}`}
+              >
+                {row.name}
+              </Button>
+            ) : (
+              row.name
             )}
-            {rows.some((r) => r.extra) && (
-              <th scope="col" className="ddt__num">
-                {extraLabel}
-              </th>
-            )}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr
-              key={row.id}
-              className={onRowClick ? 'ddt__row--clickable' : ''}
-              onClick={() => onRowClick?.(row)}
-            >
-              <td className="ddt__name">{row.name}</td>
-              {rows.some((r) => r.subName) && <td className="ddt__sub">{row.subName ?? ''}</td>}
-              <td className="ddt__num">{formatMoney(row.amount)}</td>
-              {rows.some((r) => r.pct !== undefined) && (
-                <td className="ddt__num ddt__muted">
-                  {row.pct === undefined
-                    ? ''
-                    : row.pct === null
-                      ? (row.pctAbsent ?? pctAbsent)
-                      : `${row.pct.toFixed(1)}%`}
-                </td>
-              )}
-              {rows.some((r) => r.extra) && (
-                <td className="ddt__num ddt__muted">{row.extra ?? ''}</td>
-              )}
-            </tr>
-          ))}
-          <tr className="ddt__total">
-            <td colSpan={rows.some((r) => r.subName) ? 2 : 1}>{footer.totalLabel}</td>
-            <td className="ddt__num">{formatMoney(footer.shown)}</td>
-            {rows.some((r) => r.pct !== undefined) && <td />}
-            {rows.some((r) => r.extra) && <td />}
-          </tr>
-          {footer.wider !== null && (
-            <tr className="ddt__of">
-              <td colSpan={rows.some((r) => r.subName) ? 2 : 1}>{footer.widerLabel}</td>
-              <td className="ddt__num">{formatMoney(footer.wider)}</td>
-              {rows.some((r) => r.pct !== undefined) && (
-                <td className="ddt__num ddt__muted">
-                  {!pctIsShare || footer.share === null ? '' : `${footer.share.toFixed(1)}%`}
-                </td>
-              )}
-              {rows.some((r) => r.extra) && <td />}
-            </tr>
+          </TableCell>
+          <TableCell align="end">{formatMoney(row.amount)}</TableCell>
+          {hasPct && (
+            <TableCell align="end" quiet>
+              {row.pct === undefined
+                ? ''
+                : row.pct === null
+                  ? (row.pctAbsent ?? pctAbsent)
+                  : `${row.pct.toFixed(1)}%`}
+            </TableCell>
           )}
-        </tbody>
-      </table>
-    </div>
+          {hasExtra && (
+            <TableCell align="end" quiet>
+              {row.extra ?? ''}
+            </TableCell>
+          )}
+        </TableRow>
+      ))}
+      <TableRow total>
+        <TableCell>{footer.totalLabel}</TableCell>
+        <TableCell align="end">{formatMoney(footer.shown)}</TableCell>
+        {hasPct && <TableCell />}
+        {hasExtra && <TableCell />}
+      </TableRow>
+      {/* The wider set the rows were taken from: context under the total, quiet
+          so it cannot be misread as the figure the column adds up to. */}
+      {footer.wider !== null && (
+        <TableRow>
+          <TableCell quiet>{footer.widerLabel}</TableCell>
+          <TableCell align="end" quiet>
+            {formatMoney(footer.wider)}
+          </TableCell>
+          {hasPct && (
+            <TableCell align="end" quiet>
+              {!pctIsShare || footer.share === null ? '' : `${footer.share.toFixed(1)}%`}
+            </TableCell>
+          )}
+          {hasExtra && <TableCell />}
+        </TableRow>
+      )}
+    </Table>
   )
 }

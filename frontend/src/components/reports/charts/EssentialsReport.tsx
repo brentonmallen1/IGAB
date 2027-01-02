@@ -31,10 +31,14 @@ import { fundCoverLine } from '../../../utils/runway'
 import { completeMonths } from './averagedOver'
 import { GuideTabLink } from '../../guide/GuideTabLink'
 import './EssentialsReport.css'
-import { useReportMonths } from '../../../stores/reportStore'
+import { essentialsDrill, useReportMonths, useReportStore } from '../../../stores/reportStore'
+import { monthWindow } from '../../../utils/dateWindow'
+import { categoryTarget } from '../drillScope'
+import { DrillFigure } from '../shared/DrillFigure'
 import { ReportHeader } from '../ReportHeader'
 import { ReportPeriod } from '../shared/ReportPeriod'
 import { ReportTitle } from '../shared/ReportTitle'
+import { Table, TableCell, TableHeaderCell, TableRow } from '../../ui'
 
 interface Props {
   budgetId: string
@@ -57,6 +61,7 @@ export function EssentialsReport({ budgetId }: Props) {
   const moneyAxis = useMoneyAxis()
   const months = useReportMonths()
   const { data, isLoading, isError, error, refetch } = useEssentialsReport(budgetId, months)
+  const setDrillDown = useReportStore((s) => s.setDrillDown)
   const captureRef = useRef<HTMLDivElement>(null)
 
   if (isLoading) return <div className="report-loading">Loading…</div>
@@ -77,7 +82,9 @@ export function EssentialsReport({ budgetId }: Props) {
   const headlineMonths =
     monthRange(data.essentials.window_start, data.essentials.window_end, formatMonthShort) ??
     'the last 3 complete months'
+  const tableRange = { startDate: data.window_start, endDate: data.window_end }
   const monthData = data.monthly_series.map((m) => ({
+    iso: m.month,
     month: formatMonthShort(m.month),
     Spent: m.total,
   }))
@@ -237,88 +244,91 @@ export function EssentialsReport({ budgetId }: Props) {
               recent spending has shifted.
             </p>
 
-            <div className="essentials-report__table-wrap">
-              <table className="essentials-report__table">
-                <thead>
-                  <tr>
-                    <th scope="col">Category</th>
-                    <th scope="col" className="essentials-report__num">
-                      Avg / month
-                    </th>
-                    <th scope="col" className="essentials-report__bar-col">
-                      Share of a lean month
-                    </th>
-                    <th scope="col" className="essentials-report__num">
-                      Total
-                    </th>
-                    <th scope="col" className="essentials-report__num">
-                      Months
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.categories.map((c) => {
-                    const avg = c.monthly_average
-                    // Share of the lean-month total, not of the largest
-                    // category: the old max-scaled bar only restated "this
-                    // is the biggest number" beside the number itself.
-                    const share = shareOfLeanMonth(avg, data.monthly_total_average)
-                    // Tagged Essential and not spent in this window. It is
-                    // listed rather than dropped — absence is what made the
-                    // report look capped at five — but it is not competing for
-                    // attention with the things that cost money.
-                    const quiet = c.total === 0
-                    return (
-                      <tr
-                        key={c.category_id ?? 'uncategorized'}
-                        className={quiet ? 'essentials-report__row--quiet' : undefined}
+            <Table
+              label="Essentials by category"
+              head={
+                <>
+                  <TableHeaderCell>Category</TableHeaderCell>
+                  <TableHeaderCell align="end">Avg / month</TableHeaderCell>
+                  <TableHeaderCell className="essentials-report__bar-col">
+                    Share of a lean month
+                  </TableHeaderCell>
+                  <TableHeaderCell align="end">Total</TableHeaderCell>
+                  <TableHeaderCell align="end">Months</TableHeaderCell>
+                </>
+              }
+            >
+              {data.categories.map((c) => {
+                const avg = c.monthly_average
+                // Share of the lean-month total, not of the largest
+                // category: the old max-scaled bar only restated "this
+                // is the biggest number" beside the number itself.
+                const share = shareOfLeanMonth(avg, data.monthly_total_average)
+                // Tagged Essential and not spent in this window. It is
+                // listed rather than dropped — absence is what made the
+                // report look capped at five — but it is not competing for
+                // attention with the things that cost money.
+                const quiet = c.total === 0
+                return (
+                  <TableRow key={c.category_id ?? 'uncategorized'}>
+                    <TableCell quiet={quiet} sub={c.group_name}>
+                      {c.name}
+                    </TableCell>
+                    <TableCell align="end" quiet={quiet}>
+                      {formatMoney(avg)}
+                    </TableCell>
+                    <TableCell className="essentials-report__bar-col">
+                      <div
+                        className="essentials-report__share"
+                        title={`${c.name}: ${share.toFixed(1)}% of a lean month`}
                       >
-                        <td>
-                          <span className="essentials-report__name">{c.name}</span>
-                          {c.group_name && (
-                            <span className="essentials-report__group">{c.group_name}</span>
-                          )}
-                        </td>
-                        <td className="essentials-report__num tabular">{formatMoney(avg)}</td>
-                        <td className="essentials-report__bar-col">
+                        <div className="essentials-report__bar">
                           <div
-                            className="essentials-report__share"
-                            title={`${c.name}: ${share.toFixed(1)}% of a lean month`}
-                          >
-                            <div className="essentials-report__bar">
-                              <div
-                                className="essentials-report__bar-fill"
-                                style={{ width: `${Math.min(share, 100)}%` }}
-                              />
-                            </div>
-                            <span className="essentials-report__share-pct tabular">
-                              {share.toFixed(0)}%
-                            </span>
-                          </div>
-                        </td>
-                        <td className="essentials-report__num tabular">{formatMoney(c.total)}</td>
-                        <td className="essentials-report__num tabular">
-                          {c.months_with_spend}/{averaged}
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-                <tfoot>
-                  <tr>
-                    <th scope="row">All essentials</th>
-                    <td className="essentials-report__num tabular">
-                      {formatMoney(data.monthly_total_average)}
-                    </td>
-                    <td />
-                    <td className="essentials-report__num tabular">
-                      {formatMoney(columnTotal(data.categories))}
-                    </td>
-                    <td />
-                  </tr>
-                </tfoot>
-              </table>
-            </div>
+                            className="essentials-report__bar-fill"
+                            style={{ width: `${Math.min(share, 100)}%` }}
+                          />
+                        </div>
+                        <span className="essentials-report__share-pct tabular">
+                          {share.toFixed(0)}%
+                        </span>
+                      </div>
+                    </TableCell>
+                    <TableCell align="end" quiet={quiet}>
+                      {quiet ? (
+                        formatMoney(c.total)
+                      ) : (
+                        <DrillFigure
+                          amount={c.total}
+                          of={`${c.name}, total`}
+                          drill={essentialsDrill(
+                            c.name,
+                            tableRange,
+                            data.counted_classes,
+                            categoryTarget([c.category_id])
+                          )}
+                        />
+                      )}
+                    </TableCell>
+                    <TableCell align="end" quiet={quiet}>
+                      {c.months_with_spend}/{averaged}
+                    </TableCell>
+                  </TableRow>
+                )
+              })}
+              <TableRow total>
+                <TableCell>All essentials</TableCell>
+                <TableCell align="end">{formatMoney(data.monthly_total_average)}</TableCell>
+                <TableCell />
+                <TableCell align="end">
+                  <DrillFigure
+                    amount={columnTotal(data.categories)}
+                    of="All essentials, total"
+                    drill={essentialsDrill('All essentials', tableRange, data.counted_classes)}
+                  />
+                </TableCell>
+                <TableCell />
+              </TableRow>
+            </Table>
 
             {/* The reserve is headline × N, so the question this chart
                 answers is whether the headline is representative: each
@@ -356,7 +366,23 @@ export function EssentialsReport({ budgetId }: Props) {
                       fontSize: 11,
                     }}
                   />
-                  <Bar dataKey="Spent" fill={FLOW_COLORS.spent} radius={[2, 2, 0, 0]} />
+                  <Bar
+                    dataKey="Spent"
+                    fill={FLOW_COLORS.spent}
+                    radius={[2, 2, 0, 0]}
+                    cursor="pointer"
+                    onClick={(bar: unknown) => {
+                      const { iso } = (bar as { payload: { iso: string } }).payload
+                      const { start, end } = monthWindow(iso)
+                      setDrillDown(
+                        essentialsDrill(
+                          `Essentials · ${formatMonthShort(iso)}`,
+                          { startDate: start, endDate: end },
+                          data.counted_classes
+                        )
+                      )
+                    }}
+                  />
                 </BarChart>
               </ResponsiveContainer>
               <p className="essentials-report__chart-key">

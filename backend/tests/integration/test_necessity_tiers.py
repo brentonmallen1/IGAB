@@ -26,9 +26,9 @@ from datetime import date, timedelta
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import insert
+from sqlalchemy import insert, select
 
-from igab.db.models import payee_tags
+from igab.db.models import Category, payee_tags
 from igab.domain.activity_class import NecessityTier
 from igab.domain.dates import add_months, month_end
 from igab.guide.detection import GuideDetection
@@ -631,3 +631,47 @@ class TestTheDrillTotalsItsBar:
         assert resp.status_code == 200
         total = -sum(Decimal(str(t["amount"])) for t in resp.json()["transactions"])
         assert total == D("340.00")
+
+
+class TestTheEssentialsTableOpensItsOwnTotals:
+    async def test_each_total_is_its_rows(self, db_session):
+        """Rent also holds a move to savings, which is not a cost: by tier and
+        category alone the list would total 1,700 under a figure of 1,200."""
+        budget, checking, _, _, _ = await _household(db_session)
+        rows = {c.name: c for c in (await db_session.execute(_categories_of(budget))).scalars()}
+        savings = await create_account(
+            db_session, budget, "Cascade Point HYSA", account_type="savings", on_budget=False
+        )
+        last_month = _last_month()
+        await create_transfer(
+            db_session, budget, checking, savings, "500.00", last_month, category=rows["Rent"]
+        )
+        await create_transaction(
+            db_session, budget, checking, "45.00", last_month, category=rows["Electric"]
+        )
+        report = await essentials_summary(db_session, budget.id, 1)
+
+        async def drill(**target) -> Decimal:
+            listed, _, _ = await TransactionRepository(db_session).list_for_budget(
+                budget.id,
+                start_date=report["window_start"],
+                end_date=report["window_end"],
+                scope="leaf",
+                posted_only=True,
+                cash_flow_only=True,
+                necessity_tier=NecessityTier.ESSENTIAL,
+                **target,
+            )
+            return -sum((r.amount for r in listed), Decimal("0"))
+
+        totals = {c["name"]: c["total"] for c in report["categories"]}
+        assert totals == {"Rent": D("1200.00"), "Electric": D("155.00")}
+        assert await drill(category_ids=[rows["Rent"].id]) == D("1700.00")
+        classes = report["counted_classes"]
+        for name, total in totals.items():
+            assert await drill(category_ids=[rows[name].id], activity_classes=classes) == total
+        assert await drill(activity_classes=classes) == D("1355.00")
+
+
+def _categories_of(budget):
+    return select(Category).where(Category.budget_id == budget.id)

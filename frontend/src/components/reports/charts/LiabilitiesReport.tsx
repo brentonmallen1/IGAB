@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { useSortableColumns } from '../../../hooks/useSortableColumns'
-import { useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { useAccountTypes } from '../../../api/accountTypes'
 import { liabilityTypeLabel } from '../../../utils/liabilityTypeLabel'
 import { AlertTriangle } from 'lucide-react'
@@ -50,7 +50,7 @@ import './LiabilitiesReport.css'
 import { ReportHeader } from '../ReportHeader'
 import { ReportPeriod } from '../shared/ReportPeriod'
 import { ReportTitle } from '../shared/ReportTitle'
-import { ToggleChip } from '../../ui'
+import { Button, Table, TableCell, TableHeaderCell, TableRow, ToggleChip } from '../../ui'
 
 interface Props {
   budgetId: string
@@ -59,7 +59,6 @@ interface Props {
 type SortKey = 'balance' | 'rate' | 'baseline' | 'live' | 'interest'
 
 export function LiabilitiesReport({ budgetId }: Props) {
-  const navigate = useNavigate()
   const { formatMoney, formatMoneyOrDash, formatMonth, formatMonthShort } = useFormatters()
   const moneyAxis = useMoneyAxis()
   const [typeFilter, setTypeFilter] = useState<string | null>(null)
@@ -304,121 +303,97 @@ export function LiabilitiesReport({ budgetId }: Props) {
               formatMonthShort={formatMonthShort}
             />
 
-            <div className="liabilities-report__table-wrap">
-              <table className="liabilities-report__table">
-                <caption className="sr-only">Liabilities summary</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Liability</th>
-                    <th scope="col" className="num sortable" {...sortableProps('balance')}>
-                      Balance{sortKey === 'balance' ? (sortDesc ? ' ↓' : ' ↑') : ''}
-                    </th>
-                    <th scope="col" className="num sortable" {...sortableProps('rate')}>
-                      Rate{sortKey === 'rate' ? (sortDesc ? ' ↓' : ' ↑') : ''}
-                    </th>
-                    <th
-                      scope="col"
-                      className="sortable"
-                      title={AT_MINIMUM_MEANS}
-                      {...sortableProps('baseline')}
-                    >
-                      {AT_MINIMUM}
-                      {sortKey === 'baseline' ? (sortDesc ? ' ↓' : ' ↑') : ''}
-                    </th>
-                    <th
-                      scope="col"
-                      className="sortable"
-                      title={AT_YOUR_PACE_MEANS}
-                      {...sortableProps('live')}
-                    >
-                      {AT_YOUR_PACE}
-                      {sortKey === 'live' ? (sortDesc ? ' ↓' : ' ↑') : ''}
-                    </th>
-                    <th scope="col" className="num sortable" {...sortableProps('interest')}>
-                      Interest left{sortKey === 'interest' ? (sortDesc ? ' ↓' : ' ↑') : ''}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {items.map((item) => {
-                    const pace = paceCell(item, formatMonth)
-                    return (
-                      <tr
-                        key={item.liability_id}
-                        tabIndex={0}
-                        onClick={() => navigate(`/liabilities/${item.liability_id}`)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') navigate(`/liabilities/${item.liability_id}`)
-                        }}
-                        title="Open liability details"
-                      >
-                        <td>
-                          <span className="liabilities-report__name">{item.name}</span>
-                          <span className="liabilities-report__type">
-                            {liabilityTypeLabel(item.liability_type, accountTypes)} ·{' '}
-                            {item.mode === 'managed' ? 'from account' : 'manual'}
-                          </span>
+            <Table
+              label="Liabilities summary"
+              head={
+                <>
+                  <TableHeaderCell>Liability</TableHeaderCell>
+                  <TableHeaderCell align="end" {...sortableProps('balance')}>
+                    Balance
+                  </TableHeaderCell>
+                  <TableHeaderCell align="end" {...sortableProps('rate')}>
+                    Rate
+                  </TableHeaderCell>
+                  <TableHeaderCell title={AT_MINIMUM_MEANS} {...sortableProps('baseline')}>
+                    {AT_MINIMUM}
+                  </TableHeaderCell>
+                  <TableHeaderCell title={AT_YOUR_PACE_MEANS} {...sortableProps('live')}>
+                    {AT_YOUR_PACE}
+                  </TableHeaderCell>
+                  <TableHeaderCell align="end" {...sortableProps('interest')}>
+                    Interest left
+                  </TableHeaderCell>
+                </>
+              }
+            >
+              {items.map((item) => {
+                const pace = paceCell(item, formatMonth)
+                return (
+                  <TableRow key={item.liability_id}>
+                    <TableCell
+                      sub={
+                        <>
+                          {liabilityTypeLabel(item.liability_type, accountTypes)} ·{' '}
+                          {item.mode === 'managed' ? 'from account' : 'manual'}
                           {item.terms_disagree && (
-                            <span className="liabilities-report__warning">
+                            <span className="liabilities-report__warning liabilities-report__terms">
                               <AlertTriangle size={12} aria-hidden /> {TERMS_DISAGREE}
                             </span>
                           )}
-                        </td>
-                        <td className="num">{formatMoney(item.current_balance)}</td>
-                        <td className="num">
-                          {item.interest_rate === null ? (
-                            <span className="liabilities-report__why">Not set</span>
-                          ) : (
-                            formatRate(item.interest_rate)
-                          )}
-                        </td>
-                        <td>
-                          {item.baseline_never_pays_off ? (
-                            NEVER_AT_THIS_PAYMENT
-                          ) : item.baseline_payoff_date ? (
-                            formatMonth(item.baseline_payoff_date)
-                          ) : (
-                            <span
-                              className="liabilities-report__why"
-                              title={PACE_MISSING.no_terms.why}
-                            >
-                              {PACE_MISSING.no_terms.label}
-                            </span>
-                          )}
-                        </td>
-                        <td>
-                          {pace.warning ? (
-                            <span className="liabilities-report__warning">
-                              <AlertTriangle size={12} aria-hidden /> {pace.text}
-                            </span>
-                          ) : pace.why ? (
-                            <span className="liabilities-report__why" title={pace.why}>
-                              {pace.text}
-                            </span>
-                          ) : (
-                            pace.text
-                          )}
-                        </td>
-                        <td className="num">
-                          {item.baseline_never_pays_off ? (
-                            NEVER_AT_THIS_PAYMENT
-                          ) : item.total_interest_remaining === null ? (
-                            <span
-                              className="liabilities-report__why"
-                              title={PACE_MISSING.no_terms.why}
-                            >
-                              {PACE_MISSING.no_terms.label}
-                            </span>
-                          ) : (
-                            formatMoneyOrDash(item.total_interest_remaining)
-                          )}
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
+                        </>
+                      }
+                    >
+                      <Button variant="link" asChild>
+                        <Link to={`/liabilities/${item.liability_id}`}>{item.name}</Link>
+                      </Button>
+                    </TableCell>
+                    <TableCell align="end">{formatMoney(item.current_balance)}</TableCell>
+                    <TableCell align="end">
+                      {item.interest_rate === null ? (
+                        <span className="liabilities-report__why">Not set</span>
+                      ) : (
+                        formatRate(item.interest_rate)
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      {item.baseline_never_pays_off ? (
+                        NEVER_AT_THIS_PAYMENT
+                      ) : item.baseline_payoff_date ? (
+                        formatMonth(item.baseline_payoff_date)
+                      ) : (
+                        <span className="liabilities-report__why" title={PACE_MISSING.no_terms.why}>
+                          {PACE_MISSING.no_terms.label}
+                        </span>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      {pace.warning ? (
+                        <span className="liabilities-report__warning">
+                          <AlertTriangle size={12} aria-hidden /> {pace.text}
+                        </span>
+                      ) : pace.why ? (
+                        <span className="liabilities-report__why" title={pace.why}>
+                          {pace.text}
+                        </span>
+                      ) : (
+                        pace.text
+                      )}
+                    </TableCell>
+                    <TableCell align="end">
+                      {item.baseline_never_pays_off ? (
+                        NEVER_AT_THIS_PAYMENT
+                      ) : item.total_interest_remaining === null ? (
+                        <span className="liabilities-report__why" title={PACE_MISSING.no_terms.why}>
+                          {PACE_MISSING.no_terms.label}
+                        </span>
+                      ) : (
+                        formatMoneyOrDash(item.total_interest_remaining)
+                      )}
+                    </TableCell>
+                  </TableRow>
+                )
+              })}
+            </Table>
             <p className="report-note">
               <strong>{AT_MINIMUM}</strong>: {AT_MINIMUM_MEANS}. <strong>{AT_YOUR_PACE}</strong>:{' '}
               {AT_YOUR_PACE_MEANS}.

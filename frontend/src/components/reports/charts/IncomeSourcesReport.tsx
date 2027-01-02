@@ -11,7 +11,7 @@ import { ReportInfoButton, ReportScopeNote } from '../ReportInfoButton'
 import { ReportExportButton } from '../ReportExportButton/ReportExportButton'
 import { ChartTooltip } from './ChartTooltip'
 import { ChartLegend } from './ChartLegend'
-import { useReportMonths } from '../../../stores/reportStore'
+import { incomeDrill, useReportMonths } from '../../../stores/reportStore'
 import { useMoneyAxis } from '../../../hooks/useMoneyAxis'
 import { stackedValueAxis } from '../../../utils/axisScale'
 import { incomeSourceCount, incomeSourceRows } from './incomeSourcesView'
@@ -19,6 +19,7 @@ import { MIXED_SIGN_STACK } from './mixedSignStack'
 import { stackTrends } from './spendingTrends'
 import { monthsPeriod } from '../../../utils/dateWindow'
 import { ReportHeader } from '../ReportHeader'
+import { MonthTable } from '../shared/MonthTable'
 import { ReportPeriod } from '../shared/ReportPeriod'
 import { ReportTitle } from '../shared/ReportTitle'
 
@@ -69,6 +70,7 @@ export function IncomeSourcesReport({ budgetId }: Props) {
   // window, reading 5,500 beside Cost of Living's Take-home of 6,000 for the
   // same steady pay.
   const avg = data.avg_monthly
+  const period = monthsPeriod(data.months)
 
   return (
     <div className="report-section surface">
@@ -111,7 +113,7 @@ export function IncomeSourcesReport({ budgetId }: Props) {
         </div>
       ) : (
         <div ref={captureRef} className="report-capture">
-          <ReportPeriod {...monthsPeriod(data.months)} />
+          <ReportPeriod {...period} />
           <MetricRow>
             <MetricCard label="Total income" value={formatMoney(data.total)} />
             <MetricCard label="Average / month" value={formatMoney(avg)} />
@@ -180,50 +182,25 @@ export function IncomeSourcesReport({ budgetId }: Props) {
             active={highlight}
             onHover={setHighlight}
           />
-          {/* A column a month: wider than a phone, and than a desktop card at
-              24 months, so it scrolls in its own box instead of the page. */}
-          <div style={{ overflowX: 'auto' }}>
-            <table className="report-table">
-              <caption className="sr-only">Income by payee and month</caption>
-              <thead>
-                <tr>
-                  <th scope="col" style={{ textAlign: 'left' }}>
-                    Source
-                  </th>
-                  {data.months.map((m) => (
-                    <th key={m} scope="col" style={{ textAlign: 'right' }}>
-                      {formatMonthShort(m)}
-                    </th>
-                  ))}
-                  <th scope="col" style={{ textAlign: 'right' }}>
-                    Total
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.sources.map((s) => (
-                  <tr key={s.payee_id ?? '__none__'}>
-                    <td>{s.payee_name}</td>
-                    {s.monthly.map((v, i) => (
-                      <td key={i} style={{ textAlign: 'right' }}>
-                        {v ? formatMoney(v) : '—'}
-                      </td>
-                    ))}
-                    <td style={{ textAlign: 'right', fontWeight: 600 }}>{formatMoney(s.total)}</td>
-                  </tr>
-                ))}
-                <tr>
-                  <td style={{ fontWeight: 600 }}>All</td>
-                  {data.monthly_totals.map((v, i) => (
-                    <td key={i} style={{ textAlign: 'right', fontWeight: 600 }}>
-                      {formatMoney(v)}
-                    </td>
-                  ))}
-                  <td style={{ textAlign: 'right', fontWeight: 600 }}>{formatMoney(data.total)}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+          <MonthTable
+            label="Income by payee and month"
+            heading="Source"
+            months={data.months}
+            monthLabel={formatMonthShort}
+            range={{ startDate: period.start ?? '', endDate: period.end ?? '' }}
+            rows={data.sources.map((s) => ({
+              key: s.payee_id ?? '__none__',
+              name: s.payee_name,
+              monthly: s.monthly,
+              total: s.total,
+              // The listing cannot ask for rows with no payee, so the "No
+              // payee" line says its figures and opens nothing.
+              drill: s.payee_id
+                ? (label, window) => incomeDrill(label, window, s.payee_id ?? undefined)
+                : undefined,
+            }))}
+            all={{ monthly: data.monthly_totals, total: data.total, drill: incomeDrill }}
+          />
         </div>
       )}
     </div>

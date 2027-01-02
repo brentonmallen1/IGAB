@@ -31,6 +31,9 @@ export const Variants: Story = {
           <Button size={size} variant="ghost">
             <Plus /> Add category
           </Button>
+          <Button size={size} variant="figure">
+            $1,240.00
+          </Button>
           <Button size={size} variant="link">
             See all transactions
           </Button>

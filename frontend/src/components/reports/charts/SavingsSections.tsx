@@ -3,6 +3,7 @@ import type { SavingsEnvelope, SavingsSaved, SavingsSection, SavingsTarget } fro
 import { accountTypeLabel } from '../../../constants/accountTypes'
 import { BADGE_LABELS, badgeStatus } from '../../budget/targetTooltip'
 import { useFormatters } from '../../../hooks/useFormatters'
+import { Table, TableCell, TableHeaderCell, TableRow } from '../../ui'
 import { SET_ASIDE } from '../../../utils/savingsModes'
 
 /**
@@ -83,53 +84,34 @@ function EnvelopeTable({
 }) {
   const { formatMoney } = useFormatters()
   return (
-    <div className="savings-section__table-wrap">
-      <table className="report-table">
-        <caption className="sr-only">{caption}</caption>
-        <thead>
-          <tr>
-            <th scope="col" style={{ textAlign: 'left' }}>
-              Envelope
-            </th>
-            <th scope="col" style={{ textAlign: 'left' }}>
-              Group
-            </th>
-            <th scope="col" style={{ textAlign: 'right' }}>
-              Available
-            </th>
-            {withTarget ? (
-              <th scope="col" style={{ textAlign: 'left' }}>
-                Target
-              </th>
-            ) : (
-              <th scope="col" style={{ textAlign: 'right' }}>
-                Assigned
-              </th>
-            )}
-          </tr>
-        </thead>
-        <tbody>
-          {envelopes.map((e) => (
-            <tr key={e.category_id}>
-              <td>{e.category_name}</td>
-              <td className="savings-section__muted">{e.group_name}</td>
-              <td style={{ textAlign: 'right' }} className="tabular">
-                {formatMoney(e.current_balance)}
-              </td>
-              {withTarget ? (
-                <td>
-                  <TargetCell target={e.target} />
-                </td>
-              ) : (
-                <td style={{ textAlign: 'right' }} className="tabular">
-                  {formatMoney(e.total_inflow)}
-                </td>
-              )}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <Table
+      label={caption}
+      head={
+        <>
+          <TableHeaderCell>Envelope</TableHeaderCell>
+          <TableHeaderCell align="end">Available</TableHeaderCell>
+          {withTarget ? (
+            <TableHeaderCell>Target</TableHeaderCell>
+          ) : (
+            <TableHeaderCell align="end">Assigned</TableHeaderCell>
+          )}
+        </>
+      }
+    >
+      {envelopes.map((e) => (
+        <TableRow key={e.category_id}>
+          <TableCell sub={e.group_name}>{e.category_name}</TableCell>
+          <TableCell align="end">{formatMoney(e.current_balance)}</TableCell>
+          {withTarget ? (
+            <TableCell>
+              <TargetCell target={e.target} />
+            </TableCell>
+          ) : (
+            <TableCell align="end">{formatMoney(e.total_inflow)}</TableCell>
+          )}
+        </TableRow>
+      ))}
+    </Table>
   )
 }
 
@@ -165,35 +147,22 @@ export function SavedSection({ saved }: { saved: SavingsSaved }) {
             />
           )}
           {saved.accounts.length > 0 && (
-            <div className="savings-section__table-wrap">
-              <table className="report-table">
-                <caption className="sr-only">Off-budget savings accounts</caption>
-                <thead>
-                  <tr>
-                    <th scope="col" style={{ textAlign: 'left' }}>
-                      Account
-                    </th>
-                    <th scope="col" style={{ textAlign: 'left' }}>
-                      Type
-                    </th>
-                    <th scope="col" style={{ textAlign: 'right' }}>
-                      Balance
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {saved.accounts.map((a) => (
-                    <tr key={a.account_id}>
-                      <td>{a.name}</td>
-                      <td className="savings-section__muted">{accountTypeLabel(a.account_type)}</td>
-                      <td style={{ textAlign: 'right' }} className="tabular">
-                        {formatMoney(a.current_balance)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <Table
+              label="Off-budget savings accounts"
+              head={
+                <>
+                  <TableHeaderCell>Account</TableHeaderCell>
+                  <TableHeaderCell align="end">Balance</TableHeaderCell>
+                </>
+              }
+            >
+              {saved.accounts.map((a) => (
+                <TableRow key={a.account_id}>
+                  <TableCell sub={accountTypeLabel(a.account_type)}>{a.name}</TableCell>
+                  <TableCell align="end">{formatMoney(a.current_balance)}</TableCell>
+                </TableRow>
+              ))}
+            </Table>
           )}
           <p className="savings-section__split tabular">
             Envelopes {formatMoney(saved.envelopes_total)} · Accounts{' '}
