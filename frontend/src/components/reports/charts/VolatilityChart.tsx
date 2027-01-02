@@ -26,7 +26,6 @@ import {
 import { DrillDownTable } from '../DrillDownTable'
 import { ReportInfoButton, ReportScopeNote } from '../ReportInfoButton'
 import { ReportExportButton } from '../ReportExportButton/ReportExportButton'
-import { ReportRangeSelect } from './rangeSelect'
 import { ReportHeader } from '../ReportHeader'
 import { ReportPeriod } from '../shared/ReportPeriod'
 import { ReportTitle } from '../shared/ReportTitle'
@@ -107,7 +106,6 @@ export function VolatilityReport({ budgetId }: Props) {
               Amortize lumpy charges
             </span>
           </label>
-          <ReportRangeSelect />
           <ReportExportButton
             reportId={exported.reportId}
             getRows={() => exported.rows}

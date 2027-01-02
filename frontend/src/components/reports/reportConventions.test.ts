@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { REPORT_TABS } from '../../stores/reportStore'
+import { REPORT_TABS, TAB_FILTER_SUPPORT } from '../../stores/reportStore'
 
 const SOURCES = import.meta.glob<string>(['./**/*.tsx', '!./**/*.test.tsx'], {
   query: '?raw',
@@ -27,6 +27,21 @@ describe('what every report shares', () => {
       './charts/PlanVsSpentReport.tsx',
       './charts/SeasonalityHeatmap.tsx',
     ])
+  })
+
+  it('takes the period from the one picker, which only the two bars mount', () => {
+    // Sixteen reports mounted a months select of their own, beside the nine
+    // that read the bar's dates, and the two never agreed.
+    const mounts = Object.entries(SOURCES).filter(([, source]) => source.includes('<PeriodPicker'))
+    expect(mounts.map(([file]) => file).sort()).toEqual([
+      './ReportFilters/ReportFiltersBar.tsx',
+      './ReportsMobileChrome.tsx',
+    ])
+  })
+
+  it.each(REPORT_TABS.map((t) => t.id))('%s says how it reads the period', (id) => {
+    const source = all.find((text) => text.includes(`<ReportTitle report="${id}"`))!
+    expect(source.includes('useReportMonths()')).toBe(TAB_FILTER_SUPPORT[id].period === 'months')
   })
 
   it('draws every legend with ChartLegend, never the chart library’s own', () => {

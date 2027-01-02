@@ -20,7 +20,6 @@ import { MetricRow } from '../MetricRow'
 import { COLOR_NEGATIVE, COLOR_NET, COLOR_POSITIVE } from './chartColors'
 import { ReportInfoButton, ReportScopeNote } from '../ReportInfoButton'
 import { ReportExportButton } from '../ReportExportButton/ReportExportButton'
-import { ReportRangeSelect } from './rangeSelect'
 import { useNetWorthLeftOut, useReportMonths, useReportStore } from '../../../stores/reportStore'
 import { MultiSelectCombobox } from '../ReportFilters/MultiSelectCombobox'
 import { arrivalMarks, likeForLikeLine } from '../../../utils/trackingStart'
@@ -122,7 +121,6 @@ export function NetWorthReport({ budgetId }: Props) {
               onChange={(ids) => setLeftOut(budgetId, leftOutAfter(ids, assets))}
             />
           )}
-          <ReportRangeSelect />
           <ReportExportButton
             reportId="net-worth"
             getRows={() =>

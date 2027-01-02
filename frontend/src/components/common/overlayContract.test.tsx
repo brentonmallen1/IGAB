@@ -128,8 +128,8 @@ const OWN_DIALOG: Record<string, string> = {
   'components/common/BottomSheet/BottomSheet.tsx': 'the primitive',
   'components/common/SideDrawer/SideDrawer.tsx':
     'the docked-drawer primitive: close button, Escape via the stack, history entry; no backdrop by design',
-  'components/common/InfoPopover/InfoPopover.tsx':
-    'light-dismiss anchored popover: outside-tap closes it and it has an X',
+  'components/common/AnchoredPanel/AnchoredPanel.tsx':
+    'the light-dismiss panel primitive: outside-tap and Escape close it',
   'components/budget/MoveMoneyPopover/MoveMoneyPopover.tsx':
     'light-dismiss anchored popover placed by useAnchoredPosition; a sheet on phones',
   'components/budget/AssignDropdown/AssignDropdown.tsx':

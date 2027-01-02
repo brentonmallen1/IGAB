@@ -31,7 +31,6 @@ import { MIXED_SIGN_STACK } from './mixedSignStack'
 import { windowTotals } from './incomeExpenseView'
 import { ReportInfoButton, ReportScopeNote } from '../ReportInfoButton'
 import { ReportExportButton } from '../ReportExportButton/ReportExportButton'
-import { ReportRangeSelect } from './rangeSelect'
 import { SAVED_DEFINITION } from '../savingsRateBreakdown'
 import { ReportHeader } from '../ReportHeader'
 import { Table, TableCell, TableHeaderCell, TableRow } from '../../ui'
@@ -146,7 +145,6 @@ export function IncomeExpenseReport({ budgetId }: Props) {
           <ReportScopeNote report="income-expense" />
         </ReportInfoButton>
         <div className="flex-row ms-auto">
-          <ReportRangeSelect />
           <ReportExportButton
             reportId="income-expense"
             getRows={() =>

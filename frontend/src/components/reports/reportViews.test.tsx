@@ -1174,12 +1174,11 @@ describe('VolatilityReport amortize toggle', () => {
     // reading while its info panel described the amortized one.
     setQuery({ data: { categories: [], amortized: false, window_start: '', window_end: '' } })
     renderReport(<VolatilityReport budgetId="b1" />)
-    const months = useReportStore.getState().rangeMonths
-    expect(hookCalls.get('useVolatilityReport')?.at(-1)).toEqual(['b1', months, false])
+    expect(hookCalls.get('useVolatilityReport')?.at(-1)).toEqual(['b1', 12, false])
 
     fireEvent.click(screen.getByRole('checkbox', { name: 'Amortize lumpy charges' }))
 
-    expect(hookCalls.get('useVolatilityReport')?.at(-1)).toEqual(['b1', months, true])
+    expect(hookCalls.get('useVolatilityReport')?.at(-1)).toEqual(['b1', 12, true])
   })
 })
 

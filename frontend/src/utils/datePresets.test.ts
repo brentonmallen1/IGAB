@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { currentSpan, DATE_PRESETS, presetFor } from './datePresets'
+import { currentSpan, DATE_PRESETS, presetFor, wholeMonths } from './datePresets'
 
 const ctx = { earliest: '2020-03-01' }
 
@@ -27,20 +27,62 @@ describe('presetFor', () => {
     // On January 1 both are that one day; the picker lit the first.
     vi.setSystemTime(new Date(2027, 0, 1, 12))
     const day = { start: '2027-01-01', end: '2027-01-01' }
-    expect(presetFor(DATE_PRESETS, 'year-to-date', day, ctx)).toBe('year-to-date')
-    expect(presetFor(DATE_PRESETS, 'this-month', day, ctx)).toBe('this-month')
+    expect(presetFor('year-to-date', day)).toBe('year-to-date')
+    expect(presetFor('this-month', day)).toBe('this-month')
   })
 
   it('falls back to the dates when nothing was chosen', () => {
     vi.setSystemTime(new Date(2026, 8, 17, 12))
     const august = { start: '2026-08-01', end: '2026-08-31' }
-    expect(presetFor(DATE_PRESETS, null, august, ctx)).toBe('last-month')
+    expect(presetFor(null, august)).toBe('last-month')
   })
 
   it('does not name a choice its dates no longer match', () => {
     vi.setSystemTime(new Date(2026, 8, 17, 12))
     const other = { start: '2026-02-03', end: '2026-02-09' }
-    expect(presetFor(DATE_PRESETS, 'year-to-date', other, ctx)).toBeNull()
+    expect(presetFor('year-to-date', other)).toBeNull()
+  })
+})
+
+describe('presetFor and All Time', () => {
+  beforeEach(() => vi.setSystemTime(new Date(2026, 8, 17, 12)))
+  const toToday = { start: '2024-03-05', end: '2026-09-17' }
+
+  it('is All Time only once chosen, never because a range ends today', () => {
+    expect(presetFor(null, toToday)).toBeNull()
+    expect(presetFor('all-time', toToday)).toBe('all-time')
+  })
+})
+
+/** The months a by-the-month report asks for. Its server windows end at the
+ *  last complete month, so a period that does not is not one it can draw. */
+describe('wholeMonths', () => {
+  beforeEach(() => vi.setSystemTime(new Date(2026, 8, 17, 12)))
+
+  it.each([
+    ['last-3', 3],
+    ['last-12', 12],
+    ['last-60', 60],
+  ] as const)('%s is %i', (id, months) => {
+    expect(wholeMonths(id, '2020-01-01')).toBe(months)
+  })
+
+  it.each(['last-month', 'this-month', null] as const)('cannot draw %s', (id) => {
+    expect(wholeMonths(id, '2020-01-01')).toBeNull()
+  })
+
+  it('counts Year to Date once the year holds three complete months', () => {
+    expect(wholeMonths('year-to-date', '')).toBe(8)
+    vi.setSystemTime(new Date(2026, 2, 31, 12))
+    expect(wholeMonths('year-to-date', '')).toBeNull()
+    vi.setSystemTime(new Date(2026, 3, 1, 12))
+    expect(wholeMonths('year-to-date', '')).toBe(3)
+  })
+
+  it('counts All Time from its first month, within what the server takes', () => {
+    expect(wholeMonths('all-time', '2024-03-01')).toBe(31)
+    expect(wholeMonths('all-time', '2026-09-01')).toBe(3)
+    expect(wholeMonths('all-time', '1900-01-01')).toBe(600)
   })
 })
 

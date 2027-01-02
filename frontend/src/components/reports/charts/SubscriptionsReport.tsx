@@ -10,7 +10,6 @@ import { ReportInfoButton, ReportScopeNote } from '../ReportInfoButton'
 import { ReportExportButton } from '../ReportExportButton/ReportExportButton'
 import { ChartTooltip } from './ChartTooltip'
 import { ChartLegend } from './ChartLegend'
-import { ReportRangeSelect } from './rangeSelect'
 import { useReportMonths, useReportStore } from '../../../stores/reportStore'
 import { useMoneyAxis } from '../../../hooks/useMoneyAxis'
 import { MIXED_SIGN_STACK } from './mixedSignStack'
@@ -95,7 +94,6 @@ export function SubscriptionsReport({ budgetId }: Props) {
           </p>
           <ReportScopeNote report="subscriptions" />
         </ReportInfoButton>
-        <ReportRangeSelect />
         <div style={{ marginLeft: 'auto' }}>
           <ReportExportButton
             reportId="subscriptions"

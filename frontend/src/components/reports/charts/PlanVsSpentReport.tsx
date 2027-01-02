@@ -28,7 +28,6 @@ import { MetricRow } from '../MetricRow'
 import { ReportInfoButton, ReportScopeNote } from '../ReportInfoButton'
 import { ReportExportButton } from '../ReportExportButton/ReportExportButton'
 import { ReportNotes } from '../ReportNotes'
-import { ReportRangeSelect } from './rangeSelect'
 import { monthRange, reportMonthLabel } from '../../../utils/reportMonths'
 import { monthWindow, monthsPeriod } from '../../../utils/dateWindow'
 import type { PlanVsSpentCategory } from '../../../types'
@@ -153,7 +152,6 @@ export function PlanVsSpentReport({ budgetId }: Props) {
           What each envelope had, spent and left — carryover included
         </p>
         <div className="flex-row ms-auto" style={{ flexWrap: 'wrap' }}>
-          <ReportRangeSelect />
           <Tooltip content="Show only envelopes that went negative in 3 of the last 6 months">
             <label className="report-toggle">
               <Checkbox checked={chronicOnly} onCheckedChange={(c) => setChronicOnly(c === true)} />

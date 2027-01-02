@@ -20,7 +20,6 @@ import { MetricCard } from '../MetricCard'
 import { MetricRow } from '../MetricRow'
 import { ReportInfoButton } from '../ReportInfoButton'
 import { ReportErrorState } from '../ReportErrorState'
-import { ReportRangeSelect } from './rangeSelect'
 import { ReportExportButton } from '../ReportExportButton/ReportExportButton'
 import { ChartTooltip } from './ChartTooltip'
 import { COLOR_NET, COLOR_POSITIVE, COLOR_NEUTRAL } from './chartColors'
@@ -142,7 +141,6 @@ export function EmergencyCoverageReport({ budgetId }: Props) {
             </p>
           </ReportInfoButton>
           <div className="flex-row ms-auto">
-            <ReportRangeSelect />
             <ReportExportButton
               reportId="emergency-fund"
               getRows={() =>

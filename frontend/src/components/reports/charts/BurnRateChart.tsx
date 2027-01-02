@@ -20,7 +20,6 @@ import { MetricCard } from '../MetricCard'
 import { MetricRow } from '../MetricRow'
 import { ReportInfoButton, ReportScopeNote, SpendingClassNote } from '../ReportInfoButton'
 import { ReportExportButton } from '../ReportExportButton/ReportExportButton'
-import { ReportRangeSelect } from './rangeSelect'
 import { burnChangeLine, PRIOR_SERIES, RECENT_SERIES } from './burnRateView'
 import { useReportMonths } from '../../../stores/reportStore'
 import { ReportHeader } from '../ReportHeader'
@@ -73,7 +72,6 @@ export function BurnRateReport({ budgetId }: Props) {
         </ReportInfoButton>
         <p className="report-section__subtitle">Last 30 days against the 60 before them</p>
         <div className="flex-row ms-auto">
-          <ReportRangeSelect />
           <ReportExportButton
             reportId="burn-rate"
             getRows={() =>

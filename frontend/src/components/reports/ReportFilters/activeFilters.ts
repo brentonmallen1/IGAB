@@ -6,7 +6,7 @@ import { TAB_FILTER_SUPPORT, type ReportFilters, type ReportTab } from '../../..
  * bar used to compute "has filters" inline, and a chip that counted
  * differently would say 2 over a bar that offered no Reset.
  *
- * Dates and group-by are not counted: every report has a range and a
+ * The period and group-by are not counted: every report has a period and a
  * rollup, so neither is a narrowing the reader chose.
  */
 export function countActiveFilters(f: ReportFilters): number {
@@ -20,11 +20,11 @@ export function countActiveFilters(f: ReportFilters): number {
   )
 }
 
-/** Whether this report takes any scope at all; a bar with nothing in it is not drawn. */
+/** Whether this report takes any filter besides the period, which has its own
+ *  button. */
 export function hasAnyFilterSupport(activeTab: ReportTab): boolean {
   const support = TAB_FILTER_SUPPORT[activeTab]
   return !!(
-    support.dates ||
     support.categories ||
     support.payees ||
     support.accounts ||

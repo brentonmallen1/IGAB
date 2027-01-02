@@ -6,7 +6,13 @@ import type { ReportScope } from '../api/reports'
 import type { DrillScope } from '../components/reports/drillScope'
 import type { RunwayMoney, RunwaySpending } from '../types'
 import { lastMonthWindow } from '../utils/dateWindow'
-import { currentSpan, type DatePresetId } from '../utils/datePresets'
+import {
+  currentSpan,
+  MONTHS_FALLBACK,
+  presetFor,
+  wholeMonths,
+  type DatePresetId,
+} from '../utils/datePresets'
 
 export type ReportTab =
   | 'overview'
@@ -193,7 +199,9 @@ export interface TabFilterSupport {
    *  budget's own. Only the group-capable ones — everything else has no group
    *  dimension for a view to change. */
   views?: boolean
-  dates: boolean
+  /** How the tab reads the shared period: any `dates`, whole `months` counted
+   *  back from the last complete one (see `wholeMonths`), or not at all. */
+  period: 'dates' | 'months' | null
   categories: boolean
   payees: boolean
   accounts: boolean
@@ -208,52 +216,81 @@ export interface TabFilterSupport {
 }
 
 /** Which shared filters each report actually consumes — the filter bar dims
- * the rest so filters never silently appear to apply. Months-based reports
- * (their own 6/12/24mo selector) ignore the date range too. */
+ * the rest so filters never silently appear to apply. */
 export const TAB_FILTER_SUPPORT: Record<ReportTab, TabFilterSupport> = {
-  overview: { dates: true, categories: false, payees: false, accounts: false, groupBy: false },
-  'net-worth': { dates: false, categories: false, payees: false, accounts: false, groupBy: false },
+  overview: { period: 'dates', categories: false, payees: false, accounts: false, groupBy: false },
+  'net-worth': {
+    period: 'months',
+    categories: false,
+    payees: false,
+    accounts: false,
+    groupBy: false,
+  },
   'savings-rate': {
-    dates: false,
+    period: 'months',
     categories: false,
     payees: false,
     accounts: false,
     groupBy: false,
   },
   'account-composition': {
-    dates: false,
+    period: 'months',
     categories: false,
     payees: false,
     accounts: false,
     groupBy: false,
   },
-  liabilities: { dates: false, categories: false, payees: false, accounts: false, groupBy: false },
+  liabilities: {
+    period: 'months',
+    categories: false,
+    payees: false,
+    accounts: false,
+    groupBy: false,
+  },
   'income-expense': {
-    dates: false,
+    period: 'months',
     categories: false,
     payees: false,
     accounts: false,
     groupBy: false,
   },
-  'burn-rate': { dates: false, categories: false, payees: false, accounts: false, groupBy: false },
-  'cash-flow': { dates: true, categories: false, payees: false, accounts: true, groupBy: false },
-  projection: { dates: false, categories: false, payees: false, accounts: false, groupBy: false },
-  // Its own months selector, and the category scope Budget vs Actual took.
+  'burn-rate': {
+    period: 'months',
+    categories: false,
+    payees: false,
+    accounts: false,
+    groupBy: false,
+  },
+  'cash-flow': {
+    period: 'dates',
+    categories: false,
+    payees: false,
+    accounts: true,
+    groupBy: false,
+  },
+  projection: { period: null, categories: false, payees: false, accounts: false, groupBy: false },
+  // The category scope Budget vs Actual took.
   'plan-vs-spent': {
-    dates: false,
+    period: 'months',
     categories: true,
     payees: false,
     accounts: false,
     groupBy: false,
   },
-  volatility: { dates: false, categories: false, payees: false, accounts: false, groupBy: false },
+  volatility: {
+    period: 'months',
+    categories: false,
+    payees: false,
+    accounts: false,
+    groupBy: false,
+  },
   // Its modes read two reports. Category and group read the grouped
   // rollup, which takes the category scope and a view but no payees; payee
   // mode reads Payee Analysis, which takes payees and neither of the others.
   // All five were lit in every mode, so a category picked in payee mode
   // appeared to apply while the rows ignored it.
   'where-it-went': {
-    dates: true,
+    period: 'dates',
     categories: true,
     payees: true,
     accounts: true,
@@ -265,31 +302,49 @@ export const TAB_FILTER_SUPPORT: Record<ReportTab, TabFilterSupport> = {
       payee: { categories: false, views: false },
     },
   },
-  seasonality: { dates: false, categories: false, payees: false, accounts: false, groupBy: false },
-  subscriptions: {
-    dates: false,
+  seasonality: {
+    period: 'months',
     categories: false,
     payees: false,
     accounts: false,
     groupBy: false,
   },
-  savings: { dates: false, categories: false, payees: false, accounts: false, groupBy: false },
-  essentials: { dates: false, categories: false, payees: false, accounts: false, groupBy: false },
-  // Its own months selector, like Essentials — and its scope is the Essential
+  subscriptions: {
+    period: 'months',
+    categories: false,
+    payees: false,
+    accounts: false,
+    groupBy: false,
+  },
+  savings: { period: 'months', categories: false, payees: false, accounts: false, groupBy: false },
+  essentials: {
+    period: 'months',
+    categories: false,
+    payees: false,
+    accounts: false,
+    groupBy: false,
+  },
+  // Its scope is the Essential
   // tag and the Guide's emergency-fund binding, neither of which the shared
   // category/payee/account filters can narrow without making the coverage
   // figure mean something else.
   'emergency-fund': {
-    dates: false,
+    period: 'months',
     categories: false,
     payees: false,
     accounts: false,
     groupBy: false,
   },
-  anomalies: { dates: false, categories: false, payees: false, accounts: false, groupBy: false },
-  payees: { dates: true, categories: false, payees: true, accounts: true, groupBy: false },
+  anomalies: {
+    period: 'months',
+    categories: false,
+    payees: false,
+    accounts: false,
+    groupBy: false,
+  },
+  payees: { period: 'dates', categories: false, payees: true, accounts: true, groupBy: false },
   'spending-trends': {
-    dates: true,
+    period: 'dates',
     categories: true,
     payees: false,
     accounts: true,
@@ -297,34 +352,46 @@ export const TAB_FILTER_SUPPORT: Record<ReportTab, TabFilterSupport> = {
     groupByModes: ['group', 'category'],
   },
   'category-history': {
-    dates: false,
+    period: 'months',
     categories: false,
     payees: false,
     accounts: false,
     groupBy: false,
   },
   'income-sources': {
-    dates: false,
+    period: 'months',
     categories: false,
     payees: false,
     accounts: false,
     groupBy: false,
   },
-  // The shared range picker, and nothing else: a category, payee or account
+  // The period, and nothing else: a category, payee or account
   // filter would change what a share of take-home means.
   'income-split': {
-    dates: true,
+    period: 'dates',
     categories: false,
     payees: false,
     accounts: false,
     groupBy: false,
   },
-  // The shared range picker only: its scope is the Dispensable tag, and the
+  // The period only: its scope is the Dispensable tag, and the
   // previous window it compares against is the same length as the range.
-  dispensable: { dates: true, categories: false, payees: false, accounts: false, groupBy: false },
-  wishlist: { dates: false, categories: false, payees: false, accounts: false, groupBy: false },
-  'day-patterns': { dates: true, categories: true, payees: false, accounts: true, groupBy: false },
-  timeline: { dates: true, categories: true, payees: false, accounts: true, groupBy: false },
+  dispensable: {
+    period: 'dates',
+    categories: false,
+    payees: false,
+    accounts: false,
+    groupBy: false,
+  },
+  wishlist: { period: null, categories: false, payees: false, accounts: false, groupBy: false },
+  'day-patterns': {
+    period: 'dates',
+    categories: true,
+    payees: false,
+    accounts: true,
+    groupBy: false,
+  },
+  timeline: { period: 'dates', categories: true, payees: false, accounts: true, groupBy: false },
 }
 
 /** Which filters a tab applies in the mode it is drawing — what the filter
@@ -538,25 +605,9 @@ export interface DrillDownContext {
   endDate: string
 }
 
-/** The window a month-based report opens on before anyone has chosen one. */
-export const DEFAULT_RANGE_MONTHS = 12
-
 interface ReportState {
   activeTab: ReportTab
   filters: ReportFilters
-  /** How many months the month-windowed reports show.
-   *
-   *  Sixteen reports each held this in `useState(12)`, and the tabs are
-   *  separate components — so switching report unmounted the one holding the
-   *  choice and the next one initialised its own copy. Picking 6 months and
-   *  finding 12 again one tab later is not a preference being ignored, it is
-   *  sixteen preferences that never knew about each other.
-   *
-   *  It sits beside `filters` rather than inside it because it is not part of
-   *  the scope the server resolves: the reports that take it turn it into
-   *  their own window, and the ones that do not (`TAB_FILTER_SUPPORT.dates`)
-   *  never see it. */
-  rangeMonths: number
   /** Whether the nav is showing the starred reports rather than a group.
    *
    *  A stored flag rather than a seventh `TabGroup`, because a starred report
@@ -593,17 +644,18 @@ interface ReportState {
   openTab: (id: string) => boolean
   setWhereItWentView: (view: WhereItWentView) => void
   setNetWorthLeftOut: (budgetId: string, ids: string[]) => void
-  setRangeMonths: (months: number) => void
   setNavFavorites: (on: boolean) => void
   setHistoryCategoryId: (id: string) => void
   setRunwaySpending: (spending: RunwaySpending) => void
   setRunwayMoney: (money: RunwayMoney) => void
   setFilters: (filters: Partial<ReportFilters>) => void
   setDrillDown: (ctx: DrillDownContext | null) => void
+  /** Clears what narrows a report. The period stays: every report shares it,
+   *  and it is not a filter anyone would think they were clearing. */
   resetFilters: () => void
 }
 
-function defaultFilters(): ReportFilters {
+export function defaultFilters(): ReportFilters {
   const { start, end } = lastMonthWindow()
   return {
     startDate: start,
@@ -620,14 +672,13 @@ function defaultFilters(): ReportFilters {
 }
 
 /** What the store keeps between visits (`partialize`). */
-type PersistedReports = Pick<ReportState, 'activeTab' | 'filters' | 'rangeMonths' | 'navFavorites'>
+type PersistedReports = Pick<ReportState, 'activeTab' | 'filters' | 'navFavorites'>
 
 export const useReportStore = create<ReportState>()(
   persist(
     (set, get) => ({
       activeTab: 'overview',
       filters: defaultFilters(),
-      rangeMonths: DEFAULT_RANGE_MONTHS,
       navFavorites: false,
       historyCategoryId: '',
       runwaySpending: null,
@@ -648,9 +699,6 @@ export const useReportStore = create<ReportState>()(
       setWhereItWentView: (view) => set({ whereItWentView: view }),
       setNetWorthLeftOut: (budgetId, ids) =>
         set((s) => ({ netWorthLeftOut: { ...s.netWorthLeftOut, [budgetId]: ids } })),
-      // Clears the drill for the same reason a filter change does: the open
-      // panel's window was resolved against the window that just moved.
-      setRangeMonths: (months) => set({ rangeMonths: months, drillDown: null }),
       setNavFavorites: (on) => set({ navFavorites: on }),
       setHistoryCategoryId: (id) => set({ historyCategoryId: id, drillDown: null }),
       setRunwaySpending: (spending) => set({ runwaySpending: spending }),
@@ -660,7 +708,11 @@ export const useReportStore = create<ReportState>()(
       setFilters: (partial) =>
         set((s) => ({ filters: { ...s.filters, ...partial }, drillDown: null })),
       setDrillDown: (ctx) => set({ drillDown: ctx }),
-      resetFilters: () => set({ filters: defaultFilters(), drillDown: null }),
+      resetFilters: () =>
+        set(({ filters: { startDate, endDate, datePreset } }) => ({
+          filters: { ...defaultFilters(), startDate, endDate, datePreset },
+          drillDown: null,
+        })),
     }),
     {
       name: PERSIST_KEYS.reports,
@@ -672,15 +724,14 @@ export const useReportStore = create<ReportState>()(
       migrate: (persisted, version) => {
         const saved = (persisted ?? {}) as PersistedReports
         if (version < 1 && saved.filters) {
-          const { start, end } = lastMonthWindow()
-          return { ...saved, filters: { ...saved.filters, startDate: start, endDate: end } }
+          const { startDate, endDate, datePreset } = defaultFilters()
+          return { ...saved, filters: { ...saved.filters, startDate, endDate, datePreset } }
         }
         return saved
       },
       partialize: (s) => ({
         activeTab: s.activeTab,
         filters: s.filters,
-        rangeMonths: s.rangeMonths,
         navFavorites: s.navFavorites,
         historyCategoryId: s.historyCategoryId,
         runwaySpending: s.runwaySpending,
@@ -701,8 +752,12 @@ export const useReportStore = create<ReportState>()(
       merge: (persisted, current) => {
         const saved = (persisted ?? {}) as Partial<ReportState>
         // Saved before `datePreset` existed: the dates are all that is known,
-        // so no preset is claimed for them.
-        const filters = { ...defaultFilters(), datePreset: null, ...(saved.filters ?? {}) }
+        // so no preset is claimed for them. Nothing saved keeps the default's
+        // own preset, or "Last Month" would stay this month's for good.
+        const base = defaultFilters()
+        const filters: ReportFilters = saved.filters
+          ? { ...base, ...saved.filters, datePreset: saved.filters.datePreset ?? null }
+          : base
         const span = currentSpan(filters.datePreset, {
           start: filters.startDate,
           end: filters.endDate,
@@ -751,13 +806,12 @@ export function useReportScope(): ReportScope {
 }
 
 /**
- * The shared month window a report draws.
- *
- * Read-only on purpose: `ReportRangeSelect` is the only thing that sets it,
- * and every report renders that control rather than wiring its own. Sixteen
- * of them used to own a `useState(12)` and hand it down, which is exactly how
- * the window came to mean something different on each tab.
+ * The months a by-the-month report asks for: the shared period where it can
+ * draw it, else the fallback. Never written back, like `resolveGroupBy` — the
+ * choice is still in force on the reports that take it.
  */
 export function useReportMonths(): number {
-  return useReportStore((s) => s.rangeMonths)
+  const { datePreset, startDate, endDate } = useReportStore((s) => s.filters)
+  const chosen = presetFor(datePreset, { start: startDate, end: endDate })
+  return wholeMonths(chosen, startDate) ?? MONTHS_FALLBACK.months
 }

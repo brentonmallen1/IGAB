@@ -4,7 +4,6 @@ import { useIncomeBySourceReport } from '../../../api/reports'
 import { useFormatters } from '../../../hooks/useFormatters'
 import { useChartHeight } from '../../../hooks/useChartHeight'
 import { ReportErrorState } from '../ReportErrorState'
-import { ReportRangeSelect } from './rangeSelect'
 import { MetricCard } from '../MetricCard'
 import { MetricRow } from '../MetricRow'
 import { ReportInfoButton, ReportScopeNote } from '../ReportInfoButton'
@@ -88,9 +87,6 @@ export function IncomeSourcesReport({ budgetId }: Props) {
           </p>
           <ReportScopeNote report="income-sources" />
         </ReportInfoButton>
-        <div className="flex-row">
-          <ReportRangeSelect />
-        </div>
         <div style={{ marginLeft: 'auto' }}>
           <ReportExportButton
             reportId="income-sources"

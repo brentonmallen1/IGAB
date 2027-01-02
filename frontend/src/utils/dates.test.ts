@@ -9,6 +9,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import {
+  monthsSpanned,
   dayToTime,
   timeToDay,
   addMonths,
@@ -225,5 +226,13 @@ describe('monthAfterResume', () => {
 describe('dayToTime / timeToDay', () => {
   it('round-trips a day through UTC, whatever the local zone', () => {
     expect(timeToDay(dayToTime('2026-12-09'))).toBe('2026-12-09')
+  })
+})
+
+describe('monthsSpanned', () => {
+  it('counts both ends, across years', () => {
+    expect(monthsSpanned('2026-09-01', '2026-09-30')).toBe(1)
+    expect(monthsSpanned('2026-09-30', '2026-10-01')).toBe(2)
+    expect(monthsSpanned('2024-03-01', '2026-09-17')).toBe(31)
   })
 })

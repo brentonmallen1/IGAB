@@ -11,7 +11,6 @@ import {
 import { useSavingsReport } from '../../../api/reports'
 import { useFormatters } from '../../../hooks/useFormatters'
 import { ReportErrorState } from '../ReportErrorState'
-import { ReportRangeSelect } from './rangeSelect'
 import { MetricCard } from '../MetricCard'
 import { MetricRow } from '../MetricRow'
 import { chartColor } from './chartColors'
@@ -128,9 +127,6 @@ export function SavingsReport({ budgetId }: Props) {
           </p>
           <ReportScopeNote report="savings" />
         </ReportInfoButton>
-        <div className="flex-row">
-          <ReportRangeSelect />
-        </div>
         <div style={{ marginLeft: 'auto' }}>
           <ReportExportButton
             reportId="savings"

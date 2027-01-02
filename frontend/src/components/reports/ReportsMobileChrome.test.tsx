@@ -8,6 +8,8 @@ vi.mock('./ReportFilters/ReportFiltersBar', () => ({
   ReportFiltersContent: () => <div data-testid="filters-content" />,
 }))
 
+vi.mock('./shared/PeriodPicker', () => ({ PeriodPicker: () => <div data-testid="period" /> }))
+
 describe('ReportsMobileChrome', () => {
   beforeEach(async () => {
     // Drain the previous test's overlay history pops before resetting it.
@@ -35,6 +37,15 @@ describe('ReportsMobileChrome', () => {
       <ReportsMobileChrome budgetId="b1" starred={[]} onToggleStar={() => {}} starPending={false} />
     )
     expect(screen.queryByRole('button', { name: /Filters/ })).toBeNull()
+    expect(screen.getByTestId('period')).toBeInTheDocument()
+  })
+
+  it('offers neither on a report with no period and no filters', () => {
+    useReportStore.setState({ activeTab: 'wishlist' })
+    render(
+      <ReportsMobileChrome budgetId="b1" starred={[]} onToggleStar={() => {}} starPending={false} />
+    )
+    expect(screen.queryByTestId('period')).toBeNull()
   })
 
   it('picks a report from the sheet, grouped by section', async () => {
