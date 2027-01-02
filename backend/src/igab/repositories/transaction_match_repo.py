@@ -1,11 +1,11 @@
 import uuid
 
-from sqlalchemy import ColumnElement, Select, or_, select
+from sqlalchemy import ColumnElement, Select, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from igab.db.models import Transaction, TransactionMatch
-from igab.repositories.txn_filters import NOT_DELETED, on_alias
+from igab.repositories.txn_filters import NOT_DELETED, may_be_one_bank_record, on_alias
 
 _manual = aliased(Transaction)
 
@@ -21,11 +21,10 @@ def _pending_live_pairs(scope: ColumnElement[bool]) -> Select[tuple[TransactionM
     restores it), so the match is left pending rather than rejected — it is
     simply not offered while either row is gone.
 
-    Two rows each tied to a bank transaction are two transactions, and
-    `domain.merging` refuses to merge them. Nothing queues such a pair, but
-    one can become that: the entry is linked to its own bank record after the
-    pair was asked about. Left pending for the same reason as above — undoing
-    that link makes it a question again.
+    A pair can come to hold two bank ids (`may_be_one_bank_record`): the entry
+    is linked to its own bank record after the pair was asked about. Left
+    pending for the same reason as above — undoing that link makes it a
+    question again.
 
     `scope` filters on the synced row (`Transaction`).
     """
@@ -38,7 +37,7 @@ def _pending_live_pairs(scope: ColumnElement[bool]) -> Select[tuple[TransactionM
             TransactionMatch.status == "pending",
             NOT_DELETED,
             on_alias(NOT_DELETED, _manual),
-            or_(Transaction.sync_id.is_(None), _manual.sync_id.is_(None)),
+            may_be_one_bank_record(Transaction, _manual),
         )
         .order_by(TransactionMatch.created_at)
     )
@@ -81,6 +80,13 @@ class TransactionMatchRepository:
             _pending_live_pairs(Transaction.account_id == account_id)
         )
         return list(result.scalars().all())
+
+    async def has_open_pair(self, bank_row_id: uuid.UUID) -> bool:
+        """Is this bank row already one side of a question on the queue?"""
+        result = await self.session.execute(
+            _pending_live_pairs(Transaction.id == bank_row_id).limit(1)
+        )
+        return result.scalar_one_or_none() is not None
 
     async def get_for_pair(
         self, txn_a_id: uuid.UUID, txn_b_id: uuid.UUID

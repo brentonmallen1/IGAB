@@ -1,7 +1,7 @@
 import { fundableCategorySections } from '../../../utils/categoryPickers'
 import { useState } from 'react'
 import { useUndoToast } from '../../../utils/toastUndo'
-import { useMoveMoney } from '../../../api/budgets'
+import { useBudgetMonth, useMoveMoney } from '../../../api/budgets'
 import { useCategories, useCategoryGroups } from '../../../api/categories'
 import { useFormatters } from '../../../hooks/useFormatters'
 import { AmountInput } from '../../common/AmountInput/AmountInput'
@@ -22,13 +22,14 @@ export function AssignManualTab({ budgetId, month, tba, onDone }: Props) {
   const notify = useUndoToast()
   const { data: categories = [] } = useCategories(budgetId)
   const { data: groups = [] } = useCategoryGroups(budgetId)
+  const { data: budgetMonth } = useBudgetMonth(budgetId, month)
   const moveMoney = useMoveMoney(budgetId)
 
   const [amount, setAmount] = useState(() => (tba > 0 ? toAmountInput(tba) : ''))
   const [categoryId, setCategoryId] = useState('')
   const [error, setError] = useState<string | null>(null)
 
-  const eligibleSections = fundableCategorySections(categories, groups)
+  const eligibleSections = fundableCategorySections(categories, groups, budgetMonth?.cards ?? [])
 
   // The box's own evaluator, so "1,250" is $1,250 and "40 + 20" commits as
   // 60 even if the user hits Enter without blurring. `toCents` was parseFloat

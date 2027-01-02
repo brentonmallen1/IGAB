@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest'
 import {
   filingCategoryOptions,
   flatCategoryOptions,
+  fundableCategorySections,
   groupedCategorySections,
 } from './categoryPickers'
 import { UNGROUPED_LABEL } from './categoryLabels'
@@ -150,6 +151,22 @@ describe('filing pickers', () => {
     // says it may be filed to. That is where a refund or a paycheque goes.
     const income = cat('paycheque', 'g1', { is_assignable: false, is_categorizable: true })
     expect(filingCategoryOptions([income], groups).map((o) => o.id)).toEqual(['paycheque'])
+  })
+})
+
+describe('fundableCategorySections', () => {
+  it('offers only the cards the month draws, not a closed and settled one', () => {
+    // Its envelope is still fundable, but the cards section leaves it out, so
+    // money moved there was out of sight.
+    const envelope = (id: string) => cat(id, 'hidden', { is_assignable: false, is_fundable: true })
+    const sections = fundableCategorySections(
+      [envelope('open'), envelope('closed')],
+      [],
+      [{ category_id: 'open' }]
+    )
+    expect(sections.map((s) => [s.group.name, s.cats.map((c) => c.id)])).toEqual([
+      ['Credit cards', ['open']],
+    ])
   })
 })
 

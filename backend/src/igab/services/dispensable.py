@@ -148,7 +148,7 @@ async def dispensable(
     ]
     now = within(rows, current)
     before = within(rows, previous) if previous else None
-    monthly = month_lines(now, plan, months, end)
+    monthly = month_lines(now, plan, months, today)
     return {
         "start_date": start,
         "end_date": end,

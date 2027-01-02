@@ -1,7 +1,7 @@
 import { fundableCategorySections, groupedCategorySections } from '../../../utils/categoryPickers'
 import { useState } from 'react'
 import { ArrowRightLeft } from 'lucide-react'
-import { useMoveHistory, useMoveMoney } from '../../../api/budgets'
+import { useBudgetMonth, useMoveHistory, useMoveMoney } from '../../../api/budgets'
 import { useCategories, useCategoryGroups } from '../../../api/categories'
 import { CategoryCombobox } from '../../common/CategoryCombobox/CategoryCombobox'
 import { useFormatters } from '../../../hooks/useFormatters'
@@ -64,6 +64,7 @@ export function MoveMoneyForm({
   const isCover = available < 0
   const { data: categories = [] } = useCategories(budgetId)
   const { data: groups = [] } = useCategoryGroups(budgetId)
+  const { data: budgetMonth } = useBudgetMonth(budgetId, month)
   const moveMoney = useMoveMoney(budgetId)
   const { data: history = [] } = useMoveHistory(budgetId, month, true)
 
@@ -79,7 +80,7 @@ export function MoveMoneyForm({
         others.filter((c) => c.is_assignable),
         groups
       )
-    : fundableCategorySections(others, groups)
+    : fundableCategorySections(others, groups, budgetMonth?.cards ?? [])
   const categoryLabels = useCategoryLabels(budgetId)
   const nameOf = (id: string | null) => moveEndpointName(id, categoryLabels)
 

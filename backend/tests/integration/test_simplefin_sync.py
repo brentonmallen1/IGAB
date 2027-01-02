@@ -13,7 +13,7 @@ any remaining exact-amount candidate (including settlement-lagged ones out to
 ±10 days) forces a review match — never a silent duplicate.
 """
 
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from unittest.mock import patch
 
@@ -22,6 +22,7 @@ from sqlalchemy import select
 
 from igab.db.models import ChangeLog, SyncRun, Transaction
 from igab.domain.exceptions import InvariantViolation
+from igab.domain.sync_window import SYNC_OVERLAP_DAYS
 from igab.services.simplefin_service import SimpleFINService
 from igab.services.transaction_service import SplitSpec, TransactionCreate, TransactionUpdate
 from igab.services.undo_service import UndoService
@@ -286,6 +287,146 @@ async def test_a_question_about_a_hold_someone_kept_stays_open(db_session):
     assert len(await _live_rows(db_session, checking.id)) == 2
     assert len(await services.match_repo.get_pending_for_account(checking.id)) == 1
     assert (result["matched"], result["review_queued"]) == (0, 0)
+
+
+async def test_two_held_purchases_alike_are_asked_about_once_each(db_session):
+    """Both holds post and the ladder is asked again. It can pick the other
+    entry this time, which opened a third question about two purchases."""
+    services, user, budget, account, conn = await _sync_setup(db_session)
+    day = date.today() - timedelta(days=2)
+    for _ in range(2):
+        await services.transactions.create(
+            budget.id,
+            TransactionCreate(
+                account_id=account.id, date=day, amount=Decimal("-4.50"), payee_name="Morning"
+            ),
+        )
+    svc = _service(
+        services, [bank_txn(i, "-4.50", day, posted=False, payee="ZQX") for i in ("a", "b")]
+    )
+    with PATCH_DECRYPT:
+        await svc.sync(conn.id)
+    before = {m.id for m in await services.match_repo.get_pending_for_account(account.id)}
+    assert len(before) == 2
+
+    svc.client = FakeBridge([bank_txn(i, "-4.50", day, payee="ZQX") for i in ("a", "b")])
+    with PATCH_DECRYPT:
+        result = await svc.sync(conn.id)
+
+    after = {m.id for m in await services.match_repo.get_pending_for_account(account.id)}
+    assert after == before
+    assert result["review_queued"] == 0
+
+
+async def test_a_bill_is_not_folded_into_a_transfer_of_its_amount(db_session):
+    """The bank's "payment" names a biller, not the other account."""
+    services, user, budget, account, conn = await _sync_setup(db_session)
+    savings = await create_account(db_session, budget, "Cascade Point HYSA")
+    day = date.today() - timedelta(days=6)
+    leg = await services.transactions.create(
+        budget.id,
+        TransactionCreate(
+            account_id=account.id,
+            date=day,
+            amount=Decimal("-200.00"),
+            transfer_account_id=savings.id,
+        ),
+    )
+    svc = _service(
+        services,
+        [
+            bank_txn(
+                "t-bill",
+                "-200.00",
+                day + timedelta(days=4),
+                payee="NORTHWIND ELECTRIC BILL PAYMENT",
+            )
+        ],
+    )
+    with PATCH_DECRYPT:
+        result = await svc.sync(conn.id)
+
+    await db_session.refresh(leg)
+    assert leg.sync_id is None
+    assert len(await _live_rows(db_session, account.id)) == 2
+    assert (result["matched"], result["review_queued"]) == (0, 1)
+
+
+async def test_a_reissued_posting_under_another_name_can_be_answered(db_session):
+    """The bank retires a posted row's id and reports the purchase again under
+    a new one, named differently. The pair is asked about, and accepting it
+    works: the older row gave up the retired id. Each used to hold an id, so
+    the merge refused the two."""
+    services, user, budget, account, conn = await _sync_setup(db_session)
+    day = date.today() - timedelta(days=3)
+    svc = _service(services, [bank_txn("old", "-40.00", day, payee="CORNER BAKERY")])
+    with PATCH_DECRYPT:
+        await svc.sync(conn.id)
+    svc.client = FakeBridge([bank_txn("new", "-40.00", day, payee="ZQX FUEL")])
+    with PATCH_DECRYPT:
+        result = await svc.sync(conn.id)
+
+    assert result["review_queued"] == 1
+    [match] = await services.match_repo.get_pending_for_account(account.id)
+    assert (await services.reconciliation.get_status(account.id))["in_review_count"] == 1
+
+    await services.matching.accept_match(match.id)
+
+    [row] = await _live_rows(db_session, account.id)
+    assert (row.sync_id, row.amount, row.cleared) == ("new", Decimal("-40.00"), "cleared")
+    assert await services.account_repo.get_balance(account.id) == Decimal("-40.00")
+
+
+async def test_a_row_the_window_opened_after_keeps_its_bank_id(db_session):
+    """Absence is evidence only on days the feed covered whole. The window
+    opens at 14:00, so the bridge leaves out what posted at noon that day. That
+    row once gave up its id for it, and the next purchase like it was folded
+    into it: three purchases, two rows."""
+    services, user, budget, account, conn = await _sync_setup(db_session)
+    now = datetime.now(UTC)
+    day = (now - timedelta(days=6)).date()
+
+    def at(txn: dict) -> dict:
+        posted = datetime.fromtimestamp(txn["posted"], UTC)
+        return {**txn, "posted": int(posted.replace(hour=12, minute=0).timestamp())}
+
+    old = at(bank_txn("old", "-4.50", day, payee="CORNER BAKERY"))
+    other = at(bank_txn("new", "-4.50", day + timedelta(days=2), payee="ZQX FUEL"))
+    again = at(bank_txn("c3", "-4.50", day + timedelta(days=4), payee="CORNER BAKERY"))
+    svc = _service(services, [old])
+    with PATCH_DECRYPT:
+        await svc.sync(conn.id)
+        for payload in ([old, other], [old, other, again]):
+            account.last_simplefin_sync_at = datetime.combine(
+                day + timedelta(days=SYNC_OVERLAP_DAYS), time(14), UTC
+            )
+            await db_session.flush()
+            svc.client = FakeBridge(payload, honour_window=True)
+            await svc.sync(conn.id)
+            [request] = svc.client.requests
+            assert request.since is not None
+            assert request.since.timestamp() > old["posted"], "the window left the old row out"
+
+    rows = await _live_rows(db_session, account.id)
+    assert sorted(r.sync_id or "" for r in rows) == ["c3", "new", "old"]
+
+
+async def test_a_record_beside_a_hold_still_reported_is_not_a_question(db_session):
+    """The feed carries both ids, so they are two transactions."""
+    services, user, budget, account, conn = await _sync_setup(db_session)
+    day = date.today() - timedelta(days=6)
+    hold = bank_txn("h1", "-40.00", day, posted=False, payee="CORNER BAKERY")
+    svc = _service(services, [hold])
+    with PATCH_DECRYPT:
+        await svc.sync(conn.id)
+    svc.client = FakeBridge(
+        [hold, bank_txn("p1", "-40.00", day + timedelta(days=4), payee="ZQX FUEL")]
+    )
+    with PATCH_DECRYPT:
+        result = await svc.sync(conn.id)
+
+    assert (result["imported"], result["review_queued"]) == (1, 0)
+    assert {r.sync_id for r in await _live_rows(db_session, account.id)} == {"h1", "p1"}
 
 
 async def test_fuzzy_automatch_keeps_user_date_and_stamps_bank_posted_date(db_session):

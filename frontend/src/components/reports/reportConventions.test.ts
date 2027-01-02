@@ -44,6 +44,16 @@ describe('what every report shares', () => {
     expect(source.includes('useReportMonths()')).toBe(TAB_FILTER_SUPPORT[id].period === 'months')
   })
 
+  it('states the days a list of months covers, never its first and last entries', () => {
+    // Points are dated the 1st of their month, so four reports said a period
+    // through September ended on September 1.
+    const own = Object.entries(SOURCES).filter(([, source]) =>
+      /<ReportPeriod[^>]*\.at\(-1\)/.test(source)
+    )
+    // Projection's points are days.
+    expect(own.map(([file]) => file)).toEqual(['./charts/CashProjectionReport.tsx'])
+  })
+
   it('draws every legend with ChartLegend, never the chart library’s own', () => {
     expect(all.length).toBeGreaterThan(REPORT_TABS.length)
     const own = Object.entries(SOURCES).filter(([, source]) =>

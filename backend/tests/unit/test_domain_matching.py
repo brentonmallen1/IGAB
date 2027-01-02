@@ -331,6 +331,8 @@ class TestSettlementLag:
         ("bank_text", "transfer_id", "action"),
         [
             ("ONLINE PAYMENT THANK YOU", uuid.uuid4(), "auto"),
+            # A bill says "payment" too, and names who it paid.
+            ("NORTHWIND ELECTRIC BILL PAYMENT", uuid.uuid4(), "review"),
             # A purchase of the same amount is no card payment.
             ("HOME DEPOT 4410", uuid.uuid4(), "review"),
             # The wording is evidence about a transfer, not about a purchase.

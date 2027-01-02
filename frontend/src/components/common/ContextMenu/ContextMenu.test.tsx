@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react'
+import { useRef, useState } from 'react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { ContextMenu, type ContextMenuItem } from './ContextMenu'
@@ -108,5 +109,61 @@ describe('ContextMenu search', () => {
     await userEvent.type(screen.getByLabelText('Search groups…'), 'trav')
     expect(names()).toEqual(['Travel'])
     expect(separators()).toHaveLength(0)
+  })
+})
+
+describe('ContextMenu from the keyboard', () => {
+  function Harness({ searchable = false }) {
+    const button = useRef<HTMLButtonElement>(null)
+    const box = useRef<HTMLDivElement>(null)
+    const [anchor, setAnchor] = useState<typeof button | typeof box | null>(null)
+    return (
+      <div ref={box}>
+        <button ref={button} onClick={() => setAnchor(button)}>
+          Actions
+        </button>
+        <button onClick={() => setAnchor(box)}>All pages</button>
+        {anchor && (
+          <ContextMenu
+            items={[{ id: 'off', label: 'Unavailable', disabled: true }, ...GROUPS]}
+            onSelect={vi.fn()}
+            onClose={() => setAnchor(null)}
+            anchor={anchor}
+            searchable={searchable}
+          />
+        )}
+      </div>
+    )
+  }
+
+  it('starts on the first item that can be chosen, and goes back to its button', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    await user.tab()
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(screen.getByRole('menuitem', { name: 'Housing' })).toHaveFocus())
+    await user.keyboard('{Enter}')
+    expect(screen.queryByRole('menu')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Actions' })).toHaveFocus()
+  })
+
+  it('starts in the search box of a menu that has one', async () => {
+    // On the first item, a typed name went nowhere and Enter took that item.
+    const user = userEvent.setup()
+    render(<Harness searchable />)
+    await user.tab()
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(screen.getByLabelText('Search…')).toHaveFocus())
+  })
+
+  it('goes back to the button pressed when it hangs from a box around it', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    const pages = screen.getByRole('button', { name: 'All pages' })
+    pages.focus()
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(screen.getByRole('menuitem', { name: 'Housing' })).toHaveFocus())
+    await user.keyboard('{Escape}')
+    expect(pages).toHaveFocus()
   })
 })

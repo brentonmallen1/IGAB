@@ -37,10 +37,17 @@ describe('presetFor', () => {
     expect(presetFor(null, august)).toBe('last-month')
   })
 
-  it('does not name a choice its dates no longer match', () => {
+  it('keeps the choice past midnight, before its dates have moved on', () => {
+    // Checked against its dates it read as Custom on the 1st, and every
+    // by-the-month report fell back to twelve months.
+    vi.setSystemTime(new Date(2026, 9, 1, 0, 5))
+    const september = { start: '2026-06-01', end: '2026-08-31' }
+    expect(presetFor('last-3', september)).toBe('last-3')
+  })
+
+  it('names nothing for dates typed in', () => {
     vi.setSystemTime(new Date(2026, 8, 17, 12))
-    const other = { start: '2026-02-03', end: '2026-02-09' }
-    expect(presetFor('year-to-date', other)).toBeNull()
+    expect(presetFor(null, { start: '2026-02-03', end: '2026-02-09' })).toBeNull()
   })
 })
 

@@ -85,6 +85,10 @@
   max-width: 78ch;
 }
 
+.savings-section__muted {
+  color: var(--text-muted);
+}
+
 .savings-section__empty {
   margin: 0;
   font-size: var(--font-size-xs);

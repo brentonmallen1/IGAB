@@ -2,6 +2,7 @@ import { useRef, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { LucideIcon } from 'lucide-react'
 import { useOutsideDismiss } from '../../../hooks/useOutsideDismiss'
+import { usePopupFocus } from '../../../hooks/usePopupFocus'
 import { useAnchoredPosition, type AnchorSource } from '../../../hooks/useAnchoredPosition'
 import { SearchInput } from '../../ui'
 import './ContextMenu.css'
@@ -87,6 +88,16 @@ export function ContextMenu({
     menuRef
   )
 
+  // Only a menu opened from a control: a right-click's has no button to go
+  // back to, and the person's hand is on the mouse. The search box where there
+  // is one: `autoFocus` on it did nothing, as the menu is hidden until placed.
+  usePopupFocus(
+    pos !== null,
+    menuRef,
+    'current' in anchor ? anchor : null,
+    'input, [role="menuitem"]:not(:disabled)'
+  )
+
   // A press outside, or Escape — and Escape stops here. This menu's own copy
   // of that listened in the bubble phase and let the key through, so it
   // closed the menu and whatever was behind it in one press.
@@ -115,7 +126,6 @@ export function ContextMenu({
           <SearchInput
             size="sm"
             type="text"
-            autoFocus
             value={query}
             placeholder={searchPlaceholder}
             aria-label={searchPlaceholder}

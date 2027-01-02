@@ -67,7 +67,8 @@ Twenty-seven reports in six groups, all reading the same ledger:
 | Insights | Anomalies, payees, day patterns (with payday effect), timeline of large transactions |
 
 Every report states the dates it covers and draws spent, assigned, available
-and overspent in the same colors. Pick a period once and every report uses it, then filter by category, payee, or account. Star the reports you read
+and overspent in the same colors. Pick a period once and the reports share it
+(Projection looks ahead and Wishlist keeps its own), then filter by category, payee, or account. Star the reports you read
 every week, click any figure to drill down to the transactions behind it, and
 export a report as CSV, JSON, or PNG.
 

@@ -22,6 +22,7 @@ import { ReportInfoButton, ReportScopeNote, SpendingClassNote } from '../ReportI
 import { ReportExportButton } from '../ReportExportButton/ReportExportButton'
 import { burnChangeLine, PRIOR_SERIES, RECENT_SERIES } from './burnRateView'
 import { useReportMonths } from '../../../stores/reportStore'
+import { monthsPeriod } from '../../../utils/dateWindow'
 import { ReportHeader } from '../ReportHeader'
 import { ReportPeriod } from '../shared/ReportPeriod'
 import { ReportTitle } from '../shared/ReportTitle'
@@ -87,7 +88,7 @@ export function BurnRateReport({ budgetId }: Props) {
       </ReportHeader>
 
       <div ref={captureRef} className="report-capture">
-        <ReportPeriod start={points[0]?.date} end={points.at(-1)?.date} />
+        <ReportPeriod {...monthsPeriod(points.map((p) => p.date))} />
         {latest && (
           <MetricRow>
             <MetricCard

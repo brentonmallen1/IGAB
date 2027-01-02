@@ -28,6 +28,7 @@ import { arrivalMarks } from '../../../utils/trackingStart'
 import { arrivalLines } from './arrivalLines'
 import { TrackingStartNote } from './TrackingStartNote'
 import { bandLabel, compositionBands, plotted } from './compositionView'
+import { monthsPeriod } from '../../../utils/dateWindow'
 import { ReportHeader } from '../ReportHeader'
 import { ReportPeriod } from '../shared/ReportPeriod'
 import { ReportTitle } from '../shared/ReportTitle'
@@ -98,7 +99,7 @@ export function AccountCompositionReport({ budgetId }: Props) {
       <p className="report-section__subtitle">Assets stack above zero, debts below.</p>
 
       <div ref={captureRef} className="report-capture">
-        <ReportPeriod start={points[0]?.date} end={points.at(-1)?.date} />
+        <ReportPeriod {...monthsPeriod(points.map((p) => p.date))} />
         {chartData.length === 0 ? (
           <div className="reports-empty">No account data available.</div>
         ) : (

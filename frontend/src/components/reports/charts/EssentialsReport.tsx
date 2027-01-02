@@ -96,11 +96,11 @@ export function EssentialsReport({ budgetId }: Props) {
           <ReportInfoButton title="Essentials">
             <p>
               Spending in categories tagged <strong>Essential</strong> — the things you could not
-              cut in an emergency. The narrower of the two necessity tiers: the Cost of Living
-              report adds what is committed but sheddable, and shows the difference. The headline is
-              the last three complete months averaged — the same figure the Guide’s emergency-fund
-              target uses — so a monthly bill is in it three times whatever the day; the table
-              averages the last {averagedMonths}.
+              cut in an emergency. The narrower of the two necessity tiers: Income Split adds what
+              is committed but sheddable, and shows the two apart. The headline is the last three
+              complete months averaged — the same figure the Guide’s emergency-fund target uses — so
+              a monthly bill is in it three times whatever the day; the table averages the last{' '}
+              {averagedMonths}.
             </p>
             <p>
               With <strong>Spread yearly bills over 12 months</strong> on, bills in categories

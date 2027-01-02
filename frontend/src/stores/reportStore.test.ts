@@ -226,8 +226,8 @@ describe('retired report tabs', () => {
   })
 
   it('maps the three plan reports to Plan vs Spent, with nothing to restate', () => {
-    // Plan vs Spent has its own months selector, so none of the three carried
-    // a setting across; opening one changes the tab and nothing else.
+    // Plan vs Spent reads the shared period, so none of the three carries a
+    // setting across; opening one changes the tab and nothing else.
     for (const old of ['budget-actual', 'variance', 'plan-reality']) {
       expect(liveReportTab(old)).toBe('plan-vs-spent')
       expect(openedTabState(old, filters({ groupBy: 'payee' }))).toEqual({
@@ -531,5 +531,40 @@ describe('the period every report shares', () => {
     localStorage.removeItem(PERSIST_KEYS.reports)
     await useReportStore.persist.rehydrate()
     expect(useReportStore.getState().filters.datePreset).toBe('last-month')
+  })
+})
+
+describe('a period left open past midnight', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 8, 30, 23))
+  })
+  afterEach(() => vi.useRealTimers())
+  const { setFilters, setDrillDown, followToday } = useReportStore.getState()
+  const dates = () => {
+    const { startDate, endDate } = useReportStore.getState().filters
+    return [startDate, endDate]
+  }
+  const drill = { kind: 'month', label: 'September' } as never
+
+  it('moves a named period on to today', () => {
+    setFilters({ startDate: '2026-06-01', endDate: '2026-08-31', datePreset: 'last-3' })
+    vi.setSystemTime(new Date(2026, 9, 1, 8))
+    followToday()
+    expect(dates()).toEqual(['2026-07-01', '2026-09-30'])
+  })
+
+  it('leaves typed dates alone', () => {
+    setFilters({ startDate: '2026-02-03', endDate: '2026-02-09', datePreset: null })
+    vi.setSystemTime(new Date(2026, 9, 1, 8))
+    followToday()
+    expect(dates()).toEqual(['2026-02-03', '2026-02-09'])
+  })
+
+  it('keeps an open drill when nothing moved', () => {
+    setFilters({ startDate: '2026-06-01', endDate: '2026-08-31', datePreset: 'last-3' })
+    setDrillDown(drill)
+    followToday()
+    expect(useReportStore.getState().drillDown).toBe(drill)
   })
 })

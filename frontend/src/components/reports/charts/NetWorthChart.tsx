@@ -26,6 +26,7 @@ import { arrivalMarks, likeForLikeLine } from '../../../utils/trackingStart'
 import { arrivalLines } from './arrivalLines'
 import { TrackingStartNote } from './TrackingStartNote'
 import { assetPicker, leftOutAfter, leftOutNote, staleNote, statedNote } from './netWorthView'
+import { monthsPeriod } from '../../../utils/dateWindow'
 import { ReportHeader } from '../ReportHeader'
 import { ReportPeriod } from '../shared/ReportPeriod'
 import { ReportTitle } from '../shared/ReportTitle'
@@ -138,7 +139,7 @@ export function NetWorthReport({ budgetId }: Props) {
       </ReportHeader>
 
       <div ref={captureRef} className="report-capture">
-        <ReportPeriod start={points[0]?.date} end={points.at(-1)?.date} />
+        <ReportPeriod {...monthsPeriod(points.map((p) => p.date))} />
         {latest && (
           <MetricRow>
             <MetricCard label="Current Net Worth" value={formatMoney(latest.net_worth)} />

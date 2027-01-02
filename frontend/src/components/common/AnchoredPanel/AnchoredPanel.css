@@ -12,4 +12,6 @@
   border: 1px solid var(--border-color);
   border-radius: var(--border-radius);
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+  /* Takes focus on opening so Tab goes into it, but is not itself a control. */
+  outline: none;
 }

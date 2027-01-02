@@ -134,7 +134,8 @@ export function CategoryInspector({ budgetId, forceOpen = false }: Props) {
         />
       )}
       {singleCategory ? (
-        <TargetSection categoryId={singleCategory.id} />
+        // Keyed: an edit left open on one envelope would save onto the next.
+        <TargetSection key={singleCategory.id} categoryId={singleCategory.id} />
       ) : (
         <div className="inspector-section">
           <div className="inspector-section__title">Target</div>

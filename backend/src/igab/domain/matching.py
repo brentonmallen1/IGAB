@@ -249,7 +249,8 @@ def decide_match(
       plainly differs sends the pair to review whoever wrote it, and so does
       a pair with no name on one side — neutral is not agreement. A transfer
       leg's name is an account's, which the bank never writes: there the
-      bank calling its record a payment or a transfer is the agreement.
+      bank calling its record a payment or a transfer, and naming nobody
+      else, is the agreement.
     """
     if not candidates:
         return MatchDecision("create")
@@ -305,7 +306,8 @@ def decide_match(
                 isinstance(n, str) and n for n in only.candidate.payee_strings
             )
             agrees = (named and only.similarity >= DEDUP_STRUCTURAL_MIN_PAYEE) or (
-                only.candidate.transfer_leg and names_a_transfer(incoming_payee)
+                only.candidate.transfer_leg
+                and names_a_transfer(incoming_payee, only.candidate.payee_strings[0])
             )
             if only.lag > 0 and agrees:
                 return only.decide("auto")

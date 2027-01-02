@@ -463,8 +463,8 @@ export const RETIRED_REPORT_TABS: Readonly<Record<string, RetiredTab>> = {
   discretionary: { tab: 'income-split' },
   // Plan vs Spent is Budget vs Actual, Cumulative Variance and Plan vs
   // Reality made one report: the three were one dataset at three grains, with
-  // identical twelve-month totals and synonym titles. Its months selector is
-  // its own, so none of them has a setting to restate.
+  // identical twelve-month totals and synonym titles. It reads the shared
+  // period, so none of them has a setting to restate.
   'budget-actual': { tab: 'plan-vs-spent' },
   variance: { tab: 'plan-vs-spent' },
   'plan-reality': { tab: 'plan-vs-spent' },
@@ -649,6 +649,10 @@ interface ReportState {
   setRunwaySpending: (spending: RunwaySpending) => void
   setRunwayMoney: (money: RunwayMoney) => void
   setFilters: (filters: Partial<ReportFilters>) => void
+  /** Move a named period's dates on to today. An installed app can stay open
+   *  past midnight, and "Year to Date" went on ending yesterday until the next
+   *  launch. Dates typed in stay. */
+  followToday: () => void
   setDrillDown: (ctx: DrillDownContext | null) => void
   /** Clears what narrows a report. The period stays: every report shares it,
    *  and it is not a filter anyone would think they were clearing. */
@@ -669,6 +673,12 @@ export function defaultFilters(): ReportFilters {
     groupBy: 'category',
     viewId: null,
   }
+}
+
+/** The chosen period's dates as of today. */
+function spanToday(f: ReportFilters): Pick<ReportFilters, 'startDate' | 'endDate'> {
+  const { start, end } = currentSpan(f.datePreset, { start: f.startDate, end: f.endDate })
+  return { startDate: start, endDate: end }
 }
 
 /** What the store keeps between visits (`partialize`). */
@@ -707,6 +717,13 @@ export const useReportStore = create<ReportState>()(
       // resolved against the previous filters)
       setFilters: (partial) =>
         set((s) => ({ filters: { ...s.filters, ...partial }, drillDown: null })),
+      followToday: () => {
+        const { filters, setFilters } = get()
+        const { startDate, endDate } = spanToday(filters)
+        // Only on a real move: setFilters closes an open drill.
+        if (startDate === filters.startDate && endDate === filters.endDate) return
+        setFilters({ startDate, endDate })
+      },
       setDrillDown: (ctx) => set({ drillDown: ctx }),
       resetFilters: () =>
         set(({ filters: { startDate, endDate, datePreset } }) => ({
@@ -758,12 +775,7 @@ export const useReportStore = create<ReportState>()(
         const filters: ReportFilters = saved.filters
           ? { ...base, ...saved.filters, datePreset: saved.filters.datePreset ?? null }
           : base
-        const span = currentSpan(filters.datePreset, {
-          start: filters.startDate,
-          end: filters.endDate,
-        })
-        filters.startDate = span.start
-        filters.endDate = span.end
+        Object.assign(filters, spanToday(filters))
         const opened = saved.activeTab ? openedTabState(saved.activeTab, filters) : null
         return {
           ...current,

@@ -1935,6 +1935,8 @@ class TransactionRepository(BaseRepository[Transaction]):
             .order_by(
                 func.abs(BANK_DATE - txn_date),
                 Transaction.date.desc(),
+                # Identical same-day rows: the LIMIT must not pick by heap order.
+                Transaction.id,
             )
             .limit(limit)
         )

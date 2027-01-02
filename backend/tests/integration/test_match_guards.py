@@ -17,6 +17,7 @@ from decimal import Decimal
 from sqlalchemy import select
 
 from igab.db.models import Transaction
+from igab.repositories.txn_filters import PAIRABLE_LEG
 
 from .factories import (
     create_account,
@@ -418,3 +419,47 @@ async def test_a_pair_that_came_to_hold_two_bank_ids_is_no_longer_asked(db_sessi
 
     assert await services.match_repo.get_pending_for_account(checking.id) == []
     assert await services.match_repo.get_pending_for_budget(budget.id) == []
+
+
+async def test_reconcile_counts_only_the_pairs_the_queue_shows(db_session):
+    """A pair the queue had stopped showing still counted as in review, so the
+    account refused to reconcile and offered nothing to answer."""
+    services, budget, checking = await _setup(db_session)
+    bank = await create_transaction(
+        db_session, budget, checking, "-42.00", TODAY, cleared="cleared", sync_id="t-one"
+    )
+    entry = await create_transaction(
+        db_session, budget, checking, "-42.00", TODAY, cleared="cleared"
+    )
+    await services.match_repo.create(bank.id, entry.id, 0.6)
+    assert (await services.reconciliation.get_status(checking.id))["in_review_count"] == 1
+
+    entry.sync_id = "t-two"
+    await db_session.flush()
+
+    assert await services.match_repo.get_pending_for_account(checking.id) == []
+    assert (await services.reconciliation.get_status(checking.id))["in_review_count"] == 0
+    await services.reconciliation.finish(checking.id, Decimal("-84.00"))
+
+
+async def test_a_pair_with_two_bank_ids_does_not_keep_a_row_from_pairing(db_session):
+    """`DUPLICATE_OF_A_TRANSFER_LEG` holds a row back until the review answers.
+    With no question left to answer, it held it back for good."""
+    services, budget, checking = await _setup(db_session)
+    savings = await create_account(db_session, budget, "Cascade Point HYSA")
+    leg, _ = await _make_transfer(db_session, budget, checking, savings, "42.00", TODAY)
+    bank = await create_transaction(
+        db_session, budget, checking, "-42.00", TODAY, cleared="cleared", sync_id="t-one"
+    )
+    await services.match_repo.create(bank.id, leg.id, 0.6)
+
+    async def pairable() -> bool:
+        found = await db_session.execute(
+            select(Transaction.id).where(Transaction.id == bank.id, PAIRABLE_LEG)
+        )
+        return found.first() is not None
+
+    assert not await pairable()
+    leg.sync_id = "t-two"
+    await db_session.flush()
+    assert await pairable()

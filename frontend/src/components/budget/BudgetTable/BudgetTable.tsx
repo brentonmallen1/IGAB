@@ -190,8 +190,8 @@ export function BudgetTable() {
     pageRowIds.has(b.category_id)
   )
 
-  const isFiltered =
-    filterCategoryIds != null || activeQuickFilter != null || isBudgetSearchActive(search)
+  const searching = isBudgetSearchActive(search)
+  const isFiltered = filterCategoryIds != null || activeQuickFilter != null || searching
   // The same predicates the grid's rows are held to, so a Credit cards row
   // (a card line, or Interest & fees) and a grid row cannot answer the same
   // filter differently. A card line answers by its envelope — which is what
@@ -217,8 +217,9 @@ export function BudgetTable() {
 
   const pendingCount = quickFilterCounts(chipBalances).pending
   // A card's line can be the one match, and it is not in the grid's groups.
+  // Only of a month that came in: one that failed to load has no rows either.
   const nothingMatches =
-    !monthLoading &&
+    budgetMonth !== undefined &&
     sectionRowMatch !== null &&
     visibleGroups?.length === 0 &&
     !chipBalances.some((b) => sectionRowMatch(b.category_id))
@@ -388,13 +389,14 @@ export function BudgetTable() {
           {monthLoading && <div className="budget-table__loading">Loading...</div>}
           {nothingMatches && (
             <div className="budget-table__empty">
-              {activeQuickFilter
+              {/* With a search on, the search may be what ruled everything out. */}
+              {activeQuickFilter && !searching
                 ? `Nothing is ${QUICK_FILTER_LABELS[activeQuickFilter].toLowerCase()} in ${formatMonth(month)}.`
                 : 'No categories match.'}
               {/* Before its funding day an unmet target is pending, not
                   underfunded, so a month ahead always answers Underfunded
                   with nothing. */}
-              {activeQuickFilter === 'underfunded' && pendingCount > 0 && (
+              {activeQuickFilter === 'underfunded' && !searching && pendingCount > 0 && (
                 <Button size="sm" onClick={() => setActiveQuickFilter('pending')}>
                   Show {pendingCount} pending
                 </Button>
