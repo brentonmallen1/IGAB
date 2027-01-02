@@ -376,19 +376,27 @@ class TestFutureVariants:
 
 
 @pytest.mark.parametrize(
-    ("text", "is_one"),
+    ("text", "account", "is_one"),
     [
-        ("ONLINE PAYMENT THANK YOU", True),
-        ("SAPPHIRE CARD ONLINE PAYMENT", True),
-        ("ONLINE/MOBILE PAYMENT CONF#8812", True),
-        ("TRANSFER TO SAVINGS", True),
-        ("AUTOPAY 0071", True),
+        ("ONLINE PAYMENT THANK YOU", "Transfer : Sapphire Visa", True),
+        ("ONLINE/MOBILE PAYMENT CONF#8812", None, True),
+        ("TRANSFER TO SAVINGS", "Transfer : Cascade Point HYSA", True),
+        ("LOAN PAYMENT", "Transfer : Harborstone", True),
+        ("AUTOPAY 0071", None, True),
+        # Somebody is named: agreement only when it is the other account.
+        ("SAPPHIRE CARD ONLINE PAYMENT", "Transfer : Sapphire Visa", True),
+        ("SAPPHIRE CARD ONLINE PAYMENT", "Transfer : Cascade Point HYSA", False),
+        ("NORTHWIND ELECTRIC BILL PAYMENT", "Transfer : Cascade Point HYSA", False),
+        ("ZELLE PAYMENT TO JANE DOE", "Transfer : Cascade Point HYSA", False),
+        ("HARBORSTONE RENT PMT", None, False),
+        # Sharing a generic word is not being named.
+        ("NORTHWIND SAVINGS PAYMENT", "Transfer : Harborstone Savings", False),
         # Whole words: a merchant may contain one.
-        ("TRANSFERWARE POTTERY", False),
-        ("HOME DEPOT 4410", False),
-        ("", False),
-        (None, False),
+        ("TRANSFERWARE POTTERY", "Transfer : Sapphire Visa", False),
+        ("HOME DEPOT 4410", "Transfer : Sapphire Visa", False),
+        ("", None, False),
+        (None, None, False),
     ],
 )
-def test_names_a_transfer(text: str | None, is_one: bool) -> None:
-    assert names_a_transfer(text) is is_one
+def test_names_a_transfer(text: str | None, account: str | None, is_one: bool) -> None:
+    assert names_a_transfer(text, account) is is_one

@@ -46,6 +46,7 @@ import { arrivalMarks } from '../../../utils/trackingStart'
 import { arrivalLines } from './arrivalLines'
 import { TrackingStartNote } from './TrackingStartNote'
 import './LiabilitiesReport.css'
+import { monthsPeriod } from '../../../utils/dateWindow'
 import { ReportHeader } from '../ReportHeader'
 import { ReportPeriod } from '../shared/ReportPeriod'
 import { ReportTitle } from '../shared/ReportTitle'
@@ -204,7 +205,7 @@ export function LiabilitiesReport({ budgetId }: Props) {
       </ReportHeader>
 
       <div ref={captureRef} className="report-capture">
-        <ReportPeriod start={series[0]?.date} end={series.at(-1)?.date} />
+        <ReportPeriod {...monthsPeriod(series.map((p) => p.date))} />
         {(data?.items.length ?? 0) === 0 ? (
           <div className="reports-empty">
             {closedDebtNote(closedCount, closedOwed, true) ??

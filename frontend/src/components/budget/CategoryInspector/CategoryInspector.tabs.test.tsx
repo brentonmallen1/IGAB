@@ -2,6 +2,7 @@
  * The category panel's three tabs, and the "Overspent in ..." section that is
  * the detail behind the small line under Available.
  */
+import { useState } from 'react'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -44,7 +45,13 @@ vi.mock('../DeleteCategoryModal/useDeleteCategoryFlow', () => ({
 }))
 // The sections are their own components; this file is about where each one is.
 vi.mock('./AvailableBreakdown', () => ({ AvailableBreakdown: () => <div>AvailableBreakdown</div> }))
-vi.mock('./TargetSection', () => ({ TargetSection: () => <div>TargetSection</div> }))
+vi.mock('./TargetSection', () => ({
+  TargetSection: ({ categoryId }: { categoryId: string }) => {
+    // What the real one holds while its edit form is open.
+    const [openedOn] = useState(categoryId)
+    return <div data-opened-on={openedOn}>TargetSection</div>
+  },
+}))
 vi.mock('./AutoAssignSection', () => ({ AutoAssignSection: () => <div>AutoAssignSection</div> }))
 vi.mock('./CategoryNotesSection', () => ({
   CategoryNotesSection: () => <div>CategoryNotesSection</div>,
@@ -100,6 +107,16 @@ describe('CategoryInspector tabs', () => {
   it('says on the tab that there is a note to read', () => {
     show('rent')
     expect(screen.getByRole('tab', { name: 'Notes (1)' })).toBeInTheDocument()
+  })
+
+  it('starts the target section afresh for each envelope', () => {
+    // An edit left open on Dining would have saved its amount onto Rent.
+    state.categories = [dining, rent]
+    state.selected = new Set(['dining'])
+    const { rerender } = render(<CategoryInspector budgetId="b1" />)
+    state.selected = new Set(['rent'])
+    rerender(<CategoryInspector budgetId="b1" />)
+    expect(screen.getByText('TargetSection')).toHaveAttribute('data-opened-on', 'rent')
   })
 
   it('draws no tabs for several categories, which have only a plan', () => {

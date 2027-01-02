@@ -18,6 +18,7 @@ import type { CategoryGroup } from '../../../types'
 
 const months = vi.hoisted(() => ({
   data: {} as Record<string, { category_balances: unknown[] } | undefined>,
+  failed: '2026-08-01',
 }))
 
 vi.mock('../../../hooks/useMediaQuery', () => ({ useIsMobile: () => false }))
@@ -42,7 +43,7 @@ vi.mock('../ArchivedCategoriesModal/ArchivedCategoriesModal', () => ({
 vi.mock('../../../api/budgets', () => ({
   useBudgetMonth: (_: string, month: string) => ({
     data: months.data[month],
-    isLoading: months.data[month] === undefined,
+    isLoading: months.data[month] === undefined && month !== months.failed,
   }),
 }))
 vi.mock('../../../api/budgetFilters', () => ({ useBudgetFilters: () => ({ data: [] }) }))
@@ -105,5 +106,21 @@ describe('changing month', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Show 1 pending' }))
     expect(screen.getByText('Everyday')).toBeInTheDocument()
+  })
+
+  it('blames the search, not the filter, when a search is what matches nothing', () => {
+    // The one envelope is underfunded: "Nothing is underfunded" was untrue.
+    useUIStore.setState({ activeQuickFilter: 'underfunded', categorySearch: 'zzz' })
+    mount()
+    expect(screen.getByText('No categories match.')).toBeInTheDocument()
+    expect(screen.queryByText(/Nothing is/)).toBeNull()
+  })
+
+  it('claims nothing about a month that failed to load', () => {
+    useUIStore.setState({ activeQuickFilter: 'underfunded' })
+    mount()
+    goTo(months.failed)
+    expect(screen.queryByText('Loading...')).toBeNull()
+    expect(screen.queryByText(/Nothing is/)).toBeNull()
   })
 })

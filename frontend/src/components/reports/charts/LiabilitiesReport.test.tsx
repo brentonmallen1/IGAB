@@ -246,3 +246,16 @@ describe('LiabilitiesReport, the columns say what they mean', () => {
     expect(container.querySelector('.metric-card--accent')).toBeNull()
   })
 })
+
+describe('the period line', () => {
+  it('runs to the end of the last month, not to its first day', () => {
+    report.current = data({
+      balance_over_time: [
+        { date: '2026-03-01', total: 1400, entries: [], per_liability: { l1: 1400 } },
+        { date: '2026-04-01', total: 1200, entries: [], per_liability: { l1: 1200 } },
+      ],
+    } as unknown as Partial<LiabilitiesReportData>)
+    renderIt()
+    expect(document.querySelector('.report-capture p')?.textContent).toMatch(/Apr(il)? 30/)
+  })
+})

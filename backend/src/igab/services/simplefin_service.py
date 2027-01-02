@@ -1233,17 +1233,25 @@ class SimpleFINService:
             return True
         tally.consumed_ids.add(new_txn.id)
         tally.created_this_run.append((new_txn, feed))
-        if decision.action == "review" and decision.candidate_id is not None:
-            if self.matching_service is not None:
+        if decision.action == "review" and candidate is not None:
+            retired = candidate.sync_id is not None and candidate.sync_id not in feed_ids
+            if retired and candidate.cleared in ("cleared", "reconciled"):
+                # The bank has retired this row's id, so the row gives it up
+                # and the pair can be answered: holding it, each row would
+                # answer to a bank id of its own and the merge would refuse
+                # them. A hold's link is `_judge_absences`' to settle.
+                await self.txn_service.release_bank_link(candidate)
+            # An id the feed still reports is another transaction's.
+            if self.matching_service is not None and (retired or candidate.sync_id is None):
                 await self.matching_service.match_repo.create(
                     synced_transaction_id=new_txn.id,
-                    manual_transaction_id=decision.candidate_id,
+                    manual_transaction_id=candidate.id,
                     confidence_score=decision.score,
                 )
                 # One review claim per candidate per run: a second identical
                 # feed row must queue against a different existing row, or
                 # import clean.
-                tally.consumed_ids.add(decision.candidate_id)
+                tally.consumed_ids.add(candidate.id)
                 tally.review_queued += 1
         tally.imported += 1
         tally.imported_by_account[account.id] += 1

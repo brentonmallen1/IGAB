@@ -17,10 +17,15 @@ const moveMoneyMutate = vi.hoisted(() => vi.fn(() => Promise.resolve({})))
 
 vi.mock('../../../api/budgets', () => ({
   useMoveMoney: () => ({ mutateAsync: moveMoneyMutate, isPending: false }),
+  useBudgetMonth: () => ({ data: { cards: [{ category_id: 'card-1' }] } }),
 }))
 vi.mock('../../../api/categories', () => ({
   useCategories: () => ({
-    data: [{ id: 'cat-1', name: 'Groceries', is_assignable: true, category_group_id: 'g1' }],
+    data: [
+      { id: 'cat-1', name: 'Groceries', is_assignable: true, category_group_id: 'g1' },
+      { id: 'card-1', name: 'Sapphire Visa', is_fundable: true, category_group_id: 'hidden' },
+      { id: 'card-closed', name: 'Closed Visa', is_fundable: true, category_group_id: 'hidden' },
+    ],
   }),
   useCategoryGroups: () => ({ data: [{ id: 'g1', name: 'Everyday', is_archived: false }] }),
 }))
@@ -40,6 +45,14 @@ function setup(tba = 5000) {
 }
 
 beforeEach(() => moveMoneyMutate.mockClear())
+
+describe('AssignManualTab categories', () => {
+  it('offers the cards the month draws and not a closed one', () => {
+    setup()
+    expect(screen.getByRole('option', { name: 'Sapphire Visa' })).toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: 'Closed Visa' })).toBeNull()
+  })
+})
 
 describe('AssignManualTab amount', () => {
   it('reads a typed thousands separator as the number it looks like', async () => {

@@ -85,9 +85,11 @@ export function Tabs<T extends string>({
   // padding box, and the selected tab's underline sits one pixel into the
   // tablist's border, so overflow on the tablist itself cut it short. Guide
   // tools, the card walkthrough, AI settings and the import rail each set
-  // their own overflow on the tablist before this.
+  // their own overflow on the tablist before this. `min-h-fit`, because a
+  // scroller in a flex column may shrink to nothing: the category panel, whose
+  // sections are taller than it, squeezed its tabs to zero height.
   return (
-    <div className={cn('max-w-full overflow-x-auto', fill ? 'w-full' : 'w-fit')}>
+    <div className={cn('max-w-full min-h-fit overflow-x-auto', fill ? 'w-full' : 'w-fit')}>
       <div
         role="tablist"
         aria-label={label}

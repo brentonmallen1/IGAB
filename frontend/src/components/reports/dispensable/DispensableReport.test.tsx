@@ -120,6 +120,27 @@ describe('DispensableReport', () => {
     expect(screen.queryByText('Running share')).toBeNull()
   })
 
+  it('drops a chosen category the new period has nothing in', () => {
+    const { rerender } = renderPage()
+    open('Purchases')
+    fireEvent.change(screen.getByLabelText('Category'), { target: { value: 'c-takeout' } })
+    const data = dispensableReport()
+    const kept = data.purchases.filter((p) => !p.category_ids.includes('c-takeout'))
+    state.data = {
+      ...data,
+      purchases: kept,
+      categories: data.categories.filter((c) => c.category_id !== 'c-takeout'),
+    }
+    rerender(
+      <MemoryRouter>
+        <DispensableReport budgetId="b1" />
+      </MemoryRouter>
+    )
+    expect(kept.length).toBeGreaterThan(0)
+    expect(screen.getByLabelText('Category')).toHaveValue('')
+    expect(rowsOf('Purchases')).toHaveLength(kept.length)
+  })
+
   it('opens a long list a stretch at a time', () => {
     const data = dispensableReport()
     const one = data.purchases[0]

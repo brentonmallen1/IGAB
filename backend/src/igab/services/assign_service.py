@@ -269,17 +269,18 @@ class AssignService:
             if with_histories
             else {}
         )
-        targets = await self.target_repo.get_by_category_ids([c.id for c in eligible])
-        target_map = {t.category_id: t for t in targets}
-
         return _AssignContext(
             month=month_start,
             summary=summary,
             balances=balances,
             eligible=eligible,
             histories=histories,
-            targets=target_map,
+            targets=await self._targets([c.id for c in eligible]),
         )
+
+    async def _targets(self, category_ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, CategoryTarget]:
+        targets = await self.target_repo.get_by_category_ids(list(category_ids))
+        return {t.category_id: t for t in targets}
 
     @staticmethod
     def _figures(ctx: _AssignContext, category_id: uuid.UUID) -> dict[str, Any]:
@@ -384,6 +385,10 @@ class AssignService:
         """The inspector's history buttons: set each envelope to its own
         figure of that name, as one write."""
         ctx = await self._gather(budget_id, month, with_histories=False)
+        # `_gather` loads the eligible envelopes' targets. An archived one can
+        # be asked about too, and the client is served its stop
+        # (`assign_limit`), so the write has to honor it.
+        ctx.targets = await self._targets(category_ids)
         histories = await self.budget_service.get_category_histories(
             budget_id, category_ids, ctx.month
         )

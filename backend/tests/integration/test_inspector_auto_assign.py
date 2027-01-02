@@ -25,7 +25,7 @@ from decimal import Decimal as D
 import pytest
 from sqlalchemy import select
 
-from igab.db.models import BudgetAssignment
+from igab.db.models import BudgetAssignment, CategoryTarget
 
 from .factories import (
     create_account,
@@ -202,3 +202,33 @@ async def test_a_foreign_category_refuses_the_whole_press(api_client, db_session
     assert resp.status_code == 400
     assert "does not belong to this budget" in resp.text
     assert await _july(db_session, budget) == before
+
+
+async def test_an_archived_envelope_keeps_its_stop(api_client, db_session):
+    """The client is served the stop's limit and draws that figure. The write
+    loaded targets for unarchived envelopes only, so it set the whole of last
+    month's. 100 in and out in June, 150 assigned in July, a stop of 50."""
+    budget, _, _ = await _budget(db_session, api_client)
+    checking = await create_account(db_session, budget, "Second Checking")
+    group = await create_category_group(db_session, budget, "Retired")
+    camp = await create_category(db_session, budget, group, "Camp")
+    camp.is_archived = True
+    await create_budget_assignment(db_session, budget, camp, date(2026, 6, 1), "100")
+    await create_transaction(
+        db_session, budget, checking, "-100.00", date(2026, 6, 9), category=camp
+    )
+    await create_budget_assignment(db_session, budget, camp, MONTH, "150")
+    db_session.add(
+        CategoryTarget(
+            category_id=camp.id,
+            target_type="monthly_funding",
+            target_amount=D("100"),
+            target_limit=D("50"),
+        )
+    )
+    await db_session.flush()
+
+    resp = await _press(api_client, budget, "last_month_assigned", [camp.id])
+
+    assert resp.status_code == 204, resp.text
+    assert (await _july(db_session, budget))[str(camp.id)] == D("50")

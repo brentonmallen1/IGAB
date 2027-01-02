@@ -81,18 +81,23 @@ export function currentSpan(preset: unknown, stored: DateSpan): DateSpan {
   return found ? found.span({ earliest: stored.start }) : stored
 }
 
-/** The preset a range is: the one that was chosen while its dates still say
- *  so, else the first whose dates match, else none (a custom range). All Time
- *  is never guessed from dates, which would take any range ending today: its
- *  start is the budget's own, and only choosing it says so. */
+/** The preset a range is: the one that was chosen, else the first whose dates
+ *  match, else none (a custom range). The choice is not checked against its
+ *  dates: they are a day old past midnight until `followToday` moves them, and
+ *  a "Last 12 Months" that read as Custom then sent every by-the-month report
+ *  to its fallback. Typing a date clears the choice, so it never outlives one.
+ *
+ *  All Time is never guessed from dates, which would take any range ending
+ *  today: its start is the budget's own, and only choosing it says so. */
 export function presetFor(chosen: DatePresetId | null, range: DateSpan): DatePresetId | null {
+  if (DATE_PRESETS.some((p) => p.id === chosen)) return chosen
   const ctx = { earliest: range.start }
-  const matches = DATE_PRESETS.filter((p) => {
-    if (p.id === 'all-time' && chosen !== 'all-time') return false
+  const match = DATE_PRESETS.find((p) => {
+    if (p.id === 'all-time') return false
     const { start, end } = p.span(ctx)
     return start === range.start && end === range.end
   })
-  return (matches.find((p) => p.id === chosen) ?? matches[0])?.id ?? null
+  return match?.id ?? null
 }
 
 /** The complete months, ending last month, that a by-the-month report asks the

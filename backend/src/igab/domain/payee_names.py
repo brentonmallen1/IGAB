@@ -159,14 +159,54 @@ _MOVEMENT_WORDS = frozenset(
 )
 
 
-def names_a_transfer(name: str | None) -> bool:
-    """Does the bank's text call this money moved between accounts?
+#: What else a bank writes around one that names nobody.
+_TRANSFER_FILLER = _MOVEMENT_WORDS | {
+    "account",
+    "acct",
+    "checking",
+    "conf",
+    "confirmation",
+    "crd",
+    "ending",
+    "from",
+    "in",
+    "loan",
+    "mobile",
+    "mortgage",
+    "ppd",
+    "ref",
+    "savings",
+    "to",
+    "web",
+}
+
+
+def names_a_transfer(text: str | None, account: str | None) -> bool:
+    """Does the bank's text call this money moved between accounts, and not
+    say it went to somebody other than `account`?
 
     The name evidence for a transfer leg. Its payee is the other account
-    ("Transfer : Sapphire Visa"), which no bank ever writes, so comparing the
+    ("Transfer : Sapphire Visa"), which a bank rarely writes, so comparing the
     two strings says nothing either way.
+
+    The word alone is not enough: "NORTHWIND ELECTRIC BILL PAYMENT" is a bill,
+    and folding it into a transfer of the same amount loses the expense. So
+    whatever is left once the bank's own words are gone must be nothing, or
+    share a word with the other account's name.
     """
-    return name is not None and not _MOVEMENT_WORDS.isdisjoint(_collapse(name).split())
+    if text is None or _MOVEMENT_WORDS.isdisjoint(_collapse(text).split()):
+        return False
+    named = _naming_words(text)
+    return not named or not named.isdisjoint(_naming_words(account or ""))
+
+
+def _naming_words(text: str) -> set[str]:
+    """The words in a bank's text that could name somebody."""
+    return {
+        word
+        for word in distinctive_key(text).split()
+        if word not in _TRANSFER_FILLER and len(word) > 1 and not word.isdigit()
+    }
 
 
 def dedupe_samples(parts: Iterable[str | None]) -> list[str]:

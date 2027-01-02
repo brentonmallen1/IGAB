@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react'
+import { useRef, useState } from 'react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { ContextMenu, type ContextMenuItem } from './ContextMenu'
@@ -108,5 +109,38 @@ describe('ContextMenu search', () => {
     await userEvent.type(screen.getByLabelText('Search groups…'), 'trav')
     expect(names()).toEqual(['Travel'])
     expect(separators()).toHaveLength(0)
+  })
+})
+
+describe('ContextMenu from the keyboard', () => {
+  function Harness() {
+    const ref = useRef<HTMLButtonElement>(null)
+    const [open, setOpen] = useState(false)
+    return (
+      <>
+        <button ref={ref} onClick={() => setOpen(true)}>
+          Actions
+        </button>
+        {open && (
+          <ContextMenu
+            items={[{ id: 'off', label: 'Unavailable', disabled: true }, ...GROUPS.slice(0, 3)]}
+            onSelect={vi.fn()}
+            onClose={() => setOpen(false)}
+            anchor={ref}
+          />
+        )}
+      </>
+    )
+  }
+
+  it('starts on the first item that can be chosen, and goes back to its button', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    await user.tab()
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(screen.getByRole('menuitem', { name: 'Housing' })).toHaveFocus())
+    await user.keyboard('{Enter}')
+    expect(screen.queryByRole('menu')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Actions' })).toHaveFocus()
   })
 })

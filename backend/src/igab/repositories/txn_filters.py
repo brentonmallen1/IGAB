@@ -390,6 +390,18 @@ def awaiting_reconcile(as_of: date) -> ColumnElement[bool]:
     return and_(BALANCE_ROW, NOT_RECONCILED, not_future(as_of))
 
 
+def may_be_one_bank_record(a, b) -> ColumnElement[bool]:
+    """Could these two rows still be one bank transaction? Not once each
+    answers to a bank id of its own: that is two transactions, and
+    `domain.merging` refuses to merge them.
+
+    Every reader of a pending review pair asks this, or they disagree about
+    what is open: with only the queue asking, a pair it no longer showed still
+    blocked the account's reconcile, with nothing on screen to answer.
+    """
+    return or_(a.sync_id.is_(None), b.sync_id.is_(None))
+
+
 _BANK_COPY = aliased(Transaction)
 
 #: The person's own row in a pending review pair. The feed posted a row the
@@ -412,7 +424,8 @@ _BANK_COPY = aliased(Transaction)
 #: amounts differ, the bank's figure is the one the merge keeps.
 #:
 #: The bank's copy must still be live: a pair whose synced row was deleted
-#: duplicates nothing.
+#: duplicates nothing. Nor does one whose two rows each hold a bank id
+#: (`may_be_one_bank_record`).
 DUPLICATED_IN_REVIEW = (
     exists()
     .where(
@@ -420,6 +433,7 @@ DUPLICATED_IN_REVIEW = (
         TransactionMatch.status == "pending",
         _BANK_COPY.id == TransactionMatch.synced_transaction_id,
         _BANK_COPY.is_deleted == False,  # noqa: E712
+        may_be_one_bank_record(_BANK_COPY, Transaction),
     )
     .correlate(Transaction)
 )
@@ -556,6 +570,7 @@ DUPLICATE_OF_A_TRANSFER_LEG = (
         ),
         _REVIEWED_AGAINST.is_deleted == False,  # noqa: E712
         _REVIEWED_AGAINST.transfer_id.isnot(None),
+        may_be_one_bank_record(_REVIEWED_AGAINST, Transaction),
     )
     .correlate(Transaction)
 )

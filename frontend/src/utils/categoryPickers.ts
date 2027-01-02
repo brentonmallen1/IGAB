@@ -35,7 +35,7 @@
  * `UNGROUPED_LABEL`, which is what all of them say now. Bulk categorize also
  * skipped `is_categorizable`, so it offered every card's envelope.
  */
-import type { Category, CategoryGroup } from '../types'
+import type { CardStatus, Category, CategoryGroup } from '../types'
 import { UNGROUPED_LABEL, buildCategoryLabels, groupHeading } from './categoryLabels'
 
 export interface FlatCategoryOption {
@@ -132,20 +132,27 @@ export function groupedCategorySections(
  * could be assigned to a card in the cards section but never moved to one.
  * The cards' own group is not in the group list, so without the heading they
  * would land under "Ungrouped".
+ *
+ * `cards` is the month's served cards. A closed, settled card keeps its
+ * envelope and is not among them, so money moved into it would be out of sight.
  */
 export function fundableCategorySections(
   categories: Category[],
-  groups: CategoryGroup[]
+  groups: CategoryGroup[],
+  cards: readonly Pick<CardStatus, 'category_id'>[]
 ): CategoryGroupSection[] {
-  const cards = categories.filter((c) => c.is_fundable && !c.is_assignable)
+  const drawn = new Set(cards.map((c) => c.category_id))
+  const cardEnvelopes = categories.filter(
+    (c) => c.is_fundable && !c.is_assignable && drawn.has(c.id)
+  )
   const sections = groupedCategorySections(
     categories.filter((c) => c.is_assignable),
     groups
   )
-  if (cards.length > 0) {
+  if (cardEnvelopes.length > 0) {
     sections.push({
-      group: standInGroup(cards[0].budget_id, '__cards__', 'Credit cards'),
-      cats: cards,
+      group: standInGroup(cardEnvelopes[0].budget_id, '__cards__', 'Credit cards'),
+      cats: cardEnvelopes,
     })
   }
   return sections

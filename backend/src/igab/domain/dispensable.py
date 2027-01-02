@@ -307,10 +307,12 @@ def month_lines(
     rows: Sequence[DispensableRow],
     plan: Sequence[EnvelopeMonth],
     months: Sequence[date],
-    end: date,
+    today: date,
 ) -> list[MonthLine]:
-    """One line for each of `months` (firsts of the month), through `end` — a
-    month with nothing spent is a zero, not a missing line."""
+    """One line for each of `months` (firsts of the month) — a month with
+    nothing spent is a zero, not a missing line. The reader's own month is
+    partial through its last day, as in `dates.complete_month_window`: that
+    day is not over."""
     spent: dict[date, list[DispensableRow]] = {m: [] for m in months}
     for r in rows:
         spent[month_start(r.date)].append(r)
@@ -328,7 +330,7 @@ def month_lines(
                 assigned=sum((e.assigned for e in held[m]), ZERO),
                 left=sum((e.left for e in held[m]), ZERO),
                 over=sum((e.over for e in held[m]), ZERO),
-                partial=end < month_end(m),
+                partial=today <= month_end(m),
                 estimated=any(e.estimated for e in held[m]),
             )
         )

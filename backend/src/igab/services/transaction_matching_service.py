@@ -277,6 +277,10 @@ class TransactionMatchingService:
         entry is the same rule by its origin (`reverse_match_mode`), through
         the same `_settle_pair`. None when it picks nothing, or picks a row
         that is never the entered side.
+
+        A bank row with a question already open may settle it but never opens
+        a second: of two identical entries the ladder can pick the other one
+        this time, and one bank row cannot be a duplicate of both.
         """
         if reverse_match_mode(bank_row.created_via) is not None:
             return None  # not the bank's own row: it is asked about, never asks
@@ -292,6 +296,7 @@ class TransactionMatchingService:
             entered,
             decision,
             merge=decision.action == "auto" and mode == "merge",
+            ask=not await self.match_repo.has_open_pair(bank_row.id),
             source=source,
         )
 
@@ -302,10 +307,12 @@ class TransactionMatchingService:
         decision: MatchDecision,
         *,
         merge: bool,
+        ask: bool = True,
         source: str,
     ) -> BankMatchOutcome | None:
         """Act on a pair the ladder put together: fold the bank's copy into
-        the entered row, or queue the question.
+        the entered row, or queue the question (only where `ask` allows a new
+        one).
 
         Either way the pair gets its match record first, and a merge is that
         record being accepted — `accept_match`, the review's own path, in
@@ -321,14 +328,14 @@ class TransactionMatchingService:
         if match is not None and match.status != "pending":
             return None
         fold = merge and await self._may_fold(bank_row, entered)
+        if not fold and (match is not None or not ask):
+            return None
         if match is None:
             match = await self.match_repo.create(
                 synced_transaction_id=bank_row.id,
                 manual_transaction_id=entered.id,
                 confidence_score=decision.score,
             )
-        elif not fold:
-            return None
         batch_id = await self.accept_match(match.id, source=source) if fold else None
         return BankMatchOutcome(
             action="merged" if batch_id is not None else "review",

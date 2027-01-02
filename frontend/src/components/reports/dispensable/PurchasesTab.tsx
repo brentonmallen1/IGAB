@@ -32,9 +32,13 @@ const ORDERS = [
 export function PurchasesTab({ data }: { data: DispensableReport }) {
   const { formatMoney, formatDate } = useFormatters()
   const [search, setSearch] = useState('')
-  const [categoryId, setCategoryId] = useState('')
+  const [chosenCategory, setCategoryId] = useState('')
   const [order, setOrder] = useState<PurchaseOrder>('largest')
   const [shown, setShown] = useState(LIST_FIRST)
+  const categories = purchaseCategories(data)
+  // A new period may have nothing in the chosen category. Its option is gone,
+  // so the box would read "All categories" over an empty list.
+  const categoryId = categories.some((c) => c.category_id === chosenCategory) ? chosenCategory : ''
   const rows = purchaseRows(data.purchases, { search, categoryId, order })
   const ranked = order === 'largest'
 
@@ -56,7 +60,7 @@ export function PurchasesTab({ data }: { data: DispensableReport }) {
           onChange={(e) => setCategoryId(e.target.value)}
         >
           <option value="">All categories</option>
-          {purchaseCategories(data).map((c) => (
+          {categories.map((c) => (
             <option key={c.category_id} value={c.category_id}>
               {c.name}
             </option>

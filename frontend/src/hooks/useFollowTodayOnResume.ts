@@ -1,11 +1,17 @@
 import { useEffect } from 'react'
 import { useAppStore } from '../stores/appStore'
+import { useReportStore } from '../stores/reportStore'
 
-/** Follow the calendar when the app comes back into view: the store decides
+/** Follow the calendar when the app comes back into view: each store decides
  *  whether to move (`followToday`), this only says when to ask. */
 export function useFollowTodayOnResume() {
-  const followToday = useAppStore((s) => s.followToday)
+  const followMonth = useAppStore((s) => s.followToday)
+  const followPeriod = useReportStore((s) => s.followToday)
   useEffect(() => {
+    const followToday = () => {
+      followMonth()
+      followPeriod()
+    }
     const onVisible = () => {
       if (document.visibilityState === 'visible') followToday()
     }
@@ -15,5 +21,5 @@ export function useFollowTodayOnResume() {
       document.removeEventListener('visibilitychange', onVisible)
       window.removeEventListener('focus', followToday)
     }
-  }, [followToday])
+  }, [followMonth, followPeriod])
 }

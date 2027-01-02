@@ -2,6 +2,7 @@ import { useRef, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { FOCUS_COMPANION } from '../../../hooks/useFocusTrap'
 import { useAnchoredPosition } from '../../../hooks/useAnchoredPosition'
+import { usePopupFocus } from '../../../hooks/usePopupFocus'
 import { useOutsideDismiss } from '../../../hooks/useOutsideDismiss'
 import type { AnchorOptions } from '../../../utils/anchoredPosition'
 import './AnchoredPanel.css'
@@ -22,8 +23,9 @@ interface Props extends Pick<AnchorOptions, 'gap' | 'margin'> {
  *
  * Portalled to <body> and fixed, because the app shell clips anything that is
  * not: `.main-layout__content` hides its overflow and no z-index outranks a
- * clip. A press outside or Escape closes it, and Escape hands focus back to
- * the button, where a press has already put it somewhere the person chose.
+ * clip. A press outside or Escape closes it. Opening it moves the keyboard in,
+ * and closing it hands focus back to the button, unless a press has put it
+ * somewhere the person chose.
  */
 export function AnchoredPanel({
   anchorRef,
@@ -39,10 +41,8 @@ export function AnchoredPanel({
   const pos = useAnchoredPosition(anchorRef, open, { width, gap, margin }, panelRef)
   // Both refs: the panel is portalled, so a press inside it is outside the
   // button's own wrapper.
-  useOutsideDismiss(open, [anchorRef, panelRef], (by) => {
-    onClose()
-    if (by === 'escape') anchorRef.current?.focus()
-  })
+  useOutsideDismiss(open, [anchorRef, panelRef], onClose)
+  usePopupFocus(pos !== null, panelRef, anchorRef)
   if (!pos) return null
   return createPortal(
     <div
@@ -50,6 +50,7 @@ export function AnchoredPanel({
       {...FOCUS_COMPANION}
       className="anchored-panel"
       role="dialog"
+      tabIndex={-1}
       aria-label={label}
       style={{
         top: pos.top,

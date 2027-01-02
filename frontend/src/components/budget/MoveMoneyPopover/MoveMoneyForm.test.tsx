@@ -14,6 +14,7 @@ const moveMoneyMutate = vi.hoisted(() => vi.fn(() => Promise.resolve({})))
 vi.mock('../../../api/budgets', () => ({
   useMoveMoney: () => ({ mutateAsync: moveMoneyMutate, isPending: false }),
   useMoveHistory: () => ({ data: [] }),
+  useBudgetMonth: () => ({ data: { cards: [{ category_id: 'card-1' }] } }),
 }))
 vi.mock('../../../api/categories', () => ({
   useCategories: () => ({
@@ -23,6 +24,13 @@ vi.mock('../../../api/categories', () => ({
       {
         id: 'card-1',
         name: 'Sapphire Visa',
+        is_assignable: false,
+        is_fundable: true,
+        category_group_id: 'hidden',
+      },
+      {
+        id: 'card-closed',
+        name: 'Closed Visa',
         is_assignable: false,
         is_fundable: true,
         category_group_id: 'hidden',

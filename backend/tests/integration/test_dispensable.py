@@ -411,6 +411,23 @@ class TestAddingUp:
         assert [m["partial"] for m in r["monthly"]] == [False, False, True]
         assert june["average_month"] is None
 
+    async def test_the_running_month_is_partial_through_its_last_day(self, db_session):
+        h = await _budget(db_session)
+        await _spend(db_session, h, "-30.00", when=date(2026, 4, 3))
+        await _spend(db_session, h, "-50.00")
+
+        last_day = await dispensable(
+            db_session, h["budget"].id, date(2026, 4, 1), date(2026, 5, 31), today=date(2026, 5, 31)
+        )
+        next_day = await dispensable(
+            db_session, h["budget"].id, date(2026, 4, 1), date(2026, 5, 31), today=date(2026, 6, 1)
+        )
+
+        assert [m["partial"] for m in last_day["monthly"]] == [False, True]
+        assert last_day["average_month"] == D("30.00")
+        assert [m["partial"] for m in next_day["monthly"]] == [False, False]
+        assert next_day["average_month"] == D("40.00")
+
     async def test_a_range_that_cuts_a_month_reads_the_whole_month(self, db_session):
         """An assignment is a month's, so half of May's spending cannot be
         held to it. The dates served are the ones read."""
