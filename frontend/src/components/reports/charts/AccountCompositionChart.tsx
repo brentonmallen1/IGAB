@@ -23,7 +23,6 @@ import { CHART_COLORS, COLOR_NET, chartColor } from './chartColors'
 import { MIXED_SIGN_STACK } from './mixedSignStack'
 import { ReportInfoButton, ReportScopeNote } from '../ReportInfoButton'
 import { ReportExportButton } from '../ReportExportButton/ReportExportButton'
-import { ReportRangeSelect } from './rangeSelect'
 import { useReportMonths } from '../../../stores/reportStore'
 import { arrivalMarks } from '../../../utils/trackingStart'
 import { arrivalLines } from './arrivalLines'
@@ -82,7 +81,6 @@ export function AccountCompositionReport({ budgetId }: Props) {
           <ReportScopeNote report="account-composition" />
         </ReportInfoButton>
         <div className="flex-row ms-auto">
-          <ReportRangeSelect />
           <ReportExportButton
             reportId="account-composition"
             getRows={() =>

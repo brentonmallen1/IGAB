@@ -1,6 +1,7 @@
-/* One row of chrome for reports on a phone — see ReportsMobileChrome.tsx. */
+/* The chrome for reports on a phone — see ReportsMobileChrome.tsx. */
 .reports-chrome {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--spacing-sm);
   padding: var(--spacing-sm) var(--spacing-md);
@@ -15,6 +16,14 @@
   flex: 1;
   min-width: 0;
   justify-content: space-between;
+}
+
+/* The period and the filters, a line of their own under the report's name. */
+.reports-chrome__scope {
+  display: flex;
+  flex-basis: 100%;
+  align-items: flex-start;
+  gap: var(--spacing-sm);
 }
 
 .reports-chrome__picker-label {

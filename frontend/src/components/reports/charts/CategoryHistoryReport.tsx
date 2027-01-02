@@ -6,7 +6,6 @@ import { useChartHeight } from '../../../hooks/useChartHeight'
 import { groupedCategorySections } from '../../../utils/categoryPickers'
 import { GroupedCategoryOptions } from '../../common/GroupedCategoryOptions/GroupedCategoryOptions'
 import { ReportErrorState } from '../ReportErrorState'
-import { ReportRangeSelect } from './rangeSelect'
 import { MetricCard } from '../MetricCard'
 import { MetricRow } from '../MetricRow'
 import { ReportInfoButton, ReportScopeNote } from '../ReportInfoButton'
@@ -111,7 +110,6 @@ export function CategoryHistoryReport({ budgetId }: Props) {
             <option value="">Pick a category…</option>
             <GroupedCategoryOptions groups={sections} />
           </Select>
-          <ReportRangeSelect />
         </div>
         <div style={{ marginLeft: 'auto' }}>
           <ReportExportButton

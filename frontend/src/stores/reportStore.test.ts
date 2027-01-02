@@ -4,8 +4,10 @@
  * silently drew group tiles under a highlighted Payee button — group names
  * where the user asked for payees.
  */
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { renderHook } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  defaultFilters,
   essentialsDrill,
   expensesDrill,
   filterSupport,
@@ -18,6 +20,7 @@ import {
   RETIRED_REPORT_TABS,
   resolveGroupBy,
   resolveWhereItWentView,
+  useReportMonths,
   useReportStore,
   type ReportFilters,
 } from './reportStore'
@@ -369,7 +372,7 @@ describe('retired report tabs', () => {
  * chose. Pinned to Berlin just after midnight on the 1st, the one moment that
  * shows it; in UTC the two versions agree.
  */
-describe('resetFilters ahead of Greenwich', () => {
+describe('the default period ahead of Greenwich', () => {
   pinTimeZone('Europe/Berlin')
   afterEach(() => {
     vi.useRealTimers()
@@ -381,9 +384,7 @@ describe('resetFilters ahead of Greenwich', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(2026, 8, 1, 0, 30))
 
-    useReportStore.getState().resetFilters()
-
-    const { startDate, endDate } = useReportStore.getState().filters
+    const { startDate, endDate } = defaultFilters()
     expect(startDate).toBe('2026-08-01')
     expect(endDate).toBe('2026-08-31')
   })
@@ -394,9 +395,7 @@ describe('resetFilters ahead of Greenwich', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(2026, 8, 17, 12, 0))
 
-    useReportStore.getState().resetFilters()
-
-    const { startDate, endDate } = useReportStore.getState().filters
+    const { startDate, endDate } = defaultFilters()
     expect({ start: startDate, end: endDate }).toEqual(lastMonthWindow())
     expect(lastMonthWindow()).toEqual({ start: '2026-08-01', end: '2026-08-31' })
   })
@@ -451,7 +450,7 @@ describe('a stored tab of a retired report', () => {
 describe('the stored date range on a later visit', () => {
   afterEach(() => {
     vi.useRealTimers()
-    useReportStore.getState().resetFilters()
+    useReportStore.setState({ filters: defaultFilters() })
   })
 
   async function reopen(filters: Record<string, unknown>) {
@@ -487,5 +486,50 @@ describe('the stored date range on a later visit', () => {
       endDate: '2026-02-09',
       datePreset: null,
     })
+  })
+})
+
+describe('the period every report shares', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 8, 18, 12))
+    useReportStore.setState({ filters: defaultFilters() })
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    localStorage.removeItem(PERSIST_KEYS.reports)
+    useReportStore.setState({ filters: defaultFilters() })
+  })
+  const months = () => renderHook(() => useReportMonths()).result.current
+
+  it('is the months a by-the-month report asks for', () => {
+    useReportStore
+      .getState()
+      .setFilters({ startDate: '2026-03-01', endDate: '2026-08-31', datePreset: 'last-6' })
+    expect(months()).toBe(6)
+  })
+
+  it('falls back to twelve where it cannot be drawn, and stays chosen', () => {
+    expect(months()).toBe(12)
+    expect(useReportStore.getState().filters.datePreset).toBe('last-month')
+  })
+
+  it('survives Reset, which clears only what narrows a report', () => {
+    const period = {
+      startDate: '2026-03-01',
+      endDate: '2026-08-31',
+      datePreset: 'last-6' as const,
+    }
+    useReportStore.getState().setFilters({ ...period, payeeIds: ['p1'] })
+    useReportStore.getState().resetFilters()
+    expect(useReportStore.getState().filters).toMatchObject({ ...period, payeeIds: [] })
+  })
+
+  it('opens on Last Month by name when nothing was stored', async () => {
+    // Stored with no name, its dates never moved on: in October, the default
+    // would still have been August, as custom dates.
+    localStorage.removeItem(PERSIST_KEYS.reports)
+    await useReportStore.persist.rehydrate()
+    expect(useReportStore.getState().filters.datePreset).toBe('last-month')
   })
 })

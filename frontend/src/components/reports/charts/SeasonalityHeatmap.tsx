@@ -7,7 +7,6 @@ import { abbreviateValue, buildCellMap, cellKey, intensityPct, rowMaxima } from 
 import { monthWindow, monthsPeriod } from '../../../utils/dateWindow'
 import { ReportInfoButton, ReportScopeNote, SpendingClassNote } from '../ReportInfoButton'
 import { ReportExportButton } from '../ReportExportButton/ReportExportButton'
-import { ReportRangeSelect } from './rangeSelect'
 import { IncludeSavingsToggle } from '../ReportNotes'
 import { categoryKey, categoryTarget } from '../drillScope'
 import './SeasonalityHeatmap.css'
@@ -100,7 +99,6 @@ export function SeasonalityReport({ budgetId }: Props) {
         <p className="report-section__subtitle">{shownOf}, complete months only</p>
         <div className="flex-row ms-auto">
           <IncludeSavingsToggle checked={includeSavings} onChange={setIncludeSavings} />
-          <ReportRangeSelect />
           <ReportExportButton
             reportId="seasonality"
             getRows={() =>

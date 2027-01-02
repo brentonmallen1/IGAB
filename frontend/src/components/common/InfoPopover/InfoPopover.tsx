@@ -1,11 +1,8 @@
 import { useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
 import { Info, X } from 'lucide-react'
-import { useAnchoredPosition } from '../../../hooks/useAnchoredPosition'
-import { useOutsideDismiss } from '../../../hooks/useOutsideDismiss'
+import { AnchoredPanel } from '../AnchoredPanel/AnchoredPanel'
 import { IconButton } from '../../ui'
 import './InfoPopover.css'
-import { FOCUS_COMPANION } from '../../../hooks/useFocusTrap'
 
 interface Props {
   title: string
@@ -52,38 +49,11 @@ export function InfoSection({ title, children }: { title: string; children: Reac
  * An ⓘ button that opens a small explanation beside it.
  *
  * Shared so that "how does this work?" looks and behaves the same wherever it
- * is asked. Closes on outside click and on Escape, and returns focus to the
- * trigger — a popover that traps focus somewhere unreachable is worse than no
- * popover for anyone navigating by keyboard.
- *
- * The panel is portalled to <body> and positioned fixed rather than absolutely
- * beside the trigger. It has to be: the app shell clips it otherwise —
- * `.main-layout__content` is `overflow: hidden` and `.main-layout__main`
- * scrolls, so an absolutely-positioned panel was cut off at the main column's
- * edge and looked like it slid under the sidebar. No z-index can outrank a
- * clip, and the toolbar it opens from is its own stacking context besides.
+ * is asked.
  */
 export function InfoPopover({ title, label = 'More information', width, children }: Props) {
   const [open, setOpen] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
-  const panelRef = useRef<HTMLDivElement>(null)
-  // panelRef is what makes the placement depend on this popover's own height.
-  // Without it, System tags — the longest one in the app — took whatever room
-  // was below its ⓘ and squeezed ~700px of content into it, scrolling but
-  // effectively unreadable, while several hundred px sat free above.
-  const pos = useAnchoredPosition(
-    triggerRef,
-    open,
-    { width: width ?? PANEL_WIDTH, gap: PANEL_GAP, margin: PANEL_MARGIN },
-    panelRef
-  )
-
-  // Both refs: the panel is portalled, so the trigger's wrapper does not
-  // contain it and a click inside the panel would read as "outside".
-  useOutsideDismiss(open, [triggerRef, panelRef], (by) => {
-    setOpen(false)
-    if (by === 'escape') triggerRef.current?.focus()
-  })
 
   return (
     <div className="info-pop">
@@ -96,40 +66,30 @@ export function InfoPopover({ title, label = 'More information', width, children
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
       />
-      {open &&
-        pos &&
-        createPortal(
-          <div
-            ref={panelRef}
-            {...FOCUS_COMPANION}
-            className="info-pop__panel"
-            style={{
-              top: pos.top,
-              bottom: pos.bottom,
-              left: pos.left,
-              width: pos.width,
-              maxHeight: pos.maxHeight,
+      <AnchoredPanel
+        anchorRef={triggerRef}
+        open={open}
+        onClose={() => setOpen(false)}
+        label={title}
+        width={width ?? PANEL_WIDTH}
+        gap={PANEL_GAP}
+        margin={PANEL_MARGIN}
+      >
+        <div className="info-pop__header">
+          <span className="info-pop__title">{title}</span>
+          <IconButton
+            size="sm"
+            label="Close"
+            icon={<X />}
+            noTooltip
+            onClick={() => {
+              setOpen(false)
+              triggerRef.current?.focus()
             }}
-            role="dialog"
-            aria-label={title}
-          >
-            <div className="info-pop__header">
-              <span className="info-pop__title">{title}</span>
-              <IconButton
-                size="sm"
-                label="Close"
-                icon={<X />}
-                noTooltip
-                onClick={() => {
-                  setOpen(false)
-                  triggerRef.current?.focus()
-                }}
-              />
-            </div>
-            <div className="info-pop__body">{children}</div>
-          </div>,
-          document.body
-        )}
+          />
+        </div>
+        <div className="info-pop__body">{children}</div>
+      </AnchoredPanel>
     </div>
   )
 }

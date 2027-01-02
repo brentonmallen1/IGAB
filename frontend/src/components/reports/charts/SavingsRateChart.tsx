@@ -25,7 +25,6 @@ import { MetricCard } from '../MetricCard'
 import { MetricRow } from '../MetricRow'
 import { ReportInfoButton, ReportScopeNote } from '../ReportInfoButton'
 import { ReportExportButton } from '../ReportExportButton/ReportExportButton'
-import { ReportRangeSelect } from './rangeSelect'
 import { SavingsRateDialog } from '../SavingsRateDialog'
 import { INVISIBLE_SAVING, SAVED_DEFINITION } from '../savingsRateBreakdown'
 import { keptFigure, pct, RATE_SERIES, ratePercent, rateTooltip } from './savingsRateView'
@@ -166,7 +165,6 @@ export function SavingsRateReport({ budgetId }: Props) {
         </ReportInfoButton>
         <p className="report-section__subtitle">Share of income kept</p>
         <div className="flex-row ms-auto">
-          <ReportRangeSelect />
           <Button
             size="sm"
             aria-pressed={withDebt}

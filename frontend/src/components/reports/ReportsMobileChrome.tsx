@@ -2,13 +2,20 @@ import { useState } from 'react'
 import { ChevronDown, SlidersHorizontal } from 'lucide-react'
 import { BottomSheet } from '../common/BottomSheet/BottomSheet'
 import { SelectionSheet, type SelectionSheetOption } from '../common/SelectionSheet/SelectionSheet'
-import { REPORT_TABS, TAB_GROUPS, useReportStore, type ReportTab } from '../../stores/reportStore'
+import {
+  REPORT_TABS,
+  TAB_FILTER_SUPPORT,
+  TAB_GROUPS,
+  useReportStore,
+  type ReportTab,
+} from '../../stores/reportStore'
 import { FAVORITES_LABEL } from '../../pages/ReportsPage/reportNav'
 import { countActiveFilters, hasAnyFilterSupport } from './ReportFilters/activeFilters'
 import { ReportFiltersContent } from './ReportFilters/ReportFiltersBar'
 import { ReportsOverviewButton } from './ReportsOverviewDialog'
 import { Button } from '../ui'
 import { ReportStarButton } from './ReportStarButton'
+import { PeriodPicker } from './shared/PeriodPicker'
 import './ReportsMobileChrome.css'
 
 interface Props {
@@ -19,13 +26,14 @@ interface Props {
 }
 
 /**
- * The reports chrome on a phone: one row.
+ * The reports chrome on a phone: the report, then what it covers.
  *
  * The desktop nav is a group dropdown plus a scrolling tab strip, and the
  * filter bar under it wraps into four or five rows on a 390pt screen — up to
  * seven bands before the chart. Here the report is picked from a searchable
- * sheet grouped by section (Favorites on top), the star stays, and every
- * filter lives behind one chip that says how many are in force.
+ * sheet grouped by section (Favorites on top), and the star stays. Under it,
+ * the period has its own button and every filter lives behind one chip that
+ * says how many are in force.
  */
 export function ReportsMobileChrome({ budgetId, starred, onToggleStar, starPending }: Props) {
   const { activeTab, setActiveTab, filters } = useReportStore()
@@ -37,6 +45,7 @@ export function ReportsMobileChrome({ budgetId, starred, onToggleStar, starPendi
   const isStarred = starred.includes(activeTab)
   const filterCount = countActiveFilters(filters)
   const hasFilters = hasAnyFilterSupport(activeTab)
+  const hasPeriod = TAB_FILTER_SUPPORT[activeTab].period !== null
 
   const groupLabel = (id: string) => TAB_GROUPS.find((g) => g.id === id)?.label ?? ''
   const options: SelectionSheetOption[] = REPORT_TABS.map((t) => ({
@@ -69,12 +78,17 @@ export function ReportsMobileChrome({ budgetId, starred, onToggleStar, starPendi
 
       <ReportsOverviewButton variant="secondary" />
 
-      {hasFilters && (
-        <Button onClick={() => setFiltersOpen(true)} aria-haspopup="dialog">
-          <SlidersHorizontal aria-hidden />
-          Filters
-          {filterCount > 0 && <span className="reports-chrome__count">{filterCount}</span>}
-        </Button>
+      {(hasPeriod || hasFilters) && (
+        <div className="reports-chrome__scope">
+          <PeriodPicker />
+          {hasFilters && (
+            <Button size="sm" onClick={() => setFiltersOpen(true)} aria-haspopup="dialog">
+              <SlidersHorizontal aria-hidden />
+              Filters
+              {filterCount > 0 && <span className="reports-chrome__count">{filterCount}</span>}
+            </Button>
+          )}
+        </div>
       )}
 
       <SelectionSheet

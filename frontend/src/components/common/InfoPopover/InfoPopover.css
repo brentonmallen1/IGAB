@@ -3,24 +3,6 @@
   display: inline-flex;
 }
 
-/* Fixed, and portalled to <body>: absolutely positioned it was clipped by the
-   app shell's overflow long before z-index mattered. Position, width and
-   max-height all arrive inline from measurePanel() — the only place that knows
-   where the trigger is. */
-.info-pop__panel {
-  position: fixed;
-  z-index: var(--z-dropdown);
-  background: var(--bg-primary);
-  border: 1px solid var(--border-color);
-  border-radius: var(--border-radius);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
-  /* The header stays put and only the explanation scrolls when the measured
-     max-height bites. */
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
 .info-pop__header {
   display: flex;
   align-items: center;

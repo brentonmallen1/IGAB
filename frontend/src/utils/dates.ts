@@ -77,6 +77,14 @@ export function addMonths(monthStr: string, delta: number): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`
 }
 
+/** Calendar months a range touches, both ends included: 1 inside one month.
+ *  The server's `domain.dates.months_spanned`. */
+export function monthsSpanned(start: string, end: string): number {
+  const a = parseLocalDate(start)
+  const b = parseLocalDate(end)
+  return (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth() + 1
+}
+
 const pad2 = (n: number) => String(n).padStart(2, '0')
 
 /**

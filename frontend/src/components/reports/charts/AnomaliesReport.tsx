@@ -5,7 +5,6 @@ import { useAnomaliesReport } from '../../../api/reports'
 import { planSpentDrill, useReportMonths, useReportStore } from '../../../stores/reportStore'
 import { useFormatters } from '../../../hooks/useFormatters'
 import { ReportErrorState } from '../ReportErrorState'
-import { ReportRangeSelect } from './rangeSelect'
 import { ReportInfoButton, ReportScopeNote } from '../ReportInfoButton'
 import { Tooltip } from '../../common/Tooltip/Tooltip'
 import { monthWindow } from '../../../utils/dateWindow'
@@ -93,7 +92,6 @@ export function AnomaliesReport({ budgetId }: Props) {
           }))}
         />
         <div className="flex-row ms-auto">
-          <ReportRangeSelect />
           <ReportExportButton
             reportId="anomalies"
             getRows={() => anomalyRows(anomalies)}

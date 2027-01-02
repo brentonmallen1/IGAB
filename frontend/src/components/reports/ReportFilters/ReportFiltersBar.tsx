@@ -12,7 +12,7 @@ import {
   TAB_FILTER_SUPPORT,
   type GroupBy,
 } from '../../../stores/reportStore'
-import { DateRangePicker } from './DateRangePicker'
+import { PeriodPicker } from '../shared/PeriodPicker'
 import { MultiSelectCombobox } from './MultiSelectCombobox'
 import type { MultiSelectOption } from './MultiSelectCombobox'
 import { Button, SegmentedControl, SelectChip } from '../../ui'
@@ -42,9 +42,11 @@ const GROUP_BY_OPTIONS: { value: GroupBy; label: string }[] = [
 /** The bar as the desktop draws it: one chrome band above the report. */
 export function ReportFiltersBar({ budgetId }: Props) {
   const { activeTab } = useReportStore()
-  if (!hasAnyFilterSupport(activeTab)) return null
+  const hasPeriod = TAB_FILTER_SUPPORT[activeTab].period !== null
+  if (!hasPeriod && !hasAnyFilterSupport(activeTab)) return null
   return (
     <Surface variant="chrome" className="rfb">
+      <PeriodPicker />
       <ReportFiltersContent budgetId={budgetId} />
     </Surface>
   )
@@ -110,16 +112,6 @@ export function ReportFiltersContent({ budgetId, stacked = false }: ContentProps
   return (
     <>
       <div className="rfb__row">
-        {support.dates && (
-          <DateRangePicker
-            startDate={filters.startDate}
-            endDate={filters.endDate}
-            preset={filters.datePreset}
-            onChange={({ start, end }, datePreset) =>
-              setFilters({ startDate: start, endDate: end, datePreset })
-            }
-          />
-        )}
         {offered.views && (views.data?.length ?? 0) > 0 && (
           <SelectChip
             value={filters.viewId ?? ''}

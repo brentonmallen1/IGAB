@@ -40,7 +40,6 @@ import {
   paceCell,
   totalLiabilitiesSub,
 } from './liabilitiesView'
-import { ReportRangeSelect } from './rangeSelect'
 import { useReportMonths } from '../../../stores/reportStore'
 import { formatRate } from '../../../utils/rate'
 import { arrivalMarks } from '../../../utils/trackingStart'
@@ -183,7 +182,6 @@ export function LiabilitiesReport({ budgetId }: Props) {
               {m === 'managed' ? 'From accounts' : 'Manual'}
             </ToggleChip>
           ))}
-          <ReportRangeSelect />
           <LogScaleToggle enabled={logScale} onToggle={() => setLogScale((v) => !v)} />
           <ReportExportButton
             reportId="liabilities"

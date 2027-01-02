@@ -21,7 +21,6 @@ import { ReportNotes } from '../ReportNotes'
 import { MetricRow } from '../MetricRow'
 import { ReportInfoButton } from '../ReportInfoButton'
 import { ReportErrorState } from '../ReportErrorState'
-import { ReportRangeSelect } from './rangeSelect'
 import { ReportExportButton } from '../ReportExportButton/ReportExportButton'
 import { ChartTooltip } from './ChartTooltip'
 import { COLOR_NET, FLOW_COLORS } from './chartColors'
@@ -122,7 +121,6 @@ export function EssentialsReport({ budgetId }: Props) {
             </p>
           </ReportInfoButton>
           <div className="flex-row ms-auto">
-            <ReportRangeSelect />
             <ReportExportButton
               reportId="essentials"
               getRows={() => [
