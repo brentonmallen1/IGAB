@@ -93,6 +93,7 @@ from igab.repositories.txn_filters import (
     PROVISIONALLY_LINKED,
     PURCHASE_ID,
     SPENDING_ROW,
+    SPLIT_PARENT,
     UNCLAIMED_BANK_ROW,
     UNCLAIMED_CARD_ROW,
     UNPAIRED_TRANSFER_LEG,
@@ -1591,13 +1592,13 @@ class TransactionRepository(BaseRepository[Transaction]):
     async def dispensable_rows(self, budget_id: uuid.UUID, since: date, until: date) -> list:
         """Every dispensable row (`DISPENSABLE_ROW`) dated in [since, until]:
         (basket_id, category_id, category_name, group_name, payee_id,
-        payee_name, date, amount), oldest first.
+        payee_name, account_id, memo, date, amount), oldest first.
 
-        Rows, not totals: the report reads three windows (this one, the one
-        before, twelve months of bars) and a purchase's size, and
-        `domain.dispensable` does all of that from one read. A split leg is
-        named by its basket's payee (`PAYEE_OF_RECORD`) and carries its
-        basket's id — the parent's, so a split's legs are one purchase."""
+        Rows, not totals: the report reads two windows by month, payee,
+        category and purchase, and `domain.dispensable` does all of that from
+        one read. A split leg is named by its basket's payee
+        (`PAYEE_OF_RECORD`) and carries its basket's id and memo — the
+        parent's, so a split's legs are one purchase."""
         q = (
             select(
                 PURCHASE_ID.label("basket_id"),
@@ -1606,6 +1607,8 @@ class TransactionRepository(BaseRepository[Transaction]):
                 CategoryGroup.name.label("group_name"),
                 PAYEE_OF_RECORD.label("payee_id"),
                 Payee.name.label("payee_name"),
+                Transaction.account_id,
+                func.coalesce(SPLIT_PARENT.memo, Transaction.memo).label("memo"),
                 Transaction.date,
                 Transaction.amount,
             )

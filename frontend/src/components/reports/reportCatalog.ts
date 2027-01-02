@@ -109,9 +109,9 @@ export const REPORT_CATALOG: Record<ReportTab, ReportCatalogEntry> = {
   dispensable: {
     scope: 'on-budget',
     summary:
-      'How the purchases you could do without add up over the range, against the window just before it.',
+      'Where the money you could have kept went, and whether it stayed within what you set aside for it.',
     counts:
-      'Spending in categories tagged Dispensable, net of refunds; a split counts only its tagged lines.',
+      'Spending in categories tagged Dispensable, net of refunds, in the whole months the range touches; a split counts only its tagged lines. Over by is what those categories went negative by, money saved in earlier months included.',
     leavesOut:
       'Every envelope not tagged Dispensable, transfers, money saved, and pending or off-budget rows.',
   },

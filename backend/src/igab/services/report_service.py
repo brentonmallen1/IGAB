@@ -982,7 +982,7 @@ class ReportService:
         ledger = await plan_ledger(
             self.session, budget_id, window.start, today, category_ids=category_ids
         )
-        balances = await self._envelope_balances(budget_id, list(ledger), window.axis)
+        balances = await self.envelope_balances(budget_id, list(ledger), window.axis)
         return pvs.plan_vs_spent(ledger, window, balances)
 
     async def budget_vs_actual(
@@ -1001,20 +1001,21 @@ class ReportService:
         start, end = months_touched(start_date, end_date, reader_today(today))
         ledger = await plan_ledger(self.session, budget_id, start, end, category_ids=category_ids)
         months = month_starts(start, end)
-        balances = await self._envelope_balances(budget_id, list(ledger), months)
+        balances = await self.envelope_balances(budget_id, list(ledger), months)
         return {
             **pvs.budget_vs_actual(ledger, months, balances),
             "start_date": start,
             "end_date": end,
         }
 
-    async def _envelope_balances(
+    async def envelope_balances(
         self, budget_id: uuid.UUID, category_ids: list[uuid.UUID], months: list[date]
     ) -> dict[uuid.UUID, list[Decimal | None]]:
         """Each category's Available over `[month before months[0], *months]`,
         as the budget page states it (`BudgetService.envelope_series`) — what
-        Plan vs Spent carries in and has left. Read from the page's own walk,
-        so the report cannot disagree with the page about a balance."""
+        Plan vs Spent and the Dispensable report carry in and have left. Read
+        from the page's own walk, so neither can disagree with the page about
+        a balance."""
         if not category_ids or not months:
             return {}
         # Lazily, as the Savings report does: the budget service's module

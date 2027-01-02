@@ -72,7 +72,8 @@ export function OverviewReport({ budgetId }: Props) {
     filters.endDate,
     today(),
     formatMonthShort,
-    formatDayMonth
+    formatDayMonth,
+    formatDate
   )
   const essentialsMonths = data.essentials
     ? monthRange(data.essentials.window_start, data.essentials.window_end, formatMonthShort)

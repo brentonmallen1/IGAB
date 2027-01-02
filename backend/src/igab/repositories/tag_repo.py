@@ -4,9 +4,10 @@ from collections.abc import Sequence
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from igab.db.models import Category, Tag, category_tags, payee_tags
+from igab.db.models import Category, CategoryGroup, Tag, category_tags, payee_tags
 from igab.repositories.base import BaseRepository
 from igab.repositories.category_filters import (
+    BUDGETED_ENVELOPE,
     carries_system_tag,
     on_tag_checklist,
     ticked_on_checklist,
@@ -235,6 +236,26 @@ class TagRepository(BaseRepository[Tag]):
             )
         )
         return {row[0] for row in result.all()}
+
+    async def envelopes_tagged(self, budget_id: uuid.UUID, system_keys: Sequence[str]) -> list:
+        """The same categories, narrowed to the ones the budget plans money in
+        (`BUDGETED_ENVELOPE`: no card's envelope, nothing in a system group),
+        as (category_id, name, group_name) by name."""
+        result = await self.session.execute(
+            select(
+                Category.id.label("category_id"),
+                Category.name,
+                CategoryGroup.name.label("group_name"),
+            )
+            .join(CategoryGroup, CategoryGroup.id == Category.category_group_id)
+            .where(
+                Category.budget_id == budget_id,
+                BUDGETED_ENVELOPE,
+                carries_system_tag(*system_keys),
+            )
+            .order_by(Category.name, Category.id)
+        )
+        return list(result.all())
 
 
 async def seed_system_tags(session: AsyncSession, budget_id: uuid.UUID) -> None:
