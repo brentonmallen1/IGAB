@@ -879,13 +879,21 @@ class SimpleFINService:
         # first, then a day away, and only then may the rest look wider
         # (`settles_within`).
         since_date = since.date()
+        postings_judged_from = self._postings_judged_from(judged_from(since), prepared)
         waiting: list[tuple[Account, FeedRecord]] = prepared
         for reach in MATCH_PASS_REACH:
             deferred: list[tuple[Account, FeedRecord]] = []
             for account, feed in waiting:
                 feed_ids = feed_ids_by_account.get(account.simplefin_account_id or "", set())
                 if not await self._post_feed_row(
-                    budget_id, account, feed, feed_ids, since_date, tally, reach=reach
+                    budget_id,
+                    account,
+                    feed,
+                    feed_ids,
+                    since_date,
+                    postings_judged_from.get(account.id),
+                    tally,
+                    reach=reach,
                 ):
                     deferred.append((account, feed))
             waiting = deferred
@@ -910,7 +918,7 @@ class SimpleFINService:
             [a for a in targets if a.id not in orphaned_ids],
             feed_ids_by_account,
             judged_from(since),
-            prepared,
+            postings_judged_from,
             created_this_run,
         )
         review_queued += newly_queued
@@ -1121,6 +1129,7 @@ class SimpleFINService:
         feed: FeedRecord,
         feed_ids: set[str],
         since_date: date,
+        postings_judged_from: date | None,
         tally: _Tally,
         *,
         reach: int | None,
@@ -1240,8 +1249,19 @@ class SimpleFINService:
                 # and the pair can be answered: holding it, each row would
                 # answer to a bank id of its own and the merge would refuse
                 # them. A hold's link is `_judge_absences`' to settle.
-                await self.txn_service.release_bank_link(candidate)
-            # An id the feed still reports is another transaction's.
+                #
+                # Only where absence is evidence. A window that opens at 14:00
+                # leaves out what posted at noon, and a row that lost a live
+                # id there was open to the wide date window of a typed row: the
+                # next purchase like it was folded in and never imported.
+                retired = (
+                    postings_judged_from is not None
+                    and (candidate.bank_posted_date or candidate.date) >= postings_judged_from
+                )
+                if retired:
+                    await self.txn_service.release_bank_link(candidate)
+            # An id the feed still reports, or was not asked about, is another
+            # transaction's.
             if self.matching_service is not None and (retired or candidate.sync_id is None):
                 await self.matching_service.match_repo.create(
                     synced_transaction_id=new_txn.id,
@@ -1740,13 +1760,32 @@ class SimpleFINService:
             candidate.comparable_date,
         )
 
+    @staticmethod
+    def _postings_judged_from(
+        window_day: date, feed: list[tuple[Account, FeedRecord]]
+    ) -> dict[uuid.UUID, date]:
+        """Per account, the first day a posted row's absence from the feed is
+        evidence that the bank dropped its id. An account whose feed carried no
+        posting is not in the answer: it proves nothing.
+
+        Not before the first day the window covered whole (`judged_from`), nor
+        before the oldest posting that came: a bank may keep less history than
+        the window asks for, and a window widened to reach an old hold would
+        otherwise call every posted row behind the bank's horizon missing.
+        """
+        oldest: dict[uuid.UUID, date] = {}
+        for account, record in feed:
+            if record.posted:
+                oldest[account.id] = min(oldest.get(account.id, record.date), record.date)
+        return {account_id: max(window_day, day) for account_id, day in oldest.items()}
+
     async def _judge_absences(
         self,
         budget_id: uuid.UUID,
         served: list[Account],
         reported_by_account: dict[str, set[str]],
         judged_from_day: date,
-        feed: list[tuple[Account, FeedRecord]],
+        postings_judged_from: dict[uuid.UUID, date],
         created_this_run: list[tuple[Transaction, FeedRecord]],
     ) -> tuple[list[Absence], int]:
         """Act on the linked rows whose bank id the feed no longer carries,
@@ -1767,11 +1806,9 @@ class SimpleFINService:
           account licensed judging a quiet card against no rows at all.
         - **Against that account's own ids**, not the connection's.
         - **A posted row, only back to the oldest posting the account's feed
-          carried.** A bank may keep less history than the window asks for,
-          and a window widened to reach an old hold would otherwise list every
-          posted row between the bank's horizon and the hold as missing. A
-          hold is not bounded so: the bank reports what is still pending
-          whatever its date, which is what the window widening relies on.
+          carried** (`_postings_judged_from`). A hold is not bounded so: the
+          bank reports what is still pending whatever its date, which is what
+          the window widening relies on.
 
         What each kind of row gets is `domain.bank_absence`'s rule; this only
         applies it. A posted row stays missing on every run while the window
@@ -1782,11 +1819,6 @@ class SimpleFINService:
         queued = 0
         prior = await SyncRunRepository(self.session).recent_absences(budget_id)
         still_missing = unreported_postings(prior)
-        oldest_posting: dict[uuid.UUID, date] = {}
-        for acct, record in feed:
-            if record.posted:
-                seen = oldest_posting.get(acct.id)
-                oldest_posting[acct.id] = record.date if seen is None else min(seen, record.date)
         for account in served:
             reported = reported_by_account.get(account.simplefin_account_id or "", set())
             if not reported:
@@ -1826,10 +1858,10 @@ class SimpleFINService:
                     continue
                 absences.append(entry)
 
-            covered = oldest_posting.get(account.id)
+            covered = postings_judged_from.get(account.id)
             for row in (
                 await self.txn_repo.find_unreported_postings(
-                    account.id, "simplefin", max(judged_from_day, covered), reported
+                    account.id, "simplefin", covered, reported
                 )
                 if covered is not None
                 else []

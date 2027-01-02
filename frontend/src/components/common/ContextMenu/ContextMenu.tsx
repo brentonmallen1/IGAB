@@ -89,12 +89,13 @@ export function ContextMenu({
   )
 
   // Only a menu opened from a control: a right-click's has no button to go
-  // back to, and the person's hand is on the mouse.
+  // back to, and the person's hand is on the mouse. The search box where there
+  // is one: `autoFocus` on it did nothing, as the menu is hidden until placed.
   usePopupFocus(
     pos !== null,
     menuRef,
     'current' in anchor ? anchor : null,
-    '[role="menuitem"]:not(:disabled)'
+    'input, [role="menuitem"]:not(:disabled)'
   )
 
   // A press outside, or Escape — and Escape stops here. This menu's own copy
@@ -125,7 +126,6 @@ export function ContextMenu({
           <SearchInput
             size="sm"
             type="text"
-            autoFocus
             value={query}
             placeholder={searchPlaceholder}
             aria-label={searchPlaceholder}

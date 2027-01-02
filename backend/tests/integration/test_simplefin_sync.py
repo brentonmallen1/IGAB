@@ -13,7 +13,7 @@ any remaining exact-amount candidate (including settlement-lagged ones out to
 ±10 days) forces a review match — never a silent duplicate.
 """
 
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from unittest.mock import patch
 
@@ -22,6 +22,7 @@ from sqlalchemy import select
 
 from igab.db.models import ChangeLog, SyncRun, Transaction
 from igab.domain.exceptions import InvariantViolation
+from igab.domain.sync_window import SYNC_OVERLAP_DAYS
 from igab.services.simplefin_service import SimpleFINService
 from igab.services.transaction_service import SplitSpec, TransactionCreate, TransactionUpdate
 from igab.services.undo_service import UndoService
@@ -374,6 +375,40 @@ async def test_a_reissued_posting_under_another_name_can_be_answered(db_session)
     [row] = await _live_rows(db_session, account.id)
     assert (row.sync_id, row.amount, row.cleared) == ("new", Decimal("-40.00"), "cleared")
     assert await services.account_repo.get_balance(account.id) == Decimal("-40.00")
+
+
+async def test_a_row_the_window_opened_after_keeps_its_bank_id(db_session):
+    """Absence is evidence only on days the feed covered whole. The window
+    opens at 14:00, so the bridge leaves out what posted at noon that day. That
+    row once gave up its id for it, and the next purchase like it was folded
+    into it: three purchases, two rows."""
+    services, user, budget, account, conn = await _sync_setup(db_session)
+    now = datetime.now(UTC)
+    day = (now - timedelta(days=6)).date()
+
+    def at(txn: dict) -> dict:
+        posted = datetime.fromtimestamp(txn["posted"], UTC)
+        return {**txn, "posted": int(posted.replace(hour=12, minute=0).timestamp())}
+
+    old = at(bank_txn("old", "-4.50", day, payee="CORNER BAKERY"))
+    other = at(bank_txn("new", "-4.50", day + timedelta(days=2), payee="ZQX FUEL"))
+    again = at(bank_txn("c3", "-4.50", day + timedelta(days=4), payee="CORNER BAKERY"))
+    svc = _service(services, [old])
+    with PATCH_DECRYPT:
+        await svc.sync(conn.id)
+        for payload in ([old, other], [old, other, again]):
+            account.last_simplefin_sync_at = datetime.combine(
+                day + timedelta(days=SYNC_OVERLAP_DAYS), time(14), UTC
+            )
+            await db_session.flush()
+            svc.client = FakeBridge(payload, honour_window=True)
+            await svc.sync(conn.id)
+            [request] = svc.client.requests
+            assert request.since is not None
+            assert request.since.timestamp() > old["posted"], "the window left the old row out"
+
+    rows = await _live_rows(db_session, account.id)
+    assert sorted(r.sync_id or "" for r in rows) == ["c3", "new", "old"]
 
 
 async def test_a_record_beside_a_hold_still_reported_is_not_a_question(db_session):

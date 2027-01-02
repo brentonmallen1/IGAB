@@ -15,15 +15,20 @@ export function usePopupFocus(
   /** The popup is drawn and where it belongs. A hidden element takes no focus. */
   placed: boolean,
   popupRef: RefObject<HTMLElement | null>,
-  /** The control it hangs from, or null for a popup opened at a point. */
+  /** The control it hangs from, or a box around it; null for a popup opened
+   *  at a point. */
   openerRef: RefObject<HTMLElement | null> | null,
   /** What takes focus, as a selector inside the popup; else the popup itself. */
   firstSelector?: string
 ) {
   useEffect(() => {
     const popup = popupRef.current
-    const opener = openerRef?.current
-    if (!placed || !popup || !opener) return
+    const anchor = openerRef?.current
+    if (!placed || !popup || !anchor) return
+    // The page switcher hangs its menu from the box around its button, and a
+    // box cannot take focus back.
+    const at = document.activeElement
+    const opener = at instanceof HTMLElement && anchor.contains(at) ? at : anchor
     let closed = false
     // A dialog's focus trap learns of a new popup from a MutationObserver. Its
     // callback is a microtask queued before this one, and until it has run the
@@ -35,8 +40,9 @@ export function usePopupFocus(
     })
     return () => {
       closed = true
-      const at = document.activeElement
-      if (!at || at === document.body || popup.contains(at)) opener.focus({ preventScroll: true })
+      const now = document.activeElement
+      if (!now || now === document.body || popup.contains(now))
+        opener.focus({ preventScroll: true })
     }
   }, [placed, popupRef, openerRef, firstSelector])
 }

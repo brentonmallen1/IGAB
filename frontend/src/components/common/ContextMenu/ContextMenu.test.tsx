@@ -113,23 +113,26 @@ describe('ContextMenu search', () => {
 })
 
 describe('ContextMenu from the keyboard', () => {
-  function Harness() {
-    const ref = useRef<HTMLButtonElement>(null)
-    const [open, setOpen] = useState(false)
+  function Harness({ searchable = false }) {
+    const button = useRef<HTMLButtonElement>(null)
+    const box = useRef<HTMLDivElement>(null)
+    const [anchor, setAnchor] = useState<typeof button | typeof box | null>(null)
     return (
-      <>
-        <button ref={ref} onClick={() => setOpen(true)}>
+      <div ref={box}>
+        <button ref={button} onClick={() => setAnchor(button)}>
           Actions
         </button>
-        {open && (
+        <button onClick={() => setAnchor(box)}>All pages</button>
+        {anchor && (
           <ContextMenu
-            items={[{ id: 'off', label: 'Unavailable', disabled: true }, ...GROUPS.slice(0, 3)]}
+            items={[{ id: 'off', label: 'Unavailable', disabled: true }, ...GROUPS]}
             onSelect={vi.fn()}
-            onClose={() => setOpen(false)}
-            anchor={ref}
+            onClose={() => setAnchor(null)}
+            anchor={anchor}
+            searchable={searchable}
           />
         )}
-      </>
+      </div>
     )
   }
 
@@ -142,5 +145,25 @@ describe('ContextMenu from the keyboard', () => {
     await user.keyboard('{Enter}')
     expect(screen.queryByRole('menu')).toBeNull()
     expect(screen.getByRole('button', { name: 'Actions' })).toHaveFocus()
+  })
+
+  it('starts in the search box of a menu that has one', async () => {
+    // On the first item, a typed name went nowhere and Enter took that item.
+    const user = userEvent.setup()
+    render(<Harness searchable />)
+    await user.tab()
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(screen.getByLabelText('Search…')).toHaveFocus())
+  })
+
+  it('goes back to the button pressed when it hangs from a box around it', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    const pages = screen.getByRole('button', { name: 'All pages' })
+    pages.focus()
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(screen.getByRole('menuitem', { name: 'Housing' })).toHaveFocus())
+    await user.keyboard('{Escape}')
+    expect(pages).toHaveFocus()
   })
 })
