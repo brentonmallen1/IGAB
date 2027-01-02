@@ -236,7 +236,7 @@ export const GLOSSARY: GlossaryEntry[] = [
     id: 'zero-based-budgeting',
     term: 'Zero-based budgeting',
     aliases: ['zero based', 'envelope budgeting', 'envelopes'],
-    short: 'Give every incoming pound or dollar a job until none is unassigned.',
+    short: 'Assign every incoming pound or dollar to a category until none is left over.',
     body: 'Rather than tracking spending against a forecast, you assign all the money you actually have to specific categories. When nothing is left unassigned, the budget balances — not because you spent nothing, but because every amount has a purpose.',
     inIgab:
       'The Budget page is this. Money arrives in Ready to Assign, and you distribute it into categories until Ready to Assign reaches zero.',

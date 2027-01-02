@@ -9,6 +9,7 @@
 </p>
 
 <p align="center">
+  <a href="https://brentonmallen1.github.io/IGAB/">Website</a> •
   <a href="#features">Features</a> •
   <a href="#screenshots">Screenshots</a> •
   <a href="#getting-started">Getting Started</a> •
@@ -28,9 +29,9 @@
 
 ## Why IGAB?
 
-IGAB is a **zero-based envelope budgeting app** you run yourself. Give every
-dollar a job, sync transactions straight from your bank, reconcile against
-statements, and understand where your money actually goes — without a
+IGAB is a **zero-based envelope budgeting app** you run yourself. Plan
+what each dollar is for, sync transactions straight from your bank, reconcile
+against statements, and understand where your money actually goes — without a
 subscription, and without your financial history living on someone else's
 servers.
 
@@ -48,7 +49,7 @@ product trying to impress you.
 Your financial data is deeply personal. IGAB keeps it that way:
 
 - **Runs entirely on your hardware** — your server, your database, your backups
-- **No analytics, no tracking, no telemetry** — zero data leaves your network
+- **No analytics, no tracking, no telemetry** — every outside connection is one you turn on
 - **No subscription fees** — no incentive to monetize your spending patterns
 - **Bank sync through SimpleFIN** — you control the connection, encrypted tokens stored locally
 - **Optional AI features use local Ollama** — even the AI runs on your machine
@@ -59,7 +60,7 @@ Twenty-seven reports in six groups, all reading the same ledger:
 
 | Group | Reports |
 | --- | --- |
-| Overview | To-be-assigned, net worth, burn rate, savings rate, and top spending on one dashboard |
+| Overview | Ready to Assign, net worth, burn rate, savings rate, and top spending on one dashboard |
 | Financial State | Net worth, account composition, liabilities, savings, savings rate, essentials, income split, emergency fund |
 | Cash Flow | Income vs. expenses, income by source, burn rate, cash flow (a Sankey diagram), projection |
 | Budget | Plan vs. spent, category history, volatility |
@@ -80,7 +81,7 @@ export a report as CSV, JSON, or PNG.
   <img src="screenshots/budget.png" alt="Monthly budget grid with category groups, targets, and available balances" width="900" />
 </p>
 
-<p align="center"><em>The budget grid — every dollar assigned a job.</em></p>
+<p align="center"><em>The budget grid — every dollar has a place to go.</em></p>
 
 <p align="center">
   <img src="screenshots/accounts.png" alt="Checking account register with cleared, uncleared, and working balances" width="900" />
@@ -171,9 +172,10 @@ export a report as CSV, JSON, or PNG.
 ### AI Assist *(optional)*
 
 Everything here runs against your own [Ollama](https://ollama.com/) server
-and switches off cleanly when AI is disabled or unreachable. Nothing leaves
-your network unless you switch on link reading, below, which is off as
-shipped.
+and switches off cleanly when AI is disabled or unreachable. With a local
+model, nothing leaves your network except in two cases: link reading, below,
+which is off as shipped, and dictation, which some browsers send to their own
+speech service.
 
 - **Ask the budget** — a chat panel beside the page, with separate
   conversations kept and summarised as they grow. It answers from queries

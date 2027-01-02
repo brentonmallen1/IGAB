@@ -1,0 +1,138 @@
+title: IGAB: envelope budgeting on your own server
+description: Envelope budgeting for your household that runs on your own server. Free, open source, no tracking, and AI only if you turn it on.
+
+<section class="hero">
+  <div class="w">
+    <div class="lead">
+      <h1>I've got a&nbsp;budget.</h1>
+      <div>
+        <p>
+          IGAB is envelope budgeting for your household. It runs on your own server, so your finances stay with you.
+        </p>
+        <div class="row">
+          <a class="btn" href="install.html">Install IGAB</a><a class="btn q" href="install.html#ynab">Coming from YNAB?</a>
+        </div>
+      </div>
+    </div>
+    <ul class="vow">
+      <li>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg
+        ><a href="install.html">Self-hosted</a>
+      </li>
+      <li>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg
+        ><a href="privacy.html">No tracking, no account with us</a>
+      </li>
+      <li>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg
+        ><a href="ai.html">AI is optional, and runs locally</a>
+      </li>
+    </ul>
+    <div class="bud">
+      <div class="tba">
+        <div><span>Ready to Assign</span><b class="num" id="left"></b></div>
+        <div class="row"><button class="btn" id="go" type="button"></button></div>
+      </div>
+      <p class="say" id="say" aria-live="polite"></p>
+      <div class="envs" id="envs"></div>
+    </div>
+    <p class="cap">Sample figures.</p>
+  </div>
+</section>
+<section style="padding-top: 0">
+  <div class="w">
+    <h2>See the whole month on one screen.</h2>
+    <p class="sub">
+      What you assigned, what you spent and what is left, for every category. This is the app with its sample budget.
+    </p>
+    <div class="shot"><!--shot budget | The IGAB budget page--></div>
+  </div>
+</section>
+<section class="tone">
+  <div class="w">
+    <ul class="go">
+      <li>
+        <a href="budget.html"
+          ><b>Budget</b><span>Fund envelopes, cover overspending, and keep every account reconciled.</span
+          ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg
+        ></a>
+      </li>
+      <li>
+        <a href="reports.html"
+          ><b>Reports</b><span>Where the money went, what you could do without, and whether you are getting ahead.</span
+          ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg
+        ></a>
+      </li>
+      <li>
+        <a href="guide.html"
+          ><b>Guide</b><span>What to do with the next dollar, worked out from your own numbers.</span
+          ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg
+        ></a>
+      </li>
+    </ul>
+  </div>
+</section>
+<section>
+  <div class="w">
+    <h2>See what leaves your server.</h2>
+    <p class="sub">
+      IGAB starts with every outside connection off. Turn features on here and see exactly what each one sends.
+    </p>
+    <div class="gate">
+      <div class="tg" id="tg" role="group" aria-label="Turn features on"></div>
+      <div class="lv" id="lv" aria-live="polite"></div>
+    </div>
+    <p style="margin-top: 26px"><a href="privacy.html">Every connection, in full</a></p>
+  </div>
+</section>
+<section class="tone">
+  <div class="w two">
+    <div>
+      <h2>AI is off until you turn it on.</h2>
+      <p class="sub">
+        Without it, you still have the whole budget, every report, bank sync and the Guide. With it, the model runs on
+        your own Ollama server, and it asks before it changes your budget.
+      </p>
+      <p style="margin-top: 22px"><a href="ai.html">What the AI can do</a></p>
+    </div>
+    <div class="scan">
+      <div class="paper">
+        <div class="c">CORNER MARKET</div>
+        <div><span>Bananas</span><span>1.89</span></div>
+        <div><span>Chicken</span><span>11.40</span></div>
+        <div><span>Rice 5 lb</span><span>7.25</span></div>
+        <div><span>Dish soap</span><span>4.49</span></div>
+        <div><span>Sponges</span><span>3.97</span></div>
+        <div><b>TOTAL</b><b>29.00</b></div>
+      </div>
+      <div class="sl">
+        <span class="pill">Waiting for you</span>
+        <h3 style="margin: 10px 0">Corner Market</h3>
+        <div><span>Groceries</span><b class="num">−$20.54</b></div>
+        <div><span>Household</span><b class="num">−$8.46</b></div>
+        <div><b>Total</b><b class="num">−$29.00</b></div>
+      </div>
+    </div>
+  </div>
+</section>
+<section>
+  <div class="w two top">
+    <div>
+      <h2>It runs at your house.</h2>
+      <p class="sub">
+        One container on a home server, a NAS or a spare computer. Free, open source, and no subscription.
+      </p>
+      <div class="row" style="margin-top: 26px">
+        <a class="btn" href="install.html">Install IGAB</a
+        ><a class="btn q" href="https://github.com/brentonmallen1/IGAB">Read the source</a>
+      </div>
+    </div>
+    <pre>
+docker run -d --name igab \
+  -p 8080:8080 -v ./data:/data \
+  -e SECRET_KEY=$(openssl rand -hex 32) \
+  -e ADMIN_PASSWORD=your-password \
+  ghcr.io/brentonmallen1/igab-aio:latest</pre>
+  </div>
+</section>
+<script src="home.js" defer></script>
