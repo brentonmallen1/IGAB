@@ -226,6 +226,7 @@ ci:
     set -euo pipefail
     echo "── personal data ──"             && python3 scripts/check-pii.py
     echo "── file-length budget ──"         && python3 scripts/check-size.py
+    echo "── website ──"                   && python3 scripts/website.py
     # src/ AND tests/. Leaving tests out is how 110 of them drifted out of
     # format and collected 141 lint errors while CI stayed green.
     echo "── backend: ruff check ──"        && cd backend && uv run ruff check src/ tests/
@@ -259,6 +260,11 @@ coverage:
     echo "── frontend ──"
     cd ../frontend && npx vitest run --coverage --coverage.reporter=text --coverage.reporter=html
     echo "  html: frontend/coverage/index.html"
+
+# Build the project website and serve it at http://localhost:8321
+website:
+    python3 scripts/website.py
+    python3 -m http.server 8321 --bind 127.0.0.1 --directory website/dist
 
 # ─── Production ───────────────────────────────────────────────────────────────
 

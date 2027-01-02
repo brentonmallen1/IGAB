@@ -18,6 +18,7 @@ Self-hosted YNAB-like envelope budgeting app. Single-user, zero-based budgeting.
 - `just lint-backend` / `just format-backend` — ruff check/format
 - `just typecheck-backend` — ty type checking
 - `just check-backend` — run all backend quality checks (lint + typecheck)
+- `just website` — build the project website (`website/`, published to GitHub Pages from main) and serve it locally
 - `just check-pii` — refuse to ship personal data; runs first in `just ci`
 - `just typecheck` — frontend TypeScript type check (`tsc`)
 - `just test-backend` / `just test-frontend` — run tests in Docker

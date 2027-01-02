@@ -59,6 +59,7 @@ frontend/
     stores/          # Zustand stores
     api/             # React Query + axios API layer
     themes/          # theme definitions (CSS custom properties)
+website/             # project website: plain HTML, built by scripts/website.py
 docker-compose.yml   # dev stack + production profile (nginx, db-backup)
 justfile             # all commands — run `just` to list them
 CHECKLIST.md         # living roadmap / phase tracker

@@ -1,0 +1,44 @@
+title: Install: IGAB
+description: Run IGAB with one container on Docker or Unraid, and bring your YNAB budget with you.
+
+<section class="ph">
+  <div class="w">
+    <h1>Set it up at home.</h1>
+    <p class="sub">Free and open source under the AGPL. You need Docker, or Unraid with the included template.</p>
+  </div>
+</section>
+<section>
+  <div class="w two top">
+    <div>
+      <h2>Start with one container.</h2>
+      <p class="sub">
+        It holds the database, the app and the backups. Ask it for a sample budget and look around before you enter
+        anything.
+      </p>
+      <div class="row" style="margin-top: 22px">
+        <button class="btn" data-copy="cmd">Copy command</button
+        ><a class="btn q" href="https://github.com/brentonmallen1/IGAB/blob/main/docs/deployment.md"
+          >Deployment guide</a
+        >
+      </div>
+    </div>
+    <pre id="cmd">
+docker run -d --name igab \
+  -p 8080:8080 -v ./data:/data \
+  -e SECRET_KEY=$(openssl rand -hex 32) \
+  -e ADMIN_PASSWORD=your-password \
+  ghcr.io/brentonmallen1/igab-aio:latest</pre>
+  </div>
+</section>
+<section class="tone" id="ynab">
+  <div class="w two top">
+    <h2>Start where YNAB left off.</h2>
+    <div>
+      <p style="font-size: 1.16rem">
+        Import your full export: accounts, categories, transactions and budget history. Every envelope opens at YNAB's
+        own figure for the last complete month, and the import tells you wherever the two differ.
+      </p>
+      <p class="sub">You can leave IGAB the same way. It exports a readable zip in YNAB's format.</p>
+    </div>
+  </div>
+</section>
