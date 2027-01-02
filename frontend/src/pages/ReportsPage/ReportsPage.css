@@ -98,22 +98,6 @@
   flex-shrink: 0;
 }
 
-/* ─── Horizontal tabs ────────────────────────────────────────────────────── */
-
-.reports-nav__tabs {
-  overflow-x: auto;
-  flex: 1;
-}
-
-.reports-nav__tabs::-webkit-scrollbar {
-  height: 4px;
-}
-
-.reports-nav__tabs::-webkit-scrollbar-thumb {
-  background: var(--border-color);
-  border-radius: 2px;
-}
-
 /* ─── Content area ────────────────────────────────────────────────────────── */
 
 .reports-content {

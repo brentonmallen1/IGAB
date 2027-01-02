@@ -105,7 +105,6 @@ export function GuidePage() {
       <nav className="guide-nav" aria-label="Guide navigation">
         <Tabs
           label="Guide sections"
-          className="guide-nav__tabs"
           value={activeTab}
           onValueChange={setActiveTab}
           options={tabs.map((tab) => ({ value: tab.id, label: tab.label }))}
