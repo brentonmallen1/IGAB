@@ -3,6 +3,7 @@ import {
   addDaysISO,
   daysBetween,
   monthsPeriod,
+  monthWithin,
   monthWindow,
   previousWindow,
   wholeMonthWindow,
@@ -122,5 +123,24 @@ describe('wholeMonthWindow', () => {
     expect(wholeMonthWindow('2026-02-01')).toEqual({ start: '2026-02-01', end: '2026-02-28' })
     expect(wholeMonthWindow('2028-02')).toEqual({ start: '2028-02-01', end: '2028-02-29' })
     expect(wholeMonthWindow('2099-12-15')).toEqual({ start: '2099-12-01', end: '2099-12-31' })
+  })
+})
+
+describe('monthWithin', () => {
+  const range = { startDate: '2026-07-10', endDate: '2026-09-20' }
+
+  it('is the part of the month the range covers', () => {
+    expect(monthWithin('2026-07-01', range)).toEqual({
+      startDate: '2026-07-10',
+      endDate: '2026-07-31',
+    })
+    expect(monthWithin('2026-08-01', range)).toEqual({
+      startDate: '2026-08-01',
+      endDate: '2026-08-31',
+    })
+    expect(monthWithin('2026-09-01', range)).toEqual({
+      startDate: '2026-09-01',
+      endDate: '2026-09-20',
+    })
   })
 })

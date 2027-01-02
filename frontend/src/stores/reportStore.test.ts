@@ -6,6 +6,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  essentialsDrill,
   expensesDrill,
   filterSupport,
   incomeDrill,
@@ -82,6 +83,17 @@ describe('expensesDrill', () => {
     // Income vs Expenses passed `direction: 'outflow'`: a bar of 15,300 net
     // opened 19,400 of purchases with the 4,100 of refunds left out.
     expect(expensesDrill('Expenses', window, ['spending']).direction).toBeUndefined()
+  })
+})
+
+describe('essentialsDrill', () => {
+  it("is the spending drill, held to the Essential tier's rows", () => {
+    const window = { startDate: '2026-08-01', endDate: '2026-08-31' }
+    const target = { categoryIds: ['cat-1'] }
+    expect(essentialsDrill('Rent', window, ['spending'], target)).toEqual({
+      ...expensesDrill('Rent', window, ['spending'], target),
+      necessityTier: 'essential',
+    })
   })
 })
 

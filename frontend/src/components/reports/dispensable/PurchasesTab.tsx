@@ -93,13 +93,12 @@ export function PurchasesTab({ data }: { data: DispensableReport }) {
         >
           {rows.slice(0, shown).map((p) => (
             <TableRow key={p.transaction_id}>
-              <TableCell>
-                <Button variant="link" size="sm" asChild>
+              <TableCell sub={p.memo}>
+                <Button variant="link" asChild>
                   <Link to={transactionHref({ id: p.transaction_id, account_id: p.account_id })}>
                     {p.payee_name ?? NO_PAYEE}
                   </Link>
                 </Button>
-                {p.memo && <span className="block text-xs text-fg-muted">{p.memo}</span>}
               </TableCell>
               <TableCell quiet className="phone:hidden">
                 {p.category_names.join(', ')}

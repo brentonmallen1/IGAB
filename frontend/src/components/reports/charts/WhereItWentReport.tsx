@@ -6,6 +6,7 @@ import {
   useReportStore,
   type GroupBy,
   type WhereItWentView,
+  expensesDrill,
 } from '../../../stores/reportStore'
 import { usePayeeAnalysisReport, useSpendingGroupedReport } from '../../../api/reports'
 import { useFormatters } from '../../../hooks/useFormatters'
@@ -33,7 +34,7 @@ import './WhereItWentReport.css'
 import { ReportHeader } from '../ReportHeader'
 import { ReportPeriod } from '../shared/ReportPeriod'
 import { ReportTitle } from '../shared/ReportTitle'
-import { Button, SegmentedControl } from '../../ui'
+import { Button, SegmentedControl, Table, TableCell, TableHeaderCell, TableRow } from '../../ui'
 
 interface Props {
   budgetId: string
@@ -157,28 +158,23 @@ export function WhereItWentReport({ budgetId }: Props) {
       return
     }
     if (!spendingQ.data) return
-    setDrillDown({
-      kind: 'category',
-      label: line.name,
-      scope: 'leaf',
-      ...categoryTarget(line.members),
-      activityClasses: spendingQ.data.counted_classes,
-      ...window,
-    })
+    setDrillDown(
+      expensesDrill(line.name, window, spendingQ.data.counted_classes, categoryTarget(line.members))
+    )
   }
 
   /** Every transaction of the opened group — what its line in the group
    *  table added up. */
   function openGroupTransactions() {
     if (!opened || !spendingQ.data) return
-    setDrillDown({
-      kind: 'category-group',
-      label: opened.name,
-      scope: 'leaf',
-      ...categoryTarget(opened.lines.flatMap((l) => l.members)),
-      activityClasses: spendingQ.data.counted_classes,
-      ...window,
-    })
+    setDrillDown(
+      expensesDrill(
+        opened.name,
+        window,
+        spendingQ.data.counted_classes,
+        categoryTarget(opened.lines.flatMap((l) => l.members))
+      )
+    )
   }
 
   const lastRow = table.rows.length - 1
@@ -290,67 +286,57 @@ export function WhereItWentReport({ budgetId }: Props) {
               }}
             />
           ) : (
-            <table className="report-table wiw__table">
-              <caption className="sr-only">
-                Where the spending went, by {LINE_HEADINGS[lineMode].toLowerCase()}
-              </caption>
-              <thead>
-                <tr>
-                  <th scope="col" className="wiw__name">
-                    {LINE_HEADINGS[lineMode]}
-                  </th>
+            <Table
+              className="wiw__table"
+              label={`Where the spending went, by ${LINE_HEADINGS[lineMode].toLowerCase()}`}
+              head={
+                <>
+                  <TableHeaderCell>{LINE_HEADINGS[lineMode]}</TableHeaderCell>
                   {showGroupColumn && (
-                    <th scope="col" className="wiw__name wiw__group">
-                      Group
-                    </th>
+                    <TableHeaderCell className="wiw__group">Group</TableHeaderCell>
                   )}
-                  <th scope="col" className="wiw__num">
-                    Spent
-                  </th>
-                  <th scope="col" className="wiw__num">
-                    Share
-                  </th>
-                  <th scope="col" className="wiw__num">
-                    Running share
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {table.rows.map(({ line, share, cumulative, crosses80 }, i) => (
-                  <WhereRow
-                    key={line.id}
-                    line={line}
-                    opens={lineMode === 'group' ? 'group' : 'transactions'}
-                    showGroup={showGroupColumn}
-                    spent={formatMoney(line.total)}
-                    share={shareLabel(share)}
-                    cumulative={runningLabel(cumulative)}
-                    marked={crosses80 && i < lastRow}
-                    onOpen={() => openLine(line)}
-                  />
-                ))}
-              </tbody>
-              <tfoot>
-                <tr>
-                  <td>{footer.totalLabel}</td>
-                  {showGroupColumn && <td className="wiw__group" />}
-                  <td className="wiw__num tabular">{formatMoney(footer.shown)}</td>
-                  <td className="wiw__num tabular">
-                    {footer.share === null ? '' : shareLabel(footer.share)}
-                  </td>
-                  <td />
-                </tr>
-                {footer.wider !== null && (
-                  <tr className="wiw__of">
-                    <td>{footer.widerLabel}</td>
-                    {showGroupColumn && <td className="wiw__group" />}
-                    <td className="wiw__num tabular">{formatMoney(footer.wider)}</td>
-                    <td />
-                    <td />
-                  </tr>
-                )}
-              </tfoot>
-            </table>
+                  <TableHeaderCell align="end">Spent</TableHeaderCell>
+                  <TableHeaderCell align="end">Share</TableHeaderCell>
+                  <TableHeaderCell align="end">Running share</TableHeaderCell>
+                </>
+              }
+            >
+              {table.rows.map(({ line, share, cumulative, crosses80 }, i) => (
+                <WhereRow
+                  key={line.id}
+                  line={line}
+                  opens={lineMode === 'group' ? 'group' : 'transactions'}
+                  showGroup={showGroupColumn}
+                  spent={formatMoney(line.total)}
+                  share={shareLabel(share)}
+                  cumulative={runningLabel(cumulative)}
+                  marked={crosses80 && i < lastRow}
+                  onOpen={() => openLine(line)}
+                />
+              ))}
+              <TableRow total>
+                <TableCell>{footer.totalLabel}</TableCell>
+                {showGroupColumn && <TableCell className="wiw__group" />}
+                <TableCell align="end">{formatMoney(footer.shown)}</TableCell>
+                <TableCell align="end">
+                  {footer.share === null ? '' : shareLabel(footer.share)}
+                </TableCell>
+                <TableCell />
+              </TableRow>
+              {/* The wider set the payee rows were taken from: context under
+                  the total, not a second total. */}
+              {footer.wider !== null && (
+                <TableRow>
+                  <TableCell quiet>{footer.widerLabel}</TableCell>
+                  {showGroupColumn && <TableCell className="wiw__group" />}
+                  <TableCell align="end" quiet>
+                    {formatMoney(footer.wider)}
+                  </TableCell>
+                  <TableCell />
+                  <TableCell />
+                </TableRow>
+              )}
+            </Table>
           )}
         </div>
       )}
@@ -381,14 +367,12 @@ function WhereRow({
 }) {
   return (
     <>
-      <tr className={marked ? 'wiw__row--crosses' : undefined}>
-        <td className="wiw__name">
+      <TableRow>
+        <TableCell className="wiw__name">
           {/* A button, not a clickable row, so every line opens from the
               keyboard too. */}
-          <button
-            data-raw-control="row"
-            type="button"
-            className="report-table__drill"
+          <Button
+            variant="link"
             onClick={onOpen}
             aria-label={
               opens === 'group'
@@ -397,13 +381,19 @@ function WhereRow({
             }
           >
             {line.name}
-          </button>
-        </td>
-        {showGroup && <td className="wiw__name wiw__group">{line.groupName ?? ''}</td>}
-        <td className="wiw__num tabular">{spent}</td>
-        <td className="wiw__num tabular wiw__muted">{share}</td>
-        <td className="wiw__num tabular">{cumulative}</td>
-      </tr>
+          </Button>
+        </TableCell>
+        {showGroup && (
+          <TableCell quiet className="wiw__group">
+            {line.groupName ?? ''}
+          </TableCell>
+        )}
+        <TableCell align="end">{spent}</TableCell>
+        <TableCell align="end" quiet>
+          {share}
+        </TableCell>
+        <TableCell align="end">{cumulative}</TableCell>
+      </TableRow>
       {marked && (
         // Cell for cell with the rows, not one spanning cell: the phone hides
         // the Group column, and a span counted with it drew a phantom column.

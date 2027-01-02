@@ -5,19 +5,22 @@
  */
 import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { useReportStore } from '../../../stores/reportStore'
+import { useReportStore, type ReportTab } from '../../../stores/reportStore'
 import { makeTransaction } from '../../../test-utils/factories'
 import type { Transaction } from '../../../types'
 import { DrillDownPanel } from './DrillDownPanel'
 
-const h = vi.hoisted(() => ({ rows: [] as unknown[] }))
+const h = vi.hoisted(() => ({ rows: [] as unknown[], asked: {} as { accountIds?: string[] } }))
 
 vi.mock('../../../api/transactions', () => ({
-  useBudgetTransactions: () => ({
-    data: { transactions: h.rows, total_count: h.rows.length, total_amount: 0 },
-    isLoading: false,
-    isError: false,
-  }),
+  useBudgetTransactions: (_budget: string, params: { accountIds?: string[] }) => {
+    h.asked = params
+    return {
+      data: { transactions: h.rows, total_count: h.rows.length, total_amount: 0 },
+      isLoading: false,
+      isError: false,
+    }
+  },
 }))
 vi.mock('../../../api/accounts', () => ({
   useAccounts: () => ({
@@ -82,5 +85,23 @@ describe('the drill-down category column', () => {
     categoryColumn([{ category_id: 'gifts-bdays' }])
     fireEvent.mouseEnter(screen.getByText('Gifts'))
     expect(await screen.findByRole('tooltip')).toHaveTextContent('Birthdays › Gifts')
+  })
+})
+
+describe('the account filter', () => {
+  const askedUnder = (activeTab: ReportTab) => {
+    useReportStore.setState({ activeTab })
+    useReportStore.getState().setFilters({ accountIds: ['checking'] })
+    // Changing the filters closes the list.
+    useReportStore.setState({ drillDown: { scope: 'leaf', label: 'x' } as never })
+    categoryColumn([])
+    return h.asked.accountIds
+  }
+
+  it('narrows the list only under a report that reads it', () => {
+    // The filter is shared: one picked on Where it went cut the rows under an
+    // Income vs Expenses bar that had counted every account.
+    expect(askedUnder('where-it-went')).toEqual(['checking'])
+    expect(askedUnder('income-expense')).toBeUndefined()
   })
 })

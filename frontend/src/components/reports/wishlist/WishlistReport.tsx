@@ -240,21 +240,19 @@ export function WishlistReport({ budgetId }: Props) {
                 >
                   {data.let_go.map((row) => (
                     <TableRow key={row.item_id}>
-                      <TableCell>
-                        <span className="block font-semibold text-fg">{row.name}</span>
-                        <span className="block text-xs text-fg-muted">
-                          {[
-                            ownerName(row.owner_user_id),
-                            row.let_go_on ? letGoDay(row.let_go_on) : null,
-                            letGoWhen(row.waited_out),
-                          ]
-                            .filter(Boolean)
-                            .join(' · ')}
-                        </span>
+                      <TableCell
+                        className="font-semibold"
+                        sub={[
+                          ownerName(row.owner_user_id),
+                          row.let_go_on ? letGoDay(row.let_go_on) : null,
+                          letGoWhen(row.waited_out),
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      >
+                        {row.name}
                       </TableCell>
-                      <TableCell align="end" className="whitespace-nowrap tabular-nums">
-                        {formatMoney(row.price)}
-                      </TableCell>
+                      <TableCell align="end">{formatMoney(row.price)}</TableCell>
                       {/* No reason reads as such, never as an empty quote. */}
                       <TableCell quiet={!row.reason} className={row.reason ? '' : 'italic'}>
                         {row.reason ?? 'No reason given'}

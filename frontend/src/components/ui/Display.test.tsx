@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { fireEvent, render, screen } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
 import {
   Badge,
   MediaSlot,
@@ -104,6 +104,44 @@ describe('Table', () => {
     const row = screen.getByRole('row', { name: /Monitor arm/ })
     expect(row).toHaveAttribute('data-marked', 'true')
     expect(row.className).toContain('edge-mark')
+  })
+
+  it('points a sorted column the way it reads, and only that one', () => {
+    const sort = vi.fn()
+    render(
+      <Table
+        label="t"
+        head={
+          <>
+            <TableHeaderCell aria-sort="descending" onClick={sort}>
+              Balance
+            </TableHeaderCell>
+            <TableHeaderCell aria-sort="ascending">Rate</TableHeaderCell>
+            <TableHeaderCell>Name</TableHeaderCell>
+          </>
+        }
+      >
+        {null}
+      </Table>
+    )
+    const heads = screen.getAllByRole('columnheader')
+    expect(heads.map((h) => h.textContent)).toEqual(['Balance ↓', 'Rate ↑', 'Name'])
+    fireEvent.click(heads[0])
+    expect(sort).toHaveBeenCalledOnce()
+  })
+
+  it('sets a total row apart, puts a sub-line under its cell, and reddens a loss', () => {
+    render(
+      <Table label="t" head={<TableHeaderCell>Name</TableHeaderCell>}>
+        <TableRow total>
+          <TableCell sub="Everyday">All</TableCell>
+          <TableCell negative>-$5.00</TableCell>
+        </TableRow>
+      </Table>
+    )
+    expect(screen.getByRole('row', { name: /All/ })).toHaveClass('border-edge-strong')
+    expect(screen.getByText('Everyday')).toHaveClass('block', 'text-xs')
+    expect(screen.getByRole('cell', { name: '-$5.00' })).toHaveClass('text-negative')
   })
 
   it('a clipped cell keeps its whole text as a title', () => {

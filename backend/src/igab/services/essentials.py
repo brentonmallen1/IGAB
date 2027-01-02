@@ -18,7 +18,7 @@ from decimal import Decimal
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from igab.domain.activity_class import NecessityTier, basis_is_chosen
+from igab.domain.activity_class import COST_OF_LIVING_CLASSES, NecessityTier, basis_is_chosen
 from igab.domain.dates import complete_month_window, history_index, month_starts
 from igab.domain.money import quantize_cents
 from igab.domain.runway import MoneyBasis, SpendingBasis, figure
@@ -295,6 +295,9 @@ async def essentials_summary(
         #: How many complete months the table's averages divide by: `months`,
         #: or fewer when the history is younger than that.
         "months_averaged": n,
+        #: The classes the figures count, so the list a figure opens is not
+        #: widened by a move to savings filed to the same category.
+        "counted_classes": [c.value for c in COST_OF_LIVING_CLASSES],
         "monthly_series": monthly_series(rows, months_list),
     }
     if not head["tagged"]:

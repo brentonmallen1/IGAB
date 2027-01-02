@@ -7,13 +7,14 @@ contradicts the number they clicked. The drill path had no class parameter, so
 this could not be fixed on the client.
 """
 
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 from sqlalchemy import select
 
-from igab.db.models import Account
+from igab.db.models import Account, Category
 from igab.repositories.transaction_repo import TransactionRepository
+from igab.services.report_basics import income_by_source
 from igab.services.report_service import ReportService
 
 from .factories import (
@@ -21,6 +22,7 @@ from .factories import (
     create_budget,
     create_category,
     create_category_group,
+    create_payee,
     create_transaction,
     create_user,
 )
@@ -276,6 +278,54 @@ class TestTheDayOfWeekDrillMatchesTheBar:
 
         assert classes == ["debt_interest", "investment_return", "spending"]
         assert bar == drilled == Decimal("20.00")
+
+
+class TestAnIncomeSourceOpensItsOwnRows:
+    async def test_the_list_totals_the_sources_line(self, api_client, db_session):
+        """A clawback comes off the payee's line, so its list must hold it;
+        and a purchase from the same payee is not income."""
+        budget = await _world(db_session, api_client.test_user)
+        checking = next(a for a in await _accounts(db_session, budget) if a.name == "Checking")
+        rta = (
+            await db_session.execute(
+                select(Category).where(
+                    Category.budget_id == budget.id, Category.name == "Ready to Assign"
+                )
+            )
+        ).scalar_one()
+        groceries = (
+            await db_session.execute(
+                select(Category).where(
+                    Category.budget_id == budget.id, Category.name == "Groceries"
+                )
+            )
+        ).scalar_one()
+        pay = await create_payee(db_session, budget, "Northwind Payserv")
+        # The report counts complete months, so last month.
+        day = MONTH_START - timedelta(days=1)
+        for amount, category in (("2000.00", rta), ("-150.00", rta), ("-30.00", groceries)):
+            await create_transaction(
+                db_session, budget, checking, amount, day, category=category, payee=pay
+            )
+        await db_session.commit()
+
+        window = {"start_date": day.replace(day=1).isoformat(), "end_date": day.isoformat()}
+        report = await income_by_source(db_session, budget.id, 1)
+        line = next(s for s in report["sources"] if s["payee_id"] == pay.id)
+        listing = await api_client.get(
+            f"/api/v1/{budget.id}/transactions",
+            params={
+                **window,
+                "scope": "leaf",
+                "posted_only": "true",
+                "cash_flow_only": "true",
+                "activity_classes": "income",
+                "payee_ids": str(pay.id),
+            },
+        )
+        assert listing.status_code == 200, listing.text
+        drilled = Decimal(str(listing.json()["total_amount"]))
+        assert line["total"] == drilled == Decimal("1850.00")
 
 
 async def _accounts(db_session, budget):

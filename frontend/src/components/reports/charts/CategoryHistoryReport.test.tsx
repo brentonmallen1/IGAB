@@ -118,6 +118,18 @@ describe('CategoryHistoryReport', () => {
     expect(headers).toEqual(['Month', 'Assigned', 'Moved in', 'Spent', 'Activity', 'Available'])
   })
 
+  it('opens the rows a month spent', () => {
+    useReportStore.setState({ historyCategoryId: 'c1' })
+    render(<CategoryHistoryReport budgetId="b1" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Spent, Jul 26: $70.00. Show the rows' }))
+    expect(useReportStore.getState().drillDown).toMatchObject({
+      categoryIds: ['c1'],
+      planSpent: true,
+      startDate: '2026-07-01',
+      endDate: '2026-07-31',
+    })
+  })
+
   it('states which accounts it reads', () => {
     useReportStore.setState({ historyCategoryId: 'c1' })
     render(<CategoryHistoryReport budgetId="b1" />)

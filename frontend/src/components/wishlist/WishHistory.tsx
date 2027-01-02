@@ -214,17 +214,11 @@ function LetGoTable({ items, ownerName, money, formatDate, onPutBack, puttingBac
             <TableCell quiet className="whitespace-nowrap">
               {ownerName(wish.owner_user_id)}
             </TableCell>
-            <TableCell align="end" className="whitespace-nowrap">
+            <TableCell align="end" sub={wish.quantity > 1 && eachLine(wish, money)}>
               {money(wish.total_now)}
-              {wish.quantity > 1 && (
-                <span className="block text-xs text-fg-secondary tabular-nums">
-                  {eachLine(wish, money)}
-                </span>
-              )}
             </TableCell>
-            <TableCell quiet className="whitespace-nowrap">
+            <TableCell quiet className="whitespace-nowrap" sub={after}>
               {wish.let_go_on ? formatDate(wish.let_go_on) : '—'}
-              {after && <span className="block text-xs text-fg-muted">{after}</span>}
             </TableCell>
             <TableCell quiet>{wish.let_go_reason ?? ''}</TableCell>
             <TableCell align="end">

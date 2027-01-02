@@ -8,12 +8,19 @@ import { otherBand } from '../drillDownTotals'
 import { categoryKey } from '../drillScope'
 import { chartColor, COLOR_OTHER } from './chartColors'
 
-export interface TrendRow {
+/** One series of a stacked monthly chart: what `stackTrends` needs. */
+export interface StackRow {
   key: string
   name: string
   group_name: string | null
   monthly: number[]
   total: number
+}
+
+export interface TrendRow extends StackRow {
+  /** The categories the row adds up, null for Uncategorized — what its
+   *  figures open (`categoryTarget`). */
+  members: (string | null)[]
 }
 
 export function rollupTrends(
@@ -28,6 +35,7 @@ export function rollupTrends(
       group_name: s.group_name,
       monthly: s.monthly,
       total: s.total,
+      members: [s.id],
     }))
   }
   const byGroup = new Map<string, TrendRow>()
@@ -39,11 +47,13 @@ export function rollupTrends(
       group_name: null,
       monthly: data.months.map(() => 0),
       total: 0,
+      members: [],
     }
     s.monthly.forEach((v, i) => {
       row.monthly[i] = (row.monthly[i] ?? 0) + v
     })
     row.total += s.total
+    row.members.push(s.id)
     byGroup.set(key, row)
   }
   return [...byGroup.values()].sort((a, b) => b.total - a.total)
@@ -87,7 +97,7 @@ export interface StackedTrends {
  */
 export function stackTrends(
   data: Pick<SpendingTrendsReport, 'months' | 'monthly_totals'>,
-  rolled: readonly TrendRow[],
+  rolled: readonly StackRow[],
   formatMonth: (month: string) => string,
   maxSeries: number = MAX_TREND_SERIES
 ): StackedTrends {

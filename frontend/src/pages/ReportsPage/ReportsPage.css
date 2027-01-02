@@ -370,56 +370,6 @@
 
 /* ─── Report table ──────────────────────────────────────────────────────── */
 
-.report-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--font-size-sm);
-}
-
-.report-table th {
-  padding: var(--spacing-sm) var(--spacing-md);
-  border-bottom: 1px solid var(--border-color);
-  color: var(--text-muted);
-  font-weight: 600;
-  font-size: var(--font-size-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-.report-table td {
-  padding: var(--spacing-sm) var(--spacing-md);
-  border-bottom: 1px solid var(--border-color);
-  color: var(--text-primary);
-}
-
-/* A cell that opens the rows behind it. Reads as the text it replaces until
-   you reach for it — a report table full of link-blue would say every column
-   is a door, and only this one is. */
-.report-table__drill {
-  background: none;
-  border: none;
-  padding: 0;
-  font: inherit;
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
-  border-bottom: 1px dotted var(--border-color);
-}
-
-.report-table__drill:hover,
-.report-table__drill:focus-visible {
-  color: var(--color-accent);
-  border-bottom-color: var(--color-accent);
-}
-
-.report-table tbody tr:hover {
-  background: var(--bg-secondary);
-}
-
-.report-table tbody tr:last-child td {
-  border-bottom: none;
-}
-
 /* ─── Anomalies Report ───────────────────────────────────────────────────── */
 
 .anomalies-empty {
@@ -698,24 +648,6 @@
 
   .report-section__header {
     flex-wrap: wrap;
-  }
-
-  /* Wide tables scroll within their card instead of pushing the page
-     sideways — and say so: a shadow at the right edge while there is more,
-     painted by the classic local/scroll background pair, gone at the end. */
-  .report-table {
-    display: block;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    background:
-      linear-gradient(to left, var(--surface-raised) 30%, transparent) right / 40px 100% no-repeat,
-      linear-gradient(
-          to left,
-          color-mix(in srgb, var(--text-primary) 14%, transparent),
-          transparent
-        )
-        right / 18px 100% no-repeat;
-    background-attachment: local, scroll;
   }
 
   /* A report header's own row of controls (a select, a toggle) wraps rather

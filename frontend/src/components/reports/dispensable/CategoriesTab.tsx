@@ -37,10 +37,9 @@ export function CategoriesTab({ data, tag }: { data: DispensableReport; tag: str
         const change = changeCell(c.total, c.previous_total)
         return (
           <TableRow key={c.category_id}>
-            <TableCell>
+            <TableCell sub={c.group_name}>
               <Button
                 variant="link"
-                size="sm"
                 onClick={() =>
                   setDrillDown({
                     kind: 'category',
@@ -55,7 +54,6 @@ export function CategoriesTab({ data, tag }: { data: DispensableReport; tag: str
               >
                 {c.name}
               </Button>
-              <span className="block text-xs text-fg-muted">{c.group_name}</span>
             </TableCell>
             <TableCell align="end" className="phone:hidden">
               {formatMoney(c.assigned)}
@@ -72,7 +70,7 @@ export function CategoriesTab({ data, tag }: { data: DispensableReport; tag: str
           </TableRow>
         )
       })}
-      <TableRow className="font-semibold">
+      <TableRow total>
         <TableCell>Total</TableCell>
         <TableCell align="end" className="phone:hidden">
           {formatMoney(data.assigned)}

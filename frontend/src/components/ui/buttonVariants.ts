@@ -11,6 +11,7 @@ import { TONE_WASH } from './tones'
  *   ghost      quiet actions inside dense UI: toolbars, rows, card headers
  *   remove     the ✕ or bin beside one item that takes it out of a list
  *   link       an action that reads as part of a sentence
+ *   figure     an amount in a table that opens the transactions behind it
  *
  * Everything pressable is drawn in the accent, so it reads as pressable
  * before the pointer finds it; solid accent fill is kept for the primary and
@@ -62,6 +63,11 @@ export const buttonVariants = cva(
         remove:
           'bg-transparent text-fg-muted hover:not-disabled:bg-negative/12 hover:not-disabled:text-negative',
         link: 'border-0 bg-transparent text-accent underline-offset-2 hover:not-disabled:underline',
+        // An amount stays an amount: body colour and its cell's weight, with a
+        // dotted rule to say it opens. A grid of months is nothing but these,
+        // and in the accent every figure would shout over the one that matters.
+        figure:
+          'border-0 bg-transparent text-inherit [font-weight:inherit] underline decoration-edge-strong decoration-dotted underline-offset-4 hover:not-disabled:text-accent hover:not-disabled:decoration-accent',
         // On a solid accent bar (the floating selection bar, the reconcile
         // bar): a dark wash on the accent, the label in the canvas colour.
         // Two stylesheets held byte-identical copies of this (fsb__btn and
@@ -83,9 +89,9 @@ export const buttonVariants = cva(
         md: 'h-control px-md text-sm',
       },
     },
-    // After the size, so it wins: a link is the height of its line, and it is
-    // part of a sentence, so it owes no tap floor of its own.
-    compoundVariants: [{ variant: 'link', className: 'h-auto px-0 phone:min-h-0' }],
+    // After the size, so it wins: a link or a figure is the height of its line,
+    // and it is part of a sentence or a cell, so it owes no tap floor of its own.
+    compoundVariants: [{ variant: ['link', 'figure'], className: 'h-auto px-0 phone:min-h-0' }],
     defaultVariants: { variant: 'secondary', size: 'md' },
   }
 )

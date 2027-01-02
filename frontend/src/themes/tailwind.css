@@ -158,3 +158,15 @@
 @utility edge-mark {
   box-shadow: inset 3px 0 0 var(--color-accent);
 }
+
+/* A box wider than its room says so: a shadow at its right edge while there is
+   more to scroll to, gone at the end. The classic pair of backgrounds, one
+   scrolling with the content and covering the other. */
+@utility scroll-hint {
+  background:
+    linear-gradient(to left, var(--surface-raised) 30%, transparent) right / 40px 100% no-repeat
+      local,
+    linear-gradient(to left, color-mix(in srgb, var(--text-primary) 14%, transparent), transparent)
+      right / 18px 100% no-repeat scroll,
+    var(--surface-raised);
+}

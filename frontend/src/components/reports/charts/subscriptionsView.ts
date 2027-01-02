@@ -11,7 +11,7 @@ import type {
   SubscriptionsSummary,
 } from '../../../types'
 import type { DrillDownContext } from '../../../stores/reportStore'
-import type { TrendRow } from './spendingTrends'
+import type { StackRow } from './spendingTrends'
 
 /** "monthly", "yearly", "every 91 days" — and "unknown" when one charge is
  *  all there is to go on. */
@@ -63,7 +63,7 @@ export function annualSub(summary: SubscriptionsSummary): string {
 
 /** Categories as the rows `stackTrends` stacks — ten by name, the rest in
  *  an Other band that makes each bar the month's served total. */
-export function subscriptionTrendRows(subscriptions: readonly SubscriptionCategory[]): TrendRow[] {
+export function subscriptionTrendRows(subscriptions: readonly SubscriptionCategory[]): StackRow[] {
   return [...subscriptions]
     .sort((a, b) => b.total - a.total)
     .map((s) => ({

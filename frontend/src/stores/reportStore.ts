@@ -121,9 +121,14 @@ function netClassDrill(
  *  the Sankey both open it. */
 export function incomeDrill(
   label: string,
-  window: { startDate: string; endDate: string }
+  window: { startDate: string; endDate: string },
+  /** One source's rows; every source's when left out. */
+  payeeId?: string
 ): DrillDownContext {
-  return netClassDrill(label, ['income'], window)
+  return {
+    ...netClassDrill(label, ['income'], window),
+    ...(payeeId ? { payeeIds: [payeeId] } : {}),
+  }
 }
 
 /** The drill-down behind a spending figure: every leaf row of the classes
@@ -138,9 +143,20 @@ export function incomeDrill(
 export function expensesDrill(
   label: string,
   window: { startDate: string; endDate: string },
-  classes: string[]
+  classes: string[],
+  /** The categories the figure covers, or the report's own scope; every
+   *  category when left out. */
+  target: DrillScope & { noCategory?: true } = {}
 ): DrillDownContext {
-  return netClassDrill(label, classes, window)
+  return { ...netClassDrill(label, classes, window), ...target }
+}
+
+/** The drill-down behind an Essentials figure: its categories' rows in the
+ *  Essential tier — every category's for a month's total. By tier as well as
+ *  category: debt payments join it by class, and a category's other rows do
+ *  not. */
+export function essentialsDrill(...args: Parameters<typeof expensesDrill>): DrillDownContext {
+  return { ...expensesDrill(...args), necessityTier: 'essential' }
 }
 
 /** The drill-down behind a plan-family Spent figure — a Plan vs Spent cell,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import { OTHER_KEY, rollupTrends, stackTrends, type TrendRow } from './spendingTrends'
+import { OTHER_KEY, rollupTrends, stackTrends, type StackRow } from './spendingTrends'
 import { ChartTooltip } from './ChartTooltip'
 import { COLOR_OTHER, chartColor } from './chartColors'
 import type { SpendingTrendsReport } from '../../../types'
@@ -47,12 +47,14 @@ describe('rollupTrends', () => {
       ['Bills', [1400, 1400], 2800],
       ['Everyday', [100, 190], 290],
     ])
+    // What a group's figure opens: every category it adds up.
+    expect(rows.map((r) => r.members)).toEqual([['r'], ['g', 'f']])
   })
 })
 
 /** Twelve categories of 100 a month: ten drawn by name, two in the tail. */
 function twelve() {
-  const rolled: TrendRow[] = Array.from({ length: 12 }, (_, i) => ({
+  const rolled: StackRow[] = Array.from({ length: 12 }, (_, i) => ({
     key: `c${i}`,
     name: `Cat ${i}`,
     group_name: null,
@@ -112,7 +114,7 @@ describe('the stacked Spending Trends chart', () => {
   })
 
   it('keys each series by id, so a category named "Other" is not the band', () => {
-    const rolled: TrendRow[] = [
+    const rolled: StackRow[] = [
       { key: 'c1', name: 'Other', group_name: null, monthly: [50], total: 50 },
     ]
     const { rows, series } = stackTrends(

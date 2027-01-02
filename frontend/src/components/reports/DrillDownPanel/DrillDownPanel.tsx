@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { X } from 'lucide-react'
-import { useReportStore, type DrillDownContext } from '../../../stores/reportStore'
+import { filterSupport, useReportStore, type DrillDownContext } from '../../../stores/reportStore'
 import { useBudgetTransactions, type BudgetTransactionParams } from '../../../api/transactions'
 import { useAccounts } from '../../../api/accounts'
 import { usePayees } from '../../../api/payees'
@@ -15,7 +15,7 @@ import {
 } from '../../transactions/categoryCell'
 import { Tooltip } from '../../common/Tooltip/Tooltip'
 import './DrillDownPanel.css'
-import { Button, IconButton } from '../../ui'
+import { Button, IconButton, Table, TableCell, TableHeaderCell, TableRow } from '../../ui'
 
 const PAGE_SIZE = 200
 // Backend caps limit at 1000; beyond that we tell the user to narrow the window
@@ -43,7 +43,14 @@ export function DrillDownPanel({ budgetId }: Props) {
 
 function DrillDownPanelInner({ budgetId, drillDown }: Props & { drillDown: DrillDownContext }) {
   const { formatMoney } = useFormatters()
-  const { setDrillDown, filters } = useReportStore()
+  const { setDrillDown, filters, activeTab } = useReportStore()
+  // Only where the report itself reads the account filter. The filter is
+  // shared across reports, so one picked on Where it went cut the rows under
+  // an Income vs Expenses bar that had ignored it.
+  const accountIds =
+    filterSupport(activeTab, filters.groupBy).accounts && filters.accountIds.length > 0
+      ? filters.accountIds
+      : undefined
   const [limit, setLimit] = useState(PAGE_SIZE)
   const panelRef = useRef<HTMLDivElement>(null)
 
@@ -75,10 +82,10 @@ function DrillDownPanelInner({ budgetId, drillDown }: Props & { drillDown: Drill
       discretionary: drillDown.discretionary,
       dispensable: drillDown.dispensable,
       planSpent: drillDown.planSpent,
-      accountIds: filters.accountIds.length > 0 ? filters.accountIds : undefined,
+      accountIds,
       limit,
     }),
-    [drillDown, filters.accountIds, limit]
+    [drillDown, accountIds, limit]
   )
 
   const { data, isLoading, isError } = useBudgetTransactions(budgetId, params)
@@ -128,54 +135,55 @@ function DrillDownPanelInner({ budgetId, drillDown }: Props & { drillDown: Drill
       )}
 
       {rows.length > 0 && (
-        <div className="ddp__scroll">
-          <table className="ddp__table">
-            <caption className="sr-only">Matching transactions</caption>
-            <thead>
-              <tr>
-                <th scope="col">Date</th>
-                <th scope="col">Account</th>
-                <th scope="col">Payee</th>
-                <th scope="col">Category</th>
-                <th scope="col">Memo</th>
-                <th scope="col" className="ddp__num">
-                  Amount
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((t) => {
-                const amount = t.amount
-                // The register's rule. This cell had its own, which read
-                // `transfer_id` — the test the register dropped because an
-                // unpaired leg has none — and never read `needs_category`.
-                const category = categoryCellLabel(t, categoryLabels, onBudget.has(t.account_id))
-                return (
-                  <tr key={t.id}>
-                    <td className="ddp__date">{t.date}</td>
-                    <td>{accountName.get(t.account_id) ?? ''}</td>
-                    <td>
-                      {t.payee_of_record_id || t.counterpart_account_id
-                        ? transactionDisplayPayee(t, payeeName, accountName)
-                        : ''}
-                    </td>
-                    <td>
-                      <Tooltip content={categoryCellHover(category)} block>
-                        {categoryCellText(category)}
-                      </Tooltip>
-                    </td>
-                    <td className="ddp__memo">{t.memo ?? ''}</td>
-                    <td
-                      className={`ddp__num ${amount < 0 ? 'ddp__amount--neg' : 'ddp__amount--pos'}`}
-                    >
-                      {formatMoney(amount)}
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
+        <Table
+          label="Matching transactions"
+          head={
+            <>
+              <TableHeaderCell>Date</TableHeaderCell>
+              <TableHeaderCell>Account</TableHeaderCell>
+              <TableHeaderCell>Payee</TableHeaderCell>
+              <TableHeaderCell>Category</TableHeaderCell>
+              <TableHeaderCell>Memo</TableHeaderCell>
+              <TableHeaderCell align="end">Amount</TableHeaderCell>
+            </>
+          }
+        >
+          {rows.map((t) => {
+            // The register's rule. This cell had its own, which read
+            // `transfer_id` — the test the register dropped because an
+            // unpaired leg has none — and never read `needs_category`.
+            const category = categoryCellLabel(t, categoryLabels, onBudget.has(t.account_id))
+            return (
+              <TableRow key={t.id}>
+                <TableCell quiet nowrap>
+                  {t.date}
+                </TableCell>
+                <TableCell>{accountName.get(t.account_id) ?? ''}</TableCell>
+                <TableCell>
+                  {t.payee_of_record_id || t.counterpart_account_id
+                    ? transactionDisplayPayee(t, payeeName, accountName)
+                    : ''}
+                </TableCell>
+                <TableCell>
+                  <Tooltip content={categoryCellHover(category)} block>
+                    {categoryCellText(category)}
+                  </Tooltip>
+                </TableCell>
+                <TableCell quiet clip>
+                  {t.memo ?? ''}
+                </TableCell>
+                <TableCell
+                  align="end"
+                  negative={t.amount < 0}
+                  // Also what the glow themes light (base.css).
+                  className={t.amount < 0 ? 'ddp__amount--neg' : 'ddp__amount--pos'}
+                >
+                  {formatMoney(t.amount)}
+                </TableCell>
+              </TableRow>
+            )
+          })}
+        </Table>
       )}
 
       {canLoadMore && (
