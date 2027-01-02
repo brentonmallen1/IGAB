@@ -26,18 +26,6 @@
   padding: var(--spacing-sm) var(--spacing-lg);
 }
 
-.guide-nav__tabs {
-  overflow-x: auto;
-}
-
-.guide-nav__tabs::-webkit-scrollbar {
-  height: 4px;
-}
-.guide-nav__tabs::-webkit-scrollbar-thumb {
-  background: var(--border-color);
-  border-radius: 2px;
-}
-
 .guide-content {
   flex: 1;
   overflow-y: auto;

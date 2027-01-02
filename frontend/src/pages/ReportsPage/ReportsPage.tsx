@@ -240,7 +240,6 @@ export function ReportsPage() {
           {/* Horizontal tabs for the current group */}
           <Tabs
             label={nav.label}
-            className="reports-nav__tabs"
             value={activeTab}
             onValueChange={setActiveTab}
             options={nav.tabs.map((tab) => ({ value: tab.id, label: tab.label }))}
