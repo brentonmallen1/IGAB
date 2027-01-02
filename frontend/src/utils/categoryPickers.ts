@@ -84,11 +84,11 @@ export interface CategoryGroupSection {
 /** Stand-in group for categories whose real group was not handed to the
  *  picker — usually because the group list is filtered and the category list
  *  is not. Rendering them under a heading beats dropping them silently. */
-function ungroupedFallback(budgetId: string): CategoryGroup {
+function standInGroup(budgetId: string, id: string, name: string): CategoryGroup {
   return {
-    id: '__ungrouped__',
+    id,
     budget_id: budgetId,
-    name: UNGROUPED_LABEL,
+    name,
     sort_order: Number.MAX_SAFE_INTEGER,
     is_archived: false,
     is_system: false,
@@ -115,7 +115,38 @@ export function groupedCategorySections(
 
   const orphans = categories.filter((c) => !known.has(c.category_group_id))
   if (orphans.length > 0) {
-    sections.push({ group: ungroupedFallback(orphans[0].budget_id), cats: orphans })
+    sections.push({
+      group: standInGroup(orphans[0].budget_id, '__ungrouped__', UNGROUPED_LABEL),
+      cats: orphans,
+    })
+  }
+  return sections
+}
+
+/**
+ * Every envelope money may be put INTO, for the move and assign pickers: the
+ * ones a picker lists, then the credit cards' under a heading of their own.
+ *
+ * `is_fundable` and `is_assignable` differ on exactly the card envelopes
+ * (category_filters.IS_FUNDABLE). Both pickers read `is_assignable`, so money
+ * could be assigned to a card in the cards section but never moved to one.
+ * The cards' own group is not in the group list, so without the heading they
+ * would land under "Ungrouped".
+ */
+export function fundableCategorySections(
+  categories: Category[],
+  groups: CategoryGroup[]
+): CategoryGroupSection[] {
+  const cards = categories.filter((c) => c.is_fundable && !c.is_assignable)
+  const sections = groupedCategorySections(
+    categories.filter((c) => c.is_assignable),
+    groups
+  )
+  if (cards.length > 0) {
+    sections.push({
+      group: standInGroup(cards[0].budget_id, '__cards__', 'Credit cards'),
+      cats: cards,
+    })
   }
   return sections
 }

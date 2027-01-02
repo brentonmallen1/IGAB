@@ -141,6 +141,13 @@ export interface PanelTabsProps<T extends string> {
   value: T
   onValueChange: (value: T) => void
   tabs: PanelTab<T>[]
+  /**
+   * For a side panel that scrolls and whose sections pad themselves (the
+   * category panel): the panel is only as tall as the selected tab, and adds
+   * no padding. A dialog holds still at its tallest tab; a scrolling panel
+   * held there would scroll through blank space under its short tabs.
+   */
+  flush?: boolean
 }
 
 /**
@@ -170,6 +177,7 @@ export function PanelTabs<T extends string>({
   value,
   onValueChange,
   tabs,
+  flush = false,
 }: PanelTabsProps<T>) {
   const id = useId()
   const current = tabs.find((t) => t.value === value) ?? tabs[0]
@@ -197,8 +205,10 @@ export function PanelTabs<T extends string>({
               aria-hidden={shown ? undefined : true}
               inert={!shown}
               className={cn(
-                'col-start-1 row-start-1 flex min-w-0 flex-col gap-md p-md',
-                !shown && 'invisible'
+                'col-start-1 row-start-1 min-w-0 flex-col',
+                !flush && 'gap-md p-md',
+                shown || !flush ? 'flex' : 'hidden',
+                !shown && !flush && 'invisible'
               )}
             >
               {t.content}

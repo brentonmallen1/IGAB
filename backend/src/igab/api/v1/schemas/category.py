@@ -372,6 +372,11 @@ class CategoryBalance(ApiModel):
     #: Required, not optional: a path that forgets it must raise, not quietly
     #: stop offering the choice.
     cover_target_assigned: Decimal | None
+    #: The most a history button ("Assigned Last Month", …) may set assigned
+    #: to: what the target's stop leaves room for
+    #: (`TargetService.assign_limit`). Null without a stop. Required for the
+    #: reason above — a forgotten one would read as "no stop".
+    assign_limit: Decimal | None
     #: A card's envelope (linked to the card account). Not drawn in
     #: the category grid — the cards section owns it. Below zero it is
     #: overspent like any envelope and counts in the overspent totals; Cover

@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Archive, ArchiveRestore, ChevronRight, Trash2, X } from 'lucide-react'
 import { useUIStore } from '../../../stores/uiStore'
 import { useAppStore } from '../../../stores/appStore'
@@ -17,11 +18,15 @@ import { CategoryNotesSection } from './CategoryNotesSection'
 import { CategorySubtitleSection } from './CategorySubtitleSection'
 import { TagsSection } from './TagsSection'
 import { HistorySection } from './HistorySection'
+import { OverspentLastMonthSection } from './OverspentLastMonthSection'
+import { overspentLastMonthByCategory } from '../budgetTotals'
 import { ClassificationSection } from './ClassificationSection'
 import { MonthSummary } from './MonthSummary'
-import { Button, IconButton } from '../../ui'
+import { Button, IconButton, PanelTabs } from '../../ui'
 import './CategoryInspector.css'
 import { keepsSelection } from '../../../utils/keepsSelection'
+
+type InspectorTab = 'plan' | 'notes' | 'history'
 
 interface Props {
   budgetId: string
@@ -36,6 +41,9 @@ export function CategoryInspector({ budgetId, forceOpen = false }: Props) {
   const setCategoryInspectorOpen = useUIStore((s) => s.setCategoryInspectorOpen)
   const clearCategorySelection = useUIStore((s) => s.clearCategorySelection)
   const openModal = useUIStore((s) => s.openModal)
+  // Kept while the panel is open, so going down a list of envelopes on Notes
+  // stays on Notes.
+  const [tab, setTab] = useState<InspectorTab>('plan')
 
   const { data: budgetMonth } = useBudgetMonth(budgetId, month)
   const { data: prevBudgetMonth } = useBudgetMonth(budgetId, addMonths(month, -1))
@@ -104,6 +112,39 @@ export function CategoryInspector({ budgetId, forceOpen = false }: Props) {
         ? (singleCategory?.name ?? 'Category')
         : `${count} categories selected`
 
+  const overspentLast = singleCategory
+    ? overspentLastMonthByCategory(budgetMonth?.overspent_last_month).get(singleCategory.id)
+    : undefined
+
+  const planSections = (
+    <>
+      <AvailableBreakdown
+        balances={selectedBalances}
+        prevBalances={prevBalances}
+        onOpenActivity={
+          singleCategory ? () => openModal('category-activity', singleCategory.id) : undefined
+        }
+      />
+      {singleCategory && overspentLast !== undefined && (
+        <OverspentLastMonthSection
+          categoryId={singleCategory.id}
+          budgetId={budgetId}
+          month={month}
+          amount={overspentLast}
+        />
+      )}
+      {singleCategory ? (
+        <TargetSection categoryId={singleCategory.id} />
+      ) : (
+        <div className="inspector-section">
+          <div className="inspector-section__title">Target</div>
+          <p className="inspector-multi-notice">Multiple categories selected</p>
+        </div>
+      )}
+      <AutoAssignSection categoryIds={selectedIds} budgetId={budgetId} />
+    </>
+  )
+
   return (
     <div
       {...keepsSelection}
@@ -155,43 +196,43 @@ export function CategoryInspector({ budgetId, forceOpen = false }: Props) {
               <MonthSummary budgetId={budgetId} categories={categories ?? []} />
             ) : (
               <>
-                <AvailableBreakdown
-                  balances={selectedBalances}
-                  prevBalances={prevBalances}
-                  onOpenActivity={
-                    isSingle && singleCategory
-                      ? () => openModal('category-activity', singleCategory.id)
-                      : undefined
-                  }
-                />
-
-                {isSingle && singleCategory && (
-                  <ClassificationSection categoryId={singleCategory.id} />
-                )}
-
-                {isSingle && singleCategory && <TargetSection categoryId={singleCategory.id} />}
-                {!isSingle && (
-                  <div className="inspector-section">
-                    <div className="inspector-section__title">Target</div>
-                    <p className="inspector-multi-notice">Multiple categories selected</p>
-                  </div>
-                )}
-
-                <AutoAssignSection categoryIds={selectedIds} budgetId={budgetId} />
-
-                {isSingle && singleCategory && (
-                  <CategorySubtitleSection category={singleCategory} budgetId={budgetId} />
-                )}
-
-                {isSingle && singleCategory && (
-                  <CategoryNotesSection category={singleCategory} budgetId={budgetId} />
-                )}
-
-                {isSingle && singleCategory && (
-                  <TagsSection category={singleCategory} budgetId={budgetId} />
-                )}
-                {isSingle && singleCategory && (
-                  <HistorySection categoryId={singleCategory.id} budgetId={budgetId} />
+                {singleCategory ? (
+                  // One thing at a time, so nothing waits below the fold
+                  // unannounced: Notes, Tags and History used to follow
+                  // Auto-assign in one long column.
+                  <PanelTabs
+                    label="Category details"
+                    flush
+                    value={tab}
+                    onValueChange={setTab}
+                    tabs={[
+                      { value: 'plan', label: 'Plan', content: planSections },
+                      {
+                        value: 'notes',
+                        label: singleCategory.note ? 'Notes (1)' : 'Notes',
+                        content: (
+                          <>
+                            <CategorySubtitleSection
+                              category={singleCategory}
+                              budgetId={budgetId}
+                            />
+                            <CategoryNotesSection category={singleCategory} budgetId={budgetId} />
+                            <TagsSection category={singleCategory} budgetId={budgetId} />
+                            <ClassificationSection categoryId={singleCategory.id} />
+                          </>
+                        ),
+                      },
+                      {
+                        value: 'history',
+                        label: 'History',
+                        content: (
+                          <HistorySection categoryId={singleCategory.id} budgetId={budgetId} />
+                        ),
+                      },
+                    ]}
+                  />
+                ) : (
+                  planSections
                 )}
 
                 {/* Mobile sheet gets these from CategoryMobileActions instead */}

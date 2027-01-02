@@ -1,7 +1,7 @@
 import { usePendingReviewCount, usePendingReviewCountForAccount } from '../../api/transactions'
 import { Tooltip } from '../common/Tooltip/Tooltip'
 import { Banner, Button } from '../ui'
-import { REVIEW_SEARCH, reviewPhrase } from './pendingReview'
+import { REVIEW_SEARCH, reviewPhrase, reviewTone } from './pendingReview'
 
 interface Props {
   budgetId: string
@@ -34,9 +34,10 @@ export function PendingReviewBanner({ budgetId, accountId, onView }: Props) {
 
   return (
     <Banner
-      tone="info"
+      tone={reviewTone(counts)}
+      solid
       actions={
-        <Button size="sm" onClick={() => onView(REVIEW_SEARCH)}>
+        <Button variant="barPrimary" size="sm" onClick={() => onView(REVIEW_SEARCH)}>
           View
         </Button>
       }

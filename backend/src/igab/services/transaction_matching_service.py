@@ -212,10 +212,24 @@ class TransactionMatchingService:
         come through there, and none of them is a person saying "this
         happened".
 
+        A transfer is entered once and written twice, and the bank reports
+        each side on its own account, so the other leg is asked about too.
+        What comes back is the outcome for the row that was entered.
+
         A row that already carries a bank id is matched already. None when
         nothing was done.
         """
-        mode = reverse_match_mode(entered.created_via, is_transfer=entered.transfer_id is not None)
+        outcome = await self._match_one_entered(entered, source=source)
+        if entered.transfer_id is not None and not entered.is_deleted:
+            partner = await self.txn_repo.get(entered.transfer_id)
+            if partner is not None:
+                await self._match_one_entered(partner, source=source)
+        return outcome
+
+    async def _match_one_entered(
+        self, entered: Transaction, *, source: str
+    ) -> BankMatchOutcome | None:
+        mode = reverse_match_mode(entered.created_via)
         if mode is None:
             return None
         if entered.is_deleted or entered.parent_transaction_id is not None:
@@ -254,9 +268,8 @@ class TransactionMatchingService:
         exclude_ids: Collection[uuid.UUID] = (),
         source: str = "system",
     ) -> BankMatchOutcome | None:
-        """A bank row already in the register now sits somewhere new — a hold
-        that posted at a different amount under its own id — so ask the
-        ladder for it again.
+        """A bank row already in the register has changed — a hold posted —
+        so ask the ladder for it again.
 
         `match_entered` from the other end: there the entry is new and the
         bank rows around it are asked; here one bank row is asked and the
@@ -265,13 +278,13 @@ class TransactionMatchingService:
         the same `_settle_pair`. None when it picks nothing, or picks a row
         that is never the entered side.
         """
-        if reverse_match_mode(bank_row.created_via, is_transfer=False) is not None:
+        if reverse_match_mode(bank_row.created_via) is not None:
             return None  # not the bank's own row: it is asked about, never asks
         decision, candidates = await self.decide_for_bank_row(bank_row, exclude_ids=exclude_ids)
         entered = candidates.get(decision.candidate_id) if decision.candidate_id else None
         if entered is None:
             return None
-        mode = reverse_match_mode(entered.created_via, is_transfer=entered.transfer_id is not None)
+        mode = reverse_match_mode(entered.created_via)
         if mode is None:
             return None
         return await self._settle_pair(
@@ -300,19 +313,23 @@ class TransactionMatchingService:
         same trace a reviewed one does, and taking it back leaves one too
         (`_may_fold`).
 
-        A pair that already has a record — open, accepted or answered no — is
-        left exactly as it is.
+        A pair that has been answered is left exactly as it is. One still
+        open is settled when the ladder can now merge it — it was asked about
+        while the bank's row was a hold — and is otherwise not asked twice.
         """
-        if await self.match_repo.exists_for_pair(bank_row.id, entered.id):
+        match = await self.match_repo.get_for_pair(bank_row.id, entered.id)
+        if match is not None and match.status != "pending":
             return None
-        match = await self.match_repo.create(
-            synced_transaction_id=bank_row.id,
-            manual_transaction_id=entered.id,
-            confidence_score=decision.score,
-        )
-        batch_id: uuid.UUID | None = None
-        if merge and await self._may_fold(bank_row, entered):
-            batch_id = await self.accept_match(match.id, source=source)
+        fold = merge and await self._may_fold(bank_row, entered)
+        if match is None:
+            match = await self.match_repo.create(
+                synced_transaction_id=bank_row.id,
+                manual_transaction_id=entered.id,
+                confidence_score=decision.score,
+            )
+        elif not fold:
+            return None
+        batch_id = await self.accept_match(match.id, source=source) if fold else None
         return BankMatchOutcome(
             action="merged" if batch_id is not None else "review",
             entered_id=entered.id,
@@ -325,7 +342,7 @@ class TransactionMatchingService:
     async def _may_fold(self, bank_row: Transaction, entered: Transaction) -> bool:
         """May the bank's copy be folded into the entered row without asking?
 
-        Four things, each a way the unasked merge would cost something:
+        Five things, each a way the unasked merge would cost something:
 
         - the bank row has not been approved or reconciled. Once it has, a
           person has looked at it and kept it as a transaction of its own —
@@ -336,13 +353,17 @@ class TransactionMatchingService:
           so without this the only answer to a merge that was not wanted was
           to type the row again and have it merged again. After one undo the
           next entry is asked about, and "keep separate" is final;
+        - the bank row is not a transfer leg itself. Folding one leg into
+          another folds the other account's two rows together as well;
         - the merge would be accepted at all (`preview_merge` raises the
           plan's own refusal);
         - the row that stays is the entered one. Where the plan keeps the
-          bank row instead (it is a split or a transfer leg), the entry the
+          bank row instead (it is a split), the entry the
           person just made would vanish into it; that is a question.
         """
         if bank_row.approved or bank_row.cleared == "reconciled":
+            return False
+        if bank_row.transfer_id is not None:
             return False
         if await self.match_repo.has_abandoned_pair(bank_row.id):
             return False

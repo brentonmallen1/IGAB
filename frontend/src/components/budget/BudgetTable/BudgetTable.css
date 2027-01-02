@@ -35,7 +35,17 @@
   /* Groups are rendered inline */
 }
 
-.budget-table__empty,
+/* A filter or search that matches nothing says so, beside its way out. */
+.budget-table__empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-sm);
+  padding: var(--spacing-md);
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+}
+
 .budget-table__loading {
   display: flex;
   align-items: center;

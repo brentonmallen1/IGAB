@@ -341,6 +341,10 @@ export interface CategoryBalance {
    *  is not offered — no monthly or weekly target, nothing spent past what
    *  the envelope was given, or the same figure as `target_assigned`. */
   cover_target_assigned: number | null
+  /** The most a history button ("Assigned Last Month", …) may set assigned
+   *  to: what the target's stop leaves room for. Served
+   *  (TargetService.assign_limit); `null` without a stop. */
+  assign_limit: number | null
   /** A card's envelope — the cards section owns it and the grid never
    *  draws it. Below zero it is overspent like any envelope, and Cover
    *  Overspent covers it by assigning to the card. Served, not derived:

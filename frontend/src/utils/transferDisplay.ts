@@ -20,8 +20,8 @@ export function transactionDisplayPayee(
     transfer_id?: string | null
     counterpart_account_id?: string | null
   },
-  payeeMap: Map<string, string>,
-  accountMap?: Map<string, string>
+  payeeMap: ReadonlyMap<string, string>,
+  accountMap?: ReadonlyMap<string, string>
 ): string {
   const counterpartName = txn.counterpart_account_id
     ? accountMap?.get(txn.counterpart_account_id)

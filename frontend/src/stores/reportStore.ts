@@ -6,6 +6,7 @@ import type { ReportScope } from '../api/reports'
 import type { DrillScope } from '../components/reports/drillScope'
 import type { RunwayMoney, RunwaySpending } from '../types'
 import { lastMonthWindow } from '../utils/dateWindow'
+import { currentSpan, type DatePresetId } from '../utils/datePresets'
 
 export type ReportTab =
   | 'overview'
@@ -451,6 +452,9 @@ export function openedTabState(
 export interface ReportFilters {
   startDate: string
   endDate: string
+  /** The named range the dates came from; null for dates typed in. It is what
+   *  the picker lights, and what moves the dates on to today next visit. */
+  datePreset: DatePresetId | null
   /** The three ways of saying which categories a report is about. They UNION
    *  on the server (`services/report_scope.py`): each one adds to the scope,
    *  because three controls side by side read as "and also this", and
@@ -588,6 +592,7 @@ function defaultFilters(): ReportFilters {
   return {
     startDate: start,
     endDate: end,
+    datePreset: 'last-month',
     categoryIds: [],
     tagIds: [],
     filterId: null,
@@ -679,7 +684,15 @@ export const useReportStore = create<ReportState>()(
       // in any later release without a version bump each time.
       merge: (persisted, current) => {
         const saved = (persisted ?? {}) as Partial<ReportState>
-        const filters = { ...defaultFilters(), ...(saved.filters ?? {}) }
+        // Saved before `datePreset` existed: the dates are all that is known,
+        // so no preset is claimed for them.
+        const filters = { ...defaultFilters(), datePreset: null, ...(saved.filters ?? {}) }
+        const span = currentSpan(filters.datePreset, {
+          start: filters.startDate,
+          end: filters.endDate,
+        })
+        filters.startDate = span.start
+        filters.endDate = span.end
         const opened = saved.activeTab ? openedTabState(saved.activeTab, filters) : null
         return {
           ...current,

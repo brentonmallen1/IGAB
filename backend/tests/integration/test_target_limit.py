@@ -13,6 +13,8 @@ Amounts are invented and round: a $100 rate toward a $1,000 stop.
 from datetime import date
 from decimal import Decimal
 
+import pytest
+
 from igab.repositories.target_repo import TargetRepository
 from igab.services.target_service import TargetService
 
@@ -178,3 +180,69 @@ class TestTheStrategiesStopAtTheStop:
             preview = await assign.preview(budget.id, MONTH, strategy)
             assert ahead.id not in {i.category_id for i in preview.items}, strategy
         assert (await _month(api_client, budget))[str(ahead.id)]["target_status"] == "funded"
+
+
+class TestTheHistoryFiguresStopAtTheStop:
+    """The "Assigned Last Month" figure and its siblings know nothing of a target, so
+    they went on filling an envelope that already held its stop."""
+
+    async def _envelopes(self, db_session, budget, checking, group):
+        """Three envelopes, each assigned $100 or more in PREV."""
+        close = await _capped(db_session, budget, group, "Close", carried_in="960.00")
+        full = await _capped(db_session, budget, group, "Full", carried_in="1000.00")
+        # Carried in at the stop, then spent 300: room for 300 again.
+        spent = await _capped(db_session, budget, group, "Spent", carried_in="1000.00")
+        await create_transaction(db_session, budget, checking, "-300.00", MONTH, category=spent)
+        return close, full, spent
+
+    @pytest.mark.parametrize("door", ["dropdown", "inspector"])
+    async def test_assigned_last_month(self, db_session, api_client, door):
+        services, budget, checking, group = await _world(db_session, api_client.test_user)
+        close, full, spent = await self._envelopes(db_session, budget, checking, group)
+        plain = await create_category(db_session, budget, group, "No stop")
+        await services.budgets.set_assignment(budget.id, plain.id, PREV, D("250.00"))
+        served = await _month(api_client, budget)
+        assert [served[str(c.id)]["assign_limit"] for c in (close, full, spent, plain)] == [
+            40.0,
+            0.0,
+            300.0,
+            None,
+        ]
+
+        if door == "dropdown":
+            assign = make_assign(db_session, services)
+            preview = await assign.preview(budget.id, MONTH, "last_month_assigned")
+            assert preview.total_amount == D("590.00"), "the menu's figure is what it sets"
+            await assign.apply(budget.id, MONTH, "last_month_assigned")
+        else:
+            resp = await api_client.post(
+                f"/api/v1/{budget.id}/categories/auto-assign",
+                json={
+                    "category_ids": [str(c.id) for c in (close, full, spent, plain)],
+                    "month": MONTH.isoformat(),
+                    "action": "last_month_assigned",
+                },
+            )
+            assert resp.status_code == 204, resp.text
+
+        rows = await _month(api_client, budget)
+        assert {
+            c.name: (D(str(rows[str(c.id)]["assigned"])), D(str(rows[str(c.id)]["available"])))
+            for c in (close, full, spent, plain)
+        } == {
+            "Close": (D("40.00"), D("1000.00")),
+            "Full": (D("0"), D("1000.00")),
+            "Spent": (D("300.00"), D("1000.00")),
+            "No stop": (D("250.00"), D("500.00")),
+        }
+        await assert_financial_invariants(db_session, budget.id)
+
+    async def test_pressing_twice_changes_nothing(self, db_session, api_client):
+        """The room is measured with this month's own assignment left out, so
+        what a press put in does not shrink the next press."""
+        services, budget, checking, group = await _world(db_session, api_client.test_user)
+        close = await _capped(db_session, budget, group, "Close", carried_in="960.00")
+        assign = make_assign(db_session, services)
+        await assign.apply(budget.id, MONTH, "last_month_assigned")
+        again = await assign.preview(budget.id, MONTH, "last_month_assigned")
+        assert close.id not in {i.category_id for i in again.items}

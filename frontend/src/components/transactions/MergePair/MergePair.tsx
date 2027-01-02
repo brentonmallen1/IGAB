@@ -1,7 +1,9 @@
-import { ArrowDown } from 'lucide-react'
+import { ArrowDown, Landmark, Pencil } from 'lucide-react'
 import { useFormatters } from '../../../hooks/useFormatters'
 import { useTransactionSplits } from '../../../api/transactions'
 import type { MergeField, MergeKeep, MergePreview, Transaction } from '../../../types'
+import { hasBankRecord } from '../../../utils/bankRecord'
+import { transactionDisplayPayee } from '../../../utils/transferDisplay'
 import { categoryDisplay, type NamedCategory } from '../../../utils/categoryLabels'
 import { Tooltip } from '../../common/Tooltip/Tooltip'
 import { categoryCellHover, categoryCellLabel, categoryCellText } from '../categoryCell'
@@ -20,6 +22,8 @@ interface Props {
   keep: MergeKeep
   onKeepChange: (keep: MergeKeep) => void
   payeeMap: ReadonlyMap<string, string>
+  /** Names the other side of a transfer leg, as the register does. */
+  accountMap: ReadonlyMap<string, string>
   categoryLabels: ReadonlyMap<string, NamedCategory>
   accountOnBudget: boolean
 }
@@ -102,6 +106,7 @@ function Card({
   keep,
   onKeepChange,
   payeeMap,
+  accountMap,
   categoryLabels,
   accountOnBudget,
 }: Omit<Props, 'rows' | 'labels' | 'refusal'> & {
@@ -117,7 +122,10 @@ function Card({
   return (
     <section className="merge-pair__card" aria-label={label}>
       <header className="merge-pair__card-head">
-        <h3 className="merge-pair__card-title">{label}</h3>
+        <h3 className="merge-pair__card-title">
+          {hasBankRecord(row) ? <Landmark aria-hidden /> : <Pencil aria-hidden />}
+          {label}
+        </h3>
         {preview && hasChoices(preview) && (
           <Button
             variant="ghost"
@@ -139,7 +147,7 @@ function Card({
       <div className="merge-pair__row">
         <span className="merge-pair__key">Payee</span>
         <Value field="payee" name="payee" {...pickable}>
-          {row.payee_id ? (payeeMap.get(row.payee_id) ?? '—') : '—'}
+          {transactionDisplayPayee(row, payeeMap, accountMap)}
         </Value>
       </div>
       <div className="merge-pair__row">
@@ -219,7 +227,7 @@ function Result({
   return (
     <section className="merge-pair__result" aria-label="After merging">
       <h3 className="merge-pair__result-title">
-        <ArrowDown size={12} aria-hidden />
+        <ArrowDown aria-hidden />
         After merging: one transaction
       </h3>
       <div className="merge-pair__row">
@@ -300,11 +308,20 @@ export function MergePair({
   keep,
   onKeepChange,
   payeeMap,
+  accountMap,
   categoryLabels,
   accountOnBudget,
 }: Props) {
   const [a, b] = rows
-  const shared = { preview, keep, onKeepChange, payeeMap, categoryLabels, accountOnBudget }
+  const shared = {
+    preview,
+    keep,
+    onKeepChange,
+    payeeMap,
+    accountMap,
+    categoryLabels,
+    accountOnBudget,
+  }
 
   return (
     <div className="merge-pair">

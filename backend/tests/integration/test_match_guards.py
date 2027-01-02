@@ -394,3 +394,27 @@ async def test_accept_clears_split_children_then_reconciles_clean(db_session):
     for child in children:
         assert (await _row(db_session, child.id)).cleared == "reconciled"
     await assert_financial_invariants(db_session, budget.id)
+
+
+async def test_a_pair_that_came_to_hold_two_bank_ids_is_no_longer_asked(db_session):
+    """Queued while only one side was linked, then the entry was linked to a
+    bank record of its own. Each row now answers to a different bank
+    transaction, so they are two, and the merge would refuse them: the only
+    answer left was "keep separate"."""
+    services, budget, checking = await _setup(db_session)
+    bank = await create_transaction(
+        db_session, budget, checking, "-42.00", TODAY, cleared="cleared", sync_id="t-one"
+    )
+    entry = await create_transaction(
+        db_session, budget, checking, "-42.00", TODAY, cleared="uncleared"
+    )
+    match = await services.match_repo.create(bank.id, entry.id, 0.6)
+    assert [m.id for m in await services.match_repo.get_pending_for_account(checking.id)] == [
+        match.id
+    ]
+
+    entry.sync_id = "t-two"
+    await db_session.flush()
+
+    assert await services.match_repo.get_pending_for_account(checking.id) == []
+    assert await services.match_repo.get_pending_for_budget(budget.id) == []

@@ -118,3 +118,11 @@ export function overspentLastMonth(
   const sources = items.map((i) => ({ name: nameOf(i.category_id), amount: Number(i.amount) }))
   return { total: sumAmounts(sources.map((s) => s.amount)), sources }
 }
+
+/** The same served amounts by category, for the grid's rows and the category
+ *  panel: what each was overspent by when last month ended. */
+export function overspentLastMonthByCategory(
+  items: { category_id: string; amount: number }[] | undefined
+): Map<string, number> {
+  return new Map((items ?? []).map((i) => [i.category_id, Number(i.amount)]))
+}

@@ -868,6 +868,7 @@ class TestDedupScoring:
             bank_payee=None,
             import_description=None,
             bank_posted_date=None,
+            transfer_id=None,
         )
         decision = decide_match(
             "Starbucks", date(2026, 4, 15), True, [MatchCandidate.from_row(row, "Starbucks")]

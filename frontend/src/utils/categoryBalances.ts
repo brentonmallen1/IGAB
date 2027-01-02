@@ -60,6 +60,7 @@ export function withAssignments(
       needed_this_month: null,
       target_assigned: null,
       cover_target_assigned: null,
+      assign_limit: null,
       // Nothing repaid: this row is an assignment just made, not a card
       // inflow the exposure walk had to split.
       repaid_uncovered_debt: 0,

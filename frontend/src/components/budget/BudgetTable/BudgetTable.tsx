@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { Archive, ChevronsDownUp, ChevronsUpDown, Plus, Search } from 'lucide-react'
 import { useAppStore } from '../../../stores/appStore'
-import { useUIStore } from '../../../stores/uiStore'
+import { QUICK_FILTER_LABELS, useUIStore } from '../../../stores/uiStore'
 import { useBudgetMonth } from '../../../api/budgets'
 import {
   useCategories,
@@ -21,9 +21,11 @@ import {
   drawnGroups,
 } from '../budgetGroups'
 import { canReorderCategories, canReorderGroups } from '../reorderAvailability'
-import { quickFilterMatches } from '../budgetFilterMenu'
+import { quickFilterCounts, quickFilterMatches } from '../budgetFilterMenu'
+import { overspentLastMonthByCategory } from '../budgetTotals'
 import { parseBudgetSearch, isBudgetSearchActive, matchesBudgetSearch } from '../budgetSearch'
 import { CreditCardsSection } from '../CreditCardsSection/CreditCardsSection'
+import { useFormatters } from '../../../hooks/useFormatters'
 import { useDragReorder } from '../../../hooks/useDragReorder'
 import { useIsMobile } from '../../../hooks/useMediaQuery'
 import { useMeasuredSize } from '../../../hooks/useMeasuredSize'
@@ -50,7 +52,9 @@ export function BudgetTable() {
   const activeFilterId = useUIStore((s) => s.activeFilterId)
   const activeViewId = useUIStore((s) => s.activeViewId)
   const activeQuickFilter = useUIStore((s) => s.activeQuickFilter)
+  const setActiveQuickFilter = useUIStore((s) => s.setActiveQuickFilter)
   const categorySearch = useUIStore((s) => s.categorySearch)
+  const { formatMonth } = useFormatters()
 
   const [archivedOpen, setArchivedOpen] = useState(false)
   // A phone's search lives in this header row, behind a magnifier: open, the
@@ -103,11 +107,14 @@ export function BudgetTable() {
     )
   }
 
-  if (groupsLoading || catsLoading || monthLoading) {
+  // Not the month: a month change would take the filter bar down with the
+  // rows, and the bar clears the search as it goes. Only the rows wait for it.
+  if (groupsLoading || catsLoading) {
     return <div className="budget-table__loading">Loading...</div>
   }
 
   const balanceMap = balancesByCategory(budgetMonth)
+  const lastMonth = overspentLastMonthByCategory(budgetMonth?.overspent_last_month)
 
   const activeFilter = filters?.find((f) => f.id === activeFilterId) ?? null
   // The served union of named categories and tag members — never re-derived here.
@@ -208,6 +215,14 @@ export function BudgetTable() {
 
   const allGroupIds = visibleGroups?.map((g) => g.id) ?? []
 
+  const pendingCount = quickFilterCounts(chipBalances).pending
+  // A card's line can be the one match, and it is not in the grid's groups.
+  const nothingMatches =
+    !monthLoading &&
+    sectionRowMatch !== null &&
+    visibleGroups?.length === 0 &&
+    !chipBalances.some((b) => sectionRowMatch(b.category_id))
+
   // Whether dragging is offered, and the reason when it is not, both come from
   // `reorderAvailability` — the same module the filter bar explains itself
   // with, so the grid and the explanation cannot tell different stories.
@@ -268,7 +283,9 @@ export function BudgetTable() {
       />
       {/* Above the category headers so the cards read as part of the month,
           not an afterthought below the fold; folds shut and stays folded. */}
-      <CreditCardsSection budgetId={budgetId} month={month} rowMatch={sectionRowMatch} />
+      {!monthLoading && (
+        <CreditCardsSection budgetId={budgetId} month={month} rowMatch={sectionRowMatch} />
+      )}
       <div className="budget-table__header budget-grid">
         {/* The master fold sits in the CHEVRON column, directly above every
             group's own chevron, so it reads as their master control. It
@@ -368,12 +385,29 @@ export function BudgetTable() {
           group has to be recognisable when it lands in another. */}
       <CategoryDragProvider budgetId={budgetId ?? ''}>
         <div className="budget-table__body">
-          {visibleGroups?.map((group: CategoryGroup, index: number) => (
+          {monthLoading && <div className="budget-table__loading">Loading...</div>}
+          {nothingMatches && (
+            <div className="budget-table__empty">
+              {activeQuickFilter
+                ? `Nothing is ${QUICK_FILTER_LABELS[activeQuickFilter].toLowerCase()} in ${formatMonth(month)}.`
+                : 'No categories match.'}
+              {/* Before its funding day an unmet target is pending, not
+                  underfunded, so a month ahead always answers Underfunded
+                  with nothing. */}
+              {activeQuickFilter === 'underfunded' && pendingCount > 0 && (
+                <Button size="sm" onClick={() => setActiveQuickFilter('pending')}>
+                  Show {pendingCount} pending
+                </Button>
+              )}
+            </div>
+          )}
+          {(monthLoading ? [] : visibleGroups)?.map((group: CategoryGroup, index: number) => (
             <CategoryGroupRow
               key={group.id}
               group={group}
               categories={catsByGroup.get(group.id) ?? []}
               balanceMap={balanceMap}
+              overspentLastMonth={lastMonth}
               budgetId={budgetId}
               month={month}
               readOnlyGroup={activeView != null}

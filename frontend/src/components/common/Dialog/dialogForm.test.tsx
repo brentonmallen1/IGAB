@@ -278,6 +278,7 @@ const SWEEP_C_FOOTERS = {
       <MergePreviewModal
         budgetId="b1"
         transactions={[txn('t1', '2026-08-01T00:00:00Z'), txn('t2', '2026-08-02T00:00:00Z')]}
+        accountMap={new Map()}
         payeeMap={new Map()}
         categoryLabels={new Map()}
         accountOnBudget

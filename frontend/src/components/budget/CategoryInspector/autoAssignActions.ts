@@ -36,7 +36,8 @@ export function autoAssignCategoryIds(categories: readonly Category[]): string[]
  * (TargetService.target_assigned) for Target Amount, or for the envelopes
  * named in `coverIds` the served `cover_target_assigned` where it is offered
  * (`pickTargetFigure`, the client's one pick), the batch history for the
- * history buttons, zero for Reset. Envelopes the action leaves alone (no
+ * history buttons — held to the served `assign_limit`, so an envelope with a
+ * stop is not filled past it — and zero for Reset. Envelopes the action leaves alone (no
  * target) are absent. Null while the history the figures come from has not
  * loaded: an unknown figure is not a zero.
  *
@@ -69,10 +70,15 @@ export function autoAssignAmounts(
   }
   if (!histories) return null
   const field: HistoryAction = action
+  const limits = new Map((balances ?? []).map((b) => [b.category_id, b.assign_limit]))
   return new Map(
     histories
       .filter((h) => selected.has(h.category_id))
-      .map((h) => [h.category_id, Number(h[field] ?? 0)])
+      .map((h) => {
+        const figure = Number(h[field] ?? 0)
+        const limit = limits.get(h.category_id)
+        return [h.category_id, limit == null ? figure : Math.min(figure, Number(limit))]
+      })
   )
 }
 

@@ -771,7 +771,7 @@ def _target_figures(
     today: date,
     funding_day: int,
 ) -> dict[str, Any]:
-    """A budget-month row's four target fields, all None without a target —
+    """A budget-month row's five target fields, all None without a target —
     and an income category never has one here: it has no envelope money."""
     if target is None:
         return dict(
@@ -779,6 +779,7 @@ def _target_figures(
             needed_this_month=None,
             target_assigned=None,
             cover_target_assigned=None,
+            assign_limit=None,
         )
     return dict(
         target_status=target_service.calculate_status(
@@ -798,6 +799,9 @@ def _target_figures(
         ),
         cover_target_assigned=target_service.cover_and_target_assigned(
             target, assigned=b.assigned, activity=b.activity, available=b.available, month=month
+        ),
+        assign_limit=target_service.assign_limit(
+            target, assigned=b.assigned, available=b.available
         ),
     )
 
@@ -1209,8 +1213,14 @@ async def auto_assign_categories(
             await assign_service.set_to_targets(
                 budget_id, body.month, body.category_ids, cover_ids=body.cover_ids
             )
-            return
-        await budget_service.auto_assign(budget_id, body.category_ids, body.month, body.action)
+        elif body.action == "reset":
+            await budget_service.set_assignments(
+                budget_id, body.month, dict.fromkeys(body.category_ids, Decimal("0"))
+            )
+        else:
+            await assign_service.set_to_history(
+                budget_id, body.month, body.category_ids, body.action
+            )
 
 
 # ─── Assign Strategies (TBA hero dropdown) ────────────────────────────────────

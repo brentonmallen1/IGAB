@@ -5,6 +5,7 @@ import type { ReportFilters } from '../../../stores/reportStore'
 const none: ReportFilters = {
   startDate: '2026-01-01',
   endDate: '2026-09-01',
+  datePreset: null,
   categoryIds: [],
   tagIds: [],
   filterId: null,

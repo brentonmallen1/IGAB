@@ -641,10 +641,21 @@
    than returning here (domain/cards.py `release_split`). Always beside the
    available figure it is already inside, never instead of it: the point is
    that the adjustment is legible, not that it is prominent. */
-.category-row__repaid {
+.category-row__repaid,
+.category-row__last-month {
   display: block;
   font-size: 10px;
   line-height: 1.2;
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
+}
+
+/* Not the row's own bold: an envelope overspent again this month says so in
+   the figure above, and this line is about the month before. */
+.category-row__last-month {
+  font-weight: 400;
+}
+
+.category-row__last-month strong {
+  font-weight: 500;
 }

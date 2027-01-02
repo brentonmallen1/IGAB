@@ -5,6 +5,7 @@ import { TransactionsPeekModal } from '../../components/budget/TransactionsPeekM
 import { TransactionEditor } from '../../components/transactions/TransactionEditor/TransactionEditor'
 import { BudgetTable } from '../../components/budget/BudgetTable/BudgetTable'
 import { CategoryInspector } from '../../components/budget/CategoryInspector/CategoryInspector'
+import { AutoAssignBarButton } from '../../components/budget/CategoryInspector/AutoAssignBarButton'
 import { CategoryMobileActions } from '../../components/budget/CategoryInspector/CategoryMobileActions'
 import { BottomSheet } from '../../components/common/BottomSheet/BottomSheet'
 import { BudgetFilterModal } from '../../components/budget/BudgetFilterModal/BudgetFilterModal'
@@ -268,6 +269,7 @@ export function BudgetPage() {
               Activity
             </FloatingSelectionBar.Button>
           )}
+          <AutoAssignBarButton budgetId={budgetId} categoryIds={[...selectedCategoryIds]} />
           <FloatingSelectionBar.Button ref={moveRef} onClick={() => setMoveMenuOpen(true)}>
             <FolderInput size={14} />
             Move to Group

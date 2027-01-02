@@ -26,11 +26,11 @@ export function ManageViewsModal({ budgetId, onClose }: Props) {
   // itself. Do NOT follow it with onClose(): that is closeModal(), and it
   // nulls the slot openModal just filled — the editor never rendered.
   function handleEdit(id: string) {
-    openModal('view', id)
+    openModal('view', id, 'manage-views')
   }
 
   function handleNew() {
-    openModal('view')
+    openModal('view', null, 'manage-views')
   }
 
   async function handleDelete(id: string, name: string) {

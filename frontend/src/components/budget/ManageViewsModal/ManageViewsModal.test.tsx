@@ -90,14 +90,22 @@ describe('ManageViewsModal', () => {
   it('New View leaves the slot holding the editor, not null', () => {
     renderModal()
     fireEvent.click(screen.getByRole('button', { name: /New View/ }))
-    expect(useUIStore.getState().activeModal).toEqual({ kind: 'view', editingId: null })
+    expect(useUIStore.getState().activeModal).toEqual({
+      kind: 'view',
+      editingId: null,
+      returnTo: 'manage-views',
+    })
   })
 
   it('edit leaves the slot holding the editor for that view', () => {
     viewsState.data = [view('v1', 'Need / Want / Save')]
     renderModal()
     fireEvent.click(screen.getByLabelText('Edit view Need / Want / Save'))
-    expect(useUIStore.getState().activeModal).toEqual({ kind: 'view', editingId: 'v1' })
+    expect(useUIStore.getState().activeModal).toEqual({
+      kind: 'view',
+      editingId: 'v1',
+      returnTo: 'manage-views',
+    })
   })
 
   it('delete asks first and does nothing when declined', async () => {

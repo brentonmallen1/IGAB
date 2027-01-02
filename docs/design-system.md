@@ -296,6 +296,9 @@ side panel: one group of settings at a time instead of every group stacked.
 The wishlist item (Envelope, Price watch, Notes) and its form (Details,
 Wait, Price watch) use it. Controlled, so a form can open the tab its error
 is on.
+`flush` is for a side panel that scrolls and whose sections pad themselves,
+such as the budget's category panel (Plan, Notes, History): the panel is as
+tall as the open tab, where a dialog holds at its tallest.
 
 ### Banners
 
@@ -307,10 +310,10 @@ grey falls under AA on the warmer washes in some palettes.
 | Tone | Means | Example |
 |---|---|---|
 | `neutral` | A fact; nothing to do | "Read-only: this month was imported." |
-| `info` | Worth knowing; may offer an action | "3 possible duplicates · Review" |
+| `info` | Worth knowing; may offer an action | "5 transactions to review · Review" |
 | `accent` | The one thing on this view to act on | "$420 ready to assign" |
 | `positive` | Done | "Reconciled." |
-| `warning` | A decision is coming | "Sapphire Visa payment due in 4 days" |
+| `warning` | A decision is needed | "3 possible duplicates · Review" |
 | `negative` | Something is wrong | "Sync failed. Harborstone asked to reconnect." |
 
 - **Placement:** under the page header and above the content it is about, or
@@ -319,6 +322,14 @@ grey falls under AA on the warmer washes in some palettes.
 - **Title** is the news in a few words; the body is one or two sentences; at
   most two action buttons, `size="sm"`. A third way out that only puts the
   notice away ("It's a different thing") is a `link` Button after them.
+- **`solid`** fills the box with the tone instead of tinting it, for work that
+  is waiting on the person: the account page's duplicates and to-review bars.
+  The tint blended into the page there and was read past. Duplicates come
+  first, because merging one can settle a row still waiting for review. Keep
+  the tint for everything else; if every notice is solid, none stands out.
+- **An answer for everything at once** ("Keep all 12 separate") goes in a
+  `MoreMenu` ("…"), away from the answers for the one in front of the person,
+  so it takes a second click.
 - **Dismissible** only if it stays true afterwards (a tip), never for a
   problem that still exists.
 - `live` when it appears because of something the person just did, so a

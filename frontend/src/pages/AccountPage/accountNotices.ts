@@ -1,5 +1,5 @@
 import type { PendingReviewCounts } from '../../api/transactions'
-import { reviewBreakdown, reviewPhrase } from '../../components/accounts/pendingReview'
+import { reviewBreakdown, reviewPhrase, reviewTone } from '../../components/accounts/pendingReview'
 import type { DriftNotice } from './bankDriftNotice'
 import { SYNC_FAULT_LABEL, type SyncFault } from '../../utils/syncFaults'
 
@@ -99,8 +99,7 @@ export function accountNotices({
   if (review && review.total > 0) {
     notices.push({
       kind: 'review',
-      // An unfiled row leaves the budget wrong; a row to approve does not.
-      tone: review.uncategorized > 0 ? 'warning' : 'info',
+      tone: reviewTone(review),
       title: reviewPhrase(review.total),
       detail: reviewBreakdown(review),
     })

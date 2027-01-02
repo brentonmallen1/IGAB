@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { overspending, overspentLastMonth, sumBalances } from './budgetTotals'
+import {
+  overspending,
+  overspentLastMonth,
+  overspentLastMonthByCategory,
+  sumBalances,
+} from './budgetTotals'
 import { makeCategoryBalance } from '../../test-utils/factories'
 import type { CategoryBalance } from '../../types'
 
@@ -127,5 +132,22 @@ describe('overspentLastMonth', () => {
         { name: 'Gifts', amount: 10 },
       ],
     })
+  })
+})
+
+describe('overspentLastMonthByCategory', () => {
+  it('finds each amount by its category, and nothing for the rest', () => {
+    // The API sends decimals as strings; a row that added one would concatenate.
+    const got = overspentLastMonthByCategory([
+      { category_id: 'a', amount: '40.50' as unknown as number },
+      { category_id: 'b', amount: 30 },
+    ])
+    expect(got.get('a')).toBe(40.5)
+    expect(got.get('b')).toBe(30)
+    expect(got.get('c')).toBeUndefined()
+  })
+
+  it('is empty before the month loads', () => {
+    expect(overspentLastMonthByCategory(undefined).size).toBe(0)
   })
 })

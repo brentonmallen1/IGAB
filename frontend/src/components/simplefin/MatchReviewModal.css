@@ -51,6 +51,16 @@
   color: var(--color-text-muted);
 }
 
+/* What kind of pair this is, and which way the money went. */
+.match-modal__movement {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-sm);
+  font-size: var(--font-size-sm);
+  color: var(--text-primary);
+}
+
 /* Where the checks sit in the card, and their list; the box is the Banner. */
 .match-modal__checks {
   margin: var(--spacing-sm) 0;

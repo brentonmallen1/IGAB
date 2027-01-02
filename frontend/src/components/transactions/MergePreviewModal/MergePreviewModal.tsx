@@ -11,6 +11,7 @@ interface Props {
   budgetId: string
   transactions: [Transaction, Transaction]
   payeeMap: ReadonlyMap<string, string>
+  accountMap: ReadonlyMap<string, string>
   categoryLabels: ReadonlyMap<string, NamedCategory>
   /** Both rows are on one account (`mayOfferMerge`); is it on budget? The
    *  category reads by the register's rule, which needs to know. */
@@ -44,6 +45,7 @@ export function MergePreviewModal({
   budgetId,
   transactions,
   payeeMap,
+  accountMap,
   categoryLabels,
   accountOnBudget,
   onConfirm,
@@ -91,6 +93,7 @@ export function MergePreviewModal({
         keep={keep}
         onKeepChange={setKeep}
         payeeMap={payeeMap}
+        accountMap={accountMap}
         categoryLabels={categoryLabels}
         accountOnBudget={accountOnBudget}
       />

@@ -2,7 +2,7 @@ import { AlertTriangle, CheckCircle2, Info, OctagonAlert, Sparkles, X } from 'lu
 import type { ReactNode } from 'react'
 import { cn } from './cn'
 import { IconButton } from './IconButton'
-import { TONE_TEXT, TONE_WASH, type Tone } from './tones'
+import { TONE_SOLID, TONE_TEXT, TONE_WASH, type Tone } from './tones'
 
 const ICONS: Record<Tone, ReactNode> = {
   neutral: <Info />,
@@ -17,6 +17,11 @@ export interface BannerProps {
   tone?: Tone
   /** One short line: the news. Optional — a one-sentence banner is just body. */
   title?: ReactNode
+  /** The tone filled solid, as `Badge solid` is: for a notice that holds
+   *  something up until it is answered. In several themes the info and
+   *  accent washes are close to the page's own colour, and a wash alone was
+   *  passed over. Its buttons are the `bar` and `barPrimary` variants. */
+  solid?: boolean
   children?: ReactNode
   /** Buttons for what to do about it. A Banner offers at most two. */
   actions?: ReactNode
@@ -43,6 +48,7 @@ export interface BannerProps {
 export function Banner({
   tone = 'info',
   title,
+  solid = false,
   children,
   actions,
   onDismiss,
@@ -54,8 +60,8 @@ export function Banner({
       role={live ? (tone === 'negative' ? 'alert' : 'status') : undefined}
       data-tone={tone}
       className={cn(
-        'flex items-start gap-sm rounded-md border px-md py-sm text-sm text-fg',
-        TONE_WASH[tone],
+        'flex items-start gap-sm rounded-md border px-md py-sm text-sm',
+        solid ? TONE_SOLID[tone] : ['text-fg', TONE_WASH[tone]],
         className
       )}
     >
@@ -68,7 +74,10 @@ export function Banner({
               the words however many lines follow. */}
           <span
             aria-hidden
-            className={cn('flex h-[1lh] shrink-0 items-center [&_svg]:size-md', TONE_TEXT[tone])}
+            className={cn(
+              'flex h-[1lh] shrink-0 items-center [&_svg]:size-md',
+              !solid && TONE_TEXT[tone]
+            )}
           >
             {ICONS[tone]}
           </span>
@@ -88,6 +97,7 @@ export function Banner({
           icon={<X />}
           size="sm"
           noTooltip
+          variant={solid ? 'bar' : 'ghost'}
           onClick={onDismiss}
           className="-my-2xs -mr-xs"
         />

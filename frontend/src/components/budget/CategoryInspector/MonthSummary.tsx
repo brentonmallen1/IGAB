@@ -3,7 +3,6 @@ import { BalanceBreakdownRows } from './BalanceBreakdownRows'
 import { useState } from 'react'
 import { ChevronDown, Clock, Zap } from 'lucide-react'
 import { useBudgetMonth } from '../../../api/budgets'
-import { useCategoryHistoryBatch } from '../../../api/categoryHistory'
 import { useTargetsByBudget } from '../../../api/targets'
 import { useDeleteTarget } from '../../../api/targets'
 import { useAppStore } from '../../../stores/appStore'
@@ -13,7 +12,7 @@ import { describeTarget } from '../../../utils/targets'
 import { TargetEditor } from '../TargetEditor'
 import type { Category, CategoryTarget } from '../../../types'
 import { autoAssignCategoryIds } from './autoAssignActions'
-import { useAutoAssignActions } from './useAutoAssignActions'
+import { AutoAssignList } from './AutoAssignList'
 import { Button } from '../../ui'
 
 interface Props {
@@ -66,7 +65,6 @@ export function MonthSummary({ budgetId, categories }: Props) {
   const month = useAppStore((s) => s.selectedMonth)
   const { data: budgetMonth } = useBudgetMonth(budgetId, month)
   const allCategoryIds = autoAssignCategoryIds(categories)
-  const { data: histories } = useCategoryHistoryBatch(budgetId, allCategoryIds, month)
   const { data: allTargets } = useTargetsByBudget(budgetId)
 
   const [summaryOpen, setSummaryOpen] = useState(true)
@@ -93,21 +91,6 @@ export function MonthSummary({ budgetId, categories }: Props) {
   // category_balances — system groups, hidden categories, credit-card payment
   // categories — landed entirely in "left over".
   const monthTotals = sumBalances(budgetMonth?.category_balances ?? [])
-
-  const {
-    rows: autoActions,
-    press,
-    isPending,
-    dialog: targetCoverDialog,
-  } = useAutoAssignActions(
-    budgetId,
-    month,
-    allCategoryIds,
-    histories,
-    budgetMonth?.category_balances
-  )
-
-  const isDisabled = isPending || allCategoryIds.length === 0
 
   return (
     <div className="month-summary">
@@ -159,32 +142,7 @@ export function MonthSummary({ budgetId, categories }: Props) {
         </button>
         {autoAssignOpen && (
           <div className="month-summary__section-body">
-            <div className="inspector-autoassign">
-              {autoActions.map((row) => (
-                <Button
-                  key={row.label}
-                  variant="ghost"
-                  size="sm"
-                  className="inspector-autoassign__btn"
-                  onClick={() => press(row)}
-                  disabled={isDisabled}
-                >
-                  <span>{row.label}</span>
-                  <span className="tabular">{formatMoney(row.value)}</span>
-                </Button>
-              ))}
-              <div className="inspector-autoassign__divider" />
-              <Button
-                variant="ghost"
-                size="sm"
-                className="inspector-autoassign__btn"
-                onClick={() => press({ action: 'reset' })}
-                disabled={isDisabled}
-              >
-                <span>Reset Assigned Amounts</span>
-                <span className="tabular">{formatMoney(0)}</span>
-              </Button>
-            </div>
+            <AutoAssignList budgetId={budgetId} categoryIds={allCategoryIds} />
           </div>
         )}
       </div>
@@ -258,7 +216,6 @@ export function MonthSummary({ budgetId, categories }: Props) {
           onClose={() => setEditingTarget(null)}
         />
       )}
-      {targetCoverDialog}
     </div>
   )
 }

@@ -73,6 +73,25 @@ describe('autoAssignAmounts', () => {
     )
   })
 
+  it('holds a history figure to the room its stop leaves', () => {
+    const limited = { category_id: 'a', assign_limit: 20 } as unknown as CategoryBalance
+    const open = { category_id: 'b', assign_limit: null } as unknown as CategoryBalance
+    const full = { category_id: 'c', assign_limit: 0 } as unknown as CategoryBalance
+    const amounts = autoAssignAmounts(
+      'last_month_assigned',
+      ['a', 'b', 'c'],
+      [history('a', 30), history('b', 30), history('c', 30)],
+      [limited, open, full]
+    )
+    expect(amounts).toEqual(
+      new Map([
+        ['a', 20],
+        ['b', 30],
+        ['c', 0],
+      ])
+    )
+  })
+
   it('leaves an envelope without a target out of Target Amount', () => {
     const amounts = autoAssignAmounts('target_amount', ['a', 'b'], undefined, [
       balance('a', 70),

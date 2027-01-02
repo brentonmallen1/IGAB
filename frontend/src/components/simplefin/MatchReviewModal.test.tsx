@@ -29,7 +29,14 @@ vi.mock('../../api/categories', () => ({
   useCategories: () => ({ data: [] }),
   useCategoryGroups: () => ({ data: [] }),
 }))
-vi.mock('../../api/accounts', () => ({ useAccounts: () => ({ data: [] }) }))
+vi.mock('../../api/accounts', () => ({
+  useAccounts: () => ({
+    data: [
+      { id: 'chk', name: 'Harborstone Checking', on_budget: true, classification: 'asset' },
+      { id: 'card', name: 'Sapphire Visa', on_budget: true, classification: 'liability' },
+    ],
+  }),
+}))
 vi.mock('../../api/transactions', () => ({
   useTransaction: (id: string) => ({ data: api.txns[id], isLoading: false }),
   useMergePreview: (_budget: string, ids: unknown) =>
@@ -125,7 +132,10 @@ describe('MatchReviewModal', () => {
         onKeepAllSeparate={onKeepAll}
       />
     )
-    await userEvent.click(screen.getByRole('button', { name: 'Keep all 3 separate' }))
+    // Two clicks: beside Keep separate it was pressed by mistake.
+    expect(screen.queryByText('Keep all 3 separate')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Answer every pair' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Keep all 3 separate' }))
     expect(onKeepAll).toHaveBeenCalledTimes(1)
     // The caller does it, in one change — not this dialog, pair by pair.
     expect(api.reject).not.toHaveBeenCalled()
@@ -140,10 +150,36 @@ describe('MatchReviewModal', () => {
         onKeepAllSeparate={vi.fn()}
       />
     )
-    expect(screen.queryByRole('button', { name: /Keep all/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Answer every pair' })).toBeNull()
     unmount()
     render(<MatchReviewModal matches={[match('a'), match('b')]} budgetId="b1" onClose={vi.fn()} />)
-    expect(screen.queryByRole('button', { name: /Keep all/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Answer every pair' })).toBeNull()
+  })
+
+  it('says a card payment is a card payment, and which way it went', () => {
+    // Two cards reading "Harborstone" and "Transfer : Harborstone" looked
+    // like two purchases, under "the same purchase".
+    api.txns['s-a'] = makeTransaction({
+      id: 's-a',
+      account_id: 'card',
+      amount: 180,
+      has_sync_source: true,
+      date: '2026-09-04',
+    })
+    api.txns['m-a'] = makeTransaction({
+      id: 'm-a',
+      account_id: 'card',
+      amount: 180,
+      transfer_id: 't1',
+      counterpart_account_id: 'chk',
+      date: '2026-09-01',
+    })
+    render(<MatchReviewModal matches={[match('a')]} budgetId="b1" onClose={vi.fn()} />)
+    expect(screen.getByText('Credit card payment')).toBeInTheDocument()
+    expect(screen.getByText('Harborstone Checking → Sapphire Visa')).toBeInTheDocument()
+    expect(screen.getByText('Check these are the same payment')).toBeInTheDocument()
+    const entered = screen.getByRole('region', { name: 'Entered by hand' })
+    expect(within(entered).getByText('Transfer : Harborstone Checking')).toBeInTheDocument()
   })
 
   it('keeps the last match separate and closes', async () => {

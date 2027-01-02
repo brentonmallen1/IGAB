@@ -35,6 +35,8 @@ import { keepsSelection } from '../../../utils/keepsSelection'
 interface Props {
   category: Category
   balance: CategoryBalance | undefined
+  /** What this envelope was overspent by when last month ended, served. */
+  overspentLastMonth?: number
   budgetId: string
   month: string
   orderedIds?: string[]
@@ -49,6 +51,7 @@ interface Props {
 export const CategoryRow = memo(function CategoryRow({
   category,
   balance,
+  overspentLastMonth,
   budgetId,
   month,
   orderedIds,
@@ -85,6 +88,7 @@ export const CategoryRow = memo(function CategoryRow({
   const openMobileInspector = useUIStore((s) => s.openMobileInspector)
   const openModal = useUIStore((s) => s.openModal)
   const budgetRowMode = useUIStore((s) => s.budgetRowMode)
+  const showOverspentLastMonth = useUIStore((s) => s.showOverspentLastMonth)
   // Null wherever the grid is not the budget's own arrangement (a view, the
   // filter manager): there are no groups to move between there.
   const categoryDrag = useCategoryDrag()
@@ -526,6 +530,21 @@ export const CategoryRow = memo(function CategoryRow({
               aria-label={`${formatMoney(repaidUncoveredDebt)} of card inflows paid down debt this envelope had ridden, rather than returning here`}
             >
               ↩{formatMoney(repaidUncoveredDebt)}
+            </span>
+          )}
+          {/* Part of the figure's own target, not a second one beside it: on a
+              touch screen two that close are one too many. The detail is the
+              category panel's (OverspentLastMonthSection), which is also where
+              a phone reads it, having no room for the line. */}
+          {overspentLastMonth !== undefined && showOverspentLastMonth && !isMobile && (
+            <span
+              className="category-row__last-month"
+              title="Overspent when last month ended. This month's Ready to Assign paid for it."
+            >
+              last month{' '}
+              <strong className={figureClass('balance', 'negative')}>
+                {formatMoney(-overspentLastMonth)}
+              </strong>
             </span>
           )}
         </div>

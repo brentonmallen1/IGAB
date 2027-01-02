@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { useCategories } from '../../../api/categories'
-import { useAutoAssign } from '../../../api/categoryHistory'
+import { useBudgetMonth } from '../../../api/budgets'
+import { useAutoAssign, useCategoryHistoryBatch } from '../../../api/categoryHistory'
 import { useAppStore } from '../../../stores/appStore'
-import type { AutoAssignAction, CategoryBalance, CategoryHistory } from '../../../types'
+import type { AutoAssignAction } from '../../../types'
 import { coverRows, initialCoverIds, shouldAskTargetCover } from '../../../utils/targetCover'
 import { autoAssignAmounts, autoAssignRows } from './autoAssignActions'
 import { TargetCoverDialog } from './TargetCoverDialog'
@@ -10,20 +11,18 @@ import { TargetCoverDialog } from './TargetCoverDialog'
 /**
  * The inspector's Auto-Assign buttons, wired: the rows, what a press sends,
  * and — with several envelopes selected and some of them overspent — the
- * Target / Cover + target question in between. The single category's
- * section and the month summary both press through this, so the question is
- * asked the same way from either.
+ * Target / Cover + target question in between. The inspector's list
+ * (`AutoAssignList`) and the selection bar's menu (`AutoAssignBarButton`)
+ * both press through this, so the question is asked the same way from either.
  *
  * `targetCoverMode` (device-local) decides the question: `ask` opens the
  * dialog, `target` sends no `cover_ids`, `cover` sends every offered one.
  */
-export function useAutoAssignActions(
-  budgetId: string,
-  month: string,
-  categoryIds: string[],
-  histories: readonly CategoryHistory[] | undefined,
-  balances: readonly CategoryBalance[] | undefined
-) {
+export function useAutoAssignActions(budgetId: string, categoryIds: string[]) {
+  const month = useAppStore((s) => s.selectedMonth)
+  const { data: histories } = useCategoryHistoryBatch(budgetId, categoryIds, month)
+  const { data: budgetMonth } = useBudgetMonth(budgetId, month)
+  const balances = budgetMonth?.category_balances
   const autoAssign = useAutoAssign(budgetId, month)
   const mode = useAppStore((s) => s.targetCoverMode)
   const { data: categories } = useCategories(budgetId)

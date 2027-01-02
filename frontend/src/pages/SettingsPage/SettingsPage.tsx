@@ -155,6 +155,8 @@ export function SettingsPage() {
       setShowRunningBalance: s.setShowRunningBalance,
     }))
   )
+  const showOverspentLastMonth = useUIStore((s) => s.showOverspentLastMonth)
+  const setShowOverspentLastMonth = useUIStore((s) => s.setShowOverspentLastMonth)
   const openModal = useUIStore((s) => s.openModal)
   const closeModal = useUIStore((s) => s.closeModal)
 
@@ -331,6 +333,15 @@ export function SettingsPage() {
               desc="Spending on a card past what an envelope holds shows in red, like any overspending. Turn this on to show it in yellow, as YNAB does. With No colour it is plain either way."
               checked={cardOverspendTone === 'yellow'}
               onChange={(on) => setCardOverspendTone(on ? 'yellow' : 'red')}
+            />
+          </div>
+          <div className="settings-subsection">
+            <div className="settings-subsection__title">Budget rows</div>
+            <SettingsToggle
+              label="Show last month's overspending"
+              desc="Small text under Available on a category that ended last month overspent. Phones leave it off the row. The category's own panel always says it."
+              checked={showOverspentLastMonth}
+              onChange={setShowOverspentLastMonth}
             />
           </div>
           <div className="settings-subsection">

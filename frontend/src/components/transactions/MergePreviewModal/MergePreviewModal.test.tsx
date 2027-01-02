@@ -103,6 +103,7 @@ function open(props: { transactions?: [Transaction, Transaction]; error?: string
     <MergePreviewModal
       budgetId="b1"
       transactions={props.transactions ?? [ENTERED, BANK]}
+      accountMap={new Map()}
       payeeMap={payees}
       categoryLabels={labels}
       accountOnBudget
