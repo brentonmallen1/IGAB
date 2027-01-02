@@ -319,7 +319,7 @@ export const GLOSSARY: GlossaryEntry[] = [
     short: 'Spending you could do without: coffee, takeout, small buys.',
     body: 'Each purchase is small enough to forget, which is why they add up unnoticed: four coffees a week is a bill nobody signed up for. Seeing the total over a month, and against the month before, is often enough to change the habit. It is a narrower, chosen set — not every want, only the envelopes you pick.',
     inIgab:
-      'Tag the envelopes that hold it Dispensable. The Dispensable report adds up their spending over the range, net of refunds, beside the window just before it. The tag changes nothing else: Income Split, the runway and every other report ignore it.',
+      'Tag the envelopes that hold it Dispensable. The Dispensable report lists their spending by month, purchase, payee and category, net of refunds, beside what those envelopes were assigned and still had available. An envelope saving up for a larger purchase is not over when it makes it. The tag changes nothing else: Income Split, the runway and every other report ignore it.',
     related: ['discretionary', 'cooling-off'],
   },
   {

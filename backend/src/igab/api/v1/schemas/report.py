@@ -1900,11 +1900,24 @@ class DispensableFigures(ApiModel):
     total: Decimal
     #: Baskets that spent: a split is one purchase, a refund none.
     purchases: int
+    refunds: int
     #: None with no purchases.
     average_purchase: Decimal | None
-    #: Purchases strictly under `small_purchase_limit`, and what they came to.
-    small_count: int
-    small_total: Decimal
+
+
+class DispensableMonth(ApiModel):
+    month: date
+    total: Decimal
+    purchases: int
+    assigned: Decimal
+    #: The tagged envelopes' Available at the month's end, added up.
+    left: Decimal
+    #: What the envelopes went negative by, money saved earlier included.
+    over: Decimal
+    #: The month is still running: its figures are the month so far.
+    partial: bool
+    #: `left` is walked, not read: the budget page states none this far back.
+    estimated: bool
 
 
 class DispensableCategory(ApiModel):
@@ -1915,47 +1928,66 @@ class DispensableCategory(ApiModel):
     #: None when the report has no previous window (`previous` is None).
     previous_total: Decimal | None
     purchases: int
+    assigned: Decimal
+    #: Available at the window's end; None for a deleted category.
+    left: Decimal | None
+    over: Decimal
 
 
 class DispensablePayee(ApiModel):
-    """A payee bought from more than once in the window."""
-
-    payee_id: uuid.UUID
-    name: str
+    #: None for the line of rows that name no payee.
+    payee_id: uuid.UUID | None
+    name: str | None
+    total: Decimal
+    previous_total: Decimal | None
     purchases: int
-    total: Decimal
+    average_purchase: Decimal | None
 
 
-class DispensableMonth(ApiModel):
-    month: date
-    total: Decimal
-    #: The month runs past the window's end: the month so far.
-    partial: bool
+class DispensablePurchase(ApiModel):
+    """One transaction, its Dispensable split lines together."""
+
+    transaction_id: uuid.UUID
+    account_id: uuid.UUID
+    date: date
+    payee_name: str | None
+    memo: str | None
+    category_ids: list[uuid.UUID]
+    category_names: list[str]
+    amount: Decimal
 
 
 class DispensableResponse(ApiModel):
-    """What went to envelopes tagged Dispensable over [start_date, end_date],
-    beside the equal-length window before it (services/dispensable.py). Every
-    figure is money or a count; the changes are the page's to draw."""
+    """What went to envelopes tagged Dispensable over [start_date, end_date] —
+    whole months, widened from the dates asked for — beside the equal-length
+    window before it (services/dispensable.py). `monthly`, `categories` and
+    `payees` each add up to `current.total`."""
 
     start_date: date
     end_date: date
     #: The requested start was before the budget's history and was moved.
     clamped: bool
-    #: Live categories tagged Dispensable. Zero is the page's empty state.
+    #: Live envelopes tagged Dispensable. Zero is the page's empty state.
     tagged_category_count: int
-    small_purchase_limit: Decimal
     current: DispensableFigures
     #: The window before, equal in length — None when any of it falls before
     #: the budget's first month, which is not a stretch of zero spending.
     previous_start: date | None
     previous_end: date | None
     previous: DispensableFigures | None
-    #: `current.total` over the window's days, times 365.
-    yearly_pace: Decimal
-    categories: list[DispensableCategory]
-    #: Up to ten, most purchases first.
-    repeat_payees: list[DispensablePayee]
-    #: Up to twelve months ending with the window's last, from the budget's
-    #: first month at the earliest.
+    #: Spent per complete month; None when none of the months is over yet.
+    average_month: Decimal | None
+    #: Assigned to the tagged envelopes over the window.
+    assigned: Decimal
+    #: What they hold at its end: the last month's `left`.
+    left: Decimal
+    #: The months' `over` added up, and how many months had any.
+    over: Decimal
+    months_over: int
+    #: Oldest first, every month of the window.
     monthly: list[DispensableMonth]
+    #: Most spent first.
+    categories: list[DispensableCategory]
+    payees: list[DispensablePayee]
+    #: Largest first.
+    purchases: list[DispensablePurchase]

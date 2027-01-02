@@ -148,8 +148,8 @@ async def test_the_full_tier_counts_its_mortgage_as_a_cost_of_living(db_session)
 
 async def test_the_dispensable_report_has_small_things_adding_up(db_session):
     """Four envelopes carry the tag, so the report opens on figures, a
-    previous window to set them against, and its repeat payees — not its
-    empty state."""
+    previous window to set them against, and its payees and purchases — not
+    its empty state."""
     for tier in ("starter", "full"):
         budget, _ = await _world(db_session, tier)
         first = add_months(ANCHOR.replace(day=1), -1)
@@ -158,8 +158,9 @@ async def test_the_dispensable_report_has_small_things_adding_up(db_session):
         assert report["tagged_category_count"] == 4, tier
         assert report["current"]["total"] > 0, tier
         assert report["previous"] is not None and report["previous"]["total"] > 0, tier
-        assert report["current"]["small_count"] > 0, tier
-        assert report["repeat_payees"], tier
+        assert report["assigned"] > 0, tier
+        assert len(report["payees"]) > 1, tier
+        assert report["purchases"], tier
 
 
 async def test_the_emergency_fund_report_draws_a_real_line(db_session):

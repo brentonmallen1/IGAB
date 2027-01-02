@@ -285,7 +285,7 @@ class TestIncomeVsExpense:
 
 
 def page_balances(balances: dict) -> AsyncMock:
-    """Stands in for `ReportService._envelope_balances`: the budget page's
+    """Stands in for `ReportService.envelope_balances`: the budget page's
     Available per category over `[month before, *months]`, stated by hand.
     The real walk is the budget page's (`BudgetService.envelope_series`) and
     is held to this report by the differential test in
@@ -314,7 +314,7 @@ class TestBudgetVsActual:
 
     async def _read(self, assigns, spends, balances):
         svc = ReportService(make_session(mock_result(assigns), mock_result(spends)))
-        with patch.object(ReportService, "_envelope_balances", page_balances(balances)):
+        with patch.object(ReportService, "envelope_balances", page_balances(balances)):
             return await svc.budget_vs_actual(BUDGET, JAN, JAN)
 
     async def test_what_was_left_is_the_budget_pages_available(self):
@@ -475,7 +475,7 @@ class TestPlanVsSpentMonthTotals:
         svc = ReportService(
             make_session(earliest_result(None), mock_result(assigns), mock_result(spends))
         )
-        with patch.object(ReportService, "_envelope_balances", page_balances(balances)):
+        with patch.object(ReportService, "envelope_balances", page_balances(balances)):
             return await svc.plan_vs_spent(BUDGET, months=months)
 
     @staticmethod

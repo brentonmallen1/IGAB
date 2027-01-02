@@ -52,7 +52,7 @@ const GROUPS: BucketKey[] = ['needs', 'wants', 'savings', 'uncategorized', 'left
  * and the shares are `utils/incomeSplit`.
  */
 export function IncomeSplitReport({ budgetId }: Props) {
-  const { formatMoney, formatMonthShort, formatDayMonth } = useFormatters()
+  const { formatMoney, formatMonthShort, formatDayMonth, formatDate } = useFormatters()
   const { filters } = useReportStore()
   const { data, isLoading, isError, error, refetch } = useIncomeSplitReport(
     budgetId,
@@ -73,7 +73,8 @@ export function IncomeSplitReport({ budgetId }: Props) {
     data.end_date,
     today(),
     formatMonthShort,
-    formatDayMonth
+    formatDayMonth,
+    formatDate
   )
   const divisor = perMonthDivisor(data)
   const per = (n: number) => formatMoney(n / divisor)

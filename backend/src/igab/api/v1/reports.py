@@ -873,9 +873,9 @@ async def dispensable_report(
     start_date: date,
     end_date: date,
 ) -> DispensableResponse:
-    """What went to envelopes tagged Dispensable over the shared range, the
-    same figures for the equal-length window before, the categories and the
-    repeat payees behind them, and twelve months of totals."""
+    """What went to envelopes tagged Dispensable over the months the shared
+    range touches, by month, category, payee and purchase, with what those
+    envelopes were assigned, had left and went over by."""
     data = await dispensable(report_svc.session, budget_id, start_date, end_date, today)
     return DispensableResponse.model_validate(data)
 
