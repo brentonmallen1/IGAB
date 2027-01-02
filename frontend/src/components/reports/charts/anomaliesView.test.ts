@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { groupByMonthNewestFirst, percentChange, testedLine } from './anomaliesView'
+import { anomalyRows, groupByMonthNewestFirst, percentChange, testedLine } from './anomaliesView'
 import type { AnomalyItem } from '../../../types'
 
 function anomaly(month: string, name: string, z: number): AnomalyItem {
@@ -18,6 +18,25 @@ function anomaly(month: string, name: string, z: number): AnomalyItem {
     history: [],
   }
 }
+
+describe('anomalyRows', () => {
+  it('exports one row per flagged month, with what usual was', () => {
+    expect(anomalyRows([anomaly('2026-06-01', 'Gifts', 9)])).toEqual([
+      {
+        month: '2026-06',
+        partial_month: false,
+        category: 'Gifts',
+        group: 'Everyday',
+        actual: 300,
+        usual_low: 80,
+        usual_high: 120,
+        average: 100,
+        z_score: 9,
+        direction: 'high',
+      },
+    ])
+  })
+})
 
 describe('groupByMonthNewestFirst', () => {
   it('puts the newest month first, whatever the worst row was', () => {

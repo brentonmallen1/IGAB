@@ -5,7 +5,6 @@ import { useIncomeSplitReport } from '../../../api/reports'
 import { useFormatters } from '../../../hooks/useFormatters'
 import { sectionHref } from '../../../pages/SettingsPage/settingsSections'
 import { useReportStore } from '../../../stores/reportStore'
-import { today } from '../../../utils/dates'
 import {
   BUCKET_LABEL,
   barGeometry,
@@ -25,8 +24,9 @@ import { IncomeSplitBar } from '../IncomeSplitBar'
 import { ReportErrorState } from '../ReportErrorState'
 import { ReportExportButton } from '../ReportExportButton/ReportExportButton'
 import { ReportHeader } from '../ReportHeader'
+import { ReportTitle } from '../shared/ReportTitle'
 import { ReportInfoButton, ReportScopeNote } from '../ReportInfoButton'
-import { periodHeading } from '../overviewMetrics'
+import { usePeriodHeading } from '../shared/usePeriodHeading'
 import './IncomeSplitReport.css'
 import { Button } from '../../ui'
 
@@ -52,13 +52,14 @@ const GROUPS: BucketKey[] = ['needs', 'wants', 'savings', 'uncategorized', 'left
  * and the shares are `utils/incomeSplit`.
  */
 export function IncomeSplitReport({ budgetId }: Props) {
-  const { formatMoney, formatMonthShort, formatDayMonth, formatDate } = useFormatters()
+  const { formatMoney } = useFormatters()
   const { filters } = useReportStore()
   const { data, isLoading, isError, error, refetch } = useIncomeSplitReport(
     budgetId,
     filters.startDate,
     filters.endDate
   )
+  const heading = usePeriodHeading()
   const captureRef = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState<Set<BucketKey>>(new Set())
 
@@ -68,14 +69,7 @@ export function IncomeSplitReport({ budgetId }: Props) {
 
   const essential = systemTagName('essential')
   const costOfLiving = systemTagName('cost_of_living')
-  const period = periodHeading(
-    data.start_date,
-    data.end_date,
-    today(),
-    formatMonthShort,
-    formatDayMonth,
-    formatDate
-  )
+  const period = heading(data.start_date, data.end_date)
   const divisor = perMonthDivisor(data)
   const per = (n: number) => formatMoney(n / divisor)
   const perLabel = divisor > 1 ? 'per month' : 'in this range'
@@ -92,7 +86,7 @@ export function IncomeSplitReport({ budgetId }: Props) {
   return (
     <div className="report-section surface">
       <ReportHeader>
-        <h2 className="report-section__title">Income Split</h2>
+        <ReportTitle report="income-split" />
         <ReportInfoButton title="Income Split">
           <p>
             Where take-home pay went, beside the <strong>50/30/20 rule</strong>: about half to

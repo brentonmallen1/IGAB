@@ -24,7 +24,10 @@ import {
   subscriptionTrendRows,
 } from './subscriptionsView'
 import './SubscriptionsReport.css'
+import { monthsPeriod } from '../../../utils/dateWindow'
 import { ReportHeader } from '../ReportHeader'
+import { ReportPeriod } from '../shared/ReportPeriod'
+import { ReportTitle } from '../shared/ReportTitle'
 
 interface Props {
   budgetId: string
@@ -65,7 +68,7 @@ export function SubscriptionsReport({ budgetId }: Props) {
   return (
     <div className="report-section surface">
       <ReportHeader>
-        <h2 className="report-section__title">Subscriptions</h2>
+        <ReportTitle report="subscriptions" />
         <ReportInfoButton title="Subscriptions">
           <p>
             Every charge filed to a category you&apos;ve tagged <strong>Subscription</strong>, one
@@ -83,7 +86,7 @@ export function SubscriptionsReport({ budgetId }: Props) {
           <p>
             A service with no charge for one and a half cycles — two weeks late on a monthly bill,
             six months on a yearly one — is <strong>stopped</strong>: still listed, counted in
-            nothing. Cash Projection stops projecting it by the same rule.
+            nothing. Projection stops projecting it by the same rule.
           </p>
           <p>
             To track subscriptions, open the category they are filed to on the Budget page and add
@@ -136,6 +139,7 @@ export function SubscriptionsReport({ budgetId }: Props) {
         </div>
       ) : (
         <div ref={captureRef} className="report-capture">
+          <ReportPeriod {...monthsPeriod(data.months)} />
           <MetricRow>
             <MetricCard
               label="Monthly"

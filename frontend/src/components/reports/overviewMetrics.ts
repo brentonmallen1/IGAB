@@ -42,8 +42,9 @@ export function runwayFallback(
  * A whole calendar month reads as the month ("Aug 26"); the running month
  * from its 1st reads "Sep 26 so far"; anything else is its first and last day
  * ("Jul 3 – Aug 12"), "so far" appended when it reaches today. A range that
- * starts in another year carries its years: last year's and the year's before
- * it both read "Jan 1 – Dec 31" side by side. Takes the page's formatters, so the date-format setting holds.
+ * reaches into another year carries its years: last year's and the year's
+ * before it both read "Jan 1 – Dec 31" side by side. Takes the page's
+ * formatters, so the date-format setting holds.
  */
 export function periodHeading(
   start: string,
@@ -53,7 +54,8 @@ export function periodHeading(
   formatDayMonth: (day: string) => string,
   formatDate: (day: string) => string
 ): string {
-  const running = end >= today
+  // A range ahead of today (Projection's) is not one in progress.
+  const running = end >= today && !(start >= today && end > today)
   const sameMonth = start.slice(0, 7) === end.slice(0, 7)
   const fromFirst = start.endsWith('-01')
   const monthEnd = end === lastDayOf(end)
@@ -61,7 +63,8 @@ export function periodHeading(
     const label = formatMonthShort(start)
     return running ? `${label} so far` : label
   }
-  const day = start.slice(0, 4) === today.slice(0, 4) ? formatDayMonth : formatDate
+  const thisYear = [start, end].every((d) => d.slice(0, 4) === today.slice(0, 4))
+  const day = thisYear ? formatDayMonth : formatDate
   const range = `${day(start)} – ${day(end)}`
   return running ? `${range}, so far` : range
 }

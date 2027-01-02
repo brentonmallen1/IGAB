@@ -24,7 +24,7 @@ import { ReportErrorState } from '../ReportErrorState'
 import { ReportRangeSelect } from './rangeSelect'
 import { ReportExportButton } from '../ReportExportButton/ReportExportButton'
 import { ChartTooltip } from './ChartTooltip'
-import { CHART_COLORS, COLOR_NET } from './chartColors'
+import { COLOR_NET, FLOW_COLORS } from './chartColors'
 import { columnTotal, shareOfLeanMonth, worstMonth, worstOverHeadline } from './essentialsView'
 import { monthRange } from '../../../utils/reportMonths'
 import { fundCoverLine } from '../../../utils/runway'
@@ -33,6 +33,8 @@ import { GuideTabLink } from '../../guide/GuideTabLink'
 import './EssentialsReport.css'
 import { useReportMonths } from '../../../stores/reportStore'
 import { ReportHeader } from '../ReportHeader'
+import { ReportPeriod } from '../shared/ReportPeriod'
+import { ReportTitle } from '../shared/ReportTitle'
 
 interface Props {
   budgetId: string
@@ -84,7 +86,7 @@ export function EssentialsReport({ budgetId }: Props) {
     <div>
       <div className="essentials-report__section surface">
         <ReportHeader>
-          <h2 className="report-section__title">Essentials</h2>
+          <ReportTitle report="essentials" />
           <ReportInfoButton title="Essentials">
             <p>
               Spending in categories tagged <strong>Essential</strong> — the things you could not
@@ -151,7 +153,8 @@ export function EssentialsReport({ budgetId }: Props) {
             </p>
           </div>
         ) : (
-          <div ref={captureRef}>
+          <div ref={captureRef} className="report-capture">
+            <ReportPeriod start={data.window_start} end={data.window_end} />
             {/* Tagged Essential and still not counted. The mortgage case is
                 counted now; a category tagged Essential and Savings set to
                 sent out is not, and silence there would be the same bug in a new class. */}
@@ -353,7 +356,7 @@ export function EssentialsReport({ budgetId }: Props) {
                       fontSize: 11,
                     }}
                   />
-                  <Bar dataKey="Spent" fill={CHART_COLORS[0]} radius={[2, 2, 0, 0]} />
+                  <Bar dataKey="Spent" fill={FLOW_COLORS.spent} radius={[2, 2, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
               <p className="essentials-report__chart-key">

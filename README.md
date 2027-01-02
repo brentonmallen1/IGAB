@@ -55,18 +55,19 @@ Your financial data is deeply personal. IGAB keeps it that way:
 
 ### Reports That Actually Help
 
-Thirty reports in six groups, all reading the same ledger:
+Twenty-seven reports in six groups, all reading the same ledger:
 
 | Group | Reports |
 | --- | --- |
 | Overview | To-be-assigned, net worth, burn rate, savings rate, and top spending on one dashboard |
-| Financial State | Net worth, account composition, liabilities, savings, savings rate, essentials, emergency fund coverage |
-| Cash Flow | Income vs. expenses, income by source, burn rate, Sankey money-flow diagram, cash projection |
-| Budget | Budget vs. actual, category history, cumulative variance, volatility |
-| Spending | Spending trends, where it went (ranked by group, category or payee, with the 80% line and a treemap view), cost of living, dispensable (the things you could do without, by month, purchase, payee and category, and whether they stayed within what was set aside), wishlist (what waiting saved, and how each one ended), seasonality heatmap, subscriptions |
-| Insights | Plan vs. reality, anomaly detection, payee analysis, day-of-week patterns (with payday effect), event timeline |
+| Financial State | Net worth, account composition, liabilities, savings, savings rate, essentials, income split, emergency fund |
+| Cash Flow | Income vs. expenses, income by source, burn rate, cash flow (a Sankey diagram), projection |
+| Budget | Plan vs. spent, category history, volatility |
+| Spending | Spending trends, where it went (ranked by group, category or payee, with the 80% line and a treemap view), dispensable (the things you could do without, by month, purchase, payee and category, and whether they stayed within what was set aside), wishlist (what waiting saved, and how each one ended), seasonality heatmap, subscriptions |
+| Insights | Anomalies, payees, day patterns (with payday effect), timeline of large transactions |
 
-Filter by date range, category, payee, or account. Star the reports you read
+Every report states the dates it covers and draws spent, assigned, available
+and overspent in the same colors. Filter by date range, category, payee, or account. Star the reports you read
 every week, click any figure to drill down to the transactions behind it, and
 export a report as CSV, JSON, or PNG.
 

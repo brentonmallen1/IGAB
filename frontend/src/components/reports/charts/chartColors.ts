@@ -44,19 +44,31 @@ export const COLOR_NET = 'var(--chart-net)'
 export const COLOR_OTHER = 'var(--chart-other)'
 
 /**
- * Each money flow's colour, by what it is — the same on every tab that draws
- * it. Income vs Expenses drew Income green and Saved blue; the Savings Rate
- * tab beside it drew Saved green, so one colour meant two figures a click
- * apart. Money in is positive, money spent negative, and the two kinds of
- * money kept are their own hues, never the good-news green.
+ * Each money figure's colour, by what it is — the same in every report that
+ * draws it. Spent was red in Income vs Expenses and Burn Rate, blue in
+ * Category History and Essentials, so red meant "all spending" on one tab and
+ * "over what you had" on the next.
+ *
+ * Red is bad news only: the part of spending an envelope did not have. Money
+ * in is positive, never used for a kind of money kept. Saved and Debt
+ * payments take the slots that separate best from Income and Spent, which
+ * they are drawn beside, across the themes.
  */
 export const FLOW_COLORS = {
   income: COLOR_POSITIVE,
-  spent: COLOR_NEGATIVE,
-  saved: COLOR_NEUTRAL,
-  debtPayments: CHART_COLORS[3],
+  spent: CHART_COLORS[0],
+  /** The part of Spent an envelope did not have. */
+  overspent: COLOR_NEGATIVE,
+  /** The text colour: a mark laid over the Spent bars, which disappears in
+   *  any hue near theirs. */
+  assigned: 'var(--text-primary)',
+  available: COLOR_NET,
+  saved: CHART_COLORS[1],
+  debtPayments: CHART_COLORS[6],
   /** A line drawn over the bars: Net, or the savings rate. */
   line: COLOR_NET,
+  /** The same figure over an earlier window, drawn to compare with. */
+  earlier: COLOR_OTHER,
 } as const
 
 /** Colour for the series at `index`, cycling once the palette runs out. See

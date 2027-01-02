@@ -2004,6 +2004,10 @@ export interface AnomalyReport {
   categories_tested: number
   /** Long-term expense categories, which are never tested. */
   sinking_funds_skipped: number
+  /** The days scanned: the range, from the budget's first month at the
+   *  earliest, through today. */
+  window_start: string
+  window_end: string
 }
 
 export interface PaydayEffectDay {

@@ -20,14 +20,15 @@ import { rateFormula } from './savingsRateBreakdown'
 import { savingsRateLabel } from '../../utils/flowLabels'
 import { pct, ratePercent } from './charts/savingsRateView'
 import { burnPriorLine } from './charts/burnRateView'
-import { periodHeading, runwayFallback, spendingDelta } from './overviewMetrics'
+import { runwayFallback, spendingDelta } from './overviewMetrics'
 import { runwayBasis, runwayStatement } from '../../utils/runway'
 import { categoryKey } from './drillScope'
 import { likeForLikeLine } from '../../utils/trackingStart'
-import { today } from '../../utils/dates'
 import { monthRange } from '../../utils/reportMonths'
 import './OverviewReport.css'
+import { usePeriodHeading } from './shared/usePeriodHeading'
 import { ReportHeader } from './ReportHeader'
+import { ReportTitle } from './shared/ReportTitle'
 import { Button } from '../ui'
 
 interface Props {
@@ -35,7 +36,7 @@ interface Props {
 }
 
 export function OverviewReport({ budgetId }: Props) {
-  const { formatMoney, formatMonthShort, formatDayMonth, formatDate } = useFormatters()
+  const { formatMoney, formatMonthShort, formatDate } = useFormatters()
   const selectedMonth = useAppStore((s) => s.selectedMonth)
   const { filters } = useReportStore()
   const { data, isLoading, isError, error, refetch } = useDashboardMetrics(
@@ -44,6 +45,7 @@ export function OverviewReport({ budgetId }: Props) {
     filters.endDate
   )
   const { data: budgetMonth } = useBudgetMonth(budgetId, selectedMonth)
+  const heading = usePeriodHeading()
   const captureRef = useRef<HTMLDivElement>(null)
   const [savingsOpen, setSavingsOpen] = useState(false)
 
@@ -67,14 +69,7 @@ export function OverviewReport({ budgetId }: Props) {
   const runwayNote = runwayFallback(data.runway)
   const otherEssentials = otherFigureNote(data.essentials, formatMoney)
   const trend = meansTrend(data.means_months)
-  const period = periodHeading(
-    filters.startDate,
-    filters.endDate,
-    today(),
-    formatMonthShort,
-    formatDayMonth,
-    formatDate
-  )
+  const period = heading(filters.startDate, filters.endDate)
   const essentialsMonths = data.essentials
     ? monthRange(data.essentials.window_start, data.essentials.window_end, formatMonthShort)
     : null
@@ -83,8 +78,8 @@ export function OverviewReport({ budgetId }: Props) {
     <div className="overview-report">
       <div className="overview-report__metrics-section surface">
         <ReportHeader>
-          <h2 className="report-section__title">Overview</h2>
-          <ReportInfoButton title="Overview Dashboard">
+          <ReportTitle report="overview" />
+          <ReportInfoButton title="Overview">
             <p>
               The cards come in two groups. <strong>This period</strong> follows the date range —
               the last complete month unless you pick another: <strong>Your Means</strong>,{' '}
@@ -118,8 +113,8 @@ export function OverviewReport({ budgetId }: Props) {
               income stopped today — your checking and your emergency fund, with what your credit
               cards owe paid first, spent at your Essentials figure. It says the date it runs out.
               With no emergency fund chosen it counts checking alone, and with nothing tagged
-              Essential it spends at all your spending; the card says which. The Cash Projection
-              draws the same figure for other choices.
+              Essential it spends at all your spending; the card says which. The Projection draws
+              the same figure for other choices.
             </p>
             <p>
               <strong>Your Means</strong>: income against what living cost over the range — spending

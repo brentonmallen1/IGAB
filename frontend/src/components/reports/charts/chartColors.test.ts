@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CHART_COLORS, chartColor } from './chartColors'
+import { CHART_COLORS, chartColor, COLOR_NEGATIVE, FLOW_COLORS } from './chartColors'
 
 describe('chartColor', () => {
   it('assigns the themed slots in order', () => {
@@ -16,5 +16,23 @@ describe('chartColor', () => {
 
   it('never returns undefined, however many series a budget has', () => {
     for (let i = 0; i < 100; i++) expect(chartColor(i)).toMatch(/^var\(--chart-\d\)$/)
+  })
+})
+
+describe('FLOW_COLORS', () => {
+  it('keeps red for the part of spending an envelope did not have', () => {
+    // Income vs Expenses and Burn Rate drew all spending red, so red meant
+    // nothing on the tabs where it did mean overspent.
+    const red = Object.entries(FLOW_COLORS).filter(([, c]) => c === COLOR_NEGATIVE)
+    expect(red.map(([name]) => name)).toEqual(['overspent'])
+  })
+
+  it('gives the figures drawn together a colour each', () => {
+    const { income, spent, saved, debtPayments, line, overspent, assigned, available } = FLOW_COLORS
+    for (const chart of [
+      [income, spent, saved, debtPayments, line],
+      [spent, overspent, assigned, available],
+    ])
+      expect(new Set(chart).size).toBe(chart.length)
   })
 })

@@ -5,7 +5,6 @@ import { useFormatters } from '../../../hooks/useFormatters'
 import { useIsMobile } from '../../../hooks/useMediaQuery'
 import { sectionHref } from '../../../pages/SettingsPage/settingsSections'
 import { useReportStore } from '../../../stores/reportStore'
-import { today } from '../../../utils/dates'
 import { systemTagName } from '../../settings/TagsPanel/systemTagHelp'
 import { Button, Tabs } from '../../ui'
 import { MetricCard } from '../MetricCard'
@@ -13,8 +12,10 @@ import { MetricRow } from '../MetricRow'
 import { ReportErrorState } from '../ReportErrorState'
 import { ReportExportButton } from '../ReportExportButton/ReportExportButton'
 import { ReportHeader } from '../ReportHeader'
+import { ReportPeriod } from '../shared/ReportPeriod'
+import { ReportTitle } from '../shared/ReportTitle'
 import { ReportInfoButton, ReportScopeNote } from '../ReportInfoButton'
-import { periodHeading } from '../overviewMetrics'
+import { usePeriodHeading } from '../shared/usePeriodHeading'
 import { CategoriesTab } from './CategoriesTab'
 import { OverviewTab } from './OverviewTab'
 import { PayeesTab } from './PayeesTab'
@@ -41,7 +42,7 @@ const TABS: { value: DispensableTab; label: string }[] = [
  * server decides every figure (`services/dispensable.py`).
  */
 export function DispensableReport({ budgetId }: Props) {
-  const { formatMoney, formatMonthShort, formatDayMonth, formatDate } = useFormatters()
+  const { formatMoney, formatMonthShort } = useFormatters()
   const isMobile = useIsMobile()
   const filters = useReportStore((s) => s.filters)
   const [tab, setTab] = useState<DispensableTab>('overview')
@@ -50,6 +51,7 @@ export function DispensableReport({ budgetId }: Props) {
     filters.startDate,
     filters.endDate
   )
+  const heading = usePeriodHeading()
   const captureRef = useRef<HTMLDivElement>(null)
 
   if (isLoading) return <div className="report-loading">Loading…</div>
@@ -57,14 +59,11 @@ export function DispensableReport({ budgetId }: Props) {
   if (!data) return null
 
   const tag = systemTagName('dispensable')
-  const now = today()
-  const heading = (start: string, end: string) =>
-    periodHeading(start, end, now, formatMonthShort, formatDayMonth, formatDate)
 
   return (
     <div className="report-section surface">
       <ReportHeader>
-        <h2 className="report-section__title">Dispensable</h2>
+        <ReportTitle report="dispensable" />
         <ReportInfoButton title="Dispensable">
           <p>
             What went to categories tagged <strong>{tag}</strong> — the things you could do without
@@ -107,12 +106,11 @@ export function DispensableReport({ budgetId }: Props) {
         </div>
       ) : (
         <div ref={captureRef} className="report-capture flex flex-col gap-lg">
-          <p className="m-0 text-sm text-fg-secondary">
-            {heading(data.start_date, data.end_date)}
+          <ReportPeriod start={data.start_date} end={data.end_date}>
             {data.previous_start && data.previous_end
               ? ` · before: ${heading(data.previous_start, data.previous_end)}`
               : ''}
-          </p>
+          </ReportPeriod>
           <MetricRow>
             {dispensableMetrics(data, formatMoney, formatMonthShort).map((m) => (
               <MetricCard

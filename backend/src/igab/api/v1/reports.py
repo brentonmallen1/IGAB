@@ -926,6 +926,8 @@ async def anomalies_report(
         categories_seen=data["categories_seen"],
         categories_tested=data["categories_tested"],
         sinking_funds_skipped=data["sinking_funds_skipped"],
+        window_start=data["window_start"],
+        window_end=data["window_end"],
     )
 
 

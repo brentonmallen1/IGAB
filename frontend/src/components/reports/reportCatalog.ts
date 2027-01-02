@@ -153,7 +153,7 @@ export const REPORT_CATALOG: Record<ReportTab, ReportCatalogEntry> = {
   },
   'cash-flow': {
     scope: 'on-budget-filterable',
-    summary: 'Where the money went: what came in, and where it went, spent or budgeted.',
+    summary: 'What came in, and where it went, spent or budgeted.',
     counts:
       'Income, refunds, money drawn from savings and borrowing on the left; spending by group, money moved to savings accounts and debt payments on the right — each net, with Left over or Shortfall making the two sides equal.',
     leavesOut: 'Transfers between budget accounts, and starting balances.',

@@ -17,7 +17,10 @@ import { stackedValueAxis } from '../../../utils/axisScale'
 import { incomeSourceCount, incomeSourceRows } from './incomeSourcesView'
 import { MIXED_SIGN_STACK } from './mixedSignStack'
 import { stackTrends } from './spendingTrends'
+import { monthsPeriod } from '../../../utils/dateWindow'
 import { ReportHeader } from '../ReportHeader'
+import { ReportPeriod } from '../shared/ReportPeriod'
+import { ReportTitle } from '../shared/ReportTitle'
 
 interface Props {
   budgetId: string
@@ -70,7 +73,7 @@ export function IncomeSourcesReport({ budgetId }: Props) {
   return (
     <div className="report-section surface">
       <ReportHeader>
-        <h2 className="report-section__title">Income by Source</h2>
+        <ReportTitle report="income-sources" />
         <ReportInfoButton title="Income by Source">
           <p>
             Income per payee, month by month. Only rows IGAB reads as income count — transfers
@@ -108,6 +111,7 @@ export function IncomeSourcesReport({ budgetId }: Props) {
         </div>
       ) : (
         <div ref={captureRef} className="report-capture">
+          <ReportPeriod {...monthsPeriod(data.months)} />
           <MetricRow>
             <MetricCard label="Total income" value={formatMoney(data.total)} />
             <MetricCard label="Average / month" value={formatMoney(avg)} />

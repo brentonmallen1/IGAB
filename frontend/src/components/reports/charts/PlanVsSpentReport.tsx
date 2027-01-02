@@ -30,10 +30,12 @@ import { ReportExportButton } from '../ReportExportButton/ReportExportButton'
 import { ReportNotes } from '../ReportNotes'
 import { ReportRangeSelect } from './rangeSelect'
 import { monthRange, reportMonthLabel } from '../../../utils/reportMonths'
-import { monthWindow } from '../../../utils/dateWindow'
+import { monthWindow, monthsPeriod } from '../../../utils/dateWindow'
 import type { PlanVsSpentCategory } from '../../../types'
 import './PlanVsSpentReport.css'
 import { ReportHeader } from '../ReportHeader'
+import { ReportPeriod } from '../shared/ReportPeriod'
+import { ReportTitle } from '../shared/ReportTitle'
 import { Button, Checkbox } from '../../ui'
 
 interface Props {
@@ -121,7 +123,7 @@ export function PlanVsSpentReport({ budgetId }: Props) {
   return (
     <div className="report-section surface">
       <ReportHeader>
-        <h2 className="report-section__title">Plan vs Spent</h2>
+        <ReportTitle report="plan-vs-spent" />
         <ReportInfoButton title="Plan vs Spent">
           <p>
             Each cell is what one envelope had <strong>left</strong> at the end of a month — the
@@ -176,6 +178,7 @@ export function PlanVsSpentReport({ budgetId }: Props) {
       <ReportNotes report={data} toggleAvailable={false} />
 
       <div ref={captureRef} className="report-capture">
+        <ReportPeriod {...monthsPeriod(allMonths)} />
         {headline && (
           <p className="plan-spent__headline">
             <span className={headline.chronic > 0 ? 'plan-spent__headline--warn' : undefined}>

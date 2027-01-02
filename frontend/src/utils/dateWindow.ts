@@ -69,6 +69,22 @@ export function monthWindow(month: string): { start: string; end: string } {
   return { start, end: end < t ? end : t }
 }
 
+/** The days a list of months covers, oldest first: the first one's 1st through
+ * the last one's end, or today while it runs. Empty for no months. */
+export function monthsPeriod(months: readonly string[]): { start?: string; end?: string } {
+  if (months.length === 0) return {}
+  return {
+    start: monthWindow(months[0]).start,
+    end: monthWindow(months[months.length - 1]).end,
+  }
+}
+
+/** January 1 through today. */
+export function yearToDate(): { start: string; end: string } {
+  const end = today()
+  return { start: `${end.slice(0, 4)}-01-01`, end }
+}
+
 /** "This month so far": the 1st through today — the date picker's "This Month
  * so far" preset. */
 export function thisMonthWindow(): { start: string; end: string } {
