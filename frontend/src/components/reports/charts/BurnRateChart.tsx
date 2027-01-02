@@ -1,7 +1,6 @@
 import { useRef } from 'react'
 import {
   CartesianGrid,
-  Legend,
   Line,
   LineChart,
   ResponsiveContainer,
@@ -14,16 +13,19 @@ import { useChartHeight } from '../../../hooks/useChartHeight'
 import { useFormatters } from '../../../hooks/useFormatters'
 import { useMoneyAxis } from '../../../hooks/useMoneyAxis'
 import { ReportErrorState } from '../ReportErrorState'
+import { ChartLegend } from './ChartLegend'
 import { ChartTooltip } from './ChartTooltip'
-import { COLOR_NEGATIVE, COLOR_NEUTRAL } from './chartColors'
+import { FLOW_COLORS } from './chartColors'
 import { MetricCard } from '../MetricCard'
 import { MetricRow } from '../MetricRow'
 import { ReportInfoButton, ReportScopeNote, SpendingClassNote } from '../ReportInfoButton'
 import { ReportExportButton } from '../ReportExportButton/ReportExportButton'
 import { ReportRangeSelect } from './rangeSelect'
-import { burnChangeLine, PRIOR_SERIES } from './burnRateView'
+import { burnChangeLine, PRIOR_SERIES, RECENT_SERIES } from './burnRateView'
 import { useReportMonths } from '../../../stores/reportStore'
 import { ReportHeader } from '../ReportHeader'
+import { ReportPeriod } from '../shared/ReportPeriod'
+import { ReportTitle } from '../shared/ReportTitle'
 
 interface Props {
   budgetId: string
@@ -45,15 +47,15 @@ export function BurnRateReport({ budgetId }: Props) {
 
   const chartData = points.map((p) => ({
     date: formatMonthShort(p.date),
-    '30-Day': p.rolling_30,
+    [RECENT_SERIES]: p.rolling_30,
     [PRIOR_SERIES]: p.prior_60,
   }))
 
   return (
     <div className="report-section surface">
       <ReportHeader>
-        <h2 className="report-section__title">Rolling Burn Rate</h2>
-        <ReportInfoButton title="Rolling Burn Rate">
+        <ReportTitle report="burn-rate" />
+        <ReportInfoButton title="Burn Rate">
           <p>
             Each point is your spending over the <strong>30 days</strong> ending on that month’s
             last day beside the <strong>60 days before them</strong>, averaged per 30 days. The
@@ -87,6 +89,7 @@ export function BurnRateReport({ budgetId }: Props) {
       </ReportHeader>
 
       <div ref={captureRef} className="report-capture">
+        <ReportPeriod start={points[0]?.date} end={points.at(-1)?.date} />
         {latest && (
           <MetricRow>
             <MetricCard
@@ -105,38 +108,45 @@ export function BurnRateReport({ budgetId }: Props) {
         {chartData.length === 0 ? (
           <div className="reports-empty">No spending data available.</div>
         ) : (
-          <ResponsiveContainer width="100%" height={chartHeight}>
-            <LineChart data={chartData} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--border-color)" />
-              <XAxis dataKey="date" tick={{ fontSize: 11, fill: 'var(--text-muted)' }} />
-              <YAxis
-                tickFormatter={moneyAxis.tickFormatter}
-                tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
-                width={moneyAxis.width}
-              />
-              <Tooltip
-                content={<ChartTooltip showTotal={false} formatter={formatMoney} />}
-                offset={16}
-                isAnimationActive={false}
-              />
-              <Legend />
-              <Line
-                type="monotone"
-                dataKey="30-Day"
-                stroke={COLOR_NEGATIVE}
-                strokeWidth={2}
-                dot={{ r: 3 }}
-              />
-              <Line
-                type="monotone"
-                dataKey={PRIOR_SERIES}
-                stroke={COLOR_NEUTRAL}
-                strokeWidth={2}
-                strokeDasharray="6 3"
-                dot={{ r: 3 }}
-              />
-            </LineChart>
-          </ResponsiveContainer>
+          <>
+            <ResponsiveContainer width="100%" height={chartHeight}>
+              <LineChart data={chartData} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border-color)" />
+                <XAxis dataKey="date" tick={{ fontSize: 11, fill: 'var(--text-muted)' }} />
+                <YAxis
+                  tickFormatter={moneyAxis.tickFormatter}
+                  tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
+                  width={moneyAxis.width}
+                />
+                <Tooltip
+                  content={<ChartTooltip showTotal={false} formatter={formatMoney} />}
+                  offset={16}
+                  isAnimationActive={false}
+                />
+                <Line
+                  type="monotone"
+                  dataKey={RECENT_SERIES}
+                  stroke={FLOW_COLORS.spent}
+                  strokeWidth={2}
+                  dot={{ r: 3 }}
+                />
+                <Line
+                  type="monotone"
+                  dataKey={PRIOR_SERIES}
+                  stroke={FLOW_COLORS.earlier}
+                  strokeWidth={2}
+                  strokeDasharray="6 3"
+                  dot={{ r: 3 }}
+                />
+              </LineChart>
+            </ResponsiveContainer>
+            <ChartLegend
+              series={[
+                { id: 'recent', name: RECENT_SERIES, color: FLOW_COLORS.spent },
+                { id: 'prior', name: PRIOR_SERIES, color: FLOW_COLORS.earlier },
+              ]}
+            />
+          </>
         )}
       </div>
     </div>

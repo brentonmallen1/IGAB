@@ -27,6 +27,8 @@ import { drillScope } from '../drillScope'
 import { PAYDAY_WINDOW_OPTIONS } from './reportControls'
 import { busiestAndQuietest, paydayBars, paydayPeak, shortDay } from './dayPatternsView'
 import { ReportHeader } from '../ReportHeader'
+import { ReportPeriod } from '../shared/ReportPeriod'
+import { ReportTitle } from '../shared/ReportTitle'
 import { SegmentedControl } from '../../ui'
 
 interface Props {
@@ -35,7 +37,7 @@ interface Props {
 
 export function DayPatternsReport({ budgetId }: Props) {
   const chartHeight = useChartHeight(320)
-  const { formatMoney, formatMoneyOrDash, formatDate } = useFormatters()
+  const { formatMoney, formatMoneyOrDash } = useFormatters()
   const moneyAxis = useMoneyAxis()
   const { filters, setDrillDown } = useReportStore()
   const reportScope = useReportScope()
@@ -105,8 +107,8 @@ export function DayPatternsReport({ budgetId }: Props) {
     <>
       <div className="report-section surface">
         <ReportHeader>
-          <h2 className="report-section__title">Day-of-Week Spending Patterns</h2>
-          <ReportInfoButton title="Day-of-Week Patterns">
+          <ReportTitle report="day-patterns" />
+          <ReportInfoButton title="Day Patterns">
             <p>
               Each bar is an <strong>average</strong> such day: that weekday&apos;s spending over
               the period divided by how many of it the period held, the quiet ones included. The
@@ -139,10 +141,10 @@ export function DayPatternsReport({ budgetId }: Props) {
         </ReportHeader>
         <p className="report-section__subtitle">
           An average day of each weekday, by the bank&apos;s posting date.
-          {data && ` ${formatDate(data.window_start)} – ${formatDate(data.window_end)}`}
         </p>
 
         <div ref={captureRef} className="report-capture">
+          <ReportPeriod start={data?.window_start} end={data?.window_end} />
           {extremes && (
             <MetricRow>
               <MetricCard
@@ -283,9 +285,9 @@ export function DayPatternsReport({ budgetId }: Props) {
         </div>
         <p className="report-section__subtitle">
           Do you spend more right after getting paid?
-          {paydayData &&
-            ` ${paydayEventCount} payday${paydayEventCount === 1 ? '' : 's'}, ${formatDate(paydayData.window_start)} – ${formatDate(paydayData.window_end)}.`}
+          {paydayData && ` ${paydayEventCount} payday${paydayEventCount === 1 ? '' : 's'}.`}
         </p>
+        <ReportPeriod start={paydayData?.window_start} end={paydayData?.window_end} />
 
         {paydayLoading ? (
           <div className="report-loading">Loading…</div>

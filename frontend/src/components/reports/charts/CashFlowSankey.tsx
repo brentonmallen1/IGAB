@@ -30,6 +30,8 @@ import './CashFlowSankey.css'
 import { truncateLabel } from '../../../utils/truncateLabel'
 import { DEBT_PAYMENTS } from '../../../utils/flowLabels'
 import { ReportHeader } from '../ReportHeader'
+import { ReportPeriod } from '../shared/ReportPeriod'
+import { ReportTitle } from '../shared/ReportTitle'
 import { Button, SegmentedControl } from '../../ui'
 
 interface Props {
@@ -313,7 +315,7 @@ export function CashFlowSankeyReport({ budgetId }: Props) {
   if (!sankeyData.nodes.length) {
     return (
       <div className="report-section surface">
-        <h2 className="report-section__title">Where the money went</h2>
+        <ReportTitle report="cash-flow" />
         <div className="reports-empty">No transaction data for this period.</div>
       </div>
     )
@@ -380,8 +382,8 @@ export function CashFlowSankeyReport({ budgetId }: Props) {
   return (
     <div className="report-section surface">
       <ReportHeader>
-        <h2 className="report-section__title">Where the money went</h2>
-        <ReportInfoButton title="Cash Flow — where the money went">
+        <ReportTitle report="cash-flow" />
+        <ReportInfoButton title="Cash Flow">
           <p>
             What came in on the left, where it went on the right. Band width is the amount, and
             every node says it.
@@ -460,6 +462,7 @@ export function CashFlowSankeyReport({ budgetId }: Props) {
       </p>
 
       <div ref={captureRef} className="report-capture">
+        <ReportPeriod start={filters.startDate} end={filters.endDate} />
         {data && (
           <MetricRow>
             <MetricCard

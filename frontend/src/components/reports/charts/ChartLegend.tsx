@@ -32,40 +32,53 @@ export interface LegendSeries {
  */
 export function ChartLegend({
   series,
-  active,
+  active = null,
   onHover,
 }: {
   series: LegendSeries[]
   /** The id of the series being highlighted, or null. */
-  active: string | null
-  onHover: (id: string | null) => void
+  active?: string | null
+  /** Omitted where every colour is its own and there is nothing to single
+   *  out: the entries are then plain text, not buttons that do nothing. */
+  onHover?: (id: string | null) => void
 }) {
   return (
     <ul
       className="chart-legend"
-      onMouseLeave={() => onHover(null)}
+      onMouseLeave={() => onHover?.(null)}
       aria-label="Series in this chart"
     >
-      {series.map((s) => (
-        <li key={s.id}>
-          <button
-            data-raw-control="chart"
-            type="button"
-            className={`chart-legend__item ${active && active !== s.id ? 'is-dimmed' : ''}`}
-            onMouseEnter={() => onHover(s.id)}
-            onFocus={() => onHover(s.id)}
-            onBlur={() => onHover(null)}
-            // Highlighting is a pointer/focus affordance over a chart that is
-            // already fully described by the table beneath it, so the button
-            // does nothing on click rather than pretending to filter.
-            aria-label={s.value ? `${s.name}, ${s.value}` : s.name}
-          >
+      {series.map((s) => {
+        const entry = (
+          <>
             <span className="chart-legend__swatch" style={{ backgroundColor: s.color }} />
             <span className="chart-legend__name">{s.name}</span>
             {s.value && <span className="chart-legend__value tabular">{s.value}</span>}
-          </button>
-        </li>
-      ))}
+          </>
+        )
+        return (
+          <li key={s.id}>
+            {onHover ? (
+              <button
+                data-raw-control="chart"
+                type="button"
+                className={`chart-legend__item ${active && active !== s.id ? 'is-dimmed' : ''}`}
+                onMouseEnter={() => onHover(s.id)}
+                onFocus={() => onHover(s.id)}
+                onBlur={() => onHover(null)}
+                // Highlighting is a pointer/focus affordance over a chart that is
+                // already fully described by the table beneath it, so the button
+                // does nothing on click rather than pretending to filter.
+                aria-label={s.value ? `${s.name}, ${s.value}` : s.name}
+              >
+                {entry}
+              </button>
+            ) : (
+              <span className="chart-legend__item">{entry}</span>
+            )}
+          </li>
+        )
+      })}
     </ul>
   )
 }

@@ -11,6 +11,12 @@ const series = (n: number) =>
   }))
 
 describe('ChartLegend', () => {
+  it('is plain text, not buttons, where there is nothing to single out', () => {
+    render(<ChartLegend series={[{ id: 'a', name: 'Assets', color: 'var(--chart-1)' }]} />)
+    expect(screen.getByText('Assets')).toBeInTheDocument()
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+
   it('lists every series — the chart draws them all', () => {
     render(<ChartLegend series={series(12)} active={null} onHover={() => {}} />)
     expect(screen.getAllByRole('button')).toHaveLength(12)

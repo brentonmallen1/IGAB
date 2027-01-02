@@ -21,7 +21,7 @@ import { useChartHeight } from '../../../hooks/useChartHeight'
 import { useFormatters } from '../../../hooks/useFormatters'
 import { useMoneyAxis } from '../../../hooks/useMoneyAxis'
 import { ReportErrorState } from '../ReportErrorState'
-import { monthWindow } from '../../../utils/dateWindow'
+import { monthWindow, monthsPeriod } from '../../../utils/dateWindow'
 import { monthRange, reportMonthLabel, RUNNING_MONTH_OPACITY } from '../../../utils/reportMonths'
 import { DEBT_PAYMENTS, SAVED } from '../../../utils/flowLabels'
 import { ChartTooltip } from './ChartTooltip'
@@ -35,6 +35,8 @@ import { ReportRangeSelect } from './rangeSelect'
 import { SAVED_DEFINITION } from '../savingsRateBreakdown'
 import './IncomeExpenseChart.css'
 import { ReportHeader } from '../ReportHeader'
+import { ReportPeriod } from '../shared/ReportPeriod'
+import { ReportTitle } from '../shared/ReportTitle'
 
 interface Props {
   budgetId: string
@@ -123,7 +125,7 @@ export function IncomeExpenseReport({ budgetId }: Props) {
   return (
     <div className="report-section surface">
       <ReportHeader>
-        <h2 className="report-section__title">Income vs Expenses</h2>
+        <ReportTitle report="income-expense" />
         <ReportInfoButton title="Income vs Expenses">
           <p>
             Monthly <strong>Income</strong> and <strong>Expenses</strong> as bars, what you kept
@@ -173,6 +175,7 @@ export function IncomeExpenseReport({ budgetId }: Props) {
         <div className="reports-empty">No data for this period.</div>
       ) : (
         <div ref={captureRef} className="report-capture">
+          <ReportPeriod {...monthsPeriod(rows.map((m) => m.month))} />
           <ResponsiveContainer width="100%" height={chartHeight}>
             {/* Saved goes below zero in a month that drew money back out of
                 savings, and Debt payments stack on it. */}

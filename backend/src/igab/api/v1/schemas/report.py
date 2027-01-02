@@ -1307,6 +1307,10 @@ class AnomalyReportResponse(ApiModel):
     categories_tested: int
     #: Long-term expense categories with spending, which are never tested.
     sinking_funds_skipped: int
+    #: The days scanned: from the window's first month, or the budget's first
+    #: when it is younger (`history_window`), through the reader's today.
+    window_start: date
+    window_end: date
 
 
 # ─── Payday Effect Report ────────────────────────────────────────────────────

@@ -31,6 +31,8 @@ import {
 } from './whereItWent'
 import './WhereItWentReport.css'
 import { ReportHeader } from '../ReportHeader'
+import { ReportPeriod } from '../shared/ReportPeriod'
+import { ReportTitle } from '../shared/ReportTitle'
 import { Button, SegmentedControl } from '../../ui'
 
 interface Props {
@@ -184,7 +186,7 @@ export function WhereItWentReport({ budgetId }: Props) {
   return (
     <div className="report-section surface">
       <ReportHeader className="wiw__header">
-        <h2 className="report-section__title">Where it went</h2>
+        <ReportTitle report="where-it-went" />
         <ReportInfoButton title="Where it went">
           <p>
             The period&apos;s spending, largest first, by group, category or payee — switch with{' '}
@@ -261,6 +263,7 @@ export function WhereItWentReport({ budgetId }: Props) {
         </div>
       ) : (
         <div ref={captureRef} className="report-capture">
+          <ReportPeriod start={filters.startDate} end={filters.endDate} />
           <MetricRow>
             <MetricCard label={opened ? opened.name : 'Spent'} value={formatMoney(ranked.total)} />
           </MetricRow>

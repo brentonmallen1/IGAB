@@ -14,11 +14,12 @@ import { useVolatilityReport } from '../../../api/reports'
 import { useFormatters } from '../../../hooks/useFormatters'
 import { useMoneyAxis } from '../../../hooks/useMoneyAxis'
 import { ReportErrorState } from '../ReportErrorState'
-import { COLOR_NEUTRAL, TOOLTIP_STYLE } from './chartColors'
+import { FLOW_COLORS, TOOLTIP_STYLE } from './chartColors'
 import {
   buildVolatilityChartRows,
   coefficientOfVariation,
   rankByVariability,
+  VOLATILITY_FILL_OPACITY,
   VOLATILITY_MIN_MEAN,
   volatilityExport,
 } from './volatilityData'
@@ -27,6 +28,8 @@ import { ReportInfoButton, ReportScopeNote } from '../ReportInfoButton'
 import { ReportExportButton } from '../ReportExportButton/ReportExportButton'
 import { ReportRangeSelect } from './rangeSelect'
 import { ReportHeader } from '../ReportHeader'
+import { ReportPeriod } from '../shared/ReportPeriod'
+import { ReportTitle } from '../shared/ReportTitle'
 import { Checkbox } from '../../ui'
 
 interface Props {
@@ -34,7 +37,7 @@ interface Props {
 }
 
 export function VolatilityReport({ budgetId }: Props) {
-  const { formatMoney, formatMonth } = useFormatters()
+  const { formatMoney } = useFormatters()
   const moneyAxis = useMoneyAxis()
   const setDrillDown = useReportStore((s) => s.setDrillDown)
   const months = useReportMonths()
@@ -80,8 +83,8 @@ export function VolatilityReport({ budgetId }: Props) {
   return (
     <div className="report-section surface">
       <ReportHeader>
-        <h2 className="report-section__title">Category Volatility</h2>
-        <ReportInfoButton title="Category Volatility">
+        <ReportTitle report="volatility" />
+        <ReportInfoButton title="Volatility">
           <p>
             Each bar is a category&apos;s <strong>average month</strong>; the whiskers run from its
             quietest month to its busiest. <strong>Swing</strong> is how far a typical month strays
@@ -96,11 +99,7 @@ export function VolatilityReport({ budgetId }: Props) {
           </p>
           <ReportScopeNote report="volatility" />
         </ReportInfoButton>
-        <p className="report-section__subtitle">
-          {data?.window_start && data.window_end
-            ? `Complete months, ${formatMonth(data.window_start)} – ${formatMonth(data.window_end)}. Most variable first.`
-            : 'Most variable first.'}
-        </p>
+        <p className="report-section__subtitle">Complete months, most variable first.</p>
         <div className="flex-row ms-auto">
           <label className="report-toggle">
             <Checkbox checked={amortize} onCheckedChange={(c) => setAmortize(c === true)} />
@@ -123,6 +122,7 @@ export function VolatilityReport({ budgetId }: Props) {
         </div>
       ) : (
         <div ref={captureRef} className="report-capture">
+          <ReportPeriod start={data?.window_start} end={data?.window_end} />
           {/* Inside the capture, so a PNG of the amortized reading says so. */}
           {amortized && (
             <p className="report-note">
@@ -157,24 +157,16 @@ export function VolatilityReport({ budgetId }: Props) {
                 isAnimationActive={false}
                 {...TOOLTIP_STYLE}
               />
-              <Bar dataKey="Mean" fill={COLOR_NEUTRAL} barSize={12} radius={[0, 2, 2, 0]}>
-                {/* Two one-sided whiskers, because they land on two different
-                    backgrounds: mean→min is drawn INSIDE the bar fill
-                    (--chart-neutral), mean→max on the section surface. One
-                    stroke cannot read on both — --text-secondary vanished on
-                    the fill in every theme. --bg-primary vs --color-info is
-                    ≥4.5:1 wherever the palette passes its own text checks
-                    (contrast is symmetric); both pairs are pinned in
-                    themes/contrast.test.ts. */}
+              <Bar
+                dataKey="Mean"
+                fill={FLOW_COLORS.spent}
+                fillOpacity={VOLATILITY_FILL_OPACITY}
+                stroke={FLOW_COLORS.spent}
+                barSize={12}
+                radius={[0, 2, 2, 0]}
+              >
                 <ErrorBar
-                  dataKey="errorLow"
-                  width={8}
-                  strokeWidth={2}
-                  stroke="var(--bg-primary)"
-                  direction="x"
-                />
-                <ErrorBar
-                  dataKey="errorHigh"
+                  dataKey="errorY"
                   width={8}
                   strokeWidth={2}
                   stroke="var(--text-primary)"

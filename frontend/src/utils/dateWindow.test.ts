@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   addDaysISO,
   daysBetween,
+  monthsPeriod,
   monthWindow,
   previousWindow,
   wholeMonthWindow,
@@ -95,6 +96,24 @@ describe('toISODate behind Greenwich', () => {
   it('does not push an afternoon today onto tomorrow', () => {
     // 18:00 PDT on 30 Sep is 01:00 UTC on 1 Oct; toISOString() said October.
     expect(toISODate(new Date(2026, 8, 30, 18, 0))).toBe('2026-09-30')
+  })
+})
+
+describe('monthsPeriod', () => {
+  it('runs from the first month through the end of the last', () => {
+    expect(monthsPeriod(['2025-01-01', '2025-02-01', '2025-03-01'])).toEqual({
+      start: '2025-01-01',
+      end: '2025-03-31',
+    })
+  })
+
+  it('stops at today in the running month', () => {
+    const now = toISODate(new Date())
+    expect(monthsPeriod([now]).end).toBe(now)
+  })
+
+  it('has no dates for no months', () => {
+    expect(monthsPeriod([])).toEqual({})
   })
 })
 

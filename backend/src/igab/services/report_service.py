@@ -1695,6 +1695,8 @@ class ReportService:
             "categories_seen": scan.categories,
             "categories_tested": scan.tested,
             "sinking_funds_skipped": skipped,
+            "window_start": start_date,
+            "window_end": today,
         }
 
     # ─── Payday Effect ─────────────────────────────────────────────────────────

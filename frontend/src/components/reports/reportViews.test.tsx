@@ -87,30 +87,31 @@ import { today } from '../../utils/dates'
 
 const ALL_REPORTS: [string, ComponentType<{ budgetId: string }>][] = [
   ['Overview', OverviewReport],
-  ['IncomeSplit', IncomeSplitReport],
+  ['Income Split', IncomeSplitReport],
   ['Essentials', EssentialsReport],
-  ['EmergencyCoverage', EmergencyCoverageReport],
+  ['Emergency Fund', EmergencyCoverageReport],
   ['Wishlist', WishlistReport],
   ['Dispensable', DispensableReport],
-  ['NetWorth', NetWorthReport],
-  ['AccountComposition', AccountCompositionReport],
+  ['Net Worth', NetWorthReport],
+  ['Account Composition', AccountCompositionReport],
   ['Liabilities', LiabilitiesReport],
   ['Savings', SavingsReport],
-  ['SavingsRate', SavingsRateReport],
-  ['IncomeExpense', IncomeExpenseReport],
-  ['BurnRate', BurnRateReport],
-  ['CashFlowSankey', CashFlowSankeyReport],
-  ['CashProjection', CashProjectionReport],
-  ['PlanVsSpent', PlanVsSpentReport],
+  ['Savings Rate', SavingsRateReport],
+  ['Income vs Expenses', IncomeExpenseReport],
+  ['Burn Rate', BurnRateReport],
+  ['Cash Flow', CashFlowSankeyReport],
+  ['Projection', CashProjectionReport],
+  ['Plan vs Spent', PlanVsSpentReport],
   ['Volatility', VolatilityReport],
-  ['WhereItWent', WhereItWentReport],
-  ['SpendingTrends', SpendingTrendsReport],
+  ['Where it went', WhereItWentReport],
+  ['Spending Trends', SpendingTrendsReport],
   ['Seasonality', SeasonalityReport],
   ['Subscriptions', SubscriptionsReport],
   ['Anomalies', AnomaliesReport],
-  ['Payee', PayeeReport],
-  ['DayPatterns', DayPatternsReport],
+  ['Payees', PayeeReport],
+  ['Day Patterns', DayPatternsReport],
   ['Timeline', TimelineReport],
+  ['Income by Source', IncomeSourcesReport],
 ]
 
 function setQuery(overrides: Partial<typeof queryState.current>) {
@@ -130,7 +131,7 @@ function renderReport(ui: ReactElement) {
 
 /** The cells of the table row whose text includes `label`. */
 function cellsOf(label: string): string[] {
-  const row = screen.getByText(label).closest('tr')
+  const row = screen.getByText(label, { selector: 'td, td *, th, th *' }).closest('tr')
   return Array.from(row?.querySelectorAll('td') ?? []).map((td) => td.textContent ?? '')
 }
 
@@ -908,7 +909,7 @@ describe('CashProjectionReport', () => {
       const key = document.querySelector('.chart-key')?.textContent ?? ''
       expect(key).toContain('If income stopped')
       expect(key).not.toContain('Scheduled only')
-      fireEvent.click(screen.getByRole('button', { name: 'About the Cash Projection report' }))
+      fireEvent.click(screen.getByRole('button', { name: 'About the Projection report' }))
       expect(screen.queryByText(/no random daily spending/)).toBeNull()
       expect(screen.getByText(/credit\s+cards owe already paid/)).toBeInTheDocument()
     })
@@ -2318,7 +2319,7 @@ describe('info panels say what the chart draws', () => {
       },
     })
     renderReport(<NetWorthReport budgetId="b1" />)
-    openInfo('Net Worth Over Time')
+    openInfo('Net Worth')
     expect(screen.getByText(/not stacked/)).toBeInTheDocument()
     expect(screen.getByText(/stated value of things/)).toBeInTheDocument()
     expect(screen.getByText(/both are subtracted/)).toBeInTheDocument()
@@ -2363,7 +2364,7 @@ describe('info panels say what the chart draws', () => {
       },
     })
     renderReport(<OverviewReport budgetId="b1" />)
-    openInfo('Overview Dashboard')
+    openInfo('Overview')
     expect(screen.getByText(/follows the date range/)).toBeInTheDocument()
     expect(screen.getByText(/does not\s+move with the range/)).toBeInTheDocument()
     expect(screen.queryByText(/All metrics use the selected date range/)).toBeNull()
@@ -2600,7 +2601,7 @@ describe('spending drills total what the chart totals', () => {
   it('Seasonality panel names no colours either', () => {
     setQuery({ data: { months: [], categories: [], cells: [], category_count: 0 } })
     renderReport(<SeasonalityReport budgetId="b1" />)
-    fireEvent.click(screen.getByRole('button', { name: 'About the Seasonality Heatmap report' }))
+    fireEvent.click(screen.getByRole('button', { name: 'About the Seasonality report' }))
     expect(screen.queryByText(/\b(orange|red|blue|green)\b/)).toBeNull()
   })
 })
@@ -2642,7 +2643,7 @@ describe('Spending Trends cards', () => {
   })
 })
 
-describe('Largest transactions', () => {
+describe('TimelineReport', () => {
   it('is titled for what it lists, with no card restating the row count', () => {
     setQuery({
       data: {
@@ -2662,7 +2663,7 @@ describe('Largest transactions', () => {
       },
     })
     renderReport(<TimelineReport budgetId="b1" />)
-    expect(screen.getByRole('heading', { name: 'Largest transactions' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Timeline' })).toBeInTheDocument()
     expect(screen.queryByText('Shown')).toBeNull()
     // Money out is the default view.
     expect(screen.getByRole('radio', { name: 'Money out' })).toBeChecked()
@@ -2712,6 +2713,8 @@ describe('AnomaliesReport reading', () => {
         categories_seen: 22,
         categories_tested: 14,
         sinking_funds_skipped: 1,
+        window_start: '2025-09-01',
+        window_end: '2026-09-12',
       },
     })
     renderReport(<AnomaliesReport budgetId="b1" />)
@@ -2720,6 +2723,9 @@ describe('AnomaliesReport reading', () => {
       screen.getByText(/14 of 22 categories had six earlier months to test against\./)
     ).toBeInTheDocument()
     expect(screen.getByText(/1 sinking fund is not tested/)).toBeInTheDocument()
+    // The days it scanned, served: it stated none, so "nothing unusual" had
+    // no period to be true of.
+    expect(screen.getByText(/^Sep 1, 2025 – Sep 12, 2026/)).toBeInTheDocument()
   })
 })
 
@@ -2758,7 +2764,7 @@ describe('VolatilityReport table', () => {
     expect(names).toEqual(['Gifts', 'Fuel', 'Mortgage'])
     expect(screen.getByRole('columnheader', { name: 'Swing' })).toBeInTheDocument()
     expect(screen.getByRole('columnheader', { name: 'σ' })).toBeInTheDocument()
-    expect(screen.getByText(/Complete months, September 2025 – August 2026/)).toBeInTheDocument()
+    expect(screen.getByText(/^Sep 1, 2025 – Aug 31, 2026/)).toBeInTheDocument()
   })
 })
 

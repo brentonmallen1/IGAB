@@ -1,15 +1,4 @@
 import { useMemo, useRef } from 'react'
-import {
-  Bar,
-  CartesianGrid,
-  Cell,
-  ComposedChart,
-  Line,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts'
 import { useCategoryHistoryReport } from '../../../api/reports'
 import { useCategories, useCategoryGroups } from '../../../api/categories'
 import { useFormatters } from '../../../hooks/useFormatters'
@@ -22,21 +11,16 @@ import { MetricCard } from '../MetricCard'
 import { MetricRow } from '../MetricRow'
 import { ReportInfoButton, ReportScopeNote } from '../ReportInfoButton'
 import { ReportExportButton } from '../ReportExportButton/ReportExportButton'
-import { ChartTooltip } from './ChartTooltip'
 import { averagedOver, completeMonths } from './averagedOver'
-import { ChartLegend } from './ChartLegend'
-import { CHART_COLORS, COLOR_NEGATIVE, COLOR_NET, COLOR_NEUTRAL } from './chartColors'
-import { historySpentColor } from './categoryHistoryView'
+import { AssignedSpentChart } from '../shared/AssignedSpentChart'
+import { shortBy } from '../shared/assignedSpentView'
 import { useReportMonths, useReportStore } from '../../../stores/reportStore'
-import { useMoneyAxis } from '../../../hooks/useMoneyAxis'
-import {
-  completeMonthRows,
-  monthRange,
-  reportMonthLabel,
-  RUNNING_MONTH_OPACITY,
-} from '../../../utils/reportMonths'
+import { completeMonthRows, monthRange, reportMonthLabel } from '../../../utils/reportMonths'
 import { sumAmounts } from '../../../utils/money'
+import { monthsPeriod } from '../../../utils/dateWindow'
 import { ReportHeader } from '../ReportHeader'
+import { ReportPeriod } from '../shared/ReportPeriod'
+import { ReportTitle } from '../shared/ReportTitle'
 import { Select } from '../../ui'
 
 interface Props {
@@ -48,7 +32,6 @@ interface Props {
  *  reports' Spent. */
 export function CategoryHistoryReport({ budgetId }: Props) {
   const { formatMoney, formatMoneyOrDash, formatMonthShort } = useFormatters()
-  const moneyAxis = useMoneyAxis()
   const chartHeight = useChartHeight(320)
   const storedId = useReportStore((s) => s.historyCategoryId)
   const setCategoryId = useReportStore((s) => s.setHistoryCategoryId)
@@ -67,19 +50,16 @@ export function CategoryHistoryReport({ budgetId }: Props) {
     months
   )
 
-  const chartData = useMemo(
-    () =>
-      (data?.months ?? []).map((m) => ({
-        month: reportMonthLabel(m.month, m.partial_month, formatMonthShort),
-        Assigned: m.assigned,
-        Spent: m.spent,
-        // Null for an income category: no line rather than a false one.
-        Available: m.available ?? undefined,
-      })),
-    [data, formatMonthShort]
-  )
-
   const rows = data?.months ?? []
+  const chartRows = rows.map((m) => ({
+    key: m.month,
+    label: reportMonthLabel(m.month, m.partial_month, formatMonthShort),
+    partial: m.partial_month,
+    assigned: m.assigned,
+    spent: m.spent,
+    over: shortBy(m.available),
+    available: m.available,
+  }))
   // An em dash for an income category, which holds no money — its
   // `available` is a lifetime carryover the budget page never draws.
   const latestAvailable = rows[rows.length - 1]?.available ?? null
@@ -100,7 +80,7 @@ export function CategoryHistoryReport({ budgetId }: Props) {
   return (
     <div className="report-section surface">
       <ReportHeader>
-        <h2 className="report-section__title">Category History</h2>
+        <ReportTitle report="category-history" />
         <ReportInfoButton title="Category History">
           <p>
             One category over time: what was assigned each month, what was spent, and what was left
@@ -109,8 +89,9 @@ export function CategoryHistoryReport({ budgetId }: Props) {
           <p>
             <strong>Spent</strong> is net of refunds and leaves out money moved into or out of the
             envelope — a transfer from savings, or to a brokerage, is not spending, though Activity
-            nets it. It is the figure the plan reports count. A Spent bar turns red in a month the
-            envelope ended overspent.
+            nets it. It is the figure the plan reports count. The red part of a Spent bar is what
+            the envelope did not have. The mark across a bar is what was assigned, and the line is
+            Available.
           </p>
           <p>
             The totals and the average cover the picker&apos;s complete months. The month in
@@ -161,6 +142,7 @@ export function CategoryHistoryReport({ budgetId }: Props) {
         <ReportErrorState error={error} onRetry={() => refetch()} />
       ) : data ? (
         <div ref={captureRef} className="report-capture">
+          <ReportPeriod {...monthsPeriod(rows.map((m) => m.month))} />
           <MetricRow>
             <MetricCard label="Assigned" value={formatMoney(assigned)} sub={over} />
             <MetricCard label="Spent (net of refunds)" value={formatMoney(spent)} sub={over} />
@@ -171,67 +153,10 @@ export function CategoryHistoryReport({ budgetId }: Props) {
             />
             <MetricCard label="Available now" value={availableNow} />
           </MetricRow>
-          <div className="report-chart" style={{ height: chartHeight }}>
-            <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={chartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border-color)" />
-                <XAxis dataKey="month" tick={{ fill: 'var(--text-muted)', fontSize: 11 }} />
-                <YAxis
-                  {...moneyAxis}
-                  tick={{ fill: 'var(--text-muted)', fontSize: 11 }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <Tooltip
-                  content={({ active, payload, label }) => (
-                    <ChartTooltip
-                      active={active}
-                      payload={payload?.map((p) => ({
-                        name: String(p.name ?? ''),
-                        value: Number(p.value ?? 0),
-                        color: p.color,
-                        fill: p.fill,
-                      }))}
-                      label={String(label ?? '')}
-                      formatter={formatMoney}
-                    />
-                  )}
-                />
-                <Bar dataKey="Assigned" fill={COLOR_NEUTRAL}>
-                  {rows.map((m) => (
-                    <Cell key={m.month} fillOpacity={m.partial_month ? RUNNING_MONTH_OPACITY : 1} />
-                  ))}
-                </Bar>
-                <Bar dataKey="Spent" fill={CHART_COLORS[0]}>
-                  {rows.map((m) => (
-                    <Cell
-                      key={m.month}
-                      fill={historySpentColor(m.available)}
-                      fillOpacity={m.partial_month ? RUNNING_MONTH_OPACITY : 1}
-                    />
-                  ))}
-                </Bar>
-                <Line
-                  type="linear"
-                  dataKey="Available"
-                  stroke={COLOR_NET}
-                  dot={false}
-                  strokeWidth={2}
-                />
-              </ComposedChart>
-            </ResponsiveContainer>
-          </div>
-          {/* Not recharts' legend: it keys Spent by the series fill, and a
-              Spent bar takes its colour from its month's state. */}
-          <ChartLegend
-            series={[
-              { id: 'assigned', name: 'Assigned', color: COLOR_NEUTRAL },
-              { id: 'spent', name: 'Spent', color: CHART_COLORS[0] },
-              { id: 'overspent', name: 'Spent, envelope overspent', color: COLOR_NEGATIVE },
-              { id: 'available', name: 'Available', color: COLOR_NET },
-            ]}
-            active={null}
-            onHover={() => {}}
+          <AssignedSpentChart
+            rows={chartRows}
+            height={chartHeight}
+            tickFormatter={formatMonthShort}
           />
           <table className="report-table">
             <caption className="sr-only">{data.category_name} by month</caption>

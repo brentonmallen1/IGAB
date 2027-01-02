@@ -175,22 +175,6 @@ export function periods(data: DispensableReport): Period[] {
   return [...years.values()]
 }
 
-export interface PeriodBar extends Period {
-  /** The bar's two parts, which add up to what was spent: what the envelopes
-   *  covered, and the part they did not. */
-  within: number
-  overPart: number
-}
-
-/** The chart's bars. An envelope can also go short by moving money out, so
- *  the red part is never drawn taller than the spending. */
-export function periodBars(rows: Period[]): PeriodBar[] {
-  return rows.map((p) => {
-    const overPart = Math.min(p.over, Math.max(p.total, 0))
-    return { ...p, overPart, within: p.total - overPart }
-  })
-}
-
 export type PurchaseOrder = 'largest' | 'newest'
 
 export interface PurchaseRow extends DispensablePurchase {

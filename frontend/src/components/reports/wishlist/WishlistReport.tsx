@@ -30,7 +30,10 @@ import { MetricCard } from '../MetricCard'
 import { MetricRow } from '../MetricRow'
 import { ReportErrorState } from '../ReportErrorState'
 import { ReportExportButton } from '../ReportExportButton/ReportExportButton'
+import { yearToDate } from '../../../utils/dateWindow'
 import { ReportHeader } from '../ReportHeader'
+import { ReportPeriod } from '../shared/ReportPeriod'
+import { ReportTitle } from '../shared/ReportTitle'
 import { ReportInfoButton } from '../ReportInfoButton'
 import {
   chartPoints,
@@ -88,7 +91,7 @@ export function WishlistReport({ budgetId }: Props) {
   return (
     <div className="report-section surface">
       <ReportHeader>
-        <h2 className="report-section__title">Wishlist</h2>
+        <ReportTitle report="wishlist" />
         <ReportInfoButton title="Wishlist">
           <p>
             What waiting did. <strong>Not spent</strong> is what the things you let go would have
@@ -128,6 +131,7 @@ export function WishlistReport({ budgetId }: Props) {
         </div>
       ) : (
         <div ref={captureRef} className="report-capture">
+          <ReportPeriod {...(range === 'year' ? yearToDate() : {})} />
           <MetricRow>
             {reportMetrics(data, formatMoney).map((m) => (
               <MetricCard key={m.label} label={m.label} value={m.value} sub={m.sub} />

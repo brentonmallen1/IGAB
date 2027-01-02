@@ -1,0 +1,27 @@
+import { describe, expect, it } from 'vitest'
+import { REPORT_TABS } from '../../stores/reportStore'
+
+const SOURCES = import.meta.glob<string>(['./**/*.tsx', '!./**/*.test.tsx'], {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+})
+const all = Object.values(SOURCES)
+
+describe('what every report shares', () => {
+  it.each(REPORT_TABS.map((t) => t.id))('%s is headed by its name in the list', (id) => {
+    // "Cash Projection" opened from "Projection" and "Largest transactions"
+    // from "Timeline". ReportTitle reads the name off the list; exactly one
+    // page may claim each.
+    const titled = all.filter((source) => source.includes(`<ReportTitle report="${id}"`))
+    expect(titled).toHaveLength(1)
+  })
+
+  it('draws every legend with ChartLegend, never the chart library’s own', () => {
+    expect(all.length).toBeGreaterThan(REPORT_TABS.length)
+    const own = Object.entries(SOURCES).filter(([, source]) =>
+      /\bLegend\b[^}]*\} from 'recharts'/.test(source)
+    )
+    expect(own.map(([file]) => file)).toEqual([])
+  })
+})

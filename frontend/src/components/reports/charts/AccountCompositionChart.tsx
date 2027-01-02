@@ -3,7 +3,6 @@ import {
   Area,
   CartesianGrid,
   ComposedChart,
-  Legend,
   Line,
   ReferenceLine,
   ResponsiveContainer,
@@ -18,6 +17,7 @@ import { useChartHeight } from '../../../hooks/useChartHeight'
 import { useFormatters } from '../../../hooks/useFormatters'
 import { useMoneyAxis } from '../../../hooks/useMoneyAxis'
 import { ReportErrorState } from '../ReportErrorState'
+import { ChartLegend } from './ChartLegend'
 import { ChartTooltip } from './ChartTooltip'
 import { CHART_COLORS, COLOR_NET, chartColor } from './chartColors'
 import { MIXED_SIGN_STACK } from './mixedSignStack'
@@ -30,6 +30,8 @@ import { arrivalLines } from './arrivalLines'
 import { TrackingStartNote } from './TrackingStartNote'
 import { bandLabel, compositionBands, plotted } from './compositionView'
 import { ReportHeader } from '../ReportHeader'
+import { ReportPeriod } from '../shared/ReportPeriod'
+import { ReportTitle } from '../shared/ReportTitle'
 
 interface Props {
   budgetId: string
@@ -60,7 +62,7 @@ export function AccountCompositionReport({ budgetId }: Props) {
   return (
     <div className="report-section surface">
       <ReportHeader>
-        <h2 className="report-section__title">Account Composition</h2>
+        <ReportTitle report="account-composition" />
         <ReportInfoButton title="Account Composition">
           <p>
             Shows how your net worth is made up across <strong>account types</strong> — checking,
@@ -98,53 +100,65 @@ export function AccountCompositionReport({ budgetId }: Props) {
       <p className="report-section__subtitle">Assets stack above zero, debts below.</p>
 
       <div ref={captureRef} className="report-capture">
+        <ReportPeriod start={points[0]?.date} end={points.at(-1)?.date} />
         {chartData.length === 0 ? (
           <div className="reports-empty">No account data available.</div>
         ) : (
-          <ResponsiveContainer width="100%" height={chartHeight}>
-            {/* Debt balances are negative: without the sign offset the debt
+          <>
+            <ResponsiveContainer width="100%" height={chartHeight}>
+              {/* Debt balances are negative: without the sign offset the debt
                 band walked the stack back down and rendered inside the asset
                 band. By sign rather than by classification, because an
                 overdrawn checking account genuinely belongs below the line. */}
-            <ComposedChart
-              data={chartData}
-              {...MIXED_SIGN_STACK}
-              margin={{ top: 16, right: 16, left: 0, bottom: 0 }}
-            >
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--border-color)" />
-              <XAxis dataKey="date" tick={{ fontSize: 11, fill: 'var(--text-muted)' }} />
-              <YAxis
-                tickFormatter={moneyAxis.tickFormatter}
-                tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
-                width={moneyAxis.width}
-              />
-              {/* showTotal would sum the stack AND the net line — the Net row
-                  already is the total, served rather than re-derived. */}
-              <Tooltip
-                content={<ChartTooltip showTotal={false} formatter={formatMoney} />}
-                offset={16}
-                isAnimationActive={false}
-              />
-              <Legend />
-              <ReferenceLine y={0} stroke="var(--border-color)" strokeWidth={2} />
-              {arrivalLines(marks, (i) => chartData[i].date)}
-              {bands.map((b) => (
-                // Filled, not stroked: a band crossing the axis stacks its
-                // zero on the positive side, and a stroke traced that as a
-                // line through the other bands (`plotted` says more).
-                <Area
-                  key={b.key}
-                  type="linear"
-                  dataKey={labelFor(b.key)}
-                  stroke="none"
-                  fill={chartColor(b.colorSlot)}
-                  fillOpacity={0.45}
-                  stackId="1"
+              <ComposedChart
+                data={chartData}
+                {...MIXED_SIGN_STACK}
+                margin={{ top: 16, right: 16, left: 0, bottom: 0 }}
+              >
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border-color)" />
+                <XAxis dataKey="date" tick={{ fontSize: 11, fill: 'var(--text-muted)' }} />
+                <YAxis
+                  tickFormatter={moneyAxis.tickFormatter}
+                  tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
+                  width={moneyAxis.width}
                 />
-              ))}
-              <Line type="linear" dataKey="Net" stroke={COLOR_NET} strokeWidth={2} dot={false} />
-            </ComposedChart>
-          </ResponsiveContainer>
+                {/* showTotal would sum the stack AND the net line — the Net row
+                  already is the total, served rather than re-derived. */}
+                <Tooltip
+                  content={<ChartTooltip showTotal={false} formatter={formatMoney} />}
+                  offset={16}
+                  isAnimationActive={false}
+                />
+                <ReferenceLine y={0} stroke="var(--border-color)" strokeWidth={2} />
+                {arrivalLines(marks, (i) => chartData[i].date)}
+                {bands.map((b) => (
+                  // Filled, not stroked: a band crossing the axis stacks its
+                  // zero on the positive side, and a stroke traced that as a
+                  // line through the other bands (`plotted` says more).
+                  <Area
+                    key={b.key}
+                    type="linear"
+                    dataKey={labelFor(b.key)}
+                    stroke="none"
+                    fill={chartColor(b.colorSlot)}
+                    fillOpacity={0.45}
+                    stackId="1"
+                  />
+                ))}
+                <Line type="linear" dataKey="Net" stroke={COLOR_NET} strokeWidth={2} dot={false} />
+              </ComposedChart>
+            </ResponsiveContainer>
+            <ChartLegend
+              series={[
+                ...bands.map((b) => ({
+                  id: b.key,
+                  name: labelFor(b.key),
+                  color: chartColor(b.colorSlot),
+                })),
+                { id: 'net', name: 'Net', color: COLOR_NET },
+              ]}
+            />
+          </>
         )}
         <TrackingStartNote
           marks={marks}

@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest'
 // overrides are conditional, so folding them into the base token maps would
 // test a state the default render never reaches.
 import { stripComments, topLevelRules } from '../test-utils/cssRules'
+import { VOLATILITY_FILL_OPACITY } from '../components/reports/charts/volatilityData'
 import { TONE_TINT } from '../components/ui/tones'
 
 /**
@@ -549,20 +550,17 @@ function checksFor(theme: string): Check[] {
     AA_NON_TEXT
   )
 
-  // The volatility chart's two whiskers, one per background: mean→min is
-  // drawn INSIDE the bar fill (--chart-neutral = --color-info), mean→max on
-  // the raised section surface. One stroke served both and vanished on the
-  // fill in every theme. Non-text 3:1 — they are graphics, and the first
-  // pair actually clears 4.5 wherever color-info passes its own text check
-  // (contrast is symmetric), but the floor pinned here is the graphic one.
+  // The volatility chart's whisker crosses from the bar's light Spent fill
+  // onto the raised section surface, so its one stroke owes 3:1 on both.
+  const spent = token(theme, 'chart-1')
   add(
-    'volatility low whisker on its bar fill',
-    token(theme, 'bg-primary'),
-    token(theme, 'color-info'),
+    'volatility whisker on its bar fill',
+    token(theme, 'text-primary'),
+    spent && raised && tint(spent, raised, VOLATILITY_FILL_OPACITY * 100),
     AA_NON_TEXT
   )
   add(
-    'volatility high whisker on the raised surface',
+    'volatility whisker on the raised surface',
     token(theme, 'text-primary'),
     token(theme, 'surface-raised'),
     AA_NON_TEXT

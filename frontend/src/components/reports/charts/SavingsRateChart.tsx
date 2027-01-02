@@ -38,7 +38,10 @@ import {
 } from '../../../utils/reportMonths'
 import { DEBT_PAYMENTS, SAVED, SAVED_WITH_DEBT, savingsRateLabel } from '../../../utils/flowLabels'
 import { GuideTabLink } from '../../guide/GuideTabLink'
+import { monthsPeriod } from '../../../utils/dateWindow'
 import { ReportHeader } from '../ReportHeader'
+import { ReportPeriod } from '../shared/ReportPeriod'
+import { ReportTitle } from '../shared/ReportTitle'
 import { Button } from '../../ui'
 
 interface Props {
@@ -113,7 +116,7 @@ export function SavingsRateReport({ budgetId }: Props) {
   return (
     <div className="report-section surface">
       <ReportHeader>
-        <h2 className="report-section__title">Savings Rate</h2>
+        <ReportTitle report="savings-rate" />
         <ReportInfoButton title="Savings Rate">
           <p>How much of what came in you kept, month by month.</p>
           <p>
@@ -194,6 +197,7 @@ export function SavingsRateReport({ budgetId }: Props) {
       </ReportHeader>
 
       <div ref={captureRef} className="report-capture">
+        <ReportPeriod {...monthsPeriod(rows.map((m) => m.month))} />
         {summary && (
           <MetricRow>
             <MetricCard

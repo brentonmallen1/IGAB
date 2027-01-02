@@ -23,6 +23,7 @@ const FOLDERS = [
   'pages/WishlistPage',
   'components/reports/wishlist',
   'components/reports/dispensable',
+  'components/reports/shared',
   'components/assets/property',
   'components/settings/PropertyValuesPanel',
 ]

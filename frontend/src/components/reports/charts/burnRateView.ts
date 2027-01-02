@@ -48,6 +48,9 @@ export function burnChangeLine(recent: number, prior: number): string {
   return change === null ? 'No spending in the prior 60 days' : `${change} on the prior 60 days`
 }
 
+/** The chart's first series: the last 30 days. */
+export const RECENT_SERIES = 'Last 30 days'
+
 /** The chart's second series: the prior 60 days, per 30 — the legend's name
  *  and the dataKey both. */
 export const PRIOR_SERIES = 'Prior 60 days, per 30'

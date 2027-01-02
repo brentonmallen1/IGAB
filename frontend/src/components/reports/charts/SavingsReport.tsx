@@ -28,7 +28,10 @@ import { arrivalMarks } from '../../../utils/trackingStart'
 import { arrivalLines } from './arrivalLines'
 import { TrackingStartNote } from './TrackingStartNote'
 import { setAsideStartNote } from './savingsView'
+import { monthsPeriod } from '../../../utils/dateWindow'
 import { ReportHeader } from '../ReportHeader'
+import { ReportPeriod } from '../shared/ReportPeriod'
+import { ReportTitle } from '../shared/ReportTitle'
 
 interface Props {
   budgetId: string
@@ -81,7 +84,7 @@ export function SavingsReport({ budgetId }: Props) {
   return (
     <div className="report-section surface">
       <ReportHeader>
-        <h2 className="report-section__title">Savings</h2>
+        <ReportTitle report="savings" />
         <ReportInfoButton title="Savings">
           <p>The report has three parts, each with its own total. They are never added together.</p>
           <p>
@@ -168,6 +171,7 @@ export function SavingsReport({ budgetId }: Props) {
 
       {data && (
         <div ref={captureRef} className="report-capture">
+          <ReportPeriod {...monthsPeriod(data.months)} />
           <MetricRow>
             <MetricCard label={SET_ASIDE} value={formatMoney(data.saved.total)} />
             <MetricCard

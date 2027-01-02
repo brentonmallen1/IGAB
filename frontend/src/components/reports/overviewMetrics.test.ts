@@ -47,6 +47,16 @@ describe('periodHeading', () => {
     expect(range('2026-11-15', '2027-01-01')).toContain('2026')
   })
 
+  it('is not "so far" over days still to come, and carries their years', () => {
+    // Projection's range: today onward. None of it has happened yet.
+    expect(periodHeading('2026-09-26', '2026-10-26', '2026-09-26', month, day, date)).toBe(
+      'Sep 26 – Oct 26'
+    )
+    expect(periodHeading('2026-11-15', '2027-02-13', '2026-11-15', month, day, date)).toBe(
+      `${date('2026-11-15')} – ${date('2027-02-13')}`
+    )
+  })
+
   it('knows February', () => {
     expect(periodHeading('2028-02-01', '2028-02-29', '2028-03-05', month, day, date)).toBe('Feb 28')
   })

@@ -8,7 +8,6 @@ import {
   Area,
   AreaChart,
   CartesianGrid,
-  Legend,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -18,6 +17,7 @@ import { useLiabilitiesReport } from '../../../api/reports'
 import { useFormatters } from '../../../hooks/useFormatters'
 import { useMoneyAxis } from '../../../hooks/useMoneyAxis'
 import { ReportErrorState } from '../ReportErrorState'
+import { ChartLegend } from './ChartLegend'
 import { ChartTooltip } from './ChartTooltip'
 import { chartColor } from './chartColors'
 import { MetricCard } from '../MetricCard'
@@ -48,6 +48,8 @@ import { arrivalLines } from './arrivalLines'
 import { TrackingStartNote } from './TrackingStartNote'
 import './LiabilitiesReport.css'
 import { ReportHeader } from '../ReportHeader'
+import { ReportPeriod } from '../shared/ReportPeriod'
+import { ReportTitle } from '../shared/ReportTitle'
 import { ToggleChip } from '../../ui'
 
 interface Props {
@@ -80,6 +82,7 @@ export function LiabilitiesReport({ budgetId }: Props) {
   // Labels come from the registry, so a custom liability type reads as itself
   const { data: accountTypes } = useAccountTypes(budgetId)
 
+  const [highlight, setHighlight] = useState<string | null>(null)
   const items = useMemo(() => {
     const rows = [...(data?.items ?? [])]
     const value = (row: (typeof rows)[number]) => {
@@ -128,12 +131,13 @@ export function LiabilitiesReport({ budgetId }: Props) {
     }
     return point
   })
+  const dim = (id: string) => (highlight && highlight !== id ? 0.25 : 1)
   const marks = arrivalMarks(series, formatMoney)
 
   return (
     <div className="report-section surface">
       <ReportHeader>
-        <h2 className="report-section__title">Liabilities</h2>
+        <ReportTitle report="liabilities" />
         <ReportInfoButton title="Liabilities">
           <p>
             A consolidated rollup of every tracked liability —{' '}
@@ -203,6 +207,7 @@ export function LiabilitiesReport({ budgetId }: Props) {
       </ReportHeader>
 
       <div ref={captureRef} className="report-capture">
+        <ReportPeriod start={series[0]?.date} end={series.at(-1)?.date} />
         {(data?.items.length ?? 0) === 0 ? (
           <div className="reports-empty">
             {closedDebtNote(closedCount, closedOwed, true) ??
@@ -243,43 +248,55 @@ export function LiabilitiesReport({ budgetId }: Props) {
             )}
 
             {chartPoints.length > 1 && drawn.length > 0 && (
-              <ResponsiveContainer width="100%" height={280}>
-                <AreaChart data={chartPoints} margin={{ top: 16, right: 16, left: 0, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border-color)" />
-                  <XAxis
-                    dataKey="date"
-                    tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
-                    minTickGap={40}
-                  />
-                  <YAxis
-                    tickFormatter={moneyAxis.tickFormatter}
-                    tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
-                    width={moneyAxis.width}
-                    {...logAxisProps(logScale)}
-                  />
-                  <Tooltip
-                    content={<ChartTooltip showTotal formatter={formatMoney} />}
-                    offset={16}
-                    isAnimationActive={false}
-                  />
-                  <Legend />
-                  {arrivalLines(marks, (i) => String(chartPoints[i].date))}
-                  {drawn.map((item, idx) => (
-                    <Area
-                      key={item.liability_id}
-                      type="linear"
-                      dataKey={item.name}
-                      // Stacked areas lie on a log axis — log mode overlays
-                      // each liability as its own line instead
-                      stackId={logScale ? undefined : 'liability'}
-                      stroke={chartColor(idx)}
-                      strokeWidth={logScale ? 2 : 1}
-                      fill={chartColor(idx)}
-                      fillOpacity={logScale ? 0 : 0.35}
+              <>
+                <ResponsiveContainer width="100%" height={280}>
+                  <AreaChart data={chartPoints} margin={{ top: 16, right: 16, left: 0, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border-color)" />
+                    <XAxis
+                      dataKey="date"
+                      tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
+                      minTickGap={40}
                     />
-                  ))}
-                </AreaChart>
-              </ResponsiveContainer>
+                    <YAxis
+                      tickFormatter={moneyAxis.tickFormatter}
+                      tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
+                      width={moneyAxis.width}
+                      {...logAxisProps(logScale)}
+                    />
+                    <Tooltip
+                      content={<ChartTooltip showTotal formatter={formatMoney} />}
+                      offset={16}
+                      isAnimationActive={false}
+                    />
+                    {arrivalLines(marks, (i) => String(chartPoints[i].date))}
+                    {drawn.map((item, idx) => (
+                      <Area
+                        key={item.liability_id}
+                        type="linear"
+                        dataKey={item.name}
+                        // Stacked areas lie on a log axis — log mode overlays
+                        // each liability as its own line instead
+                        stackId={logScale ? undefined : 'liability'}
+                        stroke={chartColor(idx)}
+                        strokeWidth={logScale ? 2 : 1}
+                        fill={chartColor(idx)}
+                        fillOpacity={logScale ? 0 : 0.35 * dim(item.liability_id)}
+                        strokeOpacity={dim(item.liability_id)}
+                      />
+                    ))}
+                  </AreaChart>
+                </ResponsiveContainer>
+                {/* Hover singles one out: past eight debts the colours repeat. */}
+                <ChartLegend
+                  series={drawn.map((item, idx) => ({
+                    id: item.liability_id,
+                    name: item.name,
+                    color: chartColor(idx),
+                  }))}
+                  active={highlight}
+                  onHover={setHighlight}
+                />
+              </>
             )}
             <TrackingStartNote
               marks={marks}

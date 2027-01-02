@@ -8,7 +8,6 @@ import {
   dispensableMetrics,
   exportRows,
   payeeRows,
-  periodBars,
   periods,
   purchaseCategories,
   purchaseRows,
@@ -134,21 +133,6 @@ describe('periods', () => {
       partial: false,
     })
     expect(last).toMatchObject({ total: 20, left: 25, end: '2026-02-09', partial: true })
-  })
-})
-
-describe('periodBars', () => {
-  const bar = (over: Partial<DispensableMonth>) =>
-    periodBars(periods(dispensableReport({ monthly: [month('2026-05-01', over)] })))[0]
-
-  it('splits spending into what the envelopes covered and what they did not', () => {
-    expect(bar({ total: 200, over: 30 })).toMatchObject({ within: 170, overPart: 30 })
-  })
-
-  it('never draws more red than was spent', () => {
-    // An envelope can go short by money moved out of it, which is not spending.
-    expect(bar({ total: 20, over: 50 })).toMatchObject({ within: 0, overPart: 20 })
-    expect(bar({ total: -15, over: 50 })).toMatchObject({ within: -15, overPart: 0 })
   })
 })
 

@@ -16,6 +16,8 @@ import { activityClassTone } from '../../../utils/activityClassTone'
 import { dotSize, largestMagnitude, newestFirst, timelineChip } from './timelineView'
 import { TIMELINE_LIMITS } from './reportControls'
 import { ReportHeader } from '../ReportHeader'
+import { ReportPeriod } from '../shared/ReportPeriod'
+import { ReportTitle } from '../shared/ReportTitle'
 import { SegmentedControl } from '../../ui'
 
 interface Props {
@@ -71,8 +73,8 @@ export function TimelineReport({ budgetId }: Props) {
   return (
     <div className="report-section surface">
       <ReportHeader>
-        <h2 className="report-section__title">Largest transactions</h2>
-        <ReportInfoButton title="Largest transactions">
+        <ReportTitle report="timeline" />
+        <ReportInfoButton title="Timeline">
           <p>
             Your largest transactions in the period, drawn newest first. <strong>Money out</strong>{' '}
             lists outflows only; <strong>All</strong> lets deposits and refunds compete for the
@@ -132,6 +134,7 @@ export function TimelineReport({ budgetId }: Props) {
       <ReportNotes report={data} toggleAvailable={false} />
 
       <div ref={captureRef} className="report-capture">
+        <ReportPeriod start={filters.startDate} end={filters.endDate} />
         {/* One card: "Shown: 25 transactions" restated the Top 25 button. */}
         {transactions.length > 0 && (
           <MetricRow>

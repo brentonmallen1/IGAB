@@ -25,6 +25,8 @@ import { truncateLabel } from '../../../utils/truncateLabel'
 import { PAYEE_RANKED } from './reportControls'
 import { payeeSubName, recurringRule } from './payeeView'
 import { ReportHeader } from '../ReportHeader'
+import { ReportPeriod } from '../shared/ReportPeriod'
+import { ReportTitle } from '../shared/ReportTitle'
 import { SegmentedControl } from '../../ui'
 
 interface Props {
@@ -110,8 +112,8 @@ export function PayeeReport({ budgetId }: Props) {
   return (
     <div className="report-section surface">
       <ReportHeader>
-        <h2 className="report-section__title">Payee Analysis</h2>
-        <ReportInfoButton title="Payee Analysis">
+        <ReportTitle report="payees" />
+        <ReportInfoButton title="Payees">
           <p>
             Ranks your top payees by total spending in the selected period, net of refunds: a return
             lowers its shop&apos;s total. A payee is <strong>recurring</strong> when it was paid in
@@ -169,6 +171,7 @@ export function PayeeReport({ budgetId }: Props) {
       </ReportHeader>
 
       <div ref={captureRef} className="report-capture">
+        <ReportPeriod start={filters.startDate} end={filters.endDate} />
         {payees.length > 0 && (
           <MetricRow>
             {/* The window's payee count, served. This card read

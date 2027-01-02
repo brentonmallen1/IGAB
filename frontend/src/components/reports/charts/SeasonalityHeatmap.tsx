@@ -4,7 +4,7 @@ import { useSeasonalityReport } from '../../../api/reports'
 import { useFormatters } from '../../../hooks/useFormatters'
 import { ReportErrorState } from '../ReportErrorState'
 import { abbreviateValue, buildCellMap, cellKey, intensityPct, rowMaxima } from './seasonalityScale'
-import { monthWindow } from '../../../utils/dateWindow'
+import { monthWindow, monthsPeriod } from '../../../utils/dateWindow'
 import { ReportInfoButton, ReportScopeNote, SpendingClassNote } from '../ReportInfoButton'
 import { ReportExportButton } from '../ReportExportButton/ReportExportButton'
 import { ReportRangeSelect } from './rangeSelect'
@@ -13,6 +13,8 @@ import { categoryKey, categoryTarget } from '../drillScope'
 import './SeasonalityHeatmap.css'
 import { truncateLabel } from '../../../utils/truncateLabel'
 import { ReportHeader } from '../ReportHeader'
+import { ReportPeriod } from '../shared/ReportPeriod'
+import { ReportTitle } from '../shared/ReportTitle'
 
 interface Props {
   budgetId: string
@@ -80,8 +82,8 @@ export function SeasonalityReport({ budgetId }: Props) {
   return (
     <div className="report-section surface">
       <ReportHeader>
-        <h2 className="report-section__title">Seasonality Heatmap</h2>
-        <ReportInfoButton title="Seasonality Heatmap">
+        <ReportTitle report="seasonality" />
+        <ReportInfoButton title="Seasonality">
           <p>
             Each cell is one category&apos;s spending in one month. Shading is per row: the darkest
             cell in a row is that category&apos;s busiest month and the lightest its quietest, so a
@@ -120,6 +122,7 @@ export function SeasonalityReport({ budgetId }: Props) {
         <div className="reports-empty">No spending data for this period.</div>
       ) : (
         <div className="heatmap" ref={captureRef}>
+          <ReportPeriod {...monthsPeriod(allMonths)} />
           <div className="heatmap__scroll" ref={scrollRef}>
             <table className="heatmap__table">
               <caption className="sr-only">Spending by category and month</caption>

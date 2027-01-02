@@ -14,16 +14,17 @@ interface VolatilityCategoryLike {
   months_included: number
 }
 
+/** How much of the Spent colour a bar's fill keeps. Its whisker crosses from
+ *  the fill onto the plot, and only on a light fill does one stroke read on
+ *  both in every theme (`themes/contrast.test.ts`); the outline carries the
+ *  full colour. */
+export const VOLATILITY_FILL_OPACITY = 0.45
+
 export interface VolatilityChartRow {
   name: string
   Mean: number
   /** [below, above]: distance from mean down to min and up to max */
   errorY: [number, number]
-  /** One-sided spans of the same range, so the two halves can be drawn in
-   *  different colours: the low whisker lands ON the bar fill and the high
-   *  whisker on the plot background — one stroke cannot read on both. */
-  errorLow: [number, number]
-  errorHigh: [number, number]
   StdDev: number
   Min: number
   Max: number
@@ -45,8 +46,6 @@ export function buildVolatilityChartRows(
       name: truncateLabel(c.category_name, 16),
       Mean: Number(c.mean),
       errorY: [below, above] as [number, number],
-      errorLow: [below, 0] as [number, number],
-      errorHigh: [0, above] as [number, number],
       StdDev: Number(c.std_dev),
       Min: Number(c.min_val),
       Max: Number(c.max_val),

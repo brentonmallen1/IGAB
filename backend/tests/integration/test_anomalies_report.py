@@ -412,3 +412,16 @@ async def test_it_says_how_many_categories_it_could_test(db_session):
     assert data["anomalies"] == []
     assert (data["categories_seen"], data["categories_tested"]) == (2, 1)
     assert data["sinking_funds_skipped"] == 0
+
+
+async def test_it_states_the_days_it_scanned(db_session):
+    """A budget seven months old asked for twelve scans seven: the page says
+    the days that were read, not the range that was asked for."""
+    budget, checking, group = await _setup(db_session)
+    steady = await create_category(db_session, budget, group, "Groceries")
+    await _spend_series(db_session, budget, checking, steady, {n: "400.00" for n in range(7)})
+
+    data = await ReportService(db_session).anomalies_report(budget.id, months=12)
+
+    first = months_ago(7).replace(day=1)
+    assert (data["window_start"], data["window_end"]) == (first, TODAY)

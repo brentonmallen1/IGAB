@@ -39,7 +39,10 @@ import { GuideTabLink } from '../../guide/GuideTabLink'
 import { monthRange, throughMonth } from '../../../utils/reportMonths'
 import { runwayStatement } from '../../../utils/runway'
 import './EmergencyCoverageReport.css'
+import { monthsPeriod } from '../../../utils/dateWindow'
 import { ReportHeader } from '../ReportHeader'
+import { ReportPeriod } from '../shared/ReportPeriod'
+import { ReportTitle } from '../shared/ReportTitle'
 
 interface Props {
   budgetId: string
@@ -103,7 +106,7 @@ export function EmergencyCoverageReport({ budgetId }: Props) {
     <div>
       <div className="coverage-report__section surface">
         <ReportHeader>
-          <h2 className="report-section__title">Emergency Fund</h2>
+          <ReportTitle report="emergency-fund" />
           <ReportInfoButton title="Emergency Fund">
             <p>
               How many months of <strong>essential</strong> spending your emergency fund would
@@ -181,7 +184,8 @@ export function EmergencyCoverageReport({ budgetId }: Props) {
             <EmergencyFundCounting budgetId={budgetId} />
           </div>
         ) : (
-          <div ref={captureRef}>
+          <div ref={captureRef} className="report-capture">
+            <ReportPeriod {...monthsPeriod(data.series.map((p) => p.month))} />
             <MetricRow>
               <MetricCard
                 label="Covered"

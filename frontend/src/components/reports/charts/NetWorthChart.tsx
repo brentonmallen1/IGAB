@@ -3,7 +3,6 @@ import {
   Area,
   AreaChart,
   CartesianGrid,
-  Legend,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -14,6 +13,7 @@ import { useChartHeight } from '../../../hooks/useChartHeight'
 import { useFormatters } from '../../../hooks/useFormatters'
 import { useMoneyAxis } from '../../../hooks/useMoneyAxis'
 import { ReportErrorState } from '../ReportErrorState'
+import { ChartLegend } from './ChartLegend'
 import { ChartTooltip } from './ChartTooltip'
 import { MetricCard } from '../MetricCard'
 import { MetricRow } from '../MetricRow'
@@ -28,6 +28,8 @@ import { arrivalLines } from './arrivalLines'
 import { TrackingStartNote } from './TrackingStartNote'
 import { assetPicker, leftOutAfter, leftOutNote, staleNote, statedNote } from './netWorthView'
 import { ReportHeader } from '../ReportHeader'
+import { ReportPeriod } from '../shared/ReportPeriod'
+import { ReportTitle } from '../shared/ReportTitle'
 
 interface Props {
   budgetId: string
@@ -73,8 +75,8 @@ export function NetWorthReport({ budgetId }: Props) {
   return (
     <div className="report-section surface">
       <ReportHeader>
-        <h2 className="report-section__title">Net Worth Over Time</h2>
-        <ReportInfoButton title="Net Worth Over Time">
+        <ReportTitle report="net-worth" />
+        <ReportInfoButton title="Net Worth">
           <p>
             <strong>Net worth</strong> = assets minus liabilities. <strong>Assets</strong> are what
             every account holds — on-budget and tracking alike — plus the stated value of things
@@ -138,6 +140,7 @@ export function NetWorthReport({ budgetId }: Props) {
       </ReportHeader>
 
       <div ref={captureRef} className="report-capture">
+        <ReportPeriod start={points[0]?.date} end={points.at(-1)?.date} />
         {latest && (
           <MetricRow>
             <MetricCard label="Current Net Worth" value={formatMoney(latest.net_worth)} />
@@ -155,56 +158,64 @@ export function NetWorthReport({ budgetId }: Props) {
         {chartData.length === 0 ? (
           <div className="reports-empty">No account data available.</div>
         ) : (
-          <ResponsiveContainer width="100%" height={chartHeight}>
-            <AreaChart data={chartData} margin={{ top: 16, right: 16, left: 0, bottom: 0 }}>
-              <defs>
-                <linearGradient id="nw-assets" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor={COLOR_POSITIVE} stopOpacity={0.3} />
-                  <stop offset="95%" stopColor={COLOR_POSITIVE} stopOpacity={0.05} />
-                </linearGradient>
-                <linearGradient id="nw-net" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor={COLOR_NET} stopOpacity={0.3} />
-                  <stop offset="95%" stopColor={COLOR_NET} stopOpacity={0.05} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--border-color)" />
-              <XAxis dataKey="date" tick={{ fontSize: 11, fill: 'var(--text-muted)' }} />
-              <YAxis
-                tickFormatter={moneyAxis.tickFormatter}
-                tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
-                width={moneyAxis.width}
-              />
-              <Tooltip
-                content={<ChartTooltip showTotal={false} formatter={formatMoney} />}
-                offset={16}
-                isAnimationActive={false}
-              />
-              <Legend />
-              {arrivalLines(marks, (i) => chartData[i].date)}
-              <Area
-                type="linear"
-                dataKey="Assets"
-                stroke={COLOR_POSITIVE}
-                fill="url(#nw-assets)"
-                strokeWidth={2}
-              />
-              <Area
-                type="linear"
-                dataKey="Liabilities"
-                stroke={COLOR_NEGATIVE}
-                fill="none"
-                strokeWidth={2}
-                strokeDasharray="5 3"
-              />
-              <Area
-                type="linear"
-                dataKey="Net Worth"
-                stroke={COLOR_NET}
-                fill="url(#nw-net)"
-                strokeWidth={2}
-              />
-            </AreaChart>
-          </ResponsiveContainer>
+          <>
+            <ResponsiveContainer width="100%" height={chartHeight}>
+              <AreaChart data={chartData} margin={{ top: 16, right: 16, left: 0, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="nw-assets" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor={COLOR_POSITIVE} stopOpacity={0.3} />
+                    <stop offset="95%" stopColor={COLOR_POSITIVE} stopOpacity={0.05} />
+                  </linearGradient>
+                  <linearGradient id="nw-net" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor={COLOR_NET} stopOpacity={0.3} />
+                    <stop offset="95%" stopColor={COLOR_NET} stopOpacity={0.05} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border-color)" />
+                <XAxis dataKey="date" tick={{ fontSize: 11, fill: 'var(--text-muted)' }} />
+                <YAxis
+                  tickFormatter={moneyAxis.tickFormatter}
+                  tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
+                  width={moneyAxis.width}
+                />
+                <Tooltip
+                  content={<ChartTooltip showTotal={false} formatter={formatMoney} />}
+                  offset={16}
+                  isAnimationActive={false}
+                />
+                {arrivalLines(marks, (i) => chartData[i].date)}
+                <Area
+                  type="linear"
+                  dataKey="Assets"
+                  stroke={COLOR_POSITIVE}
+                  fill="url(#nw-assets)"
+                  strokeWidth={2}
+                />
+                <Area
+                  type="linear"
+                  dataKey="Liabilities"
+                  stroke={COLOR_NEGATIVE}
+                  fill="none"
+                  strokeWidth={2}
+                  strokeDasharray="5 3"
+                />
+                <Area
+                  type="linear"
+                  dataKey="Net Worth"
+                  stroke={COLOR_NET}
+                  fill="url(#nw-net)"
+                  strokeWidth={2}
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+            <ChartLegend
+              series={[
+                { id: 'assets', name: 'Assets', color: COLOR_POSITIVE },
+                { id: 'liabilities', name: 'Liabilities', color: COLOR_NEGATIVE },
+                { id: 'net', name: 'Net Worth', color: COLOR_NET },
+              ]}
+            />
+          </>
         )}
         <TrackingStartNote
           marks={marks}

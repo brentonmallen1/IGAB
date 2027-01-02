@@ -29,6 +29,8 @@ import { ReportNotes, IncludeSavingsToggle } from '../ReportNotes'
 import { reportMonthLabel } from '../../../utils/reportMonths'
 import { averagedOver } from './averagedOver'
 import { ReportHeader } from '../ReportHeader'
+import { ReportPeriod } from '../shared/ReportPeriod'
+import { ReportTitle } from '../shared/ReportTitle'
 import { SegmentedControl } from '../../ui'
 
 interface Props {
@@ -94,7 +96,7 @@ export function SpendingTrendsReport({ budgetId }: Props) {
   return (
     <div className="report-section surface">
       <ReportHeader>
-        <h2 className="report-section__title">Spending Trends</h2>
+        <ReportTitle report="spending-trends" />
         <ReportInfoButton title="Spending Trends">
           <p>
             What was spent, month by month, in the categories you choose. Pick categories in the
@@ -153,6 +155,7 @@ export function SpendingTrendsReport({ budgetId }: Props) {
         </div>
       ) : (
         <div ref={captureRef} className="report-capture">
+          <ReportPeriod start={filters.startDate} end={filters.endDate} />
           <MetricRow>
             <MetricCard label="Total" value={formatMoney(data.total)} />
             <MetricCard
