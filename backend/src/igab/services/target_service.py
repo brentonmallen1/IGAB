@@ -260,6 +260,24 @@ class TargetService:
             return target.target_amount
         return target.target_limit
 
+    def assign_limit(
+        self, target: CategoryTarget, *, assigned: Decimal, available: Decimal
+    ) -> Decimal | None:
+        """The most ASSIGNED may read without filling the envelope past its
+        stop (`target_limit`); None without one.
+
+        What Auto-assign's history figures are held to. "Assigned Last Month"
+        knows nothing of the target, so it filled an envelope that already
+        held its stop, month after month. Measured on Available, like the
+        stop everywhere else: money the month has spent makes room again.
+
+        A stop only, not an undated savings goal: that one says what the
+        envelope should reach, not that money is to stop arriving.
+        """
+        if target.target_limit is None:
+            return None
+        return max(ZERO, target.target_limit - (available - assigned))
+
     def target_assigned(
         self,
         target: CategoryTarget,

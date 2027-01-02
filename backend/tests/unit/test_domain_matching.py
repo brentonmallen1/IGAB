@@ -39,6 +39,7 @@ def _candidate(
     bank_payee: str | None = None,
     import_description: str | None = None,
     bank_posted_date: date | None = None,
+    transfer_id: uuid.UUID | None = None,
 ) -> MatchCandidate:
     row = SimpleNamespace(
         id=uuid.uuid4(),
@@ -46,6 +47,7 @@ def _candidate(
         bank_payee=bank_payee,
         import_description=import_description,
         bank_posted_date=bank_posted_date,
+        transfer_id=transfer_id,
     )
     return MatchCandidate.from_row(row, payee)
 
@@ -325,6 +327,25 @@ class TestSettlementLag:
         nameless_record = decide_match("", TODAY, True, [_candidate(days_ago=3, payee="Lunch")])
         assert (nameless_row.action, nameless_record.action) == ("review", "review")
 
+    @pytest.mark.parametrize(
+        ("bank_text", "transfer_id", "action"),
+        [
+            ("ONLINE PAYMENT THANK YOU", uuid.uuid4(), "auto"),
+            # A purchase of the same amount is no card payment.
+            ("HOME DEPOT 4410", uuid.uuid4(), "review"),
+            # The wording is evidence about a transfer, not about a purchase.
+            ("ONLINE PAYMENT THANK YOU", None, "review"),
+        ],
+    )
+    def test_a_transfer_leg_agrees_with_a_record_that_calls_itself_one(
+        self, bank_text: str, transfer_id: uuid.UUID | None, action: str
+    ) -> None:
+        """A leg's payee is the other account's name, which the bank never
+        writes: every card payment entered a few days early was a question."""
+        cand = _candidate(days_ago=3, payee="Transfer : Sapphire Visa", transfer_id=transfer_id)
+        with _similarity(DEDUP_STRUCTURAL_MIN_PAYEE - 0.01):
+            assert decide_match(bank_text, TODAY, True, [cand]).action == action
+
     def test_a_pending_record_never_uses_the_lag_rung(self) -> None:
         """A hold's amount is provisional — a tip, a fuel pre-authorisation."""
         cand = _candidate(days_ago=3, payee="Corner Bakery")
@@ -438,23 +459,20 @@ class TestSettleClaims:
 
 class TestReverseMatchMode:
     @pytest.mark.parametrize(
-        ("created_via", "is_transfer", "mode"),
+        ("created_via", "mode"),
         [
-            ("manual", False, "merge"),
-            ("scheduled", False, "merge"),
+            ("manual", "merge"),
+            ("scheduled", "merge"),
             # Rows from before the column existed were typed or imported; the
             # change log calls them manual too (`source_for`).
-            (None, False, "merge"),
-            ("manual", True, "suggest"),
-            ("scheduled", True, "suggest"),
-            ("ai_receipt", False, "suggest"),
-            ("ai_nl", False, "suggest"),
-            ("import", False, "suggest"),
-            ("ynab", False, "suggest"),
-            ("sync", False, None),
-            ("sync", True, None),
-            ("projection", False, None),
+            (None, "merge"),
+            ("ai_receipt", "suggest"),
+            ("ai_nl", "suggest"),
+            ("import", "suggest"),
+            ("ynab", "suggest"),
+            ("sync", None),
+            ("projection", None),
         ],
     )
-    def test_by_origin(self, created_via: str | None, is_transfer: bool, mode: str | None) -> None:
-        assert reverse_match_mode(created_via, is_transfer=is_transfer) == mode
+    def test_by_origin(self, created_via: str | None, mode: str | None) -> None:
+        assert reverse_match_mode(created_via) == mode

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { reviewBreakdown, reviewPhrase } from './pendingReview'
+import { reviewBreakdown, reviewPhrase, reviewTone } from './pendingReview'
 
 const none = {
   unapproved_only: 0,
@@ -24,5 +24,12 @@ describe('reviewBreakdown', () => {
     )
     expect(reviewBreakdown({ ...none, unapproved: 4 })).toBe('4 to approve')
     expect(reviewBreakdown({ ...none, uncategorized: 2 })).toBe('2 to categorize')
+  })
+})
+
+describe('reviewTone', () => {
+  it('warns only when a row has no category, so the bar and the phone notice agree', () => {
+    expect(reviewTone({ ...none, unapproved: 4, total: 4 })).toBe('info')
+    expect(reviewTone({ ...none, unapproved: 4, uncategorized: 1, total: 4 })).toBe('warning')
   })
 })

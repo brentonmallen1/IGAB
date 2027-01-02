@@ -1,4 +1,4 @@
-import { groupedCategorySections } from '../../../utils/categoryPickers'
+import { fundableCategorySections } from '../../../utils/categoryPickers'
 import { useState } from 'react'
 import { useUndoToast } from '../../../utils/toastUndo'
 import { useMoveMoney } from '../../../api/budgets'
@@ -28,8 +28,7 @@ export function AssignManualTab({ budgetId, month, tba, onDone }: Props) {
   const [categoryId, setCategoryId] = useState('')
   const [error, setError] = useState<string | null>(null)
 
-  const eligible = categories.filter((c) => c.is_assignable)
-  const eligibleSections = groupedCategorySections(eligible, groups)
+  const eligibleSections = fundableCategorySections(categories, groups)
 
   // The box's own evaluator, so "1,250" is $1,250 and "40 + 20" commits as
   // 60 even if the user hits Enter without blurring. `toCents` was parseFloat
@@ -59,7 +58,7 @@ export function AssignManualTab({ budgetId, month, tba, onDone }: Props) {
         amount: cents / 100,
         month,
       })
-      const name = eligible.find((c) => c.id === categoryId)?.name ?? 'category'
+      const name = categories.find((c) => c.id === categoryId)?.name ?? 'category'
       notify(`Assigned ${formatMoney(cents / 100)} to ${name}`, 'latest')
       onDone()
     } catch (err: unknown) {

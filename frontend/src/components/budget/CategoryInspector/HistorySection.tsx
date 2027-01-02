@@ -1,6 +1,7 @@
 import { useCategoryHistoryReport } from '../../../api/reports'
 import { alarmOnly, figureClass, signTone } from '../../../utils/figureTone'
 import { useFormatters } from '../../../hooks/useFormatters'
+import { HISTORY_MONTHS } from './overspentMonths'
 
 interface Props {
   categoryId: string
@@ -11,7 +12,7 @@ interface Props {
  *  serves them — the same endpoint, so the two cannot disagree. */
 export function HistorySection({ categoryId, budgetId }: Props) {
   const { formatMoney, formatMoneyOrDash, formatMonth } = useFormatters()
-  const { data } = useCategoryHistoryReport(budgetId, categoryId, 6)
+  const { data } = useCategoryHistoryReport(budgetId, categoryId, HISTORY_MONTHS)
   if (!data || data.months.length === 0) return null
   return (
     <div className="inspector-section">

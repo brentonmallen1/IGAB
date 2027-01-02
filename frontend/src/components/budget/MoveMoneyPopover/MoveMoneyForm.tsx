@@ -1,4 +1,4 @@
-import { groupedCategorySections } from '../../../utils/categoryPickers'
+import { fundableCategorySections, groupedCategorySections } from '../../../utils/categoryPickers'
 import { useState } from 'react'
 import { ArrowRightLeft } from 'lucide-react'
 import { useMoveHistory, useMoveMoney } from '../../../api/budgets'
@@ -71,8 +71,15 @@ export function MoveMoneyForm({
   const [amount, setAmount] = useState(() => toAmountInput(prefill ?? available))
   const [error, setError] = useState<string | null>(null)
 
-  const otherCategories = categories.filter((c) => c.is_assignable && c.id !== category.id)
-  const groupedOthers = groupedCategorySections(otherCategories, groups)
+  const others = categories.filter((c) => c.id !== category.id)
+  // Moving out may fund a card. Covering takes money away, and a card's
+  // set-aside is spoken for, so it is not offered as a source.
+  const groupedOthers = isCover
+    ? groupedCategorySections(
+        others.filter((c) => c.is_assignable),
+        groups
+      )
+    : fundableCategorySections(others, groups)
   const categoryLabels = useCategoryLabels(budgetId)
   const nameOf = (id: string | null) => moveEndpointName(id, categoryLabels)
 

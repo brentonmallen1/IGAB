@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useState } from 'react'
-import { ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react'
+import { ArrowLeftRight, ChevronLeft, ChevronRight, CreditCard, RefreshCw } from 'lucide-react'
 import { apiErrorMessage } from '../../api/client'
 import { useAcceptMatch, useRejectMatch } from '../../api/simplefin'
 import { useAccounts } from '../../api/accounts'
@@ -9,7 +9,10 @@ import { useCategoryLabels } from '../../hooks/useCategoryLabels'
 import type { MergeKeep, Transaction, TransactionMatch } from '../../types'
 import { useTransaction } from '../../api/transactions'
 import { Dialog } from '../common/Dialog/Dialog'
-import { Banner, Button, IconButton } from '../ui'
+import { Badge, Banner, Button, IconButton } from '../ui'
+import { MoreMenu } from '../common/MoreMenu/MoreMenu'
+import { accountNameMap } from '../../utils/accountLists'
+import { pairMovement, type PairMovement } from './pairMovement'
 import { MergePair } from '../transactions/MergePair/MergePair'
 import { pairLabels } from '../transactions/MergePair/mergePicks'
 import { useMergeResult } from '../transactions/MergePair/useMergeResult'
@@ -67,6 +70,7 @@ function MatchCard({
   const { data: accounts = [] } = useAccounts(budgetId)
 
   const payeeMap = new Map(payees.map((p) => [p.id, p.name]))
+  const movement = syncedTxn && manualTxn ? pairMovement(syncedTxn, manualTxn, accounts) : null
   const categoryLabels = useCategoryLabels(budgetId)
 
   // The result is the server's (`MergePair`): this dialog used to compose
@@ -90,7 +94,8 @@ function MatchCard({
         syncedTxn &&
         manualTxn && (
           <>
-            <PairChecks synced={syncedTxn} manual={manualTxn} />
+            {movement && <Movement movement={movement} />}
+            <PairChecks synced={syncedTxn} manual={manualTxn} movement={movement} />
 
             <MergePair
               rows={[syncedTxn, manualTxn]}
@@ -100,6 +105,7 @@ function MatchCard({
               keep={keep}
               onKeepChange={onKeepChange}
               payeeMap={payeeMap}
+              accountMap={accountNameMap(accounts)}
               categoryLabels={categoryLabels}
               accountOnBudget={
                 accounts.find((acct) => acct.id === manualTxn.account_id)?.on_budget ?? true
@@ -225,18 +231,19 @@ export function MatchReviewModal({
               />
             </>
           )}
+          {/* A queue of false alarms had no way out but this dialog, one
+              pair at a time. Behind the menu, and away from the two answers
+              for this pair: beside them it was the biggest button and the
+              easiest to press by mistake. */}
+          {onKeepAllSeparate && pending.length > 1 && (
+            <MoreMenu
+              label="Answer every pair"
+              items={[{ id: 'keep-all', label: `Keep all ${pending.length} separate` }]}
+              onSelect={onKeepAllSeparate}
+              disabled={deciding}
+            />
+          )}
           <div className="dialog-actions__end">
-            {/* A queue of false alarms had no way out but this dialog, one
-                pair at a time. */}
-            {onKeepAllSeparate && pending.length > 1 && (
-              <Button
-                onClick={onKeepAllSeparate}
-                disabled={deciding}
-                title="None of these are duplicates — keep every pair as two transactions"
-              >
-                Keep all {pending.length} separate
-              </Button>
-            )}
             <Button onClick={() => void decide(false)} disabled={deciding}>
               Keep separate
             </Button>
@@ -265,12 +272,37 @@ export function MatchReviewModal({
   )
 }
 
+/** That the pair is money moving between two accounts, and which way: drawn
+ *  as two cards alone, a card payment read like any other purchase. */
+function Movement({ movement }: { movement: PairMovement }) {
+  return (
+    <div className="match-modal__movement">
+      <Badge tone="accent" icon={movement.isCard ? <CreditCard /> : <ArrowLeftRight />}>
+        {movement.label}
+      </Badge>
+      {movement.from && movement.to && (
+        <span>
+          {movement.from} → {movement.to}
+        </span>
+      )}
+    </div>
+  )
+}
+
 /**
  * What to look at before accepting, as one warning. These were three boxes
  * that could stack, each ending "check before accepting"; the title says it
  * once and each line says what differs.
  */
-function PairChecks({ synced, manual }: { synced: Transaction; manual: Transaction }) {
+function PairChecks({
+  synced,
+  manual,
+  movement,
+}: {
+  synced: Transaction
+  manual: Transaction
+  movement: PairMovement | null
+}) {
   const { formatMoney } = useFormatters()
   const gap = postedGapDays(synced, manual)
   const checks: ReactNode[] = []
@@ -285,8 +317,10 @@ function PairChecks({ synced, manual }: { synced: Transaction; manual: Transacti
   if (gap >= 2) {
     checks.push(
       <>
-        They posted <strong>{gap} days apart</strong>. A charge that repeats — the same coffee every
-        week — looks like this.
+        They posted <strong>{gap} days apart</strong>.{' '}
+        {movement
+          ? 'Two payments of the same amount look like this.'
+          : 'A charge that repeats — the same coffee every week — looks like this.'}
       </>
     )
   }
@@ -302,7 +336,7 @@ function PairChecks({ synced, manual }: { synced: Transaction; manual: Transacti
   return (
     <Banner
       tone="warning"
-      title="Check these are the same purchase"
+      title={`Check these are the same ${movement?.noun ?? 'transaction'}`}
       className="match-modal__checks"
     >
       {checks.length === 1 ? (

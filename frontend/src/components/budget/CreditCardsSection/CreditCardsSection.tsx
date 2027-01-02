@@ -57,7 +57,7 @@ import { TransactionsPeekModal } from '../TransactionsPeekModal/TransactionsPeek
 import { CardPaymentModal } from '../../accounts/CardPaymentModal'
 import { registerPayAction } from '../../transactions/TransactionTable/payButton'
 import type { PeekScope } from '../TransactionsPeekModal/TransactionsPeekModal'
-import { overspending } from '../budgetTotals'
+import { overspending, overspentLastMonthByCategory } from '../budgetTotals'
 import { drawnCardSectionEnvelope } from '../budgetGroups'
 import { CategoryRow } from '../CategoryRow/CategoryRow'
 import type { CardStatus, Category } from '../../../types'
@@ -1269,6 +1269,9 @@ export function CreditCardsSection({
           <CategoryRow
             category={interest}
             balance={balances.get(interest.id)}
+            overspentLastMonth={overspentLastMonthByCategory(budgetMonth?.overspent_last_month).get(
+              interest.id
+            )}
             budgetId={budgetId}
             month={month}
           />

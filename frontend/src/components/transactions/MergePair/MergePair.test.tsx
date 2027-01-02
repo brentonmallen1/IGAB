@@ -32,6 +32,7 @@ function draw() {
       keep={{}}
       onKeepChange={() => {}}
       payeeMap={new Map()}
+      accountMap={new Map()}
       categoryLabels={new Map()}
       accountOnBudget
     />

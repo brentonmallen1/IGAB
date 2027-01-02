@@ -38,27 +38,37 @@
   background: color-mix(in srgb, var(--color-accent) 6%, var(--surface-raised));
 }
 
+/* A band across the top of the card, edge to edge. */
 .merge-pair__card-head {
+  margin: calc(var(--spacing-sm) * -1) calc(var(--spacing-sm) * -1) 0;
+  padding: var(--spacing-sm);
+  border-bottom: 1px solid var(--edge-strong);
+  border-radius: var(--border-radius-md) var(--border-radius-md) 0 0;
+  background: color-mix(in srgb, var(--color-accent) 12%, var(--surface-raised));
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--spacing-xs);
 }
 
+/* Which row is which is the question the two cards answer, so the name is
+   the largest thing on each: 10px grey capitals were read past. */
 .merge-pair__card-title,
-.merge-pair__result-title {
-  margin: 0;
-  font-size: var(--font-size-2xs);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  color: var(--text-muted);
-}
-
 .merge-pair__result-title {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--spacing-xs);
+  margin: 0;
+  font-size: var(--font-size-base);
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.merge-pair__card-title svg,
+.merge-pair__result-title svg {
+  flex-shrink: 0;
+  width: 1.1em;
+  height: 1.1em;
   color: var(--color-accent);
 }
 

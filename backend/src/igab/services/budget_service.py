@@ -1978,22 +1978,6 @@ class BudgetService:
             for category_id in category_ids
         }
 
-    async def auto_assign(
-        self,
-        budget_id: uuid.UUID,
-        category_ids: Sequence[uuid.UUID],
-        month: date,
-        action: str,
-    ) -> None:
-        """The inspector's history buttons and Reset: set each envelope to
-        its own figure for `action`, as one write."""
-        if action == "reset":
-            amounts = dict.fromkeys(category_ids, Decimal("0"))
-        else:
-            histories = await self.get_category_histories(budget_id, category_ids, month)
-            amounts = {cid: histories[cid].figure(action) for cid in category_ids}
-        await self.set_assignments(budget_id, month, amounts)
-
     def _plan_repo(self) -> ImportPlanRepository | None:
         """The import's stored YNAB months, read through the anchor
         repository's session — they exist only where an anchor does."""

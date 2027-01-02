@@ -26,6 +26,9 @@ interface Props {
   group: CategoryGroup
   categories: Category[]
   balanceMap: Map<string, CategoryBalance>
+  /** What each category was overspent by when last month ended
+   *  (`overspentLastMonthByCategory`). */
+  overspentLastMonth?: Map<string, number>
   budgetId: string
   month: string
   /** Rendering a view's group, not the budget's own. Rename, hide, delete and
@@ -53,6 +56,7 @@ export function CategoryGroupRow({
   group,
   categories,
   balanceMap,
+  overspentLastMonth,
   budgetId,
   month,
   readOnlyGroup = false,
@@ -398,6 +402,7 @@ export function CategoryGroupRow({
               key={cat.id}
               category={cat}
               balance={balanceMap.get(cat.id)}
+              overspentLastMonth={overspentLastMonth?.get(cat.id)}
               budgetId={budgetId}
               month={month}
               orderedIds={categoryIds}

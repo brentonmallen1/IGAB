@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import {
   ALL_QUICK_FILTERS,
   DEFAULT_PINNED_QUICK_FILTERS,
@@ -193,6 +193,22 @@ describe.each([
   })
 })
 
+describe("last month's overspending under Available", () => {
+  const partialize = () => useUIStore.persist.getOptions().partialize!
+  const merge = () => useUIStore.persist.getOptions().merge!
+
+  it('is on for someone who never chose', () => {
+    const fresh = merge()({}, useUIStore.getState()) as { showOverspentLastMonth: boolean }
+    expect(fresh.showOverspentLastMonth).toBe(true)
+  })
+
+  it('stays off once it is turned off', () => {
+    const kept = partialize()({ ...useUIStore.getState(), showOverspentLastMonth: false } as never)
+    const restored = merge()(kept, useUIStore.getState()) as { showOverspentLastMonth: boolean }
+    expect(restored.showOverspentLastMonth).toBe(false)
+  })
+})
+
 describe('turning the running balance on', () => {
   it('returns the register to its default sort, which now draws the column', () => {
     // A payee sort left from before would hide the column it just asked for.
@@ -203,5 +219,26 @@ describe('turning the running balance on', () => {
       DEFAULT_TRANSACTION_SORT
     )
     useUIStore.getState().setShowRunningBalance(false)
+  })
+})
+
+describe('the modal slot', () => {
+  beforeEach(() => useUIStore.setState({ activeModal: null }))
+
+  it('returns to the list an editor was opened from', () => {
+    const { openModal, closeModal } = useUIStore.getState()
+    openModal('manage-filters')
+    openModal('filter', 'f1', 'manage-filters')
+    closeModal()
+    expect(useUIStore.getState().activeModal?.kind).toBe('manage-filters')
+    closeModal()
+    expect(useUIStore.getState().activeModal).toBeNull()
+  })
+
+  it('closes an editor opened from the page', () => {
+    const { openModal, closeModal } = useUIStore.getState()
+    openModal('filter')
+    closeModal()
+    expect(useUIStore.getState().activeModal).toBeNull()
   })
 })

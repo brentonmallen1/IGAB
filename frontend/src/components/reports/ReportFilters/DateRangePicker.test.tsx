@@ -26,7 +26,14 @@ import { pinTimeZone } from '../../../test-utils/timeZone'
 const TODAY = toISODate(new Date())
 
 function mount(onChange = vi.fn()) {
-  render(<DateRangePicker startDate="2026-01-01" endDate="2026-01-31" onChange={onChange} />)
+  render(
+    <DateRangePicker
+      startDate="2026-01-01"
+      endDate="2026-01-31"
+      preset={null}
+      onChange={onChange}
+    />
+  )
   return onChange
 }
 
@@ -45,7 +52,7 @@ describe('DateRangePicker — All Time', () => {
 
     await userEvent.click(screen.getByRole('radio', { name: 'All Time' }))
 
-    expect(onChange).toHaveBeenCalledWith('2024-03-01', TODAY)
+    expect(onChange).toHaveBeenCalledWith({ start: '2024-03-01', end: TODAY }, 'all-time')
   })
 
   it('is hidden on a budget with no history, where it would be an empty range', () => {
@@ -65,7 +72,9 @@ describe('DateRangePicker — All Time', () => {
   it('reads as the active preset when the dates match it', async () => {
     range.current = { earliest_month: '2024-03-01', months_available: 30 }
     const onChange = vi.fn()
-    render(<DateRangePicker startDate="2024-03-01" endDate={TODAY} onChange={onChange} />)
+    render(
+      <DateRangePicker startDate="2024-03-01" endDate={TODAY} preset={null} onChange={onChange} />
+    )
 
     expect(screen.getByRole('radio', { name: 'All Time' })).toBeChecked()
   })
@@ -93,25 +102,69 @@ describe('DateRangePicker presets ahead of Greenwich', () => {
   }
 
   it('This Month so far starts on the local 1st and ends today', () => {
-    expect(clickAt('This Month so far')).toHaveBeenCalledWith('2026-09-01', '2026-09-01')
+    expect(clickAt('This Month so far')).toHaveBeenCalledWith(
+      { start: '2026-09-01', end: '2026-09-01' },
+      'this-month'
+    )
   })
 
   it('Last Month is the whole previous local month', () => {
-    expect(clickAt('Last Month')).toHaveBeenCalledWith('2026-08-01', '2026-08-31')
+    expect(clickAt('Last Month')).toHaveBeenCalledWith(
+      { start: '2026-08-01', end: '2026-08-31' },
+      'last-month'
+    )
   })
 
   it('Last 3 Months is the three complete months before this one', () => {
     // It was the running month and the two before, through today: every
     // figure over it mixed in a partial month (D5).
-    expect(clickAt('Last 3 Months')).toHaveBeenCalledWith('2026-06-01', '2026-08-31')
+    expect(clickAt('Last 3 Months')).toHaveBeenCalledWith(
+      { start: '2026-06-01', end: '2026-08-31' },
+      'last-3'
+    )
   })
 
-  it('This Year starts on the local New Year', () => {
+  it('Year to Date starts on the local New Year', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(2026, 0, 1, 0, 30))
     range.current = null
     const onChange = mount()
-    fireEvent.click(screen.getByRole('radio', { name: 'This Year' }))
-    expect(onChange).toHaveBeenCalledWith('2026-01-01', '2026-01-01')
+    fireEvent.click(screen.getByRole('radio', { name: 'Year to Date' }))
+    expect(onChange).toHaveBeenCalledWith(
+      { start: '2026-01-01', end: '2026-01-01' },
+      'year-to-date'
+    )
+  })
+})
+
+/**
+ * Dates alone cannot say which button was pressed. On January 1 "Year to
+ * Date" and "This Month so far" are the same day, so pressing the first lit
+ * the second.
+ */
+describe('DateRangePicker on January 1', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('lights the button that was pressed', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2027, 0, 1, 12))
+    range.current = null
+    render(
+      <DateRangePicker
+        startDate="2027-01-01"
+        endDate="2027-01-01"
+        preset="year-to-date"
+        onChange={vi.fn()}
+      />
+    )
+    expect(screen.getByRole('radio', { name: 'Year to Date' })).toBeChecked()
+    expect(screen.getByRole('radio', { name: 'This Month so far' })).not.toBeChecked()
+  })
+
+  it('offers no Last Year', () => {
+    mount()
+    expect(screen.queryByRole('radio', { name: 'Last Year' })).toBeNull()
   })
 })

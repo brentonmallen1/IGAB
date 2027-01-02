@@ -18,6 +18,18 @@ export const Banners: Story = {
       <Banner tone="info" title="3 possible duplicates" actions={<Button size="sm">Review</Button>}>
         Bank rows that look like ones you entered by hand.
       </Banner>
+      <Banner
+        tone="warning"
+        solid
+        title="3 possible duplicates"
+        actions={
+          <Button variant="barPrimary" size="sm">
+            Review
+          </Button>
+        }
+      >
+        Solid: it holds reconciling back until it is answered.
+      </Banner>
       <Banner tone="warning" title="Sapphire Visa payment due in 4 days">
         $1,240 is set aside; the statement balance is $1,380.
       </Banner>

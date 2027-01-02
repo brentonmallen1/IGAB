@@ -159,6 +159,7 @@ describe('the server owns eligibility', () => {
     expect(Object.keys(mod).sort()).toEqual([
       'filingCategoryOptions',
       'flatCategoryOptions',
+      'fundableCategorySections',
       'groupedCategorySections',
     ])
   })

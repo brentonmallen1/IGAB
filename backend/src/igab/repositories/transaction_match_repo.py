@@ -1,6 +1,6 @@
 import uuid
 
-from sqlalchemy import ColumnElement, Select, select
+from sqlalchemy import ColumnElement, Select, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
@@ -11,15 +11,23 @@ _manual = aliased(Transaction)
 
 
 def _pending_live_pairs(scope: ColumnElement[bool]) -> Select[tuple[TransactionMatch]]:
-    """Pending matches whose two rows both still exist, oldest first.
+    """Pending matches that are still a question, oldest first: both rows
+    exist, and at most one of them is tied to a bank transaction.
 
     Both sides, not just the synced one. Undoing the import or sync that
     queued a pair deletes the row it created and leaves the match row behind;
     a review item for a row that is gone is a question nobody can answer, and
     accepting it only ever rejected it. The deleted side may come back (redo
     restores it), so the match is left pending rather than rejected — it is
-    simply not offered while either row is gone. `scope` filters on the
-    synced row (`Transaction`).
+    simply not offered while either row is gone.
+
+    Two rows each tied to a bank transaction are two transactions, and
+    `domain.merging` refuses to merge them. Nothing queues such a pair, but
+    one can become that: the entry is linked to its own bank record after the
+    pair was asked about. Left pending for the same reason as above — undoing
+    that link makes it a question again.
+
+    `scope` filters on the synced row (`Transaction`).
     """
     return (
         select(TransactionMatch)
@@ -30,6 +38,7 @@ def _pending_live_pairs(scope: ColumnElement[bool]) -> Select[tuple[TransactionM
             TransactionMatch.status == "pending",
             NOT_DELETED,
             on_alias(NOT_DELETED, _manual),
+            or_(Transaction.sync_id.is_(None), _manual.sync_id.is_(None)),
         )
         .order_by(TransactionMatch.created_at)
     )
@@ -73,9 +82,13 @@ class TransactionMatchRepository:
         )
         return list(result.scalars().all())
 
-    async def exists_for_pair(self, txn_a_id: uuid.UUID, txn_b_id: uuid.UUID) -> bool:
+    async def get_for_pair(
+        self, txn_a_id: uuid.UUID, txn_b_id: uuid.UUID
+    ) -> TransactionMatch | None:
+        """The pair's record, whichever side each row is on and whatever was
+        answered."""
         result = await self.session.execute(
-            select(TransactionMatch.id).where(
+            select(TransactionMatch).where(
                 (
                     (TransactionMatch.synced_transaction_id == txn_a_id)
                     & (TransactionMatch.manual_transaction_id == txn_b_id)
@@ -86,7 +99,10 @@ class TransactionMatchRepository:
                 )
             )
         )
-        return result.scalar_one_or_none() is not None
+        return result.scalar_one_or_none()
+
+    async def exists_for_pair(self, txn_a_id: uuid.UUID, txn_b_id: uuid.UUID) -> bool:
+        return await self.get_for_pair(txn_a_id, txn_b_id) is not None
 
     async def rejected_partner_ids(self, transaction_id: uuid.UUID) -> set[uuid.UUID]:
         """Every row this one has been answered "not the same transaction"

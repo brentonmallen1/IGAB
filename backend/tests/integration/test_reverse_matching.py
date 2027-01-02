@@ -103,6 +103,19 @@ async def _enter(services, budget, account, amount, day, *, payee="Corner Bakery
     return entered, await services.matching.match_entered(entered)
 
 
+async def _pay(services, budget, source, target, amount, day) -> Transaction:
+    """What "Make a payment" writes: a transfer, entered from the cash side."""
+    return await services.transactions.create(
+        budget.id,
+        TransactionCreate(
+            account_id=source.id,
+            date=day,
+            amount=-Decimal(amount),
+            transfer_account_id=target.id,
+        ),
+    )
+
+
 async def _live(db_session, account_id) -> list[Transaction]:
     return list(
         (
@@ -224,6 +237,73 @@ class TestTheBankCopyIsFoldedIn:
         await assert_financial_invariants(db_session, budget.id)
 
 
+class TestACardPaymentEnteredByHand:
+    """ "Make a payment" writes a transfer, whose payee names the other
+    account. The bank's row says "ONLINE PAYMENT THANK YOU". Every payment
+    entered that way used to come back as a duplicate to settle by hand."""
+
+    async def test_the_banks_copy_is_folded_into_the_leg(self, db_session):
+        services, budget, checking = await _setup(db_session)
+        visa = await create_account(db_session, budget, "Sapphire Visa", account_type="credit_card")
+        await _bank_row(
+            services, budget, checking, "-310.00", TODAY, payee="SAPPHIRE CARD ONLINE PAYMENT"
+        )
+
+        leg = await _pay(services, budget, checking, visa, "310.00", TODAY)
+        outcome = await services.matching.match_entered(leg)
+
+        assert outcome is not None and outcome.action == "merged"
+        assert [r.id for r in await _live(db_session, checking.id)] == [leg.id]
+        await db_session.refresh(leg)
+        assert leg.transfer_id is not None, "still the payment, not a plain row"
+        assert (leg.sync_id, leg.cleared) == ("t-bakery", "cleared")
+        await assert_financial_invariants(db_session, budget.id)
+
+    async def test_the_cards_own_copy_is_folded_in_too(self, db_session):
+        """A payment is entered once and the bank reports it twice, once per
+        account. Only the side it was entered from used to be looked at."""
+        services, budget, checking = await _setup(db_session)
+        visa = await create_account(db_session, budget, "Sapphire Visa", account_type="credit_card")
+        await _bank_row(
+            services, budget, checking, "-310.00", TODAY, payee="CARD PAYMENT", sync_id="t-cash"
+        )
+        await _bank_row(
+            services, budget, visa, "310.00", TODAY, payee="PAYMENT THANK YOU", sync_id="t-card"
+        )
+
+        leg = await _pay(services, budget, checking, visa, "310.00", TODAY)
+        await services.matching.match_entered(leg)
+
+        [cash_side] = await _live(db_session, checking.id)
+        [card_side] = await _live(db_session, visa.id)
+        assert (cash_side.sync_id, card_side.sync_id) == ("t-cash", "t-card")
+        assert cash_side.transfer_id == card_side.id
+        await assert_financial_invariants(db_session, budget.id)
+
+    async def test_entered_three_days_before_the_bank_posted_it(self, db_session):
+        """The names never agree, by construction. The bank calling its row a
+        payment is the agreement."""
+        services, budget, checking = await _setup(db_session)
+        visa = await create_account(db_session, budget, "Sapphire Visa", account_type="credit_card")
+        await _bank_row(services, budget, checking, "-310.00", TODAY, payee="MOBILE PAYMENT 0071")
+
+        leg = await _pay(services, budget, checking, visa, "310.00", TODAY - timedelta(days=3))
+        outcome = await services.matching.match_entered(leg)
+
+        assert outcome is not None and outcome.action == "merged"
+
+    async def test_a_purchase_of_the_same_amount_is_only_asked_about(self, db_session):
+        services, budget, checking = await _setup(db_session)
+        visa = await create_account(db_session, budget, "Sapphire Visa", account_type="credit_card")
+        await _bank_row(services, budget, checking, "-310.00", TODAY, payee="HOME DEPOT 4410")
+
+        leg = await _pay(services, budget, checking, visa, "310.00", TODAY - timedelta(days=3))
+        outcome = await services.matching.match_entered(leg)
+
+        assert outcome is not None and outcome.action == "review"
+        assert len(await _live(db_session, checking.id)) == 2
+
+
 class TestItOnlyAsks:
     async def test_a_row_dated_after_the_posting(self, db_session):
         """The lag rung reaches one way. A row dated after the bank's date is
@@ -311,21 +391,18 @@ class TestItOnlyAsks:
         assert outcome is not None and outcome.action == "review"
         assert len(await _live(db_session, checking.id)) == 2
 
-    async def test_a_transfer_leg(self, db_session):
-        """A merge on a leg reaches into the other account."""
+    async def test_two_transfer_legs(self, db_session):
+        """Both rows are legs, so the merge would fold the OTHER account's
+        two rows together as well. That reach is asked about."""
         services, budget, checking = await _setup(db_session)
         savings = await create_account(db_session, budget, "Cascade Point HYSA")
-        await _bank_row(services, budget, checking, "-500.00", TODAY, payee="TRANSFER 0098")
-
-        leg = await services.transactions.create(
-            budget.id,
-            TransactionCreate(
-                account_id=checking.id,
-                date=TODAY,
-                amount=Decimal("-500.00"),
-                transfer_account_id=savings.id,
-            ),
+        bank = await _bank_row(
+            services, budget, checking, "-500.00", TODAY, payee="TRANSFER TO SAVINGS"
         )
+        far = await create_transaction(db_session, budget, savings, "500.00", TODAY)
+        await services.transactions.link_legs(budget.id, bank, far)
+
+        leg = await _pay(services, budget, checking, savings, "500.00", TODAY)
         outcome = await services.matching.match_entered(leg)
 
         assert outcome is not None and outcome.action == "review"

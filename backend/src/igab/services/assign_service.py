@@ -15,7 +15,7 @@ hidden categories; overspending participates in TBA regardless.)
 """
 
 import uuid
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
@@ -53,19 +53,29 @@ ASSIGN_STRATEGIES = (
 ZERO = Decimal("0")
 
 
+def history_assigned(history: CategoryHistory, name: str, limit: Decimal | None) -> Decimal:
+    """What a history figure sets ASSIGNED to: the figure, but never past
+    what the envelope's stop leaves room for (`TargetService.assign_limit`).
+    The dropdown's strategies and the inspector's buttons both set this; the
+    client draws the same from the served `assign_limit`."""
+    figure = history.figure(name)
+    return figure if limit is None else min(figure, limit)
+
+
 def strategy_new_assigned(
     strategy: str,
     current_assigned: Decimal,
     available: Decimal,
     history: CategoryHistory | None,
     returnable: Decimal | None = None,
+    limit: Decimal | None = None,
 ) -> Decimal | None:
     """Target assigned value for one category under a bulk strategy.
 
     None means the category is untouched by this strategy. History
     strategies SET assigned to the historical value (matching the existing
     per-category auto-assign semantics) — setting below current returns
-    money to TBA.
+    money to TBA. `limit` is the stop's bound on them (`history_assigned`).
 
     `returnable` is `TargetService.returnable` — what Reduce Overfunded may
     hand back — or None for a category without a target. The amount is the
@@ -75,7 +85,7 @@ def strategy_new_assigned(
     """
     if strategy in HISTORY_STRATEGIES:
         assert history is not None, "a history strategy needs the category's history"
-        return history.figure(strategy)
+        return history_assigned(history, strategy, limit)
     if strategy == "reduce_overfunded":
         # Mirror of "underfunded": categories assigned beyond their target come
         # back down to it and the excess returns to TBA.
@@ -291,6 +301,19 @@ class AssignService:
             return None
         return self.target_service.returnable(target, **self._figures(ctx, category_id))
 
+    def _assign_limit(self, ctx: _AssignContext, category_id: uuid.UUID) -> Decimal | None:
+        """The stop's bound on a history figure, or None without a stop
+        (`TargetService.assign_limit`)."""
+        target = ctx.targets.get(category_id)
+        if target is None:
+            return None
+        bal = ctx.balances.get(category_id)
+        return self.target_service.assign_limit(
+            target,
+            assigned=bal.assigned if bal else ZERO,
+            available=bal.available if bal else ZERO,
+        )
+
     def _target_choice(
         self, ctx: _AssignContext, category_id: uuid.UUID
     ) -> tuple[Decimal, Decimal | None] | None:
@@ -355,6 +378,21 @@ class AssignService:
                 amounts[cat.id] = new
         await self.budget_service.set_assignments(budget_id, ctx.month, amounts)
 
+    async def set_to_history(
+        self, budget_id: uuid.UUID, month: date, category_ids: Sequence[uuid.UUID], name: str
+    ) -> None:
+        """The inspector's history buttons: set each envelope to its own
+        figure of that name, as one write."""
+        ctx = await self._gather(budget_id, month, with_histories=False)
+        histories = await self.budget_service.get_category_histories(
+            budget_id, category_ids, ctx.month
+        )
+        amounts = {
+            cid: history_assigned(histories[cid], name, self._assign_limit(ctx, cid))
+            for cid in category_ids
+        }
+        await self.budget_service.set_assignments(budget_id, ctx.month, amounts)
+
     def _underfunded_items(self, ctx: _AssignContext) -> tuple[list[AssignPreviewItem], Decimal]:
         """Fill-to-target, pro-rated within TBA; and the unclamped need."""
         shortfalls: dict[uuid.UUID, Decimal] = {}
@@ -403,6 +441,7 @@ class AssignService:
             available,
             ctx.histories.get(cat.id),
             self._returnable(ctx, cat.id),
+            self._assign_limit(ctx, cat.id),
         )
 
     def _set_items(
@@ -472,9 +511,7 @@ class AssignService:
                     if new is None:
                         continue
                 else:
-                    new = strategy_new_assigned(
-                        strategy, current, available, ctx.histories.get(cat.id)
-                    )
+                    new = self._new_assigned(ctx, strategy, cat, current, available)
                 total += new if new is not None else current
             return total
         # Resets: net amount returned to TBA.

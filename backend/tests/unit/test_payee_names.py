@@ -13,6 +13,7 @@ from igab.domain.payee_names import (
     derived_match_patterns,
     distinctive_key,
     future_variants,
+    names_a_transfer,
     pattern_matches,
     rank_match_patterns,
     samples_from_legacy,
@@ -372,3 +373,22 @@ class TestFutureVariants:
 
     def test_two_digits_are_a_name_not_a_reference(self):
         assert future_variants("Forever 21") == ["Forever 21 7Q4Z9K1X"]
+
+
+@pytest.mark.parametrize(
+    ("text", "is_one"),
+    [
+        ("ONLINE PAYMENT THANK YOU", True),
+        ("SAPPHIRE CARD ONLINE PAYMENT", True),
+        ("ONLINE/MOBILE PAYMENT CONF#8812", True),
+        ("TRANSFER TO SAVINGS", True),
+        ("AUTOPAY 0071", True),
+        # Whole words: a merchant may contain one.
+        ("TRANSFERWARE POTTERY", False),
+        ("HOME DEPOT 4410", False),
+        ("", False),
+        (None, False),
+    ],
+)
+def test_names_a_transfer(text: str | None, is_one: bool) -> None:
+    assert names_a_transfer(text) is is_one

@@ -744,11 +744,15 @@ class TestTheBudgetNeverReadsTheClass:
         refund = await create_transaction(db_session, budget, card, "50.00", date(2026, 7, 25))
         await db_session.flush()
 
+        # Fixed: counted back from the real today, June falls out of the
+        # window six months on and the annotation below reads zero.
+        as_of = date(2026, 9, 15)
+
         def figures(point: dict) -> dict:
             return {k: v for k, v in point.items() if k not in ("entered", "entries")}
 
         async def arrivals() -> list:
-            points = await ReportService(db_session).net_worth_history(budget.id, 6)
+            points = await ReportService(db_session).net_worth_history(budget.id, 6, as_of)
             return [p["entered"] for p in points]
 
         async def ledger() -> dict:
@@ -765,7 +769,7 @@ class TestTheBudgetNeverReadsTheClass:
                 ],
                 "net_worth": [
                     figures(p)
-                    for p in await ReportService(db_session).net_worth_history(budget.id, 6)
+                    for p in await ReportService(db_session).net_worth_history(budget.id, 6, as_of)
                 ],
             }
 

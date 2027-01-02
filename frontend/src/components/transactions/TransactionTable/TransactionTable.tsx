@@ -1064,6 +1064,7 @@ export function TransactionTable({ accountId, budgetId, highlightId, onInteracti
           budgetId={budgetId}
           transactions={mergeEligiblePair}
           payeeMap={payeeMap}
+          accountMap={accountMap}
           categoryLabels={categoryLabels}
           accountOnBudget={onBudgetAccountIds.has(mergeEligiblePair[0].account_id)}
           onConfirm={(keep) =>

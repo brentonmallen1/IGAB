@@ -139,6 +139,9 @@ export interface ActiveModal {
   kind: ModalKind
   /** The row being edited; null means "new". */
   editingId: string | null
+  /** The list this editor was opened from; closing goes back there rather
+   *  than to the page. Null when it was opened from the page itself. */
+  returnTo: ModalKind | null
 }
 
 interface UIState {
@@ -237,6 +240,9 @@ interface UIState {
   openMobileInspector: () => void
   closeMobileInspector: () => void
   budgetRowMode: BudgetRowMode
+  /** The small "last month" line under Available. On until turned off: what
+   *  the 1st took out of Ready to Assign is otherwise only in the header. */
+  showOverspentLastMonth: boolean
   selectedCategoryIds: Set<string>
   categoryInspectorOpen: boolean
   inspectorUserClosed: boolean
@@ -268,12 +274,13 @@ interface UIState {
    *  not showing keeps whatever fold the user gave it. */
   collapseAll: (groupIds: string[]) => void
   expandAll: (groupIds: string[]) => void
-  openModal: (kind: ModalKind, editingId?: string | null) => void
+  openModal: (kind: ModalKind, editingId?: string | null, returnTo?: ModalKind) => void
   closeModal: () => void
   toggleSidebarCollapsed: () => void
   setSidebarWidth: (px: number) => void
   toggleSidebarGroup: (groupId: string) => void
   setBudgetRowMode: (mode: BudgetRowMode) => void
+  setShowOverspentLastMonth: (show: boolean) => void
   setShowSplitLines: (show: boolean) => void
   /** Also returns the register to its default sort: the setting changes what
    *  the default IS, and a column sort left from before would hide the new
@@ -391,6 +398,7 @@ export const useUIStore = create<UIState>()(
       chatTabs: [FIRST_CHAT_TAB],
       activeChatTab: FIRST_CHAT_TAB.key,
       budgetRowMode: 'expanded',
+      showOverspentLastMonth: true,
       showSplitLines: false,
       duplicateScanScope: DEFAULT_DUPLICATE_SCAN_SCOPE,
       setDuplicateScanScope: (scope) => set({ duplicateScanScope: scope }),
@@ -438,8 +446,16 @@ export const useUIStore = create<UIState>()(
       setAccountHeaderCollapsed: (collapsed) => set({ accountHeaderCollapsed: collapsed }),
       setPhoneUpcomingOpen: (open) => set({ phoneUpcomingOpen: open }),
 
-      openModal: (kind, editingId) => set({ activeModal: { kind, editingId: editingId ?? null } }),
-      closeModal: () => set({ activeModal: null }),
+      openModal: (kind, editingId, returnTo) =>
+        set({ activeModal: { kind, editingId: editingId ?? null, returnTo: returnTo ?? null } }),
+      // One slot, so an editor opened from a list has replaced it. Closing
+      // the editor (saved, cancelled or deleted) opens the list again.
+      closeModal: () =>
+        set(({ activeModal }) => ({
+          activeModal: activeModal?.returnTo
+            ? { kind: activeModal.returnTo, editingId: null, returnTo: null }
+            : null,
+        })),
 
       toggleSidebarCollapsed: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
       setSidebarWidth: (px) => set({ sidebarWidth: clampSidebarWidth(px) }),
@@ -505,6 +521,7 @@ export const useUIStore = create<UIState>()(
       openMobileInspector: () => set({ mobileInspectorOpen: true }),
       closeMobileInspector: () => set({ mobileInspectorOpen: false }),
       setBudgetRowMode: (mode) => set({ budgetRowMode: mode }),
+      setShowOverspentLastMonth: (show) => set({ showOverspentLastMonth: show }),
       setShowSplitLines: (show) => set({ showSplitLines: show }),
       setShowRunningBalance: (show) =>
         set({
@@ -721,6 +738,7 @@ export const useUIStore = create<UIState>()(
         pinnedQuickFilters: s.pinnedQuickFilters,
         // Row density is a standing choice, like a filter.
         budgetRowMode: s.budgetRowMode,
+        showOverspentLastMonth: s.showOverspentLastMonth,
         // So is drawing split lines in the register.
         showSplitLines: s.showSplitLines,
         // How far back the duplicate scan looks is a standing preference.
@@ -770,6 +788,8 @@ export const useUIStore = create<UIState>()(
           quickFilterOrder: mergeQuickFilterOrder(saved.quickFilterOrder),
           pinnedQuickFilters: mergePinnedQuickFilters(saved.pinnedQuickFilters),
           budgetRowMode: normalizeBudgetRowMode(saved.budgetRowMode),
+          // The other way round from the two below: only a real `false` is off.
+          showOverspentLastMonth: saved.showOverspentLastMonth !== false,
           // Only a real `true` turns it on: anything else stored there (a
           // hand-edited value, a future shape) reads as the default, off.
           showSplitLines: saved.showSplitLines === true,

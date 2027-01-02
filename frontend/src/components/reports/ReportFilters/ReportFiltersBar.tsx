@@ -114,7 +114,10 @@ export function ReportFiltersContent({ budgetId, stacked = false }: ContentProps
           <DateRangePicker
             startDate={filters.startDate}
             endDate={filters.endDate}
-            onChange={(startDate, endDate) => setFilters({ startDate, endDate })}
+            preset={filters.datePreset}
+            onChange={({ start, end }, datePreset) =>
+              setFilters({ startDate: start, endDate: end, datePreset })
+            }
           />
         )}
         {offered.views && (views.data?.length ?? 0) > 0 && (

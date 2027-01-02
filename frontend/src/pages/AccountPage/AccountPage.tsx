@@ -9,6 +9,7 @@ import { registerPayAction } from '../../components/transactions/TransactionTabl
 import { registerToggles } from '../../components/transactions/TransactionTable/registerToggles'
 import { ReconcileModal } from '../../components/accounts/ReconcileModal'
 import { ReconcileStatusBar } from '../../components/accounts/ReconcileStatusBar'
+import { MoreMenu } from '../../components/common/MoreMenu/MoreMenu'
 import { PendingReviewBanner } from '../../components/accounts/PendingReviewBanner'
 import { REVIEW_SEARCH } from '../../components/accounts/pendingReview'
 import { AccountSettingsModal } from '../../components/accounts/AccountSettingsModal'
@@ -448,39 +449,49 @@ export function AccountPage() {
                 {linkNotice.detail}
               </Banner>
             )}
-            {!isReconcilingHere && (
-              <PendingReviewBanner
-                budgetId={budgetId}
-                accountId={accountId}
-                onView={setTransactionSearch}
-              />
-            )}
-
+            {/* Before the review count: merging a pair can take a row off
+                that list, so this one is answered first. */}
             {pendingMatches.length > 0 && (
               <Banner
-                tone="info"
+                tone="warning"
+                solid
                 actions={
                   <>
-                    {/* Not a way to hide the banner: an open pair holds the
-                      reconciliation back, so the only honest dismissal is an
-                      answer. This gives all of them the same one. */}
-                    <Button
-                      size="sm"
-                      onClick={() => void handleKeepAllSeparate()}
-                      busy={rejectAllMatches.isPending}
-                      title="None of these are duplicates — keep every pair as two transactions"
-                    >
-                      {pendingMatches.length === 1 ? 'Not a duplicate' : 'None are duplicates'}
-                    </Button>
-                    <Button size="sm" onClick={() => setShowMatchModal(true)}>
+                    <Button variant="barPrimary" size="sm" onClick={() => setShowMatchModal(true)}>
                       Review
                     </Button>
+                    {/* Not a way to hide the banner: an open pair holds the
+                      reconciliation back, so the only honest dismissal is an
+                      answer. This gives all of them the same one, behind a
+                      second click because it is easy to press by mistake. */}
+                    <MoreMenu
+                      label="More answers"
+                      variant="bar"
+                      size="sm"
+                      busy={rejectAllMatches.isPending}
+                      items={[
+                        {
+                          id: 'keep-all',
+                          label:
+                            pendingMatches.length === 1 ? 'Not a duplicate' : 'None are duplicates',
+                        },
+                      ]}
+                      onSelect={() => void handleKeepAllSeparate()}
+                    />
                   </>
                 }
               >
                 {duplicatesPhrase(pendingMatches.length)} found — may match a manually entered
                 transaction.
               </Banner>
+            )}
+
+            {!isReconcilingHere && (
+              <PendingReviewBanner
+                budgetId={budgetId}
+                accountId={accountId}
+                onView={setTransactionSearch}
+              />
             )}
           </div>
         </div>

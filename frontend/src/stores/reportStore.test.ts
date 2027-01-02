@@ -433,3 +433,47 @@ describe('a stored tab of a retired report', () => {
     expect(await rehydrateWith('debts')).toBe('overview')
   })
 })
+
+/** A range that ends today is a day old tomorrow. Stored as dates alone it
+ *  matched no button on the next visit, so the picker said Custom. */
+describe('the stored date range on a later visit', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    useReportStore.getState().resetFilters()
+  })
+
+  async function reopen(filters: Record<string, unknown>) {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 8, 18, 12))
+    localStorage.setItem(
+      PERSIST_KEYS.reports,
+      JSON.stringify({ state: { activeTab: 'overview', filters }, version: 1 })
+    )
+    await useReportStore.persist.rehydrate()
+    const { startDate, endDate, datePreset } = useReportStore.getState().filters
+    return { startDate, endDate, datePreset }
+  }
+
+  it('moves Year to Date on to today', async () => {
+    expect(
+      await reopen({
+        startDate: '2026-01-01',
+        endDate: '2026-09-17',
+        datePreset: 'year-to-date',
+      })
+    ).toEqual({ startDate: '2026-01-01', endDate: '2026-09-18', datePreset: 'year-to-date' })
+  })
+
+  it('leaves dates someone typed alone', async () => {
+    const typed = { startDate: '2026-02-03', endDate: '2026-02-09', datePreset: null }
+    expect(await reopen(typed)).toEqual(typed)
+  })
+
+  it('claims no preset for a range stored before presets were', async () => {
+    expect(await reopen({ startDate: '2026-02-03', endDate: '2026-02-09' })).toEqual({
+      startDate: '2026-02-03',
+      endDate: '2026-02-09',
+      datePreset: null,
+    })
+  })
+})

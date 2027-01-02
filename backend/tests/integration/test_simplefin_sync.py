@@ -23,7 +23,7 @@ from sqlalchemy import select
 from igab.db.models import ChangeLog, SyncRun, Transaction
 from igab.domain.exceptions import InvariantViolation
 from igab.services.simplefin_service import SimpleFINService
-from igab.services.transaction_service import SplitSpec, TransactionUpdate
+from igab.services.transaction_service import SplitSpec, TransactionCreate, TransactionUpdate
 from igab.services.undo_service import UndoService
 
 from .factories import (
@@ -235,6 +235,57 @@ async def test_a_hold_someone_already_kept_is_asked_about_when_it_reprices(db_se
     [match] = await services.match_repo.get_pending_for_account(account.id)
     assert (match.synced_transaction_id, match.manual_transaction_id) == (hold.id, entry.id)
     assert (result["matched"], result["review_queued"]) == (0, 1)
+
+
+async def _payment_then_its_hold(db_session, *, approve_hold: bool = False):
+    """A card payment entered by hand, then the bank's hold for it, then the
+    hold posting at the same amount under the same id."""
+    services, user, budget, checking, conn = await _sync_setup(db_session)
+    visa = await create_account(db_session, budget, "Sapphire Visa", account_type="credit_card")
+    day = date.today() - timedelta(days=2)
+    leg = await services.transactions.create(
+        budget.id,
+        TransactionCreate(
+            account_id=checking.id,
+            date=day,
+            amount=Decimal("-310.00"),
+            transfer_account_id=visa.id,
+        ),
+    )
+    svc = _service(
+        services, [bank_txn("t-pay", "-310.00", day, posted=False, payee="Pending Payment")]
+    )
+    with PATCH_DECRYPT:
+        await svc.sync(conn.id)
+    [open_question] = await services.match_repo.get_pending_for_account(checking.id)
+    if approve_hold:
+        await services.transactions.approve(open_question.synced_transaction_id, budget.id)
+    svc.client = FakeBridge([bank_txn("t-pay", "-310.00", day, payee="ONLINE PAYMENT THANK YOU")])
+    with PATCH_DECRYPT:
+        result = await svc.sync(conn.id)
+    return services, checking, leg, result
+
+
+async def test_a_question_about_a_hold_is_settled_when_the_hold_posts(db_session):
+    """A hold's amount is provisional, so the ladder only ever asks about one.
+    It posted at the amount the person entered, and the question stayed open
+    for the person although the ladder could now answer it."""
+    services, checking, leg, result = await _payment_then_its_hold(db_session)
+
+    assert [r.id for r in await _live_rows(db_session, checking.id)] == [leg.id]
+    assert await services.match_repo.get_pending_for_account(checking.id) == []
+    await db_session.refresh(leg)
+    assert (leg.sync_id, leg.cleared) == ("t-pay", "cleared")
+    assert leg.transfer_id is not None
+    assert (result["matched"], result["review_queued"]) == (1, 0)
+
+
+async def test_a_question_about_a_hold_someone_kept_stays_open(db_session):
+    services, checking, leg, result = await _payment_then_its_hold(db_session, approve_hold=True)
+
+    assert len(await _live_rows(db_session, checking.id)) == 2
+    assert len(await services.match_repo.get_pending_for_account(checking.id)) == 1
+    assert (result["matched"], result["review_queued"]) == (0, 0)
 
 
 async def test_fuzzy_automatch_keeps_user_date_and_stamps_bank_posted_date(db_session):

@@ -152,6 +152,23 @@ def distinctive_key(name: str) -> str:
     return " ".join(t for t in similarity_key(name).split() if t not in GENERIC_BANK_WORDS)
 
 
+#: Words a bank uses for money moved to another account, a card payment
+#: included.
+_MOVEMENT_WORDS = frozenset(
+    {"autopay", "epay", "payment", "payments", "pmt", "pymt", "transfer", "xfer"}
+)
+
+
+def names_a_transfer(name: str | None) -> bool:
+    """Does the bank's text call this money moved between accounts?
+
+    The name evidence for a transfer leg. Its payee is the other account
+    ("Transfer : Sapphire Visa"), which no bank ever writes, so comparing the
+    two strings says nothing either way.
+    """
+    return name is not None and not _MOVEMENT_WORDS.isdisjoint(_collapse(name).split())
+
+
 def dedupe_samples(parts: Iterable[str | None]) -> list[str]:
     """The bank-name samples a payee keeps: trimmed, blanks dropped, unique
     ignoring case with the first spelling kept, order of first appearance.

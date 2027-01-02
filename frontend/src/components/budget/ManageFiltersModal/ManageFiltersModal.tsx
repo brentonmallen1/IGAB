@@ -56,11 +56,11 @@ export function ManageFiltersModal({ budgetId, onClose }: Props) {
   // itself. Do NOT follow it with onClose(): that is closeModal(), and it
   // nulls the slot openModal just filled — the editor never rendered.
   function handleEditFilter(id: string) {
-    openModal('filter', id)
+    openModal('filter', id, 'manage-filters')
   }
 
   function handleNewFilter() {
-    openModal('filter')
+    openModal('filter', null, 'manage-filters')
   }
 
   return (

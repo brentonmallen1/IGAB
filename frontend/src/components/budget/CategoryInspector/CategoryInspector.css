@@ -230,7 +230,7 @@
 .inspector-autoassign {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--spacing-xs);
 }
 
 /* A row each: the action's name at the start, the amount it sets at the end. */
@@ -243,6 +243,27 @@
   height: 1px;
   background-color: var(--border-subtle);
   margin: var(--spacing-xs) 0;
+}
+
+/* ─── Overspent last month ──────────────────────────────────────────────── */
+
+.inspector-overspent {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--spacing-sm);
+}
+
+.inspector-overspent__amount {
+  font-size: var(--font-size-lg);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.inspector-overspent__from {
+  margin-top: var(--spacing-xs);
+  font-size: var(--font-size-xs);
+  color: var(--text-secondary);
 }
 
 /* ─── Notes ─────────────────────────────────────────────────────────────── */

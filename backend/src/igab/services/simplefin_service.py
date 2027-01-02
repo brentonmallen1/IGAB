@@ -141,9 +141,9 @@ class _Tally:
     #: Rows this run created, with the feed record each came from — the
     #: stale-link pass looks among them for a re-identified posting.
     created_this_run: list[tuple[Transaction, FeedRecord]] = field(default_factory=list)
-    #: Bank rows whose amount this run changed in place: a hold that posted
-    #: at a new figure under its own id. See `_rematch_repriced`.
-    repriced: list[Transaction] = field(default_factory=list)
+    #: Bank rows this run posted in place: holds that settled under their own
+    #: id. See `_rematch_posted_holds`.
+    posted_holds: list[Transaction] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -889,7 +889,7 @@ class SimpleFINService:
                 ):
                     deferred.append((account, feed))
             waiting = deferred
-        await self._rematch_repriced(tally)
+        await self._rematch_posted_holds(tally)
 
         imported = tally.imported
         skips = tally.skips
@@ -1162,8 +1162,7 @@ class SimpleFINService:
                         tally.review_queued += 1
                 elif "cleared" in outcome.updates:
                     tally.cleared += 1
-                    if "amount" in outcome.updates:
-                        tally.repriced.append(existing)
+                    tally.posted_holds.append(existing)
                 else:
                     # Provenance may have been refreshed; the row's state did
                     # not change.
@@ -1250,23 +1249,27 @@ class SimpleFINService:
         tally.imported_by_account[account.id] += 1
         return True
 
-    async def _rematch_repriced(self, tally: _Tally) -> None:
-        """Ask the ladder again for each hold that posted at a new amount.
+    async def _rematch_posted_holds(self, tally: _Tally) -> None:
+        """Ask the ladder again for each hold that posted under its own id.
 
-        The identity path involves no scoring, and that is right while the
-        amount stands: the row is the record. But the ladder only ever
-        compares rows of one amount. A restaurant hold of 40.00 was never
-        compared with the 48.00 the person typed with the tip on, and when
-        it posted at 48.00 under its own id it was updated in place — past
-        the one moment the two could have been put together. They then sat
-        side by side at the same amount for good.
+        The identity path involves no scoring: the row is the record. But
+        posting is what the ladder was waiting for, in two ways:
+
+        - **the amount moved.** The ladder only compares rows of one amount.
+          A restaurant hold of 40.00 was never compared with the 48.00 the
+          person typed with the tip on, and once posted at 48.00 the two sat
+          side by side for good;
+        - **the amount stood.** A hold's amount is provisional, so the ladder
+          only ever asks about one. A card payment entered by hand was queued
+          as a question beside its hold, and stayed one after the bank had
+          posted exactly what the person wrote.
 
         After the passes, so every feed record has made its own claim first
         and what this reaches for is only what the run left unclaimed.
         """
         if self.matching_service is None:
             return
-        for row in tally.repriced:
+        for row in tally.posted_holds:
             bank_row = await self.txn_repo.get(row.id)
             if bank_row is None or bank_row.is_deleted:
                 continue

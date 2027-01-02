@@ -30,6 +30,7 @@ from typing import Any, Literal
 from rapidfuzz import fuzz
 
 from igab.domain.import_identity import FILE_IMPORT_ORIGINS
+from igab.domain.payee_names import names_a_transfer
 from igab.domain.projected_interest import PROJECTION_ORIGIN
 
 #: How far apart two postings may be and still look like one transaction.
@@ -173,6 +174,8 @@ class MatchCandidate:
     comparable_date: date
     #: The row carries the bank's own descriptor (DEDUP_STRUCTURAL_MIN_PAYEE).
     bank_words: bool
+    #: The row is one side of a transfer, so its payee names an account.
+    transfer_leg: bool
 
     @classmethod
     def from_row(cls, txn: Any, payee_name: str | None) -> "MatchCandidate":
@@ -181,6 +184,7 @@ class MatchCandidate:
             payee_strings=(payee_name, txn.bank_payee, txn.import_description),
             comparable_date=txn.bank_posted_date or txn.date,
             bank_words=bool(txn.bank_payee or txn.import_description),
+            transfer_leg=txn.transfer_id is not None,
         )
 
 
@@ -243,7 +247,9 @@ def decide_match(
       payee ("Rent" against "CHECK 1234") and a missing one, because a day
       apart is near-certain on its own. Days apart it is not: a name that
       plainly differs sends the pair to review whoever wrote it, and so does
-      a pair with no name on one side — neutral is not agreement.
+      a pair with no name on one side — neutral is not agreement. A transfer
+      leg's name is an account's, which the bank never writes: there the
+      bank calling its record a payment or a transfer is the agreement.
     """
     if not candidates:
         return MatchDecision("create")
@@ -298,7 +304,10 @@ def decide_match(
             named = bool(incoming_payee) and any(
                 isinstance(n, str) and n for n in only.candidate.payee_strings
             )
-            if only.lag > 0 and named and only.similarity >= DEDUP_STRUCTURAL_MIN_PAYEE:
+            agrees = (named and only.similarity >= DEDUP_STRUCTURAL_MIN_PAYEE) or (
+                only.candidate.transfer_leg and names_a_transfer(incoming_payee)
+            )
+            if only.lag > 0 and agrees:
                 return only.decide("auto")
             return only.decide("review")
 
@@ -383,23 +392,27 @@ def settle_claims(
 ReverseMatchMode = Literal["merge", "suggest"]
 
 
-def reverse_match_mode(created_via: str | None, *, is_transfer: bool) -> ReverseMatchMode | None:
+def reverse_match_mode(created_via: str | None) -> ReverseMatchMode | None:
     """How far matching may go for a row of this origin.
 
     - a row a person typed, or a schedule posted for them, **merges**: the
       person said what it is, and the bank's copy is the uncategorized twin
       they would otherwise have to find and merge by hand;
     - a row the AI read off a receipt or a sentence only **suggests** — its
-      amount and date are a reading, not a statement — and so does a transfer
-      leg, where a merge reaches into a second account, and a file-imported
-      row someone has since edited;
+      amount and date are a reading, not a statement — and so does a
+      file-imported row someone has since edited;
     - the bank's own rows and the app's projections are never the entered
       side at all (None): one is the other half of the question, the other is
       retired by the ledger rule and never matched (`MATCHABLE_ROW`).
+
+    A transfer leg is no exception. It used to only ask, because a merge on a
+    leg can reach into a second account — but that is true only when the
+    bank's row is a leg too, which `_may_fold` checks on the pair. So every
+    card payment entered by hand came back as a duplicate to settle.
     """
     if created_via in ("sync", PROJECTION_ORIGIN):
         return None
-    if is_transfer or created_via in FILE_IMPORT_ORIGINS:
+    if created_via in FILE_IMPORT_ORIGINS:
         return "suggest"
     if created_via is not None and created_via.startswith("ai"):
         return "suggest"

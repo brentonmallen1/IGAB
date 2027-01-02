@@ -20,6 +20,14 @@ vi.mock('../../../api/categories', () => ({
     data: [
       { id: 'cat-1', name: 'Groceries', is_assignable: true, category_group_id: 'g1' },
       { id: 'cat-2', name: 'Fun', is_assignable: true, category_group_id: 'g1' },
+      {
+        id: 'card-1',
+        name: 'Sapphire Visa',
+        is_assignable: false,
+        is_fundable: true,
+        category_group_id: 'hidden',
+      },
+      { id: 'pay', name: 'Paycheck', is_assignable: false, category_group_id: 'inflow' },
     ],
   }),
   useCategoryGroups: () => ({ data: [{ id: 'g1', name: 'Everyday', is_archived: false }] }),
@@ -111,5 +119,25 @@ describe('MoveMoneyForm balances', () => {
     expect(pickerProps.current?.topOptions).toEqual([
       { id: '__tba__', label: 'Ready to Assign', hint: '$310.00' },
     ])
+  })
+})
+
+describe('MoveMoneyForm card envelopes', () => {
+  const offered = () =>
+    (pickerProps.current?.groups as { group: { name: string }; cats: { id: string }[] }[]).map(
+      (s) => [s.group.name, s.cats.map((c) => c.id)]
+    )
+
+  it('offers the cards to move money to, under their own heading', () => {
+    setup(60)
+    expect(offered()).toEqual([
+      ['Everyday', ['cat-2']],
+      ['Credit cards', ['card-1']],
+    ])
+  })
+
+  it('does not offer a card’s set-aside to cover overspending', () => {
+    setup(-20)
+    expect(offered()).toEqual([['Everyday', ['cat-2']]])
   })
 })

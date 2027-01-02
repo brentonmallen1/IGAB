@@ -835,6 +835,9 @@ export const TransactionRow = memo(function TransactionRow({
           />
         ) : outflow > 0 ? (
           <span className="txn-outflow">{formatMoney(outflow)}</span>
+        ) : Number(txn.amount) === 0 ? (
+          // Neither out nor in. Two blank cells read as an amount gone missing.
+          <span>{formatMoney(0)}</span>
         ) : (
           ''
         )}

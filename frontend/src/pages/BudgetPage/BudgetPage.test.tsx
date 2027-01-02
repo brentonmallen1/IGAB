@@ -22,6 +22,9 @@ vi.mock('../../components/budget/BudgetTable/BudgetTable', () => stub('BudgetTab
 vi.mock('../../components/budget/CategoryInspector/CategoryInspector', () =>
   stub('CategoryInspector')
 )
+vi.mock('../../components/budget/CategoryInspector/AutoAssignBarButton', () =>
+  stub('AutoAssignBarButton')
+)
 vi.mock('../../components/budget/CategoryInspector/CategoryMobileActions', () =>
   stub('CategoryMobileActions')
 )
@@ -137,7 +140,9 @@ describe("BudgetPage: opening a category's transactions", () => {
   })
 
   it('shows nothing for a category that no longer exists', () => {
-    useUIStore.setState({ activeModal: { kind: 'category-activity', editingId: 'c-gone' } })
+    useUIStore.setState({
+      activeModal: { kind: 'category-activity', editingId: 'c-gone', returnTo: null },
+    })
     page()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
